@@ -39,4 +39,10 @@ The following cases account for the 20 groups left in the review.
 
 Run focused tests and the formatting and size checks after each move. Combine independent changes for the full workspace checks. Use Miri and failure injection when ownership, aliasing or cleanup changes. Compare compiler diagnostics, LowIR text, objects, work counters and the other observable outputs before evaluating timings. Preserve allocation order, lazy evaluation and error propagation.
 
-The comparison harness measures the same input and settings across 32 link layouts with four rounds per measurement. The ledger-freeze limit is 2% additional user cycles per workload. Review individual steps above 0.3% together with their uncertainty. Native O0 and O3 CPU times must remain within 5% of the matched C++ compiler. Keep the reference version and accepted-difference list fixed during a change.
+## Compiler build options
+
+The Rust build can use [independent optimization settings](build-options.md). Keep the C++ executable, reference pin, inputs, target and flags passed to the compilers fixed. Exclude profile-guided optimization. Use a separate build directory for experiments and record the toolchain, host CPU, build and link settings, executable sizes and build times.
+
+Compare against both the previous Rust build and the ledger freeze across 32 link layouts with four rounds per measurement. Check outputs, diagnostics and work counters before interpreting timings. For settings intended for everyday use, measure the actual Cargo binary as well. Its link order can differ from the benchmark build.
+
+The ledger-freeze limit is 2% additional user cycles per workload. Review individual steps above 0.3% together with their uncertainty. Native O0 and O3 CPU times must remain within 5% of the matched C++ compiler. Keep the accepted differences fixed.

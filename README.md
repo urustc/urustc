@@ -15,6 +15,8 @@ target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 
 `urc`, `urustc` and `cppgm` enter the same compiler. The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
 
+The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
+
 ## Find an implementation
 
 | Packages under [crates](crates/) | Responsibility |
