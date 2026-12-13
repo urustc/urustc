@@ -1,0 +1,110 @@
+function @byte_counter(%seed : i8, %rounds : i32) -> i64 [no_inline=yes] {
+  block ^entry:
+    jump ^loop
+
+  block ^loop:
+    %t1 = phi i8 [^entry: %seed, ^body: %t11]
+    %i = phi i32 [^entry: 0, ^body: %inext]
+    %sum = phi i64 [^entry: 0, ^body: %total]
+    %more = cmp lt i32 %i, %rounds
+    branch %more, ^body, ^done
+
+  block ^body:
+    %t5 = copy u8 %t1
+    %wide = convert zext i64 u8 %t5
+    %iw = convert sext i64 i32 %i
+    %part = binary add i64 %wide, %iw
+    %total = binary add i64 %sum, %part
+    %incremented = binary add u8 %t5, 1
+    %t11 = copy i8 %incremented
+    %inext = binary add i32 %i, 1
+    jump ^loop
+
+  block ^done:
+    return i64 %sum
+}
+function @width_views(%a : i8, %b : u16, %c : i32, %d : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %av = copy u8 %a
+    %bv = copy i16 %b
+    %cv = copy u32 %c
+    %aw = convert zext i64 u8 %av
+    %bw = convert sext i64 i16 %bv
+    %cw = convert zext i64 u32 %cv
+    %ab = binary add i64 %aw, %bw
+    %cd = binary add i64 %d, %cw
+    %sum = binary add i64 %ab, %cd
+    return i64 %sum
+}
+function @copy_views(%x : i32, %y : u16, %choose : i1) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy u32 %x
+    %t2 = copy i16 %y
+    %t3 = select i16 %choose, %t2, -2
+    %t4 = select u32 %choose, %t1, 7
+    %lw = convert zext i64 u32 %t4
+    %hw = convert sext i64 i16 %t3
+    %sum = binary add i64 %lw, %hw
+    return i64 %sum
+}
+function @overlap(%bits : i64, %byte : i8) -> u32 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary and i64 %bits, -16711681
+    %t2 = convert zext i64 i8 %byte
+    %t3 = binary shl i64 %t2, 16
+    %t4 = binary or i64 %t1, %t3
+    %result = convert trunc u32 i64 %t4
+    return u32 %result
+}
+function @boolean_conversion(%input : u8) -> u8 [no_inline=yes] {
+  block ^entry:
+    %bit = convert trunc i1 u8 %input
+    %byte = convert zext u8 i1 %bit
+    return u8 %byte
+}
+function @volatile_view(%input : i8) -> u8 [no_inline=yes] {
+  slot $value : obj<8x4>
+
+  block ^entry:
+    %base = addr $value
+    store volatile i8 %input, %base
+    %byte = load volatile u8 %base
+    return u8 %byte
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %a = call i64 @byte_counter(-1, 16)
+    %b = call i64 @byte_counter(127, 1)
+    %c = call i64 @byte_counter(-128, 2)
+    %d = call i64 @byte_counter(-1, 0)
+    %e = call i64 @width_views(-1, 65534, -3, -4)
+    %f = call i64 @copy_views(-3, 65534, 1)
+    %g = call i64 @copy_views(-3, 65534, 0)
+    %h = call u32 @overlap(1234605616436508552, -1)
+    %i = call u8 @boolean_conversion(2)
+    %j = call u8 @boolean_conversion(3)
+    %k = call u8 @volatile_view(-1)
+    %ok_a = cmp eq i64 %a, 480
+    %ok_b = cmp eq i64 %b, 127
+    %ok_c = cmp eq i64 %c, 258
+    %ok_d = cmp eq i64 %d, 0
+    %ok_e = cmp eq i64 %e, 4294967542
+    %ok_f = cmp eq i64 %f, 4294967291
+    %ok_g = cmp eq i64 %g, 5
+    %ok_h = cmp eq u32 %h, 1442805640
+    %ok_i = cmp eq u8 %i, 0
+    %ok_j = cmp eq u8 %j, 1
+    %ok_k = cmp eq u8 %k, 255
+    %ab = binary and i1 %ok_a, %ok_b
+    %cd = binary and i1 %ok_c, %ok_d
+    %ef = binary and i1 %ok_e, %ok_f
+    %gh = binary and i1 %ok_g, %ok_h
+    %ij = binary and i1 %ok_i, %ok_j
+    %abcd = binary and i1 %ab, %cd
+    %efgh = binary and i1 %ef, %gh
+    %ijk = binary and i1 %ok_k, %ij
+    %abcdefgh = binary and i1 %abcd, %efgh
+    %all = binary and i1 %ijk, %abcdefgh
+    %t33 = select i32 %all, 0, 1
+    return i32 %t33
+}

@@ -1,0 +1,1 @@
+ERROR: tests/general/300-overload-no-global-best-bad.t:7:3: ambiguous call to overloaded function

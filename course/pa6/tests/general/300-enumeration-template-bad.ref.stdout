@@ -1,0 +1,1 @@
+ERROR: tests/general/300-enumeration-template-bad.t:6:22: an enumeration cannot be declared as a template

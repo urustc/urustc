@@ -1,0 +1,19 @@
+[package]
+name = "urc-runtime"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+telemetry-off = ["urc-common/telemetry-off"]
+
+[dependencies]
+urc-common = { path = "../common" }
+
+[[bin]]
+name = "install-wasm-headers"
+path = "bin/install_wasm_headers.rs"

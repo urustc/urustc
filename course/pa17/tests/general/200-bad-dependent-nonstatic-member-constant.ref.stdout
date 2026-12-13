@@ -1,0 +1,1 @@
+ERROR: tests/general/200-bad-dependent-nonstatic-member-constant.t:13:29: non-static data member used without an object

@@ -1,0 +1,1 @@
+ERROR: tests/general/400-bit-field-mutable-reference-bad.t:4:37: a bit-field glvalue outside the supported forms

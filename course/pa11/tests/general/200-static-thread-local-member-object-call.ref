@@ -1,0 +1,42 @@
+declare global @O__n [storage=thread_local, binding=strong, object=_ZN1O1nE]
+
+declare function @__cppgm_tls_init__O__n() -> void [binding=weak, object=_ZTHN1O1nE]
+
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $g : obj<1x1>
+
+  block ^entry:
+    %t1 = addr $g
+    %t2 = addr $g
+    %t3 = call i32 @O__G__f(%t2)
+    return i32 %t3
+}
+function @__cppgm_tls_wrapper__O__n() -> ptr [binding=weak, object=_ZTWN1O1nE, tls_for=@O__n] {
+  block ^entry:
+    %t1 = cmp ne ptr @__cppgm_tls_init__O__n, 0
+    branch %t1, ^local_static_ctor_run_1, ^local_static_ctor_done_2
+
+  block ^local_static_ctor_run_1:
+    call void @__cppgm_tls_init__O__n()
+    jump ^local_static_ctor_done_2
+
+  block ^local_static_ctor_done_2:
+    %t2 = addr @O__n
+    return ptr %t2
+}
+function @O__G__f(%this : ptr [object_bytes=1]) -> i32 [binding=weak, object=_ZN1O1G1fEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = call ptr @__cppgm_tls_wrapper__O__n()
+    call void @V__clear(%t1)
+    return i32 0
+}
+function @V__clear(%this : ptr [object_bytes=1]) -> void [binding=weak, object=_ZN1V5clearEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    return void
+}

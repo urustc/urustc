@@ -1,0 +1,1 @@
+ERROR: tests/general/300-empty-pack-unknown-bound-array-lowir.t:16:9: variable of incomplete type

@@ -1,0 +1,381 @@
+declare global @__external_rtti__int [role=rtti_data, binding=strong, object=_ZTIi]
+declare global @__external_rtti_vtable____fundamental_type_info [role=rtti_data, binding=strong, object=_ZTVN10__cxxabiv123__fundamental_type_infoE]
+declare global @__external_rtti_vtable____class_type_info [role=rtti_class, binding=strong, object=_ZTVN10__cxxabiv117__class_type_infoE]
+declare global @__external_rtti_vtable____si_class_type_info [role=rtti_si, binding=strong, object=_ZTVN10__cxxabiv120__si_class_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+declare function @operatordelete(%arg0 : ptr) -> void [unwind=no, role=free_memory, binding=strong, object=cppgm_builtin_operator_delete]
+
+global @live : i32 [binding=internal, object=_ZL4live] = zero
+global @destroyed : i32 [binding=internal, object=_ZL9destroyed] = zero
+global @__typeinfo_name__int [storage=readonly, binding=weak, object=_ZTSi] = {
+  i8 105
+  i8 0
+}
+global @__rtti_int [storage=readonly, binding=internal] = {
+  ptr addr @__external_rtti_vtable____fundamental_type_info + 16
+  ptr addr @__typeinfo_name__int
+}
+global @__ehobj_int [binding=internal] = {
+  zero 4
+}
+global @__typeinfo_name__struct_Base [storage=readonly, binding=weak, object=_ZTS4Base] = {
+  i8 52
+  i8 66
+  i8 97
+  i8 115
+  i8 101
+  i8 0
+}
+global @__rtti_struct_Base [storage=readonly, binding=weak, object=_ZTI4Base] = {
+  ptr addr @__external_rtti_vtable____class_type_info + 16
+  ptr addr @__typeinfo_name__struct_Base
+}
+global @Base__vtable [storage=readonly, binding=weak, object=_ZTV4Base] = {
+  i64 0
+  ptr addr @__rtti_struct_Base
+  ptr addr @Base__value
+  ptr addr @Base___Base
+  ptr addr @Base___Base__deleting_entry
+}
+global @__typeinfo_name__struct_Derived [storage=readonly, binding=weak, object=_ZTS7Derived] = {
+  i8 55
+  i8 68
+  i8 101
+  i8 114
+  i8 105
+  i8 118
+  i8 101
+  i8 100
+  i8 0
+}
+global @__rtti_struct_Derived [storage=readonly, binding=weak, object=_ZTI7Derived] = {
+  ptr addr @__external_rtti_vtable____si_class_type_info + 16
+  ptr addr @__typeinfo_name__struct_Derived
+  ptr addr @__rtti_struct_Base
+}
+global @Derived__vtable [storage=readonly, binding=weak, object=_ZTV7Derived] = {
+  i64 0
+  ptr addr @__rtti_struct_Derived
+  ptr addr @Derived__value
+  ptr addr @Derived___Derived
+  ptr addr @Derived___Derived__deleting_entry
+}
+
+function @dispatch(%b : ptr [pass=by_address, object_bytes=8], %x : i32) -> i32 [binding=strong, object=_Z8dispatchR4Basei, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed i32 @live
+    %t2 = binary add nowrap i32 %t1, 1
+    store typed i32 %t2, @live
+    eh_try ^cleanup_action_1
+    %t3 = load typed ptr %b
+    %t4 = load typed ptr %t3
+    %t5 = call i32 %t4(%b, %x) as (%arg0 : ptr [object_bytes=8], %arg1 : i32) -> i32
+    eh_end
+    %t6 = load typed i32 @live
+    %t7 = binary sub nowrap i32 %t6, 1
+    store typed i32 %t7, @live
+    %t8 = load typed i32 @destroyed
+    %t9 = binary add nowrap i32 %t8, 1
+    store typed i32 %t9, @destroyed
+    return i32 %t5
+
+  block ^cleanup_action_1:
+    %t10 = load typed i32 @live
+    %t11 = binary sub nowrap i32 %t10, 1
+    store typed i32 %t11, @live
+    %t12 = load typed i32 @destroyed
+    %t13 = binary add nowrap i32 %t12, 1
+    store typed i32 %t13, @destroyed
+    resume
+}
+function @add(%x : i32) -> i32 [binding=strong, object=_Z3addi] {
+  block ^entry:
+    %t1 = binary add nowrap i32 %x, 3
+    return i32 %t1
+}
+function @twice(%x : i32) -> i32 [binding=strong, object=_Z5twicei] {
+  block ^entry:
+    %t1 = binary mul nowrap i32 %x, 2
+    return i32 %t1
+}
+function @through(%f : ptr, %x : i32) -> i32 [binding=strong, object=_Z7throughPFiiEi, no_inline=yes] {
+  block ^entry:
+    %t1 = call i32 %f(%x) as (%arg0 : i32) -> i32
+    return i32 %t1
+}
+function @throwing(%x : i32) -> i32 [binding=strong, object=_Z8throwingi, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed i32 @live
+    %t2 = binary add nowrap i32 %t1, 1
+    store typed i32 %t2, @live
+    %t3 = cmp lt i32 %x, 0
+    branch %t3, ^if_then_1, ^if_end_3
+
+  block ^if_then_1:
+    eh_try ^cleanup_action_2
+    %t4 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    eh_end
+    store typed i32 %x, %t4
+    eh_try ^cleanup_action_2
+    %t5 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t4, %t5, 0)
+    unreachable
+
+  block ^cleanup_action_2:
+    %t6 = load typed i32 @live
+    %t7 = binary sub nowrap i32 %t6, 1
+    store typed i32 %t7, @live
+    %t8 = load typed i32 @destroyed
+    %t9 = binary add nowrap i32 %t8, 1
+    store typed i32 %t9, @destroyed
+    resume
+
+  block ^if_end_3:
+    %t10 = binary add nowrap i32 %x, 5
+    store typed i32 %t1, @live
+    %t11 = load typed i32 @destroyed
+    %t12 = binary add nowrap i32 %t11, 1
+    store typed i32 %t12, @destroyed
+    return i32 %t10
+}
+function @recursion(%x : i32) -> i32 [binding=strong, object=_Z9recursioni, no_inline=yes] {
+  block ^0:
+    %t1 = cmp gt i32 %x, 0
+    branch %t1, ^loop_preheader_1, ^wide_tail_4
+
+  block ^loop_preheader_1:
+    %t2 = binary and i32 %x, -8
+    branch %t2, ^loop_preheader_2, ^wide_tail_4
+
+  block ^loop_preheader_2:
+    %t3 = binary sub i32 %x, %t2
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t4 = phi i32 [^loop_preheader_2: 0, ^unrolled_3: %t21]
+    %t5 = phi i32 [^loop_preheader_2: %x, ^unrolled_3: %t20]
+    %t6 = binary sub nowrap i32 %t5, 1
+    %t7 = binary add i32 %t4, %t5
+    %t8 = binary sub nowrap i32 %t5, 2
+    %t9 = binary add i32 %t6, %t7
+    %t10 = binary sub nowrap i32 %t5, 3
+    %t11 = binary add i32 %t8, %t9
+    %t12 = binary sub nowrap i32 %t5, 4
+    %t13 = binary add i32 %t10, %t11
+    %t14 = binary sub nowrap i32 %t5, 5
+    %t15 = binary add i32 %t12, %t13
+    %t16 = binary sub nowrap i32 %t5, 6
+    %t17 = binary add i32 %t14, %t15
+    %t18 = binary sub nowrap i32 %t5, 7
+    %t19 = binary add i32 %t16, %t17
+    %t20 = binary sub nowrap i32 %t5, 8
+    %t21 = binary add i32 %t18, %t19
+    %t22 = cmp ne i32 %t3, %t20
+    branch %t22, ^unrolled_3, ^wide_tail_4
+
+  block ^wide_tail_4:
+    %t23 = phi i32 [^0: 0, ^unrolled_3: %t21, ^loop_preheader_1: 0]
+    %t24 = phi i32 [^0: %x, ^unrolled_3: %t20, ^loop_preheader_1: %x]
+    jump ^entry
+
+  block ^entry:
+    %t25 = phi i32 [^wide_tail_4: %t23, ^cond_then_6: %t28]
+    %t26 = phi i32 [^wide_tail_4: %t24, ^cond_then_6: %t29]
+    %t27 = cmp gt i32 %t26, 0
+    branch %t27, ^cond_then_6, ^cond_end_7
+
+  block ^cond_then_6:
+    %t28 = binary add i32 %t25, %t26
+    %t29 = binary sub nowrap i32 %t26, 1
+    jump ^entry
+
+  block ^cond_end_7:
+    return i32 %t25
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $input : i32
+  slot $b : obj<8x8>
+  slot $d : obj<8x8>
+
+  block ^entry:
+    store volatile i32 9, $input
+    %t1 = addr $b
+    %t2 = addr @Base__vtable
+    %t3 = index i8 %t2, 16
+    store typed ptr %t3, %t1
+    %t4 = addr $d
+    %t5 = addr @Derived__vtable
+    %t6 = index i8 %t5, 16
+    store typed ptr %t6, %t4
+    eh_try ^cleanup_action_1
+    %t7 = load volatile i32 $input
+    %t8 = call i32 @dispatch(%t1, %t7)
+    %t9 = cmp ne i32 %t8, 10
+    eh_end
+    branch %t9, ^return_cleanup_action_4, ^lor_rhs_2
+
+  block ^cleanup_action_1:
+    store typed ptr %t3, %t4
+    store typed ptr %t3, %t1
+    resume
+
+  block ^lor_rhs_2:
+    eh_try ^cleanup_action_1
+    %t10 = load volatile i32 $input
+    %t11 = call i32 @dispatch(%t4, %t10)
+    %t12 = cmp ne i32 %t11, 16
+    eh_end
+    branch %t12, ^return_cleanup_action_4, ^lor_rhs_3
+
+  block ^lor_rhs_3:
+    %t13 = load typed i32 @live
+    branch %t13, ^return_cleanup_action_4, ^if_end_5
+
+  block ^return_cleanup_action_4:
+    %t14 = phi i32 [^if_end_18: 0, ^entry: 1, ^lor_rhs_2: 1, ^lor_rhs_3: 1, ^if_end_5: 2, ^lor_rhs_6: 2, ^if_end_7: 3, ^lor_rhs_8: 3, ^if_end_14: 6, ^lor_rhs_17: 6]
+    store typed ptr %t3, %t4
+    store typed ptr %t3, %t1
+    return i32 %t14
+
+  block ^if_end_5:
+    eh_try ^cleanup_action_1
+    %t15 = addr @add
+    %t16 = load volatile i32 $input
+    %t17 = call i32 @through(%t15, %t16)
+    %t18 = cmp ne i32 %t17, 12
+    eh_end
+    branch %t18, ^return_cleanup_action_4, ^lor_rhs_6
+
+  block ^lor_rhs_6:
+    eh_try ^cleanup_action_1
+    %t19 = addr @twice
+    %t20 = load volatile i32 $input
+    %t21 = call i32 @through(%t19, %t20)
+    %t22 = cmp ne i32 %t21, 18
+    eh_end
+    branch %t22, ^return_cleanup_action_4, ^if_end_7
+
+  block ^if_end_7:
+    eh_try ^cleanup_action_1
+    %t23 = load volatile i32 $input
+    %t24 = call i32 @throwing(%t23)
+    %t25 = cmp ne i32 %t24, 14
+    eh_end
+    branch %t25, ^return_cleanup_action_4, ^lor_rhs_8
+
+  block ^lor_rhs_8:
+    %t26 = load typed i32 @live
+    branch %t26, ^return_cleanup_action_4, ^if_end_9
+
+  block ^if_end_9:
+    eh_try ^catch_dispatch_10
+    %t27 = load volatile i32 $input
+    %t28 = unary neg i32 %t27
+    %t29 = call i32 @throwing(%t28)
+    eh_end
+    store typed ptr %t3, %t4
+    store typed ptr %t3, %t1
+    return i32 4
+
+  block ^catch_dispatch_10:
+    eh_catch @__external_rtti__int, 1
+    eh_cleanup
+    eh_end
+    %t30 = exception ptr
+    %t31 = exception_selector i32
+    %t32 = cmp eq i32 %t31, 1
+    branch %t32, ^catch_body_11, ^catch_next_16
+
+  block ^catch_body_11:
+    %t33 = call ptr @__external_runtime____cxa_begin_catch(%t30)
+    eh_cleanup ^catch_cleanup_15
+    %t34 = load typed i32 %t33
+    %t35 = cmp ne i32 %t34, -9
+    branch %t35, ^if_then_13, ^lor_rhs_12
+
+  block ^lor_rhs_12:
+    %t36 = load typed i32 @live
+    branch %t36, ^if_then_13, ^if_end_14
+
+  block ^if_then_13:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    store typed ptr %t3, %t4
+    store typed ptr %t3, %t1
+    return i32 5
+
+  block ^if_end_14:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    %t37 = load typed i32 @destroyed
+    %t38 = cmp ne i32 %t37, 4
+    branch %t38, ^return_cleanup_action_4, ^lor_rhs_17
+
+  block ^catch_cleanup_15:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    store typed ptr %t3, %t4
+    store typed ptr %t3, %t1
+    resume
+
+  block ^catch_next_16:
+    store typed ptr %t3, %t4
+    store typed ptr %t3, %t1
+    resume
+
+  block ^lor_rhs_17:
+    eh_try ^cleanup_action_1
+    %t39 = load volatile i32 $input
+    %t40 = call i32 @recursion(%t39)
+    %t41 = cmp ne i32 %t40, 45
+    eh_end
+    branch %t41, ^return_cleanup_action_4, ^if_end_18
+
+  block ^if_end_18:
+    jump ^return_cleanup_action_4
+}
+function @Base___Base__deleting_entry(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN4BaseD0Ev, inline_hint=yes] {
+  block ^entry:
+    %t1 = addr @Base__vtable
+    %t2 = index i8 %t1, 16
+    store typed ptr %t2, %this
+    call void @operatordelete(%this)
+    return void
+}
+function @Base___Base(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN4BaseD1Ev, inline_hint=yes] {
+  block ^entry:
+    %t1 = addr @Base__vtable
+    %t2 = index i8 %t1, 16
+    store typed ptr %t2, %this
+    return void
+}
+function @Derived___Derived__deleting_entry(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN7DerivedD0Ev, inline_hint=yes] {
+  block ^entry:
+    %t1 = addr @Base__vtable
+    %t2 = index i8 %t1, 16
+    store typed ptr %t2, %this
+    call void @operatordelete(%this)
+    return void
+}
+function @Derived___Derived(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN7DerivedD1Ev, inline_hint=yes] {
+  block ^entry:
+    %t1 = addr @Base__vtable
+    %t2 = index i8 %t1, 16
+    store typed ptr %t2, %this
+    return void
+}
+function @Base__value(%this : ptr [object_bytes=8], %x : i32) -> i32 [binding=weak, object=_ZN4Base5valueEi, inline_hint=yes] {
+  block ^entry:
+    %t1 = binary add nowrap i32 %x, 1
+    return i32 %t1
+}
+function @Derived__value(%this : ptr [object_bytes=8], %x : i32) -> i32 [binding=weak, object=_ZN7Derived5valueEi, inline_hint=yes] {
+  block ^entry:
+    %t1 = binary add nowrap i32 %x, 7
+    return i32 %t1
+}
+alias object _ZN4BaseD2Ev = @Base___Base

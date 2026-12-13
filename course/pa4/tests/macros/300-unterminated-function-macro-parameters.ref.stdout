@@ -1,0 +1,1 @@
+ERROR: tests/macros/300-unterminated-function-macro-parameters.t:1:10: expected a macro parameter name

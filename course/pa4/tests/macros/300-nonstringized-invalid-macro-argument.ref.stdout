@@ -1,0 +1,1 @@
+ERROR: tests/macros/300-nonstringized-invalid-macro-argument.t:6:11: too few macro arguments

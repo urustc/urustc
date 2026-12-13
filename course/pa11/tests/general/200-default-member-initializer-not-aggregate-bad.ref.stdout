@@ -1,0 +1,1 @@
+ERROR: tests/general/200-default-member-initializer-not-aggregate-bad.t:2:16: no constructor for the initialization

@@ -1,0 +1,149 @@
+function @float_high(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %p, 4
+    %value = load f32 %t1
+    return f32 %value
+}
+function @float_low(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %value = load f32 %p
+    return f32 %value
+}
+function @signed_middle(%p : ptr) -> i16 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %p, 1
+    %t2 = load i16 %t1
+    return i16 %t2
+}
+function @double_high(%p : ptr) -> f64 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %p, 8
+    %value = load f64 %t1
+    return f64 %value
+}
+function @snapshot(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %p, 4
+    %t2 = load u32 %t1
+    store i64 0, %p
+    %value = copy f32 %t2
+    return f32 %value
+}
+function @volatile_word(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load volatile i64 %p
+    %high = binary ushr i64 %word, 32
+    %bits = convert trunc u32 i64 %high
+    %value = copy f32 %bits
+    return f32 %value
+}
+function @atomic_word(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = atomic_load i64 %p, 0
+    %high = binary ushr i64 %word, 32
+    %bits = convert trunc u32 i64 %high
+    %value = copy f32 %bits
+    return f32 %value
+}
+function @overwrite(%p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    store i64 0, %p
+    return void
+}
+function @snapshot_call(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %p, 4
+    %t2 = load u32 %t1
+    call void @overwrite(%p)
+    %value = copy f32 %t2
+    return f32 %value
+}
+function @shared_word(%p : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %word = load i64 %p
+    %high = binary ushr i64 %word, 32
+    %combined = binary xor i64 %word, %high
+    return i64 %combined
+}
+function @unaligned_bits(%p : ptr) -> u16 [no_inline=yes] {
+  block ^entry:
+    %word = load i64 %p
+    %middle = binary ushr i64 %word, 9
+    %value = convert trunc u16 i64 %middle
+    return u16 %value
+}
+function @numeric_float(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load i64 %p
+    %value = convert sitofp f32 i64 %word
+    return f32 %value
+}
+function @typed_alias(%p : ptr, %q : ptr, %replacement : i64) -> u32 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %p, 4
+    %af = load f32 %t1
+    store typed i64 %replacement, %q
+    %bf = load f32 %t1
+    %abits = copy u32 %af
+    %bbits = copy u32 %bf
+    %result = binary xor u32 %abits, %bbits
+    return u32 %result
+}
+function @main() -> i32 [role=entry] {
+  slot $cell : obj<16x16>
+
+  block ^entry:
+    %p = addr $cell
+    store i64 -9223372034141928492, %p
+    %high = call f32 @float_high(%p)
+    %high_bits = copy u32 %high
+    %a = cmp eq u32 %high_bits, 2147483648
+    %low = call f32 @float_low(%p)
+    %low_bits = copy u32 %low
+    %b = cmp eq u32 %low_bits, 2712847316
+    %middle = call i16 @signed_middle(%p)
+    %c = cmp eq i16 %middle, -19773
+    %unaligned = call u16 @unaligned_bits(%p)
+    %d = cmp eq u16 %unaligned, 55649
+    %shared = call i64 @shared_word(%p)
+    %e = cmp eq i64 %shared, -9223372036289412140
+    %volatile = call f32 @volatile_word(%p)
+    %volatile_bits = copy u32 %volatile
+    %f = cmp eq u32 %volatile_bits, 2147483648
+    %atomic = call f32 @atomic_word(%p)
+    %atomic_bits = copy u32 %atomic
+    %l = cmp eq u32 %atomic_bits, 2147483648
+    %call_saved = call f32 @snapshot_call(%p)
+    %call_bits = copy u32 %call_saved
+    %m = cmp eq u32 %call_bits, 2147483648
+    store i64 -9223372034141928492, %p
+    %saved = call f32 @snapshot(%p)
+    %saved_bits = copy u32 %saved
+    %g = cmp eq u32 %saved_bits, 2147483648
+    %zero = load i64 %p
+    %h = cmp eq i64 %zero, 0
+    store i128 85008284167932197934301285901991411712, %p
+    %double = call f64 @double_high(%p)
+    %double_bits = copy i64 %double
+    %i = cmp eq i64 %double_bits, 4608308318706860032
+    store i64 37, %p
+    %number = call f32 @numeric_float(%p)
+    %j = cmp eq f32 %number, 37f
+    store i64 -9223372034141928492, %p
+    %aliased = call u32 @typed_alias(%p, %p, 4575657224121271252)
+    %k = cmp eq u32 %aliased, 3212836864
+    %ab = binary and i64 %a, %b
+    %cd = binary and i64 %c, %d
+    %ef = binary and i64 %e, %f
+    %gh = binary and i64 %g, %h
+    %ij = binary and i64 %i, %j
+    %abcd = binary and i64 %ab, %cd
+    %efgh = binary and i64 %ef, %gh
+    %first = binary and i64 %abcd, %efgh
+    %ok = binary and i64 %ij, %first
+    %all = binary and i64 %k, %ok
+    %lm = binary and i64 %l, %m
+    %complete = binary and i64 %all, %lm
+    %t47 = select i32 %complete, 0, 1
+    return i32 %t47
+}

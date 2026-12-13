@@ -1,0 +1,1 @@
+ERROR: tests/general/100-bad-cv-auto-function-rvalue-reference-lvalue.t:4:10: invalid implicit conversion

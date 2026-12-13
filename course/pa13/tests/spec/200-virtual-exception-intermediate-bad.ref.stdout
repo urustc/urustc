@@ -1,0 +1,1 @@
+ERROR: tests/spec/200-virtual-exception-intermediate-bad.t:7:105: an overrider allows exceptions its overridden function does not

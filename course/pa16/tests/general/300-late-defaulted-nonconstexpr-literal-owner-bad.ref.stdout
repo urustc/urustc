@@ -1,0 +1,1 @@
+ERROR: tests/general/300-late-defaulted-nonconstexpr-literal-owner-bad.t:7:16: a constexpr variable of a type that is not a literal type

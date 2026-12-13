@@ -1,0 +1,1 @@
+ERROR: tests/compile/500-libm-intrinsic-arity-bad.t:2:33: no viable function for the call

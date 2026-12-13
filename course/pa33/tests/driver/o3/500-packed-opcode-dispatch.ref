@@ -1,0 +1,175 @@
+function @overwrite(%source : ptr) -> void [binding=strong, object=_Z9overwriteP6Opcode, no_inline=yes] {
+  block ^entry:
+    %t1 = index inbounds i8 [projection=field] %source, 9
+    store typed i64 200, %t1
+    return void
+}
+function @dispatch(%source : ptr, %length : i64, %remaining : ptr, %total : ptr, %step : ptr) -> void [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary mul i64 %length, 17
+    %t2 = index inbounds i8 %source, %t1
+    %t3 = cmp ult ptr %source, %t2
+    branch %t3, ^for_body_1, ^for_end_9
+
+  block ^for_body_1:
+    %t4 = phi ptr [^switch_end_8: %t24, ^entry: %source]
+    %t5 = load u8 %t4
+    switch %t5, ^switch_default_7, 0:^switch_case_2, 1:^switch_case_3, 2:^switch_case_4, 3:^switch_case_6
+
+  block ^switch_case_2:
+    %t6 = load typed i64 %total
+    %t7 = binary add nowrap i64 %t6, 1
+    store typed i64 %t7, %total
+    jump ^switch_end_8
+
+  block ^switch_case_3:
+    %t8 = load typed i64 %total
+    %t9 = binary add nowrap i64 %t8, 2
+    store typed i64 %t9, %total
+    jump ^switch_end_8
+
+  block ^switch_case_4:
+    %t10 = index i8 [projection=field] %t4, 1
+    %t11 = load ptr %t10
+    %t12 = index i8 [projection=field] %t4, 9
+    %t13 = load i64 %t12
+    %t14 = load typed i64 %remaining
+    %t15 = cmp gt i64 %t14, 0
+    branch %t15, ^while_body_5, ^switch_end_8
+
+  block ^while_body_5:
+    %t16 = phi i64 [^while_body_5: %t18, ^switch_case_4: %t14]
+    %t17 = binary sub nowrap i64 %t16, 1
+    store typed i64 %t17, %remaining
+    call void %step(%t11, %t13, %remaining, %total) as (%arg0 : ptr, %arg1 : i64, %arg2 : ptr, %arg3 : ptr) -> void
+    %t18 = load typed i64 %remaining
+    %t19 = cmp gt i64 %t18, 0
+    branch %t19, ^while_body_5, ^switch_end_8
+
+  block ^switch_case_6:
+    %t20 = load typed i64 %total
+    %t21 = binary add nowrap i64 %t20, 3
+    store typed i64 %t21, %total
+    jump ^switch_end_8
+
+  block ^switch_default_7:
+    %t22 = load typed i64 %total
+    %t23 = binary add nowrap i64 %t22, 4
+    store typed i64 %t23, %total
+    jump ^switch_end_8
+
+  block ^switch_end_8:
+    %t24 = index inbounds i8 %t4, 17
+    %t25 = cmp ult ptr %t24, %t2
+    branch %t25, ^for_body_1, ^for_end_9
+
+  block ^for_end_9:
+    return void
+}
+function @snapshot_before_write(%code : ptr) -> i64 [linkage=c, binding=strong, no_inline=yes] {
+  slot $opcode : obj<17x1>
+  slot $payload : obj<16x1>
+
+  block ^entry:
+    %t1 = addr $opcode
+    copyobj 17x1 %code, %t1
+    %t2 = load u8 %t1
+    switch %t2, ^switch_default_4, 0:^switch_case_1, 1:^switch_case_2, 2:^switch_case_3
+
+  block ^switch_case_1:
+    return i64 7
+
+  block ^switch_case_2:
+    return i64 8
+
+  block ^switch_case_3:
+    call void @overwrite(%code)
+    %t3 = addr $payload
+    %t4 = index inbounds i8 [projection=field] %t1, 1
+    copyobj 16x1 %t4, %t3
+    %t5 = index inbounds i8 [projection=field] %t3, 8
+    %t6 = load typed i64 %t5
+    return i64 %t6
+
+  block ^switch_default_4:
+    return i64 9
+}
+function @accumulate(%source : ptr, %length : i64, %__param2 : ptr, %total : ptr) -> void [binding=strong, object=_Z10accumulateP6OpcodelPlS1_] {
+  block ^entry:
+    call void @overwrite(%source)
+    %t1 = load typed i64 %total
+    %t2 = binary add nowrap i64 %length, %t1
+    store typed i64 %t2, %total
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $code : obj<68x1>
+  slot $remaining : i64
+  slot $total : i64
+  slot $changed : obj<17x1>
+
+  block ^entry:
+    %t1 = addr $code
+    store u8 0, %t1
+    %t2 = index inbounds i8 [projection=field] %t1, 1
+    store typed ptr 0, %t2
+    %t3 = index inbounds i8 [projection=field] %t1, 9
+    store typed i64 0, %t3
+    %t4 = index i8 %t1, 17
+    store u8 2, %t4
+    %t5 = index i8 [projection=field] %t1, 18
+    %t6 = index i8 [projection=field] %t1, 26
+    %t7 = index i8 %t1, 34
+    store u8 1, %t7
+    %t8 = index i8 [projection=field] %t1, 35
+    store typed ptr 0, %t8
+    %t9 = index i8 [projection=field] %t1, 43
+    store typed i64 0, %t9
+    %t10 = index i8 %t1, 51
+    store u8 9, %t10
+    %t11 = index i8 [projection=field] %t1, 52
+    store typed ptr 0, %t11
+    %t12 = index i8 [projection=field] %t1, 60
+    store typed i64 0, %t12
+    store ptr %t4, %t5
+    store i64 3, %t6
+    store typed i64 2, $remaining
+    store typed i64 0, $total
+    %t13 = addr $remaining
+    %t14 = addr $total
+    %t15 = addr @accumulate
+    call void @dispatch(%t1, 4, %t13, %t14, %t15)
+    %t16 = load typed i64 $total
+    %t17 = cmp ne i64 %t16, 13
+    branch %t17, ^if_then_2, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t18 = index i8 [projection=field] %t1, 26
+    %t19 = load typed i64 %t18
+    %t20 = cmp ne i64 %t19, 200
+    branch %t20, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    return i32 1
+
+  block ^if_end_3:
+    %t21 = addr $changed
+    store u8 2, %t21
+    %t22 = index inbounds i8 [projection=field] %t21, 1
+    store typed ptr 0, %t22
+    %t23 = index inbounds i8 [projection=field] %t21, 9
+    store typed i64 20, %t23
+    %t24 = call i64 @snapshot_before_write(%t21)
+    %t25 = cmp ne i64 %t24, 20
+    branch %t25, ^if_then_5, ^lor_rhs_4
+
+  block ^lor_rhs_4:
+    %t26 = index inbounds i8 [projection=field] %t21, 9
+    %t27 = load typed i64 %t26
+    %t28 = cmp ne i64 %t27, 200
+    %t29 = select i32 %t28, 2, 0
+    return i32 %t29
+
+  block ^if_then_5:
+    return i32 2
+}

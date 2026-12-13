@@ -1,0 +1,849 @@
+function @mutate(%value : u32, %state : ptr) -> u32 [binding=strong, object=_Z6mutatejP5State, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary mul u32 %t1, 33
+    %t3 = binary xor u32 %value, %t2
+    store typed u32 %t3, %state
+    %t4 = index inbounds i8 [projection=field] %state, 4
+    %t5 = load typed u32 %t4
+    %t6 = binary add u32 %t5, 1
+    store typed u32 %t6, %t4
+    %t7 = index inbounds i8 [projection=field] %state, 8
+    %t8 = load typed u32 %t7
+    %t9 = binary xor u32 %value, %t8
+    %t10 = binary mul u32 %t9, 17
+    store typed u32 %t10, %t7
+    %t11 = binary add u32 %t3, 7
+    return u32 %t11
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $s0 : obj<12x4>
+  slot $s1 : obj<12x4>
+  slot $s2 : obj<12x4>
+  slot $s3 : obj<12x4>
+  slot $s4 : obj<12x4>
+  slot $s5 : obj<12x4>
+  slot $s6 : obj<12x4>
+  slot $s7 : obj<12x4>
+  slot $s8 : obj<12x4>
+  slot $s9 : obj<12x4>
+  slot $s10 : obj<12x4>
+  slot $s11 : obj<12x4>
+  slot $s12 : obj<12x4>
+  slot $s13 : obj<12x4>
+  slot $s14 : obj<12x4>
+  slot $s15 : obj<12x4>
+
+  block ^entry:
+    %t1 = addr $s0
+    store typed u32 305419896, %t1
+    %t2 = index inbounds i8 [projection=field] %t1, 4
+    store typed u32 0, %t2
+    %t3 = index inbounds i8 [projection=field] %t1, 8
+    store typed u32 0, %t3
+    %t4 = addr @mutate
+    %t5 = call u32 @exercise(%t4, %t1)
+    %t6 = cmp ne u32 %t5, 4294967292
+    branch %t6, ^if_then_2, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t7 = addr $s1
+    store typed u32 305419896, %t7
+    %t8 = index inbounds i8 [projection=field] %t7, 4
+    store typed u32 0, %t8
+    %t9 = index inbounds i8 [projection=field] %t7, 8
+    store typed u32 0, %t9
+    %t10 = call u32 @exercise__2(%t4, %t7)
+    %t11 = cmp ne u32 %t10, 2551510890
+    branch %t11, ^if_then_6, ^lor_rhs_3
+
+  block ^if_then_2:
+    return i32 1
+
+  block ^lor_rhs_3:
+    %t12 = load typed u32 %t7
+    %t13 = cmp ne u32 %t12, 1743456397
+    branch %t13, ^if_then_6, ^lor_rhs_4
+
+  block ^lor_rhs_4:
+    %t14 = index inbounds i8 [projection=field] %t7, 4
+    %t15 = load typed u32 %t14
+    %t16 = cmp ne u32 %t15, 1
+    branch %t16, ^if_then_6, ^lor_rhs_5
+
+  block ^lor_rhs_5:
+    %t17 = index inbounds i8 [projection=field] %t7, 8
+    %t18 = load typed u32 %t17
+    %t19 = cmp ne u32 %t18, 882314565
+    branch %t19, ^if_then_6, ^if_end_7
+
+  block ^if_then_6:
+    return i32 1
+
+  block ^if_end_7:
+    %t20 = addr $s2
+    store typed u32 305419896, %t20
+    %t21 = index inbounds i8 [projection=field] %t20, 4
+    store typed u32 0, %t21
+    %t22 = index inbounds i8 [projection=field] %t20, 8
+    store typed u32 0, %t22
+    %t23 = call u32 @exercise__3(%t4, %t20)
+    %t24 = cmp ne u32 %t23, 1873748474
+    branch %t24, ^if_then_11, ^lor_rhs_8
+
+  block ^lor_rhs_8:
+    %t25 = load typed u32 %t20
+    %t26 = cmp ne u32 %t25, 130233125
+    branch %t26, ^if_then_11, ^lor_rhs_9
+
+  block ^lor_rhs_9:
+    %t27 = index inbounds i8 [projection=field] %t20, 4
+    %t28 = load typed u32 %t27
+    %t29 = cmp ne u32 %t28, 2
+    branch %t29, ^if_then_11, ^lor_rhs_10
+
+  block ^lor_rhs_10:
+    %t30 = index inbounds i8 [projection=field] %t20, 8
+    %t31 = load typed u32 %t30
+    %t32 = cmp ne u32 %t31, 3066209789
+    branch %t32, ^if_then_11, ^if_end_12
+
+  block ^if_then_11:
+    return i32 1
+
+  block ^if_end_12:
+    %t33 = addr $s3
+    store typed u32 305419896, %t33
+    %t34 = index inbounds i8 [projection=field] %t33, 4
+    store typed u32 0, %t34
+    %t35 = index inbounds i8 [projection=field] %t33, 8
+    store typed u32 0, %t35
+    %t36 = call u32 @exercise__4(%t4, %t33)
+    %t37 = cmp ne u32 %t36, 1370289332
+    branch %t37, ^if_then_16, ^lor_rhs_13
+
+  block ^lor_rhs_13:
+    %t38 = load typed u32 %t33
+    %t39 = cmp ne u32 %t38, 3393647930
+    branch %t39, ^if_then_16, ^lor_rhs_14
+
+  block ^lor_rhs_14:
+    %t40 = index inbounds i8 [projection=field] %t33, 4
+    %t41 = load typed u32 %t40
+    %t42 = cmp ne u32 %t41, 3
+    branch %t42, ^if_then_16, ^lor_rhs_15
+
+  block ^lor_rhs_15:
+    %t43 = index inbounds i8 [projection=field] %t33, 8
+    %t44 = load typed u32 %t43
+    %t45 = cmp ne u32 %t44, 4069710674
+    branch %t45, ^if_then_16, ^if_end_17
+
+  block ^if_then_16:
+    return i32 1
+
+  block ^if_end_17:
+    %t46 = addr $s4
+    store typed u32 305419896, %t46
+    %t47 = index inbounds i8 [projection=field] %t46, 4
+    store typed u32 0, %t47
+    %t48 = index inbounds i8 [projection=field] %t46, 8
+    store typed u32 0, %t48
+    %t49 = call u32 @exercise__5(%t4, %t46)
+    %t50 = cmp ne u32 %t49, 300127489
+    branch %t50, ^if_then_21, ^lor_rhs_18
+
+  block ^lor_rhs_18:
+    %t51 = load typed u32 %t46
+    %t52 = cmp ne u32 %t51, 1247607277
+    branch %t52, ^if_then_21, ^lor_rhs_19
+
+  block ^lor_rhs_19:
+    %t53 = index inbounds i8 [projection=field] %t46, 4
+    %t54 = load typed u32 %t53
+    %t55 = cmp ne u32 %t54, 4
+    branch %t55, ^if_then_21, ^lor_rhs_20
+
+  block ^lor_rhs_20:
+    %t56 = index inbounds i8 [projection=field] %t46, 8
+    %t57 = load typed u32 %t56
+    %t58 = cmp ne u32 %t57, 4189306053
+    branch %t58, ^if_then_21, ^if_end_22
+
+  block ^if_then_21:
+    return i32 1
+
+  block ^if_end_22:
+    %t59 = addr $s5
+    store typed u32 305419896, %t59
+    %t60 = index inbounds i8 [projection=field] %t59, 4
+    store typed u32 0, %t60
+    %t61 = index inbounds i8 [projection=field] %t59, 8
+    store typed u32 0, %t61
+    %t62 = call u32 @exercise__6(%t4, %t59)
+    %t63 = cmp ne u32 %t62, 2019334652
+    branch %t63, ^if_then_26, ^lor_rhs_23
+
+  block ^lor_rhs_23:
+    %t64 = load typed u32 %t59
+    %t65 = cmp ne u32 %t64, 270415495
+    branch %t65, ^if_then_26, ^lor_rhs_24
+
+  block ^lor_rhs_24:
+    %t66 = index inbounds i8 [projection=field] %t59, 4
+    %t67 = load typed u32 %t66
+    %t68 = cmp ne u32 %t67, 5
+    branch %t68, ^if_then_26, ^lor_rhs_25
+
+  block ^lor_rhs_25:
+    %t69 = index inbounds i8 [projection=field] %t59, 8
+    %t70 = load typed u32 %t69
+    %t71 = cmp ne u32 %t70, 2741830639
+    branch %t71, ^if_then_26, ^if_end_27
+
+  block ^if_then_26:
+    return i32 1
+
+  block ^if_end_27:
+    %t72 = addr $s6
+    store typed u32 305419896, %t72
+    %t73 = index inbounds i8 [projection=field] %t72, 4
+    store typed u32 0, %t73
+    %t74 = index inbounds i8 [projection=field] %t72, 8
+    store typed u32 0, %t74
+    %t75 = call u32 @exercise__7(%t4, %t72)
+    %t76 = cmp ne u32 %t75, 1250819180
+    branch %t76, ^if_then_31, ^lor_rhs_28
+
+  block ^lor_rhs_28:
+    %t77 = load typed u32 %t72
+    %t78 = cmp ne u32 %t77, 3126897488
+    branch %t78, ^if_then_31, ^lor_rhs_29
+
+  block ^lor_rhs_29:
+    %t79 = index inbounds i8 [projection=field] %t72, 4
+    %t80 = load typed u32 %t79
+    %t81 = cmp ne u32 %t80, 8
+    branch %t81, ^if_then_31, ^lor_rhs_30
+
+  block ^lor_rhs_30:
+    %t82 = index inbounds i8 [projection=field] %t72, 8
+    %t83 = load typed u32 %t82
+    %t84 = cmp ne u32 %t83, 1852791944
+    branch %t84, ^if_then_31, ^if_end_32
+
+  block ^if_then_31:
+    return i32 1
+
+  block ^if_end_32:
+    %t85 = addr $s7
+    store typed u32 305419896, %t85
+    %t86 = index inbounds i8 [projection=field] %t85, 4
+    store typed u32 0, %t86
+    %t87 = index inbounds i8 [projection=field] %t85, 8
+    store typed u32 0, %t87
+    %t88 = call u32 @exercise__8(%t4, %t85)
+    %t89 = cmp ne u32 %t88, 3
+    branch %t89, ^if_then_34, ^lor_rhs_33
+
+  block ^lor_rhs_33:
+    %t90 = addr $s8
+    store typed u32 305419896, %t90
+    %t91 = index inbounds i8 [projection=field] %t90, 4
+    store typed u32 0, %t91
+    %t92 = index inbounds i8 [projection=field] %t90, 8
+    store typed u32 0, %t92
+    %t93 = call u32 @exercise__9(%t4, %t90)
+    %t94 = cmp ne u32 %t93, 4294967292
+    branch %t94, ^if_then_36, ^lor_rhs_35
+
+  block ^if_then_34:
+    return i32 1
+
+  block ^lor_rhs_35:
+    %t95 = addr $s9
+    store typed u32 305419896, %t95
+    %t96 = index inbounds i8 [projection=field] %t95, 4
+    store typed u32 0, %t96
+    %t97 = index inbounds i8 [projection=field] %t95, 8
+    store typed u32 0, %t97
+    %t98 = call u32 @exercise__10(%t4, %t95)
+    %t99 = cmp ne u32 %t98, 2551510888
+    branch %t99, ^if_then_40, ^lor_rhs_37
+
+  block ^if_then_36:
+    return i32 1
+
+  block ^lor_rhs_37:
+    %t100 = load typed u32 %t95
+    %t101 = cmp ne u32 %t100, 1743456397
+    branch %t101, ^if_then_40, ^lor_rhs_38
+
+  block ^lor_rhs_38:
+    %t102 = index inbounds i8 [projection=field] %t95, 4
+    %t103 = load typed u32 %t102
+    %t104 = cmp ne u32 %t103, 1
+    branch %t104, ^if_then_40, ^lor_rhs_39
+
+  block ^lor_rhs_39:
+    %t105 = index inbounds i8 [projection=field] %t95, 8
+    %t106 = load typed u32 %t105
+    %t107 = cmp ne u32 %t106, 882314565
+    branch %t107, ^if_then_40, ^if_end_41
+
+  block ^if_then_40:
+    return i32 1
+
+  block ^if_end_41:
+    %t108 = addr $s10
+    store typed u32 305419896, %t108
+    %t109 = index inbounds i8 [projection=field] %t108, 4
+    store typed u32 0, %t109
+    %t110 = index inbounds i8 [projection=field] %t108, 8
+    store typed u32 0, %t110
+    %t111 = call u32 @exercise__11(%t4, %t108)
+    %t112 = cmp ne u32 %t111, 2421286339
+    branch %t112, ^if_then_45, ^lor_rhs_42
+
+  block ^lor_rhs_42:
+    %t113 = load typed u32 %t108
+    %t114 = cmp ne u32 %t113, 130165610
+    branch %t114, ^if_then_45, ^lor_rhs_43
+
+  block ^lor_rhs_43:
+    %t115 = index inbounds i8 [projection=field] %t108, 4
+    %t116 = load typed u32 %t115
+    %t117 = cmp ne u32 %t116, 2
+    branch %t117, ^if_then_45, ^lor_rhs_44
+
+  block ^lor_rhs_44:
+    %t118 = index inbounds i8 [projection=field] %t108, 8
+    %t119 = load typed u32 %t118
+    %t120 = cmp ne u32 %t119, 3065061762
+    branch %t120, ^if_then_45, ^if_end_46
+
+  block ^if_then_45:
+    return i32 1
+
+  block ^if_end_46:
+    %t121 = addr $s11
+    store typed u32 305419896, %t121
+    %t122 = index inbounds i8 [projection=field] %t121, 4
+    store typed u32 0, %t122
+    %t123 = index inbounds i8 [projection=field] %t121, 8
+    store typed u32 0, %t123
+    %t124 = call u32 @exercise__12(%t4, %t121)
+    %t125 = cmp ne u32 %t124, 939851475
+    branch %t125, ^if_then_50, ^lor_rhs_47
+
+  block ^lor_rhs_47:
+    %t126 = load typed u32 %t121
+    %t127 = cmp ne u32 %t126, 1081231405
+    branch %t127, ^if_then_50, ^lor_rhs_48
+
+  block ^lor_rhs_48:
+    %t128 = index inbounds i8 [projection=field] %t121, 4
+    %t129 = load typed u32 %t128
+    %t130 = cmp ne u32 %t129, 3
+    branch %t130, ^if_then_50, ^lor_rhs_49
+
+  block ^lor_rhs_49:
+    %t131 = index inbounds i8 [projection=field] %t121, 8
+    %t132 = load typed u32 %t131
+    %t133 = cmp ne u32 %t132, 3470039829
+    branch %t133, ^if_then_50, ^if_end_51
+
+  block ^if_then_50:
+    return i32 1
+
+  block ^if_end_51:
+    %t134 = addr $s12
+    store typed u32 305419896, %t134
+    %t135 = index inbounds i8 [projection=field] %t134, 4
+    store typed u32 0, %t135
+    %t136 = index inbounds i8 [projection=field] %t134, 8
+    store typed u32 0, %t136
+    %t137 = call u32 @exercise__13(%t4, %t134)
+    %t138 = cmp ne u32 %t137, 73940559
+    branch %t138, ^if_then_55, ^lor_rhs_52
+
+  block ^lor_rhs_52:
+    %t139 = load typed u32 %t134
+    %t140 = cmp ne u32 %t139, 970137455
+    branch %t140, ^if_then_55, ^lor_rhs_53
+
+  block ^lor_rhs_53:
+    %t141 = index inbounds i8 [projection=field] %t134, 4
+    %t142 = load typed u32 %t141
+    %t143 = cmp ne u32 %t142, 4
+    branch %t143, ^if_then_55, ^lor_rhs_54
+
+  block ^lor_rhs_54:
+    %t144 = index inbounds i8 [projection=field] %t134, 8
+    %t145 = load typed u32 %t144
+    %t146 = cmp ne u32 %t145, 124255015
+    branch %t146, ^if_then_55, ^if_end_56
+
+  block ^if_then_55:
+    return i32 1
+
+  block ^if_end_56:
+    %t147 = addr $s13
+    store typed u32 305419896, %t147
+    %t148 = index inbounds i8 [projection=field] %t147, 4
+    store typed u32 0, %t148
+    %t149 = index inbounds i8 [projection=field] %t147, 8
+    store typed u32 0, %t149
+    %t150 = call u32 @exercise__14(%t4, %t147)
+    %t151 = cmp ne u32 %t150, 2946688875
+    branch %t151, ^if_then_60, ^lor_rhs_57
+
+  block ^lor_rhs_57:
+    %t152 = load typed u32 %t147
+    %t153 = cmp ne u32 %t152, 1444892981
+    branch %t153, ^if_then_60, ^lor_rhs_58
+
+  block ^lor_rhs_58:
+    %t154 = index inbounds i8 [projection=field] %t147, 4
+    %t155 = load typed u32 %t154
+    %t156 = cmp ne u32 %t155, 5
+    branch %t156, ^if_then_60, ^lor_rhs_59
+
+  block ^lor_rhs_59:
+    %t157 = index inbounds i8 [projection=field] %t147, 8
+    %t158 = load typed u32 %t157
+    %t159 = cmp ne u32 %t158, 2058572365
+    branch %t159, ^if_then_60, ^if_end_61
+
+  block ^if_then_60:
+    return i32 1
+
+  block ^if_end_61:
+    %t160 = addr $s14
+    store typed u32 305419896, %t160
+    %t161 = index inbounds i8 [projection=field] %t160, 4
+    store typed u32 0, %t161
+    %t162 = index inbounds i8 [projection=field] %t160, 8
+    store typed u32 0, %t162
+    %t163 = call u32 @exercise__15(%t4, %t160)
+    %t164 = cmp ne u32 %t163, 1426575603
+    branch %t164, ^if_then_65, ^lor_rhs_62
+
+  block ^lor_rhs_62:
+    %t165 = load typed u32 %t160
+    %t166 = cmp ne u32 %t165, 1646076570
+    branch %t166, ^if_then_65, ^lor_rhs_63
+
+  block ^lor_rhs_63:
+    %t167 = index inbounds i8 [projection=field] %t160, 4
+    %t168 = load typed u32 %t167
+    %t169 = cmp ne u32 %t168, 8
+    branch %t169, ^if_then_65, ^lor_rhs_64
+
+  block ^lor_rhs_64:
+    %t170 = index inbounds i8 [projection=field] %t160, 8
+    %t171 = load typed u32 %t170
+    %t172 = cmp ne u32 %t171, 2403971506
+    branch %t172, ^if_then_65, ^if_end_66
+
+  block ^if_then_65:
+    return i32 1
+
+  block ^if_end_66:
+    %t173 = addr $s15
+    store typed u32 305419896, %t173
+    %t174 = index inbounds i8 [projection=field] %t173, 4
+    store typed u32 0, %t174
+    %t175 = index inbounds i8 [projection=field] %t173, 8
+    store typed u32 0, %t175
+    %t176 = call u32 @exercise__16(%t4, %t173)
+    %t177 = cmp ne u32 %t176, 3
+    %t178 = convert trunc i32 i64 %t177
+    return i32 %t178
+}
+function @exercise(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin4ELin4ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    return u32 4294967292
+}
+function @exercise__2(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin3ELin2ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary add u32 %t1, 4294967293
+    %t3 = binary ushr u32 %t2, 3
+    %t4 = binary xor u32 %t2, %t3
+    %t5 = binary mul u32 %t4, 13
+    %t6 = binary add u32 %t5, 4294966638
+    %t7 = binary shl u32 %t6, 7
+    %t8 = binary xor u32 %t6, %t7
+    %t9 = binary ushr u32 %t8, 11
+    %t10 = binary add u32 %t8, %t9
+    %t11 = call u32 %operation(%t10, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t12 = binary xor u32 %t11, 4294967294
+    return u32 %t12
+}
+function @exercise__3(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin2ELi0ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary add u32 %t1, 4294967294
+    %t3 = binary ushr u32 %t2, 3
+    %t4 = binary xor u32 %t2, %t3
+    %t5 = binary mul u32 %t4, 13
+    %t6 = binary add u32 %t5, 4294966859
+    %t7 = binary shl u32 %t6, 7
+    %t8 = binary xor u32 %t6, %t7
+    %t9 = binary ushr u32 %t8, 11
+    %t10 = binary add u32 %t8, %t9
+    %t11 = call u32 %operation(%t10, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t12 = load typed u32 %state
+    %t13 = binary add u32 %t12, 4294967295
+    %t14 = binary ushr u32 %t13, 3
+    %t15 = binary xor u32 %t13, %t14
+    %t16 = binary mul u32 %t15, 13
+    %t17 = binary add u32 %t16, 4294967080
+    %t18 = binary shl u32 %t17, 7
+    %t19 = binary xor u32 %t17, %t18
+    %t20 = binary ushr u32 %t19, 11
+    %t21 = binary add u32 %t19, %t20
+    %t22 = call u32 %operation(%t21, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t23 = binary add u32 %t11, %t22
+    return u32 %t23
+}
+function @exercise__4(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin1ELi2ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary add u32 %t1, 4294967295
+    %t3 = binary ushr u32 %t2, 3
+    %t4 = binary xor u32 %t2, %t3
+    %t5 = binary mul u32 %t4, 13
+    %t6 = binary add u32 %t5, 4294967080
+    %t7 = binary shl u32 %t6, 7
+    %t8 = binary xor u32 %t6, %t7
+    %t9 = binary ushr u32 %t8, 11
+    %t10 = binary add u32 %t8, %t9
+    %t11 = call u32 %operation(%t10, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t12 = load typed u32 %state
+    %t13 = binary ushr u32 %t12, 3
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary mul u32 %t14, 13
+    %t16 = binary add u32 %t15, 5
+    %t17 = binary shl u32 %t16, 7
+    %t18 = binary xor u32 %t16, %t17
+    %t19 = binary ushr u32 %t18, 11
+    %t20 = binary add u32 %t18, %t19
+    %t21 = call u32 %operation(%t20, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t22 = binary add u32 %t11, %t21
+    %t23 = load typed u32 %state
+    %t24 = binary add u32 %t23, 1
+    %t25 = binary ushr u32 %t24, 3
+    %t26 = binary xor u32 %t24, %t25
+    %t27 = binary mul u32 %t26, 13
+    %t28 = binary add u32 %t27, 226
+    %t29 = binary shl u32 %t28, 7
+    %t30 = binary xor u32 %t28, %t29
+    %t31 = binary ushr u32 %t30, 11
+    %t32 = binary add u32 %t30, %t31
+    %t33 = call u32 %operation(%t32, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t34 = binary add u32 %t22, %t33
+    %t35 = binary xor u32 %t34, 2
+    return u32 %t35
+}
+function @exercise__5(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi0ELi4ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_body_1: %t18, ^entry: 0]
+    %t2 = phi i32 [^for_body_1: %t19, ^entry: 0]
+    %t3 = load typed u32 %state
+    %t4 = copy u32 %t2
+    %t5 = binary add u32 %t3, %t4
+    %t6 = binary ushr u32 %t5, 3
+    %t7 = binary xor u32 %t5, %t6
+    %t8 = binary mul nowrap i32 %t2, 17
+    %t9 = copy u32 %t8
+    %t10 = binary add u32 %t7, %t9
+    %t11 = binary mul u32 %t10, 13
+    %t12 = binary add u32 %t11, 5
+    %t13 = binary shl u32 %t12, 7
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary ushr u32 %t14, 11
+    %t16 = binary add u32 %t14, %t15
+    %t17 = call u32 %operation(%t16, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t18 = binary add u32 %t17, %t1
+    %t19 = binary add nowrap i32 %t2, 1
+    %t20 = cmp lt i32 %t19, 4
+    branch %t20, ^for_body_1, ^for_end_2
+
+  block ^for_end_2:
+    %t21 = phi u32 [^for_body_1: %t18]
+    %t22 = phi i32 [^for_body_1: %t19]
+    %t23 = copy u32 %t22
+    %t24 = binary xor u32 %t23, %t21
+    return u32 %t24
+}
+function @exercise__6(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi1ELi6ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_body_1: %t18, ^entry: 0]
+    %t2 = phi i32 [^for_body_1: %t19, ^entry: 1]
+    %t3 = load typed u32 %state
+    %t4 = copy u32 %t2
+    %t5 = binary add u32 %t3, %t4
+    %t6 = binary ushr u32 %t5, 3
+    %t7 = binary xor u32 %t5, %t6
+    %t8 = binary mul nowrap i32 %t2, 17
+    %t9 = copy u32 %t8
+    %t10 = binary add u32 %t7, %t9
+    %t11 = binary mul u32 %t10, 13
+    %t12 = binary add u32 %t11, 5
+    %t13 = binary shl u32 %t12, 7
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary ushr u32 %t14, 11
+    %t16 = binary add u32 %t14, %t15
+    %t17 = call u32 %operation(%t16, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t18 = binary add u32 %t17, %t1
+    %t19 = binary add nowrap i32 %t2, 1
+    %t20 = cmp lt i32 %t19, 6
+    branch %t20, ^for_body_1, ^for_end_2
+
+  block ^for_end_2:
+    %t21 = phi u32 [^for_body_1: %t18]
+    %t22 = phi i32 [^for_body_1: %t19]
+    %t23 = copy u32 %t22
+    %t24 = binary xor u32 %t23, %t21
+    return u32 %t24
+}
+function @exercise__7(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi2ELi10ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_body_1: %t18, ^entry: 0]
+    %t2 = phi i32 [^for_body_1: %t19, ^entry: 2]
+    %t3 = load typed u32 %state
+    %t4 = copy u32 %t2
+    %t5 = binary add u32 %t3, %t4
+    %t6 = binary ushr u32 %t5, 3
+    %t7 = binary xor u32 %t5, %t6
+    %t8 = binary mul nowrap i32 %t2, 17
+    %t9 = copy u32 %t8
+    %t10 = binary add u32 %t7, %t9
+    %t11 = binary mul u32 %t10, 13
+    %t12 = binary add u32 %t11, 5
+    %t13 = binary shl u32 %t12, 7
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary ushr u32 %t14, 11
+    %t16 = binary add u32 %t14, %t15
+    %t17 = call u32 %operation(%t16, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t18 = binary add u32 %t17, %t1
+    %t19 = binary add nowrap i32 %t2, 1
+    %t20 = cmp lt i32 %t19, 10
+    branch %t20, ^for_body_1, ^for_end_2
+
+  block ^for_end_2:
+    %t21 = phi u32 [^for_body_1: %t18]
+    %t22 = phi i32 [^for_body_1: %t19]
+    %t23 = copy u32 %t22
+    %t24 = binary xor u32 %t23, %t21
+    return u32 %t24
+}
+function @exercise__8(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi3ELi2ELb0EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    return u32 3
+}
+function @exercise__9(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin4ELin4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    return u32 4294967292
+}
+function @exercise__10(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin3ELin4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary add u32 %t1, 4294967293
+    %t3 = binary ushr u32 %t2, 3
+    %t4 = binary xor u32 %t2, %t3
+    %t5 = binary mul u32 %t4, 13
+    %t6 = binary add u32 %t5, 4294966638
+    %t7 = binary shl u32 %t6, 7
+    %t8 = binary xor u32 %t6, %t7
+    %t9 = binary ushr u32 %t8, 11
+    %t10 = binary add u32 %t8, %t9
+    %t11 = call u32 %operation(%t10, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t12 = binary xor u32 %t11, 4294967292
+    return u32 %t12
+}
+function @exercise__11(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin2ELin4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary add u32 %t1, 4294967294
+    %t3 = binary ushr u32 %t2, 3
+    %t4 = binary xor u32 %t2, %t3
+    %t5 = binary mul u32 %t4, 13
+    %t6 = binary add u32 %t5, 4294966859
+    %t7 = binary shl u32 %t6, 7
+    %t8 = binary xor u32 %t6, %t7
+    %t9 = binary ushr u32 %t8, 11
+    %t10 = binary add u32 %t8, %t9
+    %t11 = call u32 %operation(%t10, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t12 = load typed u32 %state
+    %t13 = binary add u32 %t12, 4294967293
+    %t14 = binary ushr u32 %t13, 3
+    %t15 = binary xor u32 %t13, %t14
+    %t16 = binary mul u32 %t15, 13
+    %t17 = binary add u32 %t16, 4294966638
+    %t18 = binary shl u32 %t17, 7
+    %t19 = binary xor u32 %t17, %t18
+    %t20 = binary ushr u32 %t19, 11
+    %t21 = binary add u32 %t19, %t20
+    %t22 = call u32 %operation(%t21, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t23 = binary add u32 %t11, %t22
+    %t24 = binary xor u32 %t23, 4294967292
+    return u32 %t24
+}
+function @exercise__12(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILin1ELin4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %state
+    %t2 = binary add u32 %t1, 4294967295
+    %t3 = binary ushr u32 %t2, 3
+    %t4 = binary xor u32 %t2, %t3
+    %t5 = binary mul u32 %t4, 13
+    %t6 = binary add u32 %t5, 4294967080
+    %t7 = binary shl u32 %t6, 7
+    %t8 = binary xor u32 %t6, %t7
+    %t9 = binary ushr u32 %t8, 11
+    %t10 = binary add u32 %t8, %t9
+    %t11 = call u32 %operation(%t10, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t12 = load typed u32 %state
+    %t13 = binary add u32 %t12, 4294967294
+    %t14 = binary ushr u32 %t13, 3
+    %t15 = binary xor u32 %t13, %t14
+    %t16 = binary mul u32 %t15, 13
+    %t17 = binary add u32 %t16, 4294966859
+    %t18 = binary shl u32 %t17, 7
+    %t19 = binary xor u32 %t17, %t18
+    %t20 = binary ushr u32 %t19, 11
+    %t21 = binary add u32 %t19, %t20
+    %t22 = call u32 %operation(%t21, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t23 = binary add u32 %t11, %t22
+    %t24 = load typed u32 %state
+    %t25 = binary add u32 %t24, 4294967293
+    %t26 = binary ushr u32 %t25, 3
+    %t27 = binary xor u32 %t25, %t26
+    %t28 = binary mul u32 %t27, 13
+    %t29 = binary add u32 %t28, 4294966638
+    %t30 = binary shl u32 %t29, 7
+    %t31 = binary xor u32 %t29, %t30
+    %t32 = binary ushr u32 %t31, 11
+    %t33 = binary add u32 %t31, %t32
+    %t34 = call u32 %operation(%t33, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t35 = binary add u32 %t23, %t34
+    %t36 = binary xor u32 %t35, 4294967292
+    return u32 %t36
+}
+function @exercise__13(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi0ELin4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_body_1: %t18, ^entry: 0]
+    %t2 = phi i32 [^for_body_1: %t19, ^entry: 0]
+    %t3 = load typed u32 %state
+    %t4 = copy u32 %t2
+    %t5 = binary add u32 %t3, %t4
+    %t6 = binary ushr u32 %t5, 3
+    %t7 = binary xor u32 %t5, %t6
+    %t8 = binary mul nowrap i32 %t2, 17
+    %t9 = copy u32 %t8
+    %t10 = binary add u32 %t7, %t9
+    %t11 = binary mul u32 %t10, 13
+    %t12 = binary add u32 %t11, 5
+    %t13 = binary shl u32 %t12, 7
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary ushr u32 %t14, 11
+    %t16 = binary add u32 %t14, %t15
+    %t17 = call u32 %operation(%t16, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t18 = binary add u32 %t17, %t1
+    %t19 = binary sub nowrap i32 %t2, 1
+    %t20 = cmp gt i32 %t19, -4
+    branch %t20, ^for_body_1, ^for_end_2
+
+  block ^for_end_2:
+    %t21 = phi u32 [^for_body_1: %t18]
+    %t22 = phi i32 [^for_body_1: %t19]
+    %t23 = copy u32 %t22
+    %t24 = binary xor u32 %t23, %t21
+    return u32 %t24
+}
+function @exercise__14(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi1ELin4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_body_1: %t18, ^entry: 0]
+    %t2 = phi i32 [^for_body_1: %t19, ^entry: 1]
+    %t3 = load typed u32 %state
+    %t4 = copy u32 %t2
+    %t5 = binary add u32 %t3, %t4
+    %t6 = binary ushr u32 %t5, 3
+    %t7 = binary xor u32 %t5, %t6
+    %t8 = binary mul nowrap i32 %t2, 17
+    %t9 = copy u32 %t8
+    %t10 = binary add u32 %t7, %t9
+    %t11 = binary mul u32 %t10, 13
+    %t12 = binary add u32 %t11, 5
+    %t13 = binary shl u32 %t12, 7
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary ushr u32 %t14, 11
+    %t16 = binary add u32 %t14, %t15
+    %t17 = call u32 %operation(%t16, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t18 = binary add u32 %t17, %t1
+    %t19 = binary sub nowrap i32 %t2, 1
+    %t20 = cmp gt i32 %t19, -4
+    branch %t20, ^for_body_1, ^for_end_2
+
+  block ^for_end_2:
+    %t21 = phi u32 [^for_body_1: %t18]
+    %t22 = phi i32 [^for_body_1: %t19]
+    %t23 = copy u32 %t22
+    %t24 = binary xor u32 %t23, %t21
+    return u32 %t24
+}
+function @exercise__15(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi2ELin6ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_body_1: %t18, ^entry: 0]
+    %t2 = phi i32 [^for_body_1: %t19, ^entry: 2]
+    %t3 = load typed u32 %state
+    %t4 = copy u32 %t2
+    %t5 = binary add u32 %t3, %t4
+    %t6 = binary ushr u32 %t5, 3
+    %t7 = binary xor u32 %t5, %t6
+    %t8 = binary mul nowrap i32 %t2, 17
+    %t9 = copy u32 %t8
+    %t10 = binary add u32 %t7, %t9
+    %t11 = binary mul u32 %t10, 13
+    %t12 = binary add u32 %t11, 5
+    %t13 = binary shl u32 %t12, 7
+    %t14 = binary xor u32 %t12, %t13
+    %t15 = binary ushr u32 %t14, 11
+    %t16 = binary add u32 %t14, %t15
+    %t17 = call u32 %operation(%t16, %state) as (%arg0 : u32, %arg1 : ptr) -> u32
+    %t18 = binary add u32 %t17, %t1
+    %t19 = binary sub nowrap i32 %t2, 1
+    %t20 = cmp gt i32 %t19, -6
+    branch %t20, ^for_body_1, ^for_end_2
+
+  block ^for_end_2:
+    %t21 = phi u32 [^for_body_1: %t18]
+    %t22 = phi i32 [^for_body_1: %t19]
+    %t23 = copy u32 %t22
+    %t24 = binary xor u32 %t23, %t21
+    return u32 %t24
+}
+function @exercise__16(%operation : ptr, %state : ptr) -> u32 [binding=weak, object=_Z8exerciseILi3ELi4ELb1EEjPFjjP5StateES1_, no_inline=yes] {
+  block ^entry:
+    return u32 3
+}

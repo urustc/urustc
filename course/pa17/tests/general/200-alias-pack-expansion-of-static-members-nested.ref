@@ -1,0 +1,6 @@
+global @lifted [binding=strong] = {
+  zero 1
+}
+global @proof [binding=strong] = {
+  zero 1
+}

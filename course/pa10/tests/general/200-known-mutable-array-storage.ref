@@ -1,0 +1,227 @@
+global @calls : i32 [binding=strong] = 0
+global @__constexpr_template__1 [storage=readonly, binding=internal] = {
+  i32 1
+  i32 2
+  zero 4
+}
+
+function @next() -> i32 [binding=strong, object=_Z4nextv] {
+  block ^entry:
+    %t1 = load volatile i32 @calls
+    %t2 = binary add nowrap i32 %t1, 1
+    store volatile i32 %t2, @calls
+    %t3 = load volatile i32 @calls
+    return i32 %t3
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $first : obj<12x4>
+  slot $second : obj<12x4>
+  slot $dynamic : obj<12x4>
+  slot $observed : obj<8x4>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+  slot $land__4 : i64
+  slot $land__5 : i64
+  slot $land__6 : i64
+  slot $land__7 : i64
+  slot $land__8 : i64
+  slot $land__9 : i64
+  slot $land__10 : i64
+  slot $land__11 : i64
+
+  block ^entry:
+    %t1 = addr $first
+    copyobj 12x4 @__constexpr_template__1, %t1
+    %t2 = addr $second
+    copyobj 12x4 @__constexpr_template__1, %t2
+    %t3 = addr $dynamic
+    store typed i32 4, %t3
+    %t4 = index i8 %t3, 4
+    %t5 = call i32 @next()
+    store typed i32 %t5, %t4
+    %t6 = index i8 %t3, 8
+    %t7 = call i32 @next()
+    store typed i32 %t7, %t6
+    %t8 = addr $observed
+    store volatile i32 5, %t8
+    %t9 = index i8 %t8, 4
+    store volatile i32 6, %t9
+    %t10 = addr $first
+    %t11 = index inbounds i32 [projection=array_element] %t10, 0
+    store typed i32 9, %t11
+    %t12 = addr $first
+    %t13 = addr $second
+    %t14 = cmp ne ptr %t12, %t13
+    branch %t14, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t15 = addr $first
+    %t16 = index inbounds i32 [projection=array_element] %t15, 0
+    %t17 = load typed i32 %t16
+    %t18 = cmp eq i32 %t17, 9
+    store typed i64 %t18, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t19 = load typed i64 $land__2
+    branch %t19, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t20 = addr $second
+    %t21 = index inbounds i32 [projection=array_element] %t20, 0
+    %t22 = load typed i32 %t21
+    %t23 = cmp eq i32 %t22, 1
+    store typed i64 %t23, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t24 = load typed i64 $land__3
+    branch %t24, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t25 = addr $second
+    %t26 = index inbounds i32 [projection=array_element] %t25, 1
+    %t27 = load typed i32 %t26
+    %t28 = cmp eq i32 %t27, 2
+    store typed i64 %t28, $land__4
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__4
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t29 = load typed i64 $land__4
+    branch %t29, ^land_rhs_13, ^land_short_14
+
+  block ^land_rhs_13:
+    %t30 = addr $second
+    %t31 = index inbounds i32 [projection=array_element] %t30, 2
+    %t32 = load typed i32 %t31
+    %t33 = cmp eq i32 %t32, 0
+    store typed i64 %t33, $land__5
+    jump ^land_end_15
+
+  block ^land_short_14:
+    store typed i64 0, $land__5
+    jump ^land_end_15
+
+  block ^land_end_15:
+    %t34 = load typed i64 $land__5
+    branch %t34, ^land_rhs_16, ^land_short_17
+
+  block ^land_rhs_16:
+    %t35 = addr $dynamic
+    %t36 = index inbounds i32 [projection=array_element] %t35, 0
+    %t37 = load typed i32 %t36
+    %t38 = cmp eq i32 %t37, 4
+    store typed i64 %t38, $land__6
+    jump ^land_end_18
+
+  block ^land_short_17:
+    store typed i64 0, $land__6
+    jump ^land_end_18
+
+  block ^land_end_18:
+    %t39 = load typed i64 $land__6
+    branch %t39, ^land_rhs_19, ^land_short_20
+
+  block ^land_rhs_19:
+    %t40 = addr $dynamic
+    %t41 = index inbounds i32 [projection=array_element] %t40, 1
+    %t42 = load typed i32 %t41
+    %t43 = cmp eq i32 %t42, 1
+    store typed i64 %t43, $land__7
+    jump ^land_end_21
+
+  block ^land_short_20:
+    store typed i64 0, $land__7
+    jump ^land_end_21
+
+  block ^land_end_21:
+    %t44 = load typed i64 $land__7
+    branch %t44, ^land_rhs_22, ^land_short_23
+
+  block ^land_rhs_22:
+    %t45 = addr $dynamic
+    %t46 = index inbounds i32 [projection=array_element] %t45, 2
+    %t47 = load typed i32 %t46
+    %t48 = cmp eq i32 %t47, 2
+    store typed i64 %t48, $land__8
+    jump ^land_end_24
+
+  block ^land_short_23:
+    store typed i64 0, $land__8
+    jump ^land_end_24
+
+  block ^land_end_24:
+    %t49 = load typed i64 $land__8
+    branch %t49, ^land_rhs_25, ^land_short_26
+
+  block ^land_rhs_25:
+    %t50 = load volatile i32 @calls
+    %t51 = cmp eq i32 %t50, 2
+    store typed i64 %t51, $land__9
+    jump ^land_end_27
+
+  block ^land_short_26:
+    store typed i64 0, $land__9
+    jump ^land_end_27
+
+  block ^land_end_27:
+    %t52 = load typed i64 $land__9
+    branch %t52, ^land_rhs_28, ^land_short_29
+
+  block ^land_rhs_28:
+    %t53 = addr $observed
+    %t54 = index inbounds i32 [projection=array_element] %t53, 0
+    %t55 = load volatile i32 %t54
+    %t56 = cmp eq i32 %t55, 5
+    store typed i64 %t56, $land__10
+    jump ^land_end_30
+
+  block ^land_short_29:
+    store typed i64 0, $land__10
+    jump ^land_end_30
+
+  block ^land_end_30:
+    %t57 = load typed i64 $land__10
+    branch %t57, ^land_rhs_31, ^land_short_32
+
+  block ^land_rhs_31:
+    %t58 = addr $observed
+    %t59 = index inbounds i32 [projection=array_element] %t58, 1
+    %t60 = load volatile i32 %t59
+    %t61 = cmp eq i32 %t60, 6
+    store typed i64 %t61, $land__11
+    jump ^land_end_33
+
+  block ^land_short_32:
+    store typed i64 0, $land__11
+    jump ^land_end_33
+
+  block ^land_end_33:
+    %t62 = load typed i64 $land__11
+    branch %t62, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t63 = load typed i32 $cond__1
+    return i32 %t63
+}

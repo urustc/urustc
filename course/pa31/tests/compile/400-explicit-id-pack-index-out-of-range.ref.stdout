@@ -1,0 +1,1 @@
+ERROR: tests/compile/400-explicit-id-pack-index-out-of-range.t:4:3: static assertion failed

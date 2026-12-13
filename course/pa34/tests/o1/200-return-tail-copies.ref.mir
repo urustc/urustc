@@ -1,0 +1,106 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @probe
+  abi
+    param %array -> rdi : ptr
+    param %key -> rsi : ptr
+    param %mask -> rdx : u32
+    return ptr -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    mov r8, 1
+    mov r9, 0
+    load.ptr rcx, [rdi+rax*8]
+    cmp.ptr rcx, -1
+    je ^found
+
+  block ^occupied
+    cmp.ptr rcx, rsi
+    je ^found
+
+  block ^check_tomb
+    cmp.ptr rcx, -2
+    je ^check_null
+
+  block ^step
+    lea.i32 rcx, [r8+1]
+    add.u32 rax, r8
+    and.u32 rax, rdx
+    zext.i32 r8, rcx
+    load.ptr rcx, [rdi+rax*8]
+    cmp.ptr rcx, -1
+    jne ^occupied
+
+  block ^empty_bucket
+    cmp.ptr r9, 0
+    je ^found
+
+  block ^old_tomb
+    ret r9
+
+  block ^check_null
+    cmp.ptr r9, 0
+    jne ^step
+
+  block ^remember
+    lea r9, [rdi+rax*8]
+    jmp ^step
+
+  block ^loop
+    load.ptr rcx, [rdi+rax*8]
+    cmp.ptr rcx, -1
+    jne ^occupied
+    jmp ^empty_bucket
+
+  block ^found
+    lea rax, [rdi+rax*8]
+    ret rax
+
+  block ^end
+    ret r9
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size 96
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r14 r15
+    slot $data -> [rbp-64] : obj<64x8>
+
+  block ^entry
+    lea rbx, [rbp-64]
+    store.ptr [rbx], -2
+    lea r14, [rbx+8]
+    store.ptr [r14], 3
+    store.ptr [rbx+24], -1
+    mov rdi, rbx
+    mov rsi, 3
+    mov rdx, 7
+    call @probe [args=(rdx,rsi,rdi)]
+    mov r15, rax
+    mov rdi, rbx
+    mov rsi, 4
+    mov rdx, 7
+    call @probe [args=(rdx,rsi,rdi)]
+    cmp.ptr r15, r14
+    setne r15
+    movzx r15, r15
+    cmp.ptr rax, rbx
+    setne rax
+    movzx rax, rax
+    or rax, r15
+    ret rax

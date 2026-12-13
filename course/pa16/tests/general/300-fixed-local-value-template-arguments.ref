@@ -1,0 +1,185 @@
+declare global @number_holder_15___value : i32 [binding=weak, object=_ZN13number_holderILi15EE5valueE]
+declare global @number_holder_13___value : i32 [binding=weak, object=_ZN13number_holderILi13EE5valueE]
+declare global @number_holder_17___value : i32 [binding=weak, object=_ZN13number_holderILi17EE5valueE]
+declare global @number_holder_1___value : i32 [binding=weak, object=_ZN13number_holderILi1EE5valueE]
+declare global @number_holder_8___value : i32 [binding=weak, object=_ZN13number_holderILi8EE5valueE]
+
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    %t1 = call i32 @check_fixed_values()
+    %t2 = call i32 @check_fixed_values__2()
+    %t3 = binary add nowrap i32 %t1, %t2
+    %t4 = call i32 @check_dependent_local()
+    %t5 = binary add nowrap i32 %t3, %t4
+    %t6 = call i32 @check_dependent_local__2()
+    %t7 = binary add nowrap i32 %t5, %t6
+    return i32 %t7
+}
+function @check_fixed_values() -> i32 [binding=weak, object=_Z18check_fixed_valuesIvEiv] {
+  slot $local : i32
+  slot $third : i32
+  slot $first : i32
+  slot $second : i32
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+
+  block ^entry:
+    store typed i32 15, $local
+    store typed i32 15, $third
+    store typed i32 13, $first
+    store typed i32 17, $second
+    %t1 = load typed i32 $first
+    %t2 = cmp eq i32 %t1, 13
+    branch %t2, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t3 = load typed i32 $second
+    %t4 = cmp eq i32 %t3, 17
+    store typed i64 %t4, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t5 = load typed i64 $land__2
+    branch %t5, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t6 = load typed i32 $third
+    %t7 = cmp eq i32 %t6, 15
+    store typed i64 %t7, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t8 = load typed i64 $land__3
+    branch %t8, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t9 = load typed i32 $cond__1
+    return i32 %t9
+}
+function @check_fixed_values__2() -> i32 [binding=weak, object=_Z18check_fixed_valuesIiEiv] {
+  slot $local : i32
+  slot $third : i32
+  slot $first : i32
+  slot $second : i32
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+
+  block ^entry:
+    store typed i32 15, $local
+    store typed i32 15, $third
+    store typed i32 13, $first
+    store typed i32 17, $second
+    %t1 = load typed i32 $first
+    %t2 = cmp eq i32 %t1, 13
+    branch %t2, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t3 = load typed i32 $second
+    %t4 = cmp eq i32 %t3, 17
+    store typed i64 %t4, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t5 = load typed i64 $land__2
+    branch %t5, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t6 = load typed i32 $third
+    %t7 = cmp eq i32 %t6, 15
+    store typed i64 %t7, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t8 = load typed i64 $land__3
+    branch %t8, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t9 = load typed i32 $cond__1
+    return i32 %t9
+}
+function @check_dependent_local() -> i32 [binding=weak, object=_Z21check_dependent_localIcEiv] {
+  slot $size : i32
+  slot $value : i32
+  slot $cond__1 : i32
+
+  block ^entry:
+    store typed i32 1, $size
+    store typed i32 1, $value
+    %t1 = load typed i32 $value
+    %t2 = const i64 1
+    %t3 = convert sext i64 i32 %t1
+    %t4 = cmp eq i64 %t3, %t2
+    branch %t4, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t5 = load typed i32 $cond__1
+    return i32 %t5
+}
+function @check_dependent_local__2() -> i32 [binding=weak, object=_Z21check_dependent_localIlEiv] {
+  slot $size : i32
+  slot $value : i32
+  slot $cond__1 : i32
+
+  block ^entry:
+    store typed i32 8, $size
+    store typed i32 8, $value
+    %t1 = load typed i32 $value
+    %t2 = const i64 8
+    %t3 = convert sext i64 i32 %t1
+    %t4 = cmp eq i64 %t3, %t2
+    branch %t4, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t5 = load typed i32 $cond__1
+    return i32 %t5
+}

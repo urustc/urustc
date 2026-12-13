@@ -1,0 +1,37 @@
+cppgm-extended
+
+Copyright 2026 The cppgm-extended Authors.
+
+Portions of the original CPPGM assignment descriptions, tests and starter code
+are copyright 2013 CPPGM Foundation. Original copyright notices are retained
+with inherited material.
+
+cppgm-extended is an independently maintained adaptation. Its authors have
+substantially edited, consolidated, renumbered and extended the original
+course into 35 assignments. The compiler implementation, reference tools,
+regenerated outputs and current teaching sequence are maintained by this
+project. Current PA numbers do not correspond to original CPPGM numbering.
+
+Questions about inherited material should be directed to the repository
+maintainers.
+
+The public WebAssembly and WASI C23 target headers originate in cppgm.
+Copyright 2026 The cppgm Authors. The Rust port retains their source bytes
+for installation in the target include tree.
+
+The private WASI C23 stdio headers originate in cppgm. The stream and
+scanner headers derive from the musl sources in wasi-libc revision
+2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13 (wasi-sdk-34). The accompanying
+wasi-libc licenses and musl copyright notice are in
+crates/runtime/src/wasi-c23/licenses/.
+
+The private WASI C23 math headers originate in cppgm. The binary128 gamma
+coefficient header includes work copyright 2006–2026 Arm Limited, licensed
+under MIT OR Apache-2.0 WITH LLVM-exception. The accompanying license notice
+is in crates/runtime/src/wasi-c23/licenses/arm-tgamma128.txt.
+
+Some course tests are reduced from, or are neighbors of, tests in the LLVM
+Project's clang/test suite (llvmorg-21.1.8). Those portions are copyright the
+LLVM Project contributors and are licensed under Apache-2.0 WITH
+LLVM-exception; each such test names its upstream file. The license text is
+in doc/llvm-license.txt.

@@ -1,0 +1,1 @@
+ERROR: tests/compile/500-namespace-qualified-builtin-bad.t:5:33: undeclared name

@@ -1,0 +1,2 @@
+ERROR: tests/directives/bad-include.h:1:2: unterminated conditional directive
+note: included from tests/directives/400-bad-include.t:3

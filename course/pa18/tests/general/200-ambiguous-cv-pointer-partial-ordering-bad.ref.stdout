@@ -1,0 +1,1 @@
+ERROR: tests/general/200-ambiguous-cv-pointer-partial-ordering-bad.t:20:10: ambiguous call to overloaded function

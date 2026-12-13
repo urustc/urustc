@@ -1,0 +1,1 @@
+ERROR: tests/general/400-argument-constructor-function-ambiguous-bad.t:2:191: the selected argument conversion is ambiguous

@@ -1,0 +1,116 @@
+//! LowIR representation, text format, builder and validation.
+#![allow(
+    non_snake_case,
+    non_camel_case_types,
+    non_upper_case_globals,
+    dead_code,
+    unused_imports
+)]
+use urc_asm::*;
+use urc_common::*;
+#[path = "ir_symbol_model.rs"]
+pub mod ir_symbol_model_h;
+#[path = "lowir/aggregate_shape.rs"]
+pub mod lowir_aggregate_shape_h;
+#[path = "lowir/argument_facts/validation.rs"]
+pub mod lowir_argument_facts_cpp;
+#[path = "lowir/argument_facts.rs"]
+pub mod lowir_argument_facts_h;
+#[path = "lowir/assembly_builder/construction.rs"]
+pub mod lowir_assembly_builder_cpp;
+#[path = "lowir/assembly_builder.rs"]
+pub mod lowir_assembly_builder_h;
+#[path = "lowir/assembly_functions.rs"]
+pub mod lowir_assembly_functions_cpp;
+#[path = "lowir/assembly_globals.rs"]
+pub mod lowir_assembly_globals_cpp;
+#[path = "lowir/assembly.rs"]
+pub mod lowir_assembly_h;
+#[path = "lowir/assembly_validation/checks.rs"]
+pub mod lowir_assembly_validation_cpp;
+#[path = "lowir/assembly_validation.rs"]
+pub mod lowir_assembly_validation_h;
+#[path = "lowir/assembly_writer/definitions.rs"]
+pub mod lowir_assembly_writer_cpp;
+#[path = "lowir/assembly_writer.rs"]
+pub mod lowir_assembly_writer_h;
+#[path = "lowir/body_construction.rs"]
+pub mod lowir_body_construction_cpp;
+#[path = "lowir/builder/construction.rs"]
+pub mod lowir_builder_cpp;
+#[path = "lowir/builder.rs"]
+pub mod lowir_builder_h;
+#[path = "lowir_c_vocabulary.rs"]
+pub mod lowir_c_vocabulary_h;
+#[path = "lowir/debug_info.rs"]
+pub mod lowir_debug_info_h;
+#[path = "lowir/debug_validation/checks.rs"]
+pub mod lowir_debug_validation_cpp;
+#[path = "lowir/debug_validation.rs"]
+pub mod lowir_debug_validation_h;
+#[path = "lowir/exercises/construction.rs"]
+pub mod lowir_exercises_cpp;
+#[path = "lowir/exercises.rs"]
+pub mod lowir_exercises_h;
+#[path = "lowir/instruction.rs"]
+pub mod lowir_instruction_h;
+#[path = "lowir_interface.rs"]
+pub mod lowir_interface_h;
+#[path = "lowir/literals/formatting.rs"]
+pub mod lowir_literals_cpp;
+#[path = "lowir/literals.rs"]
+pub mod lowir_literals_h;
+#[path = "lowir/local_kinds.rs"]
+pub mod lowir_local_kinds_h;
+#[path = "lowir_local_model.rs"]
+pub mod lowir_local_model_h;
+#[path = "lowir/local_names/spelling.rs"]
+pub mod lowir_local_names_cpp;
+#[path = "lowir/local_names.rs"]
+pub mod lowir_local_names_h;
+#[path = "lowir_model.rs"]
+pub mod lowir_model_h;
+#[path = "lowir/object_classes.rs"]
+pub mod lowir_object_classes_h;
+#[path = "lowir/program/ordering.rs"]
+pub mod lowir_program_cpp;
+#[path = "lowir/program.rs"]
+pub mod lowir_program_h;
+#[path = "lowir_records.rs"]
+pub mod lowir_records_h;
+#[path = "lowir/startup_sections/functions.rs"]
+pub mod lowir_startup_sections_cpp;
+#[path = "lowir/startup_sections.rs"]
+pub mod lowir_startup_sections_h;
+#[path = "lowir/text_lexer/scanning.rs"]
+pub mod lowir_text_lexer_cpp;
+#[path = "lowir/text_lexer.rs"]
+pub mod lowir_text_lexer_h;
+#[path = "lowir/text_parser_assembly.rs"]
+pub mod lowir_text_parser_assembly_cpp;
+#[path = "lowir/text_parser_body.rs"]
+pub mod lowir_text_parser_body_cpp;
+#[path = "lowir/text_parser/parsing.rs"]
+pub mod lowir_text_parser_cpp;
+#[path = "lowir/text_parser_debug.rs"]
+pub mod lowir_text_parser_debug_cpp;
+#[path = "lowir/text_parser_debug_scopes.rs"]
+pub mod lowir_text_parser_debug_scopes_cpp;
+#[path = "lowir/text_parser.rs"]
+pub mod lowir_text_parser_h;
+#[path = "lowir/text_reader/input.rs"]
+pub mod lowir_text_reader_cpp;
+#[path = "lowir/text_reader.rs"]
+pub mod lowir_text_reader_h;
+#[path = "lowir/text_writer/output.rs"]
+pub mod lowir_text_writer_cpp;
+#[path = "lowir/text_writer.rs"]
+pub mod lowir_text_writer_h;
+#[path = "lowir/types.rs"]
+pub mod lowir_types_h;
+#[path = "lowir/validator/checks.rs"]
+pub mod lowir_validator_cpp;
+#[path = "lowir/validator.rs"]
+pub mod lowir_validator_h;
+pub use urc_memory::lowir_name_table_h;
+pub mod body_loan;

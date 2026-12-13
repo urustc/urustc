@@ -1,0 +1,127 @@
+declare function @__cppgm_runtime_cxa_guard_acquire(%arg0 : ptr) -> i32 [linkage=c, binding=strong, object=__cxa_guard_acquire]
+declare function @__cppgm_runtime_cxa_guard_abort(%arg0 : ptr) -> void [linkage=c, binding=strong, object=__cxa_guard_abort]
+declare function @__cppgm_runtime_cxa_guard_release(%arg0 : ptr) -> void [linkage=c, binding=strong, object=__cxa_guard_release]
+declare function @operatornew(%arg0 : i64) -> ptr [role=allocate_memory, binding=strong, object=cppgm_builtin_operator_new]
+
+global @__local_static__get__decl0__p : ptr [binding=internal, object=_ZZ3getvE1p] = zero
+global @__local_static__get__decl0__p__guard : i64 [binding=internal, object=_ZGVZ3getvE1p] = zero
+
+function @get() -> ptr [binding=strong, object=_Z3getv] {
+  slot $call__1 : ptr
+
+  block ^entry:
+    %t1 = addr @__local_static__get__decl0__p__guard
+    %t2 = load i8 %t1
+    %t3 = cmp ne i8 %t2, 0
+    branch %t3, ^local_static_ready_1, ^local_static_ctor_run_3
+
+  block ^local_static_ctor_run_3:
+    %t4 = addr @__local_static__get__decl0__p__guard
+    %t5 = call i32 @__cppgm_runtime_cxa_guard_acquire(%t4)
+    %t6 = cmp ne i32 %t5, 0
+    branch %t6, ^local_static_init_2, ^local_static_ready_1
+
+  block ^local_static_init_2:
+    %t7 = addr @__local_static__get__decl0__p
+    eh_try ^cleanup_action_5
+    %t8 = convert sext i64 i32 24
+    %t9 = call ptr @operatornew(%t8)
+    store typed ptr %t9, $call__1
+    %t10 = load typed ptr $call__1
+    zeroinit 24x8 %t10
+    store typed ptr %t10, %t7
+    eh_end
+    jump ^call_unwind_end_6
+
+  block ^cleanup_resume_4:
+    resume
+
+  block ^cleanup_action_5:
+    %t11 = addr @__local_static__get__decl0__p__guard
+    call void @__cppgm_runtime_cxa_guard_abort(%t11)
+    jump ^cleanup_resume_4
+
+  block ^call_unwind_end_6:
+    %t12 = addr @__local_static__get__decl0__p__guard
+    call void @__cppgm_runtime_cxa_guard_release(%t12)
+    jump ^local_static_ready_1
+
+  block ^local_static_ready_1:
+    %t13 = load typed ptr @__local_static__get__decl0__p
+    return ptr %t13
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $p : ptr
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+
+  block ^entry:
+    %t1 = call ptr @get()
+    store typed ptr %t1, $p
+    %t2 = convert sext i64 i32 42
+    %t3 = load typed ptr $p
+    %t4 = index inbounds i8 [projection=field] %t3, 8
+    store typed i64 %t2, %t4
+    %t5 = load typed ptr $p
+    %t6 = call ptr @get()
+    %t7 = cmp ne ptr %t5, %t6
+    branch %t7, ^if_then_1, ^if_else_2
+
+  block ^if_then_1:
+    return i32 2
+
+  block ^if_else_2:
+    jump ^if_end_3
+
+  block ^if_end_3:
+    %t8 = load typed ptr $p
+    %t9 = index inbounds i8 [projection=field] %t8, 0
+    %t10 = load typed i64 %t9
+    %t11 = cmp eq i64 %t10, 0
+    branch %t11, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t12 = load typed ptr $p
+    %t13 = index inbounds i8 [projection=field] %t12, 8
+    %t14 = load typed i64 %t13
+    %t15 = cmp eq i64 %t14, 42
+    store typed i64 %t15, $land__2
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__2
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t16 = load typed i64 $land__2
+    branch %t16, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t17 = load typed ptr $p
+    %t18 = index inbounds i8 [projection=field] %t17, 16
+    %t19 = load typed i64 %t18
+    %t20 = cmp eq i64 %t19, 0
+    store typed i64 %t20, $land__3
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__3
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t21 = load typed i64 $land__3
+    branch %t21, ^cond_then_4, ^cond_else_5
+
+  block ^cond_then_4:
+    store typed i32 0, $cond__1
+    jump ^cond_end_6
+
+  block ^cond_else_5:
+    store typed i32 1, $cond__1
+    jump ^cond_end_6
+
+  block ^cond_end_6:
+    %t22 = load typed i32 $cond__1
+    return i32 %t22
+}

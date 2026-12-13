@@ -1,0 +1,46 @@
+declare function @host32(%tag : i32, %v : obj<32x32> [classes=sse256], %s : f64) -> obj<32x32> [result_classes=sse256]
+declare function @host_var32(%tag : i32) -> obj<32x32> [arity=variadic, result_classes=sse256]
+
+function @wide32(%tag : i32, %v : obj<32x32> [classes=sse256], %s : f64) -> obj<32x32> [result_classes=sse256] {
+  block ^entry:
+    %r = call obj<32x32> @host32(%tag, %v, %s)
+    return obj<32x32> %r
+}
+
+function @wide64(%fp : ptr, %v : obj<64x64> [classes=sse512]) -> obj<64x64> [result_classes=sse512] {
+  block ^entry:
+    %r = call obj<64x64> %fp(%v) as (%arg : obj<64x64> [classes=sse512]) -> obj<64x64> [result_classes=sse512]
+    return obj<64x64> %r
+}
+
+function @stack32(%fp : ptr, %v : obj<32x32> [classes=sse256]) -> obj<32x32> [result_classes=sse256] {
+  block ^entry:
+    %r = call obj<32x32> %fp(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, %v, 19) as (%a : f64, %b : f64, %c : f64, %d : f64, %e : f64, %f : f64, %g : f64, %h : f64, %arg : obj<32x32> [classes=sse256], %tag : i32) -> obj<32x32> [result_classes=sse256]
+    return obj<32x32> %r
+}
+
+function @stack64(%fp : ptr, %v : obj<64x64> [classes=sse512]) -> obj<64x64> [result_classes=sse512] {
+  block ^entry:
+    %r = call obj<64x64> %fp(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, %v, 23) as (%a : f64, %b : f64, %c : f64, %d : f64, %e : f64, %f : f64, %g : f64, %h : f64, %arg : obj<64x64> [classes=sse512], %tag : i32) -> obj<64x64> [result_classes=sse512]
+    return obj<64x64> %r
+}
+
+function @incoming_stack32(%a : f64, %b : f64, %c : f64, %d : f64, %e : f64, %f : f64, %g : f64, %h : f64, %v : obj<32x32> [classes=sse256]) -> obj<32x32> [result_classes=sse256] {
+  block ^entry:
+    return obj<32x32> %v
+}
+
+function @var32(%v : obj<32x32> [classes=sse256]) -> obj<32x32> [result_classes=sse256] {
+  block ^entry:
+    %r = call obj<32x32> @host_var32(31, %v, 2.5) [classes=1:sse256]
+    return obj<32x32> %r
+}
+
+function @incoming_var32(%tag : i32) -> obj<32x32> [arity=variadic, result_classes=sse256] {
+  slot $list : obj<24x8>
+  block ^entry:
+    %ap = addr $list
+    va_start %ap
+    %v = va_arg obj<32x32> %ap [classes=sse256]
+    return obj<32x32> %v
+}

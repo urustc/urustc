@@ -1,0 +1,1 @@
+ERROR: tests/general/200-ref-qualified-rvalue-rank-before-cv-bad.t:14:10: inaccessible member

@@ -1,0 +1,23 @@
+[package]
+name = "urc-driver"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+telemetry-off = ["urc-common/telemetry-off", "urc-asm/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt/telemetry-off", "urc-codegen-native/telemetry-off", "urc-codegen-wasm/telemetry-off", "urc-backend/telemetry-off", "urc-frontend-cpp/telemetry-off", "urc-runtime/telemetry-off"]
+
+[dependencies]
+urc-common = { path = "../common" }
+urc-asm = { path = "../asm" }
+urc-lowir = { path = "../lowir" }
+urc-lowir-opt = { path = "../lowir-opt" }
+urc-codegen-native = { path = "../codegen-native" }
+urc-codegen-wasm = { path = "../codegen-wasm" }
+urc-backend = { path = "../backend" }
+urc-frontend-cpp = { path = "../frontend-cpp" }
+urc-runtime = { path = "../runtime" }

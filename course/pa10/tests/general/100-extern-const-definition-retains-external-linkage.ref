@@ -1,0 +1,6 @@
+global @marker : u32 [storage=readonly, binding=strong] = 9
+
+function @read_marker() -> u32 [binding=strong, object=_Z11read_markerv] {
+  block ^entry:
+    return u32 9
+}

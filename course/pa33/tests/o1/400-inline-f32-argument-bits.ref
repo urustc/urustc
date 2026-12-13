@@ -1,0 +1,19 @@
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    return i32 61
+}
+function @bits_unsigned(%arg : f32) -> u32 {
+  block ^entry:
+    %t1 = copy u32 %arg
+    return u32 %t1
+}
+function @bits_signed(%arg : f32) -> i32 {
+  block ^entry:
+    %t1 = copy i32 %arg
+    return i32 %t1
+}
+function @bits_spilled(%arg : f32) -> u32 {
+  block ^entry:
+    %t1 = copy u32 %arg
+    return u32 %t1
+}

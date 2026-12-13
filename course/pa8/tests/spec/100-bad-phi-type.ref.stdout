@@ -1,0 +1,1 @@
+ERROR: phi incoming temporary type mismatch: a in function @main at tests/spec/100-bad-phi-type.t:7

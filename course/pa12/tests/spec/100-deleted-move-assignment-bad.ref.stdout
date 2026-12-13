@@ -1,0 +1,1 @@
+ERROR: tests/spec/100-deleted-move-assignment-bad.t:16:3: use of a deleted function

@@ -1,0 +1,1 @@
+ERROR: tests/general/500-type-pack-rejects-value-pack-bad.t:27:35: a value given for a type template parameter

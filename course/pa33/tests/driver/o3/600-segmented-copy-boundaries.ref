@@ -1,0 +1,486 @@
+global @__vector_literal_00000003000000020000000100000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 4294967296
+  i64 12884901890
+}
+global @__vector_literal_00000011000000110000001100000011 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 73014444049
+  i64 73014444049
+}
+global @__vector_literal_00000003000000030000000300000003 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 12884901891
+  i64 12884901891
+}
+global @__vector_literal_00000004000000040000000400000004 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 17179869188
+  i64 17179869188
+}
+global @__vector_literal_00000001000000010000000100000001 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 4294967297
+  i64 4294967297
+}
+
+function @copy_observed(%node : ptr, %dst : ptr, %src : ptr, %n : u32) -> void [binding=strong, object=_Z13copy_observedPPiPViPKij, no_inline=yes] {
+  block ^entry:
+    %t1 = convert zext i64 u32 %n
+    %t2 = binary mul i64 %t1, 4
+    %t3 = index i8 %src, %t2
+    branch %n, ^while_body_1, ^while_end_4
+
+  block ^while_body_1:
+    %t4 = phi ptr [^if_end_3: %t15, ^entry: %node]
+    %t5 = phi ptr [^if_end_3: %t14, ^entry: %dst]
+    %t6 = phi ptr [^if_end_3: %t16, ^entry: %src]
+    %t7 = load typed i32 %t6
+    store volatile i32 %t7, %t5
+    %t8 = index inbounds i8 %t5, 4
+    %t9 = load typed ptr %t4
+    %t10 = index inbounds i8 %t9, 32
+    %t11 = cmp eq ptr %t8, %t10
+    branch %t11, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    %t12 = index inbounds i8 %t4, 8
+    %t13 = load typed ptr %t12
+    jump ^if_end_3
+
+  block ^if_end_3:
+    %t14 = phi ptr [^if_then_2: %t13, ^while_body_1: %t8]
+    %t15 = phi ptr [^if_then_2: %t12, ^while_body_1: %t4]
+    %t16 = index inbounds i8 %t6, 4
+    %t17 = cmp ne ptr %t3, %t16
+    branch %t17, ^while_body_1, ^while_end_4
+
+  block ^while_end_4:
+    return void
+}
+function @byte_alias(%node : ptr, %dst : ptr, %replacement : ptr, %n : u32) -> i32 [binding=strong, object=_Z10byte_aliasPPiS_S_j, no_inline=yes] {
+  slot $replacement : ptr
+
+  block ^entry:
+    store typed ptr %replacement, $replacement
+    %t1 = addr $replacement
+    %t2 = load u8 %t1
+    %t3 = index u8 [projection=array_element] %t1, 1
+    %t4 = load u8 %t3
+    %t5 = index u8 [projection=array_element] %t1, 2
+    %t6 = load u8 %t5
+    branch %n, ^loop_preheader_1, ^while_end_5
+
+  block ^loop_preheader_1:
+    %t7 = index inbounds u8 [projection=array_element] %t1, 3
+    %t8 = load u8 %t7
+    %t9 = index inbounds u8 [projection=array_element] %t1, 4
+    %t10 = load u8 %t9
+    %t11 = index inbounds u8 [projection=array_element] %t1, 5
+    %t12 = load u8 %t11
+    %t13 = index inbounds u8 [projection=array_element] %t1, 6
+    %t14 = load u8 %t13
+    %t15 = index inbounds u8 [projection=array_element] %t1, 7
+    %t16 = load u8 %t15
+    %t17 = binary sub u32 %n, 1
+    jump ^while_body_2
+
+  block ^while_body_2:
+    %t18 = phi ptr [^if_end_4: %t38, ^loop_preheader_1: %node]
+    %t19 = phi ptr [^if_end_4: %t37, ^loop_preheader_1: %dst]
+    %t20 = phi i32 [^if_end_4: %t36, ^loop_preheader_1: 0]
+    %t21 = phi u32 [^if_end_4: %t39, ^loop_preheader_1: %t17]
+    store u8 %t2, %t18
+    %t22 = index inbounds u8 [projection=array_element] %t18, 1
+    store u8 %t4, %t22
+    %t23 = index inbounds u8 [projection=array_element] %t18, 2
+    store u8 %t6, %t23
+    %t24 = index inbounds u8 [projection=array_element] %t18, 3
+    store u8 %t8, %t24
+    %t25 = index inbounds u8 [projection=array_element] %t18, 4
+    store u8 %t10, %t25
+    %t26 = index inbounds u8 [projection=array_element] %t18, 5
+    store u8 %t12, %t26
+    %t27 = index inbounds u8 [projection=array_element] %t18, 6
+    store u8 %t14, %t27
+    %t28 = index inbounds u8 [projection=array_element] %t18, 7
+    store u8 %t16, %t28
+    %t29 = index inbounds i8 %t19, 4
+    %t30 = load typed ptr %t18
+    %t31 = index inbounds i8 %t30, 32
+    %t32 = cmp eq ptr %t29, %t31
+    branch %t32, ^if_then_3, ^if_end_4
+
+  block ^if_then_3:
+    %t33 = index inbounds i8 %t18, 8
+    %t34 = load typed ptr %t33
+    %t35 = binary add nowrap i32 %t20, 1
+    jump ^if_end_4
+
+  block ^if_end_4:
+    %t36 = phi i32 [^if_then_3: %t35, ^while_body_2: %t20]
+    %t37 = phi ptr [^if_then_3: %t34, ^while_body_2: %t29]
+    %t38 = phi ptr [^if_then_3: %t33, ^while_body_2: %t18]
+    %t39 = binary sub u32 %t21, 1
+    branch %t21, ^while_body_2, ^while_end_5
+
+  block ^while_end_5:
+    %t40 = phi i32 [^entry: 0, ^if_end_4: %t36]
+    return i32 %t40
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $a : obj<32x4>
+  slot $b : obj<32x4>
+  slot $c : obj<32x4>
+  slot $spare : obj<32x4>
+  slot $nodes : obj<32x8>
+  slot $source : obj<96x4>
+  slot $shared : obj<128x4>
+  slot $overlap : obj<32x8>
+  slot $changing : obj<24x8>
+
+  block ^entry:
+    call void @copy_segments(0, 0, 0, 0)
+    call void @copy_segments__2(0, 0, 0, 0)
+    call void @copy_segments__3(0, 0, 0, 0)
+    call void @copy_observed(0, 0, 0, 0)
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^for_iter_11: %t101, ^entry: 0]
+    %t2 = addr $a
+    zeroinit 32x4 %t2
+    %t3 = addr $b
+    zeroinit 32x4 %t3
+    %t4 = addr $c
+    zeroinit 32x4 %t4
+    %t5 = addr $spare
+    zeroinit 32x4 %t5
+    %t6 = addr $nodes
+    store typed ptr %t2, %t6
+    %t7 = index i8 %t6, 8
+    store typed ptr %t3, %t7
+    %t8 = index i8 %t6, 16
+    store typed ptr %t4, %t8
+    %t9 = index i8 %t6, 24
+    store typed ptr %t5, %t9
+    %t10 = addr $source
+    %t11 = addr @__vector_literal_00000003000000020000000100000000
+    %t12 = load v128 %t11
+    %t13 = vector pzero
+    %t14 = vector paddd %t13, %t12
+    %t15 = addr @__vector_literal_00000011000000110000001100000011
+    %t16 = load v128 %t15
+    %t17 = addr @__vector_literal_00000003000000030000000300000003
+    %t18 = load v128 %t17
+    %t19 = addr @__vector_literal_00000004000000040000000400000004
+    %t20 = load v128 %t19
+    %t21 = vector pmuludq %t14, %t16
+    %t22 = vector psrlqi %t14, 32
+    %t23 = vector psrlqi %t16, 32
+    %t24 = vector pmuludq %t22, %t23
+    %t25 = vector pshufd %t21, 8
+    %t26 = vector pshufd %t24, 8
+    %t27 = vector punpckldq %t25, %t26
+    %t28 = vector paddd %t27, %t18
+    store v128 %t28, %t10
+    %t29 = vector paddd %t14, %t20
+    %t30 = vector pmuludq %t29, %t16
+    %t31 = vector psrlqi %t29, 32
+    %t32 = vector pmuludq %t31, %t23
+    %t33 = vector pshufd %t30, 8
+    %t34 = vector pshufd %t32, 8
+    %t35 = vector punpckldq %t33, %t34
+    %t36 = vector paddd %t35, %t18
+    %t37 = index inbounds i32 [projection=array_element] %t10, 4
+    store v128 %t36, %t37
+    %t38 = vector paddd %t29, %t20
+    %t39 = vector pmuludq %t38, %t16
+    %t40 = vector psrlqi %t38, 32
+    %t41 = vector pmuludq %t40, %t23
+    %t42 = vector pshufd %t39, 8
+    %t43 = vector pshufd %t41, 8
+    %t44 = vector punpckldq %t42, %t43
+    %t45 = vector paddd %t44, %t18
+    %t46 = index inbounds i32 [projection=array_element] %t10, 8
+    store v128 %t45, %t46
+    %t47 = vector paddd %t38, %t20
+    %t48 = vector pmuludq %t47, %t16
+    %t49 = vector psrlqi %t47, 32
+    %t50 = vector pmuludq %t49, %t23
+    %t51 = vector pshufd %t48, 8
+    %t52 = vector pshufd %t50, 8
+    %t53 = vector punpckldq %t51, %t52
+    %t54 = vector paddd %t53, %t18
+    %t55 = index inbounds i32 [projection=array_element] %t10, 12
+    store v128 %t54, %t55
+    %t56 = vector paddd %t47, %t20
+    %t57 = vector pmuludq %t56, %t16
+    %t58 = vector psrlqi %t56, 32
+    %t59 = vector pmuludq %t58, %t23
+    %t60 = vector pshufd %t57, 8
+    %t61 = vector pshufd %t59, 8
+    %t62 = vector punpckldq %t60, %t61
+    %t63 = vector paddd %t62, %t18
+    %t64 = index inbounds i32 [projection=array_element] %t10, 16
+    store v128 %t63, %t64
+    %t65 = vector paddd %t56, %t20
+    %t66 = vector pmuludq %t65, %t16
+    %t67 = vector psrlqi %t65, 32
+    %t68 = vector pmuludq %t67, %t23
+    %t69 = vector pshufd %t66, 8
+    %t70 = vector pshufd %t68, 8
+    %t71 = vector punpckldq %t69, %t70
+    %t72 = vector paddd %t71, %t18
+    %t73 = index inbounds i32 [projection=array_element] %t10, 20
+    store v128 %t72, %t73
+    call void @copy_segments(%t6, %t2, %t10, %t1)
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t74 = phi u32 [^if_end_6: %t85, ^for_body_1: 0]
+    %t75 = binary udiv u32 %t74, 8
+    %t76 = index inbounds ptr [projection=array_element] %t6, %t75
+    %t77 = load typed ptr %t76
+    %t78 = binary umod u32 %t74, 8
+    %t79 = index inbounds i32 [projection=array_element] %t77, %t78
+    %t80 = load typed i32 %t79
+    %t81 = cmp ult u32 %t74, %t1
+    branch %t81, ^cond_then_3, ^cond_else_4
+
+  block ^cond_then_3:
+    %t82 = index inbounds i32 [projection=array_element] %t10, %t74
+    %t83 = load typed i32 %t82
+    %t84 = cmp ne i32 %t80, %t83
+    branch %t84, ^if_then_5, ^if_end_6
+
+  block ^cond_else_4:
+    branch %t80, ^if_then_5, ^if_end_6
+
+  block ^if_then_5:
+    return i32 1
+
+  block ^if_end_6:
+    %t85 = binary add u32 %t74, 1
+    %t86 = cmp ult u32 %t85, 24
+    branch %t86, ^for_body_2, ^for_end_7
+
+  block ^for_end_7:
+    %t87 = convert zext i64 u32 %t1
+    call void @copy_segments__2(%t6, %t2, %t10, %t87)
+    %t88 = copy i32 %t1
+    call void @copy_segments__3(%t6, %t2, %t10, %t88)
+    call void @copy_observed(%t6, %t2, %t10, %t1)
+    branch %t1, ^for_body_8, ^for_iter_11
+
+  block ^for_body_8:
+    %t89 = phi u32 [^if_end_10: %t99, ^for_end_7: 0]
+    %t90 = binary udiv u32 %t89, 8
+    %t91 = index inbounds ptr [projection=array_element] %t6, %t90
+    %t92 = load typed ptr %t91
+    %t93 = binary umod u32 %t89, 8
+    %t94 = index inbounds i32 [projection=array_element] %t92, %t93
+    %t95 = load typed i32 %t94
+    %t96 = index inbounds i32 [projection=array_element] %t10, %t89
+    %t97 = load typed i32 %t96
+    %t98 = cmp ne i32 %t95, %t97
+    branch %t98, ^if_then_9, ^if_end_10
+
+  block ^if_then_9:
+    return i32 2
+
+  block ^if_end_10:
+    %t99 = binary add u32 %t89, 1
+    %t100 = cmp ult u32 %t99, %t1
+    branch %t100, ^for_body_8, ^for_iter_11
+
+  block ^for_iter_11:
+    %t101 = binary add u32 %t1, 1
+    %t102 = cmp ule u32 %t101, 24
+    branch %t102, ^for_body_1, ^loop_preheader_12
+
+  block ^loop_preheader_12:
+    %t103 = addr $shared
+    %t104 = addr @__vector_literal_00000001000000010000000100000001
+    %t105 = load v128 %t104
+    %t106 = vector paddd %t14, %t105
+    store v128 %t106, %t103
+    %t107 = vector paddd %t29, %t105
+    %t108 = index inbounds i32 [projection=array_element] %t103, 4
+    store v128 %t107, %t108
+    %t109 = vector paddd %t38, %t105
+    %t110 = index inbounds i32 [projection=array_element] %t103, 8
+    store v128 %t109, %t110
+    %t111 = vector paddd %t47, %t105
+    %t112 = index inbounds i32 [projection=array_element] %t103, 12
+    store v128 %t111, %t112
+    %t113 = vector paddd %t56, %t105
+    %t114 = index inbounds i32 [projection=array_element] %t103, 16
+    store v128 %t113, %t114
+    %t115 = vector paddd %t65, %t105
+    %t116 = index inbounds i32 [projection=array_element] %t103, 20
+    store v128 %t115, %t116
+    %t117 = vector paddd %t65, %t20
+    %t118 = vector paddd %t117, %t105
+    %t119 = index inbounds i32 [projection=array_element] %t103, 24
+    store v128 %t118, %t119
+    %t120 = vector paddd %t117, %t20
+    %t121 = vector paddd %t120, %t105
+    %t122 = index inbounds i32 [projection=array_element] %t103, 28
+    store v128 %t121, %t122
+    %t123 = addr $overlap
+    store typed ptr %t103, %t123
+    %t124 = index i8 %t123, 8
+    %t125 = index inbounds i8 %t103, 32
+    store typed ptr %t125, %t124
+    %t126 = index i8 %t123, 16
+    %t127 = index inbounds i8 %t103, 64
+    store typed ptr %t127, %t126
+    %t128 = index i8 %t123, 24
+    %t129 = index inbounds i8 %t103, 96
+    store typed ptr %t129, %t128
+    %t130 = index inbounds i8 %t103, 4
+    call void @copy_segments(%t123, %t130, %t103, 20)
+    jump ^for_body_13
+
+  block ^for_body_13:
+    %t131 = phi u32 [^if_end_15: %t135, ^loop_preheader_12: 0]
+    %t132 = index inbounds i32 [projection=array_element] %t103, %t131
+    %t133 = load typed i32 %t132
+    %t134 = cmp ne i32 %t133, 1
+    branch %t134, ^if_then_14, ^if_end_15
+
+  block ^if_then_14:
+    return i32 3
+
+  block ^if_end_15:
+    %t135 = binary add u32 %t131, 1
+    %t136 = cmp ule u32 %t135, 20
+    branch %t136, ^for_body_13, ^for_end_16
+
+  block ^for_end_16:
+    %t137 = addr $changing
+    store typed ptr %t103, %t137
+    %t138 = index i8 %t137, 8
+    store typed ptr %t127, %t138
+    %t139 = index i8 %t137, 16
+    store typed ptr %t129, %t139
+    %t140 = index inbounds i8 %t103, 16
+    %t141 = call i32 @byte_alias(%t137, %t103, %t140, 9)
+    %t142 = select i32 %t141, 4, 0
+    return i32 %t142
+}
+function @copy_segments(%node : ptr, %dst : ptr, %src : ptr, %n : u32) -> void [binding=weak, object=_Z13copy_segmentsIjEvPPiS0_PKiT_, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^while_end_4
+
+  block ^loop_preheader_1:
+    %t1 = load ptr %node
+    %t2 = index i8 %t1, 32
+    %t3 = convert zext i64 u32 %n
+    %t4 = binary mul i64 %t3, 4
+    %t5 = index i8 %src, %t4
+    jump ^while_body_2
+
+  block ^while_body_2:
+    %t6 = phi ptr [^loop_preheader_5: %t16, ^loop_preheader_1: %t2]
+    %t7 = phi ptr [^loop_preheader_5: %t18, ^loop_preheader_1: %node]
+    %t8 = phi ptr [^loop_preheader_5: %t17, ^loop_preheader_1: %dst]
+    %t9 = phi ptr [^loop_preheader_5: %t19, ^loop_preheader_1: %src]
+    %t10 = load typed i32 %t9
+    store typed i32 %t10, %t8
+    %t11 = index inbounds i8 %t8, 4
+    %t12 = cmp ne ptr %t11, %t6
+    branch %t12, ^loop_preheader_5, ^if_else_3
+
+  block ^if_else_3:
+    %t13 = index inbounds i8 %t7, 8
+    %t14 = load typed ptr %t13
+    %t15 = index i8 %t14, 32
+    jump ^loop_preheader_5
+
+  block ^while_end_4:
+    return void
+
+  block ^loop_preheader_5:
+    %t16 = phi ptr [^if_else_3: %t15, ^while_body_2: %t6]
+    %t17 = phi ptr [^if_else_3: %t14, ^while_body_2: %t11]
+    %t18 = phi ptr [^if_else_3: %t13, ^while_body_2: %t7]
+    %t19 = index inbounds i8 %t9, 4
+    %t20 = cmp ne ptr %t19, %t5
+    branch %t20, ^while_body_2, ^while_end_4
+}
+function @copy_segments__2(%node : ptr, %dst : ptr, %src : ptr, %n : i64) -> void [binding=weak, object=_Z13copy_segmentsImEvPPiS0_PKiT_, no_inline=yes] {
+  block ^entry:
+    %t1 = binary mul i64 %n, 4
+    branch %t1, ^loop_preheader_1, ^while_end_4
+
+  block ^loop_preheader_1:
+    %t2 = load ptr %node
+    %t3 = index i8 %t2, 32
+    %t4 = index i8 %src, %t1
+    jump ^while_body_2
+
+  block ^while_body_2:
+    %t5 = phi ptr [^loop_preheader_5: %t15, ^loop_preheader_1: %t3]
+    %t6 = phi ptr [^loop_preheader_5: %t17, ^loop_preheader_1: %node]
+    %t7 = phi ptr [^loop_preheader_5: %t16, ^loop_preheader_1: %dst]
+    %t8 = phi ptr [^loop_preheader_5: %t18, ^loop_preheader_1: %src]
+    %t9 = load typed i32 %t8
+    store typed i32 %t9, %t7
+    %t10 = index inbounds i8 %t7, 4
+    %t11 = cmp ne ptr %t10, %t5
+    branch %t11, ^loop_preheader_5, ^if_else_3
+
+  block ^if_else_3:
+    %t12 = index inbounds i8 %t6, 8
+    %t13 = load typed ptr %t12
+    %t14 = index i8 %t13, 32
+    jump ^loop_preheader_5
+
+  block ^while_end_4:
+    return void
+
+  block ^loop_preheader_5:
+    %t15 = phi ptr [^if_else_3: %t14, ^while_body_2: %t5]
+    %t16 = phi ptr [^if_else_3: %t13, ^while_body_2: %t10]
+    %t17 = phi ptr [^if_else_3: %t12, ^while_body_2: %t6]
+    %t18 = index inbounds i8 %t8, 4
+    %t19 = cmp ne ptr %t18, %t4
+    branch %t19, ^while_body_2, ^while_end_4
+}
+function @copy_segments__3(%node : ptr, %dst : ptr, %src : ptr, %n : i32) -> void [binding=weak, object=_Z13copy_segmentsIiEvPPiS0_PKiT_, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^while_end_4
+
+  block ^loop_preheader_1:
+    %t1 = load ptr %node
+    %t2 = index i8 %t1, 32
+    %t3 = convert zext i64 i32 %n
+    %t4 = binary mul i64 %t3, 4
+    %t5 = index i8 %src, %t4
+    jump ^while_body_2
+
+  block ^while_body_2:
+    %t6 = phi ptr [^loop_preheader_5: %t16, ^loop_preheader_1: %t2]
+    %t7 = phi ptr [^loop_preheader_5: %t18, ^loop_preheader_1: %node]
+    %t8 = phi ptr [^loop_preheader_5: %t17, ^loop_preheader_1: %dst]
+    %t9 = phi ptr [^loop_preheader_5: %t19, ^loop_preheader_1: %src]
+    %t10 = load typed i32 %t9
+    store typed i32 %t10, %t8
+    %t11 = index inbounds i8 %t8, 4
+    %t12 = cmp ne ptr %t11, %t6
+    branch %t12, ^loop_preheader_5, ^if_else_3
+
+  block ^if_else_3:
+    %t13 = index inbounds i8 %t7, 8
+    %t14 = load typed ptr %t13
+    %t15 = index i8 %t14, 32
+    jump ^loop_preheader_5
+
+  block ^while_end_4:
+    return void
+
+  block ^loop_preheader_5:
+    %t16 = phi ptr [^if_else_3: %t15, ^while_body_2: %t6]
+    %t17 = phi ptr [^if_else_3: %t14, ^while_body_2: %t11]
+    %t18 = phi ptr [^if_else_3: %t13, ^while_body_2: %t7]
+    %t19 = index inbounds i8 %t9, 4
+    %t20 = cmp ne ptr %t19, %t5
+    branch %t20, ^while_body_2, ^while_end_4
+}

@@ -1,0 +1,9 @@
+{
+  "lowir": true,
+  "target": "aarch64-linux-gnu",
+  "apple_replay": true,
+  "units": ["600-inline-unwind.t.1"],
+  "commands": [{"exit": 0, "stdout": ""}],
+  "hosted": true,
+  "relocation": "R_AARCH64_PREL32"
+}

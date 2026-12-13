@@ -1,0 +1,18 @@
+//! Pinned host ABIs and leaf adapters. Compiler policy and tool orchestration stay with their owners.
+
+pub mod borrowed_stdio;
+pub mod c_abi;
+pub mod host_file;
+pub mod host_float;
+pub mod host_integer;
+pub mod host_metrics;
+pub mod host_time;
+pub mod output_buffer;
+pub mod process_abi;
+pub mod resource;
+pub mod static_destructors;
+pub mod stdio;
+pub mod tool_boundary;
+
+#[cfg(all(target_arch = "x86_64", target_os = "linux"))]
+pub mod x87;

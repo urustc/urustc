@@ -1,0 +1,1 @@
+ERROR: tests/general/200-bad-captureless-lambda-implicit-this.t:7:30: non-static data member used without an object

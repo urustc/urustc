@@ -1,0 +1,1 @@
+ERROR: tests/general/100-bad-static-assert.t:3:3: static assertion failed

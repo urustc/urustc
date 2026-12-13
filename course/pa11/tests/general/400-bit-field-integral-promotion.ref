@@ -1,0 +1,372 @@
+function @select(%__param0 : i32) -> i32 [binding=strong, object=_Z6selecti] {
+  slot $__param0 : i32
+
+  block ^entry:
+    store typed i32 %__param0, $__param0
+    return i32 1
+}
+function @select__ov2(%__param0 : f64) -> i32 [binding=strong, object=_Z6selectd] {
+  slot $__param0 : f64
+
+  block ^entry:
+    store typed f64 %__param0, $__param0
+    return i32 2
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $bits : obj<16x8>
+  slot $compound : obj<16x8>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+  slot $land__4 : i64
+  slot $land__5 : i64
+  slot $land__6 : i64
+  slot $land__7 : i64
+  slot $land__8 : i64
+  slot $land__9 : i64
+  slot $land__10 : i64
+  slot $land__11 : i64
+  slot $land__12 : i64
+
+  block ^entry:
+    %t1 = addr $bits
+    %t2 = addr $bits
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    %t4 = binary and u32 7, 0
+    store u32 %t4, %t3
+    %t5 = addr $bits
+    %t6 = index inbounds i8 [projection=field] %t5, 4
+    %t7 = binary and u32 4294967295, 0
+    store u32 %t7, %t6
+    %t8 = convert sext i64 i32 0
+    %t9 = addr $bits
+    %t10 = index inbounds i8 [projection=field] %t9, 8
+    %t11 = binary and i64 7, %t8
+    store i64 %t11, %t10
+    %t12 = unary neg i32 1
+    %t13 = convert sext i64 i32 %t12
+    %t14 = addr $bits
+    %t15 = index inbounds i8 [projection=field] %t14, 8
+    %t16 = binary and i64 7, %t13
+    %t17 = binary shl i64 %t16, 3
+    %t18 = load i64 %t15
+    %t19 = binary and i64 %t18, -57
+    %t20 = binary or i64 %t19, %t17
+    store i64 %t20, %t15
+    %t21 = addr $bits
+    %t22 = index inbounds i8 [projection=field] %t21, 8
+    %t23 = binary and i64 1, 0
+    %t24 = binary shl i64 %t23, 6
+    %t25 = load i64 %t22
+    %t26 = binary and i64 %t25, -65
+    %t27 = binary or i64 %t26, %t24
+    store i64 %t27, %t22
+    %t28 = addr $bits
+    %t29 = index inbounds i8 [projection=field] %t28, 8
+    %t30 = binary and i64 7, 0
+    %t31 = binary shl i64 %t30, 7
+    %t32 = load i64 %t29
+    %t33 = binary and i64 %t32, -897
+    %t34 = binary or i64 %t33, %t31
+    store i64 %t34, %t29
+    %t35 = addr $compound
+    %t36 = addr $compound
+    %t37 = index inbounds i8 [projection=field] %t36, 0
+    %t38 = binary and u32 7, 3
+    store u32 %t38, %t37
+    %t39 = addr $compound
+    %t40 = index inbounds i8 [projection=field] %t39, 4
+    %t41 = binary and u32 4294967295, 0
+    store u32 %t41, %t40
+    %t42 = convert sext i64 i32 0
+    %t43 = addr $compound
+    %t44 = index inbounds i8 [projection=field] %t43, 8
+    %t45 = binary and i64 7, %t42
+    store i64 %t45, %t44
+    %t46 = addr $compound
+    %t47 = index inbounds i8 [projection=field] %t46, 8
+    %t48 = binary and i64 7, 0
+    %t49 = binary shl i64 %t48, 3
+    %t50 = load i64 %t47
+    %t51 = binary and i64 %t50, -57
+    %t52 = binary or i64 %t51, %t49
+    store i64 %t52, %t47
+    %t53 = addr $compound
+    %t54 = index inbounds i8 [projection=field] %t53, 8
+    %t55 = binary and i64 1, 0
+    %t56 = binary shl i64 %t55, 6
+    %t57 = load i64 %t54
+    %t58 = binary and i64 %t57, -65
+    %t59 = binary or i64 %t58, %t56
+    store i64 %t59, %t54
+    %t60 = addr $compound
+    %t61 = index inbounds i8 [projection=field] %t60, 8
+    %t62 = binary and i64 7, 0
+    %t63 = binary shl i64 %t62, 7
+    %t64 = load i64 %t61
+    %t65 = binary and i64 %t64, -897
+    %t66 = binary or i64 %t65, %t63
+    store i64 %t66, %t61
+    %t67 = addr $compound
+    %t68 = index inbounds i8 [projection=field] %t67, 0
+    %t69 = load i32 %t68
+    %t70 = binary and i32 %t69, 7
+    %t71 = copy u32 %t70
+    %t72 = unary neg i32 2
+    %t73 = copy i32 %t71
+    %t74 = binary div i32 %t73, %t72
+    %t75 = copy u32 %t74
+    %t76 = copy i32 %t75
+    %t77 = binary and i32 %t76, 7
+    %t78 = copy u32 %t77
+    %t79 = load i32 %t68
+    %t80 = binary and i32 %t79, -8
+    %t81 = binary or i32 %t80, %t77
+    store i32 %t81, %t68
+    %t82 = addr $bits
+    %t83 = index inbounds i8 [projection=field] %t82, 0
+    %t84 = load i32 %t83
+    %t85 = binary and i32 %t84, 7
+    %t86 = copy u32 %t85
+    %t87 = copy i32 %t86
+    %t88 = binary sub nowrap i32 %t87, 1
+    %t89 = binary div i32 %t88, 2
+    %t90 = cmp eq i32 %t89, 0
+    branch %t90, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t91 = addr $bits
+    %t92 = index inbounds i8 [projection=field] %t91, 0
+    %t93 = load i32 %t92
+    %t94 = binary and i32 %t93, 7
+    %t95 = copy u32 %t94
+    %t96 = copy i32 %t95
+    %t97 = binary sub nowrap i32 %t96, 1
+    %t98 = cmp lt i32 %t97, 0
+    store typed i64 %t98, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t99 = load typed i64 $land__2
+    branch %t99, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t100 = addr $bits
+    %t101 = index inbounds i8 [projection=field] %t100, 0
+    %t102 = load i32 %t101
+    %t103 = binary and i32 %t102, 7
+    %t104 = copy u32 %t103
+    %t105 = unary neg i32 1
+    %t106 = copy i32 %t104
+    %t107 = cmp lt i32 %t106, %t105
+    %t108 = cmp eq i64 %t107, 0
+    %t109 = cmp ne i64 %t108, 0
+    store typed i64 %t109, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t110 = load typed i64 $land__3
+    branch %t110, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t111 = addr $bits
+    %t112 = index inbounds i8 [projection=field] %t111, 0
+    %t113 = load i32 %t112
+    %t114 = binary and i32 %t113, 7
+    %t115 = copy u32 %t114
+    %t116 = copy i32 %t115
+    %t117 = unary bitnot i32 %t116
+    %t118 = unary neg i32 1
+    %t119 = cmp eq i32 %t117, %t118
+    store typed i64 %t119, $land__4
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__4
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t120 = load typed i64 $land__4
+    branch %t120, ^land_rhs_13, ^land_short_14
+
+  block ^land_rhs_13:
+    %t121 = addr $bits
+    %t122 = index inbounds i8 [projection=field] %t121, 0
+    %t123 = load i32 %t122
+    %t124 = binary and i32 %t123, 7
+    %t125 = copy u32 %t124
+    %t126 = copy i32 %t125
+    %t127 = binary shl i32 %t126, 1
+    %t128 = cmp eq i32 %t127, 0
+    store typed i64 %t128, $land__5
+    jump ^land_end_15
+
+  block ^land_short_14:
+    store typed i64 0, $land__5
+    jump ^land_end_15
+
+  block ^land_end_15:
+    %t129 = load typed i64 $land__5
+    branch %t129, ^land_rhs_16, ^land_short_17
+
+  block ^land_rhs_16:
+    %t130 = addr $bits
+    %t131 = index inbounds i8 [projection=field] %t130, 4
+    %t132 = load u32 %t131
+    %t133 = binary and u32 %t132, 4294967295
+    %t134 = binary sub u32 %t133, 1
+    %t135 = binary udiv u32 %t134, 2
+    %t136 = cmp eq u32 %t135, 2147483647
+    store typed i64 %t136, $land__6
+    jump ^land_end_18
+
+  block ^land_short_17:
+    store typed i64 0, $land__6
+    jump ^land_end_18
+
+  block ^land_end_18:
+    %t137 = load typed i64 $land__6
+    branch %t137, ^land_rhs_19, ^land_short_20
+
+  block ^land_rhs_19:
+    %t138 = addr $bits
+    %t139 = index inbounds i8 [projection=field] %t138, 8
+    %t140 = load i64 %t139
+    %t141 = binary and i64 %t140, 7
+    %t142 = convert trunc i32 i64 %t141
+    %t143 = binary sub nowrap i32 %t142, 1
+    %t144 = binary div i32 %t143, 2
+    %t145 = cmp eq i32 %t144, 0
+    store typed i64 %t145, $land__7
+    jump ^land_end_21
+
+  block ^land_short_20:
+    store typed i64 0, $land__7
+    jump ^land_end_21
+
+  block ^land_end_21:
+    %t146 = load typed i64 $land__7
+    branch %t146, ^land_rhs_22, ^land_short_23
+
+  block ^land_rhs_22:
+    %t147 = addr $bits
+    %t148 = index inbounds i8 [projection=field] %t147, 8
+    %t149 = load i64 %t148
+    %t150 = binary and i64 %t149, 7
+    %t151 = convert trunc i32 i64 %t150
+    %t152 = call i32 @select(%t151)
+    %t153 = cmp eq i32 %t152, 1
+    store typed i64 %t153, $land__8
+    jump ^land_end_24
+
+  block ^land_short_23:
+    store typed i64 0, $land__8
+    jump ^land_end_24
+
+  block ^land_end_24:
+    %t154 = load typed i64 $land__8
+    branch %t154, ^land_rhs_25, ^land_short_26
+
+  block ^land_rhs_25:
+    %t155 = addr $bits
+    %t156 = index inbounds i8 [projection=field] %t155, 8
+    %t157 = load i64 %t156
+    %t158 = binary shr i64 %t157, 3
+    %t159 = binary and i64 %t158, 7
+    %t160 = binary shl i64 %t159, 61
+    %t161 = binary shr i64 %t160, 61
+    %t162 = unary neg i32 1
+    %t163 = convert trunc i32 i64 %t161
+    %t164 = cmp eq i32 %t163, %t162
+    store typed i64 %t164, $land__9
+    jump ^land_end_27
+
+  block ^land_short_26:
+    store typed i64 0, $land__9
+    jump ^land_end_27
+
+  block ^land_end_27:
+    %t165 = load typed i64 $land__9
+    branch %t165, ^land_rhs_28, ^land_short_29
+
+  block ^land_rhs_28:
+    %t166 = addr $bits
+    %t167 = index inbounds i8 [projection=field] %t166, 8
+    %t168 = load i64 %t167
+    %t169 = binary ushr i64 %t168, 6
+    %t170 = binary and i64 %t169, 1
+    %t171 = convert trunc u8 i64 %t170
+    %t172 = convert zext i32 u8 %t171
+    %t173 = binary sub nowrap i32 %t172, 1
+    %t174 = cmp lt i32 %t173, 0
+    store typed i64 %t174, $land__10
+    jump ^land_end_30
+
+  block ^land_short_29:
+    store typed i64 0, $land__10
+    jump ^land_end_30
+
+  block ^land_end_30:
+    %t175 = load typed i64 $land__10
+    branch %t175, ^land_rhs_31, ^land_short_32
+
+  block ^land_rhs_31:
+    %t176 = addr $compound
+    %t177 = index inbounds i8 [projection=field] %t176, 0
+    %t178 = load i32 %t177
+    %t179 = binary and i32 %t178, 7
+    %t180 = copy u32 %t179
+    %t181 = copy i32 %t180
+    %t182 = cmp eq i32 %t181, 7
+    store typed i64 %t182, $land__11
+    jump ^land_end_33
+
+  block ^land_short_32:
+    store typed i64 0, $land__11
+    jump ^land_end_33
+
+  block ^land_end_33:
+    %t183 = load typed i64 $land__11
+    branch %t183, ^land_rhs_34, ^land_short_35
+
+  block ^land_rhs_34:
+    %t184 = addr $bits
+    %t185 = index inbounds i8 [projection=field] %t184, 8
+    %t186 = load i64 %t185
+    %t187 = binary ushr i64 %t186, 7
+    %t188 = binary and i64 %t187, 7
+    %t189 = convert trunc u32 i64 %t188
+    %t190 = binary sub u32 %t189, 1
+    %t191 = binary udiv u32 %t190, 2
+    %t192 = cmp eq u32 %t191, 2147483647
+    store typed i64 %t192, $land__12
+    jump ^land_end_36
+
+  block ^land_short_35:
+    store typed i64 0, $land__12
+    jump ^land_end_36
+
+  block ^land_end_36:
+    %t193 = load typed i64 $land__12
+    branch %t193, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t194 = load typed i32 $cond__1
+    return i32 %t194
+}

@@ -1,0 +1,1 @@
+ERROR: tests/general/100-reference-cv-pointer-deep-const-reference-missing-middle-negative.t:2:60: invalid implicit conversion

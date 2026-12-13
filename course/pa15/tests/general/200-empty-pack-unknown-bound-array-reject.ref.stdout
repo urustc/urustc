@@ -1,0 +1,1 @@
+ERROR: tests/general/200-empty-pack-unknown-bound-array-reject.t:2:37: variable of incomplete type

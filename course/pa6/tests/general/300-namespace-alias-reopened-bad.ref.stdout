@@ -1,0 +1,1 @@
+ERROR: tests/general/300-namespace-alias-reopened-bad.t:11:1: a namespace alias cannot be extended

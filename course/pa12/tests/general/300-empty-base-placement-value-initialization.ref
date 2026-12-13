@@ -1,0 +1,171 @@
+global @constructors : i32 [binding=strong] = zero
+
+function @operatornew__ov2(%__param0 : i64, %address : ptr) -> ptr [unwind=no, binding=strong, object=_ZnwmPv] {
+  slot $__param0 : i64
+  slot $address : ptr
+
+  block ^entry:
+    store typed i64 %__param0, $__param0
+    store typed ptr %address, $address
+    %t1 = load typed ptr $address
+    return ptr %t1
+}
+function @initialize(%address : ptr) -> void [binding=strong, object=_Z10initializeP5Empty] {
+  slot $address : ptr
+
+  block ^entry:
+    store typed ptr %address, $address
+    %t1 = convert sext i64 i32 1
+    %t2 = load typed ptr $address
+    return void
+}
+function @initialize_list(%address : ptr) -> void [binding=strong, object=_Z15initialize_listP5Empty] {
+  slot $address : ptr
+
+  block ^entry:
+    store typed ptr %address, $address
+    %t1 = convert sext i64 i32 1
+    %t2 = load typed ptr $address
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $bucket : obj<8x8>
+  slot $counted : obj<8x8>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+
+  block ^entry:
+    %t1 = addr $bucket
+    %t2 = addr $bucket
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i64 1311768467463790320, %t3
+    %t4 = convert sext i64 i32 1
+    %t5 = addr $bucket
+    %t6 = call ptr @Bucket__second(%t5)
+    %t7 = addr $bucket
+    %t8 = index inbounds i8 [projection=field] %t7, 0
+    %t9 = load typed i64 %t8
+    %t10 = cmp ne i64 %t9, 1311768467463790320
+    branch %t10, ^if_then_1, ^if_else_2
+
+  block ^if_then_1:
+    return i32 1
+
+  block ^if_else_2:
+    jump ^if_end_3
+
+  block ^if_end_3:
+    %t11 = addr $bucket
+    %t12 = call ptr @Bucket__second(%t11)
+    call void @initialize(%t12)
+    %t13 = addr $bucket
+    %t14 = index inbounds i8 [projection=field] %t13, 0
+    %t15 = load typed i64 %t14
+    %t16 = cmp ne i64 %t15, 1311768467463790320
+    branch %t16, ^if_then_4, ^if_else_5
+
+  block ^if_then_4:
+    return i32 2
+
+  block ^if_else_5:
+    jump ^if_end_6
+
+  block ^if_end_6:
+    %t17 = addr $bucket
+    %t18 = call ptr @Bucket__second(%t17)
+    call void @initialize_list(%t18)
+    %t19 = addr $bucket
+    %t20 = index inbounds i8 [projection=field] %t19, 0
+    %t21 = load typed i64 %t20
+    %t22 = cmp ne i64 %t21, 1311768467463790320
+    branch %t22, ^if_then_7, ^if_else_8
+
+  block ^if_then_7:
+    return i32 3
+
+  block ^if_else_8:
+    jump ^if_end_9
+
+  block ^if_end_9:
+    %t23 = addr $counted
+    call void @CountedBucket__CountedBucket(%t23)
+    %t24 = addr $counted
+    %t25 = index inbounds i8 [projection=field] %t24, 0
+    store typed i64 -81985529216486896, %t25
+    %t26 = convert sext i64 i32 1
+    %t27 = addr $counted
+    %t28 = index i8 %t27, 0
+    call void @Counted__Counted(%t28)
+    %t29 = addr $counted
+    %t30 = index inbounds i8 [projection=field] %t29, 0
+    %t31 = load typed i64 %t30
+    %t32 = cmp eq i64 %t31, -81985529216486896
+    branch %t32, ^land_rhs_13, ^land_short_14
+
+  block ^land_rhs_13:
+    %t33 = load typed i32 @constructors
+    %t34 = cmp eq i32 %t33, 2
+    store typed i64 %t34, $land__2
+    jump ^land_end_15
+
+  block ^land_short_14:
+    store typed i64 0, $land__2
+    jump ^land_end_15
+
+  block ^land_end_15:
+    %t35 = load typed i64 $land__2
+    branch %t35, ^cond_then_10, ^cond_else_11
+
+  block ^cond_then_10:
+    store typed i32 0, $cond__1
+    jump ^cond_end_12
+
+  block ^cond_else_11:
+    store typed i32 4, $cond__1
+    jump ^cond_end_12
+
+  block ^cond_end_12:
+    %t36 = load typed i32 $cond__1
+    return i32 %t36
+}
+function @Bucket__second(%this : ptr [object_bytes=8]) -> ptr [binding=weak, object=_ZN6Bucket6secondEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index i8 %t1, 0
+    return ptr %t2
+}
+function @CountedBucket__CountedBucket(%this : ptr [object_bytes=8]) -> void [binding=weak, object=_ZN13CountedBucketC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index i8 %t1, 0
+    call void @Counted__Counted__base_entry(%t2)
+    return void
+}
+function @Counted__Counted__base_entry(%this : ptr [object_bytes=1]) -> void [binding=weak, object=_ZN7CountedC2Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed i32 @constructors
+    %t2 = binary add nowrap i32 %t1, 1
+    store typed i32 %t2, @constructors
+    return void
+}
+function @Counted__Counted(%this : ptr [object_bytes=1]) -> void [binding=weak, object=_ZN7CountedC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed i32 @constructors
+    %t2 = binary add nowrap i32 %t1, 1
+    store typed i32 %t2, @constructors
+    return void
+}
+alias object _ZN13CountedBucketC2Ev = @CountedBucket__CountedBucket
+equivalent_entry @Counted__Counted = @Counted__Counted__base_entry

@@ -1,0 +1,1 @@
+ERROR: tests/spec/300-compound-assignment-lvalue-bad.t:4:3: assignment to something that is not a modifiable lvalue

@@ -1,0 +1,1 @@
+ERROR: tests/spec/300-hidden-friend-not-visible-to-qualified-lookup.t:18:9: undeclared function name

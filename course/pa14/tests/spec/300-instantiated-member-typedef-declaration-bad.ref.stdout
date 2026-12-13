@@ -1,0 +1,1 @@
+ERROR: tests/spec/300-instantiated-member-typedef-declaration-bad.t:12:20: incomplete class in a nested-name-specifier

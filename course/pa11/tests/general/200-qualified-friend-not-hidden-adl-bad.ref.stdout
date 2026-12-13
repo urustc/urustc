@@ -1,0 +1,1 @@
+ERROR: tests/general/200-qualified-friend-not-hidden-adl-bad.t:23:3: undeclared function name

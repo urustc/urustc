@@ -1,0 +1,1 @@
+ERROR: tests/general/200-scoped-enum-integral-comparison-bad.t:5:15: comparison between a scoped enumeration and another type

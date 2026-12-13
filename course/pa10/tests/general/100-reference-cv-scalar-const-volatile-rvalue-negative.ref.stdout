@@ -1,0 +1,1 @@
+ERROR: tests/general/100-reference-cv-scalar-const-volatile-rvalue-negative.t:2:34: invalid implicit conversion

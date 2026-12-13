@@ -1,0 +1,1 @@
+ERROR: tests/general/400-bad-local-static-reference-nontype-argument.t:17:27: a template argument designates no object of static storage duration with linkage

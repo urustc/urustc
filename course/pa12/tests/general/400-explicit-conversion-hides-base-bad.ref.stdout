@@ -1,0 +1,1 @@
+ERROR: tests/general/400-explicit-conversion-hides-base-bad.t:2:143: no unambiguous user-defined conversion initializes the class object

@@ -1,0 +1,87 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $made : obj<24x8>
+  slot $through_member : i64
+  slot $through_object : i64
+  slot $cond__1 : i32
+  slot $land__2 : i64
+
+  block ^entry:
+    %t1 = addr $made
+    zeroinit 24x8 %t1
+    %t2 = addr $made
+    %t3 = call i64 @str_char___total(%t2)
+    store typed i64 %t3, $through_member
+    %t4 = addr $made
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    %t7 = index inbounds i8 [projection=field] %t6, 0
+    %t8 = load i64 %t7
+    %t9 = addr $made
+    %t10 = index inbounds i8 [projection=field] %t9, 0
+    %t11 = index inbounds i8 [projection=field] %t10, 0
+    %t12 = index inbounds i8 [projection=field] %t11, 8
+    %t13 = load i64 %t12
+    %t14 = binary add i64 %t8, %t13
+    %t15 = addr $made
+    %t16 = index inbounds i8 [projection=field] %t15, 0
+    %t17 = index inbounds i8 [projection=field] %t16, 0
+    %t18 = index inbounds i8 [projection=field] %t17, 16
+    %t19 = load i64 %t18
+    %t20 = binary add i64 %t14, %t19
+    store typed i64 %t20, $through_object
+    %t21 = load typed i64 $through_member
+    %t22 = convert sext i64 i32 0
+    %t23 = cmp eq i64 %t21, %t22
+    branch %t23, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t24 = load typed i64 $through_object
+    %t25 = convert sext i64 i32 0
+    %t26 = cmp eq i64 %t24, %t25
+    store typed i64 %t26, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t27 = load typed i64 $land__2
+    branch %t27, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t28 = load typed i32 $cond__1
+    return i32 %t28
+}
+function @str_char___total(%this : ptr [object_bytes=24]) -> i64 [binding=weak, object=_ZNK3strIcE5totalEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    %t5 = load i64 %t4
+    %t6 = load typed ptr $this
+    %t7 = index inbounds i8 [projection=field] %t6, 0
+    %t8 = index inbounds i8 [projection=field] %t7, 0
+    %t9 = index inbounds i8 [projection=field] %t8, 8
+    %t10 = load i64 %t9
+    %t11 = binary add i64 %t5, %t10
+    %t12 = load typed ptr $this
+    %t13 = index inbounds i8 [projection=field] %t12, 0
+    %t14 = index inbounds i8 [projection=field] %t13, 0
+    %t15 = index inbounds i8 [projection=field] %t14, 16
+    %t16 = load i64 %t15
+    %t17 = binary add i64 %t11, %t16
+    return i64 %t17
+}

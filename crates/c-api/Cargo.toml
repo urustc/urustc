@@ -1,0 +1,79 @@
+[package]
+name = "urc-c-api"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+# The foreign boundary above the compiler crate: the compiler tools' C process
+# entries and the LowIR C library exports. The compiler crate below it is safe
+# code; the host and memory leaves below that hold the other unsafe primitives.
+
+[features]
+telemetry-off = ["urc-driver/telemetry-off"]
+lowir-library-scaffold = []
+
+[lib]
+path = "src/lib.rs"
+
+# This boundary crate implements operations forbidden in urc-driver.
+# Cargo requires restating the other workspace lints when opting out.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+unfulfilled_lint_expectations = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+correctness = "deny"
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+
+[dependencies]
+urc-host = { path = "../host" }
+urc-driver = { path = "../driver" }
+
+[[bin]]
+name = "pptoken"
+path = "bin/pptoken.rs"
+
+[[bin]]
+name = "posttoken"
+path = "bin/posttoken.rs"
+
+[[bin]]
+name = "ppexpr"
+path = "bin/ppexpr.rs"
+
+[[bin]]
+name = "preproc"
+path = "bin/preproc.rs"
+
+[[bin]]
+name = "urc"
+path = "bin/urc.rs"
+
+[[bin]]
+name = "urustc"
+path = "bin/urustc.rs"
+
+[[bin]]
+name = "cppgm"
+path = "bin/cppgm.rs"
+
+[[bin]]
+name = "abimangle"
+path = "bin/abimangle.rs"
+
+[[bin]]
+name = "lowir"
+path = "bin/lowir.rs"
+
+[[bin]]
+name = "lowiropt"
+path = "bin/lowiropt.rs"
+
+[[bin]]
+name = "lowir2native"
+path = "bin/lowir2native.rs"

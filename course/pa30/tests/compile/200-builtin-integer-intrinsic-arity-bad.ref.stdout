@@ -1,0 +1,1 @@
+ERROR: tests/compile/200-builtin-integer-intrinsic-arity-bad.t:3:9: wrong number of arguments to a bit builtin

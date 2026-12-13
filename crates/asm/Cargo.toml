@@ -1,0 +1,15 @@
+[package]
+name = "urc-asm"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+telemetry-off = ["urc-common/telemetry-off"]
+
+[dependencies]
+urc-common = { path = "../common" }

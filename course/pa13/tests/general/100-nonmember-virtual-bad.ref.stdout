@@ -1,0 +1,1 @@
+ERROR: tests/general/100-nonmember-virtual-bad.t:3:14: virtual specifiers require a non-template member declaration

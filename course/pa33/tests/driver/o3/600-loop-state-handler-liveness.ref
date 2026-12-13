@@ -1,0 +1,318 @@
+declare global @__external_rtti__int [role=rtti_data, binding=strong, object=_ZTIi]
+declare global @__external_rtti_vtable____fundamental_type_info [role=rtti_data, binding=strong, object=_ZTVN10__cxxabiv123__fundamental_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+
+global @observed : i32 [binding=strong] = zero
+global @__typeinfo_name__int [storage=readonly, binding=weak, object=_ZTSi] = {
+  i8 105
+  i8 0
+}
+global @__rtti_int [storage=readonly, binding=internal] = {
+  ptr addr @__external_rtti_vtable____fundamental_type_info + 16
+  ptr addr @__typeinfo_name__int
+}
+global @__ehobj_int [binding=internal] = {
+  zero 4
+}
+
+function @maybe_throw(%i : i32, %at : i32) -> void [binding=strong, object=_Z11maybe_throwii, no_inline=yes] {
+  block ^entry:
+    %t1 = cmp eq i32 %i, %at
+    branch %t1, ^if_then_1, ^if_end_2
+
+  block ^if_then_1:
+    %t2 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 %i, %t2
+    %t3 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t2, %t3, 0)
+    unreachable
+
+  block ^if_end_2:
+    return void
+}
+function @overwritten(%n : i32, %at : i32) -> i32 [binding=strong, object=_Z11overwrittenii, no_inline=yes] {
+  block ^entry:
+    eh_try ^catch_dispatch_4
+    %t1 = cmp gt i32 %n, 0
+    branch %t1, ^loop_preheader_1, ^for_end_3
+
+  block ^loop_preheader_1:
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t2 = phi i32 [^for_body_2: %t8, ^loop_preheader_1: 3]
+    %t3 = phi i32 [^for_body_2: %t9, ^loop_preheader_1: 0]
+    %t4 = binary mul nowrap i32 %t2, 3
+    %t5 = binary add nowrap i32 %t4, %t3
+    %t6 = binary and i32 %t3, 1
+    %t7 = binary add i32 %t5, 7
+    %t8 = select i32 %t6, %t7, %t5
+    call void @maybe_throw(%t3, %at)
+    %t9 = binary add nowrap i32 %t3, 1
+    %t10 = cmp lt i32 %t9, %n
+    branch %t10, ^for_body_2, ^for_end_3
+
+  block ^for_end_3:
+    %t11 = phi i32 [^entry: 3, ^for_body_2: %t8]
+    eh_end
+    return i32 %t11
+
+  block ^catch_dispatch_4:
+    eh_catch @__external_rtti__int, 1
+    %t12 = exception ptr
+    %t13 = exception_selector i32
+    %t14 = cmp eq i32 %t13, 1
+    branch %t14, ^catch_body_5, ^catch_next_7
+
+  block ^catch_body_5:
+    %t15 = call ptr @__external_runtime____cxa_begin_catch(%t12)
+    eh_cleanup ^catch_cleanup_6
+    %t16 = load typed i32 %t15
+    store volatile i32 17, @observed
+    %t17 = binary add nowrap i32 %t16, 17
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 %t17
+
+  block ^catch_cleanup_6:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_7:
+    resume
+}
+function @visible(%n : i32, %at : i32) -> i32 [binding=strong, object=_Z7visibleii, no_inline=yes] {
+  slot $field__1 : i32
+
+  block ^entry:
+    store typed i32 3, $field__1
+    eh_try ^catch_dispatch_5
+    %t1 = cmp gt i32 %n, 0
+    branch %t1, ^for_body_1, ^for_end_4
+
+  block ^for_body_1:
+    %t2 = phi i32 [^if_end_3: %t8, ^entry: 0]
+    %t3 = load typed i32 $field__1
+    %t4 = binary mul nowrap i32 %t3, 3
+    %t5 = binary add nowrap i32 %t4, %t2
+    store typed i32 %t5, $field__1
+    %t6 = binary and i32 %t2, 1
+    branch %t6, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    %t7 = binary add nowrap i32 %t5, 7
+    store typed i32 %t7, $field__1
+    jump ^if_end_3
+
+  block ^if_end_3:
+    call void @maybe_throw(%t2, %at)
+    %t8 = binary add nowrap i32 %t2, 1
+    %t9 = cmp lt i32 %t8, %n
+    branch %t9, ^for_body_1, ^for_end_4
+
+  block ^for_end_4:
+    eh_end
+    %t10 = load typed i32 $field__1
+    return i32 %t10
+
+  block ^catch_dispatch_5:
+    eh_catch @__external_rtti__int, 1
+    %t11 = exception ptr
+    %t12 = exception_selector i32
+    %t13 = cmp eq i32 %t12, 1
+    branch %t13, ^catch_body_6, ^catch_next_8
+
+  block ^catch_body_6:
+    %t14 = call ptr @__external_runtime____cxa_begin_catch(%t11)
+    eh_cleanup ^catch_cleanup_7
+    %t15 = load typed i32 %t14
+    %t16 = load typed i32 $field__1
+    store volatile i32 %t16, @observed
+    %t17 = binary add nowrap i32 %t15, %t16
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 %t17
+
+  block ^catch_cleanup_7:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_8:
+    resume
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    jump ^split_1
+
+  block ^split_1:
+    %t1 = phi i32 [^for_end_32: %t50, ^entry: 0]
+    %t2 = cmp ge i32 %t1, -1
+    branch %t2, ^loop_preheader_2, ^for_end_32
+
+  block ^loop_preheader_2:
+    %t3 = cmp gt i32 %t1, 0
+    branch %t3, ^split_16, ^loop_preheader_3
+
+  block ^loop_preheader_3:
+    %t4 = phi i32 [^loop_preheader_15: %t20, ^loop_preheader_2: -1]
+    %t5 = cmp lt i32 %t4, %t1
+    %t6 = cmp ge i32 %t4, 0
+    %t7 = select i64 %t6, %t5, 0
+    store volatile i32 0, @observed
+    %t8 = call i32 @overwritten(%t1, %t4)
+    branch %t7, ^loop_preheader_5, ^loop_preheader_4
+
+  block ^loop_preheader_4:
+    %t9 = cmp ne i32 %t8, 3
+    branch %t9, ^if_then_37, ^loop_preheader_6
+
+  block ^loop_preheader_5:
+    %t10 = binary add nowrap i32 %t4, 17
+    %t11 = cmp ne i32 %t10, %t8
+    branch %t11, ^if_then_37, ^loop_preheader_6
+
+  block ^loop_preheader_6:
+    %t12 = load volatile i32 @observed
+    branch %t7, ^loop_preheader_8, ^loop_preheader_7
+
+  block ^loop_preheader_7:
+    branch %t12, ^if_then_36, ^loop_preheader_9
+
+  block ^loop_preheader_8:
+    %t13 = cmp ne i32 %t12, 17
+    branch %t13, ^if_then_36, ^loop_preheader_9
+
+  block ^loop_preheader_9:
+    store volatile i32 0, @observed
+    %t14 = call i32 @visible(%t1, %t4)
+    branch %t7, ^loop_preheader_11, ^loop_preheader_10
+
+  block ^loop_preheader_10:
+    %t15 = cmp ne i32 %t14, 3
+    branch %t15, ^if_then_35, ^loop_preheader_12
+
+  block ^loop_preheader_11:
+    %t16 = binary add nowrap i32 %t4, 3
+    %t17 = cmp ne i32 %t16, %t14
+    branch %t17, ^if_then_35, ^loop_preheader_12
+
+  block ^loop_preheader_12:
+    %t18 = load volatile i32 @observed
+    branch %t7, ^loop_preheader_14, ^loop_preheader_13
+
+  block ^loop_preheader_13:
+    branch %t18, ^if_then_34, ^loop_preheader_15
+
+  block ^loop_preheader_14:
+    %t19 = cmp ne i32 %t18, 3
+    branch %t19, ^if_then_34, ^loop_preheader_15
+
+  block ^loop_preheader_15:
+    %t20 = binary add nowrap i32 %t4, 1
+    %t21 = cmp le i32 %t20, %t1
+    branch %t21, ^loop_preheader_3, ^for_end_32
+
+  block ^split_16:
+    %t22 = phi i32 [^if_end_31: %t48, ^loop_preheader_2: -1]
+    jump ^for_body_17
+
+  block ^for_body_17:
+    %t23 = phi i32 [^if_else_18: %t29, ^split_16: 3]
+    %t24 = phi i32 [^if_else_18: %t31, ^split_16: 0]
+    %t25 = binary mul nowrap i32 %t23, 3
+    %t26 = binary add nowrap i32 %t25, %t24
+    %t27 = binary and i32 %t24, 1
+    %t28 = binary add i32 %t26, 7
+    %t29 = select i32 %t27, %t28, %t26
+    %t30 = cmp eq i32 %t24, %t22
+    branch %t30, ^for_end_19, ^if_else_18
+
+  block ^if_else_18:
+    %t31 = binary add nowrap i32 %t24, 1
+    %t32 = cmp lt i32 %t31, %t1
+    branch %t32, ^for_body_17, ^for_end_19
+
+  block ^for_end_19:
+    %t33 = cmp lt i32 %t22, %t1
+    %t34 = cmp ge i32 %t22, 0
+    %t35 = select i64 %t34, %t33, 0
+    store volatile i32 0, @observed
+    %t36 = call i32 @overwritten(%t1, %t22)
+    branch %t35, ^cond_then_21, ^cond_end_20
+
+  block ^cond_end_20:
+    %t37 = cmp ne i32 %t36, %t29
+    branch %t37, ^if_then_37, ^if_end_22
+
+  block ^cond_then_21:
+    %t38 = binary add nowrap i32 %t22, 17
+    %t39 = cmp ne i32 %t36, %t38
+    branch %t39, ^if_then_37, ^if_end_22
+
+  block ^if_end_22:
+    %t40 = load volatile i32 @observed
+    branch %t35, ^cond_end_24, ^cond_else_23
+
+  block ^cond_else_23:
+    branch %t40, ^if_then_36, ^if_end_25
+
+  block ^cond_end_24:
+    %t41 = cmp ne i32 %t40, 17
+    branch %t41, ^if_then_36, ^if_end_25
+
+  block ^if_end_25:
+    store volatile i32 0, @observed
+    %t42 = call i32 @visible(%t1, %t22)
+    branch %t35, ^cond_end_27, ^cond_else_26
+
+  block ^cond_else_26:
+    %t43 = cmp ne i32 %t42, %t29
+    branch %t43, ^if_then_35, ^if_end_28
+
+  block ^cond_end_27:
+    %t44 = binary add nowrap i32 %t29, %t22
+    %t45 = cmp ne i32 %t42, %t44
+    branch %t45, ^if_then_35, ^if_end_28
+
+  block ^if_end_28:
+    %t46 = load volatile i32 @observed
+    branch %t35, ^cond_end_30, ^cond_else_29
+
+  block ^cond_else_29:
+    branch %t46, ^if_then_34, ^if_end_31
+
+  block ^cond_end_30:
+    %t47 = cmp ne i32 %t46, %t29
+    branch %t47, ^if_then_34, ^if_end_31
+
+  block ^if_end_31:
+    %t48 = binary add nowrap i32 %t22, 1
+    %t49 = cmp le i32 %t48, %t1
+    branch %t49, ^split_16, ^for_end_32
+
+  block ^for_end_32:
+    %t50 = binary add nowrap i32 %t1, 1
+    %t51 = cmp le i32 %t50, 8
+    branch %t51, ^split_1, ^for_end_33
+
+  block ^for_end_33:
+    return i32 0
+
+  block ^if_then_34:
+    return i32 4
+
+  block ^if_then_35:
+    return i32 3
+
+  block ^if_then_36:
+    return i32 2
+
+  block ^if_then_37:
+    return i32 1
+}

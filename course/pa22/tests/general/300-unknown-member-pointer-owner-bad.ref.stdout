@@ -1,0 +1,1 @@
+ERROR: tests/general/300-unknown-member-pointer-owner-bad.t:3:9: undeclared name

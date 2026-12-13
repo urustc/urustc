@@ -1,0 +1,1 @@
+ERROR: tests/macros/300-badhash2-1.t:1:11: `##` cannot begin or end a replacement list

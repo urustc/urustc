@@ -1,0 +1,1 @@
+ERROR: tests/general/300-ambiguous-member-pointer-object-bad.t:10:9: a pointer to member of an ambiguous base class of the object

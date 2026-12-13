@@ -1,0 +1,1 @@
+ERROR: tests/general/200-class-scope-bad-static-assert.t:2:3: static assertion failed

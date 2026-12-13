@@ -1,0 +1,1 @@
+ERROR: tests/general/100-bad-reference-binding-top-level-const-source.t:2:25: no viable function for the call

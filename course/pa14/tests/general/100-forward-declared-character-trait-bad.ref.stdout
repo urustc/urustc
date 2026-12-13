@@ -1,0 +1,1 @@
+ERROR: tests/general/100-forward-declared-character-trait-bad.t:3:14: incomplete class in a nested-name-specifier

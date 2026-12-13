@@ -1,0 +1,1 @@
+ERROR: tests/general/200-private-base-inherited-static-call-bad.t:10:10: inaccessible member

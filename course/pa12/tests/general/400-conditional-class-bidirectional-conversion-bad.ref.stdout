@@ -1,0 +1,1 @@
+ERROR: tests/general/400-conditional-class-bidirectional-conversion-bad.t:16:10: each operand of ?: converts to the other's type

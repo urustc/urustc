@@ -1,0 +1,382 @@
+declare global @__external_rtti__int [role=rtti_data, binding=strong, object=_ZTIi]
+declare global @__external_rtti_vtable____fundamental_type_info [role=rtti_data, binding=strong, object=_ZTVN10__cxxabiv123__fundamental_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+
+global @factor : f64 [binding=strong] = 0.5
+global @callbacks : u32 [binding=strong] = 0
+global @destroyed : u32 [binding=strong] = 0
+global @__typeinfo_name__int [storage=readonly, binding=weak, object=_ZTSi] = {
+  i8 105
+  i8 0
+}
+global @__rtti_int [storage=readonly, binding=internal] = {
+  ptr addr @__external_rtti_vtable____fundamental_type_info + 16
+  ptr addr @__typeinfo_name__int
+}
+global @__ehobj_int [binding=internal] = {
+  zero 4
+}
+global @__vector_literal_3fe00000000000003fe0000000000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 4602678819172646912
+  i64 4602678819172646912
+}
+
+function @scale_pair(%p : ptr, %seen : ptr, %n : u32, %scale : f64) -> u32 [binding=strong, object=_Z10scale_pairP4PairPVKdjd, no_inline=yes] {
+  block ^entry:
+    branch %n, ^split_1, ^for_end_3
+
+  block ^split_1:
+    %t1 = vector fromf64 %scale
+    %t2 = vector pshufd %t1, 68
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t3 = phi u32 [^for_body_2: %t10, ^split_1: 0]
+    %t4 = phi u32 [^for_body_2: %t11, ^split_1: 0]
+    %t5 = load v128 %p
+    %t6 = vector mulpd %t2, %t5
+    store v128 %t6, %p
+    %t7 = load volatile f64 %seen
+    %t8 = cmp gt f64 %t7, 0
+    %t9 = convert trunc u32 i64 %t8
+    %t10 = binary add u32 %t9, %t3
+    %t11 = binary add u32 %t4, 1
+    %t12 = cmp ult u32 %t11, %n
+    branch %t12, ^for_body_2, ^for_end_3
+
+  block ^for_end_3:
+    %t13 = phi u32 [^entry: 0, ^for_body_2: %t10]
+    return u32 %t13
+}
+function @change(%p : ptr, %i : u32, %mode : u32) -> void [binding=strong, object=_Z6changeP4Pairjj, no_inline=yes] {
+  block ^entry:
+    %t1 = load volatile u32 @callbacks
+    %t2 = binary add u32 %t1, 1
+    store volatile u32 %t2, @callbacks
+    store volatile f64 0.25, @factor
+    %t3 = binary add u32 %i, 2
+    %t4 = convert uitofp f64 u32 %t3
+    %t5 = index inbounds i8 [projection=field] %p, 8
+    %t6 = load typed f64 %t5
+    %t7 = binary add f64 %t4, %t6
+    store typed f64 %t7, %t5
+    %t8 = cmp eq u32 %mode, 2
+    branch %t8, ^land_rhs_1, ^if_end_3
+
+  block ^land_rhs_1:
+    %t9 = cmp eq u32 %i, 1
+    branch %t9, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    %t10 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 5, %t10
+    %t11 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t10, %t11, 0)
+    unreachable
+
+  block ^if_end_3:
+    return void
+}
+function @guarded_pair(%p : ptr, %n : u32, %denominator : u32, %mode : u32) -> u32 [binding=strong, object=_Z12guarded_pairP4Pairjjj, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_4
+
+  block ^loop_preheader_1:
+    %t1 = binary udiv u32 12, %denominator
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t2 = phi u32 [^for_body_2: %t14, ^loop_preheader_1: 0]
+    %t3 = phi u32 [^for_body_2: %t13, ^loop_preheader_1: 0]
+    %t4 = binary add u32 %t1, %t3
+    %t5 = load volatile f64 @factor
+    %t6 = load typed f64 %p
+    %t7 = binary mul f64 %t5, %t6
+    store typed f64 %t7, %p
+    %t8 = index inbounds i8 [projection=field] %p, 8
+    %t9 = load typed f64 %t8
+    %t10 = binary mul f64 %t5, %t9
+    store typed f64 %t10, %t8
+    %t11 = cmp gt f64 %t10, 0
+    %t12 = convert trunc u32 i64 %t11
+    %t13 = binary add u32 %t4, %t12
+    eh_try ^cleanup_action_3
+    call void @change(%p, %t2, %mode)
+    eh_end
+    %t14 = binary add u32 %t2, 1
+    %t15 = cmp ult u32 %t14, %n
+    branch %t15, ^for_body_2, ^for_end_4
+
+  block ^cleanup_action_3:
+    %t16 = load volatile u32 @destroyed
+    %t17 = binary add u32 %t16, 1
+    store volatile u32 %t17, @destroyed
+    resume
+
+  block ^for_end_4:
+    %t18 = phi u32 [^entry: 0, ^for_body_2: %t13]
+    %t19 = load volatile u32 @destroyed
+    %t20 = binary add u32 %t19, 1
+    store volatile u32 %t20, @destroyed
+    return u32 %t18
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $p : obj<16x8>
+  slot $p__shadow2 : obj<16x8>
+  slot $zero : f64
+
+  block ^entry:
+    %t1 = call u32 @scale_pair(0, 0, 0, 0.5)
+    branch %t1, ^if_then_2, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t2 = call u32 @guarded_pair(0, 0, 0, 0)
+    branch %t2, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    return i32 1
+
+  block ^if_end_3:
+    %t3 = load volatile u32 @callbacks
+    branch %t3, ^if_then_5, ^lor_rhs_4
+
+  block ^lor_rhs_4:
+    %t4 = load volatile u32 @destroyed
+    %t5 = cmp ne u32 %t4, 1
+    branch %t5, ^if_then_5, ^for_body_6
+
+  block ^if_then_5:
+    return i32 2
+
+  block ^for_body_6:
+    %t6 = phi u32 [^if_end_21: %t51, ^lor_rhs_4: 0]
+    %t7 = addr $p
+    store typed f64 8, %t7
+    %t8 = index inbounds i8 [projection=field] %t7, 8
+    store typed f64 -16, %t8
+    branch %t6, ^loop_preheader_7, ^for_end_13
+
+  block ^loop_preheader_7:
+    %t9 = cmp uge u32 %t6, 4
+    branch %t9, ^loop_preheader_8, ^loop_preheader_11
+
+  block ^loop_preheader_8:
+    %t10 = binary add u32 %t6, 4294967292
+    %t11 = addr @__vector_literal_3fe00000000000003fe0000000000000
+    %t12 = load v128 %t11
+    %t13 = vector tof64 %t12
+    %t14 = addr @__vector_literal_3fe00000000000003fe0000000000000
+    %t15 = load v128 %t14
+    %t16 = vector tof64 %t15
+    jump ^wide_loop_9
+
+  block ^wide_loop_9:
+    %t17 = phi f64 [^loop_preheader_8: 8, ^wide_loop_9: %t22]
+    %t18 = phi u32 [^loop_preheader_8: 0, ^wide_loop_9: %t23]
+    %t19 = binary mul f64 %t17, %t13
+    %t20 = binary mul f64 %t19, %t16
+    %t21 = binary mul f64 %t13, %t20
+    %t22 = binary mul f64 %t16, %t21
+    %t23 = binary add u32 %t18, 4
+    %t24 = cmp ule u32 %t23, %t10
+    branch %t24, ^wide_loop_9, ^loop_exit_10
+
+  block ^loop_exit_10:
+    %t25 = cmp ult u32 %t23, %t6
+    branch %t25, ^loop_preheader_11, ^for_end_13
+
+  block ^loop_preheader_11:
+    %t26 = phi f64 [^loop_preheader_7: 8, ^loop_exit_10: %t22]
+    %t27 = phi u32 [^loop_preheader_7: 0, ^loop_exit_10: %t23]
+    %t28 = copy f64 0.5
+    jump ^for_body_12
+
+  block ^for_body_12:
+    %t29 = phi u32 [^for_body_12: %t32, ^loop_preheader_11: %t27]
+    %t30 = phi f64 [^for_body_12: %t31, ^loop_preheader_11: %t26]
+    %t31 = binary mul f64 %t30, %t28
+    %t32 = binary add u32 %t29, 1
+    %t33 = cmp ult u32 %t32, %t6
+    branch %t33, ^for_body_12, ^for_end_13
+
+  block ^for_end_13:
+    %t34 = phi f64 [^for_body_6: 8, ^for_body_12: %t31, ^loop_exit_10: %t22]
+    %t35 = call u32 @scale_pair(%t7, %t7, %t6, 0.5)
+    %t36 = cmp ne u32 %t35, %t6
+    branch %t36, ^if_then_16, ^lor_rhs_14
+
+  block ^lor_rhs_14:
+    %t37 = load typed f64 %t7
+    %t38 = cmp ne f64 %t37, %t34
+    branch %t38, ^if_then_16, ^lor_rhs_15
+
+  block ^lor_rhs_15:
+    %t39 = index inbounds i8 [projection=field] %t7, 8
+    %t40 = load typed f64 %t39
+    %t41 = binary mul f64 %t34, -2
+    %t42 = cmp ne f64 %t40, %t41
+    branch %t42, ^if_then_16, ^if_end_17
+
+  block ^if_then_16:
+    return i32 3
+
+  block ^if_end_17:
+    %t43 = index inbounds i8 [projection=field] %t7, 8
+    store typed f64 -0, %t7
+    store typed f64 0, %t43
+    %t44 = call u32 @scale_pair(%t7, %t43, %t6, 0.5)
+    branch %t44, ^if_then_20, ^lor_rhs_18
+
+  block ^lor_rhs_18:
+    %t45 = load typed f64 %t7
+    %t46 = binary div f64 1, %t45
+    %t47 = cmp ge f64 %t46, 0
+    branch %t47, ^if_then_20, ^lor_rhs_19
+
+  block ^lor_rhs_19:
+    %t48 = load typed f64 %t43
+    %t49 = binary div f64 1, %t48
+    %t50 = cmp le f64 %t49, 0
+    branch %t50, ^if_then_20, ^if_end_21
+
+  block ^if_then_20:
+    return i32 4
+
+  block ^if_end_21:
+    %t51 = binary add u32 %t6, 1
+    %t52 = cmp ule u32 %t51, 12
+    branch %t52, ^for_body_6, ^for_end_22
+
+  block ^for_end_22:
+    %t53 = addr $p__shadow2
+    store typed f64 8, %t53
+    %t54 = index inbounds i8 [projection=field] %t53, 8
+    store typed f64 16, %t54
+    store volatile f64 0.5, @factor
+    store volatile u32 0, @destroyed
+    %t55 = load volatile u32 @destroyed
+    store volatile u32 %t55, @callbacks
+    %t56 = call u32 @guarded_pair(%t53, 3, 2, 1)
+    %t57 = cmp ne u32 %t56, 21
+    branch %t57, ^if_then_25, ^lor_rhs_23
+
+  block ^lor_rhs_23:
+    %t58 = load typed f64 %t53
+    %t59 = cmp ne f64 %t58, 0.25
+    branch %t59, ^if_then_25, ^lor_rhs_24
+
+  block ^lor_rhs_24:
+    %t60 = index inbounds i8 [projection=field] %t53, 8
+    %t61 = load typed f64 %t60
+    %t62 = cmp ne f64 %t61, 5.375
+    branch %t62, ^if_then_25, ^if_end_26
+
+  block ^if_then_25:
+    return i32 5
+
+  block ^if_end_26:
+    %t63 = load volatile u32 @callbacks
+    %t64 = cmp ne u32 %t63, 3
+    branch %t64, ^if_then_28, ^lor_rhs_27
+
+  block ^lor_rhs_27:
+    %t65 = load volatile u32 @destroyed
+    %t66 = cmp ne u32 %t65, 1
+    branch %t66, ^if_then_28, ^if_end_29
+
+  block ^if_then_28:
+    return i32 6
+
+  block ^if_end_29:
+    %t67 = index inbounds i8 [projection=field] %t53, 8
+    store typed f64 8, %t53
+    store typed f64 16, %t67
+    store volatile f64 0.5, @factor
+    store volatile u32 0, @destroyed
+    %t68 = load volatile u32 @destroyed
+    store volatile u32 %t68, @callbacks
+    eh_try ^catch_dispatch_30
+    %t69 = call u32 @guarded_pair(%t53, 3, 2, 2)
+    eh_end
+    return i32 7
+
+  block ^catch_dispatch_30:
+    eh_catch @__external_rtti__int, 1
+    %t70 = exception ptr
+    %t71 = exception_selector i32
+    %t72 = cmp eq i32 %t71, 1
+    branch %t72, ^catch_body_31, ^catch_next_35
+
+  block ^catch_body_31:
+    %t73 = call ptr @__external_runtime____cxa_begin_catch(%t70)
+    eh_cleanup ^catch_cleanup_34
+    %t74 = load typed i32 %t73
+    %t75 = cmp ne i32 %t74, 5
+    branch %t75, ^if_then_32, ^if_end_33
+
+  block ^if_then_32:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 8
+
+  block ^if_end_33:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    %t76 = load volatile u32 @callbacks
+    %t77 = cmp ne u32 %t76, 2
+    branch %t77, ^if_then_39, ^lor_rhs_36
+
+  block ^catch_cleanup_34:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_35:
+    resume
+
+  block ^lor_rhs_36:
+    %t78 = load volatile u32 @destroyed
+    %t79 = cmp ne u32 %t78, 1
+    branch %t79, ^if_then_39, ^lor_rhs_37
+
+  block ^lor_rhs_37:
+    %t80 = load typed f64 %t53
+    %t81 = cmp ne f64 %t80, 1
+    branch %t81, ^if_then_39, ^lor_rhs_38
+
+  block ^lor_rhs_38:
+    %t82 = load typed f64 %t67
+    %t83 = cmp ne f64 %t82, 5.5
+    branch %t83, ^if_then_39, ^if_end_40
+
+  block ^if_then_39:
+    return i32 9
+
+  block ^if_end_40:
+    store volatile f64 0, $zero
+    %t84 = load volatile f64 $zero
+    %t85 = binary div f64 1, %t84
+    store typed f64 %t85, %t53
+    %t86 = binary sub f64 %t85, %t85
+    store typed f64 %t86, %t67
+    %t87 = call u32 @scale_pair(%t53, %t67, 3, 0.5)
+    branch %t87, ^if_then_43, ^lor_rhs_41
+
+  block ^lor_rhs_41:
+    %t88 = load typed f64 %t53
+    %t89 = cmp ne f64 %t85, %t88
+    branch %t89, ^if_then_43, ^lor_rhs_42
+
+  block ^lor_rhs_42:
+    %t90 = load typed f64 %t67
+    %t91 = cmp eq f64 %t90, %t90
+    %t92 = select i32 %t91, 10, 0
+    return i32 %t92
+
+  block ^if_then_43:
+    return i32 10
+}

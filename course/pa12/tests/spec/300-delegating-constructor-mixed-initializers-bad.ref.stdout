@@ -1,0 +1,1 @@
+ERROR: tests/spec/300-delegating-constructor-mixed-initializers-bad.t:7:9: a delegating mem-initializer is not the only mem-initializer

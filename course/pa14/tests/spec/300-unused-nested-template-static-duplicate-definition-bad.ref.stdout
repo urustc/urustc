@@ -1,0 +1,1 @@
+ERROR: tests/spec/300-unused-nested-template-static-duplicate-definition-bad.t:7:22: redefinition of a variable

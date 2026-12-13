@@ -1,0 +1,268 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @keep1
+  storage scalar i64
+  init i64 1
+
+global @keep2
+  storage scalar i64
+  init i64 2
+
+global @keep3
+  storage scalar i64
+  init i64 3
+
+global @keep4
+  storage scalar i64
+  init i64 4
+
+global @keep5
+  storage scalar i64
+  init i64 5
+
+global @number
+  storage scalar i64
+  init i64 40
+
+global @number_pointer
+  storage data
+  item ptr addr @number
+
+function @identity
+  abi
+    param %value -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    ret rdi
+
+function @copy_to_edge_home
+  abi
+    param %value -> rdi : i64
+    param %condition -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0>
+    param-slot %value -> [rbp-<off0>] : i64
+    temp %result -> [rbp-<off1>] : i64
+
+  block ^entry
+    store.i64 [rbp-<off0>], rdi
+    mov <gpr0>, rsi
+    eh_push ^handler, 0
+    mov rdi, 7
+    call @identity [args=(rdi), unwind=no]
+    eh_pop
+    cmp.i64 <gpr0>, 0
+    je ^right
+
+  block ^left
+    load.i64 rax, [rbp-<off0>]
+    add rax, 1
+    store.i64 [rbp-<off1>], rax
+    jmp ^done
+
+  block ^right
+    load.i64 rax, [rbp-<off0>]
+    sub rax, 1
+    store.i64 [rbp-<off1>], rax
+
+  block ^done
+    ret rax
+
+  block ^handler
+    mov rax, 99
+    ret rax
+
+function @call_result_to_edge_home
+  abi
+    param %condition -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0>
+    temp %value -> [rbp-<off0>] : i64
+    temp %result -> [rbp-<off1>] : i64
+
+  block ^entry
+    mov <gpr0>, rdi
+    eh_push ^handler, 0
+    mov rdi, 40
+    call @identity [args=(rdi), unwind=no]
+    store.i64 [rbp-<off0>], rax
+    mov rdi, 9
+    call @identity [args=(rdi), unwind=no]
+    eh_pop
+    cmp.i64 <gpr0>, 0
+    je ^right
+
+  block ^left
+    load.i64 rax, [rbp-<off0>]
+    add rax, 2
+    store.i64 [rbp-<off1>], rax
+    jmp ^done
+
+  block ^right
+    load.i64 rax, [rbp-<off0>]
+    sub rax, 2
+    store.i64 [rbp-<off1>], rax
+
+  block ^done
+    ret rax
+
+  block ^handler
+    mov rax, 99
+    ret rax
+
+function @load_with_dead_address
+  abi
+    param %condition -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0>
+    temp %a -> [rbp-<off0>] : i64
+    temp %b -> [rbp-<off1>] : i64
+    temp %c -> [rbp-<off2>] : i64
+    temp %d -> [rbp-<off3>] : i64
+    temp %e -> [rbp-<off4>] : i64
+    temp %value -> [rbp-<off5>] : i64
+    temp %result -> [rbp-<off6>] : i64
+
+  block ^entry
+    mov <gpr0>, rdi
+    eh_push ^handler, 0
+    load.i64 rax, @keep1
+    store.i64 [rbp-<off0>], rax
+    load.i64 rax, @keep2
+    store.i64 [rbp-<off1>], rax
+    load.i64 rax, @keep3
+    store.i64 [rbp-<off2>], rax
+    load.i64 rax, @keep4
+    store.i64 [rbp-<off3>], rax
+    load.i64 rax, @keep5
+    store.i64 [rbp-<off4>], rax
+    load.ptr rax, @number_pointer
+    load.i64 rax, [rax]
+    store.i64 [rbp-<off5>], rax
+    mov rdi, 11
+    call @identity [args=(rdi), unwind=no]
+    eh_pop
+    cmp.i64 <gpr0>, 0
+    je ^right
+
+  block ^left
+    load.i64 rax, [rbp-<off0>]
+    add rax, [rbp-<off1>]
+    load.i64 rcx, [rbp-<off2>]
+    add rcx, [rbp-<off3>]
+    add rax, rcx
+    add rax, [rbp-<off4>]
+    add rax, 3
+    store.i64 [rbp-<off6>], rax
+    jmp ^done
+
+  block ^right
+    load.i64 rax, [rbp-<off0>]
+    add rax, [rbp-<off1>]
+    load.i64 rcx, [rbp-<off2>]
+    add rcx, [rbp-<off3>]
+    add rax, rcx
+    add rax, [rbp-<off4>]
+    sub rax, 3
+    store.i64 [rbp-<off6>], rax
+
+  block ^done
+    add rax, [rbp-<off5>]
+    ret rax
+
+  block ^handler
+    mov rax, 99
+    ret rax
+
+function @load_with_live_address
+  abi
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1>
+
+  block ^entry
+    eh_push ^handler, 0
+    load.ptr <gpr0>, @number_pointer
+    load.i64 <gpr1>, [<gpr0>]
+    mov rdi, 13
+    call @identity [args=(rdi), unwind=no]
+    eh_pop
+    cmp.ptr <gpr0>, 0
+    sete rax
+    movzx rax, rax
+    cmp.i64 <gpr1>, 40
+    setne <gpr1>
+    movzx <gpr1>, <gpr1>
+    or rax, <gpr1>
+    ret rax
+
+  block ^handler
+    mov rax, 99
+    ret rax
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2>
+
+  block ^entry
+    mov rdi, 40
+    mov rsi, 1
+    call @copy_to_edge_home [args=(rsi,rdi)]
+    mov <gpr0>, rax
+    mov rdi, 1
+    call @call_result_to_edge_home [args=(rdi)]
+    mov <gpr1>, rax
+    mov rdi, 1
+    call @load_with_dead_address [args=(rdi)]
+    mov <gpr2>, rax
+    call @load_with_live_address [args=()]
+    cmp.i64 <gpr0>, 41
+    setne <gpr0>
+    movzx <gpr0>, <gpr0>
+    cmp.i64 <gpr1>, 42
+    setne <gpr1>
+    movzx <gpr1>, <gpr1>
+    cmp.i64 <gpr2>, 58
+    setne <gpr2>
+    movzx <gpr2>, <gpr2>
+    or <gpr0>, <gpr1>
+    or <gpr2>, rax
+    mov rax, <gpr0>
+    or rax, <gpr2>
+    ret rax

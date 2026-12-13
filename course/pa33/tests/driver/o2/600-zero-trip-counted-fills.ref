@@ -1,0 +1,291 @@
+global @__constexpr_template__1 [storage=readonly, binding=internal] = {
+  i8 97
+  i8 98
+  i8 99
+  i8 0
+}
+global @__constexpr_template__2 [storage=readonly, binding=internal] = {
+  u32 1
+  u32 2
+}
+
+function @fill_bytes(%p : ptr, %s : ptr, %n : u32) -> void [binding=strong, object=_Z10fill_bytesPcPKcj, no_inline=yes] {
+  block ^entry:
+    %t1 = binary and u32 %n, 4294967288
+    branch %t1, ^loop_preheader_1, ^wide_tail_3
+
+  block ^loop_preheader_1:
+    %t2 = binary sub u32 %n, %t1
+    jump ^unrolled_2
+
+  block ^unrolled_2:
+    %t3 = phi u32 [^loop_preheader_1: %n, ^unrolled_2: %t19]
+    %t4 = phi ptr [^loop_preheader_1: %p, ^unrolled_2: %t21]
+    %t5 = load i8 %s
+    %t6 = index inbounds i8 %t4, 1
+    store i8 %t5, %t4
+    %t7 = load i8 %s
+    %t8 = index inbounds i8 %t4, 2
+    store i8 %t7, %t6
+    %t9 = load i8 %s
+    %t10 = index inbounds i8 %t4, 3
+    store i8 %t9, %t8
+    %t11 = load i8 %s
+    %t12 = index inbounds i8 %t4, 4
+    store i8 %t11, %t10
+    %t13 = load i8 %s
+    %t14 = index inbounds i8 %t4, 5
+    store i8 %t13, %t12
+    %t15 = load i8 %s
+    %t16 = index inbounds i8 %t4, 6
+    store i8 %t15, %t14
+    %t17 = load i8 %s
+    %t18 = index inbounds i8 %t4, 7
+    store i8 %t17, %t16
+    %t19 = binary sub u32 %t3, 8
+    %t20 = load i8 %s
+    store i8 %t20, %t18
+    %t21 = index inbounds i8 %t4, 8
+    %t22 = cmp ne u32 %t2, %t19
+    branch %t22, ^unrolled_2, ^wide_tail_3
+
+  block ^wide_tail_3:
+    %t23 = phi u32 [^entry: %n, ^unrolled_2: %t19]
+    %t24 = phi ptr [^entry: %p, ^unrolled_2: %t21]
+    jump ^while_cond_4
+
+  block ^while_cond_4:
+    %t25 = phi u32 [^wide_tail_3: %t23, ^while_body_5: %t29]
+    %t26 = phi ptr [^wide_tail_3: %t24, ^while_body_5: %t28]
+    branch %t25, ^while_body_5, ^while_end_6
+
+  block ^while_body_5:
+    %t27 = load i8 %s
+    store i8 %t27, %t26
+    %t28 = index inbounds i8 %t26, 1
+    %t29 = binary sub u32 %t25, 1
+    jump ^while_cond_4
+
+  block ^while_end_6:
+    return void
+}
+function @fill_words(%p : ptr, %s : ptr, %n : u32) -> void [binding=strong, object=_Z10fill_wordsPjPKjj, no_inline=yes] {
+  block ^entry:
+    %t1 = binary and u32 %n, 4294967288
+    branch %t1, ^loop_preheader_1, ^wide_tail_3
+
+  block ^loop_preheader_1:
+    %t2 = binary sub u32 %n, %t1
+    jump ^unrolled_2
+
+  block ^unrolled_2:
+    %t3 = phi u32 [^loop_preheader_1: %n, ^unrolled_2: %t19]
+    %t4 = phi ptr [^loop_preheader_1: %p, ^unrolled_2: %t21]
+    %t5 = load typed u32 %s
+    %t6 = index inbounds i8 %t4, 4
+    store typed u32 %t5, %t4
+    %t7 = load typed u32 %s
+    %t8 = index inbounds i8 %t4, 8
+    store typed u32 %t7, %t6
+    %t9 = load typed u32 %s
+    %t10 = index inbounds i8 %t4, 12
+    store typed u32 %t9, %t8
+    %t11 = load typed u32 %s
+    %t12 = index inbounds i8 %t4, 16
+    store typed u32 %t11, %t10
+    %t13 = load typed u32 %s
+    %t14 = index inbounds i8 %t4, 20
+    store typed u32 %t13, %t12
+    %t15 = load typed u32 %s
+    %t16 = index inbounds i8 %t4, 24
+    store typed u32 %t15, %t14
+    %t17 = load typed u32 %s
+    %t18 = index inbounds i8 %t4, 28
+    store typed u32 %t17, %t16
+    %t19 = binary sub u32 %t3, 8
+    %t20 = load typed u32 %s
+    store typed u32 %t20, %t18
+    %t21 = index inbounds i8 %t4, 32
+    %t22 = cmp ne u32 %t2, %t19
+    branch %t22, ^unrolled_2, ^wide_tail_3
+
+  block ^wide_tail_3:
+    %t23 = phi u32 [^entry: %n, ^unrolled_2: %t19]
+    %t24 = phi ptr [^entry: %p, ^unrolled_2: %t21]
+    jump ^while_cond_4
+
+  block ^while_cond_4:
+    %t25 = phi u32 [^wide_tail_3: %t23, ^while_body_5: %t29]
+    %t26 = phi ptr [^wide_tail_3: %t24, ^while_body_5: %t28]
+    branch %t25, ^while_body_5, ^while_end_6
+
+  block ^while_body_5:
+    %t27 = load typed u32 %s
+    store typed u32 %t27, %t26
+    %t28 = index inbounds i8 %t26, 4
+    %t29 = binary sub u32 %t25, 1
+    jump ^while_cond_4
+
+  block ^while_end_6:
+    return void
+}
+function @fill_wide(%p : ptr, %n : u32) -> void [binding=strong, object=_Z9fill_widePoj, no_inline=yes] {
+  block ^entry:
+    %t1 = convert zext i64 u32 %n
+    %t2 = binary mul i64 %t1, 16
+    %t3 = index i8 %p, %t2
+    %t4 = copy i64 %p
+    %t5 = copy i64 %t3
+    %t6 = binary sub i64 %t5, %t4
+    %t7 = binary and i64 %t6, -128
+    branch %t7, ^loop_preheader_1, ^wide_tail_3
+
+  block ^loop_preheader_1:
+    %t8 = binary add i64 %t4, %t7
+    jump ^unrolled_2
+
+  block ^unrolled_2:
+    %t9 = phi ptr [^loop_preheader_1: %p, ^unrolled_2: %t17]
+    %t10 = index inbounds i8 %t9, 16
+    store typed i128 18446744073709551616, %t9
+    %t11 = index inbounds i8 %t9, 32
+    store typed i128 18446744073709551616, %t10
+    %t12 = index inbounds i8 %t9, 48
+    store typed i128 18446744073709551616, %t11
+    %t13 = index inbounds i8 %t9, 64
+    store typed i128 18446744073709551616, %t12
+    %t14 = index inbounds i8 %t9, 80
+    store typed i128 18446744073709551616, %t13
+    %t15 = index inbounds i8 %t9, 96
+    store typed i128 18446744073709551616, %t14
+    %t16 = index inbounds i8 %t9, 112
+    store typed i128 18446744073709551616, %t15
+    store typed i128 18446744073709551616, %t16
+    %t17 = index inbounds i8 %t9, 128
+    %t18 = copy i64 %t17
+    %t19 = cmp ne i64 %t8, %t18
+    branch %t19, ^unrolled_2, ^wide_tail_3
+
+  block ^wide_tail_3:
+    %t20 = phi ptr [^entry: %p, ^unrolled_2: %t17]
+    jump ^while_cond_4
+
+  block ^while_cond_4:
+    %t21 = phi ptr [^wide_tail_3: %t20, ^while_body_5: %t23]
+    %t22 = cmp ne ptr %t3, %t21
+    branch %t22, ^while_body_5, ^while_end_6
+
+  block ^while_body_5:
+    store typed i128 18446744073709551616, %t21
+    %t23 = index inbounds i8 %t21, 16
+    jump ^while_cond_4
+
+  block ^while_end_6:
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $zero : u32
+  slot $two : u32
+  slot $bytes : obj<4x1>
+  slot $words : obj<8x4>
+  slot $x : i8
+  slot $y : u32
+  slot $wide : obj<32x16>
+
+  block ^entry:
+    store volatile u32 0, $zero
+    store volatile u32 2, $two
+    %t1 = addr $bytes
+    copyobj 4x1 @__constexpr_template__1, %t1
+    %t2 = addr $words
+    store typed u32 1, %t2
+    %t3 = index inbounds i8 [projection=field] %t2, 4
+    store typed u32 2, %t3
+    %t4 = load volatile u32 $zero
+    call void @fill_bytes(%t1, 0, %t4)
+    %t5 = load volatile u32 $zero
+    call void @fill_words(%t2, 0, %t5)
+    %t6 = load i8 %t1
+    %t7 = cmp ne i8 %t6, 97
+    branch %t7, ^if_then_3, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t8 = load typed u32 %t2
+    %t9 = cmp ne u32 %t8, 1
+    branch %t9, ^if_then_3, ^lor_rhs_2
+
+  block ^lor_rhs_2:
+    %t10 = index inbounds u32 [projection=array_element] %t2, 1
+    %t11 = load typed u32 %t10
+    %t12 = cmp ne u32 %t11, 2
+    branch %t12, ^if_then_3, ^if_end_4
+
+  block ^if_then_3:
+    return i32 1
+
+  block ^if_end_4:
+    store i8 122, $x
+    store typed u32 16843009, $y
+    %t13 = addr $x
+    %t14 = load volatile u32 $two
+    call void @fill_bytes(%t1, %t13, %t14)
+    %t15 = addr $y
+    %t16 = load volatile u32 $two
+    call void @fill_words(%t2, %t15, %t16)
+    %t17 = load i8 %t1
+    %t18 = cmp ne i8 %t17, 122
+    branch %t18, ^if_then_9, ^lor_rhs_5
+
+  block ^lor_rhs_5:
+    %t19 = index inbounds i8 [projection=array_element] %t1, 1
+    %t20 = load i8 %t19
+    %t21 = cmp ne i8 %t20, 122
+    branch %t21, ^if_then_9, ^lor_rhs_6
+
+  block ^lor_rhs_6:
+    %t22 = index inbounds i8 [projection=array_element] %t1, 2
+    %t23 = load i8 %t22
+    %t24 = cmp ne i8 %t23, 99
+    branch %t24, ^if_then_9, ^lor_rhs_7
+
+  block ^lor_rhs_7:
+    %t25 = load typed u32 %t2
+    %t26 = cmp ne u32 %t25, 16843009
+    branch %t26, ^if_then_9, ^lor_rhs_8
+
+  block ^lor_rhs_8:
+    %t27 = index inbounds u32 [projection=array_element] %t2, 1
+    %t28 = load typed u32 %t27
+    %t29 = cmp ne u32 %t28, 16843009
+    branch %t29, ^if_then_9, ^if_end_10
+
+  block ^if_then_9:
+    return i32 2
+
+  block ^if_end_10:
+    %t30 = addr $wide
+    zeroinit 32x16 %t30
+    %t31 = load volatile u32 $two
+    call void @fill_wide(%t30, %t31)
+    %t32 = load i64 %t30
+    %t33 = index i8 [projection=field] %t30, 8
+    %t34 = load i64 %t33
+    %t35 = cmp ne i64 %t34, 1
+    branch %t35, ^if_then_13, ^lor_rhs_11
+
+  block ^lor_rhs_11:
+    branch %t32, ^if_then_13, ^if_end_12
+
+  block ^if_end_12:
+    %t36 = index inbounds i128 [projection=array_element] %t30, 1
+    %t37 = load i64 %t36
+    %t38 = index i8 [projection=field] %t30, 24
+    %t39 = load i64 %t38
+    %t40 = select i32 %t37, 3, 0
+    %t41 = cmp ne i64 %t39, 1
+    %t42 = select i32 %t41, 3, %t40
+    return i32 %t42
+
+  block ^if_then_13:
+    return i32 3
+}

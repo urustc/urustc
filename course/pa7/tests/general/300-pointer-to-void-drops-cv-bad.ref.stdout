@@ -1,0 +1,1 @@
+ERROR: tests/general/300-pointer-to-void-drops-cv-bad.t:5:3: no viable function for the call

@@ -1,0 +1,288 @@
+global @alive : i32 [binding=strong] = zero
+global @destroyed : i32 [binding=strong] = zero
+
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $bound : ptr
+  slot $tmpobj__1 : obj<16x8>
+  slot $sentinel : i64
+  slot $lor__2 : i64
+  slot $call__3 : i64
+  slot $lor__4 : i64
+  slot $lor__5 : i64
+  slot $cleanup_return__6 : i32
+  slot $second : ptr
+  slot $tmpobj__7 : obj<16x8>
+  slot $lor__8 : i64
+  slot $call__9 : i64
+  slot $call__10 : i64
+  slot $lor__11 : i64
+  slot $lor__12 : i64
+  slot $lor__13 : i64
+  slot $call__14 : i64
+  slot $lor__15 : i64
+
+  block ^entry:
+    %t1 = addr $tmpobj__1
+    call void @Payload__Payload(%t1, 10, 20)
+    eh_try ^cleanup_action_2
+    store typed ptr %t1, $bound
+    eh_end
+    jump ^call_unwind_end_3
+
+  block ^cleanup_resume_1:
+    resume
+
+  block ^cleanup_action_2:
+    call void @Payload___Payload(%t1)
+    jump ^cleanup_resume_1
+
+  block ^call_unwind_end_3:
+    store typed i64 91, $sentinel
+    eh_try ^cleanup_action_2
+    %t2 = load typed ptr $bound
+    %t3 = call i64 @Payload__sum(%t2)
+    store typed i64 %t3, $call__3
+    %t4 = load typed i64 $call__3
+    %t5 = cmp ne i64 %t4, 30
+    eh_end
+    branch %t5, ^lor_short_7, ^lor_rhs_6
+
+  block ^lor_rhs_6:
+    %t6 = load typed i64 $sentinel
+    %t7 = cmp ne i64 %t6, 91
+    store typed i64 %t7, $lor__2
+    jump ^lor_end_8
+
+  block ^lor_short_7:
+    store typed i64 1, $lor__2
+    jump ^lor_end_8
+
+  block ^lor_end_8:
+    %t8 = load typed i64 $lor__2
+    branch %t8, ^lor_short_10, ^lor_rhs_9
+
+  block ^lor_rhs_9:
+    %t9 = load typed i32 @alive
+    %t10 = cmp ne i32 %t9, 1
+    store typed i64 %t10, $lor__4
+    jump ^lor_end_11
+
+  block ^lor_short_10:
+    store typed i64 1, $lor__4
+    jump ^lor_end_11
+
+  block ^lor_end_11:
+    %t11 = load typed i64 $lor__4
+    branch %t11, ^lor_short_13, ^lor_rhs_12
+
+  block ^lor_rhs_12:
+    %t12 = load typed i32 @destroyed
+    %t13 = cmp ne i32 %t12, 0
+    store typed i64 %t13, $lor__5
+    jump ^lor_end_14
+
+  block ^lor_short_13:
+    store typed i64 1, $lor__5
+    jump ^lor_end_14
+
+  block ^lor_end_14:
+    %t14 = load typed i64 $lor__5
+    branch %t14, ^if_then_4, ^if_else_5
+
+  block ^if_then_4:
+    store typed i32 1, $cleanup_return__6
+    jump ^return_cleanup_action_16
+
+  block ^return_cleanup_terminal_15:
+    return i32 $cleanup_return__6
+
+  block ^return_cleanup_action_16:
+    call void @Payload___Payload(%t1)
+    jump ^return_cleanup_terminal_15
+
+  block ^if_else_5:
+    jump ^if_end_17
+
+  block ^if_end_17:
+    %t15 = addr $tmpobj__7
+    eh_try ^cleanup_action_2
+    call void @Payload__Payload(%t15, 31, 42)
+    eh_end
+    eh_try ^cleanup_action_18
+    store typed ptr %t15, $second
+    eh_end
+    jump ^call_unwind_end_19
+
+  block ^cleanup_action_18:
+    call void @Payload___Payload(%t15)
+    jump ^cleanup_action_2
+
+  block ^call_unwind_end_19:
+    eh_try ^cleanup_action_18
+    %t16 = load typed ptr $second
+    %t17 = call i64 @Payload__sum(%t16)
+    store typed i64 %t17, $call__9
+    %t18 = load typed i64 $call__9
+    %t19 = cmp ne i64 %t18, 73
+    eh_end
+    branch %t19, ^lor_short_23, ^lor_rhs_22
+
+  block ^lor_rhs_22:
+    eh_try ^cleanup_action_18
+    %t20 = load typed ptr $bound
+    %t21 = call i64 @Payload__sum(%t20)
+    store typed i64 %t21, $call__10
+    %t22 = load typed i64 $call__10
+    %t23 = cmp ne i64 %t22, 30
+    store typed i64 %t23, $lor__8
+    eh_end
+    jump ^lor_end_24
+
+  block ^lor_short_23:
+    store typed i64 1, $lor__8
+    jump ^lor_end_24
+
+  block ^lor_end_24:
+    %t24 = load typed i64 $lor__8
+    branch %t24, ^lor_short_26, ^lor_rhs_25
+
+  block ^lor_rhs_25:
+    %t25 = load typed i32 @alive
+    %t26 = cmp ne i32 %t25, 2
+    store typed i64 %t26, $lor__11
+    jump ^lor_end_27
+
+  block ^lor_short_26:
+    store typed i64 1, $lor__11
+    jump ^lor_end_27
+
+  block ^lor_end_27:
+    %t27 = load typed i64 $lor__11
+    branch %t27, ^if_then_20, ^if_else_21
+
+  block ^if_then_20:
+    call void @Payload___Payload(%t15)
+    call void @Payload___Payload(%t1)
+    return i32 2
+
+  block ^if_else_21:
+    jump ^if_end_28
+
+  block ^if_end_28:
+    call void @Payload___Payload(%t15)
+    %t28 = load typed i32 @alive
+    %t29 = cmp ne i32 %t28, 1
+    branch %t29, ^lor_short_32, ^lor_rhs_31
+
+  block ^lor_rhs_31:
+    %t30 = load typed i32 @destroyed
+    %t31 = cmp ne i32 %t30, 1
+    store typed i64 %t31, $lor__12
+    jump ^lor_end_33
+
+  block ^lor_short_32:
+    store typed i64 1, $lor__12
+    jump ^lor_end_33
+
+  block ^lor_end_33:
+    %t32 = load typed i64 $lor__12
+    branch %t32, ^lor_short_35, ^lor_rhs_34
+
+  block ^lor_rhs_34:
+    eh_try ^cleanup_action_2
+    %t33 = load typed ptr $bound
+    %t34 = call i64 @Payload__sum(%t33)
+    store typed i64 %t34, $call__14
+    %t35 = load typed i64 $call__14
+    %t36 = cmp ne i64 %t35, 30
+    store typed i64 %t36, $lor__13
+    eh_end
+    jump ^lor_end_36
+
+  block ^lor_short_35:
+    store typed i64 1, $lor__13
+    jump ^lor_end_36
+
+  block ^lor_end_36:
+    %t37 = load typed i64 $lor__13
+    branch %t37, ^if_then_29, ^if_else_30
+
+  block ^if_then_29:
+    store typed i32 3, $cleanup_return__6
+    jump ^return_cleanup_action_16
+
+  block ^if_else_30:
+    jump ^if_end_37
+
+  block ^if_end_37:
+    call void @Payload___Payload(%t1)
+    %t38 = load typed i32 @alive
+    %t39 = cmp ne i32 %t38, 0
+    branch %t39, ^lor_short_39, ^lor_rhs_38
+
+  block ^lor_rhs_38:
+    %t40 = load typed i32 @destroyed
+    %t41 = cmp ne i32 %t40, 2
+    store typed i64 %t41, $lor__15
+    jump ^lor_end_40
+
+  block ^lor_short_39:
+    store typed i64 1, $lor__15
+    jump ^lor_end_40
+
+  block ^lor_end_40:
+    %t42 = load typed i64 $lor__15
+    %t43 = convert trunc i32 i64 %t42
+    return i32 %t43
+}
+function @Payload__Payload(%this : ptr [object_bytes=16], %x : i64, %y : i64) -> void [binding=weak, object=_ZN7PayloadC1Exx, inline_hint=yes] {
+  slot $this : ptr
+  slot $x : i64
+  slot $y : i64
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i64 %x, $x
+    store typed i64 %y, $y
+    %t1 = load typed i64 $x
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i64 %t1, %t3
+    %t4 = load typed i64 $y
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 8
+    store typed i64 %t4, %t6
+    %t7 = load typed i32 @alive
+    %t8 = binary add nowrap i32 %t7, 1
+    store typed i32 %t8, @alive
+    return void
+}
+function @Payload___Payload(%this : ptr [object_bytes=16]) -> void [unwind=no, binding=weak, object=_ZN7PayloadD1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed i32 @alive
+    %t2 = binary sub nowrap i32 %t1, 1
+    store typed i32 %t2, @alive
+    %t3 = load typed i32 @destroyed
+    %t4 = binary add nowrap i32 %t3, 1
+    store typed i32 %t4, @destroyed
+    return void
+}
+function @Payload__sum(%this : ptr [object_bytes=16]) -> i64 [binding=weak, object=_ZNK7Payload3sumEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i64 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 8
+    %t6 = load typed i64 %t5
+    %t7 = binary add nowrap i64 %t3, %t6
+    return i64 %t7
+}
+alias object _ZN7PayloadC2Exx = @Payload__Payload
+alias object _ZN7PayloadD2Ev = @Payload___Payload

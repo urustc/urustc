@@ -1,0 +1,2 @@
+none(binary ushr) in @branch_mask
+has(store) in @branch_mask

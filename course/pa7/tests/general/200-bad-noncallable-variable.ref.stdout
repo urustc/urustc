@@ -1,0 +1,1 @@
+ERROR: tests/general/200-bad-noncallable-variable.t:3:10: called object is not a function or pointer to function

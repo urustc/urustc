@@ -1,0 +1,5148 @@
+declare global @__external_rtti__int [role=rtti_data, binding=strong, object=_ZTIi]
+declare global @__external_rtti_vtable____fundamental_type_info [role=rtti_data, binding=strong, object=_ZTVN10__cxxabiv123__fundamental_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_rethrow() -> void [return=noreturn, role=eh_rethrow, linkage=c, binding=strong, object=__cxa_rethrow]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+declare function @printf(%arg0 : ptr) -> i32 [arity=variadic, linkage=c, binding=strong]
+
+global @opened : u32 [linkage=c, binding=strong] = 0
+global @closed : u32 [linkage=c, binding=strong] = 0
+global @calls : u32 [binding=internal, object=_ZL5calls] = zero
+global @__typeinfo_name__int [storage=readonly, binding=weak, object=_ZTSi] = {
+  i8 105
+  i8 0
+}
+global @__rtti_int [storage=readonly, binding=internal] = {
+  ptr addr @__external_rtti_vtable____fundamental_type_info + 16
+  ptr addr @__typeinfo_name__int
+}
+global @__ehobj_int [binding=internal] = {
+  zero 4
+}
+global @__constexpr_template__1 [storage=readonly, binding=internal] = {
+  i64 1
+  i64 2
+  i64 3
+}
+global @__constexpr_template__2 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 127
+  i64 128
+  i64 255
+}
+global @__strlit__1 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 48
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__3 [storage=readonly, binding=internal] = {
+  i64 253
+  i64 254
+  i64 255
+}
+global @__constexpr_template__4 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 127
+  i64 128
+  i64 252
+  i64 253
+  i64 254
+  i64 255
+}
+global @__strlit__2 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 48
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__5 [storage=readonly, binding=internal] = {
+  i64 127
+  i64 128
+  i64 129
+}
+global @__constexpr_template__6 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 126
+  i64 127
+  i64 128
+  i64 129
+  i64 130
+  i64 255
+}
+global @__strlit__3 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 48
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__7 [storage=readonly, binding=internal] = {
+  i64 255
+  i64 0
+  i64 1
+}
+global @__constexpr_template__8 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 127
+  i64 128
+  i64 254
+  i64 255
+}
+global @__strlit__4 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 48
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__9 [storage=readonly, binding=internal] = {
+  i64 1
+  i64 3
+  i64 4
+}
+global @__constexpr_template__10 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 5
+  i64 127
+  i64 128
+  i64 255
+}
+global @__strlit__5 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 48
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__6 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 49
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__7 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 49
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__8 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 49
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__9 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 49
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__10 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 49
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__11 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 32767
+  i64 32768
+  i64 65535
+}
+global @__strlit__11 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 50
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__12 [storage=readonly, binding=internal] = {
+  i64 65533
+  i64 65534
+  i64 65535
+}
+global @__constexpr_template__13 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 32767
+  i64 32768
+  i64 65532
+  i64 65533
+  i64 65534
+  i64 65535
+}
+global @__strlit__12 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 50
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__14 [storage=readonly, binding=internal] = {
+  i64 32767
+  i64 32768
+  i64 32769
+}
+global @__constexpr_template__15 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 32766
+  i64 32767
+  i64 32768
+  i64 32769
+  i64 32770
+  i64 65535
+}
+global @__strlit__13 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 50
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__16 [storage=readonly, binding=internal] = {
+  i64 65535
+  i64 0
+  i64 1
+}
+global @__constexpr_template__17 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 32767
+  i64 32768
+  i64 65534
+  i64 65535
+}
+global @__strlit__14 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 50
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__18 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 5
+  i64 32767
+  i64 32768
+  i64 65535
+}
+global @__strlit__15 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 50
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__16 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 51
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__17 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 51
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__18 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 51
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__19 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 51
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__20 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 51
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__19 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 2147483647
+  i64 2147483648
+  i64 4294967295
+}
+global @__strlit__21 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 52
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__20 [storage=readonly, binding=internal] = {
+  i64 4294967293
+  i64 4294967294
+  i64 4294967295
+}
+global @__constexpr_template__21 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 2147483647
+  i64 2147483648
+  i64 4294967292
+  i64 4294967293
+  i64 4294967294
+  i64 4294967295
+}
+global @__strlit__22 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 52
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__22 [storage=readonly, binding=internal] = {
+  i64 2147483647
+  i64 2147483648
+  i64 2147483649
+}
+global @__constexpr_template__23 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 2147483646
+  i64 2147483647
+  i64 2147483648
+  i64 2147483649
+  i64 2147483650
+  i64 4294967295
+}
+global @__strlit__23 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 52
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__24 [storage=readonly, binding=internal] = {
+  i64 4294967295
+  i64 0
+  i64 1
+}
+global @__constexpr_template__25 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 2147483647
+  i64 2147483648
+  i64 4294967294
+  i64 4294967295
+}
+global @__strlit__24 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 52
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__26 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 5
+  i64 2147483647
+  i64 2147483648
+  i64 4294967295
+}
+global @__strlit__25 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 52
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__26 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 53
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__27 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 53
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__28 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 53
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__29 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 53
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__30 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 53
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__27 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 9223372036854775807
+  i64 -9223372036854775808
+  i64 -1
+}
+global @__strlit__31 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 54
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__28 [storage=readonly, binding=internal] = {
+  i64 -3
+  i64 -2
+  i64 -1
+}
+global @__constexpr_template__29 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 9223372036854775807
+  i64 -9223372036854775808
+  i64 -4
+  i64 -3
+  i64 -2
+  i64 -1
+}
+global @__strlit__32 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 54
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__30 [storage=readonly, binding=internal] = {
+  i64 9223372036854775807
+  i64 -9223372036854775808
+  i64 -9223372036854775807
+}
+global @__constexpr_template__31 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 9223372036854775806
+  i64 9223372036854775807
+  i64 -9223372036854775808
+  i64 -9223372036854775807
+  i64 -9223372036854775806
+  i64 -1
+}
+global @__strlit__33 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 54
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__32 [storage=readonly, binding=internal] = {
+  i64 -1
+  i64 0
+  i64 1
+}
+global @__constexpr_template__33 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 9223372036854775807
+  i64 -9223372036854775808
+  i64 -2
+  i64 -1
+}
+global @__strlit__34 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 54
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__34 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 5
+  i64 9223372036854775807
+  i64 -9223372036854775808
+  i64 -1
+}
+global @__strlit__35 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 54
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__36 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 55
+  i8 95
+  i8 48
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__37 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 55
+  i8 95
+  i8 49
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__38 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 55
+  i8 95
+  i8 50
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__39 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 55
+  i8 95
+  i8 51
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__strlit__40 [storage=readonly, binding=internal] = {
+  i8 99
+  i8 111
+  i8 117
+  i8 110
+  i8 116
+  i8 95
+  i8 55
+  i8 95
+  i8 52
+  i8 32
+  i8 37
+  i8 108
+  i8 108
+  i8 120
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 32
+  i8 37
+  i8 100
+  i8 10
+  i8 0
+}
+global @__constexpr_template__35 [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+  i64 2
+  i64 3
+  i64 4
+  i64 4294967297
+  i64 -1
+}
+global @__strlit__41 [storage=readonly, binding=internal] = {
+  i8 37
+  i8 117
+  i8 32
+  i8 115
+  i8 111
+  i8 117
+  i8 114
+  i8 99
+  i8 101
+  i8 32
+  i8 114
+  i8 97
+  i8 110
+  i8 103
+  i8 101
+  i8 32
+  i8 99
+  i8 97
+  i8 115
+  i8 101
+  i8 115
+  i8 32
+  i8 112
+  i8 97
+  i8 115
+  i8 115
+  i8 101
+  i8 100
+  i8 10
+  i8 0
+}
+
+function @count_0_0(%value : i8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i8 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i8 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_0_1(%value : i8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge i8 %value, -3
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_0_2(%value : i8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i8 %value, 127
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i8 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_0_3(%value : i8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, -1:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_0_4(%value : i8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_1_0(%value : u8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u8 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult u8 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_1_1(%value : u8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge u8 %value, 253
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_1_2(%value : u8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u8 %value, 127
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult u8 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_1_3(%value : u8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 255:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_1_4(%value : u8, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_2_0(%value : i16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i16 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i16 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_2_1(%value : i16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge i16 %value, -3
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_2_2(%value : i16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i16 %value, 32767
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i16 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_2_3(%value : i16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, -1:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_2_4(%value : i16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_3_0(%value : u16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u16 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult u16 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_3_1(%value : u16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge u16 %value, 65533
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_3_2(%value : u16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u16 %value, 32767
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult u16 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_3_3(%value : u16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 65535:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_3_4(%value : u16, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_4_0(%value : i32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i32 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i32 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_4_1(%value : i32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge i32 %value, -3
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_4_2(%value : i32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i32 %value, 2147483647
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i32 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_4_3(%value : i32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, -1:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_4_4(%value : i32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_5_0(%value : u32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u32 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult u32 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_5_1(%value : u32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge u32 %value, 4294967293
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_5_2(%value : u32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u32 %value, 2147483647
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult u32 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_5_3(%value : u32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 4294967295:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_5_4(%value : u32, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_6_0(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i64 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i64 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_6_1(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge i64 %value, -3
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_6_2(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i64 %value, 9223372036854775807
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i64 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_6_3(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, -1:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_6_4(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_7_0(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i64 %value, 1
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i64 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_7_1(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary add i32 %count, 1
+    %t2 = cmp uge i64 %value, -3
+    %t3 = select i32 %t2, %t1, %count
+    return i32 %t3
+}
+function @count_7_2(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i64 %value, 9223372036854775807
+    %t2 = binary add i32 %count, 1
+    %t3 = cmp ult i64 %t1, 3
+    %t4 = select i32 %t3, %t2, %count
+    return i32 %t4
+}
+function @count_7_3(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, -1:^switch_case_1, 0:^switch_case_1, 1:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @count_7_4(%value : i64, %count : i32) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    switch %value, ^switch_end_2, 1:^switch_case_1, 3:^switch_case_1, 4:^switch_case_1
+
+  block ^switch_case_1:
+    %t1 = binary add nowrap i32 %count, 1
+    jump ^switch_end_2
+
+  block ^switch_end_2:
+    %t2 = phi i32 [^entry: %count, ^switch_case_1: %t1]
+    return i32 %t2
+}
+function @effect_dispatch(%code : i64, %count : u32, %data : ptr, %divisor : u32, %flags : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 @opened
+    %t2 = binary add u32 %t1, 1
+    store typed u32 %t2, @opened
+    %t3 = binary sub i64 %code, 1
+    %t4 = cmp ult i64 %t3, 3
+    branch %t4, ^switch_case_1, ^switch_end_17
+
+  block ^switch_case_1:
+    %t5 = binary and u32 %flags, 1
+    branch %t5, ^if_then_2, ^if_end_9
+
+  block ^if_then_2:
+    eh_try ^cleanup_action_8
+    %t6 = load typed u32 @calls
+    %t7 = binary add u32 %t6, 1
+    store typed u32 %t7, @calls
+    %t8 = load typed u32 %data
+    %t9 = binary mul u32 %t8, 33
+    %t10 = binary xor u32 %flags, %t9
+    store typed u32 %t10, %data
+    %t11 = binary and u32 %flags, 4
+    branch %t11, ^land_rhs_3, ^inline_cont_7
+
+  block ^land_rhs_3:
+    %t12 = binary and u32 %flags, 8
+    branch %t12, ^cond_end_5, ^cond_else_4
+
+  block ^cond_else_4:
+    %t13 = cmp eq u32 %t6, 0
+    branch %t13, ^if_then_6, ^inline_cont_7
+
+  block ^cond_end_5:
+    %t14 = cmp eq u32 %t6, 1
+    branch %t14, ^if_then_6, ^inline_cont_7
+
+  block ^if_then_6:
+    %t15 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 71, %t15
+    %t16 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t15, %t16, 0)
+    unreachable
+
+  block ^inline_cont_7:
+    %t17 = binary add u32 %count, %t10
+    eh_end
+    jump ^if_end_9
+
+  block ^cleanup_action_8:
+    %t18 = load typed u32 @closed
+    %t19 = binary add u32 %t18, 1
+    store typed u32 %t19, @closed
+    resume
+
+  block ^if_end_9:
+    %t20 = phi u32 [^switch_case_1: %count, ^inline_cont_7: %t17]
+    %t21 = load typed u32 %data
+    %t22 = binary udiv u32 13, %divisor
+    %t23 = binary add u32 %t21, %t22
+    %t24 = binary xor u32 %t23, %t20
+    %t25 = binary and u32 %flags, 2
+    branch %t25, ^if_then_10, ^if_end_16
+
+  block ^if_then_10:
+    eh_try ^cleanup_action_8
+    %t26 = load typed u32 @calls
+    %t27 = binary add u32 %t26, 1
+    store typed u32 %t27, @calls
+    %t28 = binary mul u32 %t21, 33
+    %t29 = binary xor u32 %flags, %t28
+    store typed u32 %t29, %data
+    %t30 = binary and u32 %flags, 4
+    branch %t30, ^land_rhs_11, ^inline_cont_15
+
+  block ^land_rhs_11:
+    %t31 = binary and u32 %flags, 8
+    branch %t31, ^cond_end_13, ^cond_else_12
+
+  block ^cond_else_12:
+    %t32 = cmp eq u32 %t26, 0
+    branch %t32, ^if_then_14, ^inline_cont_15
+
+  block ^cond_end_13:
+    %t33 = cmp eq u32 %t26, 1
+    branch %t33, ^if_then_14, ^inline_cont_15
+
+  block ^if_then_14:
+    %t34 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 71, %t34
+    %t35 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t34, %t35, 0)
+    unreachable
+
+  block ^inline_cont_15:
+    %t36 = binary add u32 %t24, %t29
+    eh_end
+    jump ^if_end_16
+
+  block ^if_end_16:
+    %t37 = phi u32 [^if_end_9: %t24, ^inline_cont_15: %t36]
+    %t38 = binary add u32 %t37, 1
+    jump ^switch_end_17
+
+  block ^switch_end_17:
+    %t39 = phi u32 [^entry: %count, ^if_end_16: %t38]
+    %t40 = load typed u32 @closed
+    %t41 = binary add u32 %t40, 1
+    store typed u32 %t41, @closed
+    return u32 %t39
+}
+function @observe(%data : ptr, %flags : u32) -> u32 [linkage=c, binding=strong] {
+  block ^entry:
+    %t1 = load typed u32 @calls
+    %t2 = binary add u32 %t1, 1
+    store typed u32 %t2, @calls
+    %t3 = load typed u32 %data
+    %t4 = binary mul u32 %t3, 33
+    %t5 = binary xor u32 %flags, %t4
+    store typed u32 %t5, %data
+    %t6 = binary and u32 %flags, 4
+    branch %t6, ^land_rhs_1, ^if_else_5
+
+  block ^land_rhs_1:
+    %t7 = binary and u32 %flags, 8
+    branch %t7, ^cond_end_3, ^cond_else_2
+
+  block ^cond_else_2:
+    %t8 = cmp eq u32 %t1, 0
+    branch %t8, ^if_then_4, ^if_else_5
+
+  block ^cond_end_3:
+    %t9 = cmp eq u32 %t1, 1
+    branch %t9, ^if_then_4, ^if_else_5
+
+  block ^if_then_4:
+    %t10 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 71, %t10
+    %t11 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t10, %t11, 0)
+    unreachable
+
+  block ^if_else_5:
+    return u32 %t5
+}
+function @reference(%code : i64, %count : u32, %data : ptr, %divisor : u32, %flags : u32) -> u32 [binding=internal, object=_ZL9referenceyjPjjj] {
+  block ^entry:
+    %t1 = load typed u32 @opened
+    %t2 = binary add u32 %t1, 1
+    store typed u32 %t2, @opened
+    eh_try ^catch_dispatch_19
+    %t3 = cmp uge i64 %code, 1
+    branch %t3, ^land_rhs_1, ^if_end_18
+
+  block ^land_rhs_1:
+    %t4 = cmp ule i64 %code, 3
+    branch %t4, ^if_then_2, ^if_end_18
+
+  block ^if_then_2:
+    %t5 = binary and u32 %flags, 1
+    branch %t5, ^inline_entry_3, ^split_9
+
+  block ^inline_entry_3:
+    %t6 = load typed u32 @calls
+    %t7 = binary add u32 %t6, 1
+    store typed u32 %t7, @calls
+    %t8 = load typed u32 %data
+    %t9 = binary mul u32 %t8, 33
+    %t10 = binary xor u32 %flags, %t9
+    store typed u32 %t10, %data
+    %t11 = binary and u32 %flags, 4
+    branch %t11, ^land_rhs_4, ^if_else_8
+
+  block ^land_rhs_4:
+    %t12 = binary and u32 %flags, 8
+    branch %t12, ^cond_end_6, ^cond_else_5
+
+  block ^cond_else_5:
+    %t13 = cmp eq u32 %t6, 0
+    branch %t13, ^if_then_7, ^if_else_8
+
+  block ^cond_end_6:
+    %t14 = cmp eq u32 %t6, 1
+    branch %t14, ^if_then_7, ^if_else_8
+
+  block ^if_then_7:
+    %t15 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 71, %t15
+    %t16 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t15, %t16, 0)
+    unreachable
+
+  block ^if_else_8:
+    %t17 = binary add u32 %count, %t10
+    jump ^if_end_10
+
+  block ^split_9:
+    %t18 = load typed u32 %data
+    jump ^if_end_10
+
+  block ^if_end_10:
+    %t19 = phi u32 [^split_9: %t18, ^if_else_8: %t10]
+    %t20 = phi u32 [^if_else_8: %t17, ^split_9: %count]
+    %t21 = binary udiv u32 13, %divisor
+    %t22 = binary add u32 %t19, %t21
+    %t23 = binary xor u32 %t22, %t20
+    %t24 = binary and u32 %flags, 2
+    branch %t24, ^inline_entry_11, ^if_end_17
+
+  block ^inline_entry_11:
+    %t25 = load typed u32 @calls
+    %t26 = binary add u32 %t25, 1
+    store typed u32 %t26, @calls
+    %t27 = binary mul u32 %t19, 33
+    %t28 = binary xor u32 %flags, %t27
+    store typed u32 %t28, %data
+    %t29 = binary and u32 %flags, 4
+    branch %t29, ^land_rhs_12, ^if_else_16
+
+  block ^land_rhs_12:
+    %t30 = binary and u32 %flags, 8
+    branch %t30, ^cond_end_14, ^cond_else_13
+
+  block ^cond_else_13:
+    %t31 = cmp eq u32 %t25, 0
+    branch %t31, ^if_then_15, ^if_else_16
+
+  block ^cond_end_14:
+    %t32 = cmp eq u32 %t25, 1
+    branch %t32, ^if_then_15, ^if_else_16
+
+  block ^if_then_15:
+    %t33 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 71, %t33
+    %t34 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t33, %t34, 0)
+    unreachable
+
+  block ^if_else_16:
+    %t35 = binary add u32 %t23, %t28
+    jump ^if_end_17
+
+  block ^if_end_17:
+    %t36 = phi u32 [^if_else_16: %t35, ^if_end_10: %t23]
+    %t37 = binary add u32 %t36, 1
+    jump ^if_end_18
+
+  block ^if_end_18:
+    %t38 = phi u32 [^if_end_17: %t37, ^entry: %count, ^land_rhs_1: %count]
+    eh_end
+    %t39 = load typed u32 @closed
+    %t40 = binary add u32 %t39, 1
+    store typed u32 %t40, @closed
+    return u32 %t38
+
+  block ^catch_dispatch_19:
+    eh_catch_all, 1
+    %t41 = exception ptr
+    %t42 = exception_selector i32
+    %t43 = cmp eq i32 %t42, 1
+    branch %t43, ^catch_body_20, ^catch_next_22
+
+  block ^catch_body_20:
+    %t44 = call ptr @__external_runtime____cxa_begin_catch(%t41)
+    eh_cleanup ^catch_cleanup_21
+    %t45 = load typed u32 @closed
+    %t46 = binary add u32 %t45, 1
+    store typed u32 %t46, @closed
+    call void @__external_runtime____cxa_rethrow()
+    unreachable
+
+  block ^catch_cleanup_21:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_22:
+    resume
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $expected_data : u32
+  slot $actual_data : u32
+  slot $field__1 : u32
+  slot $field__2 : u32
+  slot $field__3 : u8
+  slot $field__4 : u8
+
+  block ^entry:
+    %t1 = addr @__constexpr_template__2
+    jump ^for_cond_1
+
+  block ^for_cond_1:
+    %t2 = phi u32 [^entry: 0, ^if_end_12: %t32]
+    %t3 = phi u32 [^entry: 0, ^if_end_12: %t33]
+    %t4 = cmp ult u32 %t3, 136
+    branch %t4, ^for_body_2, ^for_end_13
+
+  block ^for_body_2:
+    %t5 = cmp ult u32 %t3, 128
+    branch %t5, ^cond_then_3, ^cond_else_4
+
+  block ^cond_then_3:
+    %t6 = convert zext i64 u32 %t3
+    %t7 = binary mul i64 %t6, -7046029254386353131
+    %t8 = binary and i64 %t7, 255
+    jump ^cond_end_5
+
+  block ^cond_else_4:
+    %t9 = binary sub u32 %t3, 128
+    %t10 = index inbounds i64 [projection=array_element] %t1, %t9
+    %t11 = load typed i64 %t10
+    jump ^cond_end_5
+
+  block ^cond_end_5:
+    %t12 = phi i64 [^cond_then_3: %t8, ^cond_else_4: %t11]
+    %t13 = binary sub i64 %t12, 1
+    %t14 = cmp ule i64 %t13, 2
+    %t15 = binary umod u32 %t3, 4
+    %t16 = cmp eq u32 %t15, 0
+    branch %t16, ^cond_then_6, ^cond_else_7
+
+  block ^cond_then_6:
+    %t17 = select i32 %t14, 2147483646, 2147483647
+    jump ^cond_end_10
+
+  block ^cond_else_7:
+    %t18 = cmp eq u32 %t15, 1
+    branch %t18, ^cond_end_9, ^cond_else_8
+
+  block ^cond_else_8:
+    %t19 = binary umod u32 %t3, 79
+    %t20 = copy i32 %t19
+    %t21 = binary sub nowrap i32 %t20, 37
+    jump ^cond_end_9
+
+  block ^cond_end_9:
+    %t22 = phi i32 [^cond_else_8: %t21, ^cond_else_7: -2147483648]
+    jump ^cond_end_10
+
+  block ^cond_end_10:
+    %t23 = phi i32 [^cond_then_6: %t17, ^cond_end_9: %t22]
+    %t24 = convert trunc u8 i64 %t14
+    %t25 = convert zext i32 u8 %t24
+    %t26 = binary add nowrap i32 %t23, %t25
+    %t27 = convert trunc i8 i64 %t12
+    %t28 = call i32 @count_0_0(%t27, %t23)
+    %t29 = cmp ne i32 %t26, %t28
+    branch %t29, ^if_then_11, ^if_end_12
+
+  block ^if_then_11:
+    %t30 = addr @__strlit__1
+    %t31 = call i32 @printf(%t30, %t12, %t23, %t28, %t26)
+    return i32 1
+
+  block ^if_end_12:
+    %t32 = binary add u32 %t2, 1
+    %t33 = binary add u32 %t3, 1
+    jump ^for_cond_1
+
+  block ^for_end_13:
+    %t34 = addr @__constexpr_template__4
+    jump ^for_cond_14
+
+  block ^for_cond_14:
+    %t35 = phi u32 [^for_end_13: %t2, ^if_end_25: %t65]
+    %t36 = phi u32 [^for_end_13: 0, ^if_end_25: %t66]
+    %t37 = cmp ult u32 %t36, 135
+    branch %t37, ^for_body_15, ^for_end_26
+
+  block ^for_body_15:
+    %t38 = cmp ult u32 %t36, 128
+    branch %t38, ^cond_then_16, ^cond_else_17
+
+  block ^cond_then_16:
+    %t39 = convert zext i64 u32 %t36
+    %t40 = binary mul i64 %t39, -7046029254386353131
+    %t41 = binary and i64 %t40, 255
+    jump ^cond_end_18
+
+  block ^cond_else_17:
+    %t42 = binary sub u32 %t36, 128
+    %t43 = index inbounds i64 [projection=array_element] %t34, %t42
+    %t44 = load typed i64 %t43
+    jump ^cond_end_18
+
+  block ^cond_end_18:
+    %t45 = phi i64 [^cond_then_16: %t41, ^cond_else_17: %t44]
+    %t46 = binary sub i64 %t45, 253
+    %t47 = cmp ule i64 %t46, 2
+    %t48 = binary umod u32 %t36, 4
+    %t49 = cmp eq u32 %t48, 0
+    branch %t49, ^cond_then_19, ^cond_else_20
+
+  block ^cond_then_19:
+    %t50 = select i32 %t47, 2147483646, 2147483647
+    jump ^cond_end_23
+
+  block ^cond_else_20:
+    %t51 = cmp eq u32 %t48, 1
+    branch %t51, ^cond_end_22, ^cond_else_21
+
+  block ^cond_else_21:
+    %t52 = binary umod u32 %t36, 79
+    %t53 = copy i32 %t52
+    %t54 = binary sub nowrap i32 %t53, 37
+    jump ^cond_end_22
+
+  block ^cond_end_22:
+    %t55 = phi i32 [^cond_else_21: %t54, ^cond_else_20: -2147483648]
+    jump ^cond_end_23
+
+  block ^cond_end_23:
+    %t56 = phi i32 [^cond_then_19: %t50, ^cond_end_22: %t55]
+    %t57 = convert trunc u8 i64 %t47
+    %t58 = convert zext i32 u8 %t57
+    %t59 = binary add nowrap i32 %t56, %t58
+    %t60 = convert trunc i8 i64 %t45
+    %t61 = call i32 @count_0_1(%t60, %t56)
+    %t62 = cmp ne i32 %t59, %t61
+    branch %t62, ^if_then_24, ^if_end_25
+
+  block ^if_then_24:
+    %t63 = addr @__strlit__2
+    %t64 = call i32 @printf(%t63, %t45, %t56, %t61, %t59)
+    return i32 1
+
+  block ^if_end_25:
+    %t65 = binary add u32 %t35, 1
+    %t66 = binary add u32 %t36, 1
+    jump ^for_cond_14
+
+  block ^for_end_26:
+    %t67 = addr @__constexpr_template__6
+    jump ^for_cond_27
+
+  block ^for_cond_27:
+    %t68 = phi u32 [^for_end_26: %t35, ^if_end_38: %t98]
+    %t69 = phi u32 [^for_end_26: 0, ^if_end_38: %t99]
+    %t70 = cmp ult u32 %t69, 135
+    branch %t70, ^for_body_28, ^for_end_39
+
+  block ^for_body_28:
+    %t71 = cmp ult u32 %t69, 128
+    branch %t71, ^cond_then_29, ^cond_else_30
+
+  block ^cond_then_29:
+    %t72 = convert zext i64 u32 %t69
+    %t73 = binary mul i64 %t72, -7046029254386353131
+    %t74 = binary and i64 %t73, 255
+    jump ^cond_end_31
+
+  block ^cond_else_30:
+    %t75 = binary sub u32 %t69, 128
+    %t76 = index inbounds i64 [projection=array_element] %t67, %t75
+    %t77 = load typed i64 %t76
+    jump ^cond_end_31
+
+  block ^cond_end_31:
+    %t78 = phi i64 [^cond_then_29: %t74, ^cond_else_30: %t77]
+    %t79 = binary sub i64 %t78, 127
+    %t80 = cmp ule i64 %t79, 2
+    %t81 = binary umod u32 %t69, 4
+    %t82 = cmp eq u32 %t81, 0
+    branch %t82, ^cond_then_32, ^cond_else_33
+
+  block ^cond_then_32:
+    %t83 = select i32 %t80, 2147483646, 2147483647
+    jump ^cond_end_36
+
+  block ^cond_else_33:
+    %t84 = cmp eq u32 %t81, 1
+    branch %t84, ^cond_end_35, ^cond_else_34
+
+  block ^cond_else_34:
+    %t85 = binary umod u32 %t69, 79
+    %t86 = copy i32 %t85
+    %t87 = binary sub nowrap i32 %t86, 37
+    jump ^cond_end_35
+
+  block ^cond_end_35:
+    %t88 = phi i32 [^cond_else_34: %t87, ^cond_else_33: -2147483648]
+    jump ^cond_end_36
+
+  block ^cond_end_36:
+    %t89 = phi i32 [^cond_then_32: %t83, ^cond_end_35: %t88]
+    %t90 = convert trunc u8 i64 %t80
+    %t91 = convert zext i32 u8 %t90
+    %t92 = binary add nowrap i32 %t89, %t91
+    %t93 = convert trunc i8 i64 %t78
+    %t94 = call i32 @count_0_2(%t93, %t89)
+    %t95 = cmp ne i32 %t92, %t94
+    branch %t95, ^if_then_37, ^if_end_38
+
+  block ^if_then_37:
+    %t96 = addr @__strlit__3
+    %t97 = call i32 @printf(%t96, %t78, %t89, %t94, %t92)
+    return i32 1
+
+  block ^if_end_38:
+    %t98 = binary add u32 %t68, 1
+    %t99 = binary add u32 %t69, 1
+    jump ^for_cond_27
+
+  block ^for_end_39:
+    %t100 = addr @__constexpr_template__8
+    jump ^for_cond_40
+
+  block ^for_cond_40:
+    %t101 = phi u32 [^for_end_39: %t68, ^if_end_53: %t132]
+    %t102 = phi u32 [^for_end_39: 0, ^if_end_53: %t133]
+    %t103 = cmp ult u32 %t102, 135
+    branch %t103, ^for_body_41, ^for_end_54
+
+  block ^for_body_41:
+    %t104 = cmp ult u32 %t102, 128
+    branch %t104, ^cond_then_42, ^cond_else_43
+
+  block ^cond_then_42:
+    %t105 = convert zext i64 u32 %t102
+    %t106 = binary mul i64 %t105, -7046029254386353131
+    %t107 = binary and i64 %t106, 255
+    jump ^cond_end_44
+
+  block ^cond_else_43:
+    %t108 = binary sub u32 %t102, 128
+    %t109 = index inbounds i64 [projection=array_element] %t100, %t108
+    %t110 = load typed i64 %t109
+    jump ^cond_end_44
+
+  block ^cond_end_44:
+    %t111 = phi i64 [^cond_then_42: %t107, ^cond_else_43: %t110]
+    %t112 = cmp eq i64 %t111, 255
+    branch %t112, ^lor_end_46, ^lor_rhs_45
+
+  block ^lor_rhs_45:
+    %t113 = cmp ule i64 %t111, 1
+    jump ^lor_end_46
+
+  block ^lor_end_46:
+    %t114 = phi i64 [^cond_end_44: 1, ^lor_rhs_45: %t113]
+    %t115 = binary umod u32 %t102, 4
+    %t116 = cmp eq u32 %t115, 0
+    branch %t116, ^cond_then_47, ^cond_else_48
+
+  block ^cond_then_47:
+    %t117 = select i32 %t114, 2147483646, 2147483647
+    jump ^cond_end_51
+
+  block ^cond_else_48:
+    %t118 = cmp eq u32 %t115, 1
+    branch %t118, ^cond_end_50, ^cond_else_49
+
+  block ^cond_else_49:
+    %t119 = binary umod u32 %t102, 79
+    %t120 = copy i32 %t119
+    %t121 = binary sub nowrap i32 %t120, 37
+    jump ^cond_end_50
+
+  block ^cond_end_50:
+    %t122 = phi i32 [^cond_else_49: %t121, ^cond_else_48: -2147483648]
+    jump ^cond_end_51
+
+  block ^cond_end_51:
+    %t123 = phi i32 [^cond_then_47: %t117, ^cond_end_50: %t122]
+    %t124 = convert trunc u8 i64 %t114
+    %t125 = convert zext i32 u8 %t124
+    %t126 = binary add nowrap i32 %t123, %t125
+    %t127 = convert trunc i8 i64 %t111
+    %t128 = call i32 @count_0_3(%t127, %t123)
+    %t129 = cmp ne i32 %t126, %t128
+    branch %t129, ^if_then_52, ^if_end_53
+
+  block ^if_then_52:
+    %t130 = addr @__strlit__4
+    %t131 = call i32 @printf(%t130, %t111, %t123, %t128, %t126)
+    return i32 1
+
+  block ^if_end_53:
+    %t132 = binary add u32 %t101, 1
+    %t133 = binary add u32 %t102, 1
+    jump ^for_cond_40
+
+  block ^for_end_54:
+    %t134 = addr @__constexpr_template__10
+    jump ^for_cond_55
+
+  block ^for_cond_55:
+    %t135 = phi u32 [^for_end_54: %t101, ^if_end_68: %t167]
+    %t136 = phi u32 [^for_end_54: 0, ^if_end_68: %t168]
+    %t137 = cmp ult u32 %t136, 137
+    branch %t137, ^for_body_56, ^for_cond_69
+
+  block ^for_body_56:
+    %t138 = cmp ult u32 %t136, 128
+    branch %t138, ^cond_then_57, ^cond_else_58
+
+  block ^cond_then_57:
+    %t139 = convert zext i64 u32 %t136
+    %t140 = binary mul i64 %t139, -7046029254386353131
+    %t141 = binary and i64 %t140, 255
+    jump ^cond_end_59
+
+  block ^cond_else_58:
+    %t142 = binary sub u32 %t136, 128
+    %t143 = index inbounds i64 [projection=array_element] %t134, %t142
+    %t144 = load typed i64 %t143
+    jump ^cond_end_59
+
+  block ^cond_end_59:
+    %t145 = phi i64 [^cond_then_57: %t141, ^cond_else_58: %t144]
+    %t146 = cmp eq i64 %t145, 1
+    branch %t146, ^lor_end_61, ^lor_rhs_60
+
+  block ^lor_rhs_60:
+    %t147 = binary sub i64 %t145, 3
+    %t148 = cmp ule i64 %t147, 1
+    jump ^lor_end_61
+
+  block ^lor_end_61:
+    %t149 = phi i64 [^cond_end_59: 1, ^lor_rhs_60: %t148]
+    %t150 = binary umod u32 %t136, 4
+    %t151 = cmp eq u32 %t150, 0
+    branch %t151, ^cond_then_62, ^cond_else_63
+
+  block ^cond_then_62:
+    %t152 = select i32 %t149, 2147483646, 2147483647
+    jump ^cond_end_66
+
+  block ^cond_else_63:
+    %t153 = cmp eq u32 %t150, 1
+    branch %t153, ^cond_end_65, ^cond_else_64
+
+  block ^cond_else_64:
+    %t154 = binary umod u32 %t136, 79
+    %t155 = copy i32 %t154
+    %t156 = binary sub nowrap i32 %t155, 37
+    jump ^cond_end_65
+
+  block ^cond_end_65:
+    %t157 = phi i32 [^cond_else_64: %t156, ^cond_else_63: -2147483648]
+    jump ^cond_end_66
+
+  block ^cond_end_66:
+    %t158 = phi i32 [^cond_then_62: %t152, ^cond_end_65: %t157]
+    %t159 = convert trunc u8 i64 %t149
+    %t160 = convert zext i32 u8 %t159
+    %t161 = binary add nowrap i32 %t158, %t160
+    %t162 = convert trunc i8 i64 %t145
+    %t163 = call i32 @count_0_4(%t162, %t158)
+    %t164 = cmp ne i32 %t161, %t163
+    branch %t164, ^if_then_67, ^if_end_68
+
+  block ^if_then_67:
+    %t165 = addr @__strlit__5
+    %t166 = call i32 @printf(%t165, %t145, %t158, %t163, %t161)
+    return i32 1
+
+  block ^if_end_68:
+    %t167 = binary add u32 %t135, 1
+    %t168 = binary add u32 %t136, 1
+    jump ^for_cond_55
+
+  block ^for_cond_69:
+    %t169 = phi u32 [^if_end_80: %t199, ^for_cond_55: %t135]
+    %t170 = phi u32 [^if_end_80: %t200, ^for_cond_55: 0]
+    %t171 = cmp ult u32 %t170, 136
+    branch %t171, ^for_body_70, ^for_cond_81
+
+  block ^for_body_70:
+    %t172 = cmp ult u32 %t170, 128
+    branch %t172, ^cond_then_71, ^cond_else_72
+
+  block ^cond_then_71:
+    %t173 = convert zext i64 u32 %t170
+    %t174 = binary mul i64 %t173, -7046029254386353131
+    %t175 = binary and i64 %t174, 255
+    jump ^cond_end_73
+
+  block ^cond_else_72:
+    %t176 = binary sub u32 %t170, 128
+    %t177 = index inbounds i64 [projection=array_element] %t1, %t176
+    %t178 = load typed i64 %t177
+    jump ^cond_end_73
+
+  block ^cond_end_73:
+    %t179 = phi i64 [^cond_then_71: %t175, ^cond_else_72: %t178]
+    %t180 = binary sub i64 %t179, 1
+    %t181 = cmp ule i64 %t180, 2
+    %t182 = binary umod u32 %t170, 4
+    %t183 = cmp eq u32 %t182, 0
+    branch %t183, ^cond_then_74, ^cond_else_75
+
+  block ^cond_then_74:
+    %t184 = select i32 %t181, 2147483646, 2147483647
+    jump ^cond_end_78
+
+  block ^cond_else_75:
+    %t185 = cmp eq u32 %t182, 1
+    branch %t185, ^cond_end_77, ^cond_else_76
+
+  block ^cond_else_76:
+    %t186 = binary umod u32 %t170, 79
+    %t187 = copy i32 %t186
+    %t188 = binary sub nowrap i32 %t187, 37
+    jump ^cond_end_77
+
+  block ^cond_end_77:
+    %t189 = phi i32 [^cond_else_76: %t188, ^cond_else_75: -2147483648]
+    jump ^cond_end_78
+
+  block ^cond_end_78:
+    %t190 = phi i32 [^cond_then_74: %t184, ^cond_end_77: %t189]
+    %t191 = convert trunc u8 i64 %t181
+    %t192 = convert zext i32 u8 %t191
+    %t193 = binary add nowrap i32 %t190, %t192
+    %t194 = convert trunc u8 i64 %t179
+    %t195 = call i32 @count_1_0(%t194, %t190)
+    %t196 = cmp ne i32 %t193, %t195
+    branch %t196, ^if_then_79, ^if_end_80
+
+  block ^if_then_79:
+    %t197 = addr @__strlit__6
+    %t198 = call i32 @printf(%t197, %t179, %t190, %t195, %t193)
+    return i32 1
+
+  block ^if_end_80:
+    %t199 = binary add u32 %t169, 1
+    %t200 = binary add u32 %t170, 1
+    jump ^for_cond_69
+
+  block ^for_cond_81:
+    %t201 = phi u32 [^if_end_92: %t231, ^for_cond_69: %t169]
+    %t202 = phi u32 [^if_end_92: %t232, ^for_cond_69: 0]
+    %t203 = cmp ult u32 %t202, 135
+    branch %t203, ^for_body_82, ^for_cond_93
+
+  block ^for_body_82:
+    %t204 = cmp ult u32 %t202, 128
+    branch %t204, ^cond_then_83, ^cond_else_84
+
+  block ^cond_then_83:
+    %t205 = convert zext i64 u32 %t202
+    %t206 = binary mul i64 %t205, -7046029254386353131
+    %t207 = binary and i64 %t206, 255
+    jump ^cond_end_85
+
+  block ^cond_else_84:
+    %t208 = binary sub u32 %t202, 128
+    %t209 = index inbounds i64 [projection=array_element] %t34, %t208
+    %t210 = load typed i64 %t209
+    jump ^cond_end_85
+
+  block ^cond_end_85:
+    %t211 = phi i64 [^cond_then_83: %t207, ^cond_else_84: %t210]
+    %t212 = binary sub i64 %t211, 253
+    %t213 = cmp ule i64 %t212, 2
+    %t214 = binary umod u32 %t202, 4
+    %t215 = cmp eq u32 %t214, 0
+    branch %t215, ^cond_then_86, ^cond_else_87
+
+  block ^cond_then_86:
+    %t216 = select i32 %t213, 2147483646, 2147483647
+    jump ^cond_end_90
+
+  block ^cond_else_87:
+    %t217 = cmp eq u32 %t214, 1
+    branch %t217, ^cond_end_89, ^cond_else_88
+
+  block ^cond_else_88:
+    %t218 = binary umod u32 %t202, 79
+    %t219 = copy i32 %t218
+    %t220 = binary sub nowrap i32 %t219, 37
+    jump ^cond_end_89
+
+  block ^cond_end_89:
+    %t221 = phi i32 [^cond_else_88: %t220, ^cond_else_87: -2147483648]
+    jump ^cond_end_90
+
+  block ^cond_end_90:
+    %t222 = phi i32 [^cond_then_86: %t216, ^cond_end_89: %t221]
+    %t223 = convert trunc u8 i64 %t213
+    %t224 = convert zext i32 u8 %t223
+    %t225 = binary add nowrap i32 %t222, %t224
+    %t226 = convert trunc u8 i64 %t211
+    %t227 = call i32 @count_1_1(%t226, %t222)
+    %t228 = cmp ne i32 %t225, %t227
+    branch %t228, ^if_then_91, ^if_end_92
+
+  block ^if_then_91:
+    %t229 = addr @__strlit__7
+    %t230 = call i32 @printf(%t229, %t211, %t222, %t227, %t225)
+    return i32 1
+
+  block ^if_end_92:
+    %t231 = binary add u32 %t201, 1
+    %t232 = binary add u32 %t202, 1
+    jump ^for_cond_81
+
+  block ^for_cond_93:
+    %t233 = phi u32 [^if_end_104: %t263, ^for_cond_81: %t201]
+    %t234 = phi u32 [^if_end_104: %t264, ^for_cond_81: 0]
+    %t235 = cmp ult u32 %t234, 135
+    branch %t235, ^for_body_94, ^for_cond_105
+
+  block ^for_body_94:
+    %t236 = cmp ult u32 %t234, 128
+    branch %t236, ^cond_then_95, ^cond_else_96
+
+  block ^cond_then_95:
+    %t237 = convert zext i64 u32 %t234
+    %t238 = binary mul i64 %t237, -7046029254386353131
+    %t239 = binary and i64 %t238, 255
+    jump ^cond_end_97
+
+  block ^cond_else_96:
+    %t240 = binary sub u32 %t234, 128
+    %t241 = index inbounds i64 [projection=array_element] %t67, %t240
+    %t242 = load typed i64 %t241
+    jump ^cond_end_97
+
+  block ^cond_end_97:
+    %t243 = phi i64 [^cond_then_95: %t239, ^cond_else_96: %t242]
+    %t244 = binary sub i64 %t243, 127
+    %t245 = cmp ule i64 %t244, 2
+    %t246 = binary umod u32 %t234, 4
+    %t247 = cmp eq u32 %t246, 0
+    branch %t247, ^cond_then_98, ^cond_else_99
+
+  block ^cond_then_98:
+    %t248 = select i32 %t245, 2147483646, 2147483647
+    jump ^cond_end_102
+
+  block ^cond_else_99:
+    %t249 = cmp eq u32 %t246, 1
+    branch %t249, ^cond_end_101, ^cond_else_100
+
+  block ^cond_else_100:
+    %t250 = binary umod u32 %t234, 79
+    %t251 = copy i32 %t250
+    %t252 = binary sub nowrap i32 %t251, 37
+    jump ^cond_end_101
+
+  block ^cond_end_101:
+    %t253 = phi i32 [^cond_else_100: %t252, ^cond_else_99: -2147483648]
+    jump ^cond_end_102
+
+  block ^cond_end_102:
+    %t254 = phi i32 [^cond_then_98: %t248, ^cond_end_101: %t253]
+    %t255 = convert trunc u8 i64 %t245
+    %t256 = convert zext i32 u8 %t255
+    %t257 = binary add nowrap i32 %t254, %t256
+    %t258 = convert trunc u8 i64 %t243
+    %t259 = call i32 @count_1_2(%t258, %t254)
+    %t260 = cmp ne i32 %t257, %t259
+    branch %t260, ^if_then_103, ^if_end_104
+
+  block ^if_then_103:
+    %t261 = addr @__strlit__8
+    %t262 = call i32 @printf(%t261, %t243, %t254, %t259, %t257)
+    return i32 1
+
+  block ^if_end_104:
+    %t263 = binary add u32 %t233, 1
+    %t264 = binary add u32 %t234, 1
+    jump ^for_cond_93
+
+  block ^for_cond_105:
+    %t265 = phi u32 [^if_end_118: %t296, ^for_cond_93: %t233]
+    %t266 = phi u32 [^if_end_118: %t297, ^for_cond_93: 0]
+    %t267 = cmp ult u32 %t266, 135
+    branch %t267, ^for_body_106, ^for_cond_119
+
+  block ^for_body_106:
+    %t268 = cmp ult u32 %t266, 128
+    branch %t268, ^cond_then_107, ^cond_else_108
+
+  block ^cond_then_107:
+    %t269 = convert zext i64 u32 %t266
+    %t270 = binary mul i64 %t269, -7046029254386353131
+    %t271 = binary and i64 %t270, 255
+    jump ^cond_end_109
+
+  block ^cond_else_108:
+    %t272 = binary sub u32 %t266, 128
+    %t273 = index inbounds i64 [projection=array_element] %t100, %t272
+    %t274 = load typed i64 %t273
+    jump ^cond_end_109
+
+  block ^cond_end_109:
+    %t275 = phi i64 [^cond_then_107: %t271, ^cond_else_108: %t274]
+    %t276 = cmp eq i64 %t275, 255
+    branch %t276, ^lor_end_111, ^lor_rhs_110
+
+  block ^lor_rhs_110:
+    %t277 = cmp ule i64 %t275, 1
+    jump ^lor_end_111
+
+  block ^lor_end_111:
+    %t278 = phi i64 [^cond_end_109: 1, ^lor_rhs_110: %t277]
+    %t279 = binary umod u32 %t266, 4
+    %t280 = cmp eq u32 %t279, 0
+    branch %t280, ^cond_then_112, ^cond_else_113
+
+  block ^cond_then_112:
+    %t281 = select i32 %t278, 2147483646, 2147483647
+    jump ^cond_end_116
+
+  block ^cond_else_113:
+    %t282 = cmp eq u32 %t279, 1
+    branch %t282, ^cond_end_115, ^cond_else_114
+
+  block ^cond_else_114:
+    %t283 = binary umod u32 %t266, 79
+    %t284 = copy i32 %t283
+    %t285 = binary sub nowrap i32 %t284, 37
+    jump ^cond_end_115
+
+  block ^cond_end_115:
+    %t286 = phi i32 [^cond_else_114: %t285, ^cond_else_113: -2147483648]
+    jump ^cond_end_116
+
+  block ^cond_end_116:
+    %t287 = phi i32 [^cond_then_112: %t281, ^cond_end_115: %t286]
+    %t288 = convert trunc u8 i64 %t278
+    %t289 = convert zext i32 u8 %t288
+    %t290 = binary add nowrap i32 %t287, %t289
+    %t291 = convert trunc u8 i64 %t275
+    %t292 = call i32 @count_1_3(%t291, %t287)
+    %t293 = cmp ne i32 %t290, %t292
+    branch %t293, ^if_then_117, ^if_end_118
+
+  block ^if_then_117:
+    %t294 = addr @__strlit__9
+    %t295 = call i32 @printf(%t294, %t275, %t287, %t292, %t290)
+    return i32 1
+
+  block ^if_end_118:
+    %t296 = binary add u32 %t265, 1
+    %t297 = binary add u32 %t266, 1
+    jump ^for_cond_105
+
+  block ^for_cond_119:
+    %t298 = phi u32 [^if_end_132: %t330, ^for_cond_105: %t265]
+    %t299 = phi u32 [^if_end_132: %t331, ^for_cond_105: 0]
+    %t300 = cmp ult u32 %t299, 137
+    branch %t300, ^for_body_120, ^for_end_133
+
+  block ^for_body_120:
+    %t301 = cmp ult u32 %t299, 128
+    branch %t301, ^cond_then_121, ^cond_else_122
+
+  block ^cond_then_121:
+    %t302 = convert zext i64 u32 %t299
+    %t303 = binary mul i64 %t302, -7046029254386353131
+    %t304 = binary and i64 %t303, 255
+    jump ^cond_end_123
+
+  block ^cond_else_122:
+    %t305 = binary sub u32 %t299, 128
+    %t306 = index inbounds i64 [projection=array_element] %t134, %t305
+    %t307 = load typed i64 %t306
+    jump ^cond_end_123
+
+  block ^cond_end_123:
+    %t308 = phi i64 [^cond_then_121: %t304, ^cond_else_122: %t307]
+    %t309 = cmp eq i64 %t308, 1
+    branch %t309, ^lor_end_125, ^lor_rhs_124
+
+  block ^lor_rhs_124:
+    %t310 = binary sub i64 %t308, 3
+    %t311 = cmp ule i64 %t310, 1
+    jump ^lor_end_125
+
+  block ^lor_end_125:
+    %t312 = phi i64 [^cond_end_123: 1, ^lor_rhs_124: %t311]
+    %t313 = binary umod u32 %t299, 4
+    %t314 = cmp eq u32 %t313, 0
+    branch %t314, ^cond_then_126, ^cond_else_127
+
+  block ^cond_then_126:
+    %t315 = select i32 %t312, 2147483646, 2147483647
+    jump ^cond_end_130
+
+  block ^cond_else_127:
+    %t316 = cmp eq u32 %t313, 1
+    branch %t316, ^cond_end_129, ^cond_else_128
+
+  block ^cond_else_128:
+    %t317 = binary umod u32 %t299, 79
+    %t318 = copy i32 %t317
+    %t319 = binary sub nowrap i32 %t318, 37
+    jump ^cond_end_129
+
+  block ^cond_end_129:
+    %t320 = phi i32 [^cond_else_128: %t319, ^cond_else_127: -2147483648]
+    jump ^cond_end_130
+
+  block ^cond_end_130:
+    %t321 = phi i32 [^cond_then_126: %t315, ^cond_end_129: %t320]
+    %t322 = convert trunc u8 i64 %t312
+    %t323 = convert zext i32 u8 %t322
+    %t324 = binary add nowrap i32 %t321, %t323
+    %t325 = convert trunc u8 i64 %t308
+    %t326 = call i32 @count_1_4(%t325, %t321)
+    %t327 = cmp ne i32 %t324, %t326
+    branch %t327, ^if_then_131, ^if_end_132
+
+  block ^if_then_131:
+    %t328 = addr @__strlit__10
+    %t329 = call i32 @printf(%t328, %t308, %t321, %t326, %t324)
+    return i32 1
+
+  block ^if_end_132:
+    %t330 = binary add u32 %t298, 1
+    %t331 = binary add u32 %t299, 1
+    jump ^for_cond_119
+
+  block ^for_end_133:
+    %t332 = addr @__constexpr_template__11
+    jump ^for_cond_134
+
+  block ^for_cond_134:
+    %t333 = phi u32 [^for_end_133: %t298, ^if_end_145: %t363]
+    %t334 = phi u32 [^for_end_133: 0, ^if_end_145: %t364]
+    %t335 = cmp ult u32 %t334, 136
+    branch %t335, ^for_body_135, ^for_end_146
+
+  block ^for_body_135:
+    %t336 = cmp ult u32 %t334, 128
+    branch %t336, ^cond_then_136, ^cond_else_137
+
+  block ^cond_then_136:
+    %t337 = convert zext i64 u32 %t334
+    %t338 = binary mul i64 %t337, -7046029254386353131
+    %t339 = binary and i64 %t338, 65535
+    jump ^cond_end_138
+
+  block ^cond_else_137:
+    %t340 = binary sub u32 %t334, 128
+    %t341 = index inbounds i64 [projection=array_element] %t332, %t340
+    %t342 = load typed i64 %t341
+    jump ^cond_end_138
+
+  block ^cond_end_138:
+    %t343 = phi i64 [^cond_then_136: %t339, ^cond_else_137: %t342]
+    %t344 = binary sub i64 %t343, 1
+    %t345 = cmp ule i64 %t344, 2
+    %t346 = binary umod u32 %t334, 4
+    %t347 = cmp eq u32 %t346, 0
+    branch %t347, ^cond_then_139, ^cond_else_140
+
+  block ^cond_then_139:
+    %t348 = select i32 %t345, 2147483646, 2147483647
+    jump ^cond_end_143
+
+  block ^cond_else_140:
+    %t349 = cmp eq u32 %t346, 1
+    branch %t349, ^cond_end_142, ^cond_else_141
+
+  block ^cond_else_141:
+    %t350 = binary umod u32 %t334, 79
+    %t351 = copy i32 %t350
+    %t352 = binary sub nowrap i32 %t351, 37
+    jump ^cond_end_142
+
+  block ^cond_end_142:
+    %t353 = phi i32 [^cond_else_141: %t352, ^cond_else_140: -2147483648]
+    jump ^cond_end_143
+
+  block ^cond_end_143:
+    %t354 = phi i32 [^cond_then_139: %t348, ^cond_end_142: %t353]
+    %t355 = convert trunc u8 i64 %t345
+    %t356 = convert zext i32 u8 %t355
+    %t357 = binary add nowrap i32 %t354, %t356
+    %t358 = convert trunc i16 i64 %t343
+    %t359 = call i32 @count_2_0(%t358, %t354)
+    %t360 = cmp ne i32 %t357, %t359
+    branch %t360, ^if_then_144, ^if_end_145
+
+  block ^if_then_144:
+    %t361 = addr @__strlit__11
+    %t362 = call i32 @printf(%t361, %t343, %t354, %t359, %t357)
+    return i32 1
+
+  block ^if_end_145:
+    %t363 = binary add u32 %t333, 1
+    %t364 = binary add u32 %t334, 1
+    jump ^for_cond_134
+
+  block ^for_end_146:
+    %t365 = addr @__constexpr_template__13
+    jump ^for_cond_147
+
+  block ^for_cond_147:
+    %t366 = phi u32 [^for_end_146: %t333, ^if_end_158: %t396]
+    %t367 = phi u32 [^for_end_146: 0, ^if_end_158: %t397]
+    %t368 = cmp ult u32 %t367, 135
+    branch %t368, ^for_body_148, ^for_end_159
+
+  block ^for_body_148:
+    %t369 = cmp ult u32 %t367, 128
+    branch %t369, ^cond_then_149, ^cond_else_150
+
+  block ^cond_then_149:
+    %t370 = convert zext i64 u32 %t367
+    %t371 = binary mul i64 %t370, -7046029254386353131
+    %t372 = binary and i64 %t371, 65535
+    jump ^cond_end_151
+
+  block ^cond_else_150:
+    %t373 = binary sub u32 %t367, 128
+    %t374 = index inbounds i64 [projection=array_element] %t365, %t373
+    %t375 = load typed i64 %t374
+    jump ^cond_end_151
+
+  block ^cond_end_151:
+    %t376 = phi i64 [^cond_then_149: %t372, ^cond_else_150: %t375]
+    %t377 = binary sub i64 %t376, 65533
+    %t378 = cmp ule i64 %t377, 2
+    %t379 = binary umod u32 %t367, 4
+    %t380 = cmp eq u32 %t379, 0
+    branch %t380, ^cond_then_152, ^cond_else_153
+
+  block ^cond_then_152:
+    %t381 = select i32 %t378, 2147483646, 2147483647
+    jump ^cond_end_156
+
+  block ^cond_else_153:
+    %t382 = cmp eq u32 %t379, 1
+    branch %t382, ^cond_end_155, ^cond_else_154
+
+  block ^cond_else_154:
+    %t383 = binary umod u32 %t367, 79
+    %t384 = copy i32 %t383
+    %t385 = binary sub nowrap i32 %t384, 37
+    jump ^cond_end_155
+
+  block ^cond_end_155:
+    %t386 = phi i32 [^cond_else_154: %t385, ^cond_else_153: -2147483648]
+    jump ^cond_end_156
+
+  block ^cond_end_156:
+    %t387 = phi i32 [^cond_then_152: %t381, ^cond_end_155: %t386]
+    %t388 = convert trunc u8 i64 %t378
+    %t389 = convert zext i32 u8 %t388
+    %t390 = binary add nowrap i32 %t387, %t389
+    %t391 = convert trunc i16 i64 %t376
+    %t392 = call i32 @count_2_1(%t391, %t387)
+    %t393 = cmp ne i32 %t390, %t392
+    branch %t393, ^if_then_157, ^if_end_158
+
+  block ^if_then_157:
+    %t394 = addr @__strlit__12
+    %t395 = call i32 @printf(%t394, %t376, %t387, %t392, %t390)
+    return i32 1
+
+  block ^if_end_158:
+    %t396 = binary add u32 %t366, 1
+    %t397 = binary add u32 %t367, 1
+    jump ^for_cond_147
+
+  block ^for_end_159:
+    %t398 = addr @__constexpr_template__15
+    jump ^for_cond_160
+
+  block ^for_cond_160:
+    %t399 = phi u32 [^for_end_159: %t366, ^if_end_173: %t431]
+    %t400 = phi u32 [^for_end_159: 0, ^if_end_173: %t432]
+    %t401 = cmp ult u32 %t400, 135
+    branch %t401, ^for_body_161, ^for_end_174
+
+  block ^for_body_161:
+    %t402 = cmp ult u32 %t400, 128
+    branch %t402, ^cond_then_162, ^cond_else_163
+
+  block ^cond_then_162:
+    %t403 = convert zext i64 u32 %t400
+    %t404 = binary mul i64 %t403, -7046029254386353131
+    %t405 = binary and i64 %t404, 65535
+    jump ^cond_end_164
+
+  block ^cond_else_163:
+    %t406 = binary sub u32 %t400, 128
+    %t407 = index inbounds i64 [projection=array_element] %t398, %t406
+    %t408 = load typed i64 %t407
+    jump ^cond_end_164
+
+  block ^cond_end_164:
+    %t409 = phi i64 [^cond_then_162: %t405, ^cond_else_163: %t408]
+    %t410 = cmp eq i64 %t409, 32767
+    branch %t410, ^lor_end_166, ^lor_rhs_165
+
+  block ^lor_rhs_165:
+    %t411 = binary sub i64 %t409, 32768
+    %t412 = cmp ule i64 %t411, 1
+    jump ^lor_end_166
+
+  block ^lor_end_166:
+    %t413 = phi i64 [^cond_end_164: 1, ^lor_rhs_165: %t412]
+    %t414 = binary umod u32 %t400, 4
+    %t415 = cmp eq u32 %t414, 0
+    branch %t415, ^cond_then_167, ^cond_else_168
+
+  block ^cond_then_167:
+    %t416 = select i32 %t413, 2147483646, 2147483647
+    jump ^cond_end_171
+
+  block ^cond_else_168:
+    %t417 = cmp eq u32 %t414, 1
+    branch %t417, ^cond_end_170, ^cond_else_169
+
+  block ^cond_else_169:
+    %t418 = binary umod u32 %t400, 79
+    %t419 = copy i32 %t418
+    %t420 = binary sub nowrap i32 %t419, 37
+    jump ^cond_end_170
+
+  block ^cond_end_170:
+    %t421 = phi i32 [^cond_else_169: %t420, ^cond_else_168: -2147483648]
+    jump ^cond_end_171
+
+  block ^cond_end_171:
+    %t422 = phi i32 [^cond_then_167: %t416, ^cond_end_170: %t421]
+    %t423 = convert trunc u8 i64 %t413
+    %t424 = convert zext i32 u8 %t423
+    %t425 = binary add nowrap i32 %t422, %t424
+    %t426 = convert trunc i16 i64 %t409
+    %t427 = call i32 @count_2_2(%t426, %t422)
+    %t428 = cmp ne i32 %t425, %t427
+    branch %t428, ^if_then_172, ^if_end_173
+
+  block ^if_then_172:
+    %t429 = addr @__strlit__13
+    %t430 = call i32 @printf(%t429, %t409, %t422, %t427, %t425)
+    return i32 1
+
+  block ^if_end_173:
+    %t431 = binary add u32 %t399, 1
+    %t432 = binary add u32 %t400, 1
+    jump ^for_cond_160
+
+  block ^for_end_174:
+    %t433 = addr @__constexpr_template__17
+    jump ^for_cond_175
+
+  block ^for_cond_175:
+    %t434 = phi u32 [^for_end_174: 0, ^if_end_188: %t466]
+    %t435 = phi u32 [^for_end_174: %t399, ^if_end_188: %t465]
+    %t436 = cmp ult u32 %t434, 135
+    branch %t436, ^for_body_176, ^for_end_189
+
+  block ^for_body_176:
+    %t437 = cmp ult u32 %t434, 128
+    branch %t437, ^cond_then_177, ^cond_else_178
+
+  block ^cond_then_177:
+    %t438 = convert zext i64 u32 %t434
+    %t439 = binary mul i64 %t438, -7046029254386353131
+    %t440 = binary and i64 %t439, 65535
+    jump ^cond_end_179
+
+  block ^cond_else_178:
+    %t441 = binary sub u32 %t434, 128
+    %t442 = index inbounds i64 [projection=array_element] %t433, %t441
+    %t443 = load typed i64 %t442
+    jump ^cond_end_179
+
+  block ^cond_end_179:
+    %t444 = phi i64 [^cond_then_177: %t440, ^cond_else_178: %t443]
+    %t445 = cmp eq i64 %t444, 65535
+    branch %t445, ^lor_end_181, ^lor_rhs_180
+
+  block ^lor_rhs_180:
+    %t446 = cmp ule i64 %t444, 1
+    jump ^lor_end_181
+
+  block ^lor_end_181:
+    %t447 = phi i64 [^cond_end_179: 1, ^lor_rhs_180: %t446]
+    %t448 = binary umod u32 %t434, 4
+    %t449 = cmp eq u32 %t448, 0
+    branch %t449, ^cond_then_182, ^cond_else_183
+
+  block ^cond_then_182:
+    %t450 = select i32 %t447, 2147483646, 2147483647
+    jump ^cond_end_186
+
+  block ^cond_else_183:
+    %t451 = cmp eq u32 %t448, 1
+    branch %t451, ^cond_end_185, ^cond_else_184
+
+  block ^cond_else_184:
+    %t452 = binary umod u32 %t434, 79
+    %t453 = copy i32 %t452
+    %t454 = binary sub nowrap i32 %t453, 37
+    jump ^cond_end_185
+
+  block ^cond_end_185:
+    %t455 = phi i32 [^cond_else_184: %t454, ^cond_else_183: -2147483648]
+    jump ^cond_end_186
+
+  block ^cond_end_186:
+    %t456 = phi i32 [^cond_then_182: %t450, ^cond_end_185: %t455]
+    %t457 = convert trunc u8 i64 %t447
+    %t458 = convert zext i32 u8 %t457
+    %t459 = binary add nowrap i32 %t456, %t458
+    %t460 = convert trunc i16 i64 %t444
+    %t461 = call i32 @count_2_3(%t460, %t456)
+    %t462 = cmp ne i32 %t459, %t461
+    branch %t462, ^if_then_187, ^if_end_188
+
+  block ^if_then_187:
+    %t463 = addr @__strlit__14
+    %t464 = call i32 @printf(%t463, %t444, %t456, %t461, %t459)
+    return i32 1
+
+  block ^if_end_188:
+    %t465 = binary add u32 %t435, 1
+    %t466 = binary add u32 %t434, 1
+    jump ^for_cond_175
+
+  block ^for_end_189:
+    %t467 = addr @__constexpr_template__18
+    jump ^for_cond_190
+
+  block ^for_cond_190:
+    %t468 = phi u32 [^for_end_189: 0, ^if_end_203: %t501]
+    %t469 = phi u32 [^for_end_189: %t435, ^if_end_203: %t500]
+    %t470 = cmp ult u32 %t468, 137
+    branch %t470, ^for_body_191, ^for_cond_204
+
+  block ^for_body_191:
+    %t471 = cmp ult u32 %t468, 128
+    branch %t471, ^cond_then_192, ^cond_else_193
+
+  block ^cond_then_192:
+    %t472 = convert zext i64 u32 %t468
+    %t473 = binary mul i64 %t472, -7046029254386353131
+    %t474 = binary and i64 %t473, 65535
+    jump ^cond_end_194
+
+  block ^cond_else_193:
+    %t475 = binary sub u32 %t468, 128
+    %t476 = index inbounds i64 [projection=array_element] %t467, %t475
+    %t477 = load typed i64 %t476
+    jump ^cond_end_194
+
+  block ^cond_end_194:
+    %t478 = phi i64 [^cond_then_192: %t474, ^cond_else_193: %t477]
+    %t479 = cmp eq i64 %t478, 1
+    branch %t479, ^lor_end_196, ^lor_rhs_195
+
+  block ^lor_rhs_195:
+    %t480 = binary sub i64 %t478, 3
+    %t481 = cmp ule i64 %t480, 1
+    jump ^lor_end_196
+
+  block ^lor_end_196:
+    %t482 = phi i64 [^cond_end_194: 1, ^lor_rhs_195: %t481]
+    %t483 = binary umod u32 %t468, 4
+    %t484 = cmp eq u32 %t483, 0
+    branch %t484, ^cond_then_197, ^cond_else_198
+
+  block ^cond_then_197:
+    %t485 = select i32 %t482, 2147483646, 2147483647
+    jump ^cond_end_201
+
+  block ^cond_else_198:
+    %t486 = cmp eq u32 %t483, 1
+    branch %t486, ^cond_end_200, ^cond_else_199
+
+  block ^cond_else_199:
+    %t487 = binary umod u32 %t468, 79
+    %t488 = copy i32 %t487
+    %t489 = binary sub nowrap i32 %t488, 37
+    jump ^cond_end_200
+
+  block ^cond_end_200:
+    %t490 = phi i32 [^cond_else_199: %t489, ^cond_else_198: -2147483648]
+    jump ^cond_end_201
+
+  block ^cond_end_201:
+    %t491 = phi i32 [^cond_then_197: %t485, ^cond_end_200: %t490]
+    %t492 = convert trunc u8 i64 %t482
+    %t493 = convert zext i32 u8 %t492
+    %t494 = binary add nowrap i32 %t491, %t493
+    %t495 = convert trunc i16 i64 %t478
+    %t496 = call i32 @count_2_4(%t495, %t491)
+    %t497 = cmp ne i32 %t494, %t496
+    branch %t497, ^if_then_202, ^if_end_203
+
+  block ^if_then_202:
+    %t498 = addr @__strlit__15
+    %t499 = call i32 @printf(%t498, %t478, %t491, %t496, %t494)
+    return i32 1
+
+  block ^if_end_203:
+    %t500 = binary add u32 %t469, 1
+    %t501 = binary add u32 %t468, 1
+    jump ^for_cond_190
+
+  block ^for_cond_204:
+    %t502 = phi u32 [^if_end_217: %t535, ^for_cond_190: 0]
+    %t503 = phi u32 [^if_end_217: %t534, ^for_cond_190: %t469]
+    %t504 = cmp ult u32 %t502, 136
+    branch %t504, ^for_body_205, ^for_cond_218
+
+  block ^for_body_205:
+    %t505 = cmp ult u32 %t502, 128
+    branch %t505, ^cond_then_206, ^cond_else_207
+
+  block ^cond_then_206:
+    %t506 = convert zext i64 u32 %t502
+    %t507 = binary mul i64 %t506, -7046029254386353131
+    %t508 = binary and i64 %t507, 65535
+    jump ^cond_end_208
+
+  block ^cond_else_207:
+    %t509 = binary sub u32 %t502, 128
+    %t510 = index inbounds i64 [projection=array_element] %t332, %t509
+    %t511 = load typed i64 %t510
+    jump ^cond_end_208
+
+  block ^cond_end_208:
+    %t512 = phi i64 [^cond_then_206: %t508, ^cond_else_207: %t511]
+    %t513 = cmp eq i64 %t512, 1
+    branch %t513, ^lor_end_210, ^lor_rhs_209
+
+  block ^lor_rhs_209:
+    %t514 = binary sub i64 %t512, 2
+    %t515 = cmp ule i64 %t514, 1
+    jump ^lor_end_210
+
+  block ^lor_end_210:
+    %t516 = phi i64 [^cond_end_208: 1, ^lor_rhs_209: %t515]
+    %t517 = binary umod u32 %t502, 4
+    %t518 = cmp eq u32 %t517, 0
+    branch %t518, ^cond_then_211, ^cond_else_212
+
+  block ^cond_then_211:
+    %t519 = select i32 %t516, 2147483646, 2147483647
+    jump ^cond_end_215
+
+  block ^cond_else_212:
+    %t520 = cmp eq u32 %t517, 1
+    branch %t520, ^cond_end_214, ^cond_else_213
+
+  block ^cond_else_213:
+    %t521 = binary umod u32 %t502, 79
+    %t522 = copy i32 %t521
+    %t523 = binary sub nowrap i32 %t522, 37
+    jump ^cond_end_214
+
+  block ^cond_end_214:
+    %t524 = phi i32 [^cond_else_213: %t523, ^cond_else_212: -2147483648]
+    jump ^cond_end_215
+
+  block ^cond_end_215:
+    %t525 = phi i32 [^cond_then_211: %t519, ^cond_end_214: %t524]
+    %t526 = convert trunc u8 i64 %t516
+    %t527 = convert zext i32 u8 %t526
+    %t528 = binary add nowrap i32 %t525, %t527
+    %t529 = convert trunc u16 i64 %t512
+    %t530 = call i32 @count_3_0(%t529, %t525)
+    %t531 = cmp ne i32 %t528, %t530
+    branch %t531, ^if_then_216, ^if_end_217
+
+  block ^if_then_216:
+    %t532 = addr @__strlit__16
+    %t533 = call i32 @printf(%t532, %t512, %t525, %t530, %t528)
+    return i32 1
+
+  block ^if_end_217:
+    %t534 = binary add u32 %t503, 1
+    %t535 = binary add u32 %t502, 1
+    jump ^for_cond_204
+
+  block ^for_cond_218:
+    %t536 = phi u32 [^if_end_229: %t566, ^for_cond_204: %t503]
+    %t537 = phi u32 [^if_end_229: %t567, ^for_cond_204: 0]
+    %t538 = cmp ult u32 %t537, 135
+    branch %t538, ^for_body_219, ^for_cond_230
+
+  block ^for_body_219:
+    %t539 = cmp ult u32 %t537, 128
+    branch %t539, ^cond_then_220, ^cond_else_221
+
+  block ^cond_then_220:
+    %t540 = convert zext i64 u32 %t537
+    %t541 = binary mul i64 %t540, -7046029254386353131
+    %t542 = binary and i64 %t541, 65535
+    jump ^cond_end_222
+
+  block ^cond_else_221:
+    %t543 = binary sub u32 %t537, 128
+    %t544 = index inbounds i64 [projection=array_element] %t365, %t543
+    %t545 = load typed i64 %t544
+    jump ^cond_end_222
+
+  block ^cond_end_222:
+    %t546 = phi i64 [^cond_then_220: %t542, ^cond_else_221: %t545]
+    %t547 = binary sub i64 %t546, 65533
+    %t548 = cmp ule i64 %t547, 2
+    %t549 = binary umod u32 %t537, 4
+    %t550 = cmp eq u32 %t549, 0
+    branch %t550, ^cond_then_223, ^cond_else_224
+
+  block ^cond_then_223:
+    %t551 = select i32 %t548, 2147483646, 2147483647
+    jump ^cond_end_227
+
+  block ^cond_else_224:
+    %t552 = cmp eq u32 %t549, 1
+    branch %t552, ^cond_end_226, ^cond_else_225
+
+  block ^cond_else_225:
+    %t553 = binary umod u32 %t537, 79
+    %t554 = copy i32 %t553
+    %t555 = binary sub nowrap i32 %t554, 37
+    jump ^cond_end_226
+
+  block ^cond_end_226:
+    %t556 = phi i32 [^cond_else_225: %t555, ^cond_else_224: -2147483648]
+    jump ^cond_end_227
+
+  block ^cond_end_227:
+    %t557 = phi i32 [^cond_then_223: %t551, ^cond_end_226: %t556]
+    %t558 = convert trunc u8 i64 %t548
+    %t559 = convert zext i32 u8 %t558
+    %t560 = binary add nowrap i32 %t557, %t559
+    %t561 = convert trunc u16 i64 %t546
+    %t562 = call i32 @count_3_1(%t561, %t557)
+    %t563 = cmp ne i32 %t560, %t562
+    branch %t563, ^if_then_228, ^if_end_229
+
+  block ^if_then_228:
+    %t564 = addr @__strlit__17
+    %t565 = call i32 @printf(%t564, %t546, %t557, %t562, %t560)
+    return i32 1
+
+  block ^if_end_229:
+    %t566 = binary add u32 %t536, 1
+    %t567 = binary add u32 %t537, 1
+    jump ^for_cond_218
+
+  block ^for_cond_230:
+    %t568 = phi u32 [^if_end_241: %t598, ^for_cond_218: %t536]
+    %t569 = phi u32 [^if_end_241: %t599, ^for_cond_218: 0]
+    %t570 = cmp ult u32 %t569, 135
+    branch %t570, ^for_body_231, ^for_cond_242
+
+  block ^for_body_231:
+    %t571 = cmp ult u32 %t569, 128
+    branch %t571, ^cond_then_232, ^cond_else_233
+
+  block ^cond_then_232:
+    %t572 = convert zext i64 u32 %t569
+    %t573 = binary mul i64 %t572, -7046029254386353131
+    %t574 = binary and i64 %t573, 65535
+    jump ^cond_end_234
+
+  block ^cond_else_233:
+    %t575 = binary sub u32 %t569, 128
+    %t576 = index inbounds i64 [projection=array_element] %t398, %t575
+    %t577 = load typed i64 %t576
+    jump ^cond_end_234
+
+  block ^cond_end_234:
+    %t578 = phi i64 [^cond_then_232: %t574, ^cond_else_233: %t577]
+    %t579 = binary sub i64 %t578, 32767
+    %t580 = cmp ule i64 %t579, 2
+    %t581 = binary umod u32 %t569, 4
+    %t582 = cmp eq u32 %t581, 0
+    branch %t582, ^cond_then_235, ^cond_else_236
+
+  block ^cond_then_235:
+    %t583 = select i32 %t580, 2147483646, 2147483647
+    jump ^cond_end_239
+
+  block ^cond_else_236:
+    %t584 = cmp eq u32 %t581, 1
+    branch %t584, ^cond_end_238, ^cond_else_237
+
+  block ^cond_else_237:
+    %t585 = binary umod u32 %t569, 79
+    %t586 = copy i32 %t585
+    %t587 = binary sub nowrap i32 %t586, 37
+    jump ^cond_end_238
+
+  block ^cond_end_238:
+    %t588 = phi i32 [^cond_else_237: %t587, ^cond_else_236: -2147483648]
+    jump ^cond_end_239
+
+  block ^cond_end_239:
+    %t589 = phi i32 [^cond_then_235: %t583, ^cond_end_238: %t588]
+    %t590 = convert trunc u8 i64 %t580
+    %t591 = convert zext i32 u8 %t590
+    %t592 = binary add nowrap i32 %t589, %t591
+    %t593 = convert trunc u16 i64 %t578
+    %t594 = call i32 @count_3_2(%t593, %t589)
+    %t595 = cmp ne i32 %t592, %t594
+    branch %t595, ^if_then_240, ^if_end_241
+
+  block ^if_then_240:
+    %t596 = addr @__strlit__18
+    %t597 = call i32 @printf(%t596, %t578, %t589, %t594, %t592)
+    return i32 1
+
+  block ^if_end_241:
+    %t598 = binary add u32 %t568, 1
+    %t599 = binary add u32 %t569, 1
+    jump ^for_cond_230
+
+  block ^for_cond_242:
+    %t600 = phi u32 [^if_end_253: %t633, ^for_cond_230: %t568]
+    %t601 = phi u32 [^if_end_253: %t634, ^for_cond_230: 0]
+    %t602 = cmp ult u32 %t601, 135
+    branch %t602, ^for_body_243, ^for_cond_254
+
+  block ^for_body_243:
+    %t603 = cmp ult u32 %t601, 128
+    branch %t603, ^cond_then_244, ^cond_else_245
+
+  block ^cond_then_244:
+    %t604 = convert zext i64 u32 %t601
+    %t605 = binary mul i64 %t604, -7046029254386353131
+    %t606 = binary and i64 %t605, 65535
+    jump ^cond_end_246
+
+  block ^cond_else_245:
+    %t607 = binary sub u32 %t601, 128
+    %t608 = index inbounds i64 [projection=array_element] %t433, %t607
+    %t609 = load typed i64 %t608
+    jump ^cond_end_246
+
+  block ^cond_end_246:
+    %t610 = phi i64 [^cond_then_244: %t606, ^cond_else_245: %t609]
+    %t611 = cmp eq i64 %t610, 0
+    %t612 = cmp eq i64 %t610, 65535
+    %t613 = select i64 %t612, 1, %t611
+    %t614 = cmp eq i64 %t610, 1
+    %t615 = select i64 %t613, 1, %t614
+    %t616 = binary umod u32 %t601, 4
+    %t617 = cmp eq u32 %t616, 0
+    branch %t617, ^cond_then_247, ^cond_else_248
+
+  block ^cond_then_247:
+    %t618 = select i32 %t615, 2147483646, 2147483647
+    jump ^cond_end_251
+
+  block ^cond_else_248:
+    %t619 = cmp eq u32 %t616, 1
+    branch %t619, ^cond_end_250, ^cond_else_249
+
+  block ^cond_else_249:
+    %t620 = binary umod u32 %t601, 79
+    %t621 = copy i32 %t620
+    %t622 = binary sub nowrap i32 %t621, 37
+    jump ^cond_end_250
+
+  block ^cond_end_250:
+    %t623 = phi i32 [^cond_else_249: %t622, ^cond_else_248: -2147483648]
+    jump ^cond_end_251
+
+  block ^cond_end_251:
+    %t624 = phi i32 [^cond_then_247: %t618, ^cond_end_250: %t623]
+    %t625 = convert trunc u8 i64 %t615
+    %t626 = convert zext i32 u8 %t625
+    %t627 = binary add nowrap i32 %t624, %t626
+    %t628 = convert trunc u16 i64 %t610
+    %t629 = call i32 @count_3_3(%t628, %t624)
+    %t630 = cmp ne i32 %t627, %t629
+    branch %t630, ^if_then_252, ^if_end_253
+
+  block ^if_then_252:
+    %t631 = addr @__strlit__19
+    %t632 = call i32 @printf(%t631, %t610, %t624, %t629, %t627)
+    return i32 1
+
+  block ^if_end_253:
+    %t633 = binary add u32 %t600, 1
+    %t634 = binary add u32 %t601, 1
+    jump ^for_cond_242
+
+  block ^for_cond_254:
+    %t635 = phi u32 [^if_end_265: %t668, ^for_cond_242: %t600]
+    %t636 = phi u32 [^if_end_265: %t669, ^for_cond_242: 0]
+    %t637 = cmp ult u32 %t636, 137
+    branch %t637, ^for_body_255, ^for_end_266
+
+  block ^for_body_255:
+    %t638 = cmp ult u32 %t636, 128
+    branch %t638, ^cond_then_256, ^cond_else_257
+
+  block ^cond_then_256:
+    %t639 = convert zext i64 u32 %t636
+    %t640 = binary mul i64 %t639, -7046029254386353131
+    %t641 = binary and i64 %t640, 65535
+    jump ^cond_end_258
+
+  block ^cond_else_257:
+    %t642 = binary sub u32 %t636, 128
+    %t643 = index inbounds i64 [projection=array_element] %t467, %t642
+    %t644 = load typed i64 %t643
+    jump ^cond_end_258
+
+  block ^cond_end_258:
+    %t645 = phi i64 [^cond_then_256: %t641, ^cond_else_257: %t644]
+    %t646 = cmp eq i64 %t645, 3
+    %t647 = cmp eq i64 %t645, 1
+    %t648 = select i64 %t647, %t645, %t646
+    %t649 = cmp eq i64 %t645, 4
+    %t650 = select i64 %t648, 1, %t649
+    %t651 = binary umod u32 %t636, 4
+    %t652 = cmp eq u32 %t651, 0
+    branch %t652, ^cond_then_259, ^cond_else_260
+
+  block ^cond_then_259:
+    %t653 = select i32 %t650, 2147483646, 2147483647
+    jump ^cond_end_263
+
+  block ^cond_else_260:
+    %t654 = cmp eq u32 %t651, 1
+    branch %t654, ^cond_end_262, ^cond_else_261
+
+  block ^cond_else_261:
+    %t655 = binary umod u32 %t636, 79
+    %t656 = copy i32 %t655
+    %t657 = binary sub nowrap i32 %t656, 37
+    jump ^cond_end_262
+
+  block ^cond_end_262:
+    %t658 = phi i32 [^cond_else_261: %t657, ^cond_else_260: -2147483648]
+    jump ^cond_end_263
+
+  block ^cond_end_263:
+    %t659 = phi i32 [^cond_then_259: %t653, ^cond_end_262: %t658]
+    %t660 = convert trunc u8 i64 %t650
+    %t661 = convert zext i32 u8 %t660
+    %t662 = binary add nowrap i32 %t659, %t661
+    %t663 = convert trunc u16 i64 %t645
+    %t664 = call i32 @count_3_4(%t663, %t659)
+    %t665 = cmp ne i32 %t662, %t664
+    branch %t665, ^if_then_264, ^if_end_265
+
+  block ^if_then_264:
+    %t666 = addr @__strlit__20
+    %t667 = call i32 @printf(%t666, %t645, %t659, %t664, %t662)
+    return i32 1
+
+  block ^if_end_265:
+    %t668 = binary add u32 %t635, 1
+    %t669 = binary add u32 %t636, 1
+    jump ^for_cond_254
+
+  block ^for_end_266:
+    %t670 = addr @__constexpr_template__19
+    jump ^for_cond_267
+
+  block ^for_cond_267:
+    %t671 = phi u32 [^for_end_266: %t635, ^if_end_278: %t704]
+    %t672 = phi u32 [^for_end_266: 0, ^if_end_278: %t705]
+    %t673 = cmp ult u32 %t672, 136
+    branch %t673, ^for_body_268, ^for_end_279
+
+  block ^for_body_268:
+    %t674 = cmp ult u32 %t672, 128
+    branch %t674, ^cond_then_269, ^cond_else_270
+
+  block ^cond_then_269:
+    %t675 = convert zext i64 u32 %t672
+    %t676 = binary mul i64 %t675, -7046029254386353131
+    %t677 = binary and i64 %t676, 4294967295
+    jump ^cond_end_271
+
+  block ^cond_else_270:
+    %t678 = binary sub u32 %t672, 128
+    %t679 = index inbounds i64 [projection=array_element] %t670, %t678
+    %t680 = load typed i64 %t679
+    jump ^cond_end_271
+
+  block ^cond_end_271:
+    %t681 = phi i64 [^cond_then_269: %t677, ^cond_else_270: %t680]
+    %t682 = cmp eq i64 %t681, 2
+    %t683 = cmp eq i64 %t681, 1
+    %t684 = select i64 %t683, %t681, %t682
+    %t685 = cmp eq i64 %t681, 3
+    %t686 = select i64 %t684, 1, %t685
+    %t687 = binary umod u32 %t672, 4
+    %t688 = cmp eq u32 %t687, 0
+    branch %t688, ^cond_then_272, ^cond_else_273
+
+  block ^cond_then_272:
+    %t689 = select i32 %t686, 2147483646, 2147483647
+    jump ^cond_end_276
+
+  block ^cond_else_273:
+    %t690 = cmp eq u32 %t687, 1
+    branch %t690, ^cond_end_275, ^cond_else_274
+
+  block ^cond_else_274:
+    %t691 = binary umod u32 %t672, 79
+    %t692 = copy i32 %t691
+    %t693 = binary sub nowrap i32 %t692, 37
+    jump ^cond_end_275
+
+  block ^cond_end_275:
+    %t694 = phi i32 [^cond_else_274: %t693, ^cond_else_273: -2147483648]
+    jump ^cond_end_276
+
+  block ^cond_end_276:
+    %t695 = phi i32 [^cond_then_272: %t689, ^cond_end_275: %t694]
+    %t696 = convert trunc u8 i64 %t686
+    %t697 = convert zext i32 u8 %t696
+    %t698 = binary add nowrap i32 %t695, %t697
+    %t699 = convert trunc i32 i64 %t681
+    %t700 = call i32 @count_4_0(%t699, %t695)
+    %t701 = cmp ne i32 %t698, %t700
+    branch %t701, ^if_then_277, ^if_end_278
+
+  block ^if_then_277:
+    %t702 = addr @__strlit__21
+    %t703 = call i32 @printf(%t702, %t681, %t695, %t700, %t698)
+    return i32 1
+
+  block ^if_end_278:
+    %t704 = binary add u32 %t671, 1
+    %t705 = binary add u32 %t672, 1
+    jump ^for_cond_267
+
+  block ^for_end_279:
+    %t706 = addr @__constexpr_template__21
+    jump ^for_cond_280
+
+  block ^for_cond_280:
+    %t707 = phi u32 [^for_end_279: %t671, ^if_end_291: %t737]
+    %t708 = phi u32 [^for_end_279: 0, ^if_end_291: %t738]
+    %t709 = cmp ult u32 %t708, 135
+    branch %t709, ^for_body_281, ^for_end_292
+
+  block ^for_body_281:
+    %t710 = cmp ult u32 %t708, 128
+    branch %t710, ^cond_then_282, ^cond_else_283
+
+  block ^cond_then_282:
+    %t711 = convert zext i64 u32 %t708
+    %t712 = binary mul i64 %t711, -7046029254386353131
+    %t713 = binary and i64 %t712, 4294967295
+    jump ^cond_end_284
+
+  block ^cond_else_283:
+    %t714 = binary sub u32 %t708, 128
+    %t715 = index inbounds i64 [projection=array_element] %t706, %t714
+    %t716 = load typed i64 %t715
+    jump ^cond_end_284
+
+  block ^cond_end_284:
+    %t717 = phi i64 [^cond_then_282: %t713, ^cond_else_283: %t716]
+    %t718 = binary sub i64 %t717, 4294967293
+    %t719 = cmp ule i64 %t718, 2
+    %t720 = binary umod u32 %t708, 4
+    %t721 = cmp eq u32 %t720, 0
+    branch %t721, ^cond_then_285, ^cond_else_286
+
+  block ^cond_then_285:
+    %t722 = select i32 %t719, 2147483646, 2147483647
+    jump ^cond_end_289
+
+  block ^cond_else_286:
+    %t723 = cmp eq u32 %t720, 1
+    branch %t723, ^cond_end_288, ^cond_else_287
+
+  block ^cond_else_287:
+    %t724 = binary umod u32 %t708, 79
+    %t725 = copy i32 %t724
+    %t726 = binary sub nowrap i32 %t725, 37
+    jump ^cond_end_288
+
+  block ^cond_end_288:
+    %t727 = phi i32 [^cond_else_287: %t726, ^cond_else_286: -2147483648]
+    jump ^cond_end_289
+
+  block ^cond_end_289:
+    %t728 = phi i32 [^cond_then_285: %t722, ^cond_end_288: %t727]
+    %t729 = convert trunc u8 i64 %t719
+    %t730 = convert zext i32 u8 %t729
+    %t731 = binary add nowrap i32 %t728, %t730
+    %t732 = convert trunc i32 i64 %t717
+    %t733 = call i32 @count_4_1(%t732, %t728)
+    %t734 = cmp ne i32 %t731, %t733
+    branch %t734, ^if_then_290, ^if_end_291
+
+  block ^if_then_290:
+    %t735 = addr @__strlit__22
+    %t736 = call i32 @printf(%t735, %t717, %t728, %t733, %t731)
+    return i32 1
+
+  block ^if_end_291:
+    %t737 = binary add u32 %t707, 1
+    %t738 = binary add u32 %t708, 1
+    jump ^for_cond_280
+
+  block ^for_end_292:
+    %t739 = addr @__constexpr_template__23
+    jump ^for_cond_293
+
+  block ^for_cond_293:
+    %t740 = phi u32 [^for_end_292: %t707, ^if_end_304: %t770]
+    %t741 = phi u32 [^for_end_292: 0, ^if_end_304: %t771]
+    %t742 = cmp ult u32 %t741, 135
+    branch %t742, ^for_body_294, ^for_end_305
+
+  block ^for_body_294:
+    %t743 = cmp ult u32 %t741, 128
+    branch %t743, ^cond_then_295, ^cond_else_296
+
+  block ^cond_then_295:
+    %t744 = convert zext i64 u32 %t741
+    %t745 = binary mul i64 %t744, -7046029254386353131
+    %t746 = binary and i64 %t745, 4294967295
+    jump ^cond_end_297
+
+  block ^cond_else_296:
+    %t747 = binary sub u32 %t741, 128
+    %t748 = index inbounds i64 [projection=array_element] %t739, %t747
+    %t749 = load typed i64 %t748
+    jump ^cond_end_297
+
+  block ^cond_end_297:
+    %t750 = phi i64 [^cond_then_295: %t746, ^cond_else_296: %t749]
+    %t751 = binary sub i64 %t750, 2147483647
+    %t752 = cmp ule i64 %t751, 2
+    %t753 = binary umod u32 %t741, 4
+    %t754 = cmp eq u32 %t753, 0
+    branch %t754, ^cond_then_298, ^cond_else_299
+
+  block ^cond_then_298:
+    %t755 = select i32 %t752, 2147483646, 2147483647
+    jump ^cond_end_302
+
+  block ^cond_else_299:
+    %t756 = cmp eq u32 %t753, 1
+    branch %t756, ^cond_end_301, ^cond_else_300
+
+  block ^cond_else_300:
+    %t757 = binary umod u32 %t741, 79
+    %t758 = copy i32 %t757
+    %t759 = binary sub nowrap i32 %t758, 37
+    jump ^cond_end_301
+
+  block ^cond_end_301:
+    %t760 = phi i32 [^cond_else_300: %t759, ^cond_else_299: -2147483648]
+    jump ^cond_end_302
+
+  block ^cond_end_302:
+    %t761 = phi i32 [^cond_then_298: %t755, ^cond_end_301: %t760]
+    %t762 = convert trunc u8 i64 %t752
+    %t763 = convert zext i32 u8 %t762
+    %t764 = binary add nowrap i32 %t761, %t763
+    %t765 = convert trunc i32 i64 %t750
+    %t766 = call i32 @count_4_2(%t765, %t761)
+    %t767 = cmp ne i32 %t764, %t766
+    branch %t767, ^if_then_303, ^if_end_304
+
+  block ^if_then_303:
+    %t768 = addr @__strlit__23
+    %t769 = call i32 @printf(%t768, %t750, %t761, %t766, %t764)
+    return i32 1
+
+  block ^if_end_304:
+    %t770 = binary add u32 %t740, 1
+    %t771 = binary add u32 %t741, 1
+    jump ^for_cond_293
+
+  block ^for_end_305:
+    %t772 = addr @__constexpr_template__25
+    jump ^for_cond_306
+
+  block ^for_cond_306:
+    %t773 = phi u32 [^for_end_305: %t740, ^if_end_317: %t806]
+    %t774 = phi u32 [^for_end_305: 0, ^if_end_317: %t807]
+    %t775 = cmp ult u32 %t774, 135
+    branch %t775, ^for_body_307, ^for_end_318
+
+  block ^for_body_307:
+    %t776 = cmp ult u32 %t774, 128
+    branch %t776, ^cond_then_308, ^cond_else_309
+
+  block ^cond_then_308:
+    %t777 = convert zext i64 u32 %t774
+    %t778 = binary mul i64 %t777, -7046029254386353131
+    %t779 = binary and i64 %t778, 4294967295
+    jump ^cond_end_310
+
+  block ^cond_else_309:
+    %t780 = binary sub u32 %t774, 128
+    %t781 = index inbounds i64 [projection=array_element] %t772, %t780
+    %t782 = load typed i64 %t781
+    jump ^cond_end_310
+
+  block ^cond_end_310:
+    %t783 = phi i64 [^cond_then_308: %t779, ^cond_else_309: %t782]
+    %t784 = cmp eq i64 %t783, 0
+    %t785 = cmp eq i64 %t783, 4294967295
+    %t786 = select i64 %t785, 1, %t784
+    %t787 = cmp eq i64 %t783, 1
+    %t788 = select i64 %t786, 1, %t787
+    %t789 = binary umod u32 %t774, 4
+    %t790 = cmp eq u32 %t789, 0
+    branch %t790, ^cond_then_311, ^cond_else_312
+
+  block ^cond_then_311:
+    %t791 = select i32 %t788, 2147483646, 2147483647
+    jump ^cond_end_315
+
+  block ^cond_else_312:
+    %t792 = cmp eq u32 %t789, 1
+    branch %t792, ^cond_end_314, ^cond_else_313
+
+  block ^cond_else_313:
+    %t793 = binary umod u32 %t774, 79
+    %t794 = copy i32 %t793
+    %t795 = binary sub nowrap i32 %t794, 37
+    jump ^cond_end_314
+
+  block ^cond_end_314:
+    %t796 = phi i32 [^cond_else_313: %t795, ^cond_else_312: -2147483648]
+    jump ^cond_end_315
+
+  block ^cond_end_315:
+    %t797 = phi i32 [^cond_then_311: %t791, ^cond_end_314: %t796]
+    %t798 = convert trunc u8 i64 %t788
+    %t799 = convert zext i32 u8 %t798
+    %t800 = binary add nowrap i32 %t797, %t799
+    %t801 = convert trunc i32 i64 %t783
+    %t802 = call i32 @count_4_3(%t801, %t797)
+    %t803 = cmp ne i32 %t800, %t802
+    branch %t803, ^if_then_316, ^if_end_317
+
+  block ^if_then_316:
+    %t804 = addr @__strlit__24
+    %t805 = call i32 @printf(%t804, %t783, %t797, %t802, %t800)
+    return i32 1
+
+  block ^if_end_317:
+    %t806 = binary add u32 %t773, 1
+    %t807 = binary add u32 %t774, 1
+    jump ^for_cond_306
+
+  block ^for_end_318:
+    %t808 = addr @__constexpr_template__26
+    jump ^for_cond_319
+
+  block ^for_cond_319:
+    %t809 = phi u32 [^for_end_318: %t773, ^if_end_330: %t842]
+    %t810 = phi u32 [^for_end_318: 0, ^if_end_330: %t843]
+    %t811 = cmp ult u32 %t810, 137
+    branch %t811, ^for_body_320, ^for_cond_331
+
+  block ^for_body_320:
+    %t812 = cmp ult u32 %t810, 128
+    branch %t812, ^cond_then_321, ^cond_else_322
+
+  block ^cond_then_321:
+    %t813 = convert zext i64 u32 %t810
+    %t814 = binary mul i64 %t813, -7046029254386353131
+    %t815 = binary and i64 %t814, 4294967295
+    jump ^cond_end_323
+
+  block ^cond_else_322:
+    %t816 = binary sub u32 %t810, 128
+    %t817 = index inbounds i64 [projection=array_element] %t808, %t816
+    %t818 = load typed i64 %t817
+    jump ^cond_end_323
+
+  block ^cond_end_323:
+    %t819 = phi i64 [^cond_then_321: %t815, ^cond_else_322: %t818]
+    %t820 = cmp eq i64 %t819, 3
+    %t821 = cmp eq i64 %t819, 1
+    %t822 = select i64 %t821, %t819, %t820
+    %t823 = cmp eq i64 %t819, 4
+    %t824 = select i64 %t822, 1, %t823
+    %t825 = binary umod u32 %t810, 4
+    %t826 = cmp eq u32 %t825, 0
+    branch %t826, ^cond_then_324, ^cond_else_325
+
+  block ^cond_then_324:
+    %t827 = select i32 %t824, 2147483646, 2147483647
+    jump ^cond_end_328
+
+  block ^cond_else_325:
+    %t828 = cmp eq u32 %t825, 1
+    branch %t828, ^cond_end_327, ^cond_else_326
+
+  block ^cond_else_326:
+    %t829 = binary umod u32 %t810, 79
+    %t830 = copy i32 %t829
+    %t831 = binary sub nowrap i32 %t830, 37
+    jump ^cond_end_327
+
+  block ^cond_end_327:
+    %t832 = phi i32 [^cond_else_326: %t831, ^cond_else_325: -2147483648]
+    jump ^cond_end_328
+
+  block ^cond_end_328:
+    %t833 = phi i32 [^cond_then_324: %t827, ^cond_end_327: %t832]
+    %t834 = convert trunc u8 i64 %t824
+    %t835 = convert zext i32 u8 %t834
+    %t836 = binary add nowrap i32 %t833, %t835
+    %t837 = convert trunc i32 i64 %t819
+    %t838 = call i32 @count_4_4(%t837, %t833)
+    %t839 = cmp ne i32 %t836, %t838
+    branch %t839, ^if_then_329, ^if_end_330
+
+  block ^if_then_329:
+    %t840 = addr @__strlit__25
+    %t841 = call i32 @printf(%t840, %t819, %t833, %t838, %t836)
+    return i32 1
+
+  block ^if_end_330:
+    %t842 = binary add u32 %t809, 1
+    %t843 = binary add u32 %t810, 1
+    jump ^for_cond_319
+
+  block ^for_cond_331:
+    %t844 = phi u32 [^if_end_342: %t877, ^for_cond_319: %t809]
+    %t845 = phi u32 [^if_end_342: %t878, ^for_cond_319: 0]
+    %t846 = cmp ult u32 %t845, 136
+    branch %t846, ^for_body_332, ^for_cond_343
+
+  block ^for_body_332:
+    %t847 = cmp ult u32 %t845, 128
+    branch %t847, ^cond_then_333, ^cond_else_334
+
+  block ^cond_then_333:
+    %t848 = convert zext i64 u32 %t845
+    %t849 = binary mul i64 %t848, -7046029254386353131
+    %t850 = binary and i64 %t849, 4294967295
+    jump ^cond_end_335
+
+  block ^cond_else_334:
+    %t851 = binary sub u32 %t845, 128
+    %t852 = index inbounds i64 [projection=array_element] %t670, %t851
+    %t853 = load typed i64 %t852
+    jump ^cond_end_335
+
+  block ^cond_end_335:
+    %t854 = phi i64 [^cond_then_333: %t850, ^cond_else_334: %t853]
+    %t855 = cmp eq i64 %t854, 2
+    %t856 = cmp eq i64 %t854, 1
+    %t857 = select i64 %t856, %t854, %t855
+    %t858 = cmp eq i64 %t854, 3
+    %t859 = select i64 %t857, 1, %t858
+    %t860 = binary umod u32 %t845, 4
+    %t861 = cmp eq u32 %t860, 0
+    branch %t861, ^cond_then_336, ^cond_else_337
+
+  block ^cond_then_336:
+    %t862 = select i32 %t859, 2147483646, 2147483647
+    jump ^cond_end_340
+
+  block ^cond_else_337:
+    %t863 = cmp eq u32 %t860, 1
+    branch %t863, ^cond_end_339, ^cond_else_338
+
+  block ^cond_else_338:
+    %t864 = binary umod u32 %t845, 79
+    %t865 = copy i32 %t864
+    %t866 = binary sub nowrap i32 %t865, 37
+    jump ^cond_end_339
+
+  block ^cond_end_339:
+    %t867 = phi i32 [^cond_else_338: %t866, ^cond_else_337: -2147483648]
+    jump ^cond_end_340
+
+  block ^cond_end_340:
+    %t868 = phi i32 [^cond_then_336: %t862, ^cond_end_339: %t867]
+    %t869 = convert trunc u8 i64 %t859
+    %t870 = convert zext i32 u8 %t869
+    %t871 = binary add nowrap i32 %t868, %t870
+    %t872 = convert trunc u32 i64 %t854
+    %t873 = call i32 @count_5_0(%t872, %t868)
+    %t874 = cmp ne i32 %t871, %t873
+    branch %t874, ^if_then_341, ^if_end_342
+
+  block ^if_then_341:
+    %t875 = addr @__strlit__26
+    %t876 = call i32 @printf(%t875, %t854, %t868, %t873, %t871)
+    return i32 1
+
+  block ^if_end_342:
+    %t877 = binary add u32 %t844, 1
+    %t878 = binary add u32 %t845, 1
+    jump ^for_cond_331
+
+  block ^for_cond_343:
+    %t879 = phi u32 [^if_end_354: %t909, ^for_cond_331: %t844]
+    %t880 = phi u32 [^if_end_354: %t910, ^for_cond_331: 0]
+    %t881 = cmp ult u32 %t880, 135
+    branch %t881, ^for_body_344, ^for_cond_355
+
+  block ^for_body_344:
+    %t882 = cmp ult u32 %t880, 128
+    branch %t882, ^cond_then_345, ^cond_else_346
+
+  block ^cond_then_345:
+    %t883 = convert zext i64 u32 %t880
+    %t884 = binary mul i64 %t883, -7046029254386353131
+    %t885 = binary and i64 %t884, 4294967295
+    jump ^cond_end_347
+
+  block ^cond_else_346:
+    %t886 = binary sub u32 %t880, 128
+    %t887 = index inbounds i64 [projection=array_element] %t706, %t886
+    %t888 = load typed i64 %t887
+    jump ^cond_end_347
+
+  block ^cond_end_347:
+    %t889 = phi i64 [^cond_then_345: %t885, ^cond_else_346: %t888]
+    %t890 = binary sub i64 %t889, 4294967293
+    %t891 = cmp ule i64 %t890, 2
+    %t892 = binary umod u32 %t880, 4
+    %t893 = cmp eq u32 %t892, 0
+    branch %t893, ^cond_then_348, ^cond_else_349
+
+  block ^cond_then_348:
+    %t894 = select i32 %t891, 2147483646, 2147483647
+    jump ^cond_end_352
+
+  block ^cond_else_349:
+    %t895 = cmp eq u32 %t892, 1
+    branch %t895, ^cond_end_351, ^cond_else_350
+
+  block ^cond_else_350:
+    %t896 = binary umod u32 %t880, 79
+    %t897 = copy i32 %t896
+    %t898 = binary sub nowrap i32 %t897, 37
+    jump ^cond_end_351
+
+  block ^cond_end_351:
+    %t899 = phi i32 [^cond_else_350: %t898, ^cond_else_349: -2147483648]
+    jump ^cond_end_352
+
+  block ^cond_end_352:
+    %t900 = phi i32 [^cond_then_348: %t894, ^cond_end_351: %t899]
+    %t901 = convert trunc u8 i64 %t891
+    %t902 = convert zext i32 u8 %t901
+    %t903 = binary add nowrap i32 %t900, %t902
+    %t904 = convert trunc u32 i64 %t889
+    %t905 = call i32 @count_5_1(%t904, %t900)
+    %t906 = cmp ne i32 %t903, %t905
+    branch %t906, ^if_then_353, ^if_end_354
+
+  block ^if_then_353:
+    %t907 = addr @__strlit__27
+    %t908 = call i32 @printf(%t907, %t889, %t900, %t905, %t903)
+    return i32 1
+
+  block ^if_end_354:
+    %t909 = binary add u32 %t879, 1
+    %t910 = binary add u32 %t880, 1
+    jump ^for_cond_343
+
+  block ^for_cond_355:
+    %t911 = phi u32 [^if_end_366: %t941, ^for_cond_343: %t879]
+    %t912 = phi u32 [^if_end_366: %t942, ^for_cond_343: 0]
+    %t913 = cmp ult u32 %t912, 135
+    branch %t913, ^for_body_356, ^for_cond_367
+
+  block ^for_body_356:
+    %t914 = cmp ult u32 %t912, 128
+    branch %t914, ^cond_then_357, ^cond_else_358
+
+  block ^cond_then_357:
+    %t915 = convert zext i64 u32 %t912
+    %t916 = binary mul i64 %t915, -7046029254386353131
+    %t917 = binary and i64 %t916, 4294967295
+    jump ^cond_end_359
+
+  block ^cond_else_358:
+    %t918 = binary sub u32 %t912, 128
+    %t919 = index inbounds i64 [projection=array_element] %t739, %t918
+    %t920 = load typed i64 %t919
+    jump ^cond_end_359
+
+  block ^cond_end_359:
+    %t921 = phi i64 [^cond_then_357: %t917, ^cond_else_358: %t920]
+    %t922 = binary sub i64 %t921, 2147483647
+    %t923 = cmp ule i64 %t922, 2
+    %t924 = binary umod u32 %t912, 4
+    %t925 = cmp eq u32 %t924, 0
+    branch %t925, ^cond_then_360, ^cond_else_361
+
+  block ^cond_then_360:
+    %t926 = select i32 %t923, 2147483646, 2147483647
+    jump ^cond_end_364
+
+  block ^cond_else_361:
+    %t927 = cmp eq u32 %t924, 1
+    branch %t927, ^cond_end_363, ^cond_else_362
+
+  block ^cond_else_362:
+    %t928 = binary umod u32 %t912, 79
+    %t929 = copy i32 %t928
+    %t930 = binary sub nowrap i32 %t929, 37
+    jump ^cond_end_363
+
+  block ^cond_end_363:
+    %t931 = phi i32 [^cond_else_362: %t930, ^cond_else_361: -2147483648]
+    jump ^cond_end_364
+
+  block ^cond_end_364:
+    %t932 = phi i32 [^cond_then_360: %t926, ^cond_end_363: %t931]
+    %t933 = convert trunc u8 i64 %t923
+    %t934 = convert zext i32 u8 %t933
+    %t935 = binary add nowrap i32 %t932, %t934
+    %t936 = convert trunc u32 i64 %t921
+    %t937 = call i32 @count_5_2(%t936, %t932)
+    %t938 = cmp ne i32 %t935, %t937
+    branch %t938, ^if_then_365, ^if_end_366
+
+  block ^if_then_365:
+    %t939 = addr @__strlit__28
+    %t940 = call i32 @printf(%t939, %t921, %t932, %t937, %t935)
+    return i32 1
+
+  block ^if_end_366:
+    %t941 = binary add u32 %t911, 1
+    %t942 = binary add u32 %t912, 1
+    jump ^for_cond_355
+
+  block ^for_cond_367:
+    %t943 = phi u32 [^if_end_378: %t976, ^for_cond_355: %t911]
+    %t944 = phi u32 [^if_end_378: %t977, ^for_cond_355: 0]
+    %t945 = cmp ult u32 %t944, 135
+    branch %t945, ^for_body_368, ^for_cond_379
+
+  block ^for_body_368:
+    %t946 = cmp ult u32 %t944, 128
+    branch %t946, ^cond_then_369, ^cond_else_370
+
+  block ^cond_then_369:
+    %t947 = convert zext i64 u32 %t944
+    %t948 = binary mul i64 %t947, -7046029254386353131
+    %t949 = binary and i64 %t948, 4294967295
+    jump ^cond_end_371
+
+  block ^cond_else_370:
+    %t950 = binary sub u32 %t944, 128
+    %t951 = index inbounds i64 [projection=array_element] %t772, %t950
+    %t952 = load typed i64 %t951
+    jump ^cond_end_371
+
+  block ^cond_end_371:
+    %t953 = phi i64 [^cond_then_369: %t949, ^cond_else_370: %t952]
+    %t954 = cmp eq i64 %t953, 0
+    %t955 = cmp eq i64 %t953, 4294967295
+    %t956 = select i64 %t955, 1, %t954
+    %t957 = cmp eq i64 %t953, 1
+    %t958 = select i64 %t956, 1, %t957
+    %t959 = binary umod u32 %t944, 4
+    %t960 = cmp eq u32 %t959, 0
+    branch %t960, ^cond_then_372, ^cond_else_373
+
+  block ^cond_then_372:
+    %t961 = select i32 %t958, 2147483646, 2147483647
+    jump ^cond_end_376
+
+  block ^cond_else_373:
+    %t962 = cmp eq u32 %t959, 1
+    branch %t962, ^cond_end_375, ^cond_else_374
+
+  block ^cond_else_374:
+    %t963 = binary umod u32 %t944, 79
+    %t964 = copy i32 %t963
+    %t965 = binary sub nowrap i32 %t964, 37
+    jump ^cond_end_375
+
+  block ^cond_end_375:
+    %t966 = phi i32 [^cond_else_374: %t965, ^cond_else_373: -2147483648]
+    jump ^cond_end_376
+
+  block ^cond_end_376:
+    %t967 = phi i32 [^cond_then_372: %t961, ^cond_end_375: %t966]
+    %t968 = convert trunc u8 i64 %t958
+    %t969 = convert zext i32 u8 %t968
+    %t970 = binary add nowrap i32 %t967, %t969
+    %t971 = convert trunc u32 i64 %t953
+    %t972 = call i32 @count_5_3(%t971, %t967)
+    %t973 = cmp ne i32 %t970, %t972
+    branch %t973, ^if_then_377, ^if_end_378
+
+  block ^if_then_377:
+    %t974 = addr @__strlit__29
+    %t975 = call i32 @printf(%t974, %t953, %t967, %t972, %t970)
+    return i32 1
+
+  block ^if_end_378:
+    %t976 = binary add u32 %t943, 1
+    %t977 = binary add u32 %t944, 1
+    jump ^for_cond_367
+
+  block ^for_cond_379:
+    %t978 = phi u32 [^if_end_390: %t1012, ^for_cond_367: 0]
+    %t979 = phi u32 [^if_end_390: %t1011, ^for_cond_367: %t943]
+    %t980 = cmp ult u32 %t978, 137
+    branch %t980, ^for_body_380, ^for_end_391
+
+  block ^for_body_380:
+    %t981 = cmp ult u32 %t978, 128
+    branch %t981, ^cond_then_381, ^cond_else_382
+
+  block ^cond_then_381:
+    %t982 = convert zext i64 u32 %t978
+    %t983 = binary mul i64 %t982, -7046029254386353131
+    %t984 = binary and i64 %t983, 4294967295
+    jump ^cond_end_383
+
+  block ^cond_else_382:
+    %t985 = binary sub u32 %t978, 128
+    %t986 = index inbounds i64 [projection=array_element] %t808, %t985
+    %t987 = load typed i64 %t986
+    jump ^cond_end_383
+
+  block ^cond_end_383:
+    %t988 = phi i64 [^cond_then_381: %t984, ^cond_else_382: %t987]
+    %t989 = cmp eq i64 %t988, 3
+    %t990 = cmp eq i64 %t988, 1
+    %t991 = select i64 %t990, %t988, %t989
+    %t992 = cmp eq i64 %t988, 4
+    %t993 = select i64 %t991, 1, %t992
+    %t994 = binary umod u32 %t978, 4
+    %t995 = cmp eq u32 %t994, 0
+    branch %t995, ^cond_then_384, ^cond_else_385
+
+  block ^cond_then_384:
+    %t996 = select i32 %t993, 2147483646, 2147483647
+    jump ^cond_end_388
+
+  block ^cond_else_385:
+    %t997 = cmp eq u32 %t994, 1
+    branch %t997, ^cond_end_387, ^cond_else_386
+
+  block ^cond_else_386:
+    %t998 = binary umod u32 %t978, 79
+    %t999 = copy i32 %t998
+    %t1000 = binary sub nowrap i32 %t999, 37
+    jump ^cond_end_387
+
+  block ^cond_end_387:
+    %t1001 = phi i32 [^cond_else_386: %t1000, ^cond_else_385: -2147483648]
+    jump ^cond_end_388
+
+  block ^cond_end_388:
+    %t1002 = phi i32 [^cond_then_384: %t996, ^cond_end_387: %t1001]
+    %t1003 = convert trunc u8 i64 %t993
+    %t1004 = convert zext i32 u8 %t1003
+    %t1005 = binary add nowrap i32 %t1002, %t1004
+    %t1006 = convert trunc u32 i64 %t988
+    %t1007 = call i32 @count_5_4(%t1006, %t1002)
+    %t1008 = cmp ne i32 %t1005, %t1007
+    branch %t1008, ^if_then_389, ^if_end_390
+
+  block ^if_then_389:
+    %t1009 = addr @__strlit__30
+    %t1010 = call i32 @printf(%t1009, %t988, %t1002, %t1007, %t1005)
+    return i32 1
+
+  block ^if_end_390:
+    %t1011 = binary add u32 %t979, 1
+    %t1012 = binary add u32 %t978, 1
+    jump ^for_cond_379
+
+  block ^for_end_391:
+    %t1013 = addr @__constexpr_template__27
+    jump ^for_cond_392
+
+  block ^for_cond_392:
+    %t1014 = phi u32 [^for_end_391: 0, ^if_end_403: %t1046]
+    %t1015 = phi u32 [^for_end_391: %t979, ^if_end_403: %t1045]
+    %t1016 = cmp ult u32 %t1014, 136
+    branch %t1016, ^for_body_393, ^for_end_404
+
+  block ^for_body_393:
+    %t1017 = cmp ult u32 %t1014, 128
+    branch %t1017, ^cond_then_394, ^cond_else_395
+
+  block ^cond_then_394:
+    %t1018 = convert zext i64 u32 %t1014
+    %t1019 = binary mul i64 %t1018, -7046029254386353131
+    jump ^cond_end_396
+
+  block ^cond_else_395:
+    %t1020 = binary sub u32 %t1014, 128
+    %t1021 = index inbounds i64 [projection=array_element] %t1013, %t1020
+    %t1022 = load typed i64 %t1021
+    jump ^cond_end_396
+
+  block ^cond_end_396:
+    %t1023 = phi i64 [^cond_then_394: %t1019, ^cond_else_395: %t1022]
+    %t1024 = cmp eq i64 %t1023, 2
+    %t1025 = cmp eq i64 %t1023, 1
+    %t1026 = select i64 %t1025, %t1023, %t1024
+    %t1027 = cmp eq i64 %t1023, 3
+    %t1028 = select i64 %t1026, 1, %t1027
+    %t1029 = binary umod u32 %t1014, 4
+    %t1030 = cmp eq u32 %t1029, 0
+    branch %t1030, ^cond_then_397, ^cond_else_398
+
+  block ^cond_then_397:
+    %t1031 = select i32 %t1028, 2147483646, 2147483647
+    jump ^cond_end_401
+
+  block ^cond_else_398:
+    %t1032 = cmp eq u32 %t1029, 1
+    branch %t1032, ^cond_end_400, ^cond_else_399
+
+  block ^cond_else_399:
+    %t1033 = binary umod u32 %t1014, 79
+    %t1034 = copy i32 %t1033
+    %t1035 = binary sub nowrap i32 %t1034, 37
+    jump ^cond_end_400
+
+  block ^cond_end_400:
+    %t1036 = phi i32 [^cond_else_399: %t1035, ^cond_else_398: -2147483648]
+    jump ^cond_end_401
+
+  block ^cond_end_401:
+    %t1037 = phi i32 [^cond_then_397: %t1031, ^cond_end_400: %t1036]
+    %t1038 = convert trunc u8 i64 %t1028
+    %t1039 = convert zext i32 u8 %t1038
+    %t1040 = binary add nowrap i32 %t1037, %t1039
+    %t1041 = call i32 @count_6_0(%t1023, %t1037)
+    %t1042 = cmp ne i32 %t1040, %t1041
+    branch %t1042, ^if_then_402, ^if_end_403
+
+  block ^if_then_402:
+    %t1043 = addr @__strlit__31
+    %t1044 = call i32 @printf(%t1043, %t1023, %t1037, %t1041, %t1040)
+    return i32 1
+
+  block ^if_end_403:
+    %t1045 = binary add u32 %t1015, 1
+    %t1046 = binary add u32 %t1014, 1
+    jump ^for_cond_392
+
+  block ^for_end_404:
+    %t1047 = addr @__constexpr_template__29
+    jump ^for_cond_405
+
+  block ^for_cond_405:
+    %t1048 = phi u32 [^for_end_404: 0, ^if_end_416: %t1076]
+    %t1049 = phi u32 [^for_end_404: %t1015, ^if_end_416: %t1075]
+    %t1050 = cmp ult u32 %t1048, 135
+    branch %t1050, ^for_body_406, ^for_end_417
+
+  block ^for_body_406:
+    %t1051 = cmp ult u32 %t1048, 128
+    branch %t1051, ^cond_then_407, ^cond_else_408
+
+  block ^cond_then_407:
+    %t1052 = convert zext i64 u32 %t1048
+    %t1053 = binary mul i64 %t1052, -7046029254386353131
+    jump ^cond_end_409
+
+  block ^cond_else_408:
+    %t1054 = binary sub u32 %t1048, 128
+    %t1055 = index inbounds i64 [projection=array_element] %t1047, %t1054
+    %t1056 = load typed i64 %t1055
+    jump ^cond_end_409
+
+  block ^cond_end_409:
+    %t1057 = phi i64 [^cond_then_407: %t1053, ^cond_else_408: %t1056]
+    %t1058 = cmp uge i64 %t1057, -3
+    %t1059 = binary umod u32 %t1048, 4
+    %t1060 = cmp eq u32 %t1059, 0
+    branch %t1060, ^cond_then_410, ^cond_else_411
+
+  block ^cond_then_410:
+    %t1061 = select i32 %t1058, 2147483646, 2147483647
+    jump ^cond_end_414
+
+  block ^cond_else_411:
+    %t1062 = cmp eq u32 %t1059, 1
+    branch %t1062, ^cond_end_413, ^cond_else_412
+
+  block ^cond_else_412:
+    %t1063 = binary umod u32 %t1048, 79
+    %t1064 = copy i32 %t1063
+    %t1065 = binary sub nowrap i32 %t1064, 37
+    jump ^cond_end_413
+
+  block ^cond_end_413:
+    %t1066 = phi i32 [^cond_else_412: %t1065, ^cond_else_411: -2147483648]
+    jump ^cond_end_414
+
+  block ^cond_end_414:
+    %t1067 = phi i32 [^cond_then_410: %t1061, ^cond_end_413: %t1066]
+    %t1068 = convert trunc u8 i64 %t1058
+    %t1069 = convert zext i32 u8 %t1068
+    %t1070 = binary add nowrap i32 %t1067, %t1069
+    %t1071 = call i32 @count_6_1(%t1057, %t1067)
+    %t1072 = cmp ne i32 %t1070, %t1071
+    branch %t1072, ^if_then_415, ^if_end_416
+
+  block ^if_then_415:
+    %t1073 = addr @__strlit__32
+    %t1074 = call i32 @printf(%t1073, %t1057, %t1067, %t1071, %t1070)
+    return i32 1
+
+  block ^if_end_416:
+    %t1075 = binary add u32 %t1049, 1
+    %t1076 = binary add u32 %t1048, 1
+    jump ^for_cond_405
+
+  block ^for_end_417:
+    %t1077 = addr @__constexpr_template__31
+    jump ^for_cond_418
+
+  block ^for_cond_418:
+    %t1078 = phi u32 [^for_end_417: %t1049, ^if_end_429: %t1106]
+    %t1079 = phi u32 [^for_end_417: 0, ^if_end_429: %t1107]
+    %t1080 = cmp ult u32 %t1079, 135
+    branch %t1080, ^for_body_419, ^for_end_430
+
+  block ^for_body_419:
+    %t1081 = cmp ult u32 %t1079, 128
+    branch %t1081, ^cond_then_420, ^cond_else_421
+
+  block ^cond_then_420:
+    %t1082 = convert zext i64 u32 %t1079
+    %t1083 = binary mul i64 %t1082, -7046029254386353131
+    jump ^cond_end_422
+
+  block ^cond_else_421:
+    %t1084 = binary sub u32 %t1079, 128
+    %t1085 = index inbounds i64 [projection=array_element] %t1077, %t1084
+    %t1086 = load typed i64 %t1085
+    jump ^cond_end_422
+
+  block ^cond_end_422:
+    %t1087 = phi i64 [^cond_then_420: %t1083, ^cond_else_421: %t1086]
+    %t1088 = binary sub i64 %t1087, 9223372036854775807
+    %t1089 = cmp ule i64 %t1088, 2
+    %t1090 = binary umod u32 %t1079, 4
+    %t1091 = cmp eq u32 %t1090, 0
+    branch %t1091, ^cond_then_423, ^cond_else_424
+
+  block ^cond_then_423:
+    %t1092 = select i32 %t1089, 2147483646, 2147483647
+    jump ^cond_end_427
+
+  block ^cond_else_424:
+    %t1093 = cmp eq u32 %t1090, 1
+    branch %t1093, ^cond_end_426, ^cond_else_425
+
+  block ^cond_else_425:
+    %t1094 = binary umod u32 %t1079, 79
+    %t1095 = copy i32 %t1094
+    %t1096 = binary sub nowrap i32 %t1095, 37
+    jump ^cond_end_426
+
+  block ^cond_end_426:
+    %t1097 = phi i32 [^cond_else_425: %t1096, ^cond_else_424: -2147483648]
+    jump ^cond_end_427
+
+  block ^cond_end_427:
+    %t1098 = phi i32 [^cond_then_423: %t1092, ^cond_end_426: %t1097]
+    %t1099 = convert trunc u8 i64 %t1089
+    %t1100 = convert zext i32 u8 %t1099
+    %t1101 = binary add nowrap i32 %t1098, %t1100
+    %t1102 = call i32 @count_6_2(%t1087, %t1098)
+    %t1103 = cmp ne i32 %t1101, %t1102
+    branch %t1103, ^if_then_428, ^if_end_429
+
+  block ^if_then_428:
+    %t1104 = addr @__strlit__33
+    %t1105 = call i32 @printf(%t1104, %t1087, %t1098, %t1102, %t1101)
+    return i32 1
+
+  block ^if_end_429:
+    %t1106 = binary add u32 %t1078, 1
+    %t1107 = binary add u32 %t1079, 1
+    jump ^for_cond_418
+
+  block ^for_end_430:
+    %t1108 = addr @__constexpr_template__33
+    jump ^for_cond_431
+
+  block ^for_cond_431:
+    %t1109 = phi u32 [^for_end_430: %t1078, ^if_end_442: %t1137]
+    %t1110 = phi u32 [^for_end_430: 0, ^if_end_442: %t1138]
+    %t1111 = cmp ult u32 %t1110, 135
+    branch %t1111, ^for_body_432, ^for_end_443
+
+  block ^for_body_432:
+    %t1112 = cmp ult u32 %t1110, 128
+    branch %t1112, ^cond_then_433, ^cond_else_434
+
+  block ^cond_then_433:
+    %t1113 = convert zext i64 u32 %t1110
+    %t1114 = binary mul i64 %t1113, -7046029254386353131
+    jump ^cond_end_435
+
+  block ^cond_else_434:
+    %t1115 = binary sub u32 %t1110, 128
+    %t1116 = index inbounds i64 [projection=array_element] %t1108, %t1115
+    %t1117 = load typed i64 %t1116
+    jump ^cond_end_435
+
+  block ^cond_end_435:
+    %t1118 = phi i64 [^cond_then_433: %t1114, ^cond_else_434: %t1117]
+    %t1119 = binary sub i64 %t1118, -1
+    %t1120 = cmp ule i64 %t1119, 2
+    %t1121 = binary umod u32 %t1110, 4
+    %t1122 = cmp eq u32 %t1121, 0
+    branch %t1122, ^cond_then_436, ^cond_else_437
+
+  block ^cond_then_436:
+    %t1123 = select i32 %t1120, 2147483646, 2147483647
+    jump ^cond_end_440
+
+  block ^cond_else_437:
+    %t1124 = cmp eq u32 %t1121, 1
+    branch %t1124, ^cond_end_439, ^cond_else_438
+
+  block ^cond_else_438:
+    %t1125 = binary umod u32 %t1110, 79
+    %t1126 = copy i32 %t1125
+    %t1127 = binary sub nowrap i32 %t1126, 37
+    jump ^cond_end_439
+
+  block ^cond_end_439:
+    %t1128 = phi i32 [^cond_else_438: %t1127, ^cond_else_437: -2147483648]
+    jump ^cond_end_440
+
+  block ^cond_end_440:
+    %t1129 = phi i32 [^cond_then_436: %t1123, ^cond_end_439: %t1128]
+    %t1130 = convert trunc u8 i64 %t1120
+    %t1131 = convert zext i32 u8 %t1130
+    %t1132 = binary add nowrap i32 %t1129, %t1131
+    %t1133 = call i32 @count_6_3(%t1118, %t1129)
+    %t1134 = cmp ne i32 %t1132, %t1133
+    branch %t1134, ^if_then_441, ^if_end_442
+
+  block ^if_then_441:
+    %t1135 = addr @__strlit__34
+    %t1136 = call i32 @printf(%t1135, %t1118, %t1129, %t1133, %t1132)
+    return i32 1
+
+  block ^if_end_442:
+    %t1137 = binary add u32 %t1109, 1
+    %t1138 = binary add u32 %t1110, 1
+    jump ^for_cond_431
+
+  block ^for_end_443:
+    %t1139 = addr @__constexpr_template__34
+    jump ^for_cond_444
+
+  block ^for_cond_444:
+    %t1140 = phi u32 [^for_end_443: %t1109, ^if_end_455: %t1171]
+    %t1141 = phi u32 [^for_end_443: 0, ^if_end_455: %t1172]
+    %t1142 = cmp ult u32 %t1141, 137
+    branch %t1142, ^for_body_445, ^for_cond_456
+
+  block ^for_body_445:
+    %t1143 = cmp ult u32 %t1141, 128
+    branch %t1143, ^cond_then_446, ^cond_else_447
+
+  block ^cond_then_446:
+    %t1144 = convert zext i64 u32 %t1141
+    %t1145 = binary mul i64 %t1144, -7046029254386353131
+    jump ^cond_end_448
+
+  block ^cond_else_447:
+    %t1146 = binary sub u32 %t1141, 128
+    %t1147 = index inbounds i64 [projection=array_element] %t1139, %t1146
+    %t1148 = load typed i64 %t1147
+    jump ^cond_end_448
+
+  block ^cond_end_448:
+    %t1149 = phi i64 [^cond_then_446: %t1145, ^cond_else_447: %t1148]
+    %t1150 = cmp eq i64 %t1149, 3
+    %t1151 = cmp eq i64 %t1149, 1
+    %t1152 = select i64 %t1151, %t1149, %t1150
+    %t1153 = cmp eq i64 %t1149, 4
+    %t1154 = select i64 %t1152, 1, %t1153
+    %t1155 = binary umod u32 %t1141, 4
+    %t1156 = cmp eq u32 %t1155, 0
+    branch %t1156, ^cond_then_449, ^cond_else_450
+
+  block ^cond_then_449:
+    %t1157 = select i32 %t1154, 2147483646, 2147483647
+    jump ^cond_end_453
+
+  block ^cond_else_450:
+    %t1158 = cmp eq u32 %t1155, 1
+    branch %t1158, ^cond_end_452, ^cond_else_451
+
+  block ^cond_else_451:
+    %t1159 = binary umod u32 %t1141, 79
+    %t1160 = copy i32 %t1159
+    %t1161 = binary sub nowrap i32 %t1160, 37
+    jump ^cond_end_452
+
+  block ^cond_end_452:
+    %t1162 = phi i32 [^cond_else_451: %t1161, ^cond_else_450: -2147483648]
+    jump ^cond_end_453
+
+  block ^cond_end_453:
+    %t1163 = phi i32 [^cond_then_449: %t1157, ^cond_end_452: %t1162]
+    %t1164 = convert trunc u8 i64 %t1154
+    %t1165 = convert zext i32 u8 %t1164
+    %t1166 = binary add nowrap i32 %t1163, %t1165
+    %t1167 = call i32 @count_6_4(%t1149, %t1163)
+    %t1168 = cmp ne i32 %t1166, %t1167
+    branch %t1168, ^if_then_454, ^if_end_455
+
+  block ^if_then_454:
+    %t1169 = addr @__strlit__35
+    %t1170 = call i32 @printf(%t1169, %t1149, %t1163, %t1167, %t1166)
+    return i32 1
+
+  block ^if_end_455:
+    %t1171 = binary add u32 %t1140, 1
+    %t1172 = binary add u32 %t1141, 1
+    jump ^for_cond_444
+
+  block ^for_cond_456:
+    %t1173 = phi u32 [^if_end_467: %t1204, ^for_cond_444: %t1140]
+    %t1174 = phi u32 [^if_end_467: %t1205, ^for_cond_444: 0]
+    %t1175 = cmp ult u32 %t1174, 136
+    branch %t1175, ^for_body_457, ^for_cond_468
+
+  block ^for_body_457:
+    %t1176 = cmp ult u32 %t1174, 128
+    branch %t1176, ^cond_then_458, ^cond_else_459
+
+  block ^cond_then_458:
+    %t1177 = convert zext i64 u32 %t1174
+    %t1178 = binary mul i64 %t1177, -7046029254386353131
+    jump ^cond_end_460
+
+  block ^cond_else_459:
+    %t1179 = binary sub u32 %t1174, 128
+    %t1180 = index inbounds i64 [projection=array_element] %t1013, %t1179
+    %t1181 = load typed i64 %t1180
+    jump ^cond_end_460
+
+  block ^cond_end_460:
+    %t1182 = phi i64 [^cond_then_458: %t1178, ^cond_else_459: %t1181]
+    %t1183 = cmp eq i64 %t1182, 2
+    %t1184 = cmp eq i64 %t1182, 1
+    %t1185 = select i64 %t1184, %t1182, %t1183
+    %t1186 = cmp eq i64 %t1182, 3
+    %t1187 = select i64 %t1185, 1, %t1186
+    %t1188 = binary umod u32 %t1174, 4
+    %t1189 = cmp eq u32 %t1188, 0
+    branch %t1189, ^cond_then_461, ^cond_else_462
+
+  block ^cond_then_461:
+    %t1190 = select i32 %t1187, 2147483646, 2147483647
+    jump ^cond_end_465
+
+  block ^cond_else_462:
+    %t1191 = cmp eq u32 %t1188, 1
+    branch %t1191, ^cond_end_464, ^cond_else_463
+
+  block ^cond_else_463:
+    %t1192 = binary umod u32 %t1174, 79
+    %t1193 = copy i32 %t1192
+    %t1194 = binary sub nowrap i32 %t1193, 37
+    jump ^cond_end_464
+
+  block ^cond_end_464:
+    %t1195 = phi i32 [^cond_else_463: %t1194, ^cond_else_462: -2147483648]
+    jump ^cond_end_465
+
+  block ^cond_end_465:
+    %t1196 = phi i32 [^cond_then_461: %t1190, ^cond_end_464: %t1195]
+    %t1197 = convert trunc u8 i64 %t1187
+    %t1198 = convert zext i32 u8 %t1197
+    %t1199 = binary add nowrap i32 %t1196, %t1198
+    %t1200 = call i32 @count_7_0(%t1182, %t1196)
+    %t1201 = cmp ne i32 %t1199, %t1200
+    branch %t1201, ^if_then_466, ^if_end_467
+
+  block ^if_then_466:
+    %t1202 = addr @__strlit__36
+    %t1203 = call i32 @printf(%t1202, %t1182, %t1196, %t1200, %t1199)
+    return i32 1
+
+  block ^if_end_467:
+    %t1204 = binary add u32 %t1173, 1
+    %t1205 = binary add u32 %t1174, 1
+    jump ^for_cond_456
+
+  block ^for_cond_468:
+    %t1206 = phi u32 [^if_end_479: %t1233, ^for_cond_456: %t1173]
+    %t1207 = phi u32 [^if_end_479: %t1234, ^for_cond_456: 0]
+    %t1208 = cmp ult u32 %t1207, 135
+    branch %t1208, ^for_body_469, ^for_cond_480
+
+  block ^for_body_469:
+    %t1209 = cmp ult u32 %t1207, 128
+    branch %t1209, ^cond_then_470, ^cond_else_471
+
+  block ^cond_then_470:
+    %t1210 = convert zext i64 u32 %t1207
+    %t1211 = binary mul i64 %t1210, -7046029254386353131
+    jump ^cond_end_472
+
+  block ^cond_else_471:
+    %t1212 = binary sub u32 %t1207, 128
+    %t1213 = index inbounds i64 [projection=array_element] %t1047, %t1212
+    %t1214 = load typed i64 %t1213
+    jump ^cond_end_472
+
+  block ^cond_end_472:
+    %t1215 = phi i64 [^cond_then_470: %t1211, ^cond_else_471: %t1214]
+    %t1216 = cmp uge i64 %t1215, -3
+    %t1217 = binary umod u32 %t1207, 4
+    %t1218 = cmp eq u32 %t1217, 0
+    branch %t1218, ^cond_then_473, ^cond_else_474
+
+  block ^cond_then_473:
+    %t1219 = select i32 %t1216, 2147483646, 2147483647
+    jump ^cond_end_477
+
+  block ^cond_else_474:
+    %t1220 = cmp eq u32 %t1217, 1
+    branch %t1220, ^cond_end_476, ^cond_else_475
+
+  block ^cond_else_475:
+    %t1221 = binary umod u32 %t1207, 79
+    %t1222 = copy i32 %t1221
+    %t1223 = binary sub nowrap i32 %t1222, 37
+    jump ^cond_end_476
+
+  block ^cond_end_476:
+    %t1224 = phi i32 [^cond_else_475: %t1223, ^cond_else_474: -2147483648]
+    jump ^cond_end_477
+
+  block ^cond_end_477:
+    %t1225 = phi i32 [^cond_then_473: %t1219, ^cond_end_476: %t1224]
+    %t1226 = convert trunc u8 i64 %t1216
+    %t1227 = convert zext i32 u8 %t1226
+    %t1228 = binary add nowrap i32 %t1225, %t1227
+    %t1229 = call i32 @count_7_1(%t1215, %t1225)
+    %t1230 = cmp ne i32 %t1228, %t1229
+    branch %t1230, ^if_then_478, ^if_end_479
+
+  block ^if_then_478:
+    %t1231 = addr @__strlit__37
+    %t1232 = call i32 @printf(%t1231, %t1215, %t1225, %t1229, %t1228)
+    return i32 1
+
+  block ^if_end_479:
+    %t1233 = binary add u32 %t1206, 1
+    %t1234 = binary add u32 %t1207, 1
+    jump ^for_cond_468
+
+  block ^for_cond_480:
+    %t1235 = phi u32 [^if_end_491: %t1263, ^for_cond_468: %t1206]
+    %t1236 = phi u32 [^if_end_491: %t1264, ^for_cond_468: 0]
+    %t1237 = cmp ult u32 %t1236, 135
+    branch %t1237, ^for_body_481, ^for_cond_492
+
+  block ^for_body_481:
+    %t1238 = cmp ult u32 %t1236, 128
+    branch %t1238, ^cond_then_482, ^cond_else_483
+
+  block ^cond_then_482:
+    %t1239 = convert zext i64 u32 %t1236
+    %t1240 = binary mul i64 %t1239, -7046029254386353131
+    jump ^cond_end_484
+
+  block ^cond_else_483:
+    %t1241 = binary sub u32 %t1236, 128
+    %t1242 = index inbounds i64 [projection=array_element] %t1077, %t1241
+    %t1243 = load typed i64 %t1242
+    jump ^cond_end_484
+
+  block ^cond_end_484:
+    %t1244 = phi i64 [^cond_then_482: %t1240, ^cond_else_483: %t1243]
+    %t1245 = binary sub i64 %t1244, 9223372036854775807
+    %t1246 = cmp ule i64 %t1245, 2
+    %t1247 = binary umod u32 %t1236, 4
+    %t1248 = cmp eq u32 %t1247, 0
+    branch %t1248, ^cond_then_485, ^cond_else_486
+
+  block ^cond_then_485:
+    %t1249 = select i32 %t1246, 2147483646, 2147483647
+    jump ^cond_end_489
+
+  block ^cond_else_486:
+    %t1250 = cmp eq u32 %t1247, 1
+    branch %t1250, ^cond_end_488, ^cond_else_487
+
+  block ^cond_else_487:
+    %t1251 = binary umod u32 %t1236, 79
+    %t1252 = copy i32 %t1251
+    %t1253 = binary sub nowrap i32 %t1252, 37
+    jump ^cond_end_488
+
+  block ^cond_end_488:
+    %t1254 = phi i32 [^cond_else_487: %t1253, ^cond_else_486: -2147483648]
+    jump ^cond_end_489
+
+  block ^cond_end_489:
+    %t1255 = phi i32 [^cond_then_485: %t1249, ^cond_end_488: %t1254]
+    %t1256 = convert trunc u8 i64 %t1246
+    %t1257 = convert zext i32 u8 %t1256
+    %t1258 = binary add nowrap i32 %t1255, %t1257
+    %t1259 = call i32 @count_7_2(%t1244, %t1255)
+    %t1260 = cmp ne i32 %t1258, %t1259
+    branch %t1260, ^if_then_490, ^if_end_491
+
+  block ^if_then_490:
+    %t1261 = addr @__strlit__38
+    %t1262 = call i32 @printf(%t1261, %t1244, %t1255, %t1259, %t1258)
+    return i32 1
+
+  block ^if_end_491:
+    %t1263 = binary add u32 %t1235, 1
+    %t1264 = binary add u32 %t1236, 1
+    jump ^for_cond_480
+
+  block ^for_cond_492:
+    %t1265 = phi u32 [^if_end_503: %t1293, ^for_cond_480: %t1235]
+    %t1266 = phi u32 [^if_end_503: %t1294, ^for_cond_480: 0]
+    %t1267 = cmp ult u32 %t1266, 135
+    branch %t1267, ^for_body_493, ^for_cond_504
+
+  block ^for_body_493:
+    %t1268 = cmp ult u32 %t1266, 128
+    branch %t1268, ^cond_then_494, ^cond_else_495
+
+  block ^cond_then_494:
+    %t1269 = convert zext i64 u32 %t1266
+    %t1270 = binary mul i64 %t1269, -7046029254386353131
+    jump ^cond_end_496
+
+  block ^cond_else_495:
+    %t1271 = binary sub u32 %t1266, 128
+    %t1272 = index inbounds i64 [projection=array_element] %t1108, %t1271
+    %t1273 = load typed i64 %t1272
+    jump ^cond_end_496
+
+  block ^cond_end_496:
+    %t1274 = phi i64 [^cond_then_494: %t1270, ^cond_else_495: %t1273]
+    %t1275 = binary sub i64 %t1274, -1
+    %t1276 = cmp ule i64 %t1275, 2
+    %t1277 = binary umod u32 %t1266, 4
+    %t1278 = cmp eq u32 %t1277, 0
+    branch %t1278, ^cond_then_497, ^cond_else_498
+
+  block ^cond_then_497:
+    %t1279 = select i32 %t1276, 2147483646, 2147483647
+    jump ^cond_end_501
+
+  block ^cond_else_498:
+    %t1280 = cmp eq u32 %t1277, 1
+    branch %t1280, ^cond_end_500, ^cond_else_499
+
+  block ^cond_else_499:
+    %t1281 = binary umod u32 %t1266, 79
+    %t1282 = copy i32 %t1281
+    %t1283 = binary sub nowrap i32 %t1282, 37
+    jump ^cond_end_500
+
+  block ^cond_end_500:
+    %t1284 = phi i32 [^cond_else_499: %t1283, ^cond_else_498: -2147483648]
+    jump ^cond_end_501
+
+  block ^cond_end_501:
+    %t1285 = phi i32 [^cond_then_497: %t1279, ^cond_end_500: %t1284]
+    %t1286 = convert trunc u8 i64 %t1276
+    %t1287 = convert zext i32 u8 %t1286
+    %t1288 = binary add nowrap i32 %t1285, %t1287
+    %t1289 = call i32 @count_7_3(%t1274, %t1285)
+    %t1290 = cmp ne i32 %t1288, %t1289
+    branch %t1290, ^if_then_502, ^if_end_503
+
+  block ^if_then_502:
+    %t1291 = addr @__strlit__39
+    %t1292 = call i32 @printf(%t1291, %t1274, %t1285, %t1289, %t1288)
+    return i32 1
+
+  block ^if_end_503:
+    %t1293 = binary add u32 %t1265, 1
+    %t1294 = binary add u32 %t1266, 1
+    jump ^for_cond_492
+
+  block ^for_cond_504:
+    %t1295 = phi u32 [^if_end_515: %t1326, ^for_cond_492: %t1265]
+    %t1296 = phi u32 [^if_end_515: %t1327, ^for_cond_492: 0]
+    %t1297 = cmp ult u32 %t1296, 137
+    branch %t1297, ^for_body_505, ^for_end_516
+
+  block ^for_body_505:
+    %t1298 = cmp ult u32 %t1296, 128
+    branch %t1298, ^cond_then_506, ^cond_else_507
+
+  block ^cond_then_506:
+    %t1299 = convert zext i64 u32 %t1296
+    %t1300 = binary mul i64 %t1299, -7046029254386353131
+    jump ^cond_end_508
+
+  block ^cond_else_507:
+    %t1301 = binary sub u32 %t1296, 128
+    %t1302 = index inbounds i64 [projection=array_element] %t1139, %t1301
+    %t1303 = load typed i64 %t1302
+    jump ^cond_end_508
+
+  block ^cond_end_508:
+    %t1304 = phi i64 [^cond_then_506: %t1300, ^cond_else_507: %t1303]
+    %t1305 = cmp eq i64 %t1304, 3
+    %t1306 = cmp eq i64 %t1304, 1
+    %t1307 = select i64 %t1306, %t1304, %t1305
+    %t1308 = cmp eq i64 %t1304, 4
+    %t1309 = select i64 %t1307, 1, %t1308
+    %t1310 = binary umod u32 %t1296, 4
+    %t1311 = cmp eq u32 %t1310, 0
+    branch %t1311, ^cond_then_509, ^cond_else_510
+
+  block ^cond_then_509:
+    %t1312 = select i32 %t1309, 2147483646, 2147483647
+    jump ^cond_end_513
+
+  block ^cond_else_510:
+    %t1313 = cmp eq u32 %t1310, 1
+    branch %t1313, ^cond_end_512, ^cond_else_511
+
+  block ^cond_else_511:
+    %t1314 = binary umod u32 %t1296, 79
+    %t1315 = copy i32 %t1314
+    %t1316 = binary sub nowrap i32 %t1315, 37
+    jump ^cond_end_512
+
+  block ^cond_end_512:
+    %t1317 = phi i32 [^cond_else_511: %t1316, ^cond_else_510: -2147483648]
+    jump ^cond_end_513
+
+  block ^cond_end_513:
+    %t1318 = phi i32 [^cond_then_509: %t1312, ^cond_end_512: %t1317]
+    %t1319 = convert trunc u8 i64 %t1309
+    %t1320 = convert zext i32 u8 %t1319
+    %t1321 = binary add nowrap i32 %t1318, %t1320
+    %t1322 = call i32 @count_7_4(%t1304, %t1318)
+    %t1323 = cmp ne i32 %t1321, %t1322
+    branch %t1323, ^if_then_514, ^if_end_515
+
+  block ^if_then_514:
+    %t1324 = addr @__strlit__40
+    %t1325 = call i32 @printf(%t1324, %t1304, %t1318, %t1322, %t1321)
+    return i32 1
+
+  block ^if_end_515:
+    %t1326 = binary add u32 %t1295, 1
+    %t1327 = binary add u32 %t1296, 1
+    jump ^for_cond_504
+
+  block ^for_end_516:
+    %t1328 = addr @__constexpr_template__35
+    jump ^for_body_517
+
+  block ^for_body_517:
+    %t1329 = phi u32 [^for_end_516: 0, ^for_iter_548: %t1388]
+    %t1330 = phi u32 [^for_end_516: %t1295, ^for_iter_548: %t1334]
+    jump ^for_body_518
+
+  block ^for_body_518:
+    %t1331 = phi u32 [^for_body_517: 0, ^for_iter_547: %t1386]
+    %t1332 = phi u32 [^for_body_517: %t1330, ^for_iter_547: %t1334]
+    jump ^for_cond_519
+
+  block ^for_cond_519:
+    %t1333 = phi u32 [^for_body_518: 0, ^if_end_546: %t1385]
+    %t1334 = phi u32 [^for_body_518: %t1332, ^if_end_546: %t1384]
+    %t1335 = cmp ult u32 %t1333, 16
+    branch %t1335, ^for_body_520, ^for_iter_547
+
+  block ^for_body_520:
+    %t1336 = index inbounds i64 [projection=array_element] %t1328, %t1331
+    %t1337 = load typed i64 %t1336
+    %t1338 = binary sub i64 %t1337, 1
+    %t1339 = cmp ule i64 %t1338, 2
+    %t1340 = binary mul u32 %t1329, 177
+    store typed u32 %t1340, $expected_data
+    store typed u32 %t1340, $actual_data
+    store typed u32 0, $field__1
+    store typed u32 0, $field__2
+    branch %t1339, ^cond_then_521, ^cond_end_522
+
+  block ^cond_then_521:
+    %t1341 = binary umod u32 %t1329, 13
+    %t1342 = binary add u32 %t1341, 1
+    jump ^cond_end_522
+
+  block ^cond_end_522:
+    %t1343 = phi u32 [^cond_then_521: %t1342, ^for_body_520: 0]
+    store typed u8 0, $field__3
+    store typed u8 0, $field__4
+    store typed u32 0, @calls
+    store typed u32 0, @closed
+    store typed u32 0, @opened
+    eh_try ^catch_dispatch_525
+    %t1344 = cmp ule i64 %t1338, 2
+    branch %t1344, ^cond_then_523, ^cond_end_524
+
+  block ^cond_then_523:
+    %t1345 = addr $expected_data
+    jump ^cond_end_524
+
+  block ^cond_end_524:
+    %t1346 = phi ptr [^cond_then_523: %t1345, ^cond_end_522: 0]
+    %t1347 = call u32 @reference(%t1337, %t1329, %t1346, %t1343, %t1333)
+    store typed u32 %t1347, $field__1
+    eh_end
+    jump ^try_end_531
+
+  block ^catch_dispatch_525:
+    eh_catch @__external_rtti__int, 1
+    %t1348 = exception ptr
+    %t1349 = exception_selector i32
+    %t1350 = cmp eq i32 %t1349, 1
+    branch %t1350, ^catch_body_526, ^catch_next_530
+
+  block ^catch_body_526:
+    %t1351 = call ptr @__external_runtime____cxa_begin_catch(%t1348)
+    eh_cleanup ^catch_cleanup_529
+    %t1352 = load typed i32 %t1351
+    %t1353 = cmp ne i32 %t1352, 71
+    branch %t1353, ^if_then_527, ^if_end_528
+
+  block ^if_then_527:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 2
+
+  block ^if_end_528:
+    store typed u8 1, $field__3
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    jump ^try_end_531
+
+  block ^catch_cleanup_529:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_530:
+    resume
+
+  block ^try_end_531:
+    %t1354 = load typed u32 @opened
+    %t1355 = load typed u32 @closed
+    %t1356 = load typed u32 @calls
+    store typed u32 0, @calls
+    store typed u32 0, @closed
+    store typed u32 0, @opened
+    eh_try ^catch_dispatch_534
+    %t1357 = cmp ule i64 %t1338, 2
+    branch %t1357, ^cond_then_532, ^cond_end_533
+
+  block ^cond_then_532:
+    %t1358 = addr $actual_data
+    jump ^cond_end_533
+
+  block ^cond_end_533:
+    %t1359 = phi ptr [^cond_then_532: %t1358, ^try_end_531: 0]
+    %t1360 = call u32 @effect_dispatch(%t1337, %t1329, %t1359, %t1343, %t1333)
+    store typed u32 %t1360, $field__2
+    eh_end
+    %t1361 = load typed u32 $field__1
+    %t1362 = cmp ne u32 %t1360, %t1361
+    branch %t1362, ^if_then_545, ^lor_rhs_540
+
+  block ^catch_dispatch_534:
+    eh_catch @__external_rtti__int, 2
+    %t1363 = exception ptr
+    %t1364 = exception_selector i32
+    %t1365 = cmp eq i32 %t1364, 2
+    branch %t1365, ^catch_body_535, ^catch_next_539
+
+  block ^catch_body_535:
+    %t1366 = call ptr @__external_runtime____cxa_begin_catch(%t1363)
+    eh_cleanup ^catch_cleanup_538
+    %t1367 = load typed i32 %t1366
+    %t1368 = cmp ne i32 %t1367, 71
+    branch %t1368, ^if_then_536, ^if_end_537
+
+  block ^if_then_536:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 3
+
+  block ^if_end_537:
+    store typed u8 1, $field__4
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    %t1369 = load typed u32 $field__2
+    %t1370 = load typed u32 $field__1
+    %t1371 = cmp ne u32 %t1369, %t1370
+    branch %t1371, ^if_then_545, ^lor_rhs_540
+
+  block ^catch_cleanup_538:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_539:
+    resume
+
+  block ^lor_rhs_540:
+    %t1372 = load typed u32 $expected_data
+    %t1373 = load typed u32 $actual_data
+    %t1374 = cmp ne u32 %t1372, %t1373
+    branch %t1374, ^if_then_545, ^lor_rhs_541
+
+  block ^lor_rhs_541:
+    %t1375 = load typed u8 $field__4
+    %t1376 = load typed u8 $field__3
+    %t1377 = cmp ne u8 %t1375, %t1376
+    branch %t1377, ^if_then_545, ^lor_rhs_542
+
+  block ^lor_rhs_542:
+    %t1378 = load typed u32 @opened
+    %t1379 = cmp ne u32 %t1354, %t1378
+    branch %t1379, ^if_then_545, ^lor_rhs_543
+
+  block ^lor_rhs_543:
+    %t1380 = load typed u32 @closed
+    %t1381 = cmp ne u32 %t1355, %t1380
+    branch %t1381, ^if_then_545, ^lor_rhs_544
+
+  block ^lor_rhs_544:
+    %t1382 = load typed u32 @calls
+    %t1383 = cmp ne u32 %t1356, %t1382
+    branch %t1383, ^if_then_545, ^if_end_546
+
+  block ^if_then_545:
+    return i32 4
+
+  block ^if_end_546:
+    %t1384 = binary add u32 %t1334, 1
+    %t1385 = binary add u32 %t1333, 1
+    jump ^for_cond_519
+
+  block ^for_iter_547:
+    %t1386 = binary add u32 %t1331, 1
+    %t1387 = cmp ult u32 %t1386, 7
+    branch %t1387, ^for_body_518, ^for_iter_548
+
+  block ^for_iter_548:
+    %t1388 = binary add u32 %t1329, 1
+    %t1389 = cmp ult u32 %t1388, 64
+    branch %t1389, ^for_body_517, ^for_end_549
+
+  block ^for_end_549:
+    %t1390 = addr @__strlit__41
+    %t1391 = call i32 @printf(%t1390, %t1334)
+    return i32 0
+}

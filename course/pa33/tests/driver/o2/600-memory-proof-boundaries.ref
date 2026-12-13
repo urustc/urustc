@@ -1,0 +1,245 @@
+declare function @malloc(%arg0 : i64) -> ptr [linkage=c, binding=strong]
+declare function @free(%arg0 : ptr) -> void [linkage=c, binding=strong]
+
+global @escaped : ptr [binding=internal, object=_ZL7escaped] = zero
+
+function @fields(%a : ptr, %b : ptr) -> i32 [binding=strong, object=_Z6fieldsP4CellS0_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed i32 %a
+    %t2 = binary add nowrap i32 %t1, 3
+    %t3 = index inbounds i8 [projection=field] %b, 4
+    store typed i32 %t2, %t3
+    %t4 = load typed i32 %a
+    %t5 = binary add nowrap i32 %t1, %t4
+    return i32 %t5
+}
+function @aliases(%a : ptr, %b : ptr) -> i32 [binding=strong, object=_Z7aliasesPiS_, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed i32 %a
+    %t2 = binary add nowrap i32 %t1, 3
+    store typed i32 %t2, %b
+    %t3 = load typed i32 %a
+    %t4 = binary add nowrap i32 %t1, %t3
+    return i32 %t4
+}
+function @bytes(%p : ptr, %q : ptr) -> u32 [binding=strong, object=_Z5bytesPjPh, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed u32 %p
+    store u8 0, %q
+    %t2 = load typed u32 %p
+    %t3 = binary xor u32 %t1, %t2
+    return u32 %t3
+}
+function @change() -> void [binding=strong, object=_Z6changev, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed ptr @escaped
+    store typed i32 11, %t1
+    return void
+}
+function @call_path(%v : i32) -> i32 [binding=strong, object=_Z9call_pathi, no_inline=yes] {
+  slot $local : i32
+
+  block ^entry:
+    store typed i32 %v, $local
+    %t1 = addr $local
+    store typed ptr %t1, @escaped
+    call void @change()
+    store typed ptr 0, @escaped
+    %t2 = load typed i32 $local
+    return i32 %t2
+}
+function @private_slot(%out : ptr, %v : i32) -> i32 [binding=strong, object=_Z12private_slotPii, no_inline=yes] {
+  block ^entry:
+    store typed i32 9, %out
+    return i32 %v
+}
+function @allocated(%existing : ptr, %v : i32) -> i32 [binding=strong, object=_Z9allocatedPii, no_inline=yes] {
+  block ^entry:
+    %t1 = call ptr @malloc(4)
+    %t2 = cmp eq ptr %t1, 0
+    branch %t2, ^if_then_1, ^if_end_2
+
+  block ^if_then_1:
+    %t3 = load typed i32 %existing
+    return i32 %t3
+
+  block ^if_end_2:
+    store typed i32 91, %t1
+    %t4 = load typed i32 %existing
+    call void @free(%t1)
+    return i32 %t4
+}
+function @zero_trip(%p : ptr, %n : u32) -> i32 [binding=strong, object=_Z9zero_tripPKij, no_inline=yes] {
+  block ^entry:
+    %t1 = binary and u32 %n, 4294967288
+    branch %t1, ^unrolled_1, ^wide_tail_2
+
+  block ^unrolled_1:
+    %t2 = phi u32 [^unrolled_1: %t20, ^entry: 0]
+    %t3 = phi i32 [^unrolled_1: %t19, ^entry: 0]
+    %t4 = load typed i32 %p
+    %t5 = binary add nowrap i32 %t3, %t4
+    %t6 = load typed i32 %p
+    %t7 = binary add nowrap i32 %t5, %t6
+    %t8 = load typed i32 %p
+    %t9 = binary add nowrap i32 %t7, %t8
+    %t10 = load typed i32 %p
+    %t11 = binary add nowrap i32 %t9, %t10
+    %t12 = load typed i32 %p
+    %t13 = binary add nowrap i32 %t11, %t12
+    %t14 = load typed i32 %p
+    %t15 = binary add nowrap i32 %t13, %t14
+    %t16 = load typed i32 %p
+    %t17 = binary add nowrap i32 %t15, %t16
+    %t18 = load typed i32 %p
+    %t19 = binary add nowrap i32 %t17, %t18
+    %t20 = binary add nowrap u32 %t2, 8
+    %t21 = cmp ne u32 %t1, %t20
+    branch %t21, ^unrolled_1, ^wide_tail_2
+
+  block ^wide_tail_2:
+    %t22 = phi u32 [^entry: 0, ^unrolled_1: %t20]
+    %t23 = phi i32 [^entry: 0, ^unrolled_1: %t19]
+    jump ^for_cond_3
+
+  block ^for_cond_3:
+    %t24 = phi u32 [^wide_tail_2: %t22, ^for_body_4: %t29]
+    %t25 = phi i32 [^wide_tail_2: %t23, ^for_body_4: %t28]
+    %t26 = cmp ult u32 %t24, %n
+    branch %t26, ^for_body_4, ^for_end_5
+
+  block ^for_body_4:
+    %t27 = load typed i32 %p
+    %t28 = binary add nowrap i32 %t25, %t27
+    %t29 = binary add u32 %t24, 1
+    jump ^for_cond_3
+
+  block ^for_end_5:
+    return i32 %t25
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $input : i32
+  slot $c : obj<8x4>
+  slot $d : obj<8x4>
+  slot $x : i32
+  slot $y : i32
+  slot $bits : u32
+
+  block ^entry:
+    store volatile i32 7, $input
+    %t1 = addr $c
+    %t2 = load volatile i32 $input
+    store typed i32 %t2, %t1
+    %t3 = index inbounds i8 [projection=field] %t1, 4
+    store typed i32 0, %t3
+    %t4 = addr $d
+    store typed i32 0, %t4
+    %t5 = index inbounds i8 [projection=field] %t4, 4
+    store typed i32 0, %t5
+    %t6 = call i32 @fields(%t1, %t1)
+    %t7 = cmp ne i32 %t6, 14
+    branch %t7, ^if_then_2, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t8 = index inbounds i8 [projection=field] %t1, 4
+    %t9 = load typed i32 %t8
+    %t10 = cmp ne i32 %t9, 10
+    branch %t10, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    return i32 1
+
+  block ^if_end_3:
+    %t11 = call i32 @fields(%t1, %t4)
+    %t12 = cmp ne i32 %t11, 14
+    branch %t12, ^if_then_5, ^lor_rhs_4
+
+  block ^lor_rhs_4:
+    %t13 = index inbounds i8 [projection=field] %t4, 4
+    %t14 = load typed i32 %t13
+    %t15 = cmp ne i32 %t14, 10
+    branch %t15, ^if_then_5, ^if_end_6
+
+  block ^if_then_5:
+    return i32 2
+
+  block ^if_end_6:
+    %t16 = load volatile i32 $input
+    store typed i32 %t16, $x
+    store typed i32 1, $y
+    %t17 = addr $x
+    %t18 = call i32 @aliases(%t17, %t17)
+    %t19 = cmp ne i32 %t18, 17
+    branch %t19, ^if_then_8, ^lor_rhs_7
+
+  block ^lor_rhs_7:
+    %t20 = load typed i32 $x
+    %t21 = cmp ne i32 %t20, 10
+    branch %t21, ^if_then_8, ^if_end_9
+
+  block ^if_then_8:
+    return i32 3
+
+  block ^if_end_9:
+    %t22 = load volatile i32 $input
+    store typed i32 %t22, $x
+    %t23 = addr $y
+    %t24 = call i32 @aliases(%t17, %t23)
+    %t25 = cmp ne i32 %t24, 14
+    branch %t25, ^if_then_11, ^lor_rhs_10
+
+  block ^lor_rhs_10:
+    %t26 = load typed i32 $y
+    %t27 = cmp ne i32 %t26, 10
+    branch %t27, ^if_then_11, ^if_end_12
+
+  block ^if_then_11:
+    return i32 4
+
+  block ^if_end_12:
+    store typed u32 305419896, $bits
+    %t28 = addr $bits
+    %t29 = call u32 @bytes(%t28, %t28)
+    %t30 = cmp ne u32 %t29, 120
+    branch %t30, ^if_then_13, ^if_else_14
+
+  block ^if_then_13:
+    return i32 5
+
+  block ^if_else_14:
+    %t31 = load volatile i32 $input
+    %t32 = call i32 @call_path(%t31)
+    %t33 = cmp ne i32 %t32, 11
+    branch %t33, ^if_then_16, ^lor_rhs_15
+
+  block ^lor_rhs_15:
+    %t34 = load volatile i32 $input
+    %t35 = call i32 @private_slot(%t17, %t34)
+    %t36 = cmp ne i32 %t35, 7
+    branch %t36, ^if_then_16, ^if_end_17
+
+  block ^if_then_16:
+    return i32 6
+
+  block ^if_end_17:
+    %t37 = load volatile i32 $input
+    %t38 = call i32 @allocated(%t23, %t37)
+    %t39 = cmp ne i32 %t38, 10
+    branch %t39, ^if_then_18, ^if_else_19
+
+  block ^if_then_18:
+    return i32 7
+
+  block ^if_else_19:
+    %t40 = call i32 @zero_trip(0, 0)
+    branch %t40, ^if_then_21, ^lor_rhs_20
+
+  block ^lor_rhs_20:
+    %t41 = call i32 @zero_trip(%t17, 3)
+    %t42 = cmp ne i32 %t41, 27
+    %t43 = select i32 %t42, 8, 0
+    return i32 %t43
+
+  block ^if_then_21:
+    return i32 8
+}

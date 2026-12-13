@@ -1,0 +1,1 @@
+ERROR: tests/general/300-private-type-class-instantiation-hard-error-bad.t:3:50: inaccessible member

@@ -1,0 +1,3 @@
+# Bound the per-byte work in the range and equality classifier.
+instructions <= 24 in @classify
+instructions <= 24 in @encode

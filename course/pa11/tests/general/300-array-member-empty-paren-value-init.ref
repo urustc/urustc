@@ -1,0 +1,108 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $bits : obj<32x8>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+  slot $land__4 : i64
+
+  block ^entry:
+    %t1 = addr $bits
+    call void @Bits__Bits(%t1)
+    %t2 = addr $bits
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    %t4 = index inbounds i64 [projection=array_element] %t3, 0
+    %t5 = load typed i64 %t4
+    %t6 = convert sext i64 i32 0
+    %t7 = cmp eq i64 %t5, %t6
+    branch %t7, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t8 = addr $bits
+    %t9 = index inbounds i8 [projection=field] %t8, 0
+    %t10 = index inbounds i64 [projection=array_element] %t9, 1
+    %t11 = load typed i64 %t10
+    %t12 = convert sext i64 i32 0
+    %t13 = cmp eq i64 %t11, %t12
+    store typed i64 %t13, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t14 = load typed i64 $land__2
+    branch %t14, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t15 = addr $bits
+    %t16 = index inbounds i8 [projection=field] %t15, 0
+    %t17 = index inbounds i64 [projection=array_element] %t16, 2
+    %t18 = load typed i64 %t17
+    %t19 = convert sext i64 i32 0
+    %t20 = cmp eq i64 %t18, %t19
+    store typed i64 %t20, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t21 = load typed i64 $land__3
+    branch %t21, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t22 = addr $bits
+    %t23 = index inbounds i8 [projection=field] %t22, 0
+    %t24 = index inbounds i64 [projection=array_element] %t23, 3
+    %t25 = load typed i64 %t24
+    %t26 = convert sext i64 i32 0
+    %t27 = cmp eq i64 %t25, %t26
+    store typed i64 %t27, $land__4
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__4
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t28 = load typed i64 $land__4
+    branch %t28, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t29 = load typed i32 $cond__1
+    return i32 %t29
+}
+function @Bits__Bits(%this : ptr [object_bytes=32]) -> void [binding=weak, object=_ZN4BitsC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = index i64 [projection=array_element] %t2, 0
+    store typed i64 0, %t3
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    %t6 = index i64 [projection=array_element] %t5, 1
+    store typed i64 0, %t6
+    %t7 = load typed ptr $this
+    %t8 = index inbounds i8 [projection=field] %t7, 0
+    %t9 = index i64 [projection=array_element] %t8, 2
+    store typed i64 0, %t9
+    %t10 = load typed ptr $this
+    %t11 = index inbounds i8 [projection=field] %t10, 0
+    %t12 = index i64 [projection=array_element] %t11, 3
+    store typed i64 0, %t12
+    return void
+}
+alias object _ZN4BitsC2Ev = @Bits__Bits

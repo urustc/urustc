@@ -1,0 +1,1 @@
+ERROR: tests/general/100-user-constructor-uninitialized-const-scalar-bad.t:5:12: a const member is not initialized

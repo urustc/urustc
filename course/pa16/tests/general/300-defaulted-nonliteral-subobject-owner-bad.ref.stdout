@@ -1,0 +1,1 @@
+ERROR: tests/general/300-defaulted-nonliteral-subobject-owner-bad.t:7:17: a constexpr variable of a type that is not a literal type

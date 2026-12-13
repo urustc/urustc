@@ -1,0 +1,1 @@
+ERROR: tests/spec/200-virtual-exception-unrestricted-bad.t:7:56: an overrider allows exceptions its overridden function does not

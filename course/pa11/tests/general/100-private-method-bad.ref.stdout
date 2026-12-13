@@ -1,0 +1,1 @@
+ERROR: tests/general/100-private-method-bad.t:8:10: inaccessible member

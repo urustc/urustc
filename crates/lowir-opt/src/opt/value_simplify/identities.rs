@@ -1,0 +1,1318 @@
+use super::*;
+impl<'a, 'ctx> Simplifier<'a, 'ctx> {
+    pub(super) fn select_equal_arm(&mut self, id: InstId) {
+        // Only Copy producer records are retained, and the final field write
+        // cannot relocate the graph.
+        let inst = self.body().instructions[id as usize];
+        if !(inst.r#type.is_integer() || inst.r#type.is_pointer()) {
+            return;
+        }
+        let mut x = inst.ops[0];
+        let mut value = Value::none();
+        let mut arm = 2;
+        if let Some(test) = self.checked_producer(x)
+            && test.op == Opcode::Compare
+            && test.r#type == inst.r#type
+            && matches!(
+                ComparePredicate(test.sub),
+                ComparePredicate::Eq | ComparePredicate::Ne
+            )
+        {
+            x = test.ops[0];
+            value = test.ops[1];
+            arm = if ComparePredicate(test.sub) == ComparePredicate::Eq {
+                1
+            } else {
+                2
+            };
+        }
+        if value.is(ValueKind::None)
+            && (!x.is(ValueKind::Temp) || x.index >= self.body().parameter_count)
+        {
+            return;
+        }
+        if !x.is(ValueKind::Temp)
+            || self.body().temps[x.index as usize].r#type != inst.r#type
+            || !inst.ops[arm].is(ValueKind::Integer)
+        {
+            return;
+        }
+        let mut selected = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        let mut compared = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        if !self.constant(inst.ops[arm], inst.r#type, &mut selected)
+            || (if value.is(ValueKind::None) {
+                !is_integer(inst.r#type, &selected, 0)
+            } else {
+                !self.constant(value, inst.r#type, &mut compared)
+                    || !same_constant(inst.r#type, &selected, &compared)
+            })
+        {
+            return;
+        }
+        self.body_mut().instructions[id as usize].ops[arm] = x;
+        if self.uses[x.index as usize] != kManyReaders {
+            self.uses[x.index as usize] = self.uses[x.index as usize].wrapping_add(1);
+        }
+        self.changed = true;
+    }
+    pub(super) fn readonly_global_address(&mut self, id: InstId, target: SymbolId) -> bool {
+        // Read-only metadata and Copy instruction fields end before the
+        // replacement write. No growth occurs.
+        if !is_global_kind(self.c.program().symbols[target as usize].kind) {
+            return false;
+        }
+        let body = self.body_mut();
+        let inst = body.instructions[id as usize];
+        let mut addr = make_instruction(Opcode::Addr, body.pointer_type());
+        addr.ops[0] = Value::symbol(target);
+        addr.result = inst.result;
+        addr.next = inst.next;
+        addr.location = inst.location;
+        body.instructions[id as usize] = addr;
+        true
+    }
+    pub(super) fn project_or(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<bool, BadAlloc> {
+        let seen = self.body().instructions[id as usize];
+        let t = seen.r#type;
+        if seen.op != Opcode::Binary
+            || BinaryOp(seen.sub) != BinaryOp::UShr
+            || !t.is_integer()
+            || matches!(t.kind(), TypeKind::I1 | TypeKind::I128)
+        {
+            return Ok(false);
+        }
+        let Some(source) = self.checked_producer(seen.ops[0]) else {
+            return Ok(false);
+        };
+        if source.op != Opcode::Copy
+            && (source.op != Opcode::Binary || BinaryOp(source.sub) != BinaryOp::Or)
+        {
+            return Ok(false);
+        }
+        let mut c = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        let mut bits = Literal { low: 0, high: 0 };
+        let width = (8 * storage_bytes(t)) as u32;
+        if !self.constant(seen.ops[1], t, &mut c)
+            || !integer_bits(t, &c, &mut bits)
+            || bits.high != 0
+            || bits.low == 0
+            || bits.low >= width as u64
+        {
+            return Ok(false);
+        }
+        let right = bits.low as u32;
+        let kept = u64::MAX << right;
+        let (ir, _, mut facts) = self.pattern_parts();
+        let input = projected_or_input(ir, &mut facts, seen.ops[0], t, kept);
+        let projected = input != seen.ops[0];
+        if !projected && (source.op != Opcode::Binary || source.r#type != t) {
+            return Ok(false);
+        }
+        #[derive(Clone, Copy)]
+        struct Part {
+            value: Value,
+            shift: u32,
+            left: bool,
+        }
+        let mut parts = [Part {
+            value: Value::none(),
+            shift: 0,
+            left: false,
+        }; 8];
+        let mut pending = [Value::none(); 8];
+        pending[0] = input;
+        let (mut pending_count, mut count, mut work, mut removed, mut created) =
+            (1usize, 0usize, 0u32, 1u32, 0u32);
+        while pending_count != 0 {
+            work += 1;
+            if work > 16 {
+                break;
+            }
+            pending_count -= 1;
+            let v = self.resolve(pending[pending_count]);
+            let part_type = if v.is(ValueKind::Temp) {
+                self.body().temps[v.index as usize].r#type
+            } else {
+                t
+            };
+            if !part_type.is_integer()
+                || super::super::lowir_types_h::integer_bits(part_type.kind())
+                    != super::super::lowir_types_h::integer_bits(t.kind())
+            {
+                return Ok(false);
+            }
+            if self.possible_bits(v, part_type, 0) & kept == 0 {
+                continue;
+            }
+            let Some(def) = self.checked_producer(v) else {
+                return Ok(false);
+            };
+            if def.op != Opcode::Binary || def.r#type != part_type {
+                return Ok(false);
+            }
+            let unique =
+                (def.result as usize) < self.uses.len() && self.uses[def.result as usize] == 1;
+            if BinaryOp(def.sub) == BinaryOp::Or && unique && pending_count + 2 <= 8 {
+                pending[pending_count] = def.ops[1];
+                pending_count += 1;
+                pending[pending_count] = def.ops[0];
+                pending_count += 1;
+                removed += 1;
+                continue;
+            }
+            let mut shift = Constant {
+                kind: ValueKind::None,
+                float_kind: TypeKind::Void,
+                bits: Literal { low: 0, high: 0 },
+            };
+            let mut amount = Literal { low: 0, high: 0 };
+            if BinaryOp(def.sub) != BinaryOp::Shl
+                || count == 8
+                || !self.constant(def.ops[1], part_type, &mut shift)
+                || !integer_bits(part_type, &shift, &mut amount)
+                || amount.high != 0
+                || amount.low == 0
+                || amount.low >= width as u64
+                || self.possible_bits(def.ops[0], part_type, 0) >> (width as u64 - amount.low) != 0
+            {
+                return Ok(false);
+            }
+            let left = amount.low as u32;
+            let by = left.abs_diff(right);
+            parts[count] = Part {
+                value: self.resolve(def.ops[0]),
+                shift: by,
+                left: left >= right,
+            };
+            count += 1;
+            created += u32::from(by != 0);
+            removed += u32::from(unique);
+        }
+        if pending_count != 0
+            || count == 0
+            || created + count as u32 - 1 > removed
+            || (created + count as u32 - 1 == removed && !(projected && count == 1))
+        {
+            return Ok(false);
+        }
+        let location = seen.location;
+        let mut value = Value::none();
+        for part_facts in &parts[..count] {
+            let mut part = part_facts.value;
+            let mut inst = make_instruction(Opcode::Binary, t);
+            inst.location = location;
+            if part_facts.shift != 0 {
+                inst.sub = if part_facts.left {
+                    BinaryOp::Shl.0
+                } else {
+                    BinaryOp::UShr.0
+                };
+                inst.ops[0] = part;
+                inst.ops[1] = self.literal(integer_constant(
+                    t,
+                    Literal {
+                        low: part_facts.shift as u64,
+                        high: 0,
+                    },
+                ))?;
+                let at = append_instruction(self.body_mut(), inst)?;
+                let temp = append_temp(self.body_mut(), t, at)?;
+                self.c.body.instructions[at as usize].result = temp;
+                insert_after(self.body_mut(), block, *prev, at);
+                *prev = at;
+                part = Value::temp(self.body().instructions[at as usize].result);
+            }
+            if value.is(ValueKind::None) {
+                value = part;
+            } else {
+                inst.sub = BinaryOp::Or.0;
+                inst.ops[0] = value;
+                inst.ops[1] = part;
+                let at = append_instruction(self.body_mut(), inst)?;
+                let temp = append_temp(self.body_mut(), t, at)?;
+                self.c.body.instructions[at as usize].result = temp;
+                insert_after(self.body_mut(), block, *prev, at);
+                *prev = at;
+                value = Value::temp(self.body().instructions[at as usize].result);
+            }
+        }
+        let result = &mut self.body_mut().instructions[id as usize];
+        result.op = Opcode::Copy;
+        result.sub = 0;
+        result.ops[0] = value;
+        result.ops[1] = Value::none();
+        result.flags = 0;
+        Ok(true)
+    }
+    pub(super) fn quotient_block(
+        &mut self,
+        block: BlockId,
+        quotient: &Instruction,
+        key: &ExprKey,
+        join: &mut BlockId,
+    ) -> InstId {
+        // The graph and the body stay fixed during the bounded breadth-first
+        // walk; computes changes only replacement scratch.
+        const kJoinReach: u32 = 32;
+        let mut order = [0; kRegion as usize];
+        let mut count = 1;
+        order[0] = block;
+        let mut k = 0;
+        while k < count {
+            let b = order[k];
+            let at = if k != 0 {
+                let first = self.body().blocks[b as usize].first;
+                self.computes(first, quotient, key, kJoinReach)
+            } else {
+                kNoId
+            };
+            if at != kNoId {
+                *join = b;
+                return at;
+            }
+            let cfg = &self.c.cfg;
+            for e in cfg.succ.offsets()[b as usize]..cfg.succ.offsets()[b as usize + 1] {
+                let s = cfg.succ.targets()[e as usize];
+                if cfg.rpo_index[s as usize] == kNoId
+                    || cfg.rpo_index[s as usize] <= cfg.rpo_index[b as usize]
+                    || order[..count].contains(&s)
+                {
+                    continue;
+                }
+                if count == kRegion as usize {
+                    return kNoId;
+                }
+                order[count] = s;
+                count += 1;
+            }
+            k += 1;
+        }
+        kNoId
+    }
+    pub(super) fn always_reaches(&self, block: BlockId, target: BlockId) -> bool {
+        // The initialized prefix of order is the source's twelve-block region.
+        let cfg = &self.c.cfg;
+        let body = self.body();
+        let mut order = [0; kRegion as usize];
+        let mut count = 1;
+        order[0] = block;
+        let mut k = 0;
+        while k < count {
+            let b = order[k];
+            let last = body.blocks[b as usize].last;
+            if cfg.succ_count(b) == 0
+                && (last == kNoId || body.instructions[last as usize].op != Opcode::Unreachable)
+            {
+                return false;
+            }
+            for e in cfg.succ.offsets()[b as usize]..cfg.succ.offsets()[b as usize + 1] {
+                let s = cfg.succ.targets()[e as usize];
+                if s == target {
+                    continue;
+                }
+                if cfg.rpo_index[s as usize] == kNoId
+                    || cfg.rpo_index[s as usize] <= cfg.rpo_index[b as usize]
+                {
+                    return false;
+                }
+                if order[..count].contains(&s) {
+                    continue;
+                }
+                if count == kRegion as usize {
+                    return false;
+                }
+                order[count] = s;
+                count += 1;
+            }
+            k += 1;
+        }
+        true
+    }
+    pub(super) fn same_value(&mut self, a: Value, b: Value, t: Type, depth: u32) -> bool {
+        let a = self.resolve(a);
+        let b = self.resolve(b);
+        if self.key_of(a, t) == self.key_of(b, t) {
+            return true;
+        }
+        if depth == 0 {
+            return false;
+        }
+        let (Some(x), Some(y)) = (self.checked_producer(a), self.checked_producer(b)) else {
+            return false;
+        };
+        if x.op != y.op
+            || x.sub != y.sub
+            || x.r#type != y.r#type
+            || x.immediate != y.immediate
+            || !is_pure(&x)
+            || matches!(x.op, Opcode::Phi | Opcode::Const)
+            || x.extra_count != 0
+            || y.extra_count != 0
+        {
+            return false;
+        }
+        let operand = scalar_operand_type(&x);
+        for i in 0..3 {
+            if !self.same_value(x.ops[i], y.ops[i], operand, depth - 1) {
+                return false;
+            }
+        }
+        true
+    }
+    pub(super) fn computes(
+        &mut self,
+        mut from: InstId,
+        quotient: &Instruction,
+        key: &ExprKey,
+        reach: u32,
+    ) -> InstId {
+        const kDepth: u32 = 2;
+        let has_equal = self.equal_count != 0;
+        let mut k = 0;
+        while k < reach
+            && let Some(&inst) = self.body().instructions.get(from as usize)
+        {
+            if inst.op == Opcode::Binary
+                && inst.sub == quotient.sub
+                && type_bits(inst.r#type) == key.r#type
+                && inst.result != kNoId
+            {
+                let mut read = inst;
+                debug_assert_eq!(read.extra_count, 0);
+                for slot in &mut read.ops {
+                    let operand = *slot;
+                    if !operand.is(ValueKind::Temp) {
+                        continue;
+                    }
+                    let mut r = self.resolve(operand);
+                    if has_equal
+                        && r.is(ValueKind::Temp)
+                        && let Some(&equal) = self.equal.get(r.index as usize)
+                        && !equal.is(ValueKind::None)
+                    {
+                        r = equal;
+                    }
+                    self.edited = self.edited || operand != r;
+                    *slot = r;
+                }
+                if self.expression_key(&read) == *key
+                    || (self.same_value(read.ops[0], quotient.ops[0], quotient.r#type, kDepth)
+                        && self.same_value(read.ops[1], quotient.ops[1], quotient.r#type, kDepth))
+                {
+                    return from;
+                }
+            }
+            from = inst.next;
+            k += 1;
+        }
+        kNoId
+    }
+    pub(super) fn shifted_truth_mask(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<bool, BadAlloc> {
+        let seen = self.body().instructions[id as usize];
+        if !matches!(seen.op, Opcode::Branch | Opcode::Select | Opcode::Compare) {
+            return Ok(false);
+        }
+        let Some(mask) = self.checked_producer(seen.ops[0]) else {
+            return Ok(false);
+        };
+        if mask.op != Opcode::Binary
+            || BinaryOp(mask.sub) != BinaryOp::And
+            || !mask.r#type.is_integer()
+            || mask.r#type.kind() == TypeKind::I128
+            || self.uses[mask.result as usize] != 1
+        {
+            return Ok(false);
+        }
+        let t = mask.r#type;
+        let mut zero = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        if seen.op == Opcode::Compare
+            && (seen.r#type != t
+                || !matches!(
+                    ComparePredicate(seen.sub),
+                    ComparePredicate::Eq | ComparePredicate::Ne
+                )
+                || !self.constant(seen.ops[1], t, &mut zero)
+                || !is_integer(t, &zero, 0))
+        {
+            return Ok(false);
+        }
+        for k in 0..2 {
+            let Some(shift) = self.checked_producer(mask.ops[k]) else {
+                continue;
+            };
+            if shift.op != Opcode::Binary
+                || shift.r#type != t
+                || self.uses[shift.result as usize] != 1
+                || !matches!(BinaryOp(shift.sub), BinaryOp::Shr | BinaryOp::UShr)
+            {
+                continue;
+            }
+            let mut c = Constant {
+                kind: ValueKind::None,
+                float_kind: TypeKind::Void,
+                bits: Literal { low: 0, high: 0 },
+            };
+            let mut m = Constant {
+                kind: ValueKind::None,
+                float_kind: TypeKind::Void,
+                bits: Literal { low: 0, high: 0 },
+            };
+            let mut count = Literal { low: 0, high: 0 };
+            let mut bits = Literal { low: 0, high: 0 };
+            let width = super::super::lowir_types_h::integer_bits(t.kind());
+            if !self.constant(shift.ops[1], t, &mut c)
+                || !integer_bits(t, &c, &mut count)
+                || count.high != 0
+                || count.low == 0
+                || count.low >= width as u64
+                || !self.constant(mask.ops[1 - k], t, &mut m)
+                || !integer_bits(t, &m, &mut bits)
+                || bits.low == 0
+                || bits.low >> (width as u64 - count.low) != 0
+            {
+                continue;
+            }
+            let mut direct = make_instruction(Opcode::Binary, t);
+            direct.sub = BinaryOp::And.0;
+            direct.ops[0] = shift.ops[0];
+            direct.ops[1] = self.literal(integer_constant(
+                t,
+                Literal {
+                    low: bits.low << count.low,
+                    high: 0,
+                },
+            ))?;
+            direct.location = mask.location;
+            let at = append_instruction(self.body_mut(), direct)?;
+            let temp = append_temp(self.body_mut(), t, at)?;
+            self.body_mut().instructions[at as usize].result = temp;
+            insert_after(self.body_mut(), block, *prev, at);
+            *prev = at;
+            self.body_mut().instructions[id as usize].ops[0] = Value::temp(temp);
+            self.grow_facts()?;
+            self.uses[temp as usize] = 1;
+            if direct.ops[0].is(ValueKind::Temp)
+                && self.uses[direct.ops[0].index as usize] != kManyReaders
+            {
+                self.uses[direct.ops[0].index as usize] =
+                    self.uses[direct.ops[0].index as usize].wrapping_add(1);
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    pub(super) fn identity(
+        &mut self,
+        id: InstId,
+        out: &mut Value,
+        before_fatal_exit: &mut dyn FnMut(),
+    ) -> Result<bool, BadAlloc> {
+        let inst = self.inst(id);
+        match inst.op {
+            Opcode::Select => {
+                let [condition, yes, no] = inst.ops;
+                if self.known_nonzero(condition) {
+                    *out = yes;
+                    return Ok(true);
+                }
+                let mut c = Constant {
+                    kind: ValueKind::None,
+                    float_kind: TypeKind::Void,
+                    bits: Literal { low: 0, high: 0 },
+                };
+                if literal_constant(&self.c.body, condition, &mut c) && c.kind == ValueKind::Integer
+                {
+                    *out = if c.bits.low | c.bits.high != 0 {
+                        yes
+                    } else {
+                        no
+                    };
+                    return Ok(true);
+                }
+                self.select_equal_arm(id);
+                let body = &*self.c.body;
+                let inst = body.instructions.get(id as usize).must();
+                if inst.ops[1] == inst.ops[2]
+                    || same_literal(body, inst.r#type, inst.ops[1], inst.ops[2])
+                {
+                    *out = inst.ops[1];
+                    return Ok(true);
+                }
+                Ok(false)
+            }
+            Opcode::Copy => {
+                let (source, typ, flags) = (inst.ops[0], inst.r#type, inst.flags);
+                if flags & IF_NONNULL.0 != 0 && !self.known_nonzero(source) {
+                    return Ok(false);
+                }
+                if source.is(ValueKind::Temp)
+                    && self.c.body.temps.get(source.index as usize).must().r#type == typ
+                {
+                    *out = source;
+                    return Ok(true);
+                }
+                if let Some(retype) = self.producer_view(source)
+                    && retype.op == Opcode::Copy
+                    && retype.ops[0].is(ValueKind::Temp)
+                    && (float_twins(retype.r#type, typ)
+                        || (retype.r#type.is_integer() && typ.is_integer())
+                        || (retype.r#type.is_pointer() && typ.kind() == TypeKind::I64)
+                        || (retype.r#type.kind() == TypeKind::I64 && typ.is_pointer()))
+                    && self
+                        .c
+                        .body
+                        .temps
+                        .get(retype.ops[0].index as usize)
+                        .must()
+                        .r#type
+                        == typ
+                {
+                    *out = retype.ops[0];
+                    return Ok(true);
+                }
+                let loaded = if source.is(ValueKind::Temp) {
+                    source.index
+                } else {
+                    kNoId
+                };
+                let load = if loaded != kNoId
+                    && (loaded as usize) < self.uses.len()
+                    && self.uses[loaded as usize] == 1
+                {
+                    self.producer_view(source)
+                } else {
+                    None
+                };
+                let Some(load) = load else {
+                    return Ok(false);
+                };
+                let ok = load.op == Opcode::Load
+                    && load.flags & IF_VOLATILE.0 == 0
+                    && typ.is_integer()
+                    && load.r#type.is_integer()
+                    && storage_bytes(load.r#type) == storage_bytes(typ)
+                    && typ.kind() != TypeKind::I128
+                    && load.r#type.kind() != TypeKind::I128;
+                if !ok
+                    || self.readers.readers(
+                        &self.c.body,
+                        &mut self.repl,
+                        loaded,
+                        id,
+                        (self.current_block, &self.c.cfg),
+                        (self.c.verify, before_fatal_exit),
+                    )? != 1
+                {
+                    return Ok(false);
+                }
+                let body = &mut *self.c.body;
+                let temp = body.temps.get_mut(loaded as usize).must();
+                let def = temp.def;
+                temp.r#type = typ;
+                body.instructions.get_mut(def as usize).must().r#type = typ;
+                self.uses[loaded as usize] = kManyReaders;
+                *out = source;
+                Ok(true)
+            }
+            Opcode::Index => {
+                let word = Type::scalar(TypeKind::I64);
+                let mut offset = Constant {
+                    kind: ValueKind::None,
+                    float_kind: TypeKind::Void,
+                    bits: Literal { low: 0, high: 0 },
+                };
+                let (op0, op1) = (inst.ops[0], inst.ops[1]);
+                if op0.is(ValueKind::Temp)
+                    && self
+                        .c
+                        .body
+                        .temps
+                        .get(op0.index as usize)
+                        .must()
+                        .r#type
+                        .is_pointer()
+                    && self.constant(op1, word, &mut offset)
+                    && is_integer(word, &offset, 0)
+                {
+                    *out = op0;
+                    return Ok(true);
+                }
+                if !op0.is(ValueKind::Integer)
+                    || !fold_numeric_index(&self.c.body, inst, &mut offset)
+                {
+                    return Ok(false);
+                }
+                *out = self.literal(offset)?;
+                Ok(true)
+            }
+            Opcode::Load => {
+                let snapshot = *inst;
+                self.readonly_load(&snapshot, out)
+            }
+            Opcode::Call => {
+                if inst.ops[0].is(ValueKind::Symbol)
+                    && inst.extra_count == 1
+                    && inst.r#type.is_integer()
+                {
+                    let snapshot = *inst;
+                    self.known_strlen(&snapshot, out)
+                } else {
+                    Ok(false)
+                }
+            }
+            Opcode::Binary => {
+                let snapshot = *inst;
+                self.binary_identity(&snapshot, out)
+            }
+            Opcode::Compare => self.compare_identity(id, out),
+            Opcode::Convert => Ok(self.convert_identity(id, out)),
+            Opcode::Vector => self.vector_identity(id, out),
+            Opcode::Phi => {
+                if fold_identical_phi(&self.c.body, inst, out) {
+                    return Ok(true);
+                }
+                if inst.extra_count == 4 {
+                    let snapshot = *inst;
+                    self.select_identity(&snapshot, self.current_block, out)
+                } else {
+                    Ok(false)
+                }
+            }
+            _ => Ok(false),
+        }
+    }
+    pub(super) fn readonly_base(&self, address: Value, base: &mut Value, offset: &mut i64) -> bool {
+        *base = address;
+        *offset = 0;
+        let mut step = 0;
+        while step < 8 && base.is(ValueKind::Temp) {
+            let Some(def) = self.producer_view(*base) else {
+                return false;
+            };
+            if def.op == Opcode::Addr || (def.op == Opcode::Copy && def.r#type.is_pointer()) {
+                *base = def.ops[0];
+            } else if def.op == Opcode::Index && def.ops[1].is(ValueKind::Integer) {
+                let low = self.c.body.literals[def.ops[1].index as usize].low;
+                *offset = offset
+                    .wrapping_add((low as i64).wrapping_mul(storage_bytes(def.r#type) as i64));
+                *base = def.ops[0];
+            } else {
+                return false;
+            }
+            step += 1;
+        }
+        base.is(ValueKind::Symbol)
+    }
+    /// `inst` is the instruction at `id` as the caller has just read it.
+    pub(super) fn readonly_table_address(
+        &mut self,
+        id: InstId,
+        inst: Instruction,
+    ) -> Result<bool, BadAlloc> {
+        if inst.op != Opcode::Load || inst.flags & IF_VOLATILE.0 != 0 || !inst.r#type.is_pointer() {
+            return Ok(false);
+        }
+        let mut base = Value::none();
+        let mut offset = 0;
+        let mut target = kNoId;
+        let mut addend = 0;
+        if !self.readonly_base(inst.ops[0], &mut base, &mut offset)
+            || !read_readonly_address(
+                self.c.program(),
+                base.index,
+                offset,
+                self.c.unwritten().map(|v| v.as_slice()),
+                &mut target,
+                Some(&mut addend),
+            )?
+        {
+            return Ok(false);
+        }
+        if addend == 0 {
+            return Ok(self.readonly_global_address(id, target));
+        }
+        let slot = self.inst_mut(id);
+        slot.op = Opcode::Index;
+        slot.r#type = Type::scalar(TypeKind::I8);
+        slot.sub = super::super::ir_symbol_model_h::IPK_NONE.0;
+        slot.flags = 0;
+        slot.set_index_bounds(IndexBounds::None);
+        slot.ops[0] = Value::symbol(target);
+        let value = crate::compat::cpp_try!(integer_value(
+            self.body_mut(),
+            Literal {
+                low: addend as u64,
+                high: if addend < 0 { u64::MAX } else { 0 },
+            },
+        ));
+        self.inst_mut(id).ops[1] = value;
+        Ok(true)
+    }
+    pub(super) fn readonly_load(
+        &mut self,
+        inst: &Instruction,
+        out: &mut Value,
+    ) -> Result<bool, BadAlloc> {
+        let kind = inst.r#type.kind();
+        if inst.flags & IF_VOLATILE.0 != 0
+            || !(inst.r#type.is_integer()
+                || inst.r#type.is_pointer()
+                || kind == TypeKind::F32
+                || kind == TypeKind::F64)
+        {
+            return Ok(false);
+        }
+        let mut base = Value::none();
+        let mut offset = 0;
+        if !self.readonly_base(inst.ops[0], &mut base, &mut offset) {
+            return Ok(false);
+        }
+        if inst.r#type.is_pointer() {
+            let mut target = kNoId;
+            if !read_readonly_address(
+                self.c.program(),
+                base.index,
+                offset,
+                self.c.unwritten().map(|v| v.as_slice()),
+                &mut target,
+                None,
+            )? {
+                return Ok(false);
+            }
+            *out = Value::symbol(target);
+            return Ok(true);
+        }
+        let mut c = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        if !base.is(ValueKind::Symbol)
+            || !read_readonly_scalar(
+                self.c.program(),
+                base.index,
+                offset,
+                inst.r#type,
+                &mut c,
+                self.c.unwritten().map(|v| v.as_slice()),
+            )?
+        {
+            return Ok(false);
+        }
+        *out = crate::compat::cpp_try!(self.literal(if c.kind == ValueKind::Float {
+            c
+        } else {
+            integer_constant(inst.r#type, c.bits)
+        }));
+        Ok(true)
+    }
+    pub(super) fn known_strlen(
+        &mut self,
+        inst: &Instruction,
+        out: &mut Value,
+    ) -> Result<bool, BadAlloc> {
+        let program = self.c.program();
+        if !inst.ops[0].is(ValueKind::Symbol)
+            || inst.extra_count != 1
+            || !inst.r#type.is_integer()
+            || !program.strlen_function(inst.ops[0].index)
+        {
+            return Ok(false);
+        }
+        let mut v = *self.body().operands.get(inst.extra_first as usize).must();
+        let mut step = 0;
+        while step < 4 && v.is(ValueKind::Temp) {
+            let Some(def) = self.producer(v) else {
+                return Ok(false);
+            };
+            if !(def.op == Opcode::Addr || (def.op == Opcode::Copy && def.r#type.is_pointer())) {
+                return Ok(false);
+            }
+            v = def.ops[0];
+            step += 1;
+        }
+        if !v.is(ValueKind::Symbol) {
+            return Ok(false);
+        }
+        let detail = program.symbols.get(v.index as usize).must().detail;
+        let unwritten = self.c.unwritten().map(|v| v.as_slice());
+        if !constant_contents(program, v.index, unwritten) {
+            return Ok(false);
+        }
+        let g = &program.globals[detail as usize];
+        if g.init != GlobalInit::Data || g.item_count > 4096 {
+            return Ok(false);
+        }
+        let mut found = None;
+        for k in 0..g.item_count {
+            let item = &program.data_items[g.first_item.wrapping_add(k) as usize];
+            let byte = item.kind == DataItemKind::Scalar
+                && item.constant.kind == ValueKind::Integer
+                && matches!(item.r#type.kind(), TypeKind::I8 | TypeKind::U8);
+            if !byte && !(item.kind == DataItemKind::Zero && item.amount > 0) {
+                return Ok(false);
+            }
+            if item.kind == DataItemKind::Zero || item.constant.bits.low & 0xff == 0 {
+                found = Some(k);
+                break;
+            }
+        }
+        if let Some(k) = found {
+            *out = crate::compat::cpp_try!(
+                self.literal(integer_constant(inst.r#type, integer_literal(k as i64)))
+            );
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    #[inline(never)]
+    pub(super) fn merge_index_candidate(&mut self, id: InstId) -> Result<bool, BadAlloc> {
+        let inst = *self.inst(id);
+        let Some(def) = self.producer(inst.ops[0]) else {
+            return Ok(false);
+        };
+        if def.op != Opcode::Index || !def.ops[1].is(ValueKind::Integer) {
+            return Ok(false);
+        }
+        let inner = (self.body().literals[def.ops[1].index as usize].low as i64)
+            .wrapping_mul(storage_bytes(def.r#type) as i64);
+        let outer = (self.body().literals[inst.ops[1].index as usize].low as i64)
+            .wrapping_mul(storage_bytes(inst.r#type) as i64);
+        {
+            let slot = self.inst_mut(id);
+            slot.set_index_bounds(
+                if inst.index_bounds() == IndexBounds::InBounds
+                    && def.index_bounds() == IndexBounds::InBounds
+                {
+                    IndexBounds::InBounds
+                } else {
+                    IndexBounds::None
+                },
+            );
+            slot.r#type = Type::scalar(TypeKind::I8);
+            slot.ops[0] = def.ops[0];
+        }
+        let value = crate::compat::cpp_try!(integer_value(
+            self.body_mut(),
+            Literal {
+                low: inner.wrapping_add(outer) as u64,
+                high: if inner.wrapping_add(outer) < 0 {
+                    u64::MAX
+                } else {
+                    0
+                },
+            },
+        ));
+        self.inst_mut(id).ops[1] = value;
+        Ok(true)
+    }
+    pub(super) fn binary_identity(
+        &mut self,
+        inst: &Instruction,
+        out: &mut Value,
+    ) -> Result<bool, BadAlloc> {
+        if inst.r#type.is_pointer() {
+            if BinaryOp(inst.sub) != BinaryOp::Sub {
+                return Ok(false);
+            }
+            let a = locate(self.body(), inst.ops[0]);
+            let b = locate(self.body(), inst.ops[1]);
+            let mut bytes = a.offset.wrapping_sub(b.offset);
+            if !a.known
+                || !b.known
+                || a.root != b.root
+                || !(a.root.is(ValueKind::Temp)
+                    || a.root.is(ValueKind::Slot)
+                    || a.root.is(ValueKind::Symbol))
+            {
+                let (ir, _, mut facts) = self.pattern_parts();
+                if !index_difference(ir, &mut facts, inst, &mut bytes) {
+                    return Ok(false);
+                }
+            }
+            *out = crate::compat::cpp_try!(integer_value(
+                self.body_mut(),
+                Literal {
+                    low: bytes as u64,
+                    high: if bytes < 0 { u64::MAX } else { 0 },
+                },
+            ));
+            return Ok(true);
+        }
+        if !inst.r#type.is_integer() {
+            return Ok(self.float_identity(inst, out));
+        }
+        let r#type = inst.r#type;
+        let op = BinaryOp(inst.sub);
+        let x = inst.ops[0];
+        let y = inst.ops[1];
+        let mut cy = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        let literal_y = self.constant(y, r#type, &mut cy);
+        if literal_y {
+            let mut bits = Literal { low: 0, high: 0 };
+            let integral = integer_bits(r#type, &{ cy }, &mut bits);
+            let zero = integral && bits.low == 0 && bits.high == 0;
+            let one = integral && bits.low == 1 && bits.high == 0;
+            if zero
+                && matches!(
+                    op,
+                    BinaryOp::Add
+                        | BinaryOp::Sub
+                        | BinaryOp::Or
+                        | BinaryOp::Xor
+                        | BinaryOp::Shl
+                        | BinaryOp::Shr
+                        | BinaryOp::UShr
+                )
+            {
+                *out = x;
+                return Ok(true);
+            }
+            if one && matches!(op, BinaryOp::Mul | BinaryOp::Div | BinaryOp::UDiv) {
+                *out = x;
+                return Ok(true);
+            }
+            if op == BinaryOp::And && is_all_ones(r#type, &{ cy }) {
+                *out = x;
+                return Ok(true);
+            }
+            let up = if op == BinaryOp::UShr {
+                self.producer(x)
+            } else {
+                None
+            };
+            let mut cu = Constant {
+                kind: ValueKind::None,
+                float_kind: TypeKind::Void,
+                bits: Literal { low: 0, high: 0 },
+            };
+            let mut by = Literal { low: 0, high: 0 };
+            if let Some(up) = up
+                && up.op == Opcode::Binary
+                && BinaryOp(up.sub) == BinaryOp::Shl
+                && up.r#type == r#type
+                && integral
+                && r#type.kind() != TypeKind::I128
+                && self.constant(up.ops[1], r#type, &mut cu)
+                && integer_bits(r#type, &cu, &mut by)
+                && by.low == bits.low
+                && by.high == bits.high
+                && bits.high == 0
+                && bits.low != 0
+                && bits.low < 8 * storage_bytes(r#type)
+                && up.ops[0].is(ValueKind::Temp)
+                && (self.possible_bits(up.ops[0], r#type, 0)
+                    >> (8 * storage_bytes(r#type) - bits.low))
+                    == 0
+            {
+                *out = up.ops[0];
+                return Ok(true);
+            }
+            if zero && matches!(op, BinaryOp::Mul | BinaryOp::And) {
+                *out = crate::compat::cpp_try!(self.literal(integer_constant(r#type, cy.bits)));
+                return Ok(true);
+            }
+            if op == BinaryOp::Or && is_all_ones(r#type, &{ cy }) {
+                *out = y;
+                return Ok(true);
+            }
+            if op == BinaryOp::And && integral && r#type.kind() != TypeKind::I128 {
+                let possible = self.possible_bits(x, r#type, 0);
+                if possible & !bits.low == 0 {
+                    *out = x;
+                    return Ok(true);
+                }
+                if possible & bits.low == 0 {
+                    *out = crate::compat::cpp_try!(
+                        self.literal(integer_constant(r#type, Literal { low: 0, high: 0 }))
+                    );
+                    return Ok(true);
+                }
+                let value = self.producer(x);
+                let mut known = Literal { low: 0, high: 0 };
+                if value.is_some_and(|v| v.op == Opcode::Binary && v.sub == BinaryOp::Add.0)
+                    && crate::compat::cpp_try!(known_integer(
+                        self.body(),
+                        Value::temp(inst.result),
+                        r#type,
+                        &mut known,
+                    ))
+                {
+                    *out = crate::compat::cpp_try!(self.literal(integer_constant(r#type, known)));
+                    return Ok(true);
+                }
+            }
+            if matches!(
+                op,
+                BinaryOp::Div | BinaryOp::UDiv | BinaryOp::Mod | BinaryOp::UMod
+            ) && integral
+                && bits.high == 0
+                && r#type.kind() != TypeKind::I128
+                && (bits.low >> (8 * storage_bytes(r#type) - 1)) == 0
+                && self.possible_bits(x, r#type, 0) < bits.low
+            {
+                *out = if op == BinaryOp::Div || op == BinaryOp::UDiv {
+                    crate::compat::cpp_try!(
+                        self.literal(integer_constant(r#type, Literal { low: 0, high: 0 }))
+                    )
+                } else {
+                    x
+                };
+                return Ok(true);
+            }
+            let ext = self.producer(x);
+            if op == BinaryOp::UShr
+                && let Some(ext) = ext
+                && ext.op == Opcode::Convert
+                && ConvertOp(ext.sub) == ConvertOp::ZExt
+                && cy.bits.high == 0
+                && cy.bits.low >= 8 * storage_bytes(convert_source_type(&ext))
+                && cy.bits.low < 8 * storage_bytes(r#type)
+                && convert_source_type(&ext).is_integer()
+            {
+                *out = crate::compat::cpp_try!(
+                    self.literal(integer_constant(r#type, Literal { low: 0, high: 0 }))
+                );
+                return Ok(true);
+            }
+        }
+        if x == y && x.is(ValueKind::Temp) {
+            if matches!(op, BinaryOp::And | BinaryOp::Or) {
+                *out = x;
+                return Ok(true);
+            }
+            if matches!(op, BinaryOp::Sub | BinaryOp::Xor) {
+                *out = crate::compat::cpp_try!(
+                    self.literal(integer_constant(r#type, Literal { low: 0, high: 0 }))
+                );
+                return Ok(true);
+            }
+        }
+        let mut difference = 0;
+        if op == BinaryOp::Sub {
+            let (ir, _, mut facts) = self.pattern_parts();
+            if affine_difference(ir, &mut facts, x, y, r#type, &mut difference) {
+                *out = self.literal(integer_constant(
+                    r#type,
+                    Literal {
+                        low: difference,
+                        high: 0,
+                    },
+                ))?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    pub(super) fn edge_facts(&mut self, block: BlockId) -> Result<(), BadAlloc> {
+        let (p, term) = {
+            let cfg = &self.c.cfg;
+            let body = &*self.c.body;
+            let preds = cfg.pred.row_slice(block);
+            if preds.len() != 1 {
+                return Ok(());
+            }
+            let p = *cfg.idom.get(block as usize).must();
+            if preds[0] != p {
+                return Ok(());
+            }
+            let t = body.blocks.get(p as usize).must().last;
+            let Some(&term) = body.instructions.get(t as usize) else {
+                return Ok(());
+            };
+            if term.op != Opcode::Branch {
+                return Ok(());
+            }
+            (p, term)
+        };
+        if term.ops[1].index == term.ops[2].index {
+            return Ok(());
+        }
+        let taken = term.ops[1].index == block;
+        let mark = {
+            #[inline(always)]
+            |this: &mut Self, v: Value| -> Result<(), BadAlloc> {
+                if v.is(ValueKind::Temp)
+                    && let Some(slot) = this.nonzero.get_mut(v.index as usize)
+                    && *slot == 0
+                {
+                    *slot = 1;
+                    crate::compat::cpp_try!(vector::push(&mut this.nonzero_undo, v.index,));
+                }
+                Ok(())
+            }
+        };
+        if taken {
+            crate::compat::cpp_try!(mark(self, term.ops[0]));
+        } else if term.ops[0].is(ValueKind::Temp)
+            && self
+                .equal
+                .get(term.ops[0].index as usize)
+                .is_some_and(|v| v.is(ValueKind::None))
+            && !self
+                .c
+                .body
+                .temps
+                .get(term.ops[0].index as usize)
+                .must()
+                .r#type
+                .is_float()
+        {
+            let zero = integer_value(&mut self.c.body, Literal { low: 0, high: 0 })?;
+            self.equal[term.ops[0].index as usize] = zero;
+            self.equal_count = self.equal_count.wrapping_add(1);
+            vector::push(&mut self.equal_undo, term.ops[0].index)?;
+        }
+        let mut x = Value::none();
+        let mut y = Value::none();
+        if crate::compat::cpp_try!(self.edge_equality(p, block, &mut x, &mut y))
+            && x.is(ValueKind::Temp)
+            && y.is_literal()
+            && let Some(slot) = self.equal.get_mut(x.index as usize)
+            && slot.is(ValueKind::None)
+        {
+            *slot = y;
+            self.equal_count = self.equal_count.wrapping_add(1);
+            crate::compat::cpp_try!(vector::push(&mut self.equal_undo, x.index));
+        }
+        let def = self.producer(term.ops[0]);
+        if let Some(def) = def
+            && def.op == Opcode::Compare
+            && def.r#type.is_float()
+        {
+            crate::compat::cpp_try!(self.float_bound_facts(&def, taken));
+        }
+        let mut zero = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        let Some(def) = def else {
+            return Ok(());
+        };
+        if def.op != Opcode::Compare
+            || !(def.r#type.is_integer() || def.r#type.is_pointer())
+            || !literal_constant(&self.c.body, def.ops[1], &mut zero)
+            || !is_integer(def.r#type, &{ zero }, 0)
+        {
+            return Ok(());
+        }
+        let pred = ComparePredicate(def.sub);
+        if (taken && pred == ComparePredicate::Ne) || (!taken && pred == ComparePredicate::Eq) {
+            crate::compat::cpp_try!(mark(self, def.ops[0]));
+        }
+        Ok(())
+    }
+    pub(super) fn edge_equality(
+        &mut self,
+        from: BlockId,
+        to: BlockId,
+        x: &mut Value,
+        y: &mut Value,
+    ) -> Result<bool, BadAlloc> {
+        let term = {
+            let body = &*self.c.body;
+            let t = body.blocks.get(from as usize).must().last;
+            let Some(&term) = body.instructions.get(t as usize) else {
+                return Ok(false);
+            };
+            if term.op != Opcode::Branch {
+                return Ok(false);
+            }
+            term
+        };
+        if term.ops[1].index == term.ops[2].index
+            || (term.ops[1].index != to && term.ops[2].index != to)
+        {
+            return Ok(false);
+        }
+        let taken = term.ops[1].index == to;
+        let Some((def_type, pred, op0, op1)) = self
+            .producer_view(term.ops[0])
+            .filter(|d| d.op == Opcode::Compare)
+            .map(|d| (d.r#type, ComparePredicate(d.sub), d.ops[0], d.ops[1]))
+        else {
+            if !taken
+                && term.ops[0].is(ValueKind::Temp)
+                && let Some(temp) = self.c.body.temps.get(term.ops[0].index as usize)
+                && temp.r#type.is_integer()
+            {
+                let ty = temp.r#type;
+                *x = term.ops[0];
+                *y = self.literal(integer_constant(ty, Literal { low: 0, high: 0 }))?;
+                return Ok(true);
+            }
+            return Ok(false);
+        };
+        if def_type.is_float() {
+            return Ok(false);
+        }
+        *x = op0;
+        *y = op1;
+        if (taken && pred == ComparePredicate::Eq) || (!taken && pred == ComparePredicate::Ne) {
+            if x.is_literal() {
+                mem::swap(x, y);
+            }
+            return Ok(true);
+        }
+        if !def_type.is_integer() {
+            return Ok(false);
+        }
+        let mut c = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        if !literal_constant(&self.c.body, *y, &mut c) {
+            return Ok(false);
+        }
+        let mut bits = Literal { low: 0, high: 0 };
+        if !taken && pred == ComparePredicate::Ult && is_all_ones(def_type, &{ c }) {
+            bits = normalize_integer(
+                def_type,
+                Literal {
+                    low: u64::MAX,
+                    high: u64::MAX,
+                },
+            );
+        } else if !((!taken && pred == ComparePredicate::Ugt && is_integer(def_type, &{ c }, 0))
+            || (taken && pred == ComparePredicate::Ule && is_integer(def_type, &{ c }, 0))
+            || (taken && pred == ComparePredicate::Ult && is_integer(def_type, &{ c }, 1)))
+        {
+            return Ok(false);
+        }
+        let constant = integer_constant(def_type, bits);
+        *y = crate::compat::cpp_try!(self.literal(constant));
+        Ok(true)
+    }
+}

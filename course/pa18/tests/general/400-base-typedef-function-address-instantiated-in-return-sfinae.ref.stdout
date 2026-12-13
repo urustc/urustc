@@ -1,0 +1,1 @@
+ERROR: tests/general/400-base-typedef-function-address-instantiated-in-return-sfinae.t:3:48: name before :: is not a class, namespace or enumeration

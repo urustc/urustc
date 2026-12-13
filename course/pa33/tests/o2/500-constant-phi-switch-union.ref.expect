@@ -1,0 +1,11 @@
+# explicit-outcomes
+
+# Each predecessor knows its tag, so the dispatch, the union slot and its
+# typed reads disappear. How the two results merge (a phi, a select, one
+# shared computation) is free.
+none(switch)
+none(load)
+none(store)
+count(phi) <= 1
+instructions <= 9
+blocks <= 4

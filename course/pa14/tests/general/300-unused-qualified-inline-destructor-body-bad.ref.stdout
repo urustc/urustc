@@ -1,0 +1,1 @@
+ERROR: tests/general/300-unused-qualified-inline-destructor-body-bad.t:8:3: undeclared name

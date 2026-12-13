@@ -1,0 +1,6 @@
+set -eu
+wide32=$(objdump -d --disassemble=wide32 "__OBJ1__")
+wide64=$(objdump -d --disassemble=wide64 "__OBJ1__")
+echo "$wide32" | grep -q '%ymm0'
+echo "$wide64" | grep -q '%zmm0'
+echo 'wide register arguments and results'

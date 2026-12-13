@@ -1,0 +1,1 @@
+ERROR: tests/spec/300-bad-ambiguous-overload.t:7:3: ambiguous call to overloaded function

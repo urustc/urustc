@@ -1,0 +1,22 @@
+1 translation units
+start translation unit 1
+translation-unit
+  function-definition omitted function of (int, int) returning int
+    parameter condition int
+    parameter fallback int
+    compound-statement
+      return-statement
+        conditional-expression prvalue int
+          id-expression lvalue int condition
+          id-expression lvalue int fallback
+  function-definition explicit function of (int, int, int) returning int
+    parameter condition int
+    parameter selected int
+    parameter fallback int
+    compound-statement
+      return-statement
+        conditional-expression prvalue int
+          id-expression lvalue int condition
+          id-expression lvalue int selected
+          id-expression lvalue int fallback
+end translation unit

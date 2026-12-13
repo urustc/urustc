@@ -1,0 +1,1 @@
+ERROR: tests/spec/100-unused-member-function-static-assert-bad.t:9:5: static assertion failed

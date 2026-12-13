@@ -1,0 +1,1 @@
+ERROR: tests/general/100-qualified-enum-definition-inside-class-bad.t:9:8: a qualified enumeration definition outside a namespace

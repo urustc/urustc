@@ -1,0 +1,1 @@
+ERROR: tests/compile/500-gnu-inline-ordinary-body-error-bad.t:5:10: undeclared name
