@@ -9,6 +9,7 @@ use super::ast_types_h::{
 use super::fundamental_type_h::FundamentalType;
 use super::identifier_table_h::Identifier;
 use super::token_kind_h::TokenKind;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::node::Must as _;
 use crate::compat::node::{DraftVal, Node, OptChild, RefNode};
@@ -477,14 +478,6 @@ pub(super) mod exception_set_owner {
             })
         }
     }
-}
-
-/// The expression inside any parentheses.
-pub(super) fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 const K_OWN_NAMES_MAX: usize = 32;

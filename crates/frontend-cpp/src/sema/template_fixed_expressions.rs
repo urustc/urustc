@@ -20,6 +20,7 @@ use super::text_literal_cpp::EvaluateCharacterLiteralForEdition;
 use super::text_literal_h::{CharacterDialect, EncodingPrefix, SplitTextLiteral, TextLiteralParts};
 use super::token_kind_h::TokenKind;
 use super::type_table_h::TypeTable;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_link::Link;
 use crate::compat::node::Must as _;
@@ -31,13 +32,6 @@ pub(super) struct FixedFacts<'a> {
     pub(super) category: ValueCategory,
     pub(super) null_constant: bool,
     pub(super) constant: bool,
-}
-
-fn WithoutParens<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 fn Unknown<'a>() -> FixedFacts<'a> {
@@ -328,7 +322,7 @@ impl<'a> Analyzer<'a> {
         if depth > 200 || Opaque(expr.kind) {
             return Ok(());
         }
-        let e = WithoutParens(expr);
+        let e = WithoutParentheses(expr);
         let mut first = Unknown();
         let mut second = Unknown();
         match e.kind {

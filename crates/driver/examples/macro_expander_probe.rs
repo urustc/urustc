@@ -1,5 +1,8 @@
 //! Exercise macro expansion with fixed inputs.
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use macro_expander_h::macro_expander_cpp;
 use urc_driver::compat;
 use urc_driver::compat::byte_string::ByteString;
@@ -472,16 +475,6 @@ fn text(mut h: u64, p: &[u8]) -> u64 {
         h = mix(h, c as u64);
     }
     h
-}
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        Vec::new()
-    } else {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect()
-    }
 }
 fn bytes(s: &[u8]) -> ByteString {
     ByteString::from_bytes(s).unwrap()

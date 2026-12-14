@@ -1,5 +1,8 @@
 //! Validation only: frozen source-stack branch/state/lifetime differential driver.
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use urc_driver::compat::byte_string::{ByteString, StringError};
 use urc_driver::{
     arena_h, hide_sets_h, identifier_table_h, macro_definition_h, pp_lexer_h, pp_token_cursor_h,
@@ -61,16 +64,6 @@ fn hash(p: &[u8]) -> u64 {
 }
 fn string(p: &[u8]) -> ByteString {
     ByteString::from_bytes(p).unwrap()
-}
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        Vec::new()
-    } else {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect()
-    }
 }
 fn ident(p: Option<&Identifier>) -> u64 {
     match p {

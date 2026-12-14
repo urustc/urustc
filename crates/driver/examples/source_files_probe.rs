@@ -1,4 +1,7 @@
 //! Validation only: exact observations against independent frozen C++ code.
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use std::alloc::Layout;
 use std::io::{self, Read};
 use std::os::unix::ffi::OsStrExt;
@@ -48,16 +51,6 @@ fn hash(p: &[u8]) -> u64 {
 }
 fn string(p: &[u8]) -> ByteString {
     ByteString::from_bytes(p).unwrap()
-}
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        Vec::new()
-    } else {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect()
-    }
 }
 fn bytes(f: &SourceFiles) -> u64 {
     #[cfg(not(feature = "telemetry-off"))]

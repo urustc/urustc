@@ -7,6 +7,7 @@ use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
 use crate::compat::tool_boundary::Arguments;
 use crate::compat::{BadAlloc, RuntimeError};
+pub use crate::tool_io::{HasBatchStdinArg, RunNotImplementedBatchMode};
 use std::ffi::CStr;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -823,25 +824,6 @@ pub fn PA2Decode_long_double(
 ) -> Result<Option<crate::compat::long_double::LongDouble>, StringError> {
     let mut iss = crate::compat::float_input::FloatInput::new(s)?;
     Ok(iss.extract_long_double())
-}
-
-pub fn HasBatchStdinArg(argv: &Arguments<'_>) -> Result<bool, StringError> {
-    for i in 1..argv.len() {
-        if ByteString::from_bytes(argv.get(i).to_bytes())?.as_bytes() == b"--batch-stdin" {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-pub fn RunNotImplementedBatchMode(cin: &mut StandardInput, cout: &mut dyn OutputStream) -> i32 {
-    let mut line = ByteString::new();
-    while cin.getline(&mut line, cout) {
-        cout.insert_bytes(b"EXIT_NOT_IMPLEMENTED");
-        cout.insert_char(b'\n');
-        cout.flush();
-    }
-    0
 }
 
 pub fn main(

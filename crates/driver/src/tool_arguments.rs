@@ -35,6 +35,15 @@ pub(super) fn collect_args<E: From<BadAlloc> + From<StringError>>(
     }
     Ok(args)
 }
+/// Keep argument storage alive for the command and drop it before error reporting.
+pub(super) fn with_args<E: From<BadAlloc> + From<StringError>>(
+    argv: &Arguments<'_>,
+    run: impl FnOnce(&[ByteString]) -> Result<i32, E>,
+) -> Result<i32, E> {
+    let args = collect_args::<E>(argv)?;
+    run(&args)
+}
+
 pub fn has_lowir_arg(args: &[ByteString], first: &CStr, second: Option<&CStr>) -> bool {
     for arg_entry in args.iter() {
         if arg_entry.as_bytes() == first.to_bytes()

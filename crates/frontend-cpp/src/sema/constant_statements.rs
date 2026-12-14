@@ -2,6 +2,7 @@
 
 use crate::analyzer_h::{AnalyzerFailure, Message};
 use crate::ast_declarations_h::{Decl, InitDeclarator, SimpleDecl};
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::ast_expressions_h::*;
 use crate::ast_statements_h::*;
 use crate::ast_types_h::Initializer;
@@ -38,24 +39,6 @@ use crate::token_kind_h::TokenKind;
 use std::ptr;
 
 const kCallDepth: usize = 512;
-
-/// The expression inside any parentheses.
-#[inline(always)]
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
-}
-
-/// The conversion recorded on the expression's facts, if it has facts.
-fn RecordedConversion<'a>(expr: Node<'a, Expr>) -> Option<&'a Conversion> {
-    WithoutParentheses(expr)
-        .get()
-        .facts
-        .get()
-        .and_then(|facts| facts.conversion.borrow())
-}
 
 fn UserProvidedFunction(function: &FunctionEntity) -> bool {
     !function.implicit.get() && !function.defaulted.get() && !function.synthesized.get()
@@ -149,7 +132,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             let written = argument.get().must();
             let argument = Argument {
                 expr: Some(written),
-                conversion: RecordedConversion(written),
+                conversion: Conversion::recorded_on(written),
                 bound: false,
                 place: ConstPlace::zero(),
                 valued: false,
@@ -1735,7 +1718,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                     ));
                 };
                 argument.expr = Some(default_expr);
-                argument.conversion = RecordedConversion(default_expr);
+                argument.conversion = Conversion::recorded_on(default_expr);
             }
             let mut local = Local {
                 entity,
@@ -2407,7 +2390,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                     Message::new(c"a reference variable outside constant evaluation"),
                 ));
             };
-            let conversion = RecordedConversion(single);
+            let conversion = Conversion::recorded_on(single);
             if !cpp_try!(self.bind(single, conversion, ty, &mut local.place)) {
                 return Ok(self.fail(
                     location,

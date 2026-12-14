@@ -5,6 +5,9 @@
     non_upper_case_globals,
     dead_code
 )]
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use compat::BadAlloc;
 use compat::byte_string::{ByteString, StringError};
 use compat::output_stream::{ClassicOutputStream, OutputStreamBuffer};
@@ -36,15 +39,6 @@ impl AllocationPolicy for ProbePolicy {
 }
 #[global_allocator]
 static ALLOCATOR: ProbeAllocator<ProbePolicy> = ProbeAllocator::new();
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        return Vec::new();
-    }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-        .collect()
-}
 fn hex(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         return "-".into();

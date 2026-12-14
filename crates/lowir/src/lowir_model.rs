@@ -491,93 +491,55 @@ pub fn spelling_Keyword(value: Keyword) -> &'static CStr {
     kKeywords[value.0 as usize]
 }
 
-pub fn from_spelling_TypeKind(text: &[u8], length: usize, value: &mut TypeKind) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        TypeKind::Obj.0 as u32,
-        value,
-        TypeKind,
-        spelling_TypeKind,
-    )
-}
-
-pub fn from_spelling_Opcode(text: &[u8], length: usize, value: &mut Opcode) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kOpcodeCount,
-        value,
-        Opcode,
-        spelling_Opcode,
-    )
-}
-
-pub fn from_spelling_UnaryOp(text: &[u8], length: usize, value: &mut UnaryOp) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kUnaryOpCount,
-        value,
-        UnaryOp,
-        spelling_UnaryOp,
-    )
-}
-
-pub fn from_spelling_BinaryOp(text: &[u8], length: usize, value: &mut BinaryOp) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kBinaryOpCount,
-        value,
-        BinaryOp,
-        spelling_BinaryOp,
-    )
-}
-
-pub fn from_spelling_ComparePredicate(
-    text: &[u8],
-    length: usize,
-    value: &mut ComparePredicate,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kComparePredicateCount,
-        value,
-        ComparePredicate,
-        spelling_ComparePredicate,
-    )
-}
-
-pub fn from_spelling_ConvertOp(text: &[u8], length: usize, value: &mut ConvertOp) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kConvertOpCount,
-        value,
-        ConvertOp,
-        spelling_ConvertOp,
-    )
-}
-
-pub fn from_spelling_Keyword(text: &[u8], length: usize, value: &mut Keyword) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kKeywordCount,
-        value,
-        Keyword,
-        spelling_Keyword,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_TypeKind,
+    TypeKind,
+    spelling_TypeKind,
+    0,
+    TypeKind::Obj.0 as u32
+);
+detail::spelling_parser!(
+    from_spelling_Opcode,
+    Opcode,
+    spelling_Opcode,
+    0,
+    kOpcodeCount
+);
+detail::spelling_parser!(
+    from_spelling_UnaryOp,
+    UnaryOp,
+    spelling_UnaryOp,
+    0,
+    kUnaryOpCount
+);
+detail::spelling_parser!(
+    from_spelling_BinaryOp,
+    BinaryOp,
+    spelling_BinaryOp,
+    0,
+    kBinaryOpCount
+);
+detail::spelling_parser!(
+    from_spelling_ComparePredicate,
+    ComparePredicate,
+    spelling_ComparePredicate,
+    0,
+    kComparePredicateCount
+);
+detail::spelling_parser!(
+    from_spelling_ConvertOp,
+    ConvertOp,
+    spelling_ConvertOp,
+    0,
+    kConvertOpCount
+);
+detail::spelling_parser!(
+    from_spelling_Keyword,
+    Keyword,
+    spelling_Keyword,
+    0,
+    kKeywordCount
+);
 
 /// C++'s 8/8/48-bit fields in the pinned little-endian 64-bit storage unit.
 /// Accessors preserve field widths; writes truncate just as bitfield assignment.
@@ -1401,17 +1363,13 @@ pub fn vector_result_type(op: VectorOp) -> Type {
         TypeKind::V128
     })
 }
-pub fn from_spelling_VectorOp(text: &[u8], length: usize, op: &mut VectorOp) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kVectorOpCount,
-        op,
-        VectorOp,
-        spelling_VectorOp,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_VectorOp,
+    VectorOp,
+    spelling_VectorOp,
+    0,
+    kVectorOpCount
+);
 
 pub const IF_NONNULL: InstructionFlag = InstructionFlag(128);
 pub fn storage_bytes(t: Type) -> u64 {
@@ -1461,17 +1419,13 @@ pub fn spelling_ExceptionAbi(abi: ExceptionAbi) -> &'static CStr {
     const WORDS: [&CStr; 2] = [c"opaque", c"cxx"];
     WORDS[abi.0 as usize]
 }
-pub fn from_spelling_ExceptionAbi(text: &[u8], length: usize, abi: &mut ExceptionAbi) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kExceptionAbiCount,
-        abi,
-        ExceptionAbi,
-        spelling_ExceptionAbi,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_ExceptionAbi,
+    ExceptionAbi,
+    spelling_ExceptionAbi,
+    0,
+    kExceptionAbiCount
+);
 
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1486,21 +1440,13 @@ pub fn spelling_BranchPrediction(prediction: BranchPrediction) -> &'static CStr 
     const WORDS: [&CStr; 3] = [c"", c"likely", c"unlikely"];
     WORDS[prediction.0 as usize]
 }
-pub fn from_spelling_BranchPrediction(
-    text: &[u8],
-    length: usize,
-    prediction: &mut BranchPrediction,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kBranchPredictionCount,
-        prediction,
-        BranchPrediction,
-        spelling_BranchPrediction,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_BranchPrediction,
+    BranchPrediction,
+    spelling_BranchPrediction,
+    1,
+    kBranchPredictionCount
+);
 pub fn inverted_BranchPrediction(prediction: BranchPrediction) -> BranchPrediction {
     if prediction == BranchPrediction::Likely {
         BranchPrediction::Unlikely

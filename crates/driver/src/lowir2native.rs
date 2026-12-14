@@ -488,10 +488,8 @@ pub fn main(
     cout: &mut dyn OutputStream,
     cerr: &mut StandardError<'_>,
 ) -> i32 {
-    let result = (|| {
-        let args = collect_args(argv)?;
-        run_lowir2native_mode(&args, cin, cout, cerr)
-    })();
+    let result =
+        crate::tool_arguments::with_args(argv, |args| run_lowir2native_mode(args, cin, cout, cerr));
     crate::tool_io::finish(
         result,
         cout,

@@ -219,11 +219,8 @@ pub fn main(
     cout: &mut dyn OutputStream,
     cerr: &mut StandardError<'_>,
 ) -> i32 {
-    // The argument temporary survives run_lowiropt_mode and dies before catches.
-    let result = (|| {
-        let args = collect_args(argv)?;
-        run_lowiropt_mode(&args, cin, cout, cerr)
-    })();
+    let result =
+        crate::tool_arguments::with_args(argv, |args| run_lowiropt_mode(args, cin, cout, cerr));
     crate::tool_io::finish(
         result,
         cout,

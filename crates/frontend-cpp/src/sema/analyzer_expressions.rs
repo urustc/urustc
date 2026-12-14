@@ -101,13 +101,8 @@ pub(super) fn IsComparison(op: TokenKind) -> bool {
         || op == TokenKind::OP_GE
 }
 
-pub(super) fn WithoutParentheses<'e>(mut expr: Option<Node<'e, Expr>>) -> Option<Node<'e, Expr>> {
-    while let Some(node) = expr
-        && let Some(paren) = node.downcast::<ParenExpr>()
-    {
-        expr = Some(paren.get().inner.get());
-    }
-    expr
+pub(super) fn WithoutParentheses<'e>(expr: Option<Node<'e, Expr>>) -> Option<Node<'e, Expr>> {
+    expr.map(crate::ast_expressions_h::WithoutParentheses)
 }
 
 pub(super) fn HashConversion(c: &ConversionDraft<'_>) -> usize {

@@ -1,4 +1,7 @@
 //! Validation only: state and exception observations against frozen C++.
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use std::alloc::Layout;
 use std::ffi::CStr;
 use std::io::{self, Read};
@@ -42,16 +45,6 @@ fn text(mut h: u64, p: &[u8]) -> u64 {
         h = mix(h, c as u64);
     }
     h
-}
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        Vec::new()
-    } else {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect()
-    }
 }
 fn number<T: std::str::FromStr>(words: &mut std::str::SplitWhitespace<'_>) -> T {
     words.next().unwrap().parse().ok().unwrap()

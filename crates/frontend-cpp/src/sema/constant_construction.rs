@@ -4,6 +4,7 @@ use crate::aggregates_h::{
     InitializesSubaggregate, IsAggregateClass, IsSubaggregate, LaneList, ListUnionMember,
 };
 use crate::analyzer_h::{AnalyzerFailure, Message};
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::ast_expressions_h::*;
 use crate::ast_types_h::{Initializer, InitializerKind};
 use crate::c_initializer_h::*;
@@ -125,24 +126,6 @@ impl<'a> ConstructInit<'a> {
             _ => None,
         }
     }
-}
-
-/// The expression inside any parentheses.
-#[inline(always)]
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
-}
-
-/// The conversion recorded on the expression's facts, if it has facts.
-fn RecordedConversion<'a>(expr: Node<'a, Expr>) -> Option<&'a Conversion> {
-    WithoutParentheses(expr)
-        .get()
-        .facts
-        .get()
-        .and_then(|facts| facts.conversion.borrow())
 }
 
 fn ConversionFunction(conversion: Option<&Conversion>) -> bool {
@@ -695,7 +678,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                 return self.constructor_call(constructor, target, args, location);
             }
             let argument = args.first().must();
-            let conversion = RecordedConversion(argument);
+            let conversion = Conversion::recorded_on(argument);
             if ConversionFunction(conversion) {
                 return self.initialize_from(argument, conversion, target);
             }
@@ -709,7 +692,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         }
         let expr = init.expression().must();
         let Some(constructor) = constructor else {
-            let conversion = RecordedConversion(expr);
+            let conversion = Conversion::recorded_on(expr);
             if ConversionFunction(conversion) {
                 return self.initialize_from(expr, conversion, target);
             }
@@ -915,7 +898,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         let mut value = ConstValueDraft::zero();
         if ty.kind == TypeKind::LValueReference || ty.kind == TypeKind::RValueReference {
             let mut referent = ConstPlace::zero();
-            let conversion = single.and_then(RecordedConversion);
+            let conversion = single.and_then(Conversion::recorded_on);
             let first = if extend { self.temporary_mark() } else { 0 };
             let Some(single_expr) = single else {
                 return Ok(self.fail(
@@ -1403,7 +1386,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             && ty.kind != TypeKind::RValueReference
             && ty.unqualified_type().class_entity().is_some()
         {
-            return self.initialize_from(element, RecordedConversion(element), target);
+            return self.initialize_from(element, Conversion::recorded_on(element), target);
         }
         self.initialize_scalar(ty, target, Some(element), location, true)
     }
@@ -1419,7 +1402,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         let mut push_expr = |expr: Node<'a, Expr>| -> Result<(), AnalyzerFailure> {
             let argument = Argument {
                 expr: Some(expr),
-                conversion: RecordedConversion(expr),
+                conversion: Conversion::recorded_on(expr),
                 bound: false,
                 place: ConstPlace::zero(),
                 valued: false,

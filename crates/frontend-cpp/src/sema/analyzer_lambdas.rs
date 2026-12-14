@@ -8,7 +8,7 @@ use super::ast_declarations_h::{
     ConstrainedTemplateDecl, Decl, DeclKind, FunctionBody, FunctionDecl, TemplateDecl,
 };
 use super::ast_expressions_h::{
-    BinaryExpr, ConditionalExpr, Expr, ExprKind, LambdaCapture, LambdaExpr, MemberExpr, ParenExpr,
+    BinaryExpr, ConditionalExpr, Expr, ExprKind, LambdaCapture, LambdaExpr, MemberExpr,
     SubscriptExpr,
 };
 use super::ast_names_h::{ListLink, Name, NameComponent, NameComponentKind};
@@ -36,6 +36,7 @@ use super::semantic_types_h::{Access, Constant, RefQualifier, Type, TypeKind, kC
 use super::small_list_h::SmallList;
 use super::template_records_h::TypeList;
 use super::token_kind_h::TokenKind;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_link::Link;
 use crate::compat::arena_slice::ArenaSlice;
@@ -94,13 +95,6 @@ impl Zeroed for FunctionDecl {
         attributes: OptRef::null(),
         declared: Link::null(),
     };
-}
-
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 fn DeclaratorId<'a>(mut declarator: Option<RefNode<'a, Declarator>>) -> Option<RefNode<'a, Name>> {

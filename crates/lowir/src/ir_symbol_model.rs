@@ -445,65 +445,34 @@ pub fn spelling_MetadataKey(value: MetadataKey) -> &'static CStr {
     kKeys[value.0 as usize]
 }
 
-pub fn from_spelling_SymbolRole(text: &[u8], length: usize, value: &mut SymbolRole) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kSymbolRoleCount,
-        value,
-        SymbolRole,
-        spelling_SymbolRole,
-    )
-}
-
-pub fn from_spelling_LanguageLinkageMode(
-    text: &[u8],
-    length: usize,
-    value: &mut LanguageLinkageMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kLanguageLinkageModeCount,
-        value,
-        LanguageLinkageMode,
-        spelling_LanguageLinkageMode,
-    )
-}
-
-pub fn from_spelling_SymbolBindingMode(
-    text: &[u8],
-    length: usize,
-    value: &mut SymbolBindingMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kSymbolBindingModeCount,
-        value,
-        SymbolBindingMode,
-        spelling_SymbolBindingMode,
-    )
-}
-
-pub fn from_spelling_SymbolVisibility(
-    text: &[u8],
-    length: usize,
-    value: &mut SymbolVisibility,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kSymbolVisibilityCount,
-        value,
-        SymbolVisibility,
-        spelling_SymbolVisibility,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_SymbolRole,
+    SymbolRole,
+    spelling_SymbolRole,
+    1,
+    kSymbolRoleCount
+);
+detail::spelling_parser!(
+    from_spelling_LanguageLinkageMode,
+    LanguageLinkageMode,
+    spelling_LanguageLinkageMode,
+    1,
+    kLanguageLinkageModeCount
+);
+detail::spelling_parser!(
+    from_spelling_SymbolBindingMode,
+    SymbolBindingMode,
+    spelling_SymbolBindingMode,
+    1,
+    kSymbolBindingModeCount
+);
+detail::spelling_parser!(
+    from_spelling_SymbolVisibility,
+    SymbolVisibility,
+    spelling_SymbolVisibility,
+    1,
+    kSymbolVisibilityCount
+);
 
 pub fn source_visibility(text: &[u8], length: usize, value: &mut SymbolVisibility) -> bool {
     if detail::same_spelling(c"default", text, length) {
@@ -513,141 +482,69 @@ pub fn source_visibility(text: &[u8], length: usize, value: &mut SymbolVisibilit
     from_spelling_SymbolVisibility(text, length, value)
 }
 
-pub fn from_spelling_GlobalStorageMode(
-    text: &[u8],
-    length: usize,
-    value: &mut GlobalStorageMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kGlobalStorageModeCount,
-        value,
-        GlobalStorageMode,
-        spelling_GlobalStorageMode,
-    )
-}
-
-pub fn from_spelling_CallArityMode(text: &[u8], length: usize, value: &mut CallArityMode) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kCallArityModeCount,
-        value,
-        CallArityMode,
-        spelling_CallArityMode,
-    )
-}
-
-pub fn from_spelling_CallEffectsMode(
-    text: &[u8],
-    length: usize,
-    value: &mut CallEffectsMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kCallEffectsModeCount,
-        value,
-        CallEffectsMode,
-        spelling_CallEffectsMode,
-    )
-}
-
-pub fn from_spelling_CallUnwindMode(
-    text: &[u8],
-    length: usize,
-    value: &mut CallUnwindMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kCallUnwindModeCount,
-        value,
-        CallUnwindMode,
-        spelling_CallUnwindMode,
-    )
-}
-
-pub fn from_spelling_CallReturnMode(
-    text: &[u8],
-    length: usize,
-    value: &mut CallReturnMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kCallReturnModeCount,
-        value,
-        CallReturnMode,
-        spelling_CallReturnMode,
-    )
-}
-
-pub fn from_spelling_ParamPassingMode(
-    text: &[u8],
-    length: usize,
-    value: &mut ParamPassingMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kParamPassingModeCount,
-        value,
-        ParamPassingMode,
-        spelling_ParamPassingMode,
-    )
-}
-
-pub fn from_spelling_ParamAliasMode(
-    text: &[u8],
-    length: usize,
-    value: &mut ParamAliasMode,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kParamAliasModeCount,
-        value,
-        ParamAliasMode,
-        spelling_ParamAliasMode,
-    )
-}
-
-pub fn from_spelling_IndexProjectionKind(
-    text: &[u8],
-    length: usize,
-    value: &mut IndexProjectionKind,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kIndexProjectionKindCount,
-        value,
-        IndexProjectionKind,
-        spelling_IndexProjectionKind,
-    )
-}
-
-pub fn from_spelling_MetadataKey(text: &[u8], length: usize, value: &mut MetadataKey) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        0,
-        kMetadataKeyCount,
-        value,
-        MetadataKey,
-        spelling_MetadataKey,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_GlobalStorageMode,
+    GlobalStorageMode,
+    spelling_GlobalStorageMode,
+    1,
+    kGlobalStorageModeCount
+);
+detail::spelling_parser!(
+    from_spelling_CallArityMode,
+    CallArityMode,
+    spelling_CallArityMode,
+    1,
+    kCallArityModeCount
+);
+detail::spelling_parser!(
+    from_spelling_CallEffectsMode,
+    CallEffectsMode,
+    spelling_CallEffectsMode,
+    1,
+    kCallEffectsModeCount
+);
+detail::spelling_parser!(
+    from_spelling_CallUnwindMode,
+    CallUnwindMode,
+    spelling_CallUnwindMode,
+    1,
+    kCallUnwindModeCount
+);
+detail::spelling_parser!(
+    from_spelling_CallReturnMode,
+    CallReturnMode,
+    spelling_CallReturnMode,
+    1,
+    kCallReturnModeCount
+);
+detail::spelling_parser!(
+    from_spelling_ParamPassingMode,
+    ParamPassingMode,
+    spelling_ParamPassingMode,
+    1,
+    kParamPassingModeCount
+);
+detail::spelling_parser!(
+    from_spelling_ParamAliasMode,
+    ParamAliasMode,
+    spelling_ParamAliasMode,
+    1,
+    kParamAliasModeCount
+);
+detail::spelling_parser!(
+    from_spelling_IndexProjectionKind,
+    IndexProjectionKind,
+    spelling_IndexProjectionKind,
+    1,
+    kIndexProjectionKindCount
+);
+detail::spelling_parser!(
+    from_spelling_MetadataKey,
+    MetadataKey,
+    spelling_MetadataKey,
+    0,
+    kMetadataKeyCount
+);
 
 pub mod detail {
     use std::ffi::CStr;
@@ -656,7 +553,19 @@ pub mod detail {
         spelling.to_bytes().len() == length && spelling.to_bytes() == &text[..length]
     }
 
-    // The two function arguments supply C++'s enum cast and ADL spelling lookup.
+    // A zero value can be either a word or an unspellable default. Keep the
+    // accepted interval explicit for each table, including the exclusive end.
+    macro_rules! spelling_parser {
+        ($parse:ident, $ty:ident, $spelling:ident, $first:expr, $end:expr) => {
+            pub fn $parse(text: &[u8], length: usize, value: &mut $ty) -> bool {
+                $crate::ir_symbol_model_h::detail::find_spelling(
+                    text, length, $first, $end, value, $ty, $spelling,
+                )
+            }
+        };
+    }
+    pub(crate) use spelling_parser;
+
     pub fn find_spelling<E>(
         text: &[u8],
         length: usize,
@@ -983,21 +892,13 @@ pub fn spelling_AggregateElement(element: AggregateElement) -> &'static CStr {
     ];
     NAMES[element.0 as usize]
 }
-pub fn from_spelling_AggregateElement(
-    text: &[u8],
-    length: usize,
-    value: &mut AggregateElement,
-) -> bool {
-    detail::find_spelling(
-        text,
-        length,
-        1,
-        kAggregateElementCount,
-        value,
-        AggregateElement,
-        spelling_AggregateElement,
-    )
-}
+detail::spelling_parser!(
+    from_spelling_AggregateElement,
+    AggregateElement,
+    spelling_AggregateElement,
+    1,
+    kAggregateElementCount
+);
 pub fn append_aggregate_shape(
     out: &mut ByteString,
     shape: AggregateShape,

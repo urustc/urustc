@@ -49,6 +49,7 @@ use super::text_literal_h::{
 };
 use super::token_kind_h::TokenKind;
 use super::type_table_h::TypeTable;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::{ArenaNode, InArena};
 use crate::compat::derived::GraphRef;
 use crate::compat::long_double::LongDouble;
@@ -225,14 +226,6 @@ fn Minimum(bits: u32) -> i64 {
     } else {
         1i64.wrapping_shl(bits - 1).wrapping_neg()
     }
-}
-
-/// The expression inside any parentheses.
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 fn SingleInitializer<'a>(initializer: Option<&'a Initializer>) -> Option<Node<'a, Expr>> {

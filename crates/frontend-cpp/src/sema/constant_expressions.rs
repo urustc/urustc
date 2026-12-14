@@ -80,15 +80,6 @@ impl CppDefault for BinaryNode<'_> {
     }
 }
 
-/// The conversion recorded on the expression's facts, if it has facts.
-fn RecordedConversion<'a>(expr: Node<'a, Expr>) -> Option<&'a Conversion> {
-    WithoutParentheses(expr)
-        .get()
-        .facts
-        .get()
-        .and_then(|facts| facts.conversion.borrow())
-}
-
 fn IsPointer(r#type: &Type) -> bool {
     r#type.unqualified_type().kind == TypeKind::Pointer
 }

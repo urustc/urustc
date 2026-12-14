@@ -32,6 +32,7 @@ use super::small_list_h::SmallList;
 use super::string_literals_h::ReadStringCodeUnits;
 use super::template_records_h::{TemplateRole, TypeList};
 use super::token_kind_h::TokenKind;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::{ArenaNode, InArena};
 use crate::compat::byte_string::StringError;
 use crate::compat::derived::GraphRef;
@@ -102,14 +103,6 @@ fn IsStaticMemberFunction(facts: &ExprFacts) -> bool {
             .handle()
             .and_then(|entity| entity.downcast::<FunctionEntity>())
             .is_some_and(|function| function.is_static.get())
-}
-
-#[inline]
-fn WithoutParentheses<'t>(mut expr: Node<'t, Expr>) -> Node<'t, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 fn StringArgument<'t>(expr: Node<'t, Expr>) -> Option<Node<'t, LiteralExpr>> {

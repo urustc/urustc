@@ -11,6 +11,7 @@ use super::preprocessor_h::SourcePositions;
 use super::pretty_function_cpp::{PredefinedFunctionName, PrettyFunctionName};
 use super::semantic_graph_h::{BindingKind, Scope, ScopeKind};
 use super::semantic_types_h::kConst;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::ast_names_h::ListLink;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::byte_string::ByteString;
@@ -267,13 +268,6 @@ use super::semantic_types_h::{Type, TypeKind};
 use super::template_records_h::{IsDependentMember, TemplateRole, TypeList};
 use super::token_kind_h::TokenKind;
 use std::ptr;
-
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
-}
 
 fn PlainLiteral(literal: Node<'_, LiteralExpr>) -> Result<bool, AnalyzerFailure> {
     let spelling = &literal.get().spelling;

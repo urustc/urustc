@@ -1,7 +1,8 @@
 use crate::analyzer_h::{Analyzer, AnalyzerFailure, Message};
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::ast_expressions_h::{
     BinaryExpr, BuiltinTraitExpr, CastExpr, ConditionalExpr, Expr, ExprKind, FunctionalCastExpr,
-    LiteralExpr, MemberExpr, ParenExpr, SelectionExpr, UnaryExpr,
+    LiteralExpr, MemberExpr, SelectionExpr, UnaryExpr,
 };
 use crate::compat::CppDefault;
 use crate::compat::arena_h::ArenaNode;
@@ -28,14 +29,6 @@ use crate::small_list_h::SmallList;
 use crate::string_literals_h::ReadStringCodeUnits;
 use crate::token_kind_h::TokenKind;
 use std::{cmp::Ordering, mem::MaybeUninit, ptr};
-
-/// The expression inside any parentheses.
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
-}
 
 fn BuiltinIntegerConstantCandidate(facts: &ExprFacts) -> bool {
     if facts.flags() & (kFolded | kIntrinsic) != 0 {

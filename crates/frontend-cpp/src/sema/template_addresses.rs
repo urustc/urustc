@@ -1,6 +1,6 @@
 //! Safe borrowed graph identities retain source lifetimes and demand order.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
-use super::ast_expressions_h::{Expr, ExprKind, ParenExpr, UnaryExpr};
+use super::ast_expressions_h::{Expr, ExprKind, UnaryExpr};
 use super::constant_values_h::{
     ConstEntityRef, ConstValue, ConstValueDraft, ErasedReferent, NullMemberPointer, RootKind,
     SetErasedReferent, ValueKind, kInvalidView, kPastEnd,
@@ -16,18 +16,12 @@ use super::subobject_address_h::{
     SubobjectAddress, SubobjectAddressKey, SubobjectNameStepDraft, SubobjectOf, UnionSelection,
 };
 use super::token_kind_h::TokenKind;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::Node;
 use std::ptr;
-
-fn WithoutParentheses<'e>(mut expr: Node<'e, Expr>) -> Node<'e, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
-}
 
 fn LinkedEntity(entity: GraphRef<'_, Entity>) -> bool {
     use super::semantic_graph_h::ScopeKind;

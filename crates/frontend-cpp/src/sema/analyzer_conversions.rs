@@ -24,6 +24,7 @@ use super::pointer_map_h::PointerMap;
 use super::semantic_graph_h::{Binding, FunctionList, Scope, ScopeKind};
 use super::semantic_types_h::{Type, TypeKind, kConst};
 use super::source_language_h::CEdition;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::node::{DraftVal, DraftView, Node};
 use crate::compat::reentrant::Slot;
@@ -57,14 +58,6 @@ fn ConversionBase(base: &BaseClass) -> Option<&ClassEntity> {
     } else {
         None
     }
-}
-
-#[inline]
-fn WithoutParentheses<'t>(mut expr: Node<'t, Expr>) -> Node<'t, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 impl<'a> Analyzer<'a> {

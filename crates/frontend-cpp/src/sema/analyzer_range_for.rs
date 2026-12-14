@@ -2,7 +2,7 @@ use super::analyzer_h::{Analyzer, AnalyzerFailure, DeclaratorUse, Message};
 use super::ast_declarations_h::InitDeclarator;
 use super::ast_expressions_h::{
     BinaryExpr, BracedInitList, CallExpr, Expr, ExprKind, IdExpr, KeywordLiteralExpr, MemberExpr,
-    ParenExpr, SubscriptExpr, UnaryExpr,
+    SubscriptExpr, UnaryExpr,
 };
 use super::ast_names_h::{Name, NameComponent, NameComponentKind};
 use super::ast_statements_h::RangeForStmt;
@@ -22,6 +22,7 @@ use super::semantic_types_h::{Type, TypeKind, kConst};
 use super::statement_facts_h::RangeForFacts;
 use super::template_records_h::TypeList;
 use super::token_kind_h::TokenKind;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_link::Link;
 use crate::compat::derived::GraphRef;
@@ -156,13 +157,6 @@ fn DeclaratorId<'a>(mut d: Option<RefNode<'a, Declarator>>) -> Option<RefNode<'a
         d = current.get().nested.get();
     }
     None
-}
-
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 fn ClosureBody(

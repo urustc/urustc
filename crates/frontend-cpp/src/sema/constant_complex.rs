@@ -1,7 +1,8 @@
 //! Preserve frozen control flow, shared interpreter state and storage lifetimes.
 
 use crate::analyzer_h::{AnalyzerFailure, Message};
-use crate::ast_expressions_h::{BuiltinTraitExpr, Expr, ExprKind, ParenExpr};
+use crate::ast_expressions_h::WithoutParentheses;
+use crate::ast_expressions_h::{BuiltinTraitExpr, Expr, ExprKind};
 use crate::compat::long_double::LongDouble;
 use crate::compat::node::Must as _;
 use crate::compat::node::{Node, OptChild};
@@ -1181,14 +1182,6 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         }
         Ok(true)
     }
-}
-
-/// The expression inside any parentheses.
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 impl<'e, 'a> ConstantInterpreter<'e, 'a> {

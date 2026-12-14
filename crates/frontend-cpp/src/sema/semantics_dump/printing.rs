@@ -17,6 +17,7 @@ use super::semantic_unit_h::SemanticGraph;
 use super::string_literals_cpp::ReadLinkedStringCodeUnits;
 use super::template_addresses_cpp::AddressArgument;
 use super::token_kind_h::{TokenKind, TokenKindName, TokenKindSpelling_alternative};
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::node::Must as _;
 use crate::compat::{
     arena_slice::OptChildList,
@@ -618,13 +619,6 @@ struct Item<'a> {
     expr: Option<Node<'a, Expr>>,
     r#type: Option<&'a Type>,
     binding: Option<&'a Binding>,
-}
-
-fn WithoutParentheses<'a>(mut expr: Node<'a, Expr>) -> Node<'a, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 impl<'a> Item<'a> {

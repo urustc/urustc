@@ -248,6 +248,15 @@ impl CppDefault for ConversionDraft<'_> {
 }
 
 impl Conversion {
+    /// Look through parentheses before consulting the expression's semantic facts.
+    pub(crate) fn recorded_on(expr: Node<'_, Expr>) -> Option<&Conversion> {
+        crate::ast_expressions_h::WithoutParentheses(expr)
+            .get()
+            .facts
+            .get()
+            .and_then(|facts| facts.conversion.borrow())
+    }
+
     #[inline(always)]
     pub fn as_view(&self) -> ConversionView<'_> {
         ConversionView {

@@ -1,10 +1,11 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
 use super::not_implemented::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
-use crate::compat::byte_string::{ByteString, StringError};
+use crate::compat::byte_string::StringError;
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
 use crate::compat::tool_boundary::Arguments;
 use crate::compat::{BadAlloc, RuntimeError};
+pub use crate::tool_io::{HasBatchStdinArg, RunNotImplementedBatchMode};
 use std::ffi::CStr;
 
 pub fn PA3Mock_IsDefinedIdentifier(identifier: &[u8]) -> bool {
@@ -13,24 +14,6 @@ pub fn PA3Mock_IsDefinedIdentifier(identifier: &[u8]) -> bool {
     } else {
         (identifier[0] as i8) % 2 != 0
     }
-}
-pub fn HasBatchStdinArg(argv: &Arguments<'_>) -> Result<bool, StringError> {
-    for i in 1..argv.len() {
-        if ByteString::from_bytes(argv.get(i).to_bytes())?.as_bytes() == b"--batch-stdin" {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-pub fn RunNotImplementedBatchMode(cin: &mut StandardInput, cout: &mut dyn OutputStream) -> i32 {
-    let mut line = ByteString::new();
-    while cin.getline(&mut line, cout) {
-        cout.insert_bytes(b"EXIT_NOT_IMPLEMENTED");
-        cout.insert_char(b'\n');
-        cout.flush();
-    }
-    0
 }
 
 pub fn main(

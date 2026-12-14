@@ -1,20 +1,13 @@
 //! Exact-behavior validation only; compiler tools do not use this executable.
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use std::io::{self, Read, Write};
 use std::mem::{align_of, offset_of, size_of};
 use urc_driver::fundamental_type_h::*;
 use urc_driver::target_model_h as target_model;
 use urc_driver::text_literal_h::*;
 use urc_driver::ud_suffix_h::IsUserDefinedSuffix;
-
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        return Vec::new();
-    }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-        .collect()
-}
 
 fn main() {
     let mut input = String::new();

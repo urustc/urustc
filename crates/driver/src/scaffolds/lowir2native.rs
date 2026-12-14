@@ -18,9 +18,7 @@ pub struct LowIR2NativeInvocation {
     pub optimization_level: i32,
     pub has_optimization_level: bool,
 }
-pub fn has_batch_stdin_arg(args: &[ByteString]) -> bool {
-    has_arg(args, b"--batch-stdin")
-}
+pub use crate::scaffold_common::has_batch_stdin_arg;
 pub fn parse_lowir2native_invocation(
     args: &[ByteString],
 ) -> Result<LowIR2NativeInvocation, ToolFailure> {
@@ -111,7 +109,6 @@ pub fn run_lowir2native_mode(
         args,
         cin,
         cout,
-        has_batch_stdin_arg,
         has_help_arg,
         super::tool_help::lowir2native_help_text,
         parse_lowir2native_invocation,

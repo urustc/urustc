@@ -9,6 +9,7 @@ use crate::compat::stream::DiagnosticStream;
 use crate::compat::tool_boundary::Arguments;
 use crate::compat::unordered_set::{StaticSetInsert, UnorderedSet};
 use crate::compat::{BadAlloc, RuntimeError, vector};
+pub use crate::tool_io::{HasBatchStdinArg, RunNotImplementedBatchMode};
 use std::ffi::CStr;
 
 pub const EndOfFile: i32 = -1;
@@ -220,25 +221,6 @@ impl<'a> PPTokenizer<'a> {
         }
         Ok(())
     }
-}
-
-pub fn HasBatchStdinArg(argv: &Arguments<'_>) -> Result<bool, StringError> {
-    for i in 1..argv.len() {
-        if ByteString::from_bytes(argv.get(i).to_bytes())?.as_bytes() == b"--batch-stdin" {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-pub fn RunNotImplementedBatchMode(cin: &mut StandardInput, cout: &mut dyn OutputStream) -> i32 {
-    let mut line = ByteString::new();
-    while cin.getline(&mut line, cout) {
-        cout.insert_bytes(b"EXIT_NOT_IMPLEMENTED");
-        cout.insert_char(b'\n');
-        cout.flush();
-    }
-    0
 }
 
 pub fn main(

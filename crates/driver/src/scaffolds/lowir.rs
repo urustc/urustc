@@ -69,7 +69,6 @@ pub fn run_lowir_mode(
         args,
         cin,
         cout,
-        has_batch_stdin_arg,
         has_help_arg,
         super::tool_help::lowir_help_text,
         parse_invocation,

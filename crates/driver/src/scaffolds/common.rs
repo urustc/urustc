@@ -41,20 +41,10 @@ impl ToolFailure {
     }
 }
 pub fn has_help_arg(args: &[ByteString]) -> bool {
-    for arg in args {
-        if arg.as_bytes() == b"--help" || arg.as_bytes() == b"-h" {
-            return true;
-        }
-    }
-    false
+    crate::tool_arguments::has_lowir_arg(args, c"--help", Some(c"-h"))
 }
 pub fn has_batch_stdin_arg(args: &[ByteString]) -> bool {
-    for arg in args {
-        if arg.as_bytes() == b"--batch-stdin" {
-            return true;
-        }
-    }
-    false
+    crate::tool_arguments::has_arg(args, b"--batch-stdin")
 }
 pub fn is_optimization_level(arg: &[u8], level: &mut i32) -> bool {
     if arg == b"-O0" {
@@ -88,10 +78,7 @@ pub(super) fn run_tool(
         &mut dyn OutputStream,
     ) -> Result<i32, ToolFailure>,
 ) -> i32 {
-    let result = (|| {
-        let args = collect_args(argv)?;
-        run(&args, cin, cout)
-    })();
+    let result = crate::tool_arguments::with_args(argv, |args| run(args, cin, cout));
     match result {
         Ok(status) => status,
         Err(e) => {
@@ -111,7 +98,6 @@ pub(super) fn run_lowir<I>(
     args: &[ByteString],
     cin: &mut StandardInput,
     cout: &mut dyn OutputStream,
-    has_batch_stdin_arg: impl FnOnce(&[ByteString]) -> bool,
     has_help_arg: impl FnOnce(&[ByteString]) -> bool,
     help: impl FnOnce() -> &'static CStr,
     parse_invocation: impl FnOnce(&[ByteString]) -> Result<I, ToolFailure>,

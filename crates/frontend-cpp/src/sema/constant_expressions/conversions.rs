@@ -93,7 +93,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         e: Node<'a, Expr>,
         out: &mut ConstValueDraft<'a>,
     ) -> Result<bool, AnalyzerFailure> {
-        let conv = RecordedConversion(e).map(Conversion::as_view);
+        let conv = Conversion::recorded_on(e).map(Conversion::as_view);
         self.converted(e, conv, out)
     }
     #[inline(never)]

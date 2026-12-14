@@ -74,7 +74,6 @@ pub fn run_lowiropt_mode(
         args,
         cin,
         cout,
-        has_batch_stdin_arg,
         has_help_arg,
         super::tool_help::lowiropt_help_text,
         parse_lowiropt_invocation,

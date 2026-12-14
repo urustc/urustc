@@ -12,7 +12,6 @@ use super::analyzer_keys_h::EntityPair;
 use super::ast_declarations_h::{CtorInitializer, MemInitializer};
 use super::ast_expressions_h::{
     BracedInitList, DeleteExpr, Expr, ExprKind, FunctionalCastExpr, IdExpr, LiteralExpr, NewExpr,
-    ParenExpr,
 };
 use super::ast_names_h::NameComponentKind;
 use super::ast_types_h::{
@@ -41,6 +40,7 @@ use super::small_list_h::SmallList;
 use super::target_model_h::default_new_alignment;
 use super::token_kind_h::TokenKind;
 use super::vtable_records_h::VirtualBase;
+use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::arena_h::{ArenaNode, InArena};
 use crate::compat::arena_slice::{ArenaCellSlice, ArenaSlice};
 use crate::compat::byte_string::{BorrowedCStr, ByteString};
@@ -103,14 +103,6 @@ fn object_class_handle(mut r#type: &Type) -> Option<GraphRef<'_, ClassEntity>> {
     } else {
         None
     }
-}
-
-#[inline(always)]
-fn without_parentheses(mut expr: Node<'_, Expr>) -> Node<'_, Expr> {
-    while let Some(paren) = expr.downcast::<ParenExpr>() {
-        expr = paren.get().inner.get();
-    }
-    expr
 }
 
 fn array_copy_source_node<'a>(init: &DraftView<'a, Initializer>) -> Option<Node<'a, Expr>> {
@@ -840,7 +832,7 @@ impl<'a> Analyzer<'a> {
             return Ok(None);
         }
         let arguments = [Some(source)];
-        let inner = without_parentheses(source);
+        let inner = WithoutParentheses(source);
         let inner_facts = req(inner.get().facts.get());
         let same_prvalue = inner_facts.category() == ValueCategory::PRValue
             && ClassOfRef(req(inner_facts.r#type.get())).is_some_and(|c| ptr::eq(c, entity_ref));
@@ -868,7 +860,7 @@ impl<'a> Analyzer<'a> {
         chosen: Option<&Candidate<'a>>,
         complete_object: bool,
     ) -> Result<Option<&'a Conversion>, AnalyzerFailure> {
-        let facts = req(without_parentheses(source).get().facts.get());
+        let facts = req(WithoutParentheses(source).get().facts.get());
         if facts.potential_result() {
             crate::compat::cpp_try!(self.potential_use(source, None, false));
         }

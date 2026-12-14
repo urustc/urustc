@@ -255,7 +255,7 @@ impl<'a> Analyzer<'a> {
             return Ok(false);
         }
         crate::compat::cpp_try!(Self::check_stack(self, expression.location));
-        let e = without_parentheses(expression);
+        let e = WithoutParentheses(expression);
         let Some(facts) = e.get().facts.get() else {
             return Ok(false);
         };
@@ -1002,7 +1002,7 @@ impl<'a> Analyzer<'a> {
         };
         if conversion_result {
             let arg0 = req(arguments[0]);
-            let source = req(without_parentheses(arg0).get().facts.get());
+            let source = req(WithoutParentheses(arg0).get().facts.get());
             let mut conversion = self.sequences_.at(chosen.first as usize);
             conversion.form = ConversionForm::Standard;
             conversion.target = entity_ref.base.r#type.get();
@@ -1337,7 +1337,7 @@ impl<'a> Analyzer<'a> {
             let limit = elements.len().min(param_list.len());
             for i in 0..limit {
                 let element = req(elements[i]);
-                let argument = without_parentheses(element);
+                let argument = WithoutParentheses(element);
                 let conversion = req(argument.get().facts.get()).conversion.borrow();
                 if conversion.is_some()
                     && !crate::compat::cpp_try!(self.check_narrowing(
@@ -1436,7 +1436,7 @@ impl<'a> Analyzer<'a> {
                 return Ok(None);
             }
             if !req(conversion.constructor).constructor.get() {
-                let facts = req(without_parentheses(single).get().facts.get());
+                let facts = req(WithoutParentheses(single).get().facts.get());
                 crate::compat::cpp_try!(self.apply_user_conversion(
                     DraftView::from_ref(facts),
                     &mut conversion,

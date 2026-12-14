@@ -643,10 +643,26 @@ impl<'a> Analyzer<'a> {
         Ok(true)
     }
 
-    pub(super) fn constexpr_default(
+    // Keep the query guard live through the lookup, the recursive plan and
+    // insertion. A failed plan must leave the cache untouched.
+    fn cached_constexpr_member(
+        &self,
+        member: &'a FunctionEntity,
+        plan: impl FnOnce() -> Result<bool, AnalyzerFailure>,
+    ) -> Result<bool, AnalyzerFailure> {
+        let _query = ConstexprQuery::new(self);
+        let known = self.constexpr_members_.find(ptr::from_ref(member).cast());
+        if known != PointerMap::kMissing {
+            return Ok(known != 0);
+        }
+        let result = cpp_try!(plan());
+        self.remember_constexpr(member, result)
+    }
+
+    fn cached_constexpr_constructor(
         &self,
         constructor: &'a FunctionEntity,
-        depth: u32,
+        plan: impl FnOnce() -> Result<bool, AnalyzerFailure>,
     ) -> Result<bool, AnalyzerFailure> {
         if !constructor.deleted.get()
             && self
@@ -656,16 +672,17 @@ impl<'a> Analyzer<'a> {
         {
             return Ok(true);
         }
-        let _query = ConstexprQuery::new(self);
-        let known = self
-            .constexpr_members_
-            .find(ptr::from_ref(constructor).cast());
-        if known != PointerMap::kMissing {
-            Ok(known != 0)
-        } else {
-            let result = cpp_try!(self.constexpr_default_plan(constructor, depth));
-            self.remember_constexpr(constructor, result)
-        }
+        self.cached_constexpr_member(constructor, plan)
+    }
+
+    pub(super) fn constexpr_default(
+        &self,
+        constructor: &'a FunctionEntity,
+        depth: u32,
+    ) -> Result<bool, AnalyzerFailure> {
+        self.cached_constexpr_constructor(constructor, || {
+            self.constexpr_default_plan(constructor, depth)
+        })
     }
 
     pub(super) fn constexpr_inheriting(
@@ -673,24 +690,9 @@ impl<'a> Analyzer<'a> {
         constructor: &'a FunctionEntity,
         depth: u32,
     ) -> Result<bool, AnalyzerFailure> {
-        if !constructor.deleted.get()
-            && self
-                .constexpr_constructor_facts_
-                .find(ptr::from_ref(constructor).cast())
-                != PointerMap::kMissing
-        {
-            return Ok(true);
-        }
-        let _query = ConstexprQuery::new(self);
-        let known = self
-            .constexpr_members_
-            .find(ptr::from_ref(constructor).cast());
-        if known != PointerMap::kMissing {
-            Ok(known != 0)
-        } else {
-            let result = cpp_try!(self.constexpr_inheriting_plan(constructor, depth));
-            self.remember_constexpr(constructor, result)
-        }
+        self.cached_constexpr_constructor(constructor, || {
+            self.constexpr_inheriting_plan(constructor, depth)
+        })
     }
 
     pub(super) fn constexpr_copy(
@@ -698,16 +700,7 @@ impl<'a> Analyzer<'a> {
         constructor: &'a FunctionEntity,
         depth: u32,
     ) -> Result<bool, AnalyzerFailure> {
-        let _query = ConstexprQuery::new(self);
-        let known = self
-            .constexpr_members_
-            .find(ptr::from_ref(constructor).cast());
-        if known != PointerMap::kMissing {
-            Ok(known != 0)
-        } else {
-            let result = cpp_try!(self.constexpr_copy_plan(constructor, depth));
-            self.remember_constexpr(constructor, result)
-        }
+        self.cached_constexpr_member(constructor, || self.constexpr_copy_plan(constructor, depth))
     }
 
     pub(super) fn constexpr_assignment(
@@ -715,16 +708,9 @@ impl<'a> Analyzer<'a> {
         assignment: &'a FunctionEntity,
         depth: u32,
     ) -> Result<bool, AnalyzerFailure> {
-        let _query = ConstexprQuery::new(self);
-        let known = self
-            .constexpr_members_
-            .find(ptr::from_ref(assignment).cast());
-        if known != PointerMap::kMissing {
-            Ok(known != 0)
-        } else {
-            let result = cpp_try!(self.constexpr_assignment_plan(assignment, depth));
-            self.remember_constexpr(assignment, result)
-        }
+        self.cached_constexpr_member(assignment, || {
+            self.constexpr_assignment_plan(assignment, depth)
+        })
     }
 
     pub(super) fn constexpr_default_plan(

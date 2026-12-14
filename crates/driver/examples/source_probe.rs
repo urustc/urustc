@@ -1,4 +1,7 @@
 //! Validation only: differential observations, never used by candidate tools.
+#[path = "support/bytes.rs"]
+mod bytes;
+use bytes::unhex;
 use std::alloc::Layout;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -45,15 +48,6 @@ fn source_hash(b: &SourceBuffer) -> u64 {
         b.begin_offset() as u64,
     );
     mix(h, b.data()[b.size() as usize] as u64)
-}
-fn unhex(s: &str) -> Vec<u8> {
-    if s == "-" {
-        return Vec::new();
-    }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-        .collect()
 }
 fn observe(mode: u8, bytes: &[u8]) {
     let token = mode & 1 != 0;
