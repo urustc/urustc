@@ -6,6 +6,7 @@ An asterisk marks a result at least 10 commits behind main, or outside its histo
 
 | Workload | Host | CPU | Measured commit | Commit date (UTC) | Age | Results |
 |---|---|---|---|---|---|---|
+| Public programs | EPYC | AMD EPYC 9V45 96-Core Processor | [`3b71d8107`](https://github.com/urustc/urustc/commit/3b71d8107985c128f1ca293f179417a0be0dde18) | 2026-12-14T06:45:13Z | 0 commits | [Results](epyc/report.md) |
 | cppgm | EPYC | AMD EPYC 9V74 80-Core Processor | [`e5c829ec2`](https://github.com/urustc/urustc/commit/e5c829ec2633a8d11e0d06f15dc9d976db18b9c1) | 2026-12-14T02:28:14Z | 16 commits | [Results](epyc/self-build.md) |
 | index-cpp | EPYC | AMD EPYC 9V74 80-Core Processor | [`26f129f52`](https://github.com/urustc/urustc/commit/26f129f529b348e49fb2c043e5f3a44e54d48725) | 2026-12-14T03:02:08Z | 14 commits | [Results](index-cpp/epyc/report.md) |
 | simdjson | EPYC | AMD EPYC 9V74 80-Core Processor | [`26f129f52`](https://github.com/urustc/urustc/commit/26f129f529b348e49fb2c043e5f3a44e54d48725) | 2026-12-14T03:02:08Z | 14 commits | [Results](simdjson/epyc/report.md) |
@@ -14,4 +15,5 @@ An asterisk marks a result at least 10 commits behind main, or outside its histo
 | cppgm | CI Intel | INTEL(R) XEON(R) PLATINUM 8573C | [`26f129f52`](https://github.com/urustc/urustc/commit/26f129f529b348e49fb2c043e5f3a44e54d48725) | 2026-12-14T03:02:08Z | 14 commits | [Results](github-intel/self-build.md) |
 | boost/o3 | CI Intel | Intel(R) Xeon(R) 6975P-C | [`26f129f52`](https://github.com/urustc/urustc/commit/26f129f529b348e49fb2c043e5f3a44e54d48725) | 2026-12-14T03:02:08Z | 14 commits | [Results](boost/o3/github-intel/report.md) |
 | internal | CI Intel | INTEL(R) XEON(R) PLATINUM 8573C | [`3b71d8107`](https://github.com/urustc/urustc/commit/3b71d8107985c128f1ca293f179417a0be0dde18) | 2026-12-14T06:45:13Z | 0 commits | [Results](internal/github-intel/report.md) |
+| Backend performance | x86-64 | AMD EPYC 9V45 96-Core Processor | [`3b71d8107`](https://github.com/urustc/urustc/commit/3b71d8107985c128f1ca293f179417a0be0dde18) | 2026-12-14T06:45:13Z | 0 commits | [Results](backend/x86_64-linux-gnu/report.md) |
 | Backend performance | WASI | AMD EPYC 9V45 96-Core Processor | [`26f129f52`](https://github.com/urustc/urustc/commit/26f129f529b348e49fb2c043e5f3a44e54d48725) | 2026-12-14T03:02:08Z | 14 commits | [Results](backend/wasm32-wasip1/report.md) |
