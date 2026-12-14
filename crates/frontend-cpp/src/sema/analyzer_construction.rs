@@ -14,15 +14,15 @@ use super::ast_expressions_h::{
     BracedInitList, DeleteExpr, Expr, ExprKind, FunctionalCastExpr, IdExpr, LiteralExpr, NewExpr,
     ParenExpr,
 };
-use super::ast_names_h::{Name, NameComponentKind};
+use super::ast_names_h::NameComponentKind;
 use super::ast_types_h::{
-    DeclSpecKind, Declarator, DeclaratorSuffixKind, Initializer, InitializerKind, TypeId,
+    DeclSpecKind, DeclaratorSuffixKind, Initializer, InitializerKind, TypeId,
 };
 use super::constant_interpreter_h::ConstantInterpreter;
 use super::conversions_cpp::IndirectVirtualBases;
 use super::conversions_h::{ClassOfRef, IsIntegralOrUnscopedEnum, IsObjectPointer, IsVoid};
 use super::declaration_records_h::{ConstructionKind, Specifiers};
-use super::entity_records_h::{BaseClass, ClassEntity, DataMember, EntityKind, VariableEntity};
+use super::entity_records_h::{BaseClass, ClassEntity, EntityKind, VariableEntity};
 use super::expression_facts_h::{
     Conversion, ConversionDraft, ConversionForm, ConversionRank, ExprFacts, ValueCategory,
     kBoundMember, kFlexibleElements, kIncompleteDelete, kOverloadSet, kSizedArrayDelete,
@@ -35,7 +35,7 @@ use super::instantiation_context_h::{InstantiationContext, SoftSubstitution};
 use super::integral_arithmetic_h::{IntegralKind, IntegralKindOf};
 use super::lookup_h::{LookupFilter, LookupResult, NameLookup};
 use super::pointer_map_h::PointerMap;
-use super::semantic_graph_h::{Binding, BindingKind, FunctionList, Scope, ScopeKind};
+use super::semantic_graph_h::{Binding, BindingKind, Scope, ScopeKind};
 use super::semantic_types_h::{Constant, RefQualifier, Type, TypeKind, kConst};
 use super::small_list_h::SmallList;
 use super::target_model_h::default_new_alignment;
@@ -2112,4 +2112,3 @@ pub(super) mod allocation_queries {
 mod constructor_plans;
 #[path = "analyzer_construction/destruction.rs"]
 mod destruction;
-use destruction::is_object_pointer_type;

@@ -7,7 +7,7 @@ use super::ast_types_h::{Initializer, InitializerKind};
 use super::binding_records_h::{BindingEntity, Decomposition, DecompositionForm};
 use super::conversions_h::{ClassOfRef, IsIntegralOrUnscopedEnum};
 use super::declaration_records_h::{DeclaratorInfo, Specifiers};
-use super::entity_records_h::{ClassEntity, Entity, EntityKind, NamespaceEntity, VariableEntity};
+use super::entity_records_h::{ClassEntity, EntityKind, NamespaceEntity, VariableEntity};
 use super::expression_facts_h::{ValueCategory, kImplicit};
 use super::function_records_h::{FunctionEntity, head_ref};
 use super::fundamental_type_h::FundamentalType;

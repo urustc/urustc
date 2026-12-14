@@ -7,13 +7,11 @@ use super::super::ast_expressions_h::{
     ChooseExpr, GenericAssociation, GenericExpr, KeywordLiteralExpr, SelectionExpr, SelectionKind,
 };
 use super::super::ast_h::{Expr, ExprKind};
-use super::super::parser_h::Parser;
 use super::super::token_kind_h::TokenKind;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Ps, Staged, StagedParser};
 use crate::compat::node::{DraftVal, Node};
 use crate::compat::stage::Spec;
-use crate::compat::zeroed::Zeroed;
 
 type S<'a> = Staged<'a, (), ()>;
 

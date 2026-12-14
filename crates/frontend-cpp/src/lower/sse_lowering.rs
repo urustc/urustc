@@ -41,7 +41,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
     }
 }
 
-use super::ast_expressions_h::{CallExpr, Expr};
+use super::ast_expressions_h::CallExpr;
 use super::conversions_h::IsFloating;
 use super::function_lowering_h::{ConversionContext, Place};
 use super::gnu_builtins_h::VectorLanewiseOp as V;

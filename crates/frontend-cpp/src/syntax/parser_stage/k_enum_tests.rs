@@ -9,7 +9,6 @@
 use super::super::ast_declarations_h::EnumSpecifier;
 use super::super::ast_h::{Attribute, AttributeKind};
 use super::super::name_scopes_h::ScopeRef;
-use super::super::parser_h::Parser;
 use super::k_lift_tests::NoLambdas;
 use super::k3_scope_attack_tests::with_parser;
 use super::{AttributeChain, FreshAttributes, Ps, Staged};

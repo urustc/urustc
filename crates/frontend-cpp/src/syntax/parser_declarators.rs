@@ -17,7 +17,6 @@ use super::parser_stage::{AttributeChain, FreshAttributes, Ps, Staged, StagedPar
 use super::parser_state_h::{ParserFailure, ParserState, ParserThrown};
 use super::scratch_list_h::RecordFrame;
 use super::source_language_h::CEdition;
-use super::token_kind_h::IsAlternativeSpelling;
 use super::token_kind_h::TokenKind;
 use crate::compat::BadAlloc;
 use crate::compat::node::Must as _;

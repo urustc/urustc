@@ -3,7 +3,7 @@
 // body deferred over real tokens and replayed, a handler sequence, and
 // declaration sequences and the translation unit over real tokens.
 // Run under Miri in both borrow models.
-use super::super::ast_declarations_h::{FunctionBody, FunctionDecl};
+use super::super::ast_declarations_h::FunctionDecl;
 use super::super::ast_expressions_h::LambdaExpr;
 use super::super::ast_h::{
     Attribute, BracedInitList, CompoundStmt, Decl, DeclKind, Expr, ExprKind, Handler, IdExpr, Name,
@@ -13,9 +13,7 @@ use super::super::ast_names_h::NameComponent;
 use super::super::identifier_table_h::Identifier;
 use super::super::name_scopes_h::ScopeRef;
 use super::super::parser_constraints::ConstraintDeps;
-use super::super::parser_h::{
-    DeclContext, DeclaratorMode, NameInfo, NameMode, Parser, TypeIdContext,
-};
+use super::super::parser_h::{DeclContext, DeclaratorMode, NameInfo, NameMode, TypeIdContext};
 use super::super::parser_names::NameDeps;
 use super::super::parser_state_h::{AngleFence, ParserFailure, TemplateListKey};
 use super::super::parser_unit::UnitDeps;
@@ -25,11 +23,10 @@ use super::k3_scope_attack_tests::{with_parser, with_parser_tokens};
 use super::{
     CommitDeps, LambdaQueue, Ps, QueueMark, QueuedBody, ReadingLambdas, Staged, StagedParser,
 };
-use crate::compat::node::{DraftVal, LateRecord, Node, RefNode};
+use crate::compat::node::{DraftVal, Node, RefNode};
 use crate::compat::scratch_list_h::NodeFrame;
 use crate::compat::stage::{LiftNode, Spec, Speculated};
 use std::cell::RefCell;
-use std::ptr;
 
 /// The grammar the staged functions call: a function body that notes
 /// what it was given, a lambda body that parses nothing, nothing else.

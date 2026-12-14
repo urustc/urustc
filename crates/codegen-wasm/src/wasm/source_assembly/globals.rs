@@ -20,7 +20,6 @@ use crate::compat::{
     ordered_map::OrderedMap,
     vector,
 };
-use std::ffi::CStr;
 
 type GlobalNames = OrderedMap<ByteString, u32>;
 

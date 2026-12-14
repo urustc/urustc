@@ -6,7 +6,7 @@ use super::ast_expressions_h::{
 use super::ast_statements_h::*;
 use super::ast_types_h::{Initializer, InitializerKind};
 use super::conversions_h::{ClassOf, ClassOfRef};
-use super::entity_records_h::{EntityKind, VariableEntity};
+use super::entity_records_h::VariableEntity;
 use super::expression_facts_h::*;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{
@@ -1579,7 +1579,5 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
 
 #[path = "cleanup_lowering/exception_paths.rs"]
 mod exception_paths;
-use exception_paths::MemberTemplateSpecialization;
 #[path = "cleanup_lowering/object_lifetime.rs"]
 mod object_lifetime;
-use object_lifetime::NonInlineDestructor;

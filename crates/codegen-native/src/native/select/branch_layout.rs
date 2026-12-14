@@ -1,7 +1,7 @@
 use super::block_placement_h::{
     PlacingFrequency, block_frequencies_scoped, place_blocks, place_cold_blocks,
 };
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::kNoId;
 use super::mir_cleanup_h::*;
 use super::mir_h::*;

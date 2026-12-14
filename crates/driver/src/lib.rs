@@ -3,8 +3,7 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 pub use urc_asm::*;
 pub use urc_backend::*;
@@ -64,6 +63,8 @@ pub mod make_dependencies_h;
 pub mod native_assembly_cpp;
 #[path = "driver/native_assembly.rs"]
 pub mod native_assembly_h;
+#[path = "scaffolds/not_implemented.rs"]
+pub mod not_implemented;
 #[path = "posttoken.rs"]
 pub mod posttoken_cpp;
 #[path = "scaffolds/posttoken.rs"]
@@ -82,7 +83,9 @@ pub mod preproc_cpp;
 pub mod preproc_scaffold_cpp;
 #[path = "scaffolds/common.rs"]
 mod scaffold_common;
+pub mod test_runner;
 mod tool_arguments;
+pub mod tool_help;
 mod tool_io;
 mod tool_program;
 #[path = "driver/toolchain/execution.rs"]

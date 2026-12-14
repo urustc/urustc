@@ -1,4 +1,4 @@
-use super::arena_h::{Arena, Mark, MonotonicArena};
+use super::arena_h::MonotonicArena;
 use super::ast_h::*;
 use super::fundamental_type_h::FundamentalType;
 use super::gnu_builtins_h::GnuTrait;
@@ -8,21 +8,20 @@ use super::name_conflicts_h::{NameConflicts, StatementConflict};
 use super::name_scopes_h::{Change, NameBinding, NameScopes, ScopeKind, ScopeRef};
 use super::parse_token_stream_h::{
     ParseToken, ParseTokenFailure, ParseTokenKind, ParseTokenStream, ParseTokenThrown, PragmaLog,
-    StoredToken, StoredValue, TokenRun, kFirstShiftHalf,
+    StoredToken, StoredValue, kFirstShiftHalf,
 };
 use super::pointer_map_h::PointerMap;
 use super::scratch_list_h::ScratchStack;
 use super::source_buffer_h::SourceFailure;
 use super::telemetry_h::{Counter, SmallCounter};
 use super::token_kind_h::TokenKind;
+use crate::compat::BadAlloc;
 use crate::compat::arena_slice::CountedBytes;
-use crate::compat::node::{DerivedNode, Must as _};
+use crate::compat::node::Must as _;
 use crate::compat::reentrant::Slot;
 use crate::compat::stage::RunSlot;
 use crate::compat::storage_slot::StorageSlot;
-use crate::compat::{BadAlloc, CppDefault};
 use std::cell::Cell;
-use std::mem::MaybeUninit;
 
 #[derive(Clone, Copy)]
 pub struct ParserCounters {

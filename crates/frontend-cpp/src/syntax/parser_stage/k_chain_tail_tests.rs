@@ -7,7 +7,6 @@
 // filled past the arena's first block, so a link left into rewound
 // storage reads freed memory under Miri (both borrow models).
 use super::super::ast_h::Attribute;
-use super::super::parser_h::Parser;
 use super::k_lift_tests::NoLambdas;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Ps, Staged};

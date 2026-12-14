@@ -7,7 +7,7 @@ use super::{
     assembly_parser_h::{SymbolLookup, SymbolLookupBase, SymbolUse},
     backend_error_h::BackendError,
     internal_error_h::InternalError,
-    native_asm_module_symbols_h::{Alias, ModuleSymbolLookup, ModuleSymbols, NumericLabel},
+    native_asm_module_symbols_h::{Alias, ModuleSymbolLookup, ModuleSymbols},
     object_file_h::{Binding, ObjectFile, Symbol, SymbolType, kAbsoluteSection, kUndefinedSection},
     target_h::Target,
     target_model_h::is_darwin,

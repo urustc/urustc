@@ -254,7 +254,8 @@ pub(in super::super) fn with_propagation_users<'b, 'i, 't, R>(
 }
 /// Builds the same two user-index walks as constant propagation.
 #[inline(never)]
-pub(in super::super) fn propagation_users(
+#[cfg(test)]
+pub(super) fn propagation_users(
     body: &FunctionBody,
     user_first: &mut [u32],
     users: &mut Vec<InstId>,

@@ -52,7 +52,7 @@ pub unsafe extern "C" fn main(argc: c_int, argv: *const *const c_char) -> c_int 
     }
     let status =
         urc_driver::compat::process::run_tool(entry, |args, cin, cout, cerr, clog_state| {
-            urc_driver::test_runner_cpp::main(args, cin, cout, cerr, clog_state, crate::tool_main)
+            urc_driver::test_runner::main(args, cin, cout, cerr, clog_state, crate::tool_main)
         });
     #[cfg(target_os = "wasi")]
     urc_driver::compat::standard_streams::flush_standard_output_at_exit();

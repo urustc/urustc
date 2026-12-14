@@ -1,5 +1,5 @@
-use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText, Text};
+use super::codegen_error::Error;
 use super::ir_symbol_model_h as ir;
 use super::lowir_instruction_h::{Constant, Literal, kNoId};
 use super::lowir_interface_h::*;

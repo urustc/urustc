@@ -8,8 +8,8 @@ use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_expressions_h::LabelAddressExpr;
 use super::conversions_h::{ClassOfRef, IsFloating, IsVoid};
 use super::entity_records_h::{
-    ClassEntity, DataMember, Entity, EntityKind, EnumEntity, NamespaceEntity,
-    TemplateParameterEntity, VariableEntity,
+    ClassEntity, DataMember, Entity, EntityKind, NamespaceEntity, TemplateParameterEntity,
+    VariableEntity,
 };
 use super::function_records_h::{
     AllocationRole, ArgumentsOf, BuiltinFunction, ClosureFacts, CopyKind, FunctionEffect,
@@ -834,7 +834,7 @@ crate::compat::thrown_exception! {
         Analysis(AnalyzerFailure),
         Internal(super::internal_error_h::InternalError),
         Debug(super::debug_info_h::DebugFailure),
-        Stream(super::allocation_cpp::Error),
+        Stream(super::codegen_error::Error),
         Exception(super::machine_exception_analysis_h::ExceptionError),
     }
 }
@@ -2270,4 +2270,3 @@ mod type_encoding;
 use type_encoding::LibraryName;
 #[path = "symbol_lowering/expressions.rs"]
 mod expressions;
-use expressions::{DeclaredClassInstantiation, ExplicitVisibility};

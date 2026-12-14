@@ -2,7 +2,7 @@ use super::{
     allocation_cpp::Error,
     asm_model_h::Dialect,
     assembly_module_expand_h::ModuleExpander,
-    assembly_module_text_h::{ModuleError, ModuleErrorKind, ModuleLine, module_lines},
+    assembly_module_text_h::{ModuleErrorKind, ModuleLine, module_lines},
     backend_error_h::BackendError,
     lowir_program_h::{FunctionBody, Program},
     native_asm_binding_h::prepare_assembly_source,

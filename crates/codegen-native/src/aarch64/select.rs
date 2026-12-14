@@ -769,7 +769,7 @@ impl Selector<'_> {
                             let next = next_u32 as usize;
                             if exceptions
                                 .analysis
-                                .blocks_
+                                .blocks()
                                 .get(next)
                                 .is_some_and(|b| !b.reachable)
                                 || exceptions
@@ -784,7 +784,7 @@ impl Selector<'_> {
                         if exceptions
                             .layout_of
                             .get(block as usize)
-                            .and_then(|&idx| exceptions.analysis.blocks_.get(idx as usize))
+                            .and_then(|&idx| exceptions.analysis.blocks().get(idx as usize))
                             .is_some_and(|b| !b.reachable)
                         {
                             continue;

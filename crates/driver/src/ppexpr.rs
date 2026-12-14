@@ -10,8 +10,7 @@ use super::language_mode_h::{LanguageModeFailure, ReadTokenToolMode};
 use super::pp_arithmetic_h::PPValue;
 use super::pp_lexer_h::PPLexer;
 use super::source_buffer_h::{
-    FormatSourceError, ReadSourceFailure, ReadSourceFailureKind, SourceBuffer, SourceFailure,
-    SourceFailureKind,
+    FormatSourceError, ReadSourceFailureKind, SourceBuffer, SourceFailure, SourceFailureKind,
 };
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;

@@ -9,7 +9,7 @@ use super::ast_statements_h::RangeForStmt;
 use super::ast_types_h::{Declarator, Initializer, InitializerKind};
 use super::conversions_h::ClassOfRef;
 use super::declaration_records_h::{DeclaratorInfo, Specifiers};
-use super::entity_records_h::{ClassEntity, Entity, EntityKind, VariableEntity};
+use super::entity_records_h::{ClassEntity, EntityKind, VariableEntity};
 use super::expression_facts_h::{
     ExprFacts, ValueCategory, kAnonymousMember, kDependentUse, kFolded, kImplicit, kImplicitThis,
 };

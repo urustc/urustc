@@ -1,7 +1,4 @@
-use crate::compat::{
-    BadAlloc,
-    byte_string::{ByteString, StringError},
-};
+use crate::compat::byte_string::{ByteString, StringError};
 use crate::*;
 
 /// The exclusively borrowed C-library program after successful validation.
@@ -18,7 +15,7 @@ impl<'a> LibraryNative<'a> {
         self.0.target
     }
 
-    pub(crate) fn recover_jump_thunks(&mut self) -> Result<(), allocation_cpp::Error> {
+    pub(crate) fn recover_jump_thunks(&mut self) -> Result<(), codegen_error::Error> {
         object_compiler_h::recover_jump_thunks(self.0, mir_h::EhModel::Host)
     }
 
@@ -45,7 +42,7 @@ impl<'a> LibraryNative<'a> {
         level: i32,
         position_independent: bool,
         target: target_h::Target,
-    ) -> Result<bool, allocation_cpp::Error> {
+    ) -> Result<bool, codegen_error::Error> {
         object_compiler_h::compile_object(
             self.0,
             output,

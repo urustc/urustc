@@ -1,6 +1,6 @@
-use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_cpp::{r#type, valid_type};
 use super::backend_lowir_c_module_h::{BodyRecords, CppgmLowir, ErrorText, Record};
+use super::codegen_error::Error;
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape, CAM_VARIADIC};
 use super::lowir_aggregate_shape_h::{merge_shape, scalar_element, shape};
 use super::lowir_interface_h::{

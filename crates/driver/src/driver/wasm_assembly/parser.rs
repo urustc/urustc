@@ -13,7 +13,6 @@ use super::{
 };
 use crate::compat::{byte_string::ByteString, vector};
 use crate::token_input::RetainedTokens;
-use std::ffi::CStr;
 
 impl<'a> Parser<'a, '_> {
     pub(super) fn symbol(&mut self, spelling: &[u8], kind: Kind) -> Result<u32, Error> {

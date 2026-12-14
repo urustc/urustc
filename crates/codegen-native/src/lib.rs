@@ -3,13 +3,13 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 use urc_asm::*;
 use urc_common::*;
 use urc_lowir::*;
 use urc_lowir_opt::*;
+pub use urc_machine::*;
 #[path = "aarch64/abi/arguments.rs"]
 pub mod aarch64_abi_cpp;
 #[path = "aarch64/abi.rs"]
@@ -118,8 +118,6 @@ pub mod assembly_transfers_cpp;
 pub mod backend_cpp;
 #[path = "native/backend.rs"]
 pub mod backend_h;
-#[path = "machine/backend_options.rs"]
-pub mod backend_options_h;
 #[path = "native/select/block_placement/cold_blocks.rs"]
 pub mod block_placement_cpp;
 #[path = "native/select/block_placement.rs"]
@@ -134,8 +132,6 @@ pub mod call_abi_cpp;
 pub mod call_abi_h;
 #[path = "native/x86/code_location.rs"]
 pub mod code_location_h;
-#[path = "machine/constant_division.rs"]
-pub mod constant_division_h;
 #[path = "native/select/constant_stores.rs"]
 pub mod constant_stores_cpp;
 #[path = "native/runtime/cpu_query.rs"]
@@ -200,8 +196,6 @@ pub mod emitter_h;
 pub mod emitter_memory_cpp;
 #[path = "native/x86/emitter_vector.rs"]
 pub mod emitter_vector_cpp;
-#[path = "machine/exact_division.rs"]
-pub mod exact_division_h;
 #[path = "native/image/executable_file/writing.rs"]
 pub mod executable_file_cpp;
 #[path = "native/image/executable_file.rs"]
@@ -224,8 +218,6 @@ pub mod function_census_h;
 pub mod function_selector_h;
 #[path = "native/select/global_allocation.rs"]
 pub mod global_allocation_cpp;
-#[path = "machine/global_data/addresses.rs"]
-pub mod global_data_cpp;
 #[path = "native/image/global_data.rs"]
 pub mod global_data_h;
 #[path = "native/object/host_builtins.rs"]
@@ -256,58 +248,6 @@ pub mod loop_layout_cpp;
 pub mod loop_split_cpp;
 #[path = "native/select/loop_split.rs"]
 pub mod loop_split_h;
-#[path = "machine/block_frequency.rs"]
-pub mod machine_block_frequency_h;
-#[path = "machine/block_layout/placement.rs"]
-pub mod machine_block_layout_cpp;
-#[path = "machine/block_layout.rs"]
-pub mod machine_block_layout_h;
-#[path = "machine/builtin_contract.rs"]
-pub mod machine_builtin_contract_h;
-#[path = "machine/call_arguments/types.rs"]
-pub mod machine_call_arguments_cpp;
-#[path = "machine/call_arguments.rs"]
-pub mod machine_call_arguments_h;
-#[path = "machine/exception_analysis.rs"]
-pub mod machine_exception_analysis_h;
-#[path = "machine/exception_clauses.rs"]
-pub mod machine_exception_clauses_h;
-#[path = "machine/exception_layout/analysis.rs"]
-pub mod machine_exception_layout_cpp;
-#[path = "machine/exception_layout.rs"]
-pub mod machine_exception_layout_h;
-#[path = "machine/exception_predecessors.rs"]
-pub mod machine_exception_predecessors_h;
-#[path = "machine/exception_regions.rs"]
-pub mod machine_exception_regions_cpp;
-#[path = "machine/exception_tables/clauses.rs"]
-pub mod machine_exception_tables_cpp;
-#[path = "machine/exception_tables.rs"]
-pub mod machine_exception_tables_h;
-#[path = "machine/frame_lifetimes/slots.rs"]
-pub mod machine_frame_lifetimes_cpp;
-#[path = "machine/frame_lifetimes.rs"]
-pub mod machine_frame_lifetimes_h;
-#[path = "machine/global_data.rs"]
-pub mod machine_global_data_h;
-#[path = "machine/interval_slots.rs"]
-pub mod machine_interval_slots_h;
-#[path = "machine_model.rs"]
-pub mod machine_model_h;
-#[path = "machine/parallel_register_moves.rs"]
-pub mod machine_parallel_register_moves_h;
-#[path = "machine/register_pressure/analysis.rs"]
-pub mod machine_register_pressure_cpp;
-#[path = "machine/register_pressure.rs"]
-pub mod machine_register_pressure_h;
-#[path = "machine/ssa_liveness.rs"]
-pub mod machine_ssa_liveness_h;
-#[path = "machine/ssa_segments.rs"]
-pub mod machine_ssa_segments_h;
-#[path = "machine/wide_helpers/legalization.rs"]
-mod machine_wide_helpers_cpp;
-#[path = "machine/wide_helpers.rs"]
-pub mod machine_wide_helpers_h;
 #[path = "native/object/macho_encoder.rs"]
 pub mod macho_encoder_h;
 #[path = "native/image/macho_executable.rs"]
@@ -450,10 +390,6 @@ pub mod operand_h;
 pub mod operand_roles_h;
 #[path = "native/select/operands.rs"]
 pub mod operands_cpp;
-#[path = "machine/phi_inputs/incoming.rs"]
-pub mod phi_inputs_cpp;
-#[path = "machine/phi_inputs.rs"]
-pub mod phi_inputs_h;
 #[path = "native/select/register_allocation.rs"]
 pub mod register_allocation_cpp;
 #[path = "native/mir/registers.rs"]
@@ -482,10 +418,6 @@ pub mod selector_facts_h;
 pub mod selector_h;
 #[path = "native/select/selector_state.rs"]
 pub mod selector_state_h;
-#[path = "machine/shrink_region/blocks.rs"]
-pub mod shrink_region_cpp;
-#[path = "machine/shrink_region.rs"]
-pub mod shrink_region_h;
 #[path = "native/select/shrink_wrap/frame_placement.rs"]
 pub mod shrink_wrap_cpp;
 #[path = "native/select/shrink_wrap.rs"]

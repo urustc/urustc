@@ -5,6 +5,7 @@ use std::convert::Infallible;
 use std::marker::PhantomPinned;
 
 #[repr(C)]
+#[derive(Default)]
 pub struct SelectStats {
     pub functions: Counter,
     pub lowir_instructions: Counter,
@@ -42,59 +43,6 @@ pub struct SelectStats {
     pub defined_in_plan: Counter,
     pub defined_other_register: Counter,
     pub defined_frame: Counter,
-}
-impl Default for SelectStats {
-    fn default() -> Self {
-        Self {
-            functions: zero_counter(),
-            lowir_instructions: zero_counter(),
-            mir_instructions: zero_counter(),
-            spills: zero_counter(),
-            homes: zero_counter(),
-            lazy_addresses: zero_counter(),
-            folded_loads: zero_counter(),
-            fused_compares: zero_counter(),
-            promoted_slots: zero_counter(),
-            dead_slots: zero_counter(),
-            global_registers: zero_counter(),
-            liveness_steps: zero_counter(),
-            hull_fallbacks: zero_counter(),
-            edge_blocks: zero_counter(),
-            eh_walks: zero_counter(),
-            eh_states: zero_counter(),
-            threaded_blocks: zero_counter(),
-            layout_branches: zero_counter(),
-            strlen_prefixes: zero_counter(),
-            dynamic_copies: zero_counter(),
-            jump_tables: zero_counter(),
-            rotated_loops: zero_counter(),
-            dispatch_tails: zero_counter(),
-            loop_splits: zero_counter(),
-            home_splits: zero_counter(),
-            ordered_frames: zero_counter(),
-            dead_frame_stores: zero_counter(),
-            shared_frame_objects: zero_counter(),
-            register_grants: zero_counter(),
-            register_releases: zero_counter(),
-            grant_busy: zero_counter(),
-            grant_busy_parameters: zero_counter(),
-            grant_busy_values: zero_counter(),
-            defined_in_plan: zero_counter(),
-            defined_other_register: zero_counter(),
-            defined_frame: zero_counter(),
-        }
-    }
-}
-// The original counters initialize from integer zero in both telemetry arms.
-fn zero_counter() -> Counter {
-    #[cfg(not(feature = "telemetry-off"))]
-    {
-        0
-    }
-    #[cfg(feature = "telemetry-off")]
-    {
-        Counter::from_value(0)
-    }
 }
 
 // state_ owns exactly one persistent

@@ -52,7 +52,7 @@ fn string_state(s: &ByteString) {
     print!(" {} {}", hex(s.as_bytes()), s.capacity());
 }
 fn main() {
-    use urc_driver::tool_help_text_h::*;
+    use urc_driver::tool_help::*;
     use urc_driver::{
         host_environment_h as host, preprocessor_h::PreprocessorOptions, target_h::host_target,
     };

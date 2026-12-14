@@ -19,7 +19,6 @@ use super::extended_float_h::{
 };
 use super::function_lowering_h::{FunctionLowering, FunctionLoweringScope, FunctionLoweringState};
 use super::function_records_h::{FunctionEntity, SubobjectInit};
-use super::identifier_table_h::Identifier;
 use super::integral_arithmetic_h::{ConvertIntegral, IntegralKind, IntegralKindOf};
 use super::ir_symbol_model_h::{GSM_READONLY, GSM_THREAD_LOCAL, SBM_INTERNAL, SBM_WEAK};
 use super::lowir_builder_cpp::integer_literal;
@@ -1833,8 +1832,7 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
     }
 }
 
-#[path = "global_lowering/static_values.rs"]
-mod static_values;
-use static_values::{FloatingArithmetic, IsBaseClass};
 #[path = "global_lowering/static_initialization.rs"]
 mod static_initialization;
+#[path = "global_lowering/static_values.rs"]
+mod static_values;

@@ -3,11 +3,8 @@
 use super::super::ast_h::*;
 use super::super::name_scopes_h::{NameBinding, NameCategory, ScopeKind, ScopeRef};
 use super::super::parser_h::Parser;
-use super::super::parser_state_h::{Checkpoint, ParserState};
 use super::k3_scope_attack_tests::with_parser;
 use crate::compat::stage::{Spec, Speculated};
-use crate::compat::zeroed::Zeroed;
-use std::ptr;
 
 /// Syntax requests made first: more than the arena's first block, so the
 /// recorded syntax sits in a block the region's restore frees.

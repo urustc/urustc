@@ -1,5 +1,4 @@
 use super::lowir_debug_info_h::*;
-use super::lowir_instruction_h::*;
 use super::lowir_text_lexer_h::TokenKind;
 use super::lowir_text_parser_cpp::ParseResult;
 use super::lowir_text_parser_h::Parse;

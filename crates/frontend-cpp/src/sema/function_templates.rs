@@ -26,7 +26,6 @@ use crate::compat::arena_h::{ArenaNode, KeySlice};
 use crate::compat::arena_link::Link;
 use crate::compat::arena_slice::{all_some_refs, refs_as_opt_refs};
 use crate::compat::byte_string::BorrowedCStr;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{DraftVal, DraftView, Node};
 use std::ptr;

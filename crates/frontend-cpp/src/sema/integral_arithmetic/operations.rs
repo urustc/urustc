@@ -5,7 +5,6 @@ pub use super::constant_evaluator_cpp::{
     HeldAsConstant, HeldAsWideConstant, IsSignedConstant, Representable, WideOf,
 };
 use super::constant_values_h::WideBits;
-use super::entity_records_h::EnumEntity;
 use super::fundamental_type_h::FundamentalType;
 use super::integral_arithmetic_h::IntegralKind;
 use super::semantic_types_h::{Type, TypeKind};

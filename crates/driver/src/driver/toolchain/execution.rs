@@ -58,7 +58,7 @@ use crate::compat::{
     file_input::{path_prefix, stat_path},
     file_output::FileOutput,
     host_metrics,
-    output_stream::{ClassicOutputStream, OutputStream, OutputStreamBuffer},
+    output_stream::{ClassicOutputStream, OutputStream},
     owned::Owned,
     standard_streams::{StandardError, StandardInput},
     stdio, vector,
@@ -2315,12 +2315,7 @@ pub(super) use source_output_owners::{
 mod options;
 pub use options::parse;
 pub(crate) use options::{append_macro_define, append_macro_undefine};
-use options::{
-    configure_compile_output, configure_mode_macros, configure_preprocessor,
-    configure_source_preprocessor, configure_x86_code_options, configure_x86_target,
-    input_language, link_for_host, native_unwind_tables, parse_wasm_stack_size, position_option,
-    source_group_preprocessor, x86_code_option, x86_float_option,
-};
+use options::{link_for_host, native_unwind_tables, source_group_preprocessor};
 #[path = "execution/native_inputs.rs"]
 mod native_inputs;
 pub use native_inputs::{
@@ -2328,7 +2323,6 @@ pub use native_inputs::{
     find_library, object_eh_model, regular_file,
 };
 use native_inputs::{
-    compile_lto_object, compile_native_sources, compile_output_suffix, default_output_name,
-    host_link_mode, lower_source, output_name, write_native_output, write_side_dependencies,
-    write_unit_lowir,
+    compile_native_sources, default_output_name, host_link_mode, lower_source, output_name,
+    write_side_dependencies,
 };

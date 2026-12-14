@@ -12,7 +12,7 @@ use super::runtime_h::*;
 use super::runtime_support_h::*;
 use super::target_h::Target;
 use crate::compat::{BadAlloc, byte_string::ByteString, vector};
-use std::{ffi::CStr, ptr};
+use std::ffi::CStr;
 
 pub const kInitArrayStart: &[u8] = b"__cppgm_init_array_start";
 pub const kInitArrayEnd: &[u8] = b"__cppgm_init_array_end";

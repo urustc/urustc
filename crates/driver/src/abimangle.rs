@@ -1,13 +1,13 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-use super::abi_encoder_h::{EncoderError, EncoderErrorKind};
+use super::abi_encoder_h::EncoderErrorKind;
 use super::abi_fact_reader_cpp::{FactFileError, FactReadError, mangle_fact_files};
-use super::abi_graph_h::{GraphError, GraphErrorKind};
+use super::abi_graph_h::GraphErrorKind;
 use super::abi_stats_h::AbiMangleStats;
 use super::file_handle_h::FileHandle;
 use super::internal_error_h::CPPGM_EXIT_INTERNAL_ERROR;
 use super::telemetry_h;
 use super::tool_errors_h::{InputOutputError, InvocationError};
-use super::tool_help_text_h::abimangle_help_text;
+use super::tool_help::abimangle_help_text;
 use crate::compat::BadAlloc;
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::file_input::path_prefix;
@@ -15,8 +15,8 @@ use crate::compat::host_metrics;
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::StandardError;
 use crate::compat::tool_boundary::Arguments;
-use crate::compat::{stdio, vector};
-use std::{ffi::CStr, ptr};
+use crate::compat::vector;
+use std::ffi::CStr;
 
 pub struct Invocation {
     outfile: ByteString,

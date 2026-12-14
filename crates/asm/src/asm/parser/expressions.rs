@@ -7,7 +7,7 @@ use super::assembly_module_expression_h::{
 use super::assembly_module_text_h::{ModuleCursor, ModuleError};
 use super::assembly_parser_h::*;
 use crate::compat::{
-    BadAlloc, algorithm::lower_bound, byte_string::ByteString, ordered_map::OrderedMap, vector,
+    algorithm::lower_bound, byte_string::ByteString, ordered_map::OrderedMap, vector,
 };
 
 struct Parser<'a, 'b, 'c> {

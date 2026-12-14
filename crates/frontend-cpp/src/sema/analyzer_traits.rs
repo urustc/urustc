@@ -1,11 +1,11 @@
 use super::aggregates_h::IsAggregateClass;
 use super::analysis_records_h::BodyContext;
-use super::analyzer_h::{Analyzer, AnalyzerFailure, DeclaratorUse, Message, OptExprNode};
+use super::analyzer_h::{Analyzer, AnalyzerFailure, DeclaratorUse, Message};
 use super::ast_expressions_h::{
     BinaryExpr, BuiltinTraitExpr, CallExpr, Expr, ExprKind, MemberExpr, ParenExpr, SubscriptExpr,
 };
 use super::ast_names_h::TemplateArgument;
-use super::ast_types_h::{Initializer, InitializerKind};
+use super::ast_types_h::InitializerKind;
 use super::conversions_h::{ClassOfRef, IsArithmetic, IsFloating, IsScalar, IsVoid};
 use super::declaration_records_h::RuntimeTypeEvaluation;
 use super::entity_records_h::{
@@ -31,7 +31,6 @@ use super::small_list_h::SmallList;
 use super::template_records_h::TypeList;
 use super::token_kind_h::TokenKind;
 use crate::compat::arena_h::ArenaNode;
-use crate::compat::arena_slice::ArenaSlice;
 use crate::compat::cpp_try;
 use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;

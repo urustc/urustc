@@ -1,6 +1,6 @@
 use super::allocation_cpp::{Error, ErrorKind};
 use super::assembler_h::{CodeString, FixupKind};
-use super::assembly_module_text_h::{ModuleError, ModuleErrorKind};
+use super::assembly_module_text_h::ModuleErrorKind;
 use super::backend_error_h::BackendError;
 use super::dwarf_lines_h::DwarfLines;
 use super::emitter_h::{
@@ -34,7 +34,6 @@ use super::operand_h::SymbolAccess;
 use super::optimizer_h::legalize_i386_word_pairs;
 use super::registers_h::*;
 use super::runtime_h::*;
-use super::selector_facts_h::*;
 use super::selector_h::Selector;
 use super::target_h::Target;
 use super::target_model_h;

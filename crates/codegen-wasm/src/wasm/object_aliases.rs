@@ -7,7 +7,6 @@ use super::{
     wasm_object_h::{Object, ObjectSymbol},
 };
 use crate::compat::{byte_string::ByteString, vector};
-use std::ffi::CStr;
 
 pub fn append_object_aliases(
     program: &Program,

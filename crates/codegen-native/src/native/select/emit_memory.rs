@@ -1,6 +1,6 @@
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::internal_error_h::InternalError;
 use super::lowir_instruction_h::{Instruction, Value, kNoId};
 use super::lowir_types_h::{BinaryOp, MemoryOrder, Opcode, TypeKind, UnaryOp, ValueKind};

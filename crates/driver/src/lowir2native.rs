@@ -1,8 +1,8 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-use super::allocation_cpp::Error as NativeError;
-use super::allocation_cpp::ErrorKind as NativeErrorKind;
 use super::backend_h::BackendOptions;
 use super::backend_options_h::WasmLinkOptions;
+use super::codegen_error::Error as NativeError;
+use super::codegen_error::ErrorKind as NativeErrorKind;
 use super::internal_error_h::InternalError;
 use super::linker_h::link_executable;
 use super::lowir_text_parser_cpp::Error as ReadError;
@@ -12,7 +12,7 @@ use super::target_h::{Target, host_target, parse_target};
 use super::target_model_h::{Architecture, describe, has_gnu_sincos, is_aarch64, is_wasm};
 use super::tool_errors_h::InvocationError;
 use super::wasm_link_options_h::parse_wasm_link_option;
-use super::{telemetry_h, tool_help_text_h::lowir2native_help_text};
+use super::{telemetry_h, tool_help::lowir2native_help_text};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};

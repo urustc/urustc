@@ -1,0 +1,17 @@
+[package]
+name = "urc-machine"
+version.workspace = true
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+telemetry-off = ["urc-common/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt/telemetry-off"]
+
+[dependencies]
+urc-common = { path = "../common" }
+urc-lowir = { path = "../lowir" }
+urc-lowir-opt = { path = "../lowir-opt" }

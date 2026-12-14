@@ -2,7 +2,6 @@ use super::lowir_assembly_h::AssemblyModule;
 use super::lowir_builder_h::BodyBuilder;
 use super::lowir_debug_info_h::DebugInfo;
 use super::lowir_instruction_h::{BlockId, InstId, SlotId, SymbolId, TempId, Value};
-use super::lowir_name_table_h::NameId;
 use super::lowir_program_h::{FunctionBody, Program};
 use super::lowir_text_lexer_h::{Lexer, Token, TokenKind};
 use super::lowir_types_h::Type;

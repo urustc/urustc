@@ -4,7 +4,6 @@
 use super::super::ast_declarations_h::FunctionDecl;
 use super::super::ast_expressions_h::LambdaExpr;
 use super::super::ast_h::{CompoundStmt, DeclKind, ExprKind, StmtKind};
-use super::super::parser_h::Parser;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Ps, QueuedBody, Staged, StagedParser};
 use crate::compat::node::{Node, RefNode};

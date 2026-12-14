@@ -1924,11 +1924,9 @@ pub(super) mod c_selection {
     }
 }
 
-#[path = "analyzer_expressions/operators.rs"]
-mod operators;
-use operators::{ExactIn, FloatingRank, IntegerOrder, IntegerRank};
 #[path = "analyzer_expressions/member_access.rs"]
 mod member_access;
+#[path = "analyzer_expressions/operators.rs"]
+mod operators;
 #[path = "analyzer_expressions/special_expressions.rs"]
 mod special_expressions;
-use special_expressions::{missing_scope, req_scope};

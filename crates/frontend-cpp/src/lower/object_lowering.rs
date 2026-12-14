@@ -37,9 +37,8 @@ use super::semantic_types_h::{Type, TypeKind, kAtomic, kVolatile};
 use super::token_kind_h::TokenKind;
 use super::vtable_records_h::{NonVirtualAlignment, VirtualBaseCount, VirtualBaseView};
 use crate::ast_expressions_h::WithoutParentheses;
-use crate::compat::arena_link::Link;
 use crate::compat::derived::{Derived, GraphRef};
-use crate::compat::node::{DraftVal, Must as _, Node, RefNode};
+use crate::compat::node::{Must as _, Node, RefNode};
 use crate::compat::zeroed::{Zeroed, zeroed};
 use std::ptr;
 
@@ -888,4 +887,3 @@ impl Drop for Restore<'_> {
 mod initialization;
 #[path = "object_lowering/object_lifetime.rs"]
 mod object_lifetime;
-use object_lifetime::CaptureInitializer;

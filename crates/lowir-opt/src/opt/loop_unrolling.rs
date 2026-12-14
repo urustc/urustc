@@ -2570,5 +2570,5 @@ pub fn indirect_word_reduction(body: &FunctionBody, lp: &Loop) -> bool {
 
 #[path = "loop_unrolling/search_loops.rs"]
 mod search_loops;
-use search_loops::{fold_instruction, induction_constant};
+use search_loops::fold_instruction;
 pub use search_loops::{from_induction, unroll_short_loops, unrolled_size};

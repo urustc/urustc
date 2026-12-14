@@ -622,7 +622,7 @@ impl<'a> RegisterBank<'a> {
     pub(super) fn take(&mut self, a: u32, b: u32, reg: u32) {
         // This bank reads only interference masks. The tree clips the upper
         // endpoint of the update. Start positions beyond the tree cover nothing.
-        if (a as usize) < self.tree_.size_ {
+        if self.tree_.covers(a) {
             self.tree_.add_regs(a, b, 1u32 << reg);
         }
     }

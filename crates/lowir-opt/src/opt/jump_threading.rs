@@ -2375,9 +2375,6 @@ fn split_masked_branch_compares(
 
 #[path = "jump_threading/branch_facts.rs"]
 mod branch_facts;
-use branch_facts::{
-    add_nonzero_phi, entered_nonzero_dense, find_use_dominators_in, input_holds_nonzero,
-    successor_holding_dense, tested_dense,
-};
+use branch_facts::{add_nonzero_phi, entered_nonzero_dense, input_holds_nonzero, tested_dense};
 #[path = "jump_threading/merge_edges.rs"]
 mod merge_edges;

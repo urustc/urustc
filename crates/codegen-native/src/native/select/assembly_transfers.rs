@@ -2,7 +2,7 @@ use super::{
     allocation_cpp::Error,
     asm_model_h::{Register, RegisterBank},
     backend_error_h::BackendError,
-    function_selector_h::{FunctionSelector, Selecting},
+    function_selector_h::Selecting,
     lowir_assembly_h::AssemblyOperand,
     lowir_instruction_h::Value,
     lowir_types_h::{Type, TypeKind},

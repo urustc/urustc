@@ -171,9 +171,9 @@ impl From<analyzer_h::AnalyzerFailure> for Failure {
         }
     }
 }
-impl From<allocation_cpp::Error> for Failure {
-    fn from(e: allocation_cpp::Error) -> Self {
-        use allocation_cpp::ErrorKind as E;
+impl From<codegen_error::Error> for Failure {
+    fn from(e: codegen_error::Error) -> Self {
+        use codegen_error::ErrorKind as E;
         match e.into_kind() {
             E::Allocation(e) => e.into(),
             E::String(e) => e.into(),

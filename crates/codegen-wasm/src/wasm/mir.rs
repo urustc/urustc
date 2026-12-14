@@ -36,7 +36,7 @@ crate::compat::thrown_exception! {
         Length(RuntimeError),
     }
 }
-impl From<Error> for super::allocation_cpp::Error {
+impl From<Error> for super::codegen_error::Error {
     fn from(error: Error) -> Self {
         match error.into_kind() {
             ErrorKind::Wasm(error) => super::backend_error_h::BackendError(error.0).into(),

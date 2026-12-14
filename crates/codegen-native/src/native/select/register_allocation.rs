@@ -1,4 +1,3 @@
-use super::allocation_structures_h::PressureTree;
 use super::machine_block_frequency_h::block_frequencies;
 use super::machine_exception_predecessors_h::exception_predecessors;
 use super::machine_ssa_liveness_h::SsaLiveness;
@@ -6,7 +5,7 @@ use super::machine_ssa_segments_h::{BlockSlots, SsaSegments};
 use super::phi_inputs_h::PhiWebs;
 use crate::compat::{BadAlloc, vector};
 
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::{Instruction, Value, kNoId};
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::{Opcode, TypeKind, ValueKind};

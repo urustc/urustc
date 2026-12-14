@@ -111,6 +111,7 @@ impl Drop for UnwindFacts {
 }
 
 #[repr(C)]
+#[derive(Default)]
 pub struct EmitStats {
     pub code_bytes: Counter,
     pub returns: Counter,
@@ -119,29 +120,6 @@ pub struct EmitStats {
     pub long_branches: Counter,
     pub fixups: Counter,
     pub scratch_carried_reloads: Counter,
-}
-impl Default for EmitStats {
-    fn default() -> Self {
-        Self {
-            code_bytes: zero_counter(),
-            returns: zero_counter(),
-            tail_jumps: zero_counter(),
-            short_branches: zero_counter(),
-            long_branches: zero_counter(),
-            fixups: zero_counter(),
-            scratch_carried_reloads: zero_counter(),
-        }
-    }
-}
-fn zero_counter() -> Counter {
-    #[cfg(not(feature = "telemetry-off"))]
-    {
-        0
-    }
-    #[cfg(feature = "telemetry-off")]
-    {
-        Counter::from_value(0)
-    }
 }
 
 pub(crate) mod function_emitter {

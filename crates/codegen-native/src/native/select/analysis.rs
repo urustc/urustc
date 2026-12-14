@@ -3,7 +3,7 @@ use super::bulk_policy_h::{always_direct_zero, direct_copy};
 use super::call_abi_cpp::{Error, value_align, value_bytes};
 use super::call_abi_h::ArgClass;
 use super::function_selector_h::{FunctionSelector, Selecting};
-use super::ir_symbol_model_h::{CAM_VARIADIC, PPM_BY_ADDRESS, SBM_WEAK};
+use super::ir_symbol_model_h::{PPM_BY_ADDRESS, SBM_WEAK};
 use super::lowir_instruction_h::convert_source_type;
 use super::lowir_instruction_h::{Instruction, Literal, Value, kNoId};
 use super::lowir_program_h::{FunctionBody, Program, Signature, SymbolKind};
@@ -28,7 +28,7 @@ use std::marker::PhantomPinned;
 const IF_VOLATILE: u8 = super::lowir_model_h::IF_VOLATILE.0;
 const IF_NO_WRAP: u8 = super::lowir_model_h::IF_NO_WRAP.0;
 const IF_EXACT: u8 = super::lowir_model_h::IF_EXACT.0;
-use super::ir_symbol_model_h::{SF_KEEP_ALIAS, SF_REPLACEABLE};
+use super::ir_symbol_model_h::SF_REPLACEABLE;
 
 impl FunctionSelector {
     // The source binds the program and the statistics here; they are
@@ -2326,10 +2326,10 @@ mod allocation_columns_tests;
 
 #[path = "analysis/slots.rs"]
 mod slots;
-use slots::{normalize_literal, truncates_integer, width_bits};
+use slots::{normalize_literal, width_bits};
 #[path = "analysis/addressing.rs"]
 mod addressing;
-use addressing::{is_pure, note_use_dense};
+use addressing::is_pure;
 #[path = "analysis/instruction_folding.rs"]
 mod instruction_folding;
 use instruction_folding::mark_wide_use;

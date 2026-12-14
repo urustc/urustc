@@ -1,5 +1,5 @@
 use super::allocation_cpp::Error;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::kNoId;
 use super::lowir_program_h::own_name_block;
 use super::lowir_types_h::TypeKind;
@@ -17,7 +17,7 @@ impl<'q> Selecting<'q> {
                 );
                 crate::compat::cpp_try!(self.begin_mir_block(name, kNoId, kNoId));
                 self.out().blocks.last_mut().unwrap().landing = true;
-                let raw = self.state_.eh_.eh_raw_;
+                let raw = self.state_.eh_.uses_raw_exceptions();
                 let pad = crate::compat::cpp_try!(self.emit2(
                     Op::Landing,
                     TypeKind::Void,

@@ -5,7 +5,6 @@ use super::lowir_instruction_h::kNoId;
 use super::lowir_program_h::Program;
 use super::lowir_types_h::spelling_TypeKind;
 use crate::compat::byte_string::{ByteString, StringError};
-use std::ffi::CStr;
 fn number(out: &mut ByteString, value: u64) -> Result<(), StringError> {
     out.append(crate::compat::decimal::unsigned(value)?.as_bytes())?;
     out.push_back(b' ')

@@ -1,6 +1,5 @@
 use super::source_buffer_h::{SourceBuffer, SourceFailure};
 use crate::compat::reentrant::Slot;
-use std::cell::RefCell;
 
 pub const kEndOfSource: i32 = -1;
 

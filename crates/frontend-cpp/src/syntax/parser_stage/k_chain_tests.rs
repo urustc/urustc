@@ -1,7 +1,6 @@
 // AttributeChain (step K, item 2) over a real parser; run under Miri in
 // both borrow models.
 use super::super::ast_h::Attribute;
-use super::super::parser_h::Parser;
 use super::k3_scope_attack_tests::with_parser;
 use super::{AttributeChain, FreshAttributes, Ps, Staged};
 use crate::compat::node::{DraftNode, RefNode};

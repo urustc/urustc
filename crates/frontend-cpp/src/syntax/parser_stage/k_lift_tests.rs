@@ -3,7 +3,7 @@
 // NameInfo<'a>) and carries one (SpecifierInfos<'a>). Before Liftable's
 // and Carry's `At` lost `where Self: 'a`, these helpers did not
 // type-check: the region's `for<'i>` closure needed `'a: 'static`.
-use super::super::parser_h::{Linked, NameInfo, Parser, SpecifierInfo};
+use super::super::parser_h::{Linked, NameInfo, SpecifierInfo};
 use super::k3_scope_attack_tests::with_parser;
 use super::{
     CommitDeps, LambdaQueue, LiftSpecifierInfo, ParserFailure, Ps, QueueMark, ReadingLambdas,

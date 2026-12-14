@@ -1,6 +1,6 @@
 use super::asm_model_h::{RegisterBank, kNoId};
 use super::assembler_h::{Assembler, FixupKind, RM, fits_i8, fits_i32, fits_operation, kNoLabel};
-use super::assembly_module_text_h::{ModuleError, ModuleErrorKind};
+use super::assembly_module_text_h::ModuleErrorKind;
 use super::assembly_parser_h::{Instruction, Operand, OperandKind, Relocation};
 use super::emitter_cpp::Error;
 use super::native_asm_bit_forms_h::encode_bit_form;

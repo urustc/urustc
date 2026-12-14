@@ -751,10 +751,9 @@ use super::lowir_literals_h::float_literal;
 use super::number_literal_h::UserIntegerValue;
 use crate::compat::long_double::LongDouble;
 
+#[path = "expression_lowering/member_calls.rs"]
+mod member_calls;
 #[path = "expression_lowering/operators.rs"]
 mod operators;
 #[path = "expression_lowering/value_categories.rs"]
 mod value_categories;
-use operators::contraction_product;
-#[path = "expression_lowering/member_calls.rs"]
-mod member_calls;

@@ -2,7 +2,7 @@
 // carried into one, and the lambda mark (item D); run under Miri in both
 // borrow models.
 use super::super::ast_names_h::Name;
-use super::super::parser_h::{Linked, Parser, SpecifierInfo};
+use super::super::parser_h::{Linked, SpecifierInfo};
 use super::k3_scope_attack_tests::with_parser;
 use super::{LiftSpecifierInfo, Ps, SpecifierInfos, Staged};
 use crate::compat::node::RefNode;

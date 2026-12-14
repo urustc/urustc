@@ -1741,6 +1741,6 @@ impl Selector<'_> {
 #[path = "allocation/live_ranges.rs"]
 mod live_ranges;
 use live_ranges::{
-    allocation_order, cold_crossings, find_root, held_over, hold_division_constants, loop_entry,
-    mark_spill_home, protect_simd_at_calls, rematerialize_frame_address, reserve_frame, take_over,
+    allocation_order, cold_crossings, hold_division_constants, mark_spill_home,
+    protect_simd_at_calls, rematerialize_frame_address, reserve_frame,
 };

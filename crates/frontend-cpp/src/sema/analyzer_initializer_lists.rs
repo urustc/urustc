@@ -1,6 +1,6 @@
 use super::analysis_records_h::{Candidate, Resolution};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
-use super::ast_expressions_h::{BracedInitList, Expr, ExprKind};
+use super::ast_expressions_h::{BracedInitList, ExprKind};
 use super::declaration_records_h::ConstructionKind;
 use super::entity_records_h::{ClassEntity, Entity, NamespaceEntity};
 use super::expression_facts_h::{
@@ -13,7 +13,6 @@ use super::semantic_types_h::{Type, TypeKind, kConst, kVolatile};
 use super::template_records_h::{TemplateRole, TypeList};
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::byte_string::BorrowedCStr;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::Node;
 use crate::compat::reentrant::Slot;

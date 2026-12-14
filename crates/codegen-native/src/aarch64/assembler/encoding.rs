@@ -2824,7 +2824,4 @@ pub fn append_code_padding(bytes: &mut Vec<u8>, count: u64) -> Result<(), BadAll
 #[path = "encoding/system.rs"]
 mod system;
 pub use system::set_assembly_features;
-use system::{
-    assembly_extension, barrier_option, system_instruction, system_move, system_operation,
-    system_register,
-};
+use system::{barrier_option, system_instruction, system_move, system_operation};

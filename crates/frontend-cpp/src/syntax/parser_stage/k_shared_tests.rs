@@ -7,7 +7,6 @@
 // Run under Miri in both borrow models.
 use super::super::ast_expressions_h::LambdaExpr;
 use super::super::ast_h::{CompoundStmt, ExprKind, StmtKind};
-use super::super::parser_h::Parser;
 use super::super::parser_regions_h::SpeculationBoundary;
 use super::super::parser_state_h::ParserFailure;
 use super::k3_scope_attack_tests::with_parser;

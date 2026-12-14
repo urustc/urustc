@@ -1,5 +1,4 @@
 use crate::compat::{
-    BadAlloc,
     byte_string::{ByteString, StringError},
     node::Must as _,
 };
@@ -201,13 +200,12 @@ impl<'a> WriterToken<'a> {
 use macro_expander_h::ExpansionFailure;
 use post_tokenizer_h::{PostTokenFailure, PostTokenizer};
 use preprocess_error_h::PreprocessError;
-use preprocessor_h::{Preprocessor, PreprocessorCore, PreprocessorCounters, PreprocessorOptions};
+use preprocessor_h::{Preprocessor, PreprocessorCounters, PreprocessorOptions};
 use source_buffer_h::SourceError;
 
 use identifier_table_h::{Identifier, IdentifierInterner, InternError};
 use number_literal_h::NumberDialect;
 use post_tokenizer_h::PostTokenThrown;
-use pp_token_cursor_h::PPTokenCursor;
 use pp_token_h::{PPToken, PPTokenHead, PPTokenKind, PPTokenTail};
 use source_buffer_h::SourceFailure;
 use target_model_h::Target;

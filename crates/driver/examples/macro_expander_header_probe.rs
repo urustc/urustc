@@ -1,18 +1,15 @@
 //! Validation only. Member setup isolates the frozen header's inline behavior;
 //! it is not an implementation or certification of the pending cpp constructor.
-#![allow(dead_code, non_snake_case, non_upper_case_globals, unused_imports)]
+#![allow(dead_code, non_snake_case, non_upper_case_globals)]
 use urc_driver::compat;
 
 use macro_expander_h::macro_expander_cpp;
 use urc_driver::compat::byte_string::ByteString;
 use urc_driver::{
     arena_h, identifier_table_h, macro_definition_h, pp_token_h, preprocess_error_h,
-    preprocessor_names_h, source_buffer_h, source_files_h, telemetry_h, token_spelling_h,
+    preprocessor_names_h, source_buffer_h, source_files_h, telemetry_h,
 };
-use urc_driver::{
-    gnu_builtins_h, pp_lexer_h, pp_token_cursor_h, source_language_h, target_model_h,
-    text_literal_h, token_kind_h,
-};
+use urc_driver::{gnu_builtins_h, pp_lexer_h, source_language_h, text_literal_h, token_kind_h};
 #[path = "../../frontend-cpp/src/preprocess/macro/hide_sets/storage.rs"]
 mod hide_sets_cpp;
 #[path = "../../frontend-cpp/src/preprocess/macro/hide_sets.rs"]

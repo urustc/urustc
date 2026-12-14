@@ -1140,7 +1140,7 @@ crate::compat::thrown_exception! {
     pub enum ReleaseFailure as ReleaseFailureKind {
         Symbol(SymbolFailure),
         Source(super::source_inlining_cpp::SourceInliningFailure),
-        Stream(super::allocation_cpp::Error),
+        Stream(super::codegen_error::Error),
     }
 }
 impl From<SymbolFailure> for ReleaseFailure {
@@ -1158,8 +1158,8 @@ impl From<super::source_inlining_cpp::SourceInliningFailure> for ReleaseFailure 
         Self::Source(e)
     }
 }
-impl From<super::allocation_cpp::Error> for ReleaseFailure {
-    fn from(e: super::allocation_cpp::Error) -> Self {
+impl From<super::codegen_error::Error> for ReleaseFailure {
+    fn from(e: super::codegen_error::Error) -> Self {
         Self::Stream(e)
     }
 }
@@ -1771,7 +1771,7 @@ crate::compat::thrown_exception! {
         Release(ReleaseFailure),
         Debug(DebugFailure),
         Asm(super::asm_data_lowering_cpp::AsmDataLoweringFailure),
-        Stream(super::allocation_cpp::Error),
+        Stream(super::codegen_error::Error),
     }
 }
 impl From<SymbolFailure> for ProgramFailure {
@@ -1799,8 +1799,8 @@ impl From<super::asm_data_lowering_cpp::AsmDataLoweringFailure> for ProgramFailu
         Self::Asm(e)
     }
 }
-impl From<super::allocation_cpp::Error> for ProgramFailure {
-    fn from(e: super::allocation_cpp::Error) -> Self {
+impl From<super::codegen_error::Error> for ProgramFailure {
+    fn from(e: super::codegen_error::Error) -> Self {
         Self::Stream(e)
     }
 }

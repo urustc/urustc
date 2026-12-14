@@ -1,5 +1,5 @@
+use crate::compat::BadAlloc;
 use crate::compat::byte_string::ByteString;
-use crate::compat::{BadAlloc, node::Must as _};
 use crate::*;
 use urc_memory::append_frozen::AppendFrozenVec;
 

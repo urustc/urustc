@@ -12,17 +12,15 @@
 // 4 `own_ident`; 5-7 the three scope cells that restore does not reset
 // (`type_id_scope_`, `declarator_member_of_`, `parameter_scope_`) left
 // naming the region's scope.
-#![allow(dead_code, unused_imports)]
+#![allow(dead_code)]
 use super::super::arena_h::Arena;
 use super::super::identifier_table_h::{Identifier, IdentifierTable};
 use super::super::name_scopes_h::{NameBinding, NameCategory, ScopeKind, ScopeRef};
 use super::super::parse_token_stream_h::ParseTokenStream;
-use super::super::parser_h::Parser;
 use super::super::post_tokenizer_h::ParserPostTokenizer;
 use super::super::pp_token_h::{PPTokenHead, PPTokenKind, PPTokenTail, StablePPToken};
 use super::super::{number_literal_h, target_model_h};
 use crate::compat::arena_slice::PackedTokenRecord;
-use crate::compat::lent::Lent;
 use crate::compat::stage::{Spec, Speculated};
 use crate::token_input::ParserCursor;
 use std::ptr;

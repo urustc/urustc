@@ -224,6 +224,27 @@ impl Drop for ExceptionAnalysis {
 }
 
 impl ExceptionAnalysis {
+    /// Prepare the block facts used by the native selector, in layout order.
+    pub fn prepare_blocks(&mut self, count: usize) -> Result<&mut [ExceptionBlock], BadAlloc> {
+        crate::compat::vector::resize(&mut self.blocks_, count, ExceptionBlock::default())?;
+        Ok(&mut self.blocks_)
+    }
+
+    #[inline]
+    pub fn blocks(&self) -> &[ExceptionBlock] {
+        &self.blocks_
+    }
+
+    #[inline]
+    pub fn uses_raw_exceptions(&self) -> bool {
+        self.eh_raw_
+    }
+
+    #[inline]
+    pub fn work_counts(&self) -> (u64, u64) {
+        (self.eh_walks_, self.eh_states_)
+    }
+
     #[inline]
     pub fn live_sites(&self) -> &[u8] {
         &self.eh_live_

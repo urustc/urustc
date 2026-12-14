@@ -2,10 +2,10 @@
 //! forms safe views of its foreign arguments and calls the compiler crate.
 use std::ffi::{c_char, c_int};
 use std::ptr;
-use urc_driver::allocation_cpp::{Error, ErrorKind};
 use urc_driver::backend_lowir_c_module_h::{
     AssemblyInput, CppgmLowir as Module, CppgmLowirHandle as Handle,
 };
+use urc_driver::codegen_error::{Error, ErrorKind};
 use urc_driver::compat::{byte_string::StringError, owned::Owned};
 use urc_driver::lowir_interface_h::*;
 use urc_driver::target_model_h::Target;

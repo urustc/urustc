@@ -1,5 +1,5 @@
 use super::allocation_cpp::Error;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::global_data_cpp::global_size;
 use super::lowir_instruction_h::{Value, kNoId};
 use super::lowir_program_h::{FunctionBody, Program, SymbolKind};

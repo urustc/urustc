@@ -8,7 +8,7 @@ use super::semantic_graph_h::{Scope, ScopeKind};
 use super::semantic_types_h::Type;
 use super::semantic_unit_h::LifetimeFunction;
 use crate::compat::node::Must as _;
-use crate::compat::{arena_h::ArenaNode, derived::GraphRef, node::RefNode, vector};
+use crate::compat::{arena_h::ArenaNode, derived::GraphRef, node::RefNode};
 use std::ptr;
 
 impl<'a> Analyzer<'a> {

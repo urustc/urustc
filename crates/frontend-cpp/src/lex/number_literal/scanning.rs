@@ -10,7 +10,7 @@ pub use super::number_literal_h::{ClassifyNumber, ScanFloatingValue};
 use super::target_model_h::{self as target_model, Target};
 use super::ud_suffix_h::IsUserDefinedSuffix;
 use crate::compat::byte_string::{ByteString, StringError};
-use crate::compat::{BadAlloc, host_float};
+use crate::compat::host_float;
 
 // A SysV host can expose x87 instructions while executing them at binary64
 // precision. Check both exponent range and the low significand bit once.

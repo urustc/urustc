@@ -1,7 +1,7 @@
 use super::allocation_cpp::Error;
 use super::constant_division_h::{narrow_unsigned_magic, signed_magic, unsigned_magic, word_magic};
 use super::exact_division_h::odd_inverse;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::Instruction;
 use super::lowir_types_h::{BinaryOp, TypeKind, ValueKind};
 use super::mir_h::*;

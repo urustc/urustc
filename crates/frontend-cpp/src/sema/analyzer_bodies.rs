@@ -17,7 +17,6 @@ use crate::compat::byte_string::ByteString;
 use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{DraftVal, DraftView, Node, RefNode};
-use crate::compat::zeroed::Zeroed;
 use std::ffi::CStr;
 
 const kConstexprTryExtension: &CStr = c"a try-block in a constexpr function requires C++20";
@@ -1420,7 +1419,7 @@ use super::ast_declarations_h::FunctionBody;
 use super::ast_declarations_h::{CtorInitializer, InitDeclarator};
 use super::ast_statements_h::*;
 use super::ast_types_h::ParameterClause;
-use super::conversions_h::{ClassOfRef, ConversionRules, IsVoid, Operand};
+use super::conversions_h::{ClassOfRef, IsVoid, Operand};
 use super::declaration_records_h::{CaseValueRange, ConstructionKind, SwitchContext};
 use super::expression_facts_h::{ConversionDraft, ExprFacts, ValueCategory};
 use super::function_records_h::pattern_ref;

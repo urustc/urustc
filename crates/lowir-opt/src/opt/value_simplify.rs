@@ -16,7 +16,7 @@ use super::reader_counts_h::ReaderCounts;
 use super::scalar_fold_h::integer_bits;
 use super::scalar_fold_h::*;
 use super::vector_lanes_h::{lane_bytes_for_read, lane_read};
-use crate::compat::indexed::{DenseSlice, DenseSliceMut, IndexSpace};
+use crate::compat::indexed::{DenseSlice, IndexSpace};
 use crate::compat::node::Must as _;
 use crate::compat::{BadAlloc, CppDefault, sequence, vector};
 use std::mem::{self, MaybeUninit};

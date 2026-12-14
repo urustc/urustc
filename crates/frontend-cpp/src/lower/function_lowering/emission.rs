@@ -5,9 +5,9 @@ use super::debug_info_h::DebugFailure;
 use super::entity_records_h::{ClassEntity, VariableEntity};
 use super::expression_facts_h::ValueCategory;
 use super::function_lowering_h::{
-    AutoInitEdge, AutoInitFlow, AutoInitLocal, BodyBuilderSlot, Cleanup, ConversionContext,
-    ElementKey, FunctionLowering, FunctionLoweringScope, FunctionLoweringState, HiddenBase, Local,
-    Place, RValue, StaticTemporaries, Subobject, TrackedLifetimes,
+    AutoInitEdge, AutoInitFlow, AutoInitLocal, ConversionContext, FunctionLowering,
+    FunctionLoweringScope, FunctionLoweringState, Local, Place, RValue, StaticTemporaries,
+    Subobject,
 };
 use super::function_records_h::FunctionEntity;
 use super::fundamental_type_h::FundamentalType;
@@ -22,9 +22,7 @@ use super::lowir_types_h::{
 };
 use super::member_pointer_representation_cpp::AbiWordType;
 use super::program_lowering_cpp::{BaseRouteFailure, ReleaseFailure};
-use super::program_lowering_h::{
-    EntryVariant, ProgramLowering, RefVec, ResultAdjustment, UnitLowering,
-};
+use super::program_lowering_h::{EntryVariant, ProgramLowering, ResultAdjustment, UnitLowering};
 use super::semantic_graph_h::ScopeKind;
 use super::semantic_types_h::{Type as SemanticType, kAtomic, kVolatile};
 use super::semantic_unit_h::ThrowSpecification;
@@ -33,10 +31,7 @@ use super::target_model_h::cxx_abi;
 use super::token_kind_h::TokenKind;
 use crate::compat::derived::GraphRef;
 use crate::compat::node::{Must as _, Node, RefNode};
-use crate::compat::nullable_owned::NullableOwned;
-use crate::compat::reentrant::{ScopedMutSlot, ScopedStackSlot, Slot};
-use crate::compat::{BadAlloc, vector, zeroed::Zeroed};
-use std::cell::RefCell;
+use crate::compat::{BadAlloc, vector};
 
 impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
     pub fn begin_unit(&self) {
@@ -386,7 +381,7 @@ crate::compat::thrown_exception! {
         Symbol(SymbolFailure),
         Debug(DebugFailure),
         Release(ReleaseFailure),
-        Stream(super::allocation_cpp::Error),
+        Stream(super::codegen_error::Error),
     }
 }
 impl From<BadAlloc> for EmissionFailure {
@@ -419,8 +414,8 @@ impl From<super::program_lowering_h::LoweringError> for EmissionFailure {
         Self::Symbol(e.into())
     }
 }
-impl From<super::allocation_cpp::Error> for EmissionFailure {
-    fn from(e: super::allocation_cpp::Error) -> Self {
+impl From<super::codegen_error::Error> for EmissionFailure {
+    fn from(e: super::codegen_error::Error) -> Self {
         Self::Stream(e)
     }
 }

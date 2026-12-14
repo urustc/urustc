@@ -8,7 +8,6 @@ use super::{
     wasm_selector_h::{Place, Selector},
 };
 use crate::compat::byte_string::ByteString;
-use std::ffi::CStr;
 
 impl Selector<'_> {
     pub(super) fn call(

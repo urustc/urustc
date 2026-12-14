@@ -1,6 +1,6 @@
-use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_cpp::{r#type, valid_type};
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText, Text};
+use super::codegen_error::Error;
 use super::ir_symbol_model_h::{self as ir, MetadataKey};
 use super::lowir_argument_facts_cpp::{
     valid_aggregate_shape, valid_object_classes, valid_this_return,

@@ -11,7 +11,7 @@ use super::optimizer_h::describe_stats;
 use super::optimizer_h::{OptimizerOptions, OptimizerStats, optimize_program, parse_inline_limit};
 use super::target_model_h::has_gnu_sincos;
 use super::tool_errors_h::InvocationError;
-use super::{telemetry_h, tool_help_text_h::lowiropt_help_text};
+use super::{telemetry_h, tool_help::lowiropt_help_text};
 use crate::compat::byte_string::{ByteString, StringError};
 #[cfg(not(feature = "telemetry-off"))]
 use crate::compat::host_metrics;

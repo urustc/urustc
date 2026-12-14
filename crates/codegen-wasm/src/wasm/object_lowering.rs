@@ -35,7 +35,6 @@ use super::{
     wasm_validation_h::validate_function,
 };
 use crate::compat::{byte_string::ByteString, vector};
-use std::ffi::CStr;
 
 fn set_object_features(
     object: &mut Object,

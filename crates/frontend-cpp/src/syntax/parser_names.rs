@@ -13,7 +13,6 @@ use super::parser_state_h::ParserState;
 use super::parser_state_h::{ParserFailure, ParserThrown, TemplateListKey};
 use super::scratch_list_h::RecordFrame;
 use super::source_language_h::CEdition;
-use super::token_kind_h::IsAlternativeSpelling;
 use super::token_kind_h::TokenKind;
 use crate::compat::node::Must as _;
 use crate::compat::node::{DraftVal, Node, RefNode};

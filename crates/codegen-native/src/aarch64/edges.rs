@@ -702,7 +702,7 @@ impl Selector<'_> {
                 let b = plan.layout_of[block as usize] as usize;
                 if plan.entry_selectors[block as usize] != 0
                     || plan.analysis.eh_landing_index_[b] != kNoId
-                    || !plan.analysis.blocks_[b].reachable
+                    || !plan.analysis.blocks()[b].reachable
                 {
                     continue;
                 }

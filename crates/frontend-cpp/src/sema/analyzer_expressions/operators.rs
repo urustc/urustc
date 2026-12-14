@@ -16,8 +16,6 @@ impl<'a> Analyzer<'a> {
         result: LookupResult<'a>,
         scope: Option<ArenaNode<'a, Scope>>,
     ) -> Result<Option<&'a ExprFacts>, AnalyzerFailure> {
-        use super::super::binding_records_h::BindingAlias;
-        use super::super::semantic_types_h::Constant;
         let binding_node = result.binding.must();
         let binding = binding_node.as_ref();
         if !self.c_inline_constraint_.is_null() {
@@ -135,9 +133,6 @@ impl<'a> Analyzer<'a> {
         binding: &'a Binding,
         scope_ref: Option<&'a Scope>,
     ) -> Result<Option<&'a ExprFacts>, AnalyzerFailure> {
-        use super::super::binding_records_h::BindingAlias;
-        use super::super::semantic_types_h::Constant;
-
         let function_handle = binding.entity.handle().must().cast::<FunctionEntity>();
         let function = function_handle.get();
         if self.c_pedantic_.get() && self.unevaluated_.get() == 0 && function.internal_linkage.get()

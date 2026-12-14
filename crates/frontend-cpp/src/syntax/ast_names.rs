@@ -4,7 +4,6 @@ pub use super::ast_statements_h::{CompoundStmt, Stmt};
 pub use super::ast_types_h::{Declarator, ParameterDeclaration, TemplateParameterList, TypeId};
 use super::identifier_table_h::Identifier;
 use super::token_kind_h::TokenKind;
-use super::token_spelling_h::TokenSpelling;
 use crate::compat::CppDefault;
 use crate::compat::node::OptChild;
 use std::cell::Cell;

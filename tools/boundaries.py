@@ -11,6 +11,7 @@ UNSAFE = {'urc-memory', 'urc-host', 'urc-c-api'}
 # Direct local dependencies. Keep the frontends independent of one another,
 # the C entry points, the driver and target dispatch.
 IR = {'common', 'asm', 'lowir'}
+MACHINE = IR | {'lowir-opt', 'machine'}
 CODEGEN = IR | {'lowir-opt', 'codegen-native'}
 ALLOWED = {
     'memory': set(),
@@ -20,10 +21,11 @@ ALLOWED = {
     'asm': {'common'},
     'lowir': {'memory', 'common', 'asm'},
     'lowir-opt': IR,
-    'codegen-native': IR | {'memory', 'lowir-opt'},
-    'codegen-wasm': CODEGEN,
+    'machine': {'common', 'lowir', 'lowir-opt'},
+    'codegen-native': MACHINE | {'memory'},
+    'codegen-wasm': MACHINE,
     'backend': CODEGEN | {'host', 'codegen-wasm'},
-    'frontend-cpp': CODEGEN | {'memory'},
+    'frontend-cpp': MACHINE | {'memory'},
     'frontend-rust': {'common', 'lowir'},
     'driver': CODEGEN | {'backend', 'codegen-wasm', 'frontend-cpp', 'frontend-rust', 'runtime'},
     'c-api': {'host', 'driver'},

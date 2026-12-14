@@ -2,8 +2,7 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 //! Target headers, grouped by runtime and include directory.
 #[path = "aarch64/include/arm_neon.rs"]

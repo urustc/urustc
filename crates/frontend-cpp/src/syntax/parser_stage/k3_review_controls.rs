@@ -4,13 +4,11 @@
 use super::super::ast_h::*;
 use super::super::ast_names_h::Name;
 use super::super::name_scopes_h::NameCategory;
-use super::super::parser_h::Parser;
 use super::Staged;
 use super::k3_scope_attack_tests::with_parser;
 use crate::compat::node::RefNode;
 use crate::compat::stage::{Spec, Speculated};
 use crate::compat::zeroed::Zeroed;
-use std::ptr;
 
 type S<'a> = Staged<'a, (), ()>;
 

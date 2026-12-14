@@ -95,7 +95,7 @@ impl<'a> ReadLowIr<'a> {
 pub(crate) struct NativeFallback<'a>(&'a mut lowir_program_h::Program);
 
 impl NativeFallback<'_> {
-    pub(crate) fn recover_jump_thunks(self) -> Result<Self, allocation_cpp::Error> {
+    pub(crate) fn recover_jump_thunks(self) -> Result<Self, codegen_error::Error> {
         object_compiler_h::recover_jump_thunks(self.0, mir_h::EhModel::Course)?;
         Ok(self)
     }
@@ -106,7 +106,7 @@ impl NativeFallback<'_> {
         error: &mut ByteString,
         optimization_level: i32,
         target: target_h::Target,
-    ) -> Result<bool, allocation_cpp::Error> {
+    ) -> Result<bool, codegen_error::Error> {
         object_compiler_h::compile_object(
             self.0,
             output,

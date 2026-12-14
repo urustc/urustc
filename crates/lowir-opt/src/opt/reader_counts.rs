@@ -1,5 +1,5 @@
 use super::function_ir_h::unlink_after;
-use super::lowir_instruction_h::{BlockId, InstId, TempId, kNoId};
+use super::lowir_instruction_h::{BlockId, InstId, TempId};
 use super::lowir_program_h::FunctionBody;
 use super::reader_counts_cpp::Tally;
 use crate::compat::{BadAlloc, owned::Owned, vector};

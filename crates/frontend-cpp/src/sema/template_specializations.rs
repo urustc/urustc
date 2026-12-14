@@ -14,7 +14,6 @@ use super::entity_records_h::{
     ClassEntity, DirectBoundParameter, Entity, FactState, IsPlaceholder, NamespaceEntity,
     TemplateParameterEntity, VariableEntity,
 };
-use super::flat_map_h::FlatMapHash;
 use super::function_records_h::{
     FunctionEffect, FunctionEntity, kLiteralOperatorPrefix, pattern_view,
 };

@@ -10,7 +10,6 @@ use crate::compat::{
     byte_string::{ByteString, StringError},
     stream::DiagnosticStream,
 };
-use std::ffi::CStr;
 
 fn types(stream: &mut DiagnosticStream, values: &[ValueType]) {
     for &ty in values {

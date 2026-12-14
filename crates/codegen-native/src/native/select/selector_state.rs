@@ -1,6 +1,6 @@
 use super::allocation_structures_h::{PressureTree, RangeOr};
 use super::call_abi_h::{CallLayout, CallLayoutCache};
-use super::flat_map_h::{FlatMap, FlatMapHash};
+use super::flat_map_h::FlatMapHash;
 use super::frame_layout_h::FrameObject;
 use super::loop_split_h::LoopSplitter;
 use super::lowir_instruction_h::{Literal, SymbolId, Value, kNoId};

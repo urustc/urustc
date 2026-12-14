@@ -6,9 +6,7 @@ use super::analysis_records_h::{BodyContext, Candidate, Resolution};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, CLegacyInitializer, Message};
 use super::ast_expressions_h::{BracedInitList, Expr, ExprKind, NewExpr, ParenExpr};
 use super::ast_types_h::{Initializer, InitializerKind, ParameterClause};
-use super::conversions_h::{
-    ClassOfRef, ConversionRules, IsFloating, IsIntegralOrUnscopedEnum, IsVoid,
-};
+use super::conversions_h::{ClassOfRef, IsFloating, IsIntegralOrUnscopedEnum, IsVoid};
 use super::entity_records_h::{ClassEntity, DataMember, EntityKind, EnumEntity, VariableEntity};
 use super::expression_facts_h::{
     Conversion, ConversionDraft, ConversionForm, ConversionRank, ConversionView, DemandList,
@@ -27,7 +25,6 @@ use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_link::{Link, SameArenaLink};
 use crate::compat::arena_slice::ArenaSlice;
 use crate::compat::byte_string::BorrowedCStr;
-use crate::compat::derived::GraphRef;
 use crate::compat::long_double::LongDouble;
 use crate::compat::node::Must as _;
 use crate::compat::node::{DraftVal, DraftView, Node, OptChild, RefNode};

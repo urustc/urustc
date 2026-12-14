@@ -2,7 +2,7 @@
 use super::analysis_cpp::{resolve_temp, visit_resolved_operands};
 use super::call_abi_cpp::{Error, classify_call, classify_i386_call};
 use super::call_abi_h::{CallLayout, CallLayoutCache, call_argument_types};
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_program_h::{FunctionBody, Parameter, Program, Signature};
 use super::lowir_types_h::TypeKind;
 use crate::compat::indexed::{DenseSlice, DenseSliceMut, IndexSpace};
@@ -271,7 +271,6 @@ use super::lowir_types_h::{BinaryOp, ConvertOp, Opcode, Type, UnaryOp, ValueKind
 use super::mir_h::*;
 use super::selector_facts_h::*;
 use super::type_kinds_h::{canonical_bits, narrow_integer, register_bytes};
-use std::mem::MaybeUninit;
 
 fn move_type(ty: Type) -> TypeKind {
     if ty.is_pointer() {

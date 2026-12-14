@@ -1,5 +1,5 @@
 use super::allocation_cpp::Error;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::{Value, kNoId};
 use super::lowir_types_h::{BinaryOp, Opcode, ValueKind};
 use super::machine_ssa_liveness_h::SsaLiveness;

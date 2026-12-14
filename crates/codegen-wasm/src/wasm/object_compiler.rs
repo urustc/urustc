@@ -4,7 +4,7 @@ use super::{
     lowir_program_h::{Program, order_as_written},
     lowir_types_h::storage_bytes,
     machine_wide_helpers_h::legalize_wide_helpers,
-    optimizer_cpp::{describe_stats, optimize_program},
+    optimizer_cpp::optimize_program,
     optimizer_h::{OptimizerOptions, OptimizerStats},
     target_model_h::{Target, has_gnu_sincos},
     wasm_mir_h::{Error, ErrorKind, WasmError},
@@ -12,11 +12,12 @@ use super::{
 };
 use crate::compat::{
     byte_string::{ByteString, StringError},
-    host_metrics,
     output_stream::OutputStream,
     standard_streams::StandardError,
 };
 use crate::options_copy::copy_optimizer;
+#[cfg(not(feature = "telemetry-off"))]
+use crate::{compat::host_metrics, optimizer_cpp::describe_stats};
 
 fn only_empty_assembly(program: &Program) -> bool {
     if program.assembly.is_null() {

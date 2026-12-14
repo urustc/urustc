@@ -6,7 +6,7 @@ use super::aarch64_mir_h::{
 };
 use super::aarch64_selector_h::Selector;
 use super::allocation_cpp::Error;
-use super::assembly_module_text_h::{ModuleError, ModuleErrorKind};
+use super::assembly_module_text_h::ModuleErrorKind;
 use super::backend_error_h::BackendError;
 use super::host_builtins_h::kHostBuiltins;
 use super::ir_symbol_model_h::{

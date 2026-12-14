@@ -9,7 +9,6 @@ use crate::compat::indexed::{
     BoundCsr, BoundedVec, DenseSlice, DenseSliceMut, IndexSpace, ValidIdx, VerifiedCsr,
 };
 use crate::compat::{BadAlloc, sequence, vector};
-use std::mem;
 use std::mem::MaybeUninit;
 
 #[repr(u8)]

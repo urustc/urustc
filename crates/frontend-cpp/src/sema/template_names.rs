@@ -18,7 +18,6 @@ use super::template_records_h::{
 };
 use crate::compat::arena_h::{ArenaNode, KeySlice};
 use crate::compat::arena_slice::{all_some_refs, refs_as_opt_refs};
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{Node, RefNode};
 use crate::compat::{BadAlloc, vector};

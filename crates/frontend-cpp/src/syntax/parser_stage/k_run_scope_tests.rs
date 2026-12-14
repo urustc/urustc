@@ -5,7 +5,6 @@
 // with a body still queued stops. Run under Miri in both borrow models.
 use super::super::ast_declarations_h::FunctionDecl;
 use super::super::ast_h::DeclKind;
-use super::super::parser_h::Parser;
 use super::k3_scope_attack_tests::with_parser;
 use super::{ParserFailure, Ps, QueuedBody, Staged, StagedParser};
 use crate::compat::node::LateRecord;

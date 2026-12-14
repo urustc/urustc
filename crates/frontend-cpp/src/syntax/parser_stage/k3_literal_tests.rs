@@ -9,7 +9,6 @@ use super::super::ast_expressions_h::{
 };
 use super::super::number_literal_h::NumberDialect;
 use super::super::parse_token_stream_h::ParseTokenKind;
-use super::super::parser_h::Parser;
 use super::super::pp_token_h::PPTokenKind;
 use super::k3_scope_attack_tests::{K3NAME, with_parser_over};
 use super::{Ps, Staged, StagedParser, TokenPayload};

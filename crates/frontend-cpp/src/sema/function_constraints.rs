@@ -18,7 +18,6 @@ use super::semantic_types_h::Type;
 use super::template_records_h::{ConstraintPredicate, ConstraintStatus, TypeList};
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::cpp_try;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{Node, RefNode};
 use std::ptr;

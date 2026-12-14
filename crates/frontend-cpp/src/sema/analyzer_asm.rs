@@ -1,7 +1,7 @@
 use super::analyzer_bodies_cpp::asm_analysis::{Query, Text};
 use super::analyzer_h::AnalyzerFailure;
 use super::asm_model_h::*;
-use super::assembly_module_text_h::{ModuleError, ModuleErrorKind};
+use super::assembly_module_text_h::ModuleErrorKind;
 use super::assembly_packet_h::{GnuOperand, InputConstant, PacketBuilder, gnu_packet};
 use super::constant_values_h::{ConstValueDraft, ValueKind};
 use super::conversions_h::IsScalar;
@@ -341,7 +341,7 @@ pub(super) fn asm_statement(query: &Query<'_, '_, '_>) -> Result<(), AnalyzerFai
         Err(ModuleErrorKind::Allocation(failure)) => return Err(failure.into()),
         Err(ModuleErrorKind::String(failure)) => return Err(failure.into()),
         Err(ModuleErrorKind::Native(failure)) => {
-            use super::allocation_cpp::{Error, ErrorKind};
+            use super::codegen_error::ErrorKind;
             return Err(match failure.into_kind() {
                 ErrorKind::Allocation(error) => error.into(),
                 ErrorKind::String(error) => error.into(),

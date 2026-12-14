@@ -6,7 +6,6 @@ use super::{
     wasm_object_reader_h::read_link_file,
 };
 use crate::compat::{byte_string::ByteString, vector};
-use std::ffi::CStr;
 
 impl Parser<'_, '_> {
     fn data_segment(&mut self) -> Result<&mut ObjectData, Error> {

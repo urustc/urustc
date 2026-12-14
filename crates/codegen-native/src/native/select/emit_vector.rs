@@ -1,5 +1,5 @@
 use super::allocation_cpp::Error;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::{Instruction, Value, kNoId};
 use super::lowir_types_h::{
     Opcode, Type, TypeKind, VectorOp, VectorShape, shape_of, vector_commutes, vector_scalar_kind,

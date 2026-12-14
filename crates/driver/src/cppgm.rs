@@ -3,10 +3,10 @@
 use super::*;
 use crate::compat::{
     BadAlloc,
-    byte_string::{ByteString, StringError},
+    byte_string::ByteString,
     file_output::FileOutput,
     host_metrics,
-    output_stream::{ClassicOutputStream, OutputStream, OutputStreamBuffer},
+    output_stream::{ClassicOutputStream, OutputStream},
     owned::Owned,
     standard_streams::{StandardError, StandardInput},
     tool_boundary::Arguments,
@@ -1516,7 +1516,7 @@ pub fn run_cppgm(
         return Ok(run_not_implemented_batch_mode(cin, cout));
     }
     if has_help_arg(raw_args) {
-        cout.insert_bytes(tool_help_text_h::cppgm_help_text().to_bytes());
+        cout.insert_bytes(tool_help::cppgm_help_text().to_bytes());
         cout.insert_bytes(b"\n");
         cout.insert_bytes(
             br#"this compiler's flags:

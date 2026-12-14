@@ -1,5 +1,5 @@
 // Student-facing scaffold for the PA5+ cppgm binary. See NOTICE.
-use super::not_implemented_h::NotImplementedException;
+use super::not_implemented::NotImplementedException;
 use crate::compat::byte_string::ByteString;
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
@@ -336,7 +336,7 @@ pub fn run_cppgm(
         return Ok(run_not_implemented_batch_mode(cin, cout));
     }
     if has_help_arg(raw_args) {
-        cout.insert_bytes(super::tool_help_text_h::cppgm_help_text().to_bytes());
+        cout.insert_bytes(super::tool_help::cppgm_help_text().to_bytes());
         return Ok(0);
     }
     let mut args = vector::copy_strings(raw_args)?;

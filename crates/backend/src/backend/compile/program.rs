@@ -1,7 +1,7 @@
 use super::{
     aarch64_backend_h, aarch64_link_h,
-    allocation_cpp::{Error, ErrorKind},
     backend_options_h::Options,
+    codegen_error::{Error, ErrorKind},
     file_handle_h::FileHandle,
     linker_h::link_executable,
     lowir_program_h::Program,

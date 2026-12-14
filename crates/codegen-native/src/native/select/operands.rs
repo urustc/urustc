@@ -1,7 +1,7 @@
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::call_abi_cpp::value_bytes;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::internal_error_h::InternalError;
 use super::ir_symbol_model_h::{
     GSM_THREAD_LOCAL, SBM_DEFAULT, SBM_INTERNAL, SBM_WEAK, SF_REPLACEABLE,

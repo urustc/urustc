@@ -7,7 +7,6 @@
 use super::super::ast_h::{Attribute, TemplateParameterList};
 use super::super::ast_names_h::Name;
 use super::super::name_scopes_h::NameCategory;
-use super::super::parser_h::Parser;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Ps, Staged};
 use crate::compat::node::RefNode;

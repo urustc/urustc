@@ -1,5 +1,5 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
+use super::not_implemented::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::file_input::{FileInput, path_prefix, stat_path};
 use crate::compat::file_output::FileOutput;

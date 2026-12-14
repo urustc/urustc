@@ -10,7 +10,6 @@ use super::{
     wasm_validation_h::validate_function,
 };
 use crate::compat::{BadAlloc, byte_string::ByteString, vector};
-use std::ffi::CStr;
 
 impl Parser<'_, '_> {
     pub(super) fn emit(&mut self, object: &mut Object) -> Result<(), Error> {

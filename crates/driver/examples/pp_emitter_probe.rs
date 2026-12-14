@@ -3,12 +3,11 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 use compat::BadAlloc;
 use compat::byte_string::{ByteString, StringError};
-use compat::output_stream::{ClassicOutputStream, OutputStream, OutputStreamBuffer};
+use compat::output_stream::{ClassicOutputStream, OutputStreamBuffer};
 use std::alloc::Layout;
 use std::io::{self, Read};
 use std::ptr;

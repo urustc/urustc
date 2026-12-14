@@ -1,8 +1,8 @@
-use super::allocation_cpp::Error;
 use super::asm_model_h as model;
 use super::assembly_packet_h::PacketInput;
 use super::backend_lowir_c_module_cpp::{r#type, valid_type};
 use super::backend_lowir_c_module_h::{AssemblyInput, CppgmLowir, ErrorText};
+use super::codegen_error::Error;
 use super::lowir_instruction_h::DebugLocation;
 use super::lowir_interface_h::*;
 use super::lowir_types_h::Type;

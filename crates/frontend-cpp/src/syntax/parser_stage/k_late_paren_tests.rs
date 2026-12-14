@@ -4,7 +4,6 @@
 // under Miri in both borrow models.
 use super::super::ast_expressions_h::{KeywordLiteralExpr, ParenExpr};
 use super::super::ast_h::{Expr, ExprKind};
-use super::super::parser_h::Parser;
 use super::super::token_kind_h::TokenKind;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Ps, Staged};

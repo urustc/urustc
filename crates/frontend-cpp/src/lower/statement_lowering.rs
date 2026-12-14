@@ -2630,4 +2630,3 @@ pub(super) use runtime_array_boundary::{RuntimeArrays, RuntimeLocal, RuntimePlan
 
 #[path = "statement_lowering/local_objects.rs"]
 mod local_objects;
-use local_objects::{BFloatArithmeticIn, ScalarImageArray};

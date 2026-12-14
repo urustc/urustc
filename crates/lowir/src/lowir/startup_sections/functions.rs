@@ -6,7 +6,6 @@ use crate::compat::{
     byte_string::{ByteString, StringError},
     stable_sort, vector,
 };
-use std::ffi::CStr;
 pub fn startup_functions(
     program: &Program,
     out: &mut Vec<StartupFunction>,

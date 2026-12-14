@@ -760,7 +760,7 @@ use super::program_lowering_h::{
 };
 use super::semantic_graph_h::ScopeKind;
 use super::soft_float_lowering_cpp::SoftStaticValue;
-use crate::compat::{byte_string::ByteString, decimal, long_double::LongDouble};
+use crate::compat::{decimal, long_double::LongDouble};
 use std::ptr;
 impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
     #[inline(never)]

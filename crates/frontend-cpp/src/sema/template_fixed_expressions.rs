@@ -22,7 +22,6 @@ use super::token_kind_h::TokenKind;
 use super::type_table_h::TypeTable;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_link::Link;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{Node, RefNode, SpellingLink};
 

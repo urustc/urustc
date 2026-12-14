@@ -1,5 +1,4 @@
 use super::super::arena_h::Arena;
-use super::super::ast_h::*;
 use super::super::gnu_builtins_h::IsGnuTypeTransform;
 use super::super::gnu_builtins_h::{GnuTrait, kGnuKeywords};
 use super::super::gnu_names_h::GnuNames;
@@ -7,7 +6,7 @@ use super::super::identifier_table_h::{Identifier, IdentifierTable};
 use super::super::name_conflicts_h::NameConflicts;
 use super::super::name_scopes_h::{NameBinding, NameCategory, NameScopes, ScopeKind, ScopeRef};
 use super::super::parse_token_stream_h::{ParseTokenKind, ParseTokenStream};
-use super::super::scratch_list_h::{ListFrame, ScratchStack};
+use super::super::scratch_list_h::ScratchStack;
 use super::super::stack_budget_h::stack_budget_bytes;
 use super::super::telemetry_h::{self as telemetry, Counter, SmallCounter};
 use super::super::token_kind_h::{IsAlternativeSpelling, TokenKind};
@@ -15,14 +14,13 @@ use super::{
     AngleFence, AttributeTokenRef, Checkpoint, ParserCounters, ParserFailure, ParserState,
     ParserThrown, TokenPayload,
 };
+use crate::compat::BadAlloc;
 use crate::compat::arena_h::ArenaRef;
-use crate::compat::initialized_fields::write_uninit_field_at;
-use crate::compat::node::{Must as _, OptChild, OptRef, RefNode};
+use crate::compat::node::Must as _;
 use crate::compat::reentrant::Slot;
 use crate::compat::stage::StageCore;
 use crate::compat::storage_slot::StorageSlot;
-use crate::compat::{BadAlloc, vector};
-use std::{cell::Cell, mem::MaybeUninit, ptr};
+use std::{cell::Cell, ptr};
 
 // NullCounter has no read conversion; these expansions preserve the original
 // initialization, increment and assignment operators in both telemetry modes.

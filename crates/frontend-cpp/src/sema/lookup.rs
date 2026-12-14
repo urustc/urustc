@@ -16,11 +16,7 @@ use crate::compat::zeroed_slots::{
     MonotonicKeyedEntries, PairSlot, PowerOfTwoZeroedSlots, QuadSlot,
 };
 use crate::compat::{CppDefault, bit_vector::BitVector};
-use std::{
-    cell::Cell,
-    mem::{self, MaybeUninit},
-    ptr,
-};
+use std::{cell::Cell, mem::MaybeUninit, ptr};
 
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq, Eq)]

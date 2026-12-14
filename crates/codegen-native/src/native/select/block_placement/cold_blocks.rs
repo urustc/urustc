@@ -3,7 +3,7 @@ use super::lowir_types_h::TypeKind;
 use super::mir_facts_h::simple_inst;
 use super::mir_h::*;
 use crate::compat::indexed::{IndexSpace, OwnedCsr};
-use crate::compat::{BadAlloc, algorithm, sort, stable_sort, vector};
+use crate::compat::{BadAlloc, algorithm, sort, vector};
 
 const kNone: u32 = 0xffffffff;
 const kColdTarget: u32 = 20;

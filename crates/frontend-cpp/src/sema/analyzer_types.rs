@@ -43,7 +43,6 @@ use crate::compat::BadAlloc;
 use crate::compat::arena_h::{ArenaNode, MonotonicArena};
 use crate::compat::arena_slice::{ArenaSlice, ListLink, all_some_refs, refs_as_opt_refs};
 use crate::compat::byte_string::{BorrowedCStr, ByteString, StringError};
-use crate::compat::derived::GraphRef;
 use crate::compat::node::{DraftVal, Must as _, Node, OptChild, RefNode};
 use std::ffi::CStr;
 use std::ptr;

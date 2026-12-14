@@ -1,7 +1,7 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
 //! Command-line and batch processing for posttoken.
 
-use super::identifier_table_h::{InternError, InternErrorKind};
+use super::identifier_table_h::InternErrorKind;
 use super::internal_error_h::InternalError;
 use super::language_mode_h::{LanguageModeFailure, ReadTokenToolMode};
 use super::post_token_h::PostTokenKind;
@@ -9,10 +9,9 @@ use super::post_token_writer_h::PostTokenWriter;
 use super::post_tokenizer_h::{PostTokenFailure, PostTokenFailureKind};
 use super::pp_lexer_h::PPLexer;
 use super::source_buffer_h::{
-    FormatSourceError, ReadSourceFailure, ReadSourceFailureKind, SourceBuffer, SourceFailure,
-    SourceFailureKind,
+    FormatSourceError, ReadSourceFailureKind, SourceBuffer, SourceFailure, SourceFailureKind,
 };
-use crate::compat::byte_string::{ByteString, StringError};
+use crate::compat::byte_string::StringError;
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
 use crate::compat::tool_boundary::Arguments;

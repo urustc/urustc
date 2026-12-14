@@ -8,7 +8,7 @@ use super::constant_values_h::{
     ConstEntityRef, ConstPlace, ConstValueDraft, IntegerValue, PointerTo, RootKind, ValueKind,
 };
 use super::conversions_h::{
-    ClassOfRef, ConversionRules, IsArithmetic, IsFloating, IsIntegralOrUnscopedEnum, IsVoid,
+    ClassOfRef, IsArithmetic, IsFloating, IsIntegralOrUnscopedEnum, IsVoid,
 };
 use super::entity_records_h::{EntityKind, NamespaceEntity, VariableEntity};
 use super::expression_facts_h::{

@@ -22,7 +22,6 @@ use super::vtable_records_h::{
 use crate::compat::BadAlloc;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_slice::ArenaSlice;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{DraftVal, RefNode};
 use std::ptr;

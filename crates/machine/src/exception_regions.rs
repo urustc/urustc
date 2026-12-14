@@ -880,58 +880,6 @@ impl ExceptionAnalysis {
         });
     }
 
-    pub(super) fn eh_walk(
-        &mut self,
-        demand: &ExceptionDemand<'_>,
-        b: u32,
-        record: bool,
-    ) -> Result<(), Error> {
-        let body = demand.body;
-        IndexSpace::with3(
-            self.blocks_.len(),
-            body.blocks.len(),
-            body.instructions.len(),
-            |lblks, irblks, insts| {
-                let mut walk = WalkState {
-                    lblks,
-                    irblks,
-                    insts,
-                    ir_blocks: irblks.slice(&body.blocks),
-                    ir_insts: insts.slice(&body.instructions),
-                    ir_temps: &body.temps,
-                    ir_lits: &body.literals,
-                    layout_of: irblks.slice(demand.graph.layout_of),
-                    succ_begin: lblks.slice(demand.graph.succ_first),
-                    succ_end: lblks.slice(demand.graph.succ_first.get(1..).must()),
-                    succs: demand.graph.succs.as_slice(),
-                    blocks: lblks.slice(&self.blocks_),
-                    eh_in: lblks.slice_mut(&mut self.eh_in_),
-                    eh_mask_in: lblks.slice_mut(&mut self.eh_mask_in_),
-                    eh_landing_node: lblks.slice_mut(&mut self.eh_landing_node_),
-                    eh_sites: insts.slice_mut(&mut self.eh_sites_),
-                    eh_context: if self.rematch_resumes_ {
-                        Some(insts.slice_mut(&mut self.eh_context_))
-                    } else {
-                        None
-                    },
-                    nodes: EhNodeStore {
-                        nodes: &mut self.eh_nodes_,
-                        index: &mut self.eh_node_index_,
-                    },
-                    block_insts: lblks.bounded_vec(&mut self.block_insts_),
-                    eh_mid_clauses: &mut self.eh_mid_clauses_,
-                    rematch_resumes: self.rematch_resumes_,
-                };
-                let b_idx = lblks.get(b).must();
-                if record {
-                    walk.eh_walk::<true>(&demand.diagnostic, b_idx)
-                } else {
-                    walk.eh_walk::<false>(&demand.diagnostic, b_idx)
-                }
-            },
-        )
-    }
-
     pub fn eh_resume_only(&self, body: &FunctionBody, b: u32) -> bool {
         let ir_block_id = self.blocks_.get(b as usize).must().id;
         IndexSpace::with(body.instructions.len(), |insts| {
@@ -1108,33 +1056,6 @@ impl ExceptionAnalysis {
             }
         }
         Ok(())
-    }
-
-    pub(super) fn eh_prune(
-        &mut self,
-        demand: &ExceptionDemand<'_>,
-        landings: &mut u32,
-        reads: &mut bool,
-    ) -> Result<(), Error> {
-        let body = demand.body;
-        IndexSpace::with3(
-            self.blocks_.len(),
-            body.blocks.len(),
-            body.instructions.len(),
-            |lblks, irblks, insts| {
-                let view = EhView {
-                    lblks,
-                    irblks,
-                    insts,
-                    ir_blocks: irblks.slice(&body.blocks),
-                    ir_insts: insts.slice(&body.instructions),
-                    succ_begin: lblks.slice(demand.graph.succ_first),
-                    succ_end: lblks.slice(demand.graph.succ_first.get(1..).must()),
-                    succs: demand.graph.succs.as_slice(),
-                };
-                self.eh_prune_in(&view, landings, reads)
-            },
-        )
     }
 
     pub fn eh_entry_selector(&self, body: &FunctionBody, b: u32) -> i64 {

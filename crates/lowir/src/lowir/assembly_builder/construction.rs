@@ -4,13 +4,7 @@ use super::lowir_assembly_h::*;
 use super::lowir_instruction_h::DebugLocation;
 use super::lowir_program_h::Program;
 use super::lowir_types_h::Type;
-use crate::compat::{
-    BadAlloc,
-    byte_string::{ByteString, StringError},
-    decimal,
-    owned::Owned,
-    vector,
-};
+use crate::compat::{BadAlloc, byte_string::StringError, decimal, owned::Owned, vector};
 
 fn append<T: Copy>(into: &mut Vec<T>, from: &[T]) -> Result<u32, BadAlloc> {
     let first = into.len() as u32;

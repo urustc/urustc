@@ -1,6 +1,5 @@
 //! Compiler field-selection adapter for the leaf initialization helpers.
 
-pub use crate::compat::initialized_fields::Construction;
 pub(crate) use crate::compat::initialized_fields::write_uninit_field_at;
 
 /// Write only one field of a record that is still under construction.

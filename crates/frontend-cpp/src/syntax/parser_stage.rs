@@ -27,7 +27,9 @@ use super::name_conflicts_h::{ConflictScope, StatementConflict};
 use super::name_scopes_h::{NameBinding, NameCategory, ScopeRef};
 use super::parse_token_stream_h::kUnsignedBitIntLiteral;
 use super::parse_token_stream_h::{StoredToken, TokenRun};
-use super::parser_h::{Linked, Parser, ParserOwner, SpecifierInfo};
+#[cfg(test)]
+use super::parser_h::{Linked, SpecifierInfo};
+use super::parser_h::{Parser, ParserOwner};
 use super::parser_state_h::ParserState;
 use super::parser_state_h::{
     Checkpoint, DeferredBody, DeferredLambda, ParserFailure, ParserThrown, TokenPayload,
@@ -38,14 +40,15 @@ use crate::compat::node::{
     Child, DerivedNode, DraftNode, LateFill, LateRecord, Must as _, Node, NodeHead, RefNode,
 };
 use crate::compat::scratch_list_h::RecordFrame;
+#[cfg(test)]
+use crate::compat::stage::StageHost;
 use crate::compat::stage::{
     Carry, CellRestore, DeferredHead, LateQueue, LiftRefNode, Liftable, LinkedTables, ManagedStage,
     Outlives, PendingCell, PendingWriter, Run, RunQueue, Saved, ScopedCell, SnapshotCell, Spec,
-    Speculated, StageHost, StageState, TailLink, Window,
+    Speculated, StageState, TailLink, Window,
 };
 use crate::compat::zeroed::Zeroed;
 use crate::compat::{BadAlloc, byte_string::StringError, process};
-use std::cell::Cell;
 use std::marker::PhantomData;
 use std::ptr;
 

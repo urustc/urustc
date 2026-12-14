@@ -1,7 +1,6 @@
 use crate::lowir_instruction_h::{BlockId, kNoId};
 use crate::lowir_types_h::{ComparePredicate, TypeKind};
 use crate::mir_h::*;
-use std::mem::MaybeUninit;
 
 pub const kResumeTerminal: u32 = 0xffffffff;
 pub const kWeightScale: u64 = 4096;

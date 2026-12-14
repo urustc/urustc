@@ -4,9 +4,7 @@ use super::aarch64_mir_h::{AssemblyPacket, Fixup, FrameRule, Op};
 use super::aarch64_selector_h::Selector;
 use super::allocation_cpp::Error;
 use super::asm_model_h::*;
-use super::assembly_module_text_h::{
-    ModuleError, ModuleErrorKind, append_symbol_use, module_lines,
-};
+use super::assembly_module_text_h::{ModuleErrorKind, append_symbol_use, module_lines};
 use super::assembly_parser_h::SymbolUse;
 use super::elf_format_h::get_le;
 use super::lowir_assembly_h::{AssemblyGlobal, AssemblyModule, AssemblyTemplate};
@@ -25,7 +23,6 @@ use crate::compat::{
     shared::InplaceShared,
     vector,
 };
-use std::ffi::CStr;
 use std::io::{Cursor, Write};
 
 const kAssemblyAddress: u32 = 9;

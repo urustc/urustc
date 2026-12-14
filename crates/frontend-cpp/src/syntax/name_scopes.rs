@@ -3,7 +3,6 @@ use super::identifier_table_h::Identifier;
 use super::telemetry_h::Counter;
 use crate::compat::CppDefault;
 use crate::compat::arena_h::{ArenaNode, ArenaRef, ExtTag, ExtendedRecord};
-use crate::compat::node::RefNode;
 use crate::compat::stage::Reservations;
 use std::{cell::Cell, mem::MaybeUninit};
 

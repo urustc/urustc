@@ -9,7 +9,7 @@ use crate::compat::ast_node::{
 };
 use crate::compat::derived::{FamilySlot, KindTag};
 use crate::compat::node::Must as _;
-use crate::compat::node::{DerivedNode, HeadArms, HeadMembers, Node, TaggedHead};
+use crate::compat::node::{HeadArms, HeadMembers, Node, TaggedHead};
 use std::mem::offset_of;
 
 // The tagged heads' arms, as data (`TaggedHead::ARMS`): each member is a

@@ -20,7 +20,7 @@ use crate::compat::arena_link::Link;
 use crate::compat::arena_slice::OptChildList;
 use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
-use crate::compat::node::{DraftVal, Node, RefNode};
+use crate::compat::node::{Node, RefNode};
 use crate::compat::{BadAlloc, byte_string::BorrowedCStr, reentrant::Slot};
 use std::cell::Cell;
 use std::ffi::CStr;
@@ -282,22 +282,6 @@ impl<'a> Analyzer<'a> {
             > self.stack_budget_.get() / 2
     }
 }
-#[cfg(not(feature = "telemetry-off"))]
-fn zero_counter() -> Counter {
-    0
-}
-#[cfg(feature = "telemetry-off")]
-fn zero_counter() -> Counter {
-    Counter::from_value(0)
-}
-#[cfg(not(feature = "telemetry-off"))]
-fn zero_small() -> SmallCounter {
-    0
-}
-#[cfg(feature = "telemetry-off")]
-fn zero_small() -> SmallCounter {
-    SmallCounter::from_value(0)
-}
 // Only this graph owner may publish rows that retain its arena strings.
 // The wrappers carry the exact old storage layout and destruction order.
 #[repr(transparent)]
@@ -377,29 +361,29 @@ impl<'g> SemanticGraph<'g> {
             closures: Slot::new(Vec::new()),
             closure_index: Slot::new(PointerMap::new()),
             nontrivial_destructors: std::cell::Cell::new(0),
-            base_steps: std::cell::Cell::new(zero_counter()),
-            substitution_failures: std::cell::Cell::new(zero_counter()),
-            partial_candidates: std::cell::Cell::new(zero_counter()),
-            value_substitutions: std::cell::Cell::new(zero_counter()),
-            instantiated_variables: std::cell::Cell::new(zero_counter()),
-            instantiated_arguments: std::cell::Cell::new(zero_counter()),
-            instantiated_functions: std::cell::Cell::new(zero_counter()),
-            instantiated_classes: std::cell::Cell::new(zero_counter()),
-            virtual_slots: std::cell::Cell::new(zero_counter()),
-            override_steps: std::cell::Cell::new(zero_counter()),
-            demands: std::cell::Cell::new(zero_counter()),
-            specializations: std::cell::Cell::new(zero_counter()),
-            candidates: std::cell::Cell::new(zero_counter()),
-            resolutions: std::cell::Cell::new(zero_counter()),
-            conversions: std::cell::Cell::new(zero_counter()),
-            expressions: std::cell::Cell::new(zero_counter()),
-            function_order_reuses: std::cell::Cell::new(zero_counter()),
-            function_order_builds: std::cell::Cell::new(zero_counter()),
-            constant_call_reuses: std::cell::Cell::new(zero_counter()),
-            constant_call_builds: std::cell::Cell::new(zero_counter()),
-            constant_steps: std::cell::Cell::new(zero_counter()),
-            constant_evaluations: std::cell::Cell::new(zero_counter()),
-            entities: std::cell::Cell::new(zero_small()),
+            base_steps: std::cell::Cell::new(Counter::default()),
+            substitution_failures: std::cell::Cell::new(Counter::default()),
+            partial_candidates: std::cell::Cell::new(Counter::default()),
+            value_substitutions: std::cell::Cell::new(Counter::default()),
+            instantiated_variables: std::cell::Cell::new(Counter::default()),
+            instantiated_arguments: std::cell::Cell::new(Counter::default()),
+            instantiated_functions: std::cell::Cell::new(Counter::default()),
+            instantiated_classes: std::cell::Cell::new(Counter::default()),
+            virtual_slots: std::cell::Cell::new(Counter::default()),
+            override_steps: std::cell::Cell::new(Counter::default()),
+            demands: std::cell::Cell::new(Counter::default()),
+            specializations: std::cell::Cell::new(Counter::default()),
+            candidates: std::cell::Cell::new(Counter::default()),
+            resolutions: std::cell::Cell::new(Counter::default()),
+            conversions: std::cell::Cell::new(Counter::default()),
+            expressions: std::cell::Cell::new(Counter::default()),
+            function_order_reuses: std::cell::Cell::new(Counter::default()),
+            function_order_builds: std::cell::Cell::new(Counter::default()),
+            constant_call_reuses: std::cell::Cell::new(Counter::default()),
+            constant_call_builds: std::cell::Cell::new(Counter::default()),
+            constant_steps: std::cell::Cell::new(Counter::default()),
+            constant_evaluations: std::cell::Cell::new(Counter::default()),
+            entities: std::cell::Cell::new(SmallCounter::default()),
             bindings: std::cell::Cell::new(0),
             scopes: std::cell::Cell::new(0),
             local_types: std::cell::Cell::new(0),
@@ -1250,7 +1234,7 @@ impl<'a> Analyzer<'a> {
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::DeclaratorUse;
 use super::ast_declarations_h::*;
-use super::ast_names_h::{Name, NameComponentKind, TemplateArgument};
+use super::ast_names_h::{Name, NameComponentKind};
 use super::ast_types_h::{
     DeclSpecKind, TemplateParameter, TemplateParameterKind, TemplateParameterList,
 };

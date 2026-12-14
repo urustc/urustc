@@ -340,9 +340,7 @@ pub fn inline_source_required(program: &mut Program) -> Result<(), BadAlloc> {
 }
 
 use super::optimizer_h::{InlineLimits, OptimizerOptions, OptimizerStats};
-use super::passes_h::{
-    FunctionContext, Pass, PassFunction, Settled, with_function_body, with_function_context,
-};
+use super::passes_h::{FunctionContext, Pass, PassFunction, Settled, with_function_context};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::nullable_owned::NullableOwned;
 use crate::compat::owned::Owned;

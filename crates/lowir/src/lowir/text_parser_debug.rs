@@ -1,13 +1,12 @@
 use super::lowir_debug_info_h::*;
 use super::lowir_instruction_h::*;
-use super::lowir_program_h::{Program, SymbolKind};
+use super::lowir_program_h::Program;
 use super::lowir_text_lexer_h::TokenKind;
 use super::lowir_text_parser_cpp::ParseResult;
 use super::lowir_text_parser_h::{Parse, Parser, Position};
 use crate::compat::byte_string::ByteString;
 use crate::compat::owned::Owned;
 use crate::compat::vector;
-use std::ptr;
 
 impl Parse<'_> {
     pub(super) fn parse_debug_type(&mut self) -> ParseResult<()> {

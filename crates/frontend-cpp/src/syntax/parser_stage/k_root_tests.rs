@@ -5,16 +5,11 @@
 // finds the tables empty, and a stale record number stops the program
 // before it can read the dead syntax.
 use super::super::ast_h::*;
-use super::super::identifier_table_h::Identifier;
 use super::super::name_scopes_h::ScopeKind;
-use super::super::parser_h::Parser;
-use super::super::parser_state_h::ParserState;
 use super::k3_scope_attack_tests::with_parser;
 use super::{PrefixArguments, Ps, Staged, StagedParser};
 use crate::compat::node::{DraftVal, RefNode};
 use crate::compat::stage::{Spec, Speculated};
-use crate::compat::zeroed::Zeroed;
-use std::ptr;
 
 type S<'a> = Staged<'a, (), ()>;
 

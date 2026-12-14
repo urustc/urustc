@@ -12,8 +12,7 @@ use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use crate::compat::indexed::{
     AlignedQuad, AlignedQuadRow, BoundCsr, CountingCsrWriter, DenseSlice, DenseSliceMut,
-    IndexSpace, MonotonicVec, OptIdx, OwnedCsr, OwnedIdxVec, ValidIdx, VerifiedCsr,
-    build_counted_csr,
+    IndexSpace, OptIdx, OwnedCsr, OwnedIdxVec, ValidIdx, VerifiedCsr, build_counted_csr,
 };
 use crate::compat::{BadAlloc, sequence, vector};
 
@@ -2593,9 +2592,5 @@ pub use propagation::{
     materialize_call_target, phi_incoming, phi_input, previous_in_block, remove_phi_incoming,
     rename_phi_incoming, rename_phi_successors, replace_all_uses, unlink_after,
 };
-pub(super) use propagation::{copy_argument_facts, propagation_users, with_propagation_users};
-use propagation::{
-    count_propagation_users, count_uses_partial, explicit_name_block, explicit_name_slot,
-    explicit_name_temp, fill_propagation_users, fill_propagation_users_grow_uo, remap_debug_slots,
-    rename_phi_incoming_in, unique_names,
-};
+pub(super) use propagation::{copy_argument_facts, with_propagation_users};
+use propagation::{explicit_name_block, explicit_name_slot, explicit_name_temp};

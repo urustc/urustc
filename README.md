@@ -39,12 +39,15 @@ To run the compiler itself in a browser or Wasmtime, see [Build the WASI command
 | [common](crates/common/) and [runtime](crates/runtime/) | Shared compiler primitives, target definitions and runtime headers |
 | [asm](crates/asm/), [lowir](crates/lowir/) and [lowir-opt](crates/lowir-opt/) | Assembly, the intermediate representation, its readers, builders, verifier and optimization passes |
 | [frontend-cpp](crates/frontend-cpp/) and [frontend-rust](crates/frontend-rust/) | C and C++ lexing, preprocessing, parsing, semantic analysis and lowering, plus the reserved Rust interface |
+| [machine](crates/machine/) | Machine representation, target options, register pressure, frame lifetimes, block layout and exception analysis shared across targets |
 | [codegen-native](crates/codegen-native/), [codegen-wasm](crates/codegen-wasm/) and [backend](crates/backend/) | Machine code generation, object writing and target selection |
 | [driver](crates/driver/) and [c-api](crates/c-api/) | Command-line tools, compiler orchestration, process entry and the LowIR C interface |
 
+The C++ frontend and WebAssembly backend depend directly on the shared machine layer. Both can build independently of the native generator. The driver owns command-line help, the test runner and the student scaffolds.
+
 Every package uses the `urc-` prefix. For example, `cargo test -p urc-memory` runs the memory tests. The [source index](notes/source-paths.tsv) maps a file in the original translation to its starting point here. Related operations often live in adjacent submodules. Some private module identifiers retain their earlier names to keep symbol order comparable.
 
-Only `urc-memory`, `urc-host` and `urc-c-api` can contain unsafe code. The first two are leaves. The C entry points sit above the driver. [Boundary checks](tools/boundaries.py) verify dependencies and lint inheritance. The [safety audit](tools/safety.py) checks each unsafe construct against [its recorded review](notes/unsafe.json).
+Safe packages inherit `unsafe_code = "forbid"` from the workspace. Only `urc-memory`, `urc-host` and `urc-c-api` can contain unsafe code. The first two are leaves. The C entry points sit above the driver. [Boundary checks](tools/boundaries.py) verify dependencies and lint inheritance. The [safety audit](tools/safety.py) checks each unsafe construct against [its recorded review](notes/unsafe.json).
 
 ## Check changes
 

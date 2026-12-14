@@ -1,10 +1,10 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
+use super::not_implemented::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
 use crate::compat::tool_boundary::Arguments;
-use crate::compat::{BadAlloc, RuntimeError, vector};
+use crate::compat::{BadAlloc, RuntimeError};
 use std::ffi::CStr;
 
 pub fn PA3Mock_IsDefinedIdentifier(identifier: &[u8]) -> bool {

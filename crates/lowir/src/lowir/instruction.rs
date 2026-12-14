@@ -1,5 +1,5 @@
 use super::lowir_name_table_h::NameId;
-use super::lowir_types_h::{MemoryOrder, Opcode, Type, TypeKind, ValueKind};
+use super::lowir_types_h::{TypeKind, ValueKind};
 
 pub use super::lowir_records_h::*;
 

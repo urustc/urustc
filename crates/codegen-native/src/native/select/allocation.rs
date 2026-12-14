@@ -1,21 +1,17 @@
 use super::analysis_cpp::{resolve_temp, visit_resolved_operands};
 use super::backend_error_h::BackendError;
-use super::bulk_policy_h::{always_direct_zero, direct_copy};
 use super::call_abi_cpp::{value_align, value_bytes};
-use super::call_abi_h::{ArgClass, arg_gpr_slot};
+use super::call_abi_h::arg_gpr_slot;
 use super::frame_layout_h::FrameObject;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::internal_error_h::InternalError;
-use super::ir_symbol_model_h::PPM_BY_ADDRESS;
-use super::lowir_instruction_h::{Instruction, Value, convert_source_type, kNoId};
+use super::lowir_instruction_h::{Value, kNoId};
 use super::lowir_program_h::{FunctionBody, own_name_slot, own_name_temp};
-use super::lowir_types_h::{
-    BinaryOp, Opcode, Type, TypeKind, ValueKind, VectorOp, VectorShape, shape_of,
-};
+use super::lowir_types_h::{Opcode, Type, TypeKind, ValueKind};
 use super::mir_h::*;
 use super::selector_facts_h::*;
 use super::selector_state_h::SelectorState;
-use crate::compat::byte_string::{ByteString, StringError};
+use crate::compat::byte_string::ByteString;
 use crate::compat::indexed::{DenseSlice, IndexSpace, ValidIdx};
 use crate::compat::node::Must as _;
 use crate::compat::{BadAlloc, vector};

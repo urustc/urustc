@@ -23,7 +23,6 @@ use crate::conversions_h::IsComplex;
 use crate::entity_records_h::{ClassEntity, SubobjectValues, VariableEntity};
 use crate::expression_facts_h::*;
 use crate::function_records_h::{CopyKind, FunctionEntity, SubobjectInit};
-use crate::fundamental_type_h::FundamentalType;
 use crate::gnu_builtins_h::GnuTrait;
 use crate::pointer_map_h::PointerMap;
 use crate::semantic_types_h::{Type, TypeKind, kVolatile};

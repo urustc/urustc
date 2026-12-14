@@ -87,10 +87,12 @@ class Boundaries(TestCase):
             self.assertEqual(list(check(metadata)), [])
             members = {p['name']: p for p in packages}
             for user, dep in [('memory', 'common'), ('driver', 'c-api'),
-                              ('frontend-rust', 'frontend-cpp'), ('lowir', 'codegen-native')]:
+                              ('frontend-rust', 'frontend-cpp'), ('lowir', 'codegen-native'),
+                              ('frontend-cpp', 'codegen-native'), ('codegen-wasm', 'codegen-native'),
+                              ('machine', 'codegen-native'), ('machine', 'codegen-wasm')]:
                 members['urc-' + user]['dependencies'].append(dict(name='urc-' + dep))
             members['urc-driver']['manifest_path'].write_text('')
-            self.assertEqual(len(list(check(metadata))), 5)
+            self.assertEqual(len(list(check(metadata))), 9)
             members['urc-asm']['manifest_path'] = members['urc-lowir']['manifest_path']
             self.assertIn('urc-asm has moved outside its reviewed directory', list(check(metadata)))
             packages.pop()

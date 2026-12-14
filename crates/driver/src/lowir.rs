@@ -8,7 +8,7 @@ use super::lowir_text_reader_h::ReadStatistics;
 use super::lowir_text_writer_h::write_program_file;
 use super::lowir_validator_h::{Diagnostic, describe, validate_constructed_program};
 use super::tool_errors_h::{InputOutputError, InvocationError};
-use super::{telemetry_h, tool_help_text_h::lowir_help_text};
+use super::{telemetry_h, tool_help::lowir_help_text};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};

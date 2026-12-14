@@ -2149,8 +2149,5 @@ mod frame_copies;
 pub use frame_copies::{forward_float_homes, forward_frame_copies, forward_home_reloads};
 #[path = "simplification/registers.rs"]
 mod registers;
-use registers::{
-    compose_halves, copy_through, decided_condition, fixed_frame, forward_register_copy,
-    forward_return_slots_once, frame_based, left_value, narrow_to_u32, resolve_return_load,
-};
+use registers::{copy_through, decided_condition, fixed_frame, frame_based, left_value};
 pub use registers::{drop_unused_frame, forward_return_slots, fuse_adds_and_extensions};

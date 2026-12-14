@@ -9,11 +9,11 @@ publish = false
 workspace = true
 
 [features]
-telemetry-off = ["urc-common/telemetry-off", "urc-asm/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt/telemetry-off", "urc-codegen-native/telemetry-off"]
+telemetry-off = ["urc-common/telemetry-off", "urc-asm/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt/telemetry-off", "urc-machine/telemetry-off"]
 
 [dependencies]
 urc-common = { path = "../common" }
 urc-asm = { path = "../asm" }
 urc-lowir = { path = "../lowir" }
 urc-lowir-opt = { path = "../lowir-opt" }
-urc-codegen-native = { path = "../codegen-native" }
+urc-machine = { path = "../machine" }

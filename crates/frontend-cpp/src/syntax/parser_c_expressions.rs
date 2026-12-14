@@ -11,7 +11,6 @@ use super::source_language_h::CEdition;
 use super::token_kind_h::TokenKind;
 use crate::compat::node::DraftVal;
 use crate::compat::node::{Node, RefNode};
-use crate::compat::zeroed::Zeroed;
 
 /// The grammar functions of other files that this file calls (the callback
 /// parameters of the raw form), beyond those of the `ExpressionDeps` chain

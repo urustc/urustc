@@ -3,14 +3,13 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 use urc_asm::*;
-use urc_codegen_native::*;
 use urc_common::*;
 use urc_lowir::*;
 use urc_lowir_opt::*;
+use urc_machine::*;
 #[path = "preprocess/tokens/DebugPPTokenStream.rs"]
 pub mod DebugPPTokenStream_h;
 #[path = "preprocess/tokens/IPPTokenStream.rs"]
@@ -635,7 +634,6 @@ pub mod vtable_records_h;
 mod wasm_bindings_cpp;
 #[path = "lower/wide_vector_lowering.rs"]
 pub mod wide_vector_lowering_cpp;
-pub(crate) use constant_interpreter_h::c_constant_expressions_cpp;
 pub use constant_interpreter_h::c_static_initialization_cpp;
 pub use constant_interpreter_h::constant_allocation_cpp;
 pub use constant_interpreter_h::constant_array_storage_cpp;

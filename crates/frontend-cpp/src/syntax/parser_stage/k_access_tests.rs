@@ -2,7 +2,6 @@
 // over a real parser; run under Miri in both borrow models.
 use super::super::ast_names_h::Name;
 use super::super::name_scopes_h::{NameCategory, ScopeKind};
-use super::super::parser_h::Parser;
 use super::super::parser_state_h::AttributeTokenRef;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Ps, Staged};

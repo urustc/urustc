@@ -10,7 +10,7 @@ use super::ast_types_h::{Initializer, InitializerKind, ParameterClause};
 use super::conversions_h::{
     ClassOfRef, ConversionRules, IsIntegralOrUnscopedEnum, IsVoid, Operand,
 };
-use super::entity_records_h::{ClassEntity, DataMember, Entity, EntityKind, NamespaceEntity};
+use super::entity_records_h::{ClassEntity, DataMember, Entity, NamespaceEntity};
 use super::expression_facts_h::{
     CArrayPointerExtension, Conversion, ConversionDraft, ConversionForm, ConversionRank, ExprFacts,
     LvalueTransform, ValueCategory, ValueConversion, kBoundMember, kDirectCall, kFolded,
@@ -33,8 +33,6 @@ use super::string_literals_h::ReadStringCodeUnits;
 use super::template_records_h::{TemplateRole, TypeList};
 use super::token_kind_h::TokenKind;
 use crate::compat::arena_h::{ArenaNode, InArena};
-use crate::compat::arena_link::Link;
-use crate::compat::arena_slice::ArenaSlice;
 use crate::compat::byte_string::StringError;
 use crate::compat::derived::GraphRef;
 use crate::compat::node::{DraftVal, DraftView, Node};

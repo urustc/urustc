@@ -1,7 +1,6 @@
 use super::ast_names_h::*;
 use super::identifier_table_h::Identifier;
 use super::token_kind_h::TokenKind;
-use super::token_spelling_h::TokenSpelling;
 use crate::compat::CppDefault;
 use crate::compat::arena_link::Link;
 use crate::compat::node::{Node, OptChild, OptIdent, TaggedPtr};

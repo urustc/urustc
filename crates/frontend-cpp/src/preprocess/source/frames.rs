@@ -1,5 +1,3 @@
-use crate::*;
-
 // The stable frame and its
 // scoped lexer projection share one definition with the focused probes.
 #[repr(transparent)]

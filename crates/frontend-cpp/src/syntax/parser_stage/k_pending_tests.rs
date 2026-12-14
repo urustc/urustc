@@ -7,10 +7,9 @@
 // at a tail of the region or of a region it kept. Run under Miri in
 // both borrow models.
 use super::super::ast_h::Attribute;
-use super::super::parser_h::Parser;
 use super::k_lift_tests::NoLambdas;
 use super::k3_scope_attack_tests::with_parser;
-use super::{AttributeChain, Ps, Staged, StagedParser};
+use super::{AttributeChain, Ps, Staged};
 use crate::compat::node::{DraftNode, RefNode};
 use crate::compat::stage::{LiftRefNode, Spec, Speculated};
 

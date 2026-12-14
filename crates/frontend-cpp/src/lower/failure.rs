@@ -2,8 +2,8 @@
 //! boundary without boxing, allocating, changing payloads, or restoring state.
 use crate::compat::byte_string::StringError;
 use crate::{
-    allocation_cpp::Error as StreamError,
-    allocation_cpp::ErrorKind as StreamErrorKind,
+    codegen_error::Error as StreamError,
+    codegen_error::ErrorKind as StreamErrorKind,
     debug_info_h::{DebugFailure, DebugFailureKind},
     function_lowering_cpp::{EmissionFailure, EmissionFailureKind},
     program_lowering_cpp::{ReleaseFailure, ReleaseFailureKind},

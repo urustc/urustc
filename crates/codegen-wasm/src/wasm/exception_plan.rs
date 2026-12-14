@@ -12,7 +12,6 @@ use super::{
     wasm_object_h::{Object, ObjectData, ObjectSymbol},
 };
 use crate::compat::{BadAlloc, byte_string::ByteString, vector};
-use std::ffi::CStr;
 
 fn lsda(tables: &ExceptionTables, data: &mut ObjectData) -> Result<(), Error> {
     let mut actions = Bytes::default();

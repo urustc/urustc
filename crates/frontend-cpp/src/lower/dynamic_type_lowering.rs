@@ -1,4 +1,4 @@
-use super::ast_expressions_h::{BinaryExpr, CastExpr, Expr, TypeTraitExpr, UnaryExpr};
+use super::ast_expressions_h::{BinaryExpr, CastExpr, TypeTraitExpr, UnaryExpr};
 use super::conversions_h::IsVoid;
 use super::entity_records_h::ClassEntity;
 use super::expression_facts_h::{kDynamicType, kOperatorCall};

@@ -8,7 +8,6 @@ use super::parser_state_h::{ParserFailure, ParserState, ParserThrown};
 use super::source_buffer_h::SourceFailure;
 use super::stack_budget_h::stack_bytes_used;
 use super::telemetry_h as telemetry;
-use crate::compat::{BadAlloc, byte_string::StringError, process};
 use std::cell::Cell;
 use std::convert::Infallible;
 

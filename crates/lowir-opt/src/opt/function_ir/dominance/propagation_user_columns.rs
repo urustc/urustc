@@ -1,3 +1,4 @@
+use super::propagation::propagation_users;
 use super::*;
 
 fn columns_body() -> FunctionBody {

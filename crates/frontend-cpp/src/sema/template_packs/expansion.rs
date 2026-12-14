@@ -6,7 +6,7 @@ use super::ast_expressions_h::{Expr, ExprKind, ParameterPack};
 use super::ast_names_h::{NameComponentKind, TemplateArgument};
 use super::ast_types_h::{PackPosition, ParameterClause, ParameterDeclaration};
 use super::entity_records_h::{ClassEntity, EntityKind, TemplateParameterEntity, VariableEntity};
-use super::expression_facts_h::{ValueCategory, kOverloadSet};
+use super::expression_facts_h::kOverloadSet;
 use super::identifier_table_h::Identifier;
 use super::instantiation_context_h::SoftSubstitution;
 use super::integral_arithmetic_h::IsSignedConstant;

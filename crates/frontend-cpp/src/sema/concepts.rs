@@ -18,7 +18,6 @@ use super::template_records_h::{
 };
 use crate::compat::arena_h::{ArenaNode, KeySlice};
 use crate::compat::cpp_try;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::Node;
 use crate::compat::reentrant::Slot;

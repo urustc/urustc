@@ -4,7 +4,7 @@ use super::ast_expressions_h::Expr;
 use super::ast_names_h::Name;
 use super::ast_types_h::{DeclSpecKind, TypeId};
 use super::entity_records_h::{
-    C_REGISTER_STORAGE, ClassEntity, Entity, EntityKind, TemplateParameterEntity,
+    C_REGISTER_STORAGE, ClassEntity, EntityKind, TemplateParameterEntity,
 };
 use super::function_records_h::{DeductionGuideKind, FunctionEntity};
 use super::identifier_table_h::Identifier;
@@ -18,7 +18,6 @@ use crate::compat::BadAlloc;
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::arena_link::Link;
 use crate::compat::arena_slice::{ArenaCellSlice, all_some_refs, refs_as_opt_refs};
-use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
 use crate::compat::node::{Node, RefNode};
 use crate::compat::reentrant::Slot;

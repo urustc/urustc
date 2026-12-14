@@ -3,7 +3,7 @@ use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::division_width_cpp::narrow_variable_divides;
 use super::eh_record_h::*;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::Instruction;
 use super::lowir_model_h::{BranchPrediction, swapped};
 use super::lowir_types_h::{ComparePredicate, Opcode, TypeKind, ValueKind};
@@ -313,7 +313,7 @@ use super::frame_layout_cpp::{drop_dead_frame_stores, order_frame, share_frame_o
 use super::internal_error_h::InternalError;
 use super::lowir_instruction_h::{Value, convert_source_type, kNoId};
 use super::lowir_program_h::own_name_block as own_name;
-use super::lowir_types_h::{BinaryOp, ConvertOp, IF_EXACT, Type};
+use super::lowir_types_h::Type;
 use super::mir_cleanup_h::*;
 use super::switch_plan_h::{
     CaseCluster, cluster_switch_cases, kNativeSearchGaps, kNativeSearchRuns, kNativeSwitchTargets,
@@ -659,7 +659,7 @@ impl<'q> Selecting<'q> {
                 && self.state_.eh_.eh_landing_index_[b] != kNoId
             {
                 let li = self.state_.eh_.eh_landing_index_[b] as usize;
-                if self.state_.eh_.eh_live_[b] == 2 {
+                if self.state_.eh_.live_sites()[b] == 2 {
                     self.state_.pad_mir_[b] = next;
                     self.out().eh.landings[li].pad = next;
                     next += 1;

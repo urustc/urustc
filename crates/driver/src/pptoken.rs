@@ -5,10 +5,9 @@ use super::internal_error_h::InternalError;
 use super::language_mode_h::{LanguageModeFailure, ReadTokenToolMode};
 use super::pp_token_emitter_h::EmitPPTokens_options;
 use super::source_buffer_h::{
-    FormatSourceError, ReadSourceFailure, ReadSourceFailureKind, SourceBuffer, SourceFailure,
-    SourceFailureKind,
+    FormatSourceError, ReadSourceFailureKind, SourceBuffer, SourceFailure, SourceFailureKind,
 };
-use crate::compat::byte_string::{ByteString, StringError};
+use crate::compat::byte_string::StringError;
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
 use crate::compat::tool_boundary::Arguments;

@@ -25,8 +25,6 @@ use super::semantic_graph_h::{Binding, FunctionList, Scope, ScopeKind};
 use super::semantic_types_h::{Type, TypeKind, kConst};
 use super::source_language_h::CEdition;
 use crate::compat::arena_h::ArenaNode;
-use crate::compat::arena_link::Link;
-use crate::compat::derived::GraphRef;
 use crate::compat::node::{DraftVal, DraftView, Node};
 use crate::compat::reentrant::Slot;
 use crate::compat::{bit_vector::BitVector, vector};

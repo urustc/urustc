@@ -976,4 +976,4 @@ mod load_forwarding;
 #[path = "memory_forwarding/stores.rs"]
 mod stores;
 pub use load_forwarding::forward_memory;
-use load_forwarding::{chain_above, drop_pool, increment_loads, increment_stores};
+use load_forwarding::{increment_loads, increment_stores};

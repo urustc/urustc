@@ -9,7 +9,6 @@ use super::{
 };
 use crate::body_loan::DetachedFunctionBody;
 use crate::compat::vector;
-use std::ffi::CStr;
 
 fn require_void_entry(program: &Program, id: SymbolId) -> Result<(), Error> {
     let ty = &program.signatures

@@ -1,7 +1,7 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
 use super::DebugPPTokenStream_h::DebugPPTokenStream;
 use super::IPPTokenStream_h::IPPTokenStream;
-use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
+use super::not_implemented::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};

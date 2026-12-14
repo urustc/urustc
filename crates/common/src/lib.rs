@@ -3,8 +3,7 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 #[path = "target/aarch64/logical_immediate.rs"]
 pub mod aarch64_logical_immediate_h;
@@ -49,8 +48,6 @@ pub mod interchange_float_cpp;
 pub mod interchange_float_h;
 #[path = "support/internal_error.rs"]
 pub mod internal_error_h;
-#[path = "support/not_implemented.rs"]
-pub mod not_implemented_h;
 #[path = "support/small_list.rs"]
 pub mod small_list_h;
 #[path = "support/stack_budget.rs"]
@@ -63,12 +60,8 @@ pub mod target_parse_cpp;
 pub mod target_parse_h;
 #[path = "support/telemetry.rs"]
 pub mod telemetry_h;
-#[path = "support/testing/test_runner.rs"]
-pub mod test_runner_cpp;
 #[path = "support/tool_errors.rs"]
 pub mod tool_errors_h;
-#[path = "support/tool_help_text.rs"]
-pub mod tool_help_text_h;
 #[path = "support/unicode/utf8/encoding.rs"]
 pub mod utf8_cpp;
 #[path = "support/unicode/utf8.rs"]

@@ -1,5 +1,5 @@
 use super::aggregates_h::IsAggregateClass;
-use super::ast_expressions_h::{BracedInitList, DeleteExpr, Expr, ExprKind, NewExpr};
+use super::ast_expressions_h::{BracedInitList, DeleteExpr, ExprKind, NewExpr};
 use super::ast_types_h::InitializerKind;
 use super::conversions_h::IsVoid;
 use super::entity_records_h::{ClassEntity, NamespaceEntity};

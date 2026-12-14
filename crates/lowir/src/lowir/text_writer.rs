@@ -3,7 +3,6 @@ use super::lowir_program_h::DefinitionSink;
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::vector;
 use std::convert::Infallible;
-use std::ffi::c_void;
 
 pub use super::lowir_text_writer_cpp::{
     write_program, write_program_file, write_program_file_definitions,

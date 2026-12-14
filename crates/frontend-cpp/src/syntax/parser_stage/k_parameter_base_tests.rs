@@ -5,7 +5,6 @@
 // noted, once), then a pack mismatch (nothing noted). Run under Miri.
 use super::super::ast_h::*;
 use super::super::name_scopes_h::ScopeKind;
-use super::super::parser_h::Parser;
 use super::k3_scope_attack_tests::with_parser;
 use super::{Staged, StagedParser};
 use crate::compat::node::OptRef;

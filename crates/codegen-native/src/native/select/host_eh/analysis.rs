@@ -1,6 +1,6 @@
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::kNoId;
 use super::lowir_types_h::Opcode;
 use super::machine_exception_analysis_h::{Error as AnalysisError, ExceptionBlock, ExceptionGraph};
@@ -38,13 +38,9 @@ impl<'q> Selecting<'q> {
                 .reset(n, body.instructions.len() as u32)
                 .map_err(Error::from);
         }
-        crate::compat::cpp_try!(vector::resize(
-            &mut self.state_.eh_.blocks_,
-            n as usize,
-            ExceptionBlock::default()
-        ));
-        for b in 0..n as usize {
-            self.state_.eh_.blocks_[b] = ExceptionBlock {
+        let blocks = crate::compat::cpp_try!(self.state_.eh_.prepare_blocks(n as usize));
+        for (b, block) in blocks.iter_mut().enumerate() {
+            *block = ExceptionBlock {
                 id: self.state_.blocks_[b].id,
                 reachable: self.state_.blocks_[b].reachable,
                 handler: self.state_.blocks_[b].handler,
@@ -76,26 +72,20 @@ impl<'q> Selecting<'q> {
             Err(AnalysisError::Allocation(error)) => return Err(error.into()),
             Err(AnalysisError::String(error)) => return Err(error.into()),
         }
+        let (walks, states) = self.state_.eh_.work_counts();
         #[cfg(not(feature = "telemetry-off"))]
         {
-            self.stats().eh_walks = self
-                .stats()
-                .eh_walks
-                .wrapping_add(self.state_.eh_.eh_walks_);
-            self.stats().eh_states = self
-                .stats()
-                .eh_states
-                .wrapping_add(self.state_.eh_.eh_states_);
+            self.stats().eh_walks = self.stats().eh_walks.wrapping_add(walks);
+            self.stats().eh_states = self.stats().eh_states.wrapping_add(states);
         }
         #[cfg(feature = "telemetry-off")]
         {
-            let (walks, states) = (self.state_.eh_.eh_walks_, self.state_.eh_.eh_states_);
             self.stats().eh_walks.add_value(walks);
             self.stats().eh_states.add_value(states);
         }
         let mut pruned = false;
         for b in 0..n as usize {
-            if !self.state_.blocks_[b].reachable || self.state_.eh_.blocks_[b].reachable {
+            if !self.state_.blocks_[b].reachable || self.state_.eh_.blocks()[b].reachable {
                 continue;
             }
             self.state_.blocks_[b].reachable = false;
@@ -110,9 +100,14 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(self.reachable_preds());
         }
         if !self.output().eh.tables.landings.is_empty() {
-            self.out().eh.slot = crate::compat::cpp_try!(
-                self.frame_alloc(if self.state_.eh_.eh_raw_ { 24 } else { 16 }, 8)
-            );
+            self.out().eh.slot = crate::compat::cpp_try!(self.frame_alloc(
+                if self.state_.eh_.uses_raw_exceptions() {
+                    24
+                } else {
+                    16
+                },
+                8
+            ));
         }
         Ok(())
     }

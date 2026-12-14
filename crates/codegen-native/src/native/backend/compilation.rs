@@ -1,7 +1,7 @@
 pub use crate::allocation_cpp::{Error, ErrorKind};
 use crate::backend_h::BackendOptions;
 use crate::compat::byte_string::ByteString;
-use crate::compat::{host_metrics, stdio, vector};
+use crate::compat::{host_metrics, vector};
 use crate::emitter_cpp::BackendFunctionEmitter;
 use crate::emitter_h::{EmitStats, RuntimeSymbols};
 use crate::file_handle_h::FileHandle;

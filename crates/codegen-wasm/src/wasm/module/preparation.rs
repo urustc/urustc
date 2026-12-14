@@ -10,7 +10,6 @@ use super::{
     wasm_module_h::{Module, Signature},
 };
 use crate::compat::{BadAlloc, byte_string::ByteString, ordered_map::OrderedMap, vector};
-use std::ffi::CStr;
 
 fn type_key(signature: &Signature) -> Result<Vec<u8>, BadAlloc> {
     let mut key = Vec::new();

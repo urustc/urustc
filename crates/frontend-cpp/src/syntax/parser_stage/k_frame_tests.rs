@@ -3,7 +3,6 @@
 // rewound, failed or panicking region's go with its storage. Run under
 // Miri in both borrow models.
 use super::super::ast_h::Attribute;
-use super::super::parser_h::Parser;
 use super::super::parser_state_h::ParserFailure;
 use super::k3_scope_attack_tests::with_parser;
 use super::{CommitDeps, LambdaQueue, Ps, QueueMark, ReadingLambdas, Staged};

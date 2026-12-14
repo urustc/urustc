@@ -1,7 +1,7 @@
 //! Instantiation owners retain the original independent semantic phase demands.
 use super::analyzer_keys_h::{PlaceholderHash, PlaceholderKey};
 use super::ast_clone_h::{CloneFailureKind, SyntaxCloner};
-use super::ast_declarations_h::{ClassSpecifier, EnumSpecifier};
+use super::ast_declarations_h::ClassSpecifier;
 use super::entity_records_h::TemplateParameterEntity;
 use super::entity_records_h::{
     ConstantState, Entity, EntityKind, EnumEntity, FactState, VariableEntity,
@@ -15,7 +15,7 @@ use crate::compat::arena_link::Link;
 use crate::compat::arena_slice::{all_some_refs, refs_as_opt_refs};
 use crate::compat::derived::GraphRef;
 use crate::compat::node::Must as _;
-use crate::compat::node::{DraftVal, Node, OptChild, OptRef, RefNode};
+use crate::compat::node::{DraftVal, Node, RefNode};
 
 #[inline(always)]
 fn req<T>(opt: Option<T>) -> T {
@@ -1485,7 +1485,7 @@ pub(super) mod parameter_object_queries {
     use crate::compat::arena_h::ArenaNode;
     use crate::compat::derived::GraphRef;
     use crate::compat::node::Must as _;
-    use crate::compat::node::{DraftVal, Node, OptChild};
+    use crate::compat::node::{DraftVal, Node};
     use crate::compat::{BadAlloc, cpp_try, long_double::LongDouble};
     use std::ptr;
 
@@ -1996,7 +1996,7 @@ pub(super) mod parameter_object_queries {
 
 #[path = "class_templates/substitution.rs"]
 mod substitution;
-pub(super) use substitution::{DeclaratorName, NameDeclared};
+pub(super) use substitution::NameDeclared;
 #[path = "class_templates/argument_matching.rs"]
 mod argument_matching;
 #[path = "class_templates/instantiation.rs"]

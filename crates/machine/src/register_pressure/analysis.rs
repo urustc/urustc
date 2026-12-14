@@ -3,6 +3,11 @@ use crate::compat::indexed::BinaryTreeSpace;
 use crate::compat::{BadAlloc, vector};
 
 impl PressureTree {
+    #[inline]
+    pub fn covers(&self, slot: u32) -> bool {
+        (slot as usize) < self.size_
+    }
+
     pub fn build(&mut self, base: &[i32]) -> Result<(), BadAlloc> {
         self.size_ = 1;
         while self.size_ < base.len() {

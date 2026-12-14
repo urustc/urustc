@@ -2032,7 +2032,7 @@ impl<'a> ProgramLowering<'a> {
     pub(super) fn stream_append(
         &self,
         symbol: SymbolId,
-    ) -> Result<bool, super::allocation_cpp::Error> {
+    ) -> Result<bool, super::codegen_error::Error> {
         let mut guard = self.stream_.try_borrow_mut().must();
         let Some(stream) = guard.as_deref_mut() else {
             return Ok(false);
@@ -2044,7 +2044,7 @@ impl<'a> ProgramLowering<'a> {
     pub(super) fn stream_reorder(
         &self,
         appends: &[u32],
-    ) -> Result<bool, super::allocation_cpp::Error> {
+    ) -> Result<bool, super::codegen_error::Error> {
         let mut guard = self.stream_.try_borrow_mut().must();
         let Some(stream) = guard.as_deref_mut() else {
             return Ok(false);
@@ -2345,24 +2345,24 @@ pub trait LoweringDefinitionSink {
         &mut self,
         program: &mut Program,
         function: SymbolId,
-    ) -> Result<(), super::allocation_cpp::Error>;
-    fn reorder(&mut self, appends: &[u32]) -> Result<(), super::allocation_cpp::Error>;
+    ) -> Result<(), super::codegen_error::Error>;
+    fn reorder(&mut self, appends: &[u32]) -> Result<(), super::codegen_error::Error>;
     fn needs_boundaries(&self) -> bool;
     fn reads_jump_thunks(&self) -> bool;
 }
 impl<T> LoweringDefinitionSink for T
 where
     T: DefinitionSink,
-    T::Error: Into<super::allocation_cpp::Error>,
+    T::Error: Into<super::codegen_error::Error>,
 {
     fn append(
         &mut self,
         program: &mut Program,
         function: SymbolId,
-    ) -> Result<(), super::allocation_cpp::Error> {
+    ) -> Result<(), super::codegen_error::Error> {
         DefinitionSink::append(self, program, function).map_err(Into::into)
     }
-    fn reorder(&mut self, appends: &[u32]) -> Result<(), super::allocation_cpp::Error> {
+    fn reorder(&mut self, appends: &[u32]) -> Result<(), super::codegen_error::Error> {
         DefinitionSink::reorder(self, appends).map_err(Into::into)
     }
     fn needs_boundaries(&self) -> bool {

@@ -1,5 +1,5 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
+use super::not_implemented::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;
 use crate::compat::standard_streams::{StandardError, StandardInput};
@@ -27,7 +27,7 @@ pub fn has_help_arg(argv: &Arguments<'_>) -> Result<bool, StringError> {
     Ok(false)
 }
 pub fn print_help(cout: &mut dyn OutputStream) {
-    cout.insert_bytes(super::tool_help_text_h::abimangle_help_text().to_bytes());
+    cout.insert_bytes(super::tool_help::abimangle_help_text().to_bytes());
 }
 pub fn parse_invocation(argv: &Arguments<'_>) -> Result<AbimangleInvocation, ToolFailure> {
     let mut invocation = AbimangleInvocation {

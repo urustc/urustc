@@ -1,5 +1,5 @@
 use super::allocation_cpp::Error;
-use super::function_selector_h::{FunctionSelector, Selecting};
+use super::function_selector_h::Selecting;
 use super::internal_error_h::InternalError;
 use super::lowir_instruction_h::{Instruction, Value, convert_source_type, kNoId};
 use super::lowir_types_h::{ConvertOp, Type, TypeKind, ValueKind, integer_bits};

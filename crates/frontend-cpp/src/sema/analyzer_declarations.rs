@@ -3,7 +3,7 @@ use super::analyzer_h::{
     TentativeDefinition,
 };
 use super::ast_types_h::Attribute;
-use super::conversions_h::{ClassOfRef, ConversionRules};
+use super::conversions_h::ClassOfRef;
 use super::entity_records_h::{C_REGISTER_STORAGE, VariableEntity};
 use crate::compat::arena_h::ArenaNode;
 use crate::compat::derived::GraphRef;
@@ -1138,7 +1138,7 @@ impl Drop for SwapTemplateEntities<'_, '_> {
 }
 
 use super::ast_declarations_h::{
-    BitFieldDecl, ClassDecl, DeclKind, EnumDecl, FunctionDecl, SimpleDecl, SpecialMemberDecl,
+    BitFieldDecl, ClassDecl, EnumDecl, FunctionDecl, SimpleDecl, SpecialMemberDecl,
 };
 use super::ast_types_h::AttributeKind;
 use crate::compat::byte_string::ByteString;
@@ -1464,7 +1464,7 @@ pub(super) mod deduction_queries {
     use super::super::semantic_types_h::{Type, TypeKind};
     use crate::compat::arena_h::ArenaNode;
     use crate::compat::arena_slice::{ArenaSlice, opt_child_slice_as_nodes};
-    use crate::compat::derived::GraphRef;
+
     use crate::compat::node::Must as _;
     use crate::compat::node::{Node, OptChild, RefNode};
     use crate::compat::{BadAlloc, vector};
@@ -2049,8 +2049,7 @@ pub(super) mod deduction_queries {
 #[path = "analyzer_declarations/declarators.rs"]
 mod declarators;
 use declarators::{
-    AbiTagName, CompatibleVariableTypes, IncompleteCEnum, IncompleteCTentativeType,
-    IsClassObjectType, LocalFriendBlock,
+    CompatibleVariableTypes, IncompleteCEnum, IncompleteCTentativeType, LocalFriendBlock,
 };
 #[path = "analyzer_declarations/variables.rs"]
 mod variables;
@@ -2060,10 +2059,7 @@ mod functions;
 #[path = "analyzer_declarations/redeclarations.rs"]
 mod redeclarations;
 pub use functions::LiteralOperatorSuffix;
-use functions::{
-    AlignmentSpecifier, CSymbolAttributeTarget, DeclarationAttribute, DeclaratorId,
-    DeclaratorStandardNoReturn, StandardNoReturn, TokenSafeSection, WrittenInitializerList,
-};
+use functions::{DeclarationAttribute, TokenSafeSection, WrittenInitializerList};
 
 pub(crate) struct ObjectInitialization {
     member: bool,

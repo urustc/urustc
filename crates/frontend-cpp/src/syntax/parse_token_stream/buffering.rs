@@ -50,14 +50,8 @@ impl<'a, E: ParseTokenThrown> ParseTokenStream<'a, E> {
                 }),
                 spelling: c"".to_bytes(),
             },
-            #[cfg(not(feature = "telemetry-off"))]
-            tokens_read_: Cell::new(0),
-            #[cfg(feature = "telemetry-off")]
-            tokens_read_: Cell::new(Counter::from_value(0)),
-            #[cfg(not(feature = "telemetry-off"))]
-            peak_window_: Cell::new(0),
-            #[cfg(feature = "telemetry-off")]
-            peak_window_: Cell::new(SmallCounter::from_value(0)),
+            tokens_read_: Cell::new(Counter::default()),
+            peak_window_: Cell::new(SmallCounter::default()),
             pack_state_: None,
             last_pack_: Cell::new(0),
             pack_changes_: StorageSlot::new(Vec::new()),

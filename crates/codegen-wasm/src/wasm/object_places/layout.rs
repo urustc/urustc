@@ -2,7 +2,7 @@ use super::{
     loops_cpp::locate,
     lowir_instruction_h::{BlockId, Instruction, Value, kNoId},
     lowir_program_h::{FunctionBody, Program, Signature},
-    lowir_types_h::{Opcode, ValueKind, storage_bytes},
+    lowir_types_h::{Opcode, ValueKind},
     machine_frame_lifetimes_h::{call_result_copy_slot, parameter_copy_slot, returned_object_slot},
     wasm_abi_h::{Boundary, Passing},
     wasm_object_places_h::ObjectPlaces,

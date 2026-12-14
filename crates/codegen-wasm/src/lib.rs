@@ -3,14 +3,13 @@
     non_snake_case,
     non_camel_case_types,
     non_upper_case_globals,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 use urc_asm::*;
-use urc_codegen_native::*;
 use urc_common::*;
 use urc_lowir::*;
 use urc_lowir_opt::*;
+use urc_machine::*;
 #[path = "wasm/abi/arguments.rs"]
 pub mod wasm_abi_cpp;
 #[path = "wasm/abi.rs"]

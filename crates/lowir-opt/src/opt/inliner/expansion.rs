@@ -2728,7 +2728,6 @@ pub fn run_source_inline_wave(
 #[path = "expansion/call_expansion.rs"]
 mod call_expansion;
 use call_expansion::{
-    clone_call, first_iteration_cut, fold_high_products, handler_paths, inline_return, mark_uses,
-    merge_returns, merge_wide_returns, partial_cut, partial_region, predict_cold_calls,
-    read_only_recursive_chain, result_copy, shape_of, short_update_return,
+    clone_call, handler_paths, inline_return, partial_cut, predict_cold_calls,
+    read_only_recursive_chain, shape_of,
 };

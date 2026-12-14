@@ -381,12 +381,12 @@ pub fn compile_lowir_unit(
                 unwind_tables: native_unwind_tables(invocation, &invocation.preprocessor),
             },
         );
-        return match result.map_err(super::super::allocation_cpp::Error::into_kind) {
+        return match result.map_err(super::super::codegen_error::Error::into_kind) {
             Ok(()) => Ok(true),
-            Err(super::super::allocation_cpp::ErrorKind::Backend(error)) => {
+            Err(super::super::codegen_error::ErrorKind::Backend(error)) => {
                 Err(Failure::invocation(error.0.what().to_bytes())?)
             }
-            Err(error) => Err(super::super::allocation_cpp::Error::throw(error).into()),
+            Err(error) => Err(super::super::codegen_error::Error::throw(error).into()),
         };
     }
     if !crate::compat::cpp_try!(compile_object(

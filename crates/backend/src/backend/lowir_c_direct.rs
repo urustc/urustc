@@ -1,6 +1,6 @@
-use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText};
-use super::lowir_interface_h::{BodyConstruction, CppgmBodyBuffers, CppgmBodyCounts};
+use super::codegen_error::Error;
+use super::lowir_interface_h::{CppgmBodyBuffers, CppgmBodyCounts};
 use super::lowir_program_h::SymbolKind;
 use crate::body_loan::DetachedFunctionBody;
 impl CppgmLowir {
