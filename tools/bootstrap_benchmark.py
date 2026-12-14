@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 
@@ -24,9 +25,14 @@ def main():
     args.work.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=args.work) as temporary:
         args.repo_root = Path(temporary).resolve()
+        # An absolute path next to dev/cppgm.cpp lets make's implicit C++
+        # rule replace the tested executable when the checkout is newer.
+        seed = args.repo_root / 'urc'
+        shutil.copyfile(candidate, seed)
+        seed.chmod(0o555)
         extract(args.repo_root / 'cppgm')
         args.repo_root /= 'cppgm'
-        upstream.selfhost(args, rust_seed=candidate, check_generations=check_generations)
+        upstream.selfhost(args, rust_seed=seed, check_generations=check_generations)
     results = json.loads(args.output.read_text())
     if results['status'] != 'ok':
         raise SystemExit(results['status'])

@@ -551,6 +551,7 @@ class ReportTests(unittest.TestCase):
     def test_external_rust_seed_isolated_from_reference_binaries(self):
         commands = dict(pb.selfhost_commands('/work', 3, rust_seed='/tested/urc'))
         self.assertIn('CXX=/tested/urc', commands['self'])
+        self.assertIn('INCEPTION_COMPILER_FLAVOR=selfhost', commands['self'])
         self.assertEqual(commands['inception'][-1], 'cppgm-inception-from-restored-self')
         self.assertIn('CXX=g++', commands['gcc'])
         self.assertIn('CXX=clang++', commands['clang'])

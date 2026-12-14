@@ -985,6 +985,10 @@ def selfhost_commands(work, jobs, clangxx='clang++', host='g++', rust_seed=None)
     pa35 = ['make', '-C', 'pa35', f'-j{jobs}', f'CXX={compiler}', f'CPPGM_HOST_CXX={host}',
             f'INCEPTION_OBJ_ROOT_BASE={work}/pa35', f'INCEPTION_BUILD_JOBS={jobs}',
             f'INCEPTION_OBJECT_BUILD_JOBS={jobs}']
+    # An external compiler path would otherwise select the host/ output
+    # directory. The second generation reads from bin/selfhost/.
+    if rust_seed:
+        pa35.append('INCEPTION_COMPILER_FLAVOR=selfhost')
     return (('gcc', ['make', '-C', 'dev', f'-j{jobs}', 'cppgm', f'OBJ={work}/gcc', f'CXX={host}', f'CPPGM_HOST_CXX={host}']),
             ('self', pa35 + ['cppgm-self']),
             ('inception', pa35 + [inception]),
