@@ -1,3 +1,7 @@
 # WASI compiler self-build hosts
 
-Not measured yet. [Method](https://github.com/vishvananda/cppgm/blob/main/scripts/experimental/README.md#full-compiler-benchmark).
+Each host retains its last measurement. Compare the CPU model and measured commit.
+
+| Host | CPU | Measured compiler | Report |
+|---|---|---|---|
+| Intel (CI) | Intel(R) Xeon(R) 6975P-C | `3b71d8107` | [Results](github-intel/report.md) |
