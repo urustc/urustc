@@ -14,6 +14,10 @@ WASI_SDK_PATH=/path/to/wasi-sdk make wasm
 compiler="${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/urc.wasm"
 ```
 
+To build all nine [release commands](releases.md), run
+`WASI_SDK_PATH=/path/to/wasi-sdk sh tools/wasm.sh --all-tools`.
+The eight stage tools appear beside `urc.wasm`.
+
 The WASI build uses eight codegen units, optimization level 2 and a 16 MiB
 linear-memory stack. Its startup code, C library, compiler builtins and
 binary128 conversion routines come from the same SDK. These options are

@@ -8,9 +8,13 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 [Feature map](assignments/feature-map.md) · [Component lessons](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
+## Downloads
+
+The [release guide](doc/releases.md) covers Linux x86-64 and AArch64, Intel and Apple Silicon Macs, WASI, and separate source and source-with-tests archives. This layout starts with the next development release after v0.14.2. See [GitHub Releases](https://github.com/urustc/urustc/releases) for published builds.
+
 ## Build and run
 
-Use Rust 1.98.0 with rustfmt and Clippy. The [toolchain file](rust-toolchain.toml) selects them through rustup. The build probes a host C++ compiler for the system headers and linker configuration. The tested Linux setup uses `g++`. Set `CPPGM_BUILD_HOST_CXX` to select the host compiler and `CPPGM_STDLIB_FLAGS` for its standard library options.
+Use Rust 1.98.0 with rustfmt and Clippy. The [toolchain file](rust-toolchain.toml) selects them through rustup. The build probes a host C++ compiler for the system headers and linker configuration. Release builds use `g++` on Linux and `clang++` on macOS. Set `CPPGM_BUILD_HOST_CXX` to select the host compiler and `CPPGM_STDLIB_FLAGS` for its standard library options.
 
 ```sh
 cargo build --locked --workspace --release
@@ -29,7 +33,7 @@ The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `
 
 The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
 
-On Linux, build the static and shared LowIR libraries with `cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib`. The resulting `liburc_c_api.a` and `liburc_c_api.so` expose the [cppgm C interface](validation/suite/dev/src/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 5.
+On Linux and macOS, build the static and shared LowIR libraries with `cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib`. The resulting `liburc_c_api.a` and `liburc_c_api.so` (on macOS, `liburc_c_api.dylib`) expose the [cppgm C interface](validation/suite/dev/src/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 5.
 
 To run the compiler itself in a browser or Wasmtime, see [Build the WASI command](doc/wasm.md).
 

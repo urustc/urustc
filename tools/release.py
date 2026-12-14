@@ -46,11 +46,31 @@ def provenance(archive, revision, **fields):
         json.dumps(record, indent=2, sort_keys=True) + '\n')
 
 
+def check_sources(archive, revision, full):
+    # Check the actual archive against Git independently of pathspec matching.
+    prefix = f'urustc-{TAG}/'
+    with tarfile.open(archive, 'r|gz') as tar:
+        paths = {member.name.removeprefix(prefix) for member in tar if not member.isdir()}
+    tracked = output('git', 'ls-tree', '-r', '-z', '--name-only', revision, '--',
+                     'crates', 'validation/suite', 'assignments', 'tools').rstrip('\0').split('\0')
+    expected = set(tracked)
+    if not full:
+        expected = {p for p in tracked if p.startswith('crates/')
+                    and p.split('/')[2] not in ('tests', 'examples')}
+        expected.update(str(API / f'{name}.h') for name in HEADERS)
+        expected.add('tools/wasm.sh')
+    found = {p for p in paths if p.startswith(('crates/', 'validation/suite/', 'assignments/', 'tools/'))}
+    if found != expected:
+        raise ValueError(f'{archive.name} has unexpected or missing files: {sorted(found ^ expected)[:5]}')
+    if any(p.startswith(('course/', 'validation/cppgm/', '.git/')) for p in paths):
+        raise ValueError(f'{archive.name} includes historical or checkout files')
+
+
 def sources(destination, revision):
     # Explicit roots keep the submodule, generated products and CI controls out.
     core = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'rustfmt.toml', 'crates',
             'LICENSE', 'NOTICE', 'README.md', 'doc', 'Makefile', 'tools/wasm.sh']
-    minimal = [':(exclude)crates/*/tests', ':(exclude)crates/*/examples',
+    minimal = [':(exclude,glob)crates/*/tests/**', ':(exclude,glob)crates/*/examples/**',
                *(str(API / f'{name}.h') for name in HEADERS)]
     full = ['assignments', 'notes', 'tools', 'validation/suite', 'validation/README.md',
             'validation/features.toml', 'validation/baseline.json', 'validation/differences.json']
@@ -58,6 +78,7 @@ def sources(destination, revision):
         archive = destination / f'urustc-{TAG}-{kind}.tar.gz'
         subprocess.run(['git', 'archive', '--format=tar.gz', '--prefix', f'urustc-{TAG}/',
                         '-o', archive, revision, '--', *core, *extra], cwd=ROOT, check=True)
+        check_sources(archive, revision, full=kind == 'source-with-tests')
         provenance(archive, revision, variant=kind)
 
 
