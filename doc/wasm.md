@@ -53,6 +53,9 @@ compiled module and mounted input files across commands.
 
 ## Browser measurements on 2026-12-14
 
+The [follow-up profile](wasm-profile.md) compares native and browser
+semantic analysis, instance reuse, optimization levels and ThinLTO.
+
 All three Wasm modules ran in Chromium 153.0.8010.12 on the same Linux
 host. The C++ source was cppgm v0.13.9 at revision
 `245df713a29076ad7ba397ffae6caf81dfccc1e5`. The shipped module was built
