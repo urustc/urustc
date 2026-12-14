@@ -3,7 +3,7 @@
 set -euo pipefail
 suite=$1
 revision=$2
-scripts=validation/cppgm/scripts
+scripts=validation/suite/scripts
 url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 provenance=(--revision "$revision" --run-url "$url")
 case "$suite" in

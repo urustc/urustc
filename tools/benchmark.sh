@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hosted commands and retained evidence from cppgm v0.13.9.
+# Hosted urustc measurements and retained evidence.
 # Run inside the staged validation tree. Do not build a replacement candidate.
 set -euo pipefail
 

@@ -5,7 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-TESTS = Path(__file__).resolve().parents[1] / 'validation/cppgm/pa39/tests'
+TESTS = Path(__file__).resolve().parents[1] / 'validation/suite/pa39/tests'
 
 
 def cases(root):
@@ -31,7 +31,7 @@ def main():
     args = parser.parse_args()
     inventory = list(cases(TESTS))
     if not inventory:
-        parser.error('Initialize the validation/cppgm submodule first')
+        parser.error('No PA39 tests found in validation/suite')
     if args.json:
         print(json.dumps(inventory, indent=2))
         return

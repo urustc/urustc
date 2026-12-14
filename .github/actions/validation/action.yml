@@ -1,5 +1,5 @@
 name: Stage tested Rust binaries
-description: Unpack the exact tested tools over a clean archive of the pinned validation suite
+description: Unpack the exact tested tools over an isolated copy of the urustc suite
 inputs:
   revision:
     required: true
@@ -19,7 +19,6 @@ runs:
     - shell: bash
       run: |
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
-        git config --global --add safe.directory "$GITHUB_WORKSPACE/validation/cppgm"
         tar -xzf "$RUNNER_TEMP/tested/tools.tar.gz" -C "$RUNNER_TEMP/tested"
         python3 tools/validation.py --bin-dir "$RUNNER_TEMP/tested" --stage target/validation
         target/validation/dev/cppgm --version

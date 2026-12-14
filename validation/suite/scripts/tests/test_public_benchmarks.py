@@ -548,6 +548,13 @@ class ReportTests(unittest.TestCase):
         self.assertIn('OBJ=/work/clang', commands['clang'])
         self.assertIn('OBJ=/work/gcc', commands['gcc'])
 
+    def test_external_rust_seed_isolated_from_reference_binaries(self):
+        commands = dict(pb.selfhost_commands('/work', 3, rust_seed='/tested/urc'))
+        self.assertIn('CXX=/tested/urc', commands['self'])
+        self.assertEqual(commands['inception'][-1], 'cppgm-inception-from-restored-self')
+        self.assertIn('CXX=g++', commands['gcc'])
+        self.assertIn('CXX=clang++', commands['clang'])
+
     def test_selfhost_records_the_failed_build(self):
         output = self.root / 'selfhost.json'
         arguments = SimpleNamespace(work=self.root, output=output, jobs=1)

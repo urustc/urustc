@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'validation/cppgm/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'validation/suite/scripts'))
 import benchmark_hosts
 import internal_cpp_benchmarks
 import library_benchmark_badges as library

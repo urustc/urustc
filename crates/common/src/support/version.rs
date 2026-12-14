@@ -1,10 +1,4 @@
-//! Translation of dev/src/support/version.h.
-#[macro_export]
-macro_rules! CPPGM_VERSION {
-    () => {
-        "0.13.10"
-    };
-}
+//! The compiler release is independent of the LowIR ABI and the C++ bootstrap input.
 
-/// CPPGM_VERSION as NUL-terminated text, for the C library's version export.
-pub const CPPGM_VERSION_TERMINATED: &str = concat!(CPPGM_VERSION!(), "\0");
+/// NUL-terminated release text exposed through the LowIR C API.
+pub const CPPGM_VERSION_TERMINATED: &str = concat!(env!("CARGO_PKG_VERSION"), "\0");

@@ -1,0 +1,8 @@
+{
+  "version": "0.13.10",
+  "revision": "4c83c8436fad08d87e00bebb36a32d46545c559e",
+  "import": "8649e31cfe71088c861cf9318357b0923da713d8",
+  "suite_tree": "1053e75f604b5b962da9041119c5147e33278d97",
+  "dev_tree": "5ce356f21a1eb61358f604ea74fea65ad1380202",
+  "wasm_archive_sha256": "63f75b04c4340e8f737a9855b37aaba7ed3697ea13489717de9e992306a3c483"
+}

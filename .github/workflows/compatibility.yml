@@ -1,0 +1,71 @@
+name: Historical compatibility
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '33 5 * * 1'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  native:
+    name: Frozen PA35 compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CXX: g++
+      CPPGM_HOST_CXX: g++
+      CPPGM_BUILD_HOST_CXX: /usr/bin/g++
+      CPPGM_STDLIB_FLAGS: ''
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/rust
+      - name: Verify successive native rebuilds converge
+        run: |
+          python3 tools/validation.py --baseline --stage target/compatibility \
+            python3 "$PWD/tools/bootstrap.py" --jobs "$(nproc)"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: native-compatibility
+          path: target/compatibility/bootstrap.json
+          if-no-files-found: error
+      - name: Compare the Rust-seeded objects and compiler with the C++ rebuild
+        run: jq -e '.historical_differences == []' target/compatibility/bootstrap.json
+
+  wasi:
+    name: Frozen WASI objects and linked module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - name: Install pinned WASI tools
+        run: |
+          rustup target add wasm32-wasip1
+          perl validation/suite/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
+          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+          echo "WASI_SDK_PATH=$RUNNER_TEMP/wasm-tools/wasi-sdk" >> "$GITHUB_ENV"
+      - run: make wasm
+      - name: Check 547 objects and the linked module
+        run: |
+          version=v$(jq -er .version validation/baseline.json)
+          archive=cppgm-$version-wasm32-wasip1.tar.gz
+          curl -fLsS --retry 3 -o "$archive" "https://github.com/vishvananda/cppgm/releases/download/$version/$archive"
+          echo "$(jq -er .wasm_archive_sha256 validation/baseline.json)  $archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/reference"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/reference"
+          bundle=$(dirname "$(find "$RUNNER_TEMP/reference" -name unpack_wasi_inputs.py -print -quit)")
+          python3 tools/verify_wasm.py target/wasm32-wasip1/release/urc.wasm "$bundle" --jobs 2

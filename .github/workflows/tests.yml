@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/rust
       - run: |
@@ -42,7 +43,9 @@ jobs:
           . "$RUNNER_TEMP/audit/bin/activate"
           pip install -r tools/requirements.txt
           make quality
+          python3 tools/compatibility.py
           python3 -m unittest discover -s tools
+          python3 validation/suite/scripts/tests/test_public_benchmarks.py
       - name: Check the standalone student export
         run: |
           python3 tools/export_assignment.py utf8-decode "$RUNNER_TEMP/starter"
@@ -80,16 +83,23 @@ jobs:
           fi
       - uses: actions/checkout@v6
         with:
-          submodules: true
           persist-credentials: false
       - uses: ./.github/actions/rust
-      - name: Build Rust tools and stage the pinned tests
+      - name: Build Rust tools and stage the urustc tests
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE/validation/cppgm"
           python3 tools/validation.py --stage target/validation
           perl target/validation/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
           echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+      - name: Check executable names and extended precision under Cachegrind
+        run: |
+          version=$(cat target/validation/urc-version)
+          for tool in urc cppgm urustc; do
+            target/release/"$tool" --version | grep -F "urc $version ("
+          done
+          casefile=target/validation/pa2/tests/310-extended-range
+          valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
+            target/validation/dev/posttoken < "$casefile.t" | cmp "$casefile.ref" -
       - name: Strict assignment report
         working-directory: target/validation
         run: |
@@ -142,7 +152,6 @@ jobs:
           apt-get install -y --no-install-recommends build-essential ca-certificates curl git perl python3 xz-utils
       - uses: actions/checkout@v6
         with:
-          submodules: true
           persist-credentials: false
       - uses: ./.github/actions/validation
         with:
@@ -190,7 +199,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: true
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
@@ -201,30 +209,3 @@ jobs:
           name: urc-linux-${{ github.sha }}
           path: artifact
       - run: bash tools/publish.sh assignments "$GITHUB_SHA"
-
-  wasi:
-    name: Rebuild the published WASI objects with urc.wasm
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: true
-          persist-credentials: false
-      - uses: ./.github/actions/rust
-      - name: Install pinned WASI tools
-        run: |
-          rustup target add wasm32-wasip1
-          perl validation/cppgm/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
-          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
-          echo "WASI_SDK_PATH=$RUNNER_TEMP/wasm-tools/wasi-sdk" >> "$GITHUB_ENV"
-      - run: make wasm
-      - name: Check 547 objects and the linked module
-        run: |
-          archive=cppgm-v0.13.10-wasm32-wasip1.tar.gz
-          curl -fLsS --retry 3 -o "$archive" "https://github.com/vishvananda/cppgm/releases/download/v0.13.10/$archive"
-          echo "63f75b04c4340e8f737a9855b37aaba7ed3697ea13489717de9e992306a3c483  $archive" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/reference"
-          tar -xzf "$archive" -C "$RUNNER_TEMP/reference"
-          bundle=$(dirname "$(find "$RUNNER_TEMP/reference" -name unpack_wasi_inputs.py -print -quit)")
-          python3 tools/verify_wasm.py target/wasm32-wasip1/release/urc.wasm "$bundle" --jobs 2

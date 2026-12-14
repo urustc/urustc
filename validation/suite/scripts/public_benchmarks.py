@@ -977,15 +977,17 @@ def build_cpu(command, log=None, root=None):
     return round(spent() - before, 2)
 
 
-def selfhost_commands(work, jobs, clangxx='clang++', host='g++'):
+def selfhost_commands(work, jobs, clangxx='clang++', host='g++', rust_seed=None):
     """Build identical compiler sources at O3, with isolated objects per role."""
     work = Path(work).resolve()
-    pa35 = ['make', '-C', 'pa35', f'-j{jobs}', 'CXX=../dev/cppgm', f'CPPGM_HOST_CXX={host}',
+    compiler = rust_seed or '../dev/cppgm'
+    inception = 'cppgm-inception-from-restored-self' if rust_seed else 'cppgm-inception'
+    pa35 = ['make', '-C', 'pa35', f'-j{jobs}', f'CXX={compiler}', f'CPPGM_HOST_CXX={host}',
             f'INCEPTION_OBJ_ROOT_BASE={work}/pa35', f'INCEPTION_BUILD_JOBS={jobs}',
             f'INCEPTION_OBJECT_BUILD_JOBS={jobs}']
     return (('gcc', ['make', '-C', 'dev', f'-j{jobs}', 'cppgm', f'OBJ={work}/gcc', f'CXX={host}', f'CPPGM_HOST_CXX={host}']),
             ('self', pa35 + ['cppgm-self']),
-            ('inception', pa35 + ['cppgm-inception']),
+            ('inception', pa35 + [inception]),
             ('clang', ['make', '-C', 'dev', f'-j{jobs}', 'cppgm', f'OBJ={work}/clang',
                        f'CXX={clangxx}', f'CPPGM_HOST_CXX={host}']))
 
@@ -1013,7 +1015,7 @@ def compiler_source_hashes(root=None):
             if p.is_file() and (p.suffix in ('.cpp', '.h', '.mk', '.pl') or p.name == 'Makefile')}
 
 
-def selfhost(arguments):
+def selfhost(arguments, *, rust_seed=None, check_generations=None):
     builds = dict(status='ok')
     root = Path(getattr(arguments, 'repo_root', None) or ROOT).resolve()
     work = Path(arguments.work).resolve()
@@ -1034,7 +1036,7 @@ def selfhost(arguments):
                                            [Path(__file__), Path(timing.__file__)]}
     builds['bootstrap'] = {}
     try:
-        for key, command in selfhost_commands(bootstrap, arguments.jobs, clangxx, host):
+        for key, command in selfhost_commands(bootstrap, arguments.jobs, clangxx, host, rust_seed):
             log = directory / f'bootstrap-{key}.log'
             builds[key] = build_cpu(command, log, root)
             builds['bootstrap'][key] = dict(command=command, cpu=builds[key], stdout=str(log),
@@ -1053,8 +1055,15 @@ def selfhost(arguments):
         builds['metadata']['builtin_host_config_sha256'] = configs
         compiler = bootstrap / 'pa35/bin/selfhost/cppgm-self'
         inception = bootstrap / 'pa35/bin/inception/cppgm-inception'
-        require(timing.sha(compiler) == timing.sha(inception),
-                'self and inception compiler binaries differ')
+        if rust_seed:
+            # The comparison is outside the timed builds. Preserve differences
+            # from the first generation even when the next two agree.
+            comparison = check_generations(bootstrap / 'pa35', builds['bootstrap']['inception']['command'], root)
+            builds['compatibility'] = comparison
+            require(not comparison['convergence_differences'], 'bootstrap did not converge')
+        else:
+            require(timing.sha(compiler) == timing.sha(inception),
+                    'self and inception compiler binaries differ')
         builds['paired_self'] = paired_rebuilds(directory, arguments.jobs, seed, compiler, arguments.paired_blocks, 'GCC-built cppgm', root, host)
         clang_directory = Path(tempfile.mkdtemp(prefix='paired-clang-', dir=work))
         builds['paired_clang'] = paired_rebuilds(clang_directory, arguments.jobs, clang_seed, compiler, arguments.paired_blocks, 'Clang-built cppgm', root, host)

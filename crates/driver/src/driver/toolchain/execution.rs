@@ -1849,12 +1849,7 @@ pub fn run_toolchain(
         && invocation.dependencies.mode != Mode::Only
     {
         cout.insert_bytes(
-            concat!(
-                "cppgm integrated assembler ",
-                urc_common::CPPGM_VERSION!(),
-                "\n"
-            )
-            .as_bytes(),
+            concat!("urc integrated assembler ", env!("CARGO_PKG_VERSION"), "\n").as_bytes(),
         );
     }
     if invocation.dependencies.mode == Mode::Only {

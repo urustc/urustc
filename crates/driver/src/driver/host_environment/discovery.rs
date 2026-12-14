@@ -946,12 +946,7 @@ pub fn host_link_command() -> Result<Vec<ByteString>, StringError> {
 pub fn host_query(flag: &ByteString) -> Result<ByteString, StringError> {
     if flag.as_bytes() == b"--version" || flag.as_bytes() == b"-v" {
         let mut answer = crate::compat::cpp_try!(ByteString::from_bytes(
-            concat!(
-                "cppgm ",
-                urc_common::CPPGM_VERSION!(),
-                " (host configuration: "
-            )
-            .as_bytes()
+            concat!("urc ", env!("CARGO_PKG_VERSION"), " (host configuration: ").as_bytes()
         ));
         crate::compat::cpp_try!(answer.append(kHostCxx));
         crate::compat::cpp_try!(answer.append(b")\n"));

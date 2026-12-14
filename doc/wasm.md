@@ -19,9 +19,9 @@ linear-memory stack. Its startup code, C library, compiler builtins and
 binary128 conversion routines come from the same SDK. These options are
 local to this build. It needs no PGO data.
 
-## Verify the compiler
+## Compare with the frozen cppgm compiler
 
-Use Python 3.11 or newer and Wasmtime (tested with 50.0.1). Verify the
+This separate [compatibility job](../.github/workflows/compatibility.yml) uses the [historical baseline](../validation/baseline.json). Use Python 3.11 or newer and Wasmtime (tested with 50.0.1). Verify the
 official [cppgm v0.13.10 release](https://github.com/vishvananda/cppgm/releases/tag/v0.13.10)
 WASI archive against SHA256SUMS and extract it. Pass the directory
 containing `manifest.json`, `bundle.bin` and `unpack_wasi_inputs.py`.

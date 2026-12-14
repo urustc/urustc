@@ -7,7 +7,6 @@ makes from the text the library writes, and the program linked from it must run.
 import os
 from pathlib import Path
 import platform
-import re
 import shlex
 import shutil
 import subprocess
@@ -53,7 +52,8 @@ def run(args, **options):
 
 
 def release():
-    return re.search(r'#define CPPGM_VERSION "([^"]+)"', (DEV / 'src/support/version.h').read_text()).group(1)
+    return (ROOT / 'urc-version').read_text().strip()
+
 
 
 @unittest.skipUnless(platform.machine().lower() in ('x86_64', 'amd64'), 'the library makes x86-64 objects')

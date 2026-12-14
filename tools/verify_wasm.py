@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use the Rust WASI command to reproduce the pinned cppgm release."""
+"""Use the Rust WASI command to reproduce the historical cppgm release."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -18,9 +18,7 @@ def digest(path):
 
 
 def release_inputs(package, inputs):
-    reference = ROOT / 'course/reference-binaries/manifest.tsv'
-    revision = next(line.split('\t')[1] for line in reference.read_text().splitlines()
-                    if line.startswith('source_sha\t'))
+    revision = json.loads((ROOT / 'validation/baseline.json').read_bytes())['revision']
     manifest = json.loads((package / 'manifest.json').read_bytes())
     provenance = json.loads((package / 'wasm-reference-provenance.json').read_bytes())
     if (manifest['revision'] != revision or provenance['source_sha'] != revision

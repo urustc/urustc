@@ -1,0 +1,99 @@
+"""The historical comparison must stay exact as urustc gains cases."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+import validation
+from compatibility import changes
+
+
+class Fixtures(TestCase):
+    def setUp(self):
+        self.original = {'x.ref': ('100644', 'old')}
+        self.current = {'x.ref': ('100644', 'new'), 'x.t': ('100644', 'case')}
+        self.review = dict(path='x.ref', before='old', after='new', test='x.t',
+                           reason='Correct a pointer stride in a constant expression')
+
+    def test_new_case_and_exact_review(self):
+        changes({}, self.current, [])
+        changes(self.original, self.current, [self.review])
+
+    def test_documented_new_case_cannot_waive_an_old_reference(self):
+        review = dict(self.review, before=None)
+        changes({}, self.current, [review])
+        with self.assertRaises(ValueError):
+            changes(self.original, self.current, [review])
+        with self.assertRaises(ValueError):
+            changes({}, self.current, [dict(review, after='wrong')])
+
+    def test_unexplained_or_stale_changes(self):
+        for reviews in ([], [self.review, self.review], [dict(self.review, reason=' ')],
+                        [dict(self.review, before='other')], [dict(self.review, after='other')],
+                        [dict(self.review, test='missing.t')], [dict(self.review, test='x.ref')]):
+            with self.subTest(reviews=reviews), self.assertRaises(ValueError):
+                changes(self.original, self.current, reviews)
+        with self.assertRaisesRegex(ValueError, 'Stale'):
+            changes({}, self.current, [self.review])
+
+    def test_no_deletions_or_mode_changes(self):
+        for current in ({}, {'x.ref': ('120000', 'old')}):
+            with self.assertRaises(ValueError):
+                changes(self.original, current, [])
+
+    def test_active_suite_uses_local_edits_and_is_isolated(self):
+        with TemporaryDirectory() as tmp:
+            local = Path(tmp) / 'suite'
+            local.mkdir()
+            case = local / 'new.t'
+            case.write_text('local')
+            stage = Path(tmp) / 'staged'
+            with patch.object(validation, 'SOURCE', local):
+                validation.extract(stage)
+                with self.assertRaises(FileExistsError):
+                    validation.extract(stage)
+                with self.assertRaises(SystemExit):
+                    validation.extract(local / 'recursive')
+            self.assertEqual((stage / 'new.t').read_text(), 'local')
+            (stage / 'new.t').write_text('modified')
+            self.assertEqual(case.read_text(), 'local')
+
+
+class Bootstrap(TestCase):
+    def test_seed_and_fixed_point_are_reported_separately(self):
+        from bootstrap import report
+
+        first = {'compiler': 'a', 'a.o': '1'}
+        second = {'compiler': 'a', 'a.o': '2'}
+        self.assertEqual(report(first, first, None)['historical_differences'], [])
+        changed = report(first, second, second)
+        self.assertEqual(changed['historical_differences'], ['a.o'])
+        self.assertEqual(changed['convergence_differences'], [])
+        unstable = report(first, second, {'compiler': 'b'})
+        self.assertEqual(unstable['convergence_differences'], ['a.o', 'compiler'])
+
+    def test_drift_triggers_a_clean_third_build(self):
+        from bootstrap import check_generations
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def write_generation(name, executable, content):
+                (root / name).mkdir()
+                (root / name / 'a.o').write_bytes(content)
+                binary = root / 'bin' / name / executable
+                binary.parent.mkdir(parents=True)
+                binary.write_bytes(content)
+
+            def third(command, **kwargs):
+                self.assertIn(f'INCEPTION_RESTORED_CPPGM_SELF={root}/bin/second/cppgm-inception', command)
+                self.assertEqual((root / 'second/a.o').read_bytes(), b'fixed point')
+                write_generation('inception', 'cppgm-inception', b'fixed point')
+
+            write_generation('selfhost', 'cppgm-self', b'original')
+            write_generation('inception', 'cppgm-inception', b'fixed point')
+            with patch('bootstrap.subprocess.run', side_effect=third) as make:
+                result = check_generations(root, ['make'])
+                make.assert_called_once()
+            self.assertEqual(result['historical_differences'], ['a.o', 'compiler'])
+            self.assertEqual(result['convergence_differences'], [])

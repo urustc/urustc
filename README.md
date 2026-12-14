@@ -4,7 +4,7 @@
 [![Benchmark queue](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg)](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml)
 <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict assignment tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 
-This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. The C and C++ behavior and course tests track cppgm v0.13.10. The Rust language frontend currently exposes only the shared target and program types.
+This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own compiler version, [compliance tests and benchmarks](validation/). The frozen cppgm v0.13.10 release provides a historical comparison. The Rust language frontend currently exposes only the shared target and program types.
 
 [Component assignment vision](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
@@ -19,9 +19,11 @@ target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
-`urc`, `urustc` and `cppgm` enter the same compiler. The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
+`urc`, `urustc` and `cppgm` enter the same compiler and report the [workspace version](Cargo.toml). The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
 
 The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
+
+On Linux, build the static and shared LowIR libraries with `cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib`. The resulting `liburc_c_api.a` and `liburc_c_api.so` expose the [cppgm C interface](validation/suite/dev/src/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 5.
 
 To run the compiler itself in a browser or Wasmtime, see [Build the WASI command](doc/wasm.md).
 
@@ -72,7 +74,7 @@ PA35 bootstrap and PA36 measurements use the separate compiler validation harnes
 
 ## Compliance and benchmarks
 
-Initialize the pinned cppgm v0.13.10 suite with `git submodule update --init --depth 1`. See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
+A regular clone includes the full suite. Add compiler regressions and expected outputs in [validation/suite](validation/suite/). See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
 
 The table shows O3 speedups against GCC and Clang. Higher is faster. Each cell separates GitHub-hosted AMD EPYC and Intel measurements. `n/m` means no measurement for that host. Follow a badge for the measured revision and report.
 
