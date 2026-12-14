@@ -4,6 +4,8 @@ A student should be able to start with a compiling scaffold, implement one part 
 
 The [UTF-8 decoder](utf8-decode/) is a working example. The [AArch64 backend](aarch64.md) is the first larger design. Only the decoder has a standalone export today.
 
+The [proposed feature map](feature-map.md) gives each of the 40 test groups a descriptive name and shows how an instructor could export independent lessons in a chosen order.
+
 ```sh
 python3 tools/export_assignment.py utf8-decode target/student-utf8
 cd target/student-utf8

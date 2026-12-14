@@ -2,6 +2,8 @@
 
 Use [suite/](suite/) for all new compiler fixes, expected outputs and benchmarks. The initial import copied 50,683 files from cppgm v0.13.10. The [baseline](baseline.json) identifies the source revision, the immutable import in urustc history and the archived WASI release. The optional `cppgm` submodule is available for inspecting the original source. Normal builds, tests and benchmarks use the files in this repository.
 
+The [feature directory proposal](../assignments/feature-map.md) lists candidate names for the numbered groups. Continue using the current paths until the names are reviewed.
+
 ## Adding a regression
 
 1. Add the smallest failing case in the appropriate `suite/paN/tests/` directory. Include the expected bytes and exit status required by that assignment. [The extended precision case](suite/pa2/tests/310-extended-range.t) has a [reference](suite/pa2/tests/310-extended-range.ref) and [exit status](suite/pa2/tests/310-extended-range.ref.exit_status).
