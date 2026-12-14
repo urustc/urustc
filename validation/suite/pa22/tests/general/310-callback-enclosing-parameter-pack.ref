@@ -1,0 +1,30 @@
+function @consume(%__param0 : i32, %__param1 : i32) -> void [binding=strong, object=_Z7consumeii] {
+  slot $__param0 : i32
+  slot $__param1 : i32
+
+  block ^entry:
+    store typed i32 %__param0, $__param0
+    store typed i32 %__param1, $__param1
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    %t1 = addr @consume
+    %t2 = call i32 @count(%t1, 1, 2)
+    %t3 = cmp ne i32 %t2, 2
+    %t4 = convert trunc i32 i64 %t3
+    return i32 %t4
+}
+function @count(%cb : ptr, %outer : i32, %outer__pack2 : i32) -> i32 [binding=weak, object=_Z5countIJiiEEiPFvDpT_ES1_] {
+  slot $cb : ptr
+  slot $outer : i32
+  slot $outer__pack2 : i32
+
+  block ^entry:
+    store typed ptr %cb, $cb
+    store typed i32 %outer, $outer
+    store typed i32 %outer__pack2, $outer__pack2
+    %t1 = const i64 2
+    %t2 = convert trunc i32 i64 %t1
+    return i32 %t2
+}

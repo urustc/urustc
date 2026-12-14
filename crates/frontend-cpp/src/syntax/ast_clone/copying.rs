@@ -1770,6 +1770,8 @@ impl<'out, 'exp, 'ident: 'out, E: CloneThrown> Cloner<'_, 'out, 'exp, 'ident, E>
         parameter: RefNode<'src, ParameterDeclaration>,
     ) -> Result<RefNode<'out, ParameterDeclaration>, CloneFailure<E>> {
         let mut result = crate::compat::cpp_try!(self.arena.copy_ref(parameter));
+        // Each expansion may itself contain a function parameter pack.
+        let enclosing_packs = self.state.parameter_packs_.len();
         let parameter = parameter.get();
         let specifiers = crate::compat::cpp_try!(self.specifiers(parameter.specifiers.view(), 0));
         result.set_list_cell(|p| &p.specifiers, specifiers);
@@ -1785,6 +1787,7 @@ impl<'out, 'exp, 'ident: 'out, E: CloneThrown> Cloner<'_, 'out, 'exp, 'ident, E>
         result.set_ref_cell(|p| &p.declarator, Some(declarator.publish_ref()));
         let default_argument =
             crate::compat::cpp_try!(self.opt_initializer(parameter.default_argument.get()));
+        self.state.parameter_packs_.truncate(enclosing_packs);
         result.set_ref(|p| &p.default_argument, default_argument);
         Ok(result.publish_ref())
     }

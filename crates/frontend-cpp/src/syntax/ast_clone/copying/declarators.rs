@@ -265,6 +265,10 @@ impl<'out, 'exp, 'ident: 'out, E: CloneThrown> Cloner<'_, 'out, 'exp, 'ident, E>
         &mut self,
         parameter_node: RefNode<'src, ParameterDeclaration>,
     ) -> Result<Option<RefNode<'out, ParameterDeclaration>>, CloneFailure<E>> {
+        // Packs in a callback's prototype belong to that prototype. Keep
+        // them available while cloning the parameter, then leave only the
+        // enclosing clause's own packs for its binding and arity consumers.
+        let enclosing_packs = self.state.parameter_packs_.len();
         let parameter = parameter_node.get();
         let specifiers = crate::compat::cpp_try!(self.opt_specifiers(parameter.specifiers.view()));
         let declarator = match parameter.declarator.get() {
@@ -274,6 +278,7 @@ impl<'out, 'exp, 'ident: 'out, E: CloneThrown> Cloner<'_, 'out, 'exp, 'ident, E>
         };
         let default_argument =
             crate::compat::cpp_try!(self.opt_initializer(parameter.default_argument.get()));
+        self.state.parameter_packs_.truncate(enclosing_packs);
         if specifiers.as_ptr() == parameter.specifiers.as_ptr()
             && declarator.map_or(ptr::null_mut(), RefNode::as_ptr) == parameter.declarator.ptr()
             && default_argument.map_or(ptr::null_mut(), RefNode::as_ptr)
