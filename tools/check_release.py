@@ -82,10 +82,14 @@ def check(root, name, cc, cxx):
     shared = 'liburc_c_api.' + ('dylib' if mac else 'so')
     check_machine(root / 'lib' / shared, name)
     env = os.environ.copy()
-    env['DYLD_LIBRARY_PATH' if mac else 'LD_LIBRARY_PATH'] = str(root / 'lib')
+    env.pop('DYLD_LIBRARY_PATH' if mac else 'LD_LIBRARY_PATH', None)
+    if mac:
+        identity = run('otool', '-D', 'lib/' + shared).splitlines()
+        require(identity[-1].strip() == '@rpath/' + shared, 'Non-relocatable dylib install name')
+    rpath = '@loader_path/lib' if mac else '$ORIGIN/lib'
     (root / 'abi.c').write_text(API)
     (root / 'abi.cpp').write_text(API)
-    run(cc, '-Iinclude', 'abi.c', '-Llib', '-lurc_c_api', '-o', 'shared')
+    run(cc, '-Iinclude', 'abi.c', '-Llib', '-lurc_c_api', '-Wl,-rpath,' + rpath, '-o', 'shared')
     run(cxx, '-std=c++17', '-Iinclude', 'abi.cpp', 'lib/liburc_c_api.a',
         '-ldl', '-lpthread', '-lm', '-o', 'static')
     for tool in ['./static', './shared']:

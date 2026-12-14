@@ -291,7 +291,7 @@ unsafe extern "C" {
 }
 // SAFETY: Symbol-only host arithmetic runtime declaration; called with its
 // long-double stack argument and u64 register result below.
-#[link(name = "gcc_s")]
+#[cfg_attr(target_os = "linux", link(name = "gcc_s"))]
 unsafe extern "C" {
     #[link_name = "__fixunsxfdi"]
     fn fixunsxfdi_symbol();
@@ -482,7 +482,7 @@ impl LongDouble {
 
 // SAFETY: only a symbol identity is used by the ABI-explicit assembly below.
 // This host arithmetic runtime is not compiler implementation code.
-#[link(name = "gcc_s")]
+#[cfg_attr(target_os = "linux", link(name = "gcc_s"))]
 unsafe extern "C" {
     #[link_name = "__floattixf"]
     fn floattixf_symbol();

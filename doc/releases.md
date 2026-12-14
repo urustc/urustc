@@ -37,7 +37,9 @@ bin/urc -O3 hello.cpp -o hello
 `bin/urustc` and `bin/cppgm` are aliases of `bin/urc`. The eight stage tools
 and `install-wasm-headers` are alongside them. The LowIR C interface is in
 `include/lowir_interface.h`. Link with the static `lib/liburc_c_api.a` or
-the shared library (`.so` on Linux, `.dylib` on macOS).
+the shared library (`.so` on Linux, `.dylib` on macOS). For a program next
+to the `lib/` directory, pass `-Llib -lurc_c_api` and add
+`'-Wl,-rpath,$ORIGIN/lib'` on Linux or `-Wl,-rpath,@loader_path/lib` on macOS.
 
 The WASI package has `bin/urc.wasm` and the same eight stage tools as separate
 modules. Try `wasmtime --dir . bin/urc.wasm --emit-lowir hello.cpp -o hello.lowir`.
@@ -48,12 +50,12 @@ Provide headers under a directory the module can read. See the
 
 Each archive extracts into `urustc-<tag>/`. Use separate directories when
 comparing them. Install the Rust toolchain specified in `rust-toolchain.toml`
-and a C++ compiler (`g++` on Linux or `clang++` on macOS) first. The workspace
-builds without fetching crates or initializing a submodule.
+along with Make and a C++ compiler (`g++` on Linux or `clang++` on macOS) first.
+The workspace builds without fetching crates or initializing a submodule.
 
 ```sh
 cargo build --release --locked --workspace --offline
-cargo rustc --release --locked --offline -p urc-c-api --lib --crate-type staticlib,cdylib
+make library
 target/release/urc --version
 ```
 

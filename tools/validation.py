@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -15,7 +16,8 @@ from features import BASELINE, ROOT, STAGED, stage_features
 
 SOURCE = ROOT / 'validation/suite'
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
-LIBRARIES = {f'liburc_c_api.{ext}': f'libcppgm_lowir.{ext}' for ext in ('a', 'so')}
+SHARED = 'dylib' if sys.platform == 'darwin' else 'so'
+LIBRARIES = {f'liburc_c_api.{ext}': f'libcppgm_lowir.{ext}' for ext in ('a', SHARED)}
 TOOLS = ('cppgm', 'pptoken', 'posttoken', 'ppexpr', 'preproc',
          'abimangle', 'lowir', 'lowir2native', 'lowiropt')
 
@@ -106,8 +108,7 @@ def main():
         parser.error('--feature selects active tests and cannot accompany a command or --baseline')
     bins = args.bin_dir or cargo_bin_dir()
     if args.libraries and not args.bin_dir:
-        subprocess.run(['cargo', 'rustc', '--locked', '--release', '-p', 'urc-c-api',
-                        '--lib', '--crate-type', 'staticlib,cdylib'], cwd=ROOT, check=True)
+        subprocess.run(['make', 'library'], cwd=ROOT, check=True)
     with destination(args.stage) as root:
         stage(root, bins, args.libraries, args.baseline)
         if args.command or args.feature or not args.stage:

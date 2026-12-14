@@ -162,7 +162,7 @@ jobs:
         uses: ./.github/actions/rust
       - if: matrix.suite == 'LowIR'
         run: |
-          cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib
+          make library
           for ext in a so; do cp target/release/liburc_c_api.$ext target/validation/dev/libcppgm_lowir.$ext; done
       - name: Validate with the tested build
         working-directory: target/validation

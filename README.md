@@ -33,7 +33,7 @@ The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `
 
 The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
 
-On Linux and macOS, build the static and shared LowIR libraries with `cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib`. The resulting `liburc_c_api.a` and `liburc_c_api.so` (on macOS, `liburc_c_api.dylib`) expose the [cppgm C interface](validation/suite/dev/src/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 5.
+On Linux and macOS, build the static and shared LowIR libraries with `make library`. The resulting `liburc_c_api.a` and `liburc_c_api.so` (on macOS, `liburc_c_api.dylib`) expose the [cppgm C interface](validation/suite/dev/src/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 5.
 
 To run the compiler itself in a browser or Wasmtime, see [Build the WASI command](doc/wasm.md).
 

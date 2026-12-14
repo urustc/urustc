@@ -6,6 +6,7 @@ on:
       - '.github/workflows/release.yml'
       - 'tools/*release*.py'
       - 'tools/wasm.sh'
+      - 'Makefile'
       - 'doc/release-licenses/**'
       - 'crates/host/**'
   push:
@@ -92,7 +93,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/input/urustc-$TAG-source.tar.gz" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/urustc-$TAG"
           cargo build --release --locked --workspace --offline
-          cargo rustc --release --locked --offline -p urc-c-api --lib --crate-type staticlib,cdylib
+          make library
       - name: Package and test downloads on the native runner
         run: |
           python3 tools/release.py "$PLATFORM" --tag "$TAG" --cxx "$CPPGM_BUILD_HOST_CXX" \

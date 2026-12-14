@@ -21,6 +21,13 @@ PA ?= 1 2 3 4
 course-test:
 	$(PYTHON) tools/course.py $(if $(BIN_DIR),--bin-dir "$(BIN_DIR)",) $(PA)
 
+ifeq ($(shell uname -s),Darwin)
+LIBRARY_LINK_FLAGS := -- -C link-arg=-Wl,-install_name,@rpath/liburc_c_api.dylib
+endif
+.PHONY: library
+library:
+	cargo rustc --locked --offline --release -p urc-c-api --lib --crate-type staticlib,cdylib $(LIBRARY_LINK_FLAGS)
+
 .PHONY: wasm
 wasm:
 	sh tools/wasm.sh
