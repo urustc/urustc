@@ -50,3 +50,52 @@ with the isolation headers described in that repository.
 The Rust command uses a fresh Wasm instance per invocation. It has no
 stack snapshot and restore exports. The site's worker can reuse the
 compiled module and mounted input files across commands.
+
+## Browser measurements on 2026-12-14
+
+All three Wasm modules ran in Chromium 153.0.8010.12 on the same Linux
+host. The C++ source was cppgm v0.13.9 at revision
+`245df713a29076ad7ba397ffae6caf81dfccc1e5`. The shipped module was built
+by cppgm, and rebuilding it with itself produced the same bytes.
+The LLVM comparison used the reference project's
+`wasm_selfbuild_benchmarks.py` Clang producer profile with WASI SDK 34
+and Clang 23.1.0. Both C++ builds use `-O3`. Rust used the settings above
+at `ea5daccb`. Gzip sizes use level 6 and a zero timestamp for each file.
+
+| Module | Bytes | Gzip bytes | Rebuild 1 | Rebuild 2 | Rebuild 3 | Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| cppgm built by cppgm | 17,821,006 | 5,855,782 | 79.08 s | 57.75 s | 60.35 s | 60.35 s |
+| cppgm built by Clang | 14,696,110 | 4,242,398 | 63.14 s | 56.28 s | 59.65 s | 59.65 s |
+| urc | 13,279,841 | 4,214,272 | 73.94 s | 61.53 s | 64.65 s | 64.65 s |
+
+Each run launched the three builds together, with six compile workers
+per compiler. Wall time includes object verification and linking after
+initialization. Each produced 547 matching objects and the exact released
+cppgm Wasm module. Relative to each C++ build's median wall time, Rust
+took 7.1% longer than the shipped build and 8.4% longer than the LLVM
+build. LLVM finished first in all three runs. Rust finished ahead of the
+shipped compiler once. Shared CPU and memory traffic limit precision.
+
+### Individual commands
+
+For each of three passes the browser ran one worker per compiler, one
+command at a time. Each case had one warm-up and 12 measured rounds per
+compiler, rotating the order through all six permutations. These are
+pooled medians in milliseconds across 36 samples per cell. All output
+bytes matched. The workers used the site's normal process reuse rules.
+Several runs overlapped with other validation jobs.
+
+| Workload | Self-built cppgm | Clang-built cppgm | urc |
+| --- | ---: | ---: | ---: |
+| UTF-8 object, O3 | 163.3 | 156.6 | 184.7 |
+| x86-64 floating-point object, O2 | 43.1 | 53.3 | 51.7 |
+| Parser LowIR, O0 | 365.0 | 353.2 | 410.6 |
+| Parser object, O0 | 415.1 | 384.6 | 463.8 |
+| Parser LowIR, O3 | 673.2 | 654.7 | 751.7 |
+| Parser object, O3 | 662.5 | 643.1 | 756.1 |
+
+The geometric mean of the six Rust time ratios was 1.138 against either
+C++ build. The earlier two-compiler result of 1.093 used ten timed rounds
+and is separate from the three-way runs. See
+`tests/compare_wasm_compilers.mjs` in the incpption checkout to repeat
+either the individual commands or the full builds.
