@@ -141,6 +141,7 @@ fn IsReportedAttribute(mut spelling: &[u8], mut length: u32, gnu: bool) -> bool 
         b"packed",
         b"aligned",
         b"section",
+        b"visibility",
         b"vector_size",
         b"gnu_inline",
         b"abi_tag",

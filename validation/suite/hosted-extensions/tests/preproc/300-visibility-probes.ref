@@ -1,0 +1,5 @@
+preproc 1
+sof tests/preproc/300-visibility-probes.t
+identifier gnu_visibility
+identifier attribute_visibility
+eof
