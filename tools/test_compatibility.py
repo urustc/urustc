@@ -1,4 +1,6 @@
 """The historical comparison must stay exact as urustc gains cases."""
+import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -6,6 +8,17 @@ from unittest.mock import patch
 
 import validation
 from compatibility import changes
+
+
+class LanguageReferences(TestCase):
+    def test_clang_review_sources_are_in_the_suite(self):
+        report = validation.SOURCE / 'reports/cxx11-clang-language-adjudications.json'
+        reviews = json.loads(report.read_text())
+        sources = {(row['standard_source'], row['standard_sha256']) for row in reviews.values()}
+        for path, expected in sources:
+            with self.subTest(path=path):
+                self.assertEqual(hashlib.sha256((validation.SOURCE / path).read_bytes()).hexdigest(),
+                                 expected)
 
 
 class Fixtures(TestCase):
