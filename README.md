@@ -19,6 +19,8 @@ target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
+**v0.14.2** separates shared machine analysis from native code generation. The C++ frontend and Wasm backend now build without the native generator. The LowIR C ABI stays at level 5. The [change review](doc/change-review.md) explains which implementations are shared and where the ownership rules differ.
+
 **v0.14.1** handles long runs of consecutive labels in generated code, including LLVM's WebAssembly instruction encoder. The [regression test](validation/suite/constant-evaluation/tests/controls/100-constexpr-consecutive-labels.t) exercises 8,192 cases during template instantiation and constant evaluation.
 
 urustc releases follow their own schedule, starting at v0.14.0 after cppgm v0.13.10. Existing build scripts can keep invoking `cppgm`. Running `--version` with `urc`, `urustc` or `cppgm` prints `urc` followed by the [workspace version](Cargo.toml).
@@ -41,9 +43,7 @@ To run the compiler itself in a browser or Wasmtime, see [Build the WASI command
 | [frontend-cpp](crates/frontend-cpp/) and [frontend-rust](crates/frontend-rust/) | C and C++ lexing, preprocessing, parsing, semantic analysis and lowering, plus the reserved Rust interface |
 | [machine](crates/machine/) | Machine representation, target options, register pressure, frame lifetimes, block layout and exception analysis shared across targets |
 | [codegen-native](crates/codegen-native/), [codegen-wasm](crates/codegen-wasm/) and [backend](crates/backend/) | Machine code generation, object writing and target selection |
-| [driver](crates/driver/) and [c-api](crates/c-api/) | Command-line tools, compiler orchestration, process entry and the LowIR C interface |
-
-The C++ frontend and WebAssembly backend depend directly on the shared machine layer. Both can build independently of the native generator. The driver owns command-line help, the test runner and the student scaffolds.
+| [driver](crates/driver/) and [c-api](crates/c-api/) | Command-line tools, test runner, student scaffolds and compiler orchestration in the driver, with process entry and the LowIR C interface in the C API crate |
 
 Every package uses the `urc-` prefix. For example, `cargo test -p urc-memory` runs the memory tests. The [source index](notes/source-paths.tsv) maps a file in the original translation to its starting point here. Related operations often live in adjacent submodules. Some private module identifiers retain their earlier names to keep symbol order comparable.
 

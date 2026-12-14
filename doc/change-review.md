@@ -18,17 +18,19 @@ The checker reads [module roles](../notes/rust-module-roles.json) and counts cod
 
 The scanner compares bodies of at least 15 code lines that span at least 11 physical lines. It compares exact tokens and a second form with identifiers normalized. Review the types, effects and lifetime contracts before sharing a body.
 
-The current compiler shares the LowIR builders across borrowed and owned bodies while retaining their different inlining requirements. Semantic analysis and lowering share syntax predicates. Constant construction and the interpreter use the same scalar zero initialization. The loop passes share instruction emission and block ownership updates. Driver probes reuse one allocation policy, and the algorithm tests reuse the memory tests’ recording allocator and deterministic inputs.
+The LowIR spelling parsers share a typed table lookup. Each parser specifies the first accepted index and the exclusive upper bound because some tables reserve zero for a default value. The [spelling tests](../crates/lowir/tests/spellings.rs) check length limits, reserved entries, unsuccessful lookups and opcode round trips.
 
-The following cases account for the 20 groups left in the review.
+Semantic analysis and lowering share syntax predicates, including the expression inside any parentheses. Constant evaluation reads conversions through the same expression facts. The four constexpr member queries share a cache lookup and insertion with the query guard live throughout. Only default and inheriting constructors check constructor facts before entering the query.
+
+The driver keeps argument storage alive until the selected command returns and drops it before reporting an error. The scaffolds share the command-line batch fallback. Environment probes use one allocation policy and all ten byte-input probes use one decoder.
+
+The following cases account for the 16 groups left in the review.
 
 | Groups | What looks alike | Reason to keep distinct entry points |
 | ---: | --- | --- |
 | 6 | Discard and monotonic arena family allocation | The two arena types have different storage lifetimes and ownership contracts. Sharing their unsafe implementations would require a joint lifetime and allocation review. |
 | 4 | Graph and arena links, tagged fields, tails and split fields | The field selected and the permitted reference lifetime are part of each setter’s safety invariant. |
-| 1 | LowIR spelling conversion | Each wrapper selects its own typed enum and table. The search is shared. |
-| 2 | LowIR scaffold and command entry | The dispatch handlers, error types and input modes differ. The shared driver helpers already own dispatch and final reporting. |
-| 2 | Constant-expression member queries | Default, inheriting, copy and assignment queries have separate plans. Preserve the query guards, cache access and failure order. |
+| 1 | LowIR command entry | Reading and optimization have different commands and error types. Argument lifetimes and error reporting are shared. |
 | 1 | Class and variable template comparison | Each extracts facts from a different entity type and delegates to the same partial ordering routine. |
 | 1 | Runtime declaration records | Array bounds and repeated evaluations install different tagged payloads. |
 | 1 | Native branch classification | The block placement and census predicates differ on indirect and tail jumps. |
