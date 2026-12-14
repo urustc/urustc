@@ -1,10 +1,10 @@
-<svg data-original-label="self-built speed vs gcc" data-original-message="1.00×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="self-built speed vs gcc; AMD EPYC 9V74 80-Core Processor; measured 8d12bb4bffa0ecdd3acc0da5530e137e13074587; 1 commits behind main: 1.00×">
-  <title>self-built speed vs gcc; AMD EPYC 9V74 80-Core Processor; measured 8d12bb4bffa0ecdd3acc0da5530e137e13074587; 1 commits behind main: 1.00×</title>
+<svg data-original-label="self-built speed vs gcc" data-original-message="0.98×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="self-built speed vs gcc; AMD EPYC 9V45 96-Core Processor; measured 3620f5602cc1878f3d8050d00ed368bd560b607a; 0 commits behind main: 0.98×">
+  <title>self-built speed vs gcc; AMD EPYC 9V45 96-Core Processor; measured 3620f5602cc1878f3d8050d00ed368bd560b607a; 0 commits behind main: 0.98×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#14532d"/>
+    <rect x="64" width="56" height="24" fill="#2d5e29"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="31" lengthAdjust="spacingAndGlyphs">EPYC</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">1.00×</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">0.98×</text>
 </svg>
