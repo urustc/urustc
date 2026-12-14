@@ -119,7 +119,7 @@ jobs:
           fi
           python3 scripts/run_boost_language_replay.py \
             --archive "$RUNNER_TEMP/boost_1_92_0.tar.bz2" --compiler dev/cppgm \
-            --reference g++-15 --jobs 2 --output "$RUNNER_TEMP/boost-language" \
+            --reference g++-15 --jobs 2 --output "$GITHUB_WORKSPACE/target/boost-language" \
             "${replay[@]}"
 
       - name: Retain replay receipts
@@ -128,8 +128,8 @@ jobs:
         with:
           name: boost-language-${{ matrix.scope }}-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/boost-language/results.json
-            ${{ runner.temp }}/boost-language/[0-9]*/*/results.json
-            ${{ runner.temp }}/boost-language/[0-9]*/*/b2.log
-            ${{ runner.temp }}/boost-language/[0-9]*/*/b2.xml
-            ${{ runner.temp }}/boost-language/[0-9]*/*/invocations.jsonl
+            target/boost-language/results.json
+            target/boost-language/[0-9]*/*/results.json
+            target/boost-language/[0-9]*/*/b2.log
+            target/boost-language/[0-9]*/*/b2.xml
+            target/boost-language/[0-9]*/*/invocations.jsonl

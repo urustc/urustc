@@ -99,16 +99,15 @@ jobs:
       - name: Archive the tested build
         if: matrix.ubuntu == '26.04' && matrix.host == 'g++'
         run: |
-          tar -C target/release -czf "$RUNNER_TEMP/tools.tar.gz" \
+          mkdir target/tested
+          mv "$RUNNER_TEMP/strict.log" "$RUNNER_TEMP/internal-tests.json" target/tested/
+          tar -C target/release -czf "$PWD/target/tested/tools.tar.gz" \
             cppgm pptoken posttoken ppexpr preproc abimangle lowir lowir2native lowiropt
       - uses: actions/upload-artifact@v6
         if: matrix.ubuntu == '26.04' && matrix.host == 'g++'
         with:
           name: urc-linux-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/tools.tar.gz
-            ${{ runner.temp }}/internal-tests.json
-            ${{ runner.temp }}/strict.log
+          path: target/tested
           if-no-files-found: error
           retention-days: 14
       - name: Debug info and target features
