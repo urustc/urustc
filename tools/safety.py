@@ -17,7 +17,11 @@ def sites(data):
     if root.has_error:
         raise ValueError('cannot audit invalid Rust')
     for node in walk(root):
-        if node.type in ('unsafe_block', 'foreign_mod_item') or (
+        # Macro bodies are token trees. Review each entire definition that
+        # emits unsafe code, including the arguments it forwards to asm!.
+        unsafe_macro = node.type == 'macro_definition' and any(
+            token.type == 'unsafe' for token in walk(node))
+        if unsafe_macro or node.type in ('unsafe_block', 'foreign_mod_item') or (
                 node.type in ('function_modifiers', 'impl_item', 'trait_item') and
                 node.text.lstrip().startswith(b'unsafe')):
             start = node.start_byte

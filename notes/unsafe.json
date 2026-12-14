@@ -893,6 +893,16 @@
     },
     {
       "file": "crates/host/src/binary128.rs",
+      "line": 21,
+      "kind": "macro_definition",
+      "sha256": "a760f0248a787d1d5b92543eac5900c54a7eb06e3cf4dac15e179b479bcc8d12",
+      "source": "crates/host/src/binary128.rs:21",
+      "reason": "Return a native AArch64 long double from libc or compiler runtime calls.",
+      "invariants": "Every invocation supplies its callee’s AAPCS64 registers, valid input pointers and the C clobber set. Callee-preserved x20 addresses one live, exclusive, aligned Quad until q0 has been stored.",
+      "validation": "Run native Arm long-double constant evaluation, object generation and execution on Linux."
+    },
+    {
+      "file": "crates/host/src/binary128.rs",
       "line": 66,
       "kind": "unsafe_block",
       "sha256": "425e8433c3ccb37b679b17ad4c1093c06e6743ae0073230ee96fa777a1e0986e",
@@ -6660,6 +6670,16 @@
     },
     {
       "file": "crates/memory/src/arena.rs",
+      "line": 1221,
+      "kind": "macro_definition",
+      "sha256": "098d74ef7672ca4a547502a96fa2d588796e4092e009f48681ffaafc4869c191",
+      "source": "crates/memory/src/arena.rs:1221",
+      "reason": "Store a tagged link through a checked arena projection.",
+      "invariants": "The projected slot lies in the stationary holder. The supplied pointer is null or refers to a shareable value whose lifetime covers the holder.",
+      "validation": "Run the arena tests for field projections and tagged links."
+    },
+    {
+      "file": "crates/memory/src/arena.rs",
       "line": 1426,
       "kind": "function_modifiers",
       "sha256": "2a52838b7e4729551193c6047fbd1dc206d4dc46f4947c318bb321f3817aa334",
@@ -7350,6 +7370,16 @@
       "reason": "Access storage or host state in Link::handle.",
       "invariants": "set's contract: null or a T that stays live, in place and changed only through its cells while the holder can be read (which covers this borrow of it), stored as its whole record's address with that record's provenance: GraphRef's invariant.",
       "validation": "Checked by the boundary audit and strict Clippy for all targets and features."
+    },
+    {
+      "file": "crates/memory/src/arena_link.rs",
+      "line": 846,
+      "kind": "macro_definition",
+      "sha256": "c59c1e1ae264de064e838025592a5d2bcb83c681dc67dbcb8021794a99fcda6b",
+      "source": "crates/memory/src/arena_link.rs:846",
+      "reason": "Interpret the active pointer arm of the tagged union.",
+      "invariants": "Each getter verifies its tag before loading a pointer. Null setters clear the tag. Non-null setters require a live shareable value of the corresponding type for every subsequent read.",
+      "validation": "Run the memory crate tests for tagged pointer storage and reads."
     },
     {
       "file": "crates/memory/src/arena_link.rs",
@@ -15955,6 +15985,16 @@
     },
     {
       "file": "crates/memory/src/rewind_arena.rs",
+      "line": 92,
+      "kind": "macro_definition",
+      "sha256": "13270d7bd68d49306c4e990022c8603519ff460e02a798b68e6f86cc706a8abe",
+      "source": "crates/memory/src/rewind_arena.rs:92",
+      "reason": "Implement the lifetime lifting contract for primitive values.",
+      "invariants": "Every listed scalar is independent of the arena lifetime. Returning it unchanged preserves its bits and cannot extend a reference.",
+      "validation": "Run the memory crate rewind and arena tests."
+    },
+    {
+      "file": "crates/memory/src/rewind_arena.rs",
       "line": 120,
       "kind": "function_modifiers",
       "sha256": "0f9da7bd68e66013e9f2fdc1fa0b009c04326a7a37e3da5bc9f695d1ef2a1b2c",
@@ -21661,6 +21701,16 @@
       "reason": "Access storage or host state in CopySlotWindow::cell_at.",
       "invariants": "the masked index is at most mask, which creation checked against the initialized extent. The owner outlives this view, and swap's contract excludes replacing its allocation while the view is live. Cell permits other shared borrows and interior writes.",
       "validation": "Checked by the boundary audit and strict Clippy for all targets and features."
+    },
+    {
+      "file": "crates/memory/src/zeroed_slots.rs",
+      "line": 300,
+      "kind": "macro_definition",
+      "sha256": "4f2656d99ee594e90fade62fc6ab5834ce55fab322dbba6acffa5cb58084bc3c",
+      "source": "crates/memory/src/zeroed_slots.rs:300",
+      "reason": "Allow zero-initialized storage for the listed scalar types.",
+      "invariants": "The integer types and bool accept the all-zero representation, have positive size and require no more alignment than u128 on each supported host.",
+      "validation": "Run the memory crate tests for zero-initialized slots."
     },
     {
       "file": "crates/memory/src/zeroed_slots.rs",

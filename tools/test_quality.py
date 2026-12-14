@@ -50,6 +50,13 @@ class Limits(TestCase):
 
 
 class Safety(TestCase):
+    def test_macro_definition(self):
+        macro = b'macro_rules! read { ($p:expr) => {{ unsafe { *$p } }} }'
+        [(node, key)] = safety.sites(macro)
+        self.assertEqual(node.type, 'macro_definition')
+        self.assertNotEqual(key, next(safety.sites(macro.replace(b'*$p', b'*$p.add(1)')))[1])
+        self.assertEqual(list(safety.sites(b'macro_rules! text { () => { "unsafe" } }')), [])
+
     def test_missing_stale_and_duplicate(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'leaf.rs'
