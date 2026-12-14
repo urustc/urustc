@@ -175,6 +175,25 @@ class CountingTests(unittest.TestCase):
     def test_only_the_last_level_is_counted(self):
         self.assertFalse(self.side('cppgm').counting('run', '-O0'))
 
+    def test_count_failures_keep_the_diagnostic_and_fail_the_program(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / 'stderr').write_text('note\nERROR: limits: invalid token\n')
+            count = dict(code=1, timed_out=False, instructions=39)
+            error = pb.count_error(count, directory, 'frontend -O3 x.cpp')
+            self.assertIn('ERROR: limits: invalid token', error)
+            self.assertIsNone(pb.count_error(count, directory, 'run -O3', expected=1))
+            count.update(code=0, instructions=None)
+            self.assertIn('missing instruction count', pb.count_error(count, directory, 'compile -O3 x.cpp'))
+            count.update(timed_out=True)
+            self.assertIn('timed out', pb.count_error(count, directory, 'run -O3'))
+            ctx = SimpleNamespace(tools=dict(gcc='g++', cppgm='urc'), work=directory, cache=directory)
+            for failure, status in [(error, 'count-failed'), ('frontend -O3 x.cpp: exit 1', 'compile-failed')]:
+                with mock.patch.object(pb.Side, 'build_and_run', side_effect=[None, failure]):
+                    row = pb.run_program(ctx, dict(name='probe', source='local'))
+                self.assertEqual(row['status'], status)
+                self.assertEqual(row['error'], failure)
+
 
 class TimingTests(unittest.TestCase):
     def setUp(self):

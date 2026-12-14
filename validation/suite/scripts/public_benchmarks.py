@@ -264,6 +264,20 @@ def first_error(path):
     return next((line[:300] for line in lines if line.strip()), '')
 
 
+def count_error(count, directory, phase, expected=0):
+    """Keep failed instrumentation separate from an ordinary compiler error."""
+    if count['timed_out']:
+        reason = 'timed out'
+    elif count['code'] != expected:
+        reason = f'exit {count["code"]}, expected {expected}'
+    elif count['instructions'] is None:
+        reason = 'missing instruction count'
+    else:
+        return None
+    detail = first_error(directory / 'stderr')
+    return f'cachegrind {phase}: {reason}' + (f': {detail}' if detail else '')
+
+
 def level_key(metric, level):
     return f'{metric}_{level.lstrip("-")}'
 
@@ -338,9 +352,11 @@ class Side:
             total += result['cpu']
             rss = max(rss, result['rss'])
             if counting:
-                count = counted(command, self.cwd, work / f'count-{mode}{index}')
-                if count['code'] or count['instructions'] is None:
-                    return f'{mode} {level} {src}: cachegrind exit {count["code"]}'
+                directory = work / f'count-{mode}{index}'
+                count = counted(command, self.cwd, directory)
+                error = count_error(count, directory, f'{mode} {level} {src}')
+                if error:
+                    return error
                 instructions += count['instructions']
         if mode == 'frontend':
             self.facts['frontend_cpu'] = round(total, 3)
@@ -386,8 +402,9 @@ class Side:
         if self.counting('run', level):
             with open(os.devnull, 'wb') as discard:
                 count = counted(command, self.cwd, work / 'count-run', self.stdin(), discard)
-            if count['code'] != result['code'] or count['instructions'] is None:
-                return f'run {level}: cachegrind exit {count["code"]}'
+            error = count_error(count, work / 'count-run', f'run {level}', result['code'])
+            if error:
+                return error
             self.facts['run_instructions'] = count['instructions']
         return None
 
@@ -426,8 +443,9 @@ def run_program(context, program):
         return result
     error = cppgm.build_and_run()
     if error:
-        status = 'link-failed' if error.startswith('link') else (
-            'run-failed' if error.startswith('run') else 'compile-failed')
+        phase = error.partition(' ')[0]
+        status = {'link': 'link-failed', 'run': 'run-failed',
+                  'cachegrind': 'count-failed'}.get(phase, 'compile-failed')
         result.update(status=status, error=error)
     elif disagreement(cppgm, gcc):
         result.update(status='output-mismatch', error=disagreement(cppgm, gcc))

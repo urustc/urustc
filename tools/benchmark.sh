@@ -191,6 +191,9 @@ FILES
     apt-get install -y --no-install-recommends xz-utils nodejs npm
     perl scripts/install_wasm_tools.pl --prefix obj/wasm-tools
     npm ci --ignore-scripts --prefix scripts/experimental
+    # The tested Rust seed arrives prebuilt. Generate only the header the
+    # frozen C++ sources need, without building or replacing that seed.
+    make -C dev -f Makefile ../obj/generated/cppgm_builtin_host_config.h
     python3 scripts/wasm_selfbuild_benchmarks.py --tools obj/wasm-tools \
       --output obj/wasm-selfbuild --jobs 2
     if [ -f obj/wasm-selfbuild/summary.md ]; then
