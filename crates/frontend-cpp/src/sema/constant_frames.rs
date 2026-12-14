@@ -157,7 +157,8 @@ pub struct SpanTable<'a> {
     pub empty_extent: i64,
 }
 const _: () = assert!(
-    std::mem::size_of::<SpanTable<'_>>() == 40 && std::mem::align_of::<SpanTable<'_>>() == 8
+    std::mem::size_of::<SpanTable<'_>>() == urc_memory::host_layout(24, 40)
+        && std::mem::align_of::<SpanTable<'_>>() == 8
 );
 impl CppDefault for SpanTable<'_> {
     fn cpp_default() -> MaybeUninit<Self> {

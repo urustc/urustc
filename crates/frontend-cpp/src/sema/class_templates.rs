@@ -254,7 +254,7 @@ impl<'a> super::analyzer_h::Analyzer<'a> {
 
 impl PlaceholderHash {
     pub fn hash(&self, key: &PlaceholderKey) -> usize {
-        (key.qualifier as usize).wrapping_mul(0x9E3779B97F4A7C15) ^ key.name as usize
+        (key.qualifier as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize) ^ key.name as usize
     }
 }
 

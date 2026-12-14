@@ -2,7 +2,6 @@
 
 use super::bad_alloc::BadAlloc;
 use std::ffi::c_void;
-use std::ptr;
 
 // Keys are nonnull; null marks an empty slot, as in the frozen header.
 pub struct PointerMap {
@@ -13,7 +12,7 @@ pub struct PointerMap {
 
 #[derive(Clone, Copy)]
 struct Slot {
-    key: *const c_void,
+    key: u64,
     value: u32,
 }
 
@@ -37,6 +36,12 @@ impl PointerMap {
 
     #[inline(always)]
     pub fn find(&self, key: *const c_void) -> u32 {
+        self.find_bits(key.addr() as u64)
+    }
+
+    /// Pool handles carry 64 bits even when the host has 32-bit pointers.
+    #[inline(always)]
+    pub fn find_bits(&self, key: u64) -> u32 {
         if self.slots_.is_empty() {
             return Self::kMissing;
         }
@@ -49,12 +54,16 @@ impl PointerMap {
     }
 
     pub fn set(&mut self, key: *const c_void, value: u32) -> Result<(), BadAlloc> {
+        self.set_bits(key.addr() as u64, value)
+    }
+
+    pub fn set_bits(&mut self, key: u64, value: u32) -> Result<(), BadAlloc> {
         if self.count_.wrapping_add(1).wrapping_mul(2) > self.slots_.len() {
             self.grow()?;
         }
         let position = self.position_of(key);
         let slot = &mut self.slots_[position];
-        if slot.key.is_null() {
+        if slot.key == 0 {
             slot.key = key;
             self.count_ = self.count_.wrapping_add(1);
             // Pinned std::vector::push_back grows 0 -> 1, then doubles, into
@@ -68,10 +77,7 @@ impl PointerMap {
 
     pub fn clear(&mut self) {
         for &position in &self.written_ {
-            self.slots_[position as usize] = Slot {
-                key: ptr::null(),
-                value: 0,
-            };
+            self.slots_[position as usize] = Slot { key: 0, value: 0 };
         }
         self.written_.clear();
         self.count_ = 0;
@@ -82,8 +88,8 @@ impl PointerMap {
     }
 
     #[inline(always)]
-    fn hash_of(key: *const c_void) -> usize {
-        let mut bits = key.addr() as u64;
+    fn hash_of(key: u64) -> usize {
+        let mut bits = key;
         bits ^= bits >> 33;
         bits = bits.wrapping_mul(0xff51afd7ed558ccd);
         bits ^= bits >> 33;
@@ -91,10 +97,10 @@ impl PointerMap {
     }
 
     #[inline(always)]
-    fn position_of(&self, key: *const c_void) -> usize {
+    fn position_of(&self, key: u64) -> usize {
         let mask = self.slots_.len() - 1;
         let mut position = Self::hash_of(key) & mask;
-        while !self.slots_[position].key.is_null() && self.slots_[position].key != key {
+        while self.slots_[position].key != 0 && self.slots_[position].key != key {
             position = position.wrapping_add(1) & mask;
         }
         position
@@ -109,16 +115,10 @@ impl PointerMap {
             old.len().wrapping_mul(2)
         };
         self.slots_.try_reserve_exact(size).map_err(|_| BadAlloc)?;
-        self.slots_.resize(
-            size,
-            Slot {
-                key: ptr::null(),
-                value: 0,
-            },
-        );
+        self.slots_.resize(size, Slot { key: 0, value: 0 });
         self.written_.clear();
         for slot in old {
-            if slot.key.is_null() {
+            if slot.key == 0 {
                 continue;
             }
             let position = self.position_of(slot.key);

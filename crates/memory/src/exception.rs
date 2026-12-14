@@ -11,6 +11,7 @@ use super::BadAlloc;
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::Cell;
 use std::ffi::CStr;
+use std::mem::align_of;
 
 /// The start of a message block. The message bytes and their NUL follow.
 #[repr(C)]
@@ -22,15 +23,15 @@ struct Header {
     owners: Cell<usize>,
 }
 
-const HEADER_BYTES: usize = 24;
+const HEADER_BYTES: usize = 3 * size_of::<usize>();
 const _: () = assert!(std::mem::size_of::<Header>() == HEADER_BYTES);
-const _: () = assert!(std::mem::align_of::<Header>() == 8);
+const _: () = assert!(std::mem::align_of::<Header>() == align_of::<usize>());
 
 /// The block layout for a message of `length` bytes, or None when the size
 /// is not representable.
 fn block_layout(length: usize) -> Option<Layout> {
     let size = HEADER_BYTES.checked_add(length)?.checked_add(1)?;
-    Layout::from_size_align(size, 8).ok()
+    Layout::from_size_align(size, align_of::<Header>()).ok()
 }
 
 /// Invariant: `block` is null, or points to a live block from `new` whose
@@ -39,7 +40,7 @@ pub struct RuntimeError {
     block: *mut Header,
 }
 
-const _: () = assert!(std::mem::size_of::<RuntimeError>() == 8);
+const _: () = assert!(std::mem::size_of::<RuntimeError>() == size_of::<usize>());
 
 impl RuntimeError {
     #[cold]

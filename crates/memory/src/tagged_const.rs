@@ -970,7 +970,7 @@ impl<R: Copy, E, N, T, U, M, B, V> CppDefault for TaggedPlace<'_, R, E, N, T, U,
 
 const _: () = {
     type P = TaggedPlace<'static, u8, u8, u8, u8, u8, u8, u8, u8>;
-    assert!(size_of::<P>() == 56 && align_of::<P>() == 8);
+    assert!(size_of::<P>() == crate::host_layout(48, 56) && align_of::<P>() == 8);
     assert!(offset_of!(P, root) == 0);
     assert!(offset_of!(P, flags) == 1);
     assert!(offset_of!(P, selected_union_path) == 2);
@@ -981,8 +981,8 @@ const _: () = {
     assert!(offset_of!(P, entity) == 16);
     assert!(offset_of!(P, offset) == 24);
     assert!(offset_of!(P, r#type) == 32);
-    assert!(offset_of!(P, bit_field) == 40);
-    assert!(offset_of!(P, variant) == 48);
+    assert!(offset_of!(P, bit_field) == crate::host_layout(36, 40));
+    assert!(offset_of!(P, variant) == crate::host_layout(40, 48));
 };
 
 impl<'id, R: Copy, E, N, T, U, M, B, V> TaggedPlace<'id, R, E, N, T, U, M, B, V> {
@@ -993,7 +993,7 @@ impl<'id, R: Copy, E, N, T, U, M, B, V> TaggedPlace<'id, R, E, N, T, U, M, B, V>
     {
         const {
             assert!(size_of::<R>() == 1 && align_of::<R>() == 1);
-            assert!(size_of::<Self>() == 56 && align_of::<Self>() == 8);
+            assert!(size_of::<Self>() == crate::host_layout(48, 56) && align_of::<Self>() == 8);
         }
         Self {
             root: R::ZEROED,

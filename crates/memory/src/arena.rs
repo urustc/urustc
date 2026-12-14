@@ -703,10 +703,13 @@ impl<'a> U64Prefixed<'a> {
 }
 
 const _: () = {
-    assert!(size_of::<U64Prefixed<'static>>() == 8 && align_of::<U64Prefixed<'static>>() == 8);
     assert!(
-        size_of::<Option<U64Prefixed<'static>>>() == 8
-            && align_of::<Option<U64Prefixed<'static>>>() == 8
+        size_of::<U64Prefixed<'static>>() == size_of::<usize>()
+            && align_of::<U64Prefixed<'static>>() == size_of::<usize>()
+    );
+    assert!(
+        size_of::<Option<U64Prefixed<'static>>>() == size_of::<usize>()
+            && align_of::<Option<U64Prefixed<'static>>>() == size_of::<usize>()
     );
 };
 
@@ -908,7 +911,7 @@ struct SliceKey<Tag, E> {
 }
 
 // The C++ key's size, with a pointer tag (constant_memo's ConstantCallKey).
-const _: () = assert!(size_of::<SliceKey<*const u8, u64>>() == 24);
+const _: () = assert!(size_of::<SliceKey<*const u8, u64>>() == 3 * size_of::<usize>());
 
 impl<Tag: Copy, E> Clone for SliceKey<Tag, E> {
     #[inline(always)]
@@ -1565,7 +1568,7 @@ impl<'id, T: Copy + 'id> ArenaGrowBuf<'id, T> {
     }
 }
 
-const _: () = assert!(size_of::<ArenaGrowBuf<'static, u64>>() == 16);
+const _: () = assert!(size_of::<ArenaGrowBuf<'static, u64>>() == crate::host_layout(12, 16));
 
 /// 16-byte `#[repr(C)]` lifetime-bound slice key (`{ ptr, count }`) for safe
 /// borrowed-array map keys (`DecltypeKey`, `SpecializationKey`, `SubstitutionKey`).
@@ -1670,7 +1673,7 @@ impl<T: Copy> CppDefault for KeySlice<'_, T> {
     }
 }
 
-const _: () = assert!(size_of::<KeySlice<'static, u64>>() == 16);
+const _: () = assert!(size_of::<KeySlice<'static, u64>>() == 2 * size_of::<usize>());
 
 /// Unique arena-allocated slice of [`DraftVal<'out, T>`] elements awaiting
 /// publication as an [`ArenaSlice<'out, T>`].

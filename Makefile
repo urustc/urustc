@@ -20,3 +20,7 @@ PA ?= 1 2 3 4
 .PHONY: course-test
 course-test:
 	$(PYTHON) tools/course.py $(if $(BIN_DIR),--bin-dir "$(BIN_DIR)",) $(PA)
+
+.PHONY: wasm
+wasm:
+	sh tools/wasm.sh

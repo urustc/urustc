@@ -54,7 +54,7 @@ pub struct SourceFileData {
 pub type SourceFile = CoRecord<Identifier, SourceFileData>;
 pub type SourceFileHandle<'a> = CoHandle<'a, Identifier, SourceFileData>;
 
-const _: () = assert!(size_of::<SourceFile>() == 128);
+const _: () = assert!(size_of::<SourceFile>() == urc_memory::host_layout(96, 128));
 
 impl SourceFileData {
     pub fn new(

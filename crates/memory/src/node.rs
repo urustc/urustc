@@ -804,7 +804,10 @@ impl CppDefault for SpellingLink {
     }
 }
 
-const _: () = assert!(size_of::<SpellingLink>() == 16 && align_of::<SpellingLink>() == 8);
+const _: () = assert!(
+    size_of::<SpellingLink>() == 2 * size_of::<usize>()
+        && align_of::<SpellingLink>() == size_of::<usize>()
+);
 
 /// Sealed C designator pair (`target` union + `index`), keeping the exact
 /// 16-byte layout (`target: *const (), index: *mut E`).
@@ -944,7 +947,7 @@ impl<I, E> CppDefault for IndexOrMember<I, E> {
     }
 }
 
-const _: () = assert!(size_of::<IndexOrMember<u8, u16>>() == 16);
+const _: () = assert!(size_of::<IndexOrMember<u8, u16>>() == 2 * size_of::<usize>());
 
 /// The most members a tagged head's arm reads ([`HeadArms::atom`]).
 pub const MAX_HEAD_ATOMS: usize = 16;
@@ -2025,11 +2028,17 @@ impl<H: CppDefault, Tail: CppDefault, A, N1, N2, N3, N4> CppDefault
 }
 
 const _: () = {
-    assert!(size_of::<TaggedPtrSplit<[u8; 3], u32, u8, u8, u8, u8, u8>>() == 16);
-    assert!(align_of::<TaggedPtrSplit<[u8; 3], u32, u8, u8, u8, u8, u8>>() == 8);
-    assert!(size_of::<TaggedPtrSplit<([u8; 8], u32), (), u8, u8, u8>>() == 24);
-    assert!(size_of::<TaggedPtrTail<([u8; 8], *mut u8), u32, u8, u8>>() == 32);
-    assert!(align_of::<TaggedPtrTail<([u8; 8], *mut u8), u32, u8, u8>>() == 8);
+    assert!(
+        size_of::<TaggedPtrSplit<[u8; 3], u32, u8, u8, u8, u8, u8>>() == crate::host_layout(12, 16)
+    );
+    assert!(align_of::<TaggedPtrSplit<[u8; 3], u32, u8, u8, u8, u8, u8>>() == size_of::<usize>());
+    assert!(
+        size_of::<TaggedPtrSplit<([u8; 8], u32), (), u8, u8, u8>>() == crate::host_layout(20, 24)
+    );
+    assert!(
+        size_of::<TaggedPtrTail<([u8; 8], *mut u8), u32, u8, u8>>() == crate::host_layout(24, 32)
+    );
+    assert!(align_of::<TaggedPtrTail<([u8; 8], *mut u8), u32, u8, u8>>() == size_of::<usize>());
 };
 
 // --- Zero-`unsafe impl` AST derived hierarchy ---
@@ -2354,15 +2363,16 @@ const _: () = {
             && align_of::<LocatedBase<(), [u8; 3], ()>>() == 4
     );
     assert!(
-        size_of::<LocatedBase<(), [u8; 3], *const ()>>() == 16
-            && align_of::<LocatedBase<(), [u8; 3], *const ()>>() == 8
+        size_of::<LocatedBase<(), [u8; 3], *const ()>>() == crate::host_layout(12, 16)
+            && align_of::<LocatedBase<(), [u8; 3], *const ()>>() == size_of::<usize>()
     );
     assert!(
-        size_of::<AstSubBase<LocatedBase<(), [u8; 3], *const ()>, (), [*mut u8; 2], ()>>() == 40
+        size_of::<AstSubBase<LocatedBase<(), [u8; 3], *const ()>, (), [*mut u8; 2], ()>>()
+            == crate::host_layout(24, 40)
     );
     assert!(
         size_of::<AstSubBase<LocatedBase<(), [u8; 3], *const ()>, (), SpellingLink, [bool; 5]>>()
-            == 40
+            == crate::host_layout(28, 40)
     );
 };
 
@@ -3545,8 +3555,10 @@ impl<T, C: Copy, const N: usize> Zeroed for ChildPrefix<T, C, N> {
     const ZEROED: Self = Self::empty();
 }
 
-const _: () =
-    assert!(size_of::<ChildPrefix<u8, u8, 4>>() == 40 && align_of::<ChildPrefix<u8, u8, 4>>() == 8);
+const _: () = assert!(
+    size_of::<ChildPrefix<u8, u8, 4>>() == crate::host_layout(24, 40)
+        && align_of::<ChildPrefix<u8, u8, 4>>() == size_of::<usize>()
+);
 
 #[cold]
 #[inline(never)]

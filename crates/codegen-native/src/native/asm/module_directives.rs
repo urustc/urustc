@@ -27,8 +27,12 @@ use std::{
     ffi::OsStr,
     fs::File,
     io::{Read, Seek, SeekFrom},
-    os::unix::ffi::OsStrExt,
 };
+
+#[cfg(unix)]
+use std::os::unix::ffi::OsStrExt;
+#[cfg(target_os = "wasi")]
+use std::os::wasi::ffi::OsStrExt;
 
 const kModuleByteLimit: u64 = 64 * 1024 * 1024;
 

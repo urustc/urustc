@@ -32,8 +32,8 @@ pub struct Deque<T> {
     last: usize,
 }
 
-const _: () = assert!(std::mem::size_of::<Deque<u64>>() == 56);
-const _: () = assert!(std::mem::size_of::<Deque<[u8; 600]>>() == 56);
+const _: () = assert!(std::mem::size_of::<Deque<u64>>() == 7 * size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<Deque<[u8; 600]>>() == 7 * size_of::<usize>());
 
 /// A C++ length error carrying `message`, or the allocation error from
 /// building that message.

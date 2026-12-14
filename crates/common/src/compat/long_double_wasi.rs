@@ -156,17 +156,17 @@ impl LongDouble {
 
     #[inline(always)]
     pub fn add_extended(self, rhs: Self) -> Self {
-        Self::from_abi(self.abi().add(rhs.abi()))
+        Self::from_abi(self.abi().add_extended(rhs.abi()))
     }
 
     #[inline(always)]
     pub fn sub_extended(self, rhs: Self) -> Self {
-        Self::from_abi(self.abi().sub(rhs.abi()))
+        Self::from_abi(self.abi().sub_extended(rhs.abi()))
     }
 
     #[inline(always)]
     pub fn mul_extended(self, rhs: Self) -> Self {
-        Self::from_abi(self.abi().mul(rhs.abi()))
+        Self::from_abi(self.abi().mul_extended(rhs.abi()))
     }
 
     #[inline(always)]

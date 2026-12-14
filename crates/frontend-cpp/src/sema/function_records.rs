@@ -221,7 +221,7 @@ pub struct FunctionTemplateFacts {
     pub trailing_result: Cell<bool>,
     pub deduction_guide: Cell<DeductionGuideKind>,
 }
-const _: () = assert!(size_of::<FunctionTemplateFacts>() == 48);
+const _: () = assert!(size_of::<FunctionTemplateFacts>() == urc_memory::host_layout(32, 48));
 impl FunctionTemplateFacts {
     #[inline(always)]
     pub fn argument_count(&self) -> u32 {
@@ -290,7 +290,10 @@ pub struct SubobjectInit {
     // parameter from the source's subobject (12.8p28, 8.5p15, 5.2.2p4).
     pub parameter_copy: Link<FunctionEntity>,
 }
-const _: () = assert!(size_of::<SubobjectInit>() == 64 && align_of::<SubobjectInit>() == 8);
+const _: () = assert!(
+    size_of::<SubobjectInit>() == urc_memory::host_layout(36, 64)
+        && align_of::<SubobjectInit>() == size_of::<usize>()
+);
 impl SubobjectInit {
     #[inline(always)]
     pub fn forwards(&self) -> bool {
@@ -575,7 +578,7 @@ pub struct FunctionFields {
 // The C++ size: its bit-fields share one unit (`bits`), so every arena
 // request for the record, and the reserved-bytes counter, match the C++.
 pub type FunctionEntity = EntityRecord<Entity, FunctionFields>;
-const _: () = assert!(size_of::<FunctionEntity>() == 288);
+const _: () = assert!(size_of::<FunctionEntity>() == urc_memory::host_layout(188, 288));
 impl FunctionFields {
     #[inline(always)]
     pub fn always_inline(&self) -> BitFlag<'_, u16> {
@@ -705,7 +708,9 @@ pub struct Capture {
     pub constructor: crate::compat::arena_link::RefLink<FunctionEntity>,
     pub initializer: Link<Initializer>,
 }
-const _: () = assert!(size_of::<Capture>() == 32 && align_of::<Capture>() == 8);
+const _: () = assert!(
+    size_of::<Capture>() == 4 * size_of::<usize>() && align_of::<Capture>() == size_of::<usize>()
+);
 impl Zeroed for Capture {
     const ZEROED: Self = Self {
         entity: Link::null(),
@@ -764,7 +769,10 @@ pub struct ClosureFacts {
     pub clause_token: Cell<u32>,
     pub body_token: Cell<u32>,
 }
-const _: () = assert!(size_of::<ClosureFacts>() == 96 && align_of::<ClosureFacts>() == 8);
+const _: () = assert!(
+    size_of::<ClosureFacts>() == urc_memory::host_layout(60, 96)
+        && align_of::<ClosureFacts>() == size_of::<usize>()
+);
 impl ClosureFacts {
     #[inline(always)]
     pub fn capture_count(&self) -> u32 {

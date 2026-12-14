@@ -406,10 +406,10 @@ where
 pub struct FnvU64SliceHash;
 
 #[inline(always)]
-pub(crate) fn fnv_u64_slice_hash(words: &[u64]) -> usize {
-    let mut hash = words.len();
+pub(crate) fn fnv_u64_slice_hash(words: &[u64]) -> u64 {
+    let mut hash = words.len() as u64;
     for &word in words {
-        hash = (hash ^ word as usize).wrapping_mul(0x100000001B3);
+        hash = (hash ^ word).wrapping_mul(0x100000001B3);
     }
     hash
 }
@@ -417,14 +417,14 @@ pub(crate) fn fnv_u64_slice_hash(words: &[u64]) -> usize {
 impl FlatMapHash<[u64]> for FnvU64SliceHash {
     #[inline(always)]
     fn hash(&self, key: &[u64]) -> u64 {
-        fnv_u64_slice_hash(key) as u64
+        fnv_u64_slice_hash(key)
     }
 }
 
 impl FlatMapHash<KeySlice<'_, u64>> for FnvU64SliceHash {
     #[inline(always)]
     fn hash(&self, key: &KeySlice<'_, u64>) -> u64 {
-        fnv_u64_slice_hash(key.as_slice()) as u64
+        fnv_u64_slice_hash(key.as_slice())
     }
 }
 

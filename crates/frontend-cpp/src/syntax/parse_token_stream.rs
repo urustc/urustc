@@ -98,7 +98,7 @@ pub(super) struct StoredHead {
 pub(super) enum StoredValue<'a> {
     Plain(StoredHead),
     Name(StoredHead, Option<&'a Identifier>),
-    Immediate(StoredHead, u64),
+    Immediate(StoredHead, usize),
     Word(StoredHead, &'a u64),
     Pair(StoredHead, &'a [u64; 2]),
     String(StoredHead, CountedBytes<'a, FundamentalType, bool>),
@@ -157,7 +157,7 @@ impl<'a> StoredToken<'a> {
             identifier: match self.value {
                 Plain(_) => std::ptr::null(),
                 Name(_, name) => name.map_or(std::ptr::null(), std::ptr::from_ref),
-                Immediate(_, bits) => std::ptr::without_provenance(bits as usize),
+                Immediate(_, bits) => std::ptr::without_provenance(bits),
                 Word(_, word) => std::ptr::from_ref(word).cast(),
                 Pair(_, pair) => std::ptr::from_ref(pair).cast(),
                 String(_, record) => record.as_ptr().cast(),
@@ -294,7 +294,7 @@ pub(super) struct Replay {
     pub(super) run: TokenRun,
     pub(super) saved_position: u32,
 }
-const _: () = assert!(size_of::<Replay>() == 32);
+const _: () = assert!(size_of::<Replay>() == urc_memory::host_layout(24, 32));
 #[derive(Clone, Copy)]
 pub(super) struct PackChange {
     pub(super) ordinal: u64,

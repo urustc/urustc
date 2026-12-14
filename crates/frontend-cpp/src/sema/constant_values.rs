@@ -125,7 +125,7 @@ const _: () = {
     assert!(std::mem::align_of::<ConstValue>() == 16);
     assert!(std::mem::size_of::<ConstValueDraft<'_>>() == 48);
     assert!(std::mem::align_of::<ConstValueDraft<'_>>() == 16);
-    assert!(std::mem::size_of::<ConstPlace<'_>>() == 56);
+    assert!(std::mem::size_of::<ConstPlace<'_>>() == urc_memory::host_layout(48, 56));
     assert!(std::mem::align_of::<ConstPlace<'_>>() == 8);
 };
 

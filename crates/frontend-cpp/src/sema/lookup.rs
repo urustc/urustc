@@ -46,7 +46,8 @@ pub struct LookupResult<'g> {
     pub redeclared: bool,
     pub virtual_base: u32,
 }
-const _: () = assert!(std::mem::size_of::<LookupResult<'static>>() == 24);
+const _: () =
+    assert!(std::mem::size_of::<LookupResult<'static>>() == urc_memory::host_layout(16, 24));
 impl Default for LookupResult<'_> {
     #[inline(always)]
     fn default() -> Self {
@@ -77,9 +78,9 @@ pub(super) type MemberRow<'g> =
     QuadSlot<Option<&'g Scope>, u32, PairSlot<u8, u32>, LookupResultRow<'g>>;
 const _: () = {
     assert!(std::mem::size_of::<SlotRow>() == 16);
-    assert!(std::mem::size_of::<OverloadRow<'static>>() == 32);
-    assert!(std::mem::size_of::<LookupResultRow<'static>>() == 24);
-    assert!(std::mem::size_of::<MemberRow<'static>>() == 48);
+    assert!(std::mem::size_of::<OverloadRow<'static>>() == 4 * size_of::<usize>());
+    assert!(std::mem::size_of::<LookupResultRow<'static>>() == urc_memory::host_layout(16, 24));
+    assert!(std::mem::size_of::<MemberRow<'static>>() == urc_memory::host_layout(32, 48));
 };
 
 /// The analyzer's name lookup (lookup.h). Every method takes `&self`: the
@@ -153,7 +154,7 @@ pub struct OverloadVariant<'g> {
     pub node: Cell<Option<ArenaNode<'g, FunctionList>>>,
     pub next: Cell<Option<ArenaNode<'g, OverloadVariant<'g>>>>,
 }
-const _: () = assert!(std::mem::size_of::<OverloadVariant<'static>>() == 16);
+const _: () = assert!(std::mem::size_of::<OverloadVariant<'static>>() == 2 * size_of::<usize>());
 impl CppDefault for OverloadVariant<'_> {
     fn cpp_default() -> MaybeUninit<Self> {
         MaybeUninit::uninit()
@@ -175,7 +176,7 @@ pub(super) struct ImportedExtra<'g> {
 }
 
 pub(super) type ImportedFunction<'g> = ExtendedRecord<FunctionList, ImportedExtra<'g>>;
-const _: () = assert!(std::mem::size_of::<ImportedFunction<'static>>() == 32);
+const _: () = assert!(std::mem::size_of::<ImportedFunction<'static>>() == 4 * size_of::<usize>());
 
 #[derive(Clone, Copy)]
 pub(super) struct ImportedFunctionKey {
@@ -267,7 +268,8 @@ impl CppDefault for TemplateOverloadKey<'_> {
 pub(super) struct TemplateOverloadHash;
 
 pub(super) type Checkpoints<'g> = ArenaGrowBuf<'g, ArenaNode<'g, FunctionList>>;
-const _: () = assert!(std::mem::size_of::<Checkpoints<'static>>() == 16);
+const _: () =
+    assert!(std::mem::size_of::<Checkpoints<'static>>() == urc_memory::host_layout(12, 16));
 
 #[derive(Default)]
 pub(super) struct KeyHash;

@@ -694,13 +694,13 @@ impl<'a> Analyzer<'a> {
 
 impl LocalNumberHash {
     pub fn hash(&self, key: &LocalNumberKey) -> usize {
-        (key.function as usize).wrapping_mul(0x9E3779B97F4A7C15) ^ key.key as usize
+        (key.function as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize) ^ key.key as usize
     }
 }
 
 impl ClosureContextHash {
     pub fn hash(&self, key: &ClosureContextKey) -> usize {
-        (key.context as usize).wrapping_mul(0x9E3779B97F4A7C15)
+        (key.context as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize)
             ^ (key.signature as usize).wrapping_add(key.default_argument as usize)
     }
 }

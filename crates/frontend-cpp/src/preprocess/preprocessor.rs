@@ -351,7 +351,7 @@ impl CppDefault for SavedMacroLink<'_> {
 }
 
 const _: () = {
-    assert!(size_of::<SavedMacro<'static>>() == 16);
+    assert!(size_of::<SavedMacro<'static>>() == 2 * size_of::<usize>());
     assert!(size_of::<SavedMacroLink<'static>>() == size_of::<*mut ()>());
 };
 

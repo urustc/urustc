@@ -1918,7 +1918,7 @@ impl LoopVectorizer<'_, '_> {
         rename_phi_incoming(&mut self.c.body, self.b, pre, scalar_pre);
         #[cfg(not(feature = "telemetry-off"))]
         {
-            (*self.c.stats).loops_vectorized = (*self.c.stats).loops_vectorized.wrapping_add(1);
+            self.c.stats.loops_vectorized = self.c.stats.loops_vectorized.wrapping_add(1);
         }
         #[cfg(feature = "telemetry-off")]
         {

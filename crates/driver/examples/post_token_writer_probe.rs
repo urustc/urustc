@@ -138,9 +138,7 @@ fn main() {
                 size,
                 begin: 0,
                 end: 0,
-                value: PostTokenValue {
-                    identifier: std::ptr::null(),
-                },
+                value: PostTokenValue::from_identifier(std::ptr::null()),
                 quiet_system_macro: false,
                 numeric_string_escapes: false,
             };

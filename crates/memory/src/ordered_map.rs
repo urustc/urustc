@@ -41,7 +41,7 @@ struct Header {
     right: *mut Header,
 }
 
-const _: () = assert!(std::mem::size_of::<Header>() == 32);
+const _: () = assert!(std::mem::size_of::<Header>() == 4 * size_of::<usize>());
 
 /// A tree node: the header, then the key and the value at their natural
 /// alignments, like a C struct. A node pointer and its header pointer have the
@@ -53,8 +53,8 @@ struct Node<K, V> {
     value: V,
 }
 
-const _: () = assert!(std::mem::size_of::<Node<[u64; 4], u32>>() == 72);
-const _: () = assert!(std::mem::align_of::<Node<u8, u8>>() == 8);
+const _: () = assert!(std::mem::size_of::<Node<[u64; 4], u32>>() == crate::host_layout(56, 72));
+const _: () = assert!(std::mem::align_of::<Node<u8, u8>>() == size_of::<usize>());
 
 // ---------------------------------------------------------------------------
 // Header-only tree procedures. Each requires (T) for the tree it is given,
@@ -506,7 +506,7 @@ pub struct OrderedMap<K, V> {
     _owns: PhantomData<(K, V)>,
 }
 
-const _: () = assert!(std::mem::size_of::<OrderedMap<u64, u64>>() == 24);
+const _: () = assert!(std::mem::size_of::<OrderedMap<u64, u64>>() == 3 * size_of::<usize>());
 
 /// Where a key is, or where it would be linked: `parent` is null for an empty
 /// tree, and `left` names the parent's child link.

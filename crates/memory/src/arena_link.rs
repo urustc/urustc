@@ -599,8 +599,8 @@ impl super::CppDefault for LengthPrefixedU64Link {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<LengthPrefixedU64Link>() == 8
-        && std::mem::align_of::<LengthPrefixedU64Link>() == 8
+    std::mem::size_of::<LengthPrefixedU64Link>() == size_of::<usize>()
+        && std::mem::align_of::<LengthPrefixedU64Link>() == size_of::<usize>()
 );
 
 type LinkBrand<T, K> = PhantomData<(fn(T) -> T, K)>;

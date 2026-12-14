@@ -330,8 +330,8 @@ impl<'a, 'ctx> TailRecursion<'a, 'ctx> {
                 insert_after(body, site.block, after, id);
                 #[cfg(not(feature = "telemetry-off"))]
                 {
-                    (*self.c.stats).tail_calls_removed =
-                        (*self.c.stats).tail_calls_removed.wrapping_add(1);
+                    self.c.stats.tail_calls_removed =
+                        self.c.stats.tail_calls_removed.wrapping_add(1);
                 }
                 #[cfg(feature = "telemetry-off")]
                 {

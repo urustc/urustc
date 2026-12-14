@@ -1855,7 +1855,7 @@ pub fn report_lowir_stats(
         cerr.insert_bytes(cout, b" function_order_reuses=");
         cerr.insert_size(cout, (counters.function_order_reuses.get()) as usize);
         cerr.insert_bytes(cout, b" symbols=");
-        cerr.insert_size(cout, (program.symbols.len()) as usize);
+        cerr.insert_size(cout, program.symbols.len());
         cerr.insert_bytes(cout, b" names=");
         cerr.insert_size(cout, (program.names().size()) as usize);
         cerr.insert_bytes(cout, b" lowir_arena_bytes=");

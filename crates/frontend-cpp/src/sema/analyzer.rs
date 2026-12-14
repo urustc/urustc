@@ -328,8 +328,8 @@ pub(super) struct SubstitutionFailure {
     pub(super) transient: bool,
 }
 const _: () = assert!(
-    std::mem::size_of::<SubstitutionFailure>() == 16
-        && std::mem::align_of::<SubstitutionFailure>() == 8
+    std::mem::size_of::<SubstitutionFailure>() == urc_memory::host_layout(12, 16)
+        && std::mem::align_of::<SubstitutionFailure>() == size_of::<usize>()
 );
 impl SubstitutionFailure {
     // Source SubstitutionFailure() aggregate value-initialization.

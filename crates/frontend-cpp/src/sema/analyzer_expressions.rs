@@ -127,23 +127,23 @@ pub(super) fn HashConversion(c: &ConversionDraft<'_>) -> usize {
     hash ^= c
         .target
         .map_or(0, |p| ptr::from_ref(p).addr())
-        .wrapping_mul(0x9E3779B97F4A7C15);
+        .wrapping_mul(0x9E3779B97F4A7C15u64 as usize);
     hash ^= c
         .result
         .map_or(0, |p| ptr::from_ref(p).addr())
-        .wrapping_mul(0xC2B2AE3D27D4EB4F);
+        .wrapping_mul(0xC2B2AE3D27D4EB4Fu64 as usize);
     hash ^= c
         .constructor
         .map_or(0, |p| p.as_ptr().addr())
-        .wrapping_mul(0x165667B19E3779F9);
+        .wrapping_mul(0x165667B19E3779F9u64 as usize);
     hash ^= c
         .argument
         .map_or(0, |p| ptr::from_ref(p).addr())
-        .wrapping_mul(0x27D4EB2F165667C5);
+        .wrapping_mul(0x27D4EB2F165667C5u64 as usize);
     hash ^= c
         .after
         .map_or(0, |p| ptr::from_ref(p).addr())
-        .wrapping_mul(0x94D049BB133111EB);
+        .wrapping_mul(0x94D049BB133111EBu64 as usize);
     hash ^ (hash >> 29)
 }
 
@@ -159,11 +159,31 @@ fn HashConversionStored(c: &Conversion) -> usize {
         | ((c.function_lvalue as usize) << 20)
         | ((c.initializer_list as usize) << 21)
         | ((c.ambiguous as usize) << 22);
-    hash ^= c.target.ptr().addr().wrapping_mul(0x9E3779B97F4A7C15);
-    hash ^= c.result.ptr().addr().wrapping_mul(0xC2B2AE3D27D4EB4F);
-    hash ^= c.constructor.ptr().addr().wrapping_mul(0x165667B19E3779F9);
-    hash ^= c.argument.ptr().addr().wrapping_mul(0x27D4EB2F165667C5);
-    hash ^= c.after.ptr().addr().wrapping_mul(0x94D049BB133111EB);
+    hash ^= c
+        .target
+        .ptr()
+        .addr()
+        .wrapping_mul(0x9E3779B97F4A7C15u64 as usize);
+    hash ^= c
+        .result
+        .ptr()
+        .addr()
+        .wrapping_mul(0xC2B2AE3D27D4EB4Fu64 as usize);
+    hash ^= c
+        .constructor
+        .ptr()
+        .addr()
+        .wrapping_mul(0x165667B19E3779F9u64 as usize);
+    hash ^= c
+        .argument
+        .ptr()
+        .addr()
+        .wrapping_mul(0x27D4EB2F165667C5u64 as usize);
+    hash ^= c
+        .after
+        .ptr()
+        .addr()
+        .wrapping_mul(0x94D049BB133111EBu64 as usize);
     hash ^ (hash >> 29)
 }
 

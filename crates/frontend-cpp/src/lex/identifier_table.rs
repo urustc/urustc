@@ -33,8 +33,8 @@ pub struct Identifier {
     pub macro_open_serial: Cell<u32>,
 }
 const _: () = {
-    assert!(size_of::<Identifier>() == 40);
-    assert!(std::mem::offset_of!(Identifier, r#macro) == 16);
+    assert!(size_of::<Identifier>() == urc_memory::host_layout(32, 40));
+    assert!(std::mem::offset_of!(Identifier, r#macro) == urc_memory::host_layout(12, 16));
 };
 
 impl Identifier {

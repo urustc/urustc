@@ -677,8 +677,8 @@ impl<'a, 'ctx> BitRecurrences<'a, 'ctx> {
         self.rewrite(root, input, &key, table)?;
         #[cfg(not(feature = "telemetry-off"))]
         {
-            (*self.c_.stats).bit_recurrences_folded =
-                (*self.c_.stats).bit_recurrences_folded.wrapping_add(1);
+            self.c_.stats.bit_recurrences_folded =
+                self.c_.stats.bit_recurrences_folded.wrapping_add(1);
         }
         #[cfg(feature = "telemetry-off")]
         {

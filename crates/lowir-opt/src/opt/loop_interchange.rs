@@ -692,8 +692,7 @@ impl LoopInterchange<'_, '_> {
             (&mut self.c.body.layout)[where_..].rotate_right(2);
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.c.stats).loops_interchanged =
-                    (*self.c.stats).loops_interchanged.wrapping_add(1);
+                self.c.stats.loops_interchanged = self.c.stats.loops_interchanged.wrapping_add(1);
             }
             #[cfg(feature = "telemetry-off")]
             {

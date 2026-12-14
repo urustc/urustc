@@ -508,22 +508,20 @@ impl<P0, P1, P2> CppDefault for LengthPrefixedTypedKeyLink<P0, P1, P2> {
 }
 
 const _: () = assert!(
-    size_of::<LengthPrefixedTypedKeyLink<u8, u16, u32>>() == 8
-        && align_of::<LengthPrefixedTypedKeyLink<u8, u16, u32>>() == 8
+    size_of::<LengthPrefixedTypedKeyLink<u8, u16, u32>>() == size_of::<usize>()
+        && align_of::<LengthPrefixedTypedKeyLink<u8, u16, u32>>() == size_of::<usize>()
 );
 const _: () = assert!(
-    size_of::<TypedKeyPrefixed<'static, u8, u16, u32>>() == 8
-        && align_of::<TypedKeyPrefixed<'static, u8, u16, u32>>() == 8
-        && size_of::<Option<TypedKeyPrefixed<'static, u8, u16, u32>>>() == 8
+    size_of::<TypedKeyPrefixed<'static, u8, u16, u32>>() == size_of::<usize>()
+        && align_of::<TypedKeyPrefixed<'static, u8, u16, u32>>() == size_of::<usize>()
+        && size_of::<Option<TypedKeyPrefixed<'static, u8, u16, u32>>>() == size_of::<usize>()
 );
 
 #[inline(always)]
-pub(crate) fn fnv_typed_key_slice_hash<P0, P1, P2>(
-    words: &[TypedKeyWord<'_, P0, P1, P2>],
-) -> usize {
-    let mut hash = words.len();
+pub(crate) fn fnv_typed_key_slice_hash<P0, P1, P2>(words: &[TypedKeyWord<'_, P0, P1, P2>]) -> u64 {
+    let mut hash = words.len() as u64;
     for &word in words {
-        hash = (hash ^ word.bits() as usize).wrapping_mul(0x100000001B3);
+        hash = (hash ^ word.bits()).wrapping_mul(0x100000001B3);
     }
     hash
 }
@@ -543,7 +541,7 @@ impl<P0, P1, P2> FlatMapHash<TypedKeyPrefixed<'_, P0, P1, P2>> for FnvTypedKeyHa
 impl<P0, P1, P2> FlatMapHash<[TypedKeyWord<'_, P0, P1, P2>]> for FnvTypedKeyHash {
     #[inline(always)]
     fn hash(&self, key: &[TypedKeyWord<'_, P0, P1, P2>]) -> u64 {
-        fnv_typed_key_slice_hash(key) as u64
+        fnv_typed_key_slice_hash(key)
     }
 }
 
@@ -568,7 +566,7 @@ impl<'a, 'b, P0, P1, P2> FlatMapEquiv<TypedKeyPrefixed<'b, P0, P1, P2>>
 impl<P0, P1, P2> FlatMapHash<[TypedKeyWord<'_, P0, P1, P2>]> for FnvU64SliceHash {
     #[inline(always)]
     fn hash(&self, key: &[TypedKeyWord<'_, P0, P1, P2>]) -> u64 {
-        fnv_typed_key_slice_hash(key) as u64
+        fnv_typed_key_slice_hash(key)
     }
 }
 
@@ -740,7 +738,7 @@ impl<'a, P0, P1, P2> StorageSlot<Vec<TypedKeyWord<'a, P0, P1, P2>>> {
     /// Compute the FNV-style `DecltypeHash` of `&self[base..]` without lending
     /// any reference out of the slot.
     #[inline(always)]
-    pub fn fnv_hash_tail(&self, base: usize) -> usize {
+    pub fn fnv_hash_tail(&self, base: usize) -> u64 {
         // SAFETY: short shared read running only pure integer arithmetic.
         let words = unsafe { &*self.raw() };
         let Some(tail) = words.get(base..) else {
@@ -951,8 +949,8 @@ mod tests {
         assert_eq!(empty.len(), 0);
         assert!(empty.is_empty());
         assert_eq!(empty.get(0), None);
-        assert_eq!(empty.fnv_hash(), fnv_u64_slice_hash(&[]) as u64);
-        assert_eq!(empty.fnv_hash_from(0), fnv_u64_slice_hash(&[]) as u64);
+        assert_eq!(empty.fnv_hash(), fnv_u64_slice_hash(&[]));
+        assert_eq!(empty.fnv_hash_from(0), fnv_u64_slice_hash(&[]));
         assert!(empty.equals_words(&[]));
         assert!(empty.tail_eq(empty, 0));
 
@@ -1015,11 +1013,11 @@ mod tests {
 
         // Verify FNV hash and fnv_hash_from match `fnv_u64_slice_hash` bit-for-bit.
         let raw_bits: Vec<u64> = words.iter().map(|w| w.bits()).collect();
-        assert_eq!(prefixed.fnv_hash(), fnv_u64_slice_hash(&raw_bits) as u64);
+        assert_eq!(prefixed.fnv_hash(), fnv_u64_slice_hash(&raw_bits));
         for start in 0..=words.len() {
             assert_eq!(
                 prefixed.fnv_hash_from(start),
-                fnv_u64_slice_hash(&raw_bits[start..]) as u64
+                fnv_u64_slice_hash(&raw_bits[start..])
             );
         }
         assert!(prefixed.equals_words(&words));
@@ -1158,7 +1156,7 @@ mod tests {
         );
         assert_eq!(bits_slice[4], 0);
         assert_eq!(buf.fnv_hash_tail(base), fnv_u64_slice_hash(bits_slice));
-        assert_eq!(buf.fnv_hash_tail(base) as u64, key.fnv_hash());
+        assert_eq!(buf.fnv_hash_tail(base), key.fnv_hash());
 
         // Empty tail copy_u64_tail_to_arena.
         let empty_bits = buf.copy_u64_tail_to_arena(buf.len(), arena).unwrap();

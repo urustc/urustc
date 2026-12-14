@@ -72,9 +72,9 @@ pub type DraftReplacementToken<'a> =
 pub struct ReplacementToken(StoredTokenRecord<PPTokenHead, Identifier, ReplacementTail>);
 
 const _: () = {
-    assert!(size_of::<DraftReplacementToken<'static>>() == 48);
-    assert!(size_of::<ReplacementToken>() == 48);
-    assert!(align_of::<ReplacementToken>() == 8);
+    assert!(size_of::<DraftReplacementToken<'static>>() == urc_memory::host_layout(40, 48));
+    assert!(size_of::<ReplacementToken>() == urc_memory::host_layout(40, 48));
+    assert!(align_of::<ReplacementToken>() == size_of::<usize>());
 };
 
 impl ReplacementToken {
@@ -146,8 +146,8 @@ pub type MacroDefinition = StoredLinkedTriple<
 >;
 
 const _: () = {
-    assert!(size_of::<MacroDefinition>() == 56);
-    assert!(align_of::<MacroDefinition>() == 8);
+    assert!(size_of::<MacroDefinition>() == urc_memory::host_layout(40, 56));
+    assert!(align_of::<MacroDefinition>() == size_of::<usize>());
 };
 
 /// Safe accessors matching the original C++ `MacroDefinition` members.
@@ -189,7 +189,7 @@ impl Drop for DefinitionTokensBase {
 /// Exact 16-byte written-spelling record (`slot: u32`, `len: u32`, `ptr: NonNull<u8>`).
 pub(super) type WrittenSpelling<'a> = PackedBytes<'a, u32>;
 
-const _: () = assert!(size_of::<WrittenSpelling<'static>>() == 16);
+const _: () = assert!(size_of::<WrittenSpelling<'static>>() == urc_memory::host_layout(12, 16));
 
 // Each Parameter, RawParameter and Stringize entry of body_ names a slot of
 // parameters_ (parameter < parameters_.len()): assign_function_like_roles

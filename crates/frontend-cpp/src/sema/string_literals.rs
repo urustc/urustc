@@ -15,7 +15,7 @@ pub struct StringLiteralFacts<'a> {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<StringLiteralFacts<'_>>() == 32
+    std::mem::size_of::<StringLiteralFacts<'_>>() == urc_memory::host_layout(24, 32)
         && std::mem::align_of::<StringLiteralFacts<'_>>() == 8
 );
 

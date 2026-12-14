@@ -11,8 +11,8 @@ pub struct IntegerMap<V, K = u32> {
     table: Table<IntKey<K>, V>,
 }
 
-const _: () = assert!(std::mem::size_of::<IntegerMap<Vec<u64>, u64>>() == 48);
-const _: () = assert!(std::mem::size_of::<IntegerMap<u32>>() == 48);
+const _: () = assert!(std::mem::size_of::<IntegerMap<Vec<u64>, u64>>() == 6 * size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<IntegerMap<u32>>() == 6 * size_of::<usize>());
 
 impl<V: Default, K: Copy + Eq + Into<u64>> Default for IntegerMap<V, K> {
     fn default() -> Self {

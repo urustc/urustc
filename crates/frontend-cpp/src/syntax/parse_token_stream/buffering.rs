@@ -402,7 +402,7 @@ impl<'a, E: ParseTokenThrown> ParseTokenStream<'a, E> {
                         token.flags |= kWideImaginaryLiteral;
                         value = Some(StoredValue::Word(token, word.as_ref()));
                     } else {
-                        value = Some(StoredValue::Immediate(token, number));
+                        value = Some(StoredValue::Immediate(token, number as usize));
                     }
                 } else if post.form == LiteralForm::Floating && post.kind == PostTokenKind::Literal
                 {
@@ -435,7 +435,7 @@ impl<'a, E: ParseTokenThrown> ParseTokenStream<'a, E> {
                             StoredValue::Pair(token, words.as_ref())
                         });
                     } else {
-                        value = Some(StoredValue::Immediate(token, low));
+                        value = Some(StoredValue::Immediate(token, low as usize));
                     }
                 }
             }

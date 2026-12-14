@@ -161,6 +161,16 @@ pub fn format_payload(buffer: &mut [u8; 24], value: u64) -> usize {
 }
 
 #[cfg(target_os = "wasi")]
+pub fn scan_float(text: &std::ffi::CStr) -> f32 {
+    wasi::scan_float_value(text).0
+}
+
+#[cfg(target_os = "wasi")]
+pub fn scan_double(text: &std::ffi::CStr) -> f64 {
+    wasi::scan_double_value(text).0
+}
+
+#[cfg(target_os = "wasi")]
 pub mod wasi {
     use std::ffi::{CStr, c_char, c_int, c_void};
 
@@ -202,7 +212,7 @@ pub mod wasi {
         fn strtod(text: *const c_char, end: *mut *mut c_char) -> f64;
         fn strtold(out: *mut WasiF128, text: *const c_char, end: *mut *mut c_char);
         // WASI C variadics pass one pointer to the aligned argument area.
-        #[link_name = "snprintf"]
+        #[link_name = "vsnprintf"]
         fn snprintf_words(
             out: *mut u8,
             size: usize,
@@ -291,7 +301,7 @@ pub mod wasi {
         }
 
         #[inline]
-        pub fn add(self, rhs: Self) -> Self {
+        pub fn add_extended(self, rhs: Self) -> Self {
             let mut out = Self::ZERO;
             // SAFETY: The two binary128 arguments are passed as copied words and
             // the aligned writable result is a separate local.
@@ -300,7 +310,7 @@ pub mod wasi {
         }
 
         #[inline]
-        pub fn sub(self, rhs: Self) -> Self {
+        pub fn sub_extended(self, rhs: Self) -> Self {
             let mut out = Self::ZERO;
             // SAFETY: The two binary128 arguments are passed as copied words and
             // the aligned writable result is a separate local.
@@ -309,7 +319,7 @@ pub mod wasi {
         }
 
         #[inline]
-        pub fn mul(self, rhs: Self) -> Self {
+        pub fn mul_extended(self, rhs: Self) -> Self {
             let mut out = Self::ZERO;
             // SAFETY: Operands are passed as copied words and the writable
             // binary128 result is a separate aligned local.

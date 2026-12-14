@@ -321,8 +321,8 @@ impl<H: Copy, E: Copy, S: Copy> Default for ScopedCellSliceChain<H, E, S> {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ScopedCellSliceChain<u64, u64, u64>>() == 8
-        && std::mem::align_of::<ScopedCellSliceChain<u64, u64, u64>>() == 8
+    std::mem::size_of::<ScopedCellSliceChain<u64, u64, u64>>() == size_of::<usize>()
+        && std::mem::align_of::<ScopedCellSliceChain<u64, u64, u64>>() == size_of::<usize>()
 );
 
 /// Stack-resident mutable frame slot (1 word = 8 bytes, zero heap allocation).
@@ -1065,8 +1065,8 @@ impl<T: Copy> Default for ScopedMutChain<T> {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ScopedMutChain<u64>>() == 8
-        && std::mem::align_of::<ScopedMutChain<u64>>() == 8
+    std::mem::size_of::<ScopedMutChain<u64>>() == size_of::<usize>()
+        && std::mem::align_of::<ScopedMutChain<u64>>() == size_of::<usize>()
 );
 
 struct ScopedStackChainFrame<T> {
@@ -1287,8 +1287,8 @@ impl<T> Default for ScopedStackChain<T> {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ScopedStackChain<Vec<u64>>>() == 8
-        && std::mem::align_of::<ScopedStackChain<Vec<u64>>>() == 8
+    std::mem::size_of::<ScopedStackChain<Vec<u64>>>() == size_of::<usize>()
+        && std::mem::align_of::<ScopedStackChain<Vec<u64>>>() == size_of::<usize>()
 );
 
 /// 8-byte stack-resident mutable frame slot for `!Copy` values (e.g.
@@ -1413,8 +1413,8 @@ impl<T> Default for ScopedStackSlot<T> {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ScopedStackSlot<Vec<u64>>>() == 8
-        && std::mem::align_of::<ScopedStackSlot<Vec<u64>>>() == 8
+    std::mem::size_of::<ScopedStackSlot<Vec<u64>>>() == size_of::<usize>()
+        && std::mem::align_of::<ScopedStackSlot<Vec<u64>>>() == size_of::<usize>()
 );
 
 #[cold]

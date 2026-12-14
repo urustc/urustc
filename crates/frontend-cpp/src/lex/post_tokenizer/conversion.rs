@@ -51,9 +51,7 @@ impl<'a, E: PostTokenThrown, I> PostTokenizer<'a, E, I> {
                 text: ptr::null(),
                 length: 0,
             },
-            value: PostTokenValue {
-                identifier: ptr::null(),
-            },
+            value: PostTokenValue::from_identifier(ptr::null()),
             multicharacter: false,
             quiet_system_macro: false,
             numeric_string_escapes: false,
@@ -248,7 +246,7 @@ impl<'a, E: PostTokenThrown> PostTokenState<'a, E> {
         self.token_.begin = begin;
         self.token_.end = end;
         self.token_.source = spelling;
-        self.token_.value.identifier = ptr::null();
+        self.token_.value = PostTokenValue::from_identifier(ptr::null());
         self.token_.multicharacter = false;
         self.token_.ud_suffix = TokenSpelling {
             text: ptr::null(),
@@ -286,7 +284,8 @@ impl<'a, E: PostTokenThrown> PostTokenState<'a, E> {
             self.token_.simple = kind;
         } else {
             self.token_.kind = PostTokenKind::Identifier;
-            self.token_.value.identifier = identifier.map_or(ptr::null(), ptr::from_ref);
+            self.token_.value =
+                PostTokenValue::from_identifier(identifier.map_or(ptr::null(), ptr::from_ref));
         }
     }
 

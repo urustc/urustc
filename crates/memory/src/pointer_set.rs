@@ -21,8 +21,8 @@ pub struct PointerSet<T> {
     table: Table<Address<T>, ()>,
 }
 
-const _: () = assert!(std::mem::size_of::<PointerSet<u8>>() == 48);
-const _: () = assert!(std::mem::size_of::<Node<Address<u8>, ()>>() == 16);
+const _: () = assert!(std::mem::size_of::<PointerSet<u8>>() == 6 * size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<Node<Address<u8>, ()>>() == 2 * size_of::<usize>());
 
 impl<T> Default for PointerSet<T> {
     fn default() -> Self {

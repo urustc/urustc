@@ -53,6 +53,13 @@ pub fn install_worker_cancellation() {
     host::install_signal_handler(15, cancel_worker, 0, None);
 }
 
+fn parse_decimal(text: &CStr) -> (i64, usize) {
+    let (value, end) = host::strtol_cstr(text, 10);
+    #[cfg(target_os = "wasi")]
+    let value = i64::from(value);
+    (value, end)
+}
+
 pub fn parse_positive_int_value(value: Option<&CStr>, default_value: i32) -> i32 {
     let Some(value) = value else {
         return default_value;
@@ -60,7 +67,7 @@ pub fn parse_positive_int_value(value: Option<&CStr>, default_value: i32) -> i32
     if value.to_bytes().is_empty() {
         return default_value;
     }
-    let (parsed, end) = host::strtol_cstr(value, 10);
+    let (parsed, end) = parse_decimal(value);
     if end == 0 || value.to_bytes_with_nul()[end] != 0 || parsed <= 0 {
         return default_value;
     }
@@ -182,7 +189,7 @@ pub fn close_cloexec_descriptors() -> Result<(), StringError> {
     let mut doomed = Vec::new();
     while let Some(entry) = dir.next_entry() {
         let name = entry.name_cstr();
-        let (fd, end) = host::strtol_cstr(name, 10);
+        let (fd, end) = parse_decimal(name);
         if end != 0 && name.to_bytes_with_nul()[end] == 0 && fd > 2 && fd != dir_fd as i64 {
             let flags = host::fcntl_getfd(fd as i32);
             if flags >= 0 && flags & 1 != 0 {
@@ -689,7 +696,7 @@ pub fn group_resident_bytes(group: i32, bytes: &mut u64) -> Result<bool, StringE
     while let Some(entry) = dir.next_entry() {
         'iteration: {
             let name = entry.name_cstr();
-            let (pid, end) = host::strtol_cstr(name, 10);
+            let (pid, end) = parse_decimal(name);
             if name.to_bytes().is_empty()
                 || name.to_bytes_with_nul()[end] != 0
                 || pid <= 0
@@ -1167,6 +1174,10 @@ pub fn main(
     clog_state: &mut u8,
     real_main: RealMain,
 ) -> Result<i32, StringError> {
+    #[cfg(target_os = "wasi")]
+    let _ = clog_state;
+    // WASI commands have no fork/exec or process groups. The browser starts one command per invocation.
+    #[cfg(not(target_os = "wasi"))]
     if host::with_env(c"WRAPPED_BATCH_STDIN", |value| value.is_some()) {
         if argv.arguments.len() == 2
             && crate::compat::cpp_try!(ByteString::from_bytes(argv.arguments.get(1).to_bytes()))

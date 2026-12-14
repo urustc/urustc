@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Pinned x86-64 Linux/glibc process ABI. These are host services only; no C++
+//! Linux x86-64 and WASI Preview 1 host process ABIs. These are host services only; no C++
 //! compiler implementation is linked. Foreign storage is never a Rust reference.
 use super::tool_boundary::Arguments;
 use std::ffi::{c_char, c_int, c_long, c_void};
@@ -21,7 +21,7 @@ pub struct Sigaction {
 }
 #[repr(C)]
 pub struct Timespec {
-    pub sec: c_long,
+    pub sec: i64,
     pub nsec: c_long,
 }
 #[repr(C)]
@@ -47,10 +47,12 @@ const _: () = assert!(std::mem::size_of::<Rlimit>() == 16);
 const _: () = assert!(std::mem::size_of::<Rusage>() == 144);
 const _: () = assert!(std::mem::offset_of!(Rusage, maxrss) == 32);
 const _: () = assert!(std::mem::size_of::<Dirent>() == 280);
+#[cfg(not(target_os = "wasi"))]
 const _: () = assert!(std::mem::size_of::<Sigaction>() == 152);
 const _: () = assert!(std::mem::offset_of!(Sigaction, flags) == 136);
 
-// SAFETY: signatures and repr(C) records match the pinned glibc x86-64 ABI.
+// SAFETY: libc signatures match glibc x86-64, with WASI-specific names and
+// clock argument where the command entry path uses WASI libc.
 // FILE and DIR stay opaque. Call sites establish pointer/descriptor validity.
 unsafe extern "C" {
     pub fn strtol(value: *const c_char, end: *mut *mut c_char, base: c_int) -> c_long;
@@ -85,14 +87,20 @@ unsafe extern "C" {
     pub fn setrlimit(resource: c_int, limit: *const Rlimit) -> c_int;
     pub fn wait4(pid: c_int, status: *mut c_int, options: c_int, usage: *mut Rusage) -> c_int;
     // usage names exclusive, live Rusage storage for this call.
+    #[cfg(not(target_os = "wasi"))]
     pub(crate) fn getrusage(who: c_int, usage: *mut Rusage) -> c_int;
     pub fn fopen(path: *const c_char, mode: *const c_char) -> *mut c_void;
     pub fn fclose(file: *mut c_void) -> c_int;
-    #[link_name = "__isoc23_fscanf"]
+    #[cfg_attr(not(target_os = "wasi"), link_name = "__isoc23_fscanf")]
     pub fn fscanf(file: *mut c_void, format: *const c_char, ...) -> c_int;
     pub fn fork() -> c_int;
     pub fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
+    #[cfg(not(target_os = "wasi"))]
     pub fn clock_gettime(clock: c_int, ts: *mut Timespec) -> c_int;
+    #[cfg(target_os = "wasi")]
+    static _CLOCK_MONOTONIC: u8;
+    #[cfg(target_os = "wasi")]
+    fn clock_gettime(clock: *const u8, ts: *mut Timespec) -> c_int;
     pub fn syscall(number: c_long, ...) -> c_long;
     pub fn poll(fds: *mut Pollfd, count: usize, timeout: c_int) -> c_int;
     pub fn execvp(file: *const c_char, argv: *const *const c_char) -> c_int;
@@ -219,7 +227,8 @@ impl<'a> ProcessArguments<'a> {
 // SAFETY: exact glibc x86-64 ABI; callers supply a live terminated input and
 // a distinct writable end-pointer slot, or null for an unused end pointer.
 unsafe extern "C" {
-    #[link_name = "__isoc23_strtol"]
+    #[cfg_attr(not(target_os = "wasi"), link_name = "__isoc23_strtol")]
+    #[cfg_attr(target_os = "wasi", link_name = "strtol")]
     pub fn strtol_c23(value: *const c_char, end: *mut *mut c_char, base: c_int) -> c_long;
 }
 
@@ -302,8 +311,8 @@ pub fn wasi_sbrk(increment: isize) -> *mut c_void {
     let Some(addr) = wasi_sbrk_step(
         &POSITION,
         increment,
-        || core::arch::wasm32::memory_size::<0>(),
-        |delta| core::arch::wasm32::memory_grow::<0>(delta),
+        core::arch::wasm32::memory_size::<0>,
+        core::arch::wasm32::memory_grow::<0>,
         set_errno,
     ) else {
         std::process::abort();
@@ -477,6 +486,12 @@ pub fn strtol_c23_terminated(value: &[u8], base: c_int) -> (c_long, usize) {
 /// clock_gettime(clock, ts).
 #[inline]
 pub fn clock_time(clock: c_int, ts: &mut Timespec) -> c_int {
+    // WASI libc uses an opaque clock object, not the Linux integer ID.
+    #[cfg(target_os = "wasi")]
+    let clock = {
+        assert_eq!(clock, 1);
+        std::ptr::addr_of!(_CLOCK_MONOTONIC)
+    };
     // SAFETY: ts is an exclusive live timespec for the call.
     unsafe { clock_gettime(clock, ts) }
 }

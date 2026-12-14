@@ -87,7 +87,7 @@ pub struct Binding {
     // member it makes the entity).
     pub declared_in: SameArenaLink<Scope>,
 }
-const _: () = assert!(std::mem::size_of::<Binding>() == 64);
+const _: () = assert!(std::mem::size_of::<Binding>() == urc_memory::host_layout(36, 64));
 impl CppDefault for Binding {
     fn cpp_default() -> MaybeUninit<Self> {
         MaybeUninit::uninit()
@@ -254,7 +254,7 @@ pub struct Scope {
     pub initialized: Cell<u32>,
     pub initialized_at_entry: Cell<u32>,
 }
-const _: () = assert!(std::mem::size_of::<Scope>() == 104);
+const _: () = assert!(std::mem::size_of::<Scope>() == urc_memory::host_layout(72, 104));
 
 /// Visit all containing storage fields from the nested alias to its owner,
 /// lending shared references directly.
@@ -476,7 +476,7 @@ pub struct FunctionList {
     pub binding: SameArenaLink<Binding>,
     pub next: SameArenaLink<FunctionList>,
 }
-const _: () = assert!(std::mem::size_of::<FunctionList>() == 16);
+const _: () = assert!(std::mem::size_of::<FunctionList>() == 2 * size_of::<usize>());
 impl FunctionList {
     #[inline(always)]
     pub fn new(binding: SameArenaLink<Binding>, next: SameArenaLink<FunctionList>) -> Self {
@@ -497,7 +497,7 @@ pub struct NameEntry<'g> {
     pub value: Option<ArenaNode<'g, Binding>>,
     pub functions: Option<ArenaNode<'g, FunctionList>>,
 }
-const _: () = assert!(std::mem::size_of::<NameEntry<'static>>() == 32);
+const _: () = assert!(std::mem::size_of::<NameEntry<'static>>() == 4 * size_of::<usize>());
 impl<'g> NameEntry<'g> {
     /// The entry a new name's slot starts with: no declarations.
     #[inline(always)]

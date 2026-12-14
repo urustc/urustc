@@ -327,7 +327,7 @@ pub struct AmbiguousStmt {
 
 const _: () = {
     assert!(std::mem::offset_of!(AmbiguousStmt, prefix) == 8);
-    assert!(std::mem::offset_of!(AmbiguousStmt, name) == 48);
+    assert!(std::mem::offset_of!(AmbiguousStmt, name) == urc_memory::host_layout(32, 48));
 };
 
 impl AmbiguousStmt {

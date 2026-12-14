@@ -70,3 +70,13 @@ pub use exception::RuntimeError;
 
 /// Invariance over both a cursor or scratch scope and its element type.
 type ScopeBrand<'s, T> = std::marker::PhantomData<(fn(&'s ()) -> &'s (), fn(T) -> T)>;
+
+/// Expected byte size, alignment or offset for a host-side layout assertion.
+/// These widths refer to the machine running urc, independent of the output target.
+pub const fn host_layout(bytes32: usize, bytes64: usize) -> usize {
+    match usize::BITS {
+        32 => bytes32,
+        64 => bytes64,
+        _ => panic!("unsupported host pointer width"),
+    }
+}

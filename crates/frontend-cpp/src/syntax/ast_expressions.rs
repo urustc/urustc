@@ -459,8 +459,10 @@ pub struct CDesignator {
     pub location: u32,
 }
 
-const _: () =
-    assert!(std::mem::size_of::<CDesignator>() == 24 && std::mem::align_of::<CDesignator>() == 8);
+const _: () = assert!(
+    std::mem::size_of::<CDesignator>() == 3 * size_of::<usize>()
+        && std::mem::align_of::<CDesignator>() == size_of::<usize>()
+);
 
 #[repr(C)]
 pub struct CDesignatedEntry {

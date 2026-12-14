@@ -31,8 +31,8 @@ struct Control {
     _object: *mut u8,
 }
 
-const _: () = assert!(std::mem::size_of::<Control>() == 24);
-const _: () = assert!(std::mem::align_of::<Control>() == 8);
+const _: () = assert!(std::mem::size_of::<Control>() == crate::host_layout(16, 24));
+const _: () = assert!(std::mem::align_of::<Control>() == size_of::<usize>());
 
 /// Invariant: either both pointers are null, or `control` came from
 /// `Owned::<Control>::into_raw`, is live, and its strong count includes this
@@ -248,7 +248,7 @@ impl<T> Drop for InplaceShared<T> {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<InplaceShared<[u64; 5]>>() == 8);
-const _: () = assert!(std::mem::size_of::<Option<InplaceShared<[u64; 5]>>>() == 8);
+const _: () = assert!(std::mem::size_of::<InplaceShared<[u64; 5]>>() == size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<Option<InplaceShared<[u64; 5]>>>() == size_of::<usize>());
 const _: () = assert!(std::mem::size_of::<Inplace<[u64; 5]>>() == 56);
-const _: () = assert!(std::mem::size_of::<Shared<[u64; 5]>>() == 16);
+const _: () = assert!(std::mem::size_of::<Shared<[u64; 5]>>() == 2 * size_of::<usize>());

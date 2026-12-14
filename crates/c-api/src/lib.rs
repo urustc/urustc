@@ -15,6 +15,7 @@ pub mod lowir_library_scaffold_cpp;
 // The library's static and shared artifacts keep the compiler crate's exit
 // flush of Rust-owned stdout bytes, after the C library's own streams, as
 // when the exports were part of the compiler crate.
+#[cfg(not(target_os = "wasi"))]
 #[used]
 // SAFETY: .fini_array holds pointers to functions the C runtime calls once
 // during exit, after the atexit handlers; the entry is a C-ABI function that

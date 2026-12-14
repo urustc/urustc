@@ -174,7 +174,7 @@ pub mod unordered_map {
         ) -> Result<Self, StringError> {
             const {
                 // The record is the link, the key and value laid out as a C pair,
-                // and the hash when the key type stores it; alignment 8.
+                // and the hash when the key type stores it. The link is one word.
                 let (key, value) = (std::mem::size_of::<K>(), std::mem::size_of::<V>());
                 let (key_align, value_align) =
                     (std::mem::align_of::<K>(), std::mem::align_of::<V>());
@@ -190,8 +190,22 @@ pub mod unordered_map {
                 } else {
                     std::mem::size_of::<Entry<K, V>>()
                 };
-                assert!(record == 8 + pair + stored);
-                assert!(std::mem::align_of::<Entry<K, V>>() == 8);
+                let link = std::mem::size_of::<Link<K, V>>();
+                let alignment = if link > pair_align { link } else { pair_align };
+                // wasm32 Rust can place a four-byte link in the tail padding
+                // of a (u64, u32) pair. Keep the native C++ size check exact.
+                let entry = if link == 4 {
+                    (link + key + value).next_multiple_of(alignment)
+                } else {
+                    8 + pair
+                };
+                let offset = if K::STORES_HASH {
+                    entry.next_multiple_of(8)
+                } else {
+                    entry
+                };
+                assert!(record == offset + stored);
+                assert!(std::mem::align_of::<Entry<K, V>>() == alignment);
             }
             if K::STORES_HASH {
                 Owned::try_new_with(|| {
@@ -243,10 +257,14 @@ pub mod unordered_map {
         stores_hash: bool,
         _owns: MapStorageTypes<K, V, P>,
     }
-    const _: () = assert!(std::mem::size_of::<UnorderedMap<PathKey, u32, ()>>() == 48);
-    const _: () = assert!(std::mem::align_of::<UnorderedMap<PathKey, u32, ()>>() == 8);
-    const _: () = assert!(std::mem::size_of::<UnorderedMap<u64, u32, ()>>() == 48);
-    const _: () = assert!(std::mem::size_of::<UnorderedMap<PathKey, (), ()>>() == 48);
+    const _: () =
+        assert!(std::mem::size_of::<UnorderedMap<PathKey, u32, ()>>() == 6 * size_of::<usize>());
+    const _: () =
+        assert!(std::mem::align_of::<UnorderedMap<PathKey, u32, ()>>() == size_of::<usize>());
+    const _: () =
+        assert!(std::mem::size_of::<UnorderedMap<u64, u32, ()>>() == 6 * size_of::<usize>());
+    const _: () =
+        assert!(std::mem::size_of::<UnorderedMap<PathKey, (), ()>>() == 6 * size_of::<usize>());
 
     impl<K: MapKey, V: Copy, P> Default for UnorderedMap<K, V, P> {
         fn default() -> Self {

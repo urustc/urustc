@@ -89,8 +89,8 @@ pub mod wasi_variadic;
 
 // These are the frozen host's size_t, uintptr_t and malloc alignment rules.
 // A different host needs a reviewed representation change, not silent resizing.
-const _: () = assert!(std::mem::size_of::<usize>() == 8);
-const _: () = assert!(std::mem::size_of::<*mut u8>() == 8);
+const _: () = assert!(std::mem::size_of::<usize>() == if cfg!(target_os = "wasi") { 4 } else { 8 });
+const _: () = assert!(size_of::<*mut u8>() == size_of::<usize>());
 const _: () = assert!(std::mem::align_of::<u128>() == 16);
 
 pub use bad_alloc::BadAlloc;

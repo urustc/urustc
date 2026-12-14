@@ -21,8 +21,8 @@ pub struct CoroutineParameterCopy {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<CoroutineParameterCopy>() == 24
-        && std::mem::align_of::<CoroutineParameterCopy>() == 8
+    std::mem::size_of::<CoroutineParameterCopy>() == 3 * size_of::<usize>()
+        && std::mem::align_of::<CoroutineParameterCopy>() == size_of::<usize>()
 );
 
 impl Zeroed for CoroutineParameterCopy {
@@ -50,7 +50,8 @@ pub struct CoroutineAwait {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<CoroutineAwait>() == 48 && std::mem::align_of::<CoroutineAwait>() == 8
+    std::mem::size_of::<CoroutineAwait>() == 6 * size_of::<usize>()
+        && std::mem::align_of::<CoroutineAwait>() == size_of::<usize>()
 );
 
 impl Zeroed for CoroutineAwait {
@@ -114,7 +115,8 @@ pub struct CoroutineFacts {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<CoroutineFacts>() == 136 && std::mem::align_of::<CoroutineFacts>() == 8
+    std::mem::size_of::<CoroutineFacts>() == 17 * size_of::<usize>()
+        && std::mem::align_of::<CoroutineFacts>() == size_of::<usize>()
 );
 
 impl Zeroed for CoroutineFacts {

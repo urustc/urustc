@@ -735,7 +735,7 @@ impl<'a, 'ctx> ReturnTables<'a, 'ctx> {
             )?;
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.c.stats).folded = (*self.c.stats).folded.wrapping_add(1);
+                self.c.stats.folded = self.c.stats.folded.wrapping_add(1);
             }
             #[cfg(feature = "telemetry-off")]
             {

@@ -45,7 +45,8 @@ pub struct DeclSpecifier {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<DeclSpecifier>() == 16 && std::mem::align_of::<DeclSpecifier>() == 8
+    std::mem::size_of::<DeclSpecifier>() == urc_memory::host_layout(12, 16)
+        && std::mem::align_of::<DeclSpecifier>() == size_of::<usize>()
 );
 
 impl std::ops::Deref for DeclSpecifier {
@@ -191,8 +192,10 @@ pub struct Attribute {
     pub next: crate::compat::node::OptRefCell<Attribute>,
 }
 
-const _: () =
-    assert!(std::mem::size_of::<Attribute>() == 40 && std::mem::align_of::<Attribute>() == 8);
+const _: () = assert!(
+    std::mem::size_of::<Attribute>() == urc_memory::host_layout(24, 40)
+        && std::mem::align_of::<Attribute>() == size_of::<usize>()
+);
 
 impl std::ops::Deref for Attribute {
     type Target = AttributeHead;
@@ -241,11 +244,11 @@ pub struct TypeId {
 
 // The C++ layout, unchanged by the cell.
 const _: () = assert!(
-    std::mem::size_of::<TypeId>() == 32
-        && std::mem::align_of::<TypeId>() == 8
+    std::mem::size_of::<TypeId>() == 4 * size_of::<usize>()
+        && std::mem::align_of::<TypeId>() == size_of::<usize>()
         && std::mem::offset_of!(TypeId, specifiers) == 0
-        && std::mem::offset_of!(TypeId, declarator) == 16
-        && std::mem::offset_of!(TypeId, location) == 24
+        && std::mem::offset_of!(TypeId, declarator) == 2 * size_of::<usize>()
+        && std::mem::offset_of!(TypeId, location) == 3 * size_of::<usize>()
 );
 
 #[repr(C)]
@@ -373,10 +376,10 @@ pub struct Declarator {
 
 // The C++ layout, unchanged by the cell.
 const _: () = assert!(
-    std::mem::size_of::<Declarator>() == 64
-        && std::mem::align_of::<Declarator>() == 8
-        && std::mem::offset_of!(Declarator, suffixes) == 40
-        && std::mem::offset_of!(Declarator, attributes) == 56
+    std::mem::size_of::<Declarator>() == urc_memory::host_layout(36, 64)
+        && std::mem::align_of::<Declarator>() == size_of::<usize>()
+        && std::mem::offset_of!(Declarator, suffixes) == urc_memory::host_layout(24, 40)
+        && std::mem::offset_of!(Declarator, attributes) == urc_memory::host_layout(32, 56)
 );
 
 #[repr(transparent)]
@@ -438,12 +441,12 @@ pub struct ParameterDeclaration {
 
 // The C++ layout, unchanged by the two cells.
 const _: () = assert!(
-    std::mem::size_of::<ParameterDeclaration>() == 40
-        && std::mem::align_of::<ParameterDeclaration>() == 8
+    std::mem::size_of::<ParameterDeclaration>() == urc_memory::host_layout(24, 40)
+        && std::mem::align_of::<ParameterDeclaration>() == size_of::<usize>()
         && std::mem::offset_of!(ParameterDeclaration, specifiers) == 0
-        && std::mem::offset_of!(ParameterDeclaration, declarator) == 16
-        && std::mem::offset_of!(ParameterDeclaration, default_argument) == 24
-        && std::mem::offset_of!(ParameterDeclaration, location) == 32
+        && std::mem::offset_of!(ParameterDeclaration, declarator) == 2 * size_of::<usize>()
+        && std::mem::offset_of!(ParameterDeclaration, default_argument) == 3 * size_of::<usize>()
+        && std::mem::offset_of!(ParameterDeclaration, location) == 4 * size_of::<usize>()
 );
 
 #[repr(transparent)]

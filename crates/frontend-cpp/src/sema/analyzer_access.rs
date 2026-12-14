@@ -404,7 +404,10 @@ impl<'a> Analyzer<'a> {
 
 impl EntityPairHash {
     pub fn hash(&self, key: &EntityPair) -> usize {
-        key.first.addr().wrapping_mul(0x9E3779B97F4A7C15) ^ key.second.addr()
+        key.first
+            .addr()
+            .wrapping_mul(0x9E3779B97F4A7C15u64 as usize)
+            ^ key.second.addr()
     }
 }
 

@@ -235,8 +235,10 @@ impl<'g> SemanticGraph<'g> {
 pub struct AbiTags<'g> {
     pub tags: &'g [BorrowedCStr<'g>],
 }
-const _: () =
-    assert!(std::mem::size_of::<AbiTags<'_>>() == 16 && std::mem::align_of::<AbiTags<'_>>() == 8);
+const _: () = assert!(
+    std::mem::size_of::<AbiTags<'_>>() == 2 * size_of::<usize>()
+        && std::mem::align_of::<AbiTags<'_>>() == size_of::<usize>()
+);
 
 #[derive(Clone, Copy)]
 pub struct ThrowSpecification<'g> {

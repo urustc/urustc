@@ -12,15 +12,31 @@ use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(target_os = "wasi")]
+const O_RDONLY: c_int = 0x04000000;
+#[cfg(target_os = "wasi")]
+const O_NONBLOCK: c_int = 4;
+#[cfg(target_os = "wasi")]
+const EINTR: c_int = 27;
+#[cfg(target_os = "wasi")]
+pub const EIO: c_int = 29;
+#[cfg(not(target_os = "wasi"))]
 const O_RDONLY: c_int = 0;
+#[cfg(not(target_os = "wasi"))]
 const O_NONBLOCK: c_int = 0o4000;
 // Pinned Linux x86-64 errno, used by the filebuf's interruption rule.
+#[cfg(not(target_os = "wasi"))]
 const EINTR: c_int = 4;
+#[cfg(not(target_os = "wasi"))]
 pub const EIO: c_int = 5;
 #[cfg(not(miri))]
 /// The C library `stat`: `None` on failure, otherwise the record.
 pub fn stat_path(path: &CStr) -> Option<HostStat> {
-    let mut record = MaybeUninit::<HostStat>::uninit();
+    let mut record = if cfg!(target_os = "wasi") {
+        MaybeUninit::<HostStat>::zeroed()
+    } else {
+        MaybeUninit::uninit()
+    };
     // SAFETY: path is a live terminated string and record has room for the
     // 144-byte struct stat; stat retains neither pointer.
     if unsafe { stat(path.as_ptr(), record.as_mut_ptr()) } != 0 {
@@ -29,7 +45,8 @@ pub fn stat_path(path: &CStr) -> Option<HostStat> {
     // SAFETY: on the pinned Linux x86-64 glibc host a successful stat is the
     // newfstatat system call, whose kernel record has this exact layout and
     // which copies the complete 144-byte record, padding and reserved words
-    // included, into the output. The record is read only after that success.
+    // included, into the output. WASI uses the same offsets but can leave
+    // reserved words and padding unwritten, so its buffer starts zeroed.
     Some(unsafe { record.assume_init() })
 }
 
@@ -193,9 +210,25 @@ impl Drop for HostMallocBlock {
     }
 }
 
-/// One GNU strerror_r demand. storage includes an extra terminator byte.
+/// WASI implements POSIX strerror_r. Storage includes an extra terminator byte.
 /// The result is the committed text length and the next window size.
 /// When a static message does not fit, its contents are not published.
+#[cfg(target_os = "wasi")]
+pub fn errno_window(code: c_int, storage: &mut [u8]) -> (usize, usize) {
+    let window = storage.len().checked_sub(1).expect("missing terminator");
+    // SAFETY: WASI libc writes at most window bytes into the live buffer.
+    let status = unsafe { strerror_r(code, storage.as_mut_ptr().cast(), window) };
+    if status != 0 {
+        return (0, window.saturating_mul(2).max(1));
+    }
+    (
+        storage.iter().position(|&b| b == 0).unwrap_or(window),
+        window,
+    )
+}
+
+/// One GNU strerror_r demand. Storage includes an extra terminator byte.
+#[cfg(not(target_os = "wasi"))]
 pub fn errno_window(code: c_int, storage: &mut [u8]) -> (usize, usize) {
     storage[0] = 0;
     let window = storage.len() - 1;
@@ -231,7 +264,10 @@ pub fn read_link(path: &CStr, target: &mut [u8]) -> isize {
 }
 
 /// `O_WRONLY | O_CREAT | O_TRUNC`, the flags of the C library's "w" mode.
+#[cfg(not(target_os = "wasi"))]
 const CREATE_FLAGS: c_int = 0x241;
+#[cfg(target_os = "wasi")]
+const CREATE_FLAGS: c_int = 0x10000000 | 0x1000 | 0x8000;
 const CREATE_MODE: c_uint = 0o666;
 
 /// One `struct iovec`.
@@ -500,9 +536,13 @@ impl Drop for StdinRedirect {
 unsafe extern "C" {
     #[cfg(not(miri))]
     fn stat(path: *const c_char, output: *mut HostStat) -> c_int;
+    #[cfg_attr(target_os = "wasi", link_name = "open")]
     fn open64(path: *const c_char, flags: c_int, ...) -> c_int;
     fn writev(descriptor: c_int, segments: *const Segment, count: c_int) -> isize;
     fn free(block: *mut c_void);
+    #[cfg(target_os = "wasi")]
+    fn strerror_r(code: c_int, buffer: *mut c_char, length: usize) -> c_int;
+    #[cfg(not(target_os = "wasi"))]
     fn strerror_r(code: c_int, buffer: *mut c_char, length: usize) -> *mut c_char;
     fn readlink(path: *const c_char, target: *mut u8, length: usize) -> isize;
 }

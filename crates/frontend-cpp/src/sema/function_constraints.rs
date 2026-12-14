@@ -324,7 +324,7 @@ impl<'a> Analyzer<'a> {
             }));
         }
         let hash = if known {
-            (self.decltype_words_.fnv_hash_tail(base) as u64) | 1
+            self.decltype_words_.fnv_hash_tail(base) | 1
         } else {
             0
         };

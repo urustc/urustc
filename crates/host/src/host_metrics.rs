@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Pinned x86-64 glibc services for steady_clock, getrusage and classic num_put.
-use super::process_abi::{Rusage, Timespec, clock_time, getrusage};
+#[cfg(not(target_os = "wasi"))]
+use super::process_abi::{Rusage, getrusage};
+use super::process_abi::{Timespec, clock_time};
 use super::stdio::snprintf;
 
 const _: () = assert!(std::mem::size_of::<Timespec>() == 16);
@@ -8,8 +10,18 @@ const _: () = assert!(std::mem::size_of::<Timespec>() == 16);
 pub fn steady_now() -> i64 {
     let mut time = Timespec { sec: 0, nsec: 0 };
     clock_time(1, &mut time);
-    time.sec.wrapping_mul(1_000_000_000).wrapping_add(time.nsec)
+    #[cfg(target_os = "wasi")]
+    let nanos = i64::from(time.nsec);
+    #[cfg(not(target_os = "wasi"))]
+    let nanos = time.nsec;
+    time.sec.wrapping_mul(1_000_000_000).wrapping_add(nanos)
 }
+#[cfg(target_os = "wasi")]
+pub fn peak_rss() -> i64 {
+    0
+}
+
+#[cfg(not(target_os = "wasi"))]
 pub fn peak_rss() -> i64 {
     let mut usage = Rusage {
         user: [0; 2],

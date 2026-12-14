@@ -92,10 +92,11 @@ pub struct UnorderedSet<K: SetKey> {
     table: Table<Cached<K>, ()>,
 }
 
-const _: () = assert!(std::mem::size_of::<UnorderedSet<ByteString>>() == 48);
-const _: () = assert!(std::mem::size_of::<UnorderedSet<i32>>() == 48);
-const _: () = assert!(std::mem::size_of::<Node<Cached<ByteString>, ()>>() == 48);
-const _: () = assert!(std::mem::size_of::<Node<Cached<i32>, ()>>() == 16);
+const _: () = assert!(std::mem::size_of::<UnorderedSet<ByteString>>() == 6 * size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<UnorderedSet<i32>>() == 6 * size_of::<usize>());
+const _: () =
+    assert!(std::mem::size_of::<Node<Cached<ByteString>, ()>>() == crate::host_layout(40, 48));
+const _: () = assert!(std::mem::size_of::<Node<Cached<i32>, ()>>() == 2 * size_of::<usize>());
 
 /// The result of locating a key.
 enum Located {

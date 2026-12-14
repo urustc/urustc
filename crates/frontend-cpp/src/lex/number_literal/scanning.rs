@@ -710,7 +710,7 @@ pub fn ScanFloatingValueForTarget(
                 bytes[..16].fill(0);
                 bytes[..8].copy_from_slice(&low.to_ne_bytes());
                 bytes[8..10].copy_from_slice(&high.to_ne_bytes()[..2]);
-                return Ok(finite);
+                Ok(finite)
             }
             #[cfg(not(target_os = "wasi"))]
             let text = std::ffi::CStr::from_bytes_until_nul(scratch.as_bytes_with_nul()).unwrap();

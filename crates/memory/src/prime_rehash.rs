@@ -6,7 +6,20 @@
 //! first count at least as large as a requested one: a search over the first
 //! 304 entries that finds none stops at index 304, which still names a count.
 
-pub const PRIMES: &[usize] = &[
+// A 32-bit host ends the same sequence at the last prime below 2^32.
+// Keep the extra sentinel used by partition_point on both hosts.
+pub const PRIMES: &[usize] = &{
+    const N: usize = if usize::BITS == 32 { 256 } else { 304 };
+    let mut result = [0; N + 1];
+    let mut i = 0;
+    while i < N {
+        result[i] = BUCKETS[i] as usize;
+        i += 1;
+    }
+    result[N] = result[N - 1];
+    result
+};
+const BUCKETS: [u64; 304] = [
     2,
     3,
     5,
@@ -310,6 +323,5 @@ pub const PRIMES: &[usize] = &[
     2305843009213693951,
     4611686018427387847,
     9223372036854775783,
-    18446744073709551557,
     18446744073709551557,
 ];

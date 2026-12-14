@@ -107,7 +107,7 @@ pub(crate) struct Table<K, V> {
     threshold: usize,
 }
 
-const _: () = assert!(std::mem::size_of::<Table<IntKey<u32>, u32>>() == 48);
+const _: () = assert!(std::mem::size_of::<Table<IntKey<u32>, u32>>() == 6 * size_of::<usize>());
 
 impl<K, V> Table<K, V> {
     pub(crate) fn new() -> Self {
@@ -499,8 +499,8 @@ pub struct UnorderedU32Map<V = u32> {
     table: Table<IntKey<u32>, V>,
 }
 
-const _: () = assert!(std::mem::size_of::<UnorderedU32Map>() == 48);
-const _: () = assert!(std::mem::size_of::<Node<IntKey<u32>, u32>>() == 16);
+const _: () = assert!(std::mem::size_of::<UnorderedU32Map>() == 6 * size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<Node<IntKey<u32>, u32>>() == crate::host_layout(12, 16));
 
 impl<V> Default for UnorderedU32Map<V> {
     fn default() -> Self {

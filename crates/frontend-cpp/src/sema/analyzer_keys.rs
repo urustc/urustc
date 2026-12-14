@@ -73,12 +73,12 @@ pub struct SubstitutionHash;
 impl SubstitutionHash {
     #[inline(always)]
     pub fn hash(&self, key: &SubstitutionKey<'_>) -> usize {
-        let mut hash = (key.placeholder as usize).wrapping_mul(0x9E3779B97F4A7C15)
+        let mut hash = (key.placeholder as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize)
             ^ key.depth as usize
             ^ key.context as usize;
         for &arg in key.arguments.as_slice() {
             let addr = arg.map_or(0usize, |t| std::ptr::from_ref(t).addr());
-            hash = (hash ^ addr).wrapping_mul(0x100000001B3);
+            hash = (hash ^ addr).wrapping_mul(0x100000001B3u64 as usize);
         }
         hash
     }
@@ -105,7 +105,7 @@ impl PartialEq for DefaultKey {
 pub struct DefaultKeyHash;
 impl DefaultKeyHash {
     pub fn hash(&self, key: &DefaultKey) -> usize {
-        (key.r#type as usize).wrapping_mul(0x9E3779B97F4A7C15) ^ key.scope as usize
+        (key.r#type as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize) ^ key.scope as usize
     }
 }
 
@@ -190,7 +190,7 @@ impl PartialEq for ChainKey {
 pub struct ChainHash;
 impl ChainHash {
     pub fn hash(&self, key: &ChainKey) -> usize {
-        (key.cls as usize).wrapping_mul(0x9E3779B97F4A7C15)
+        (key.cls as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize)
             ^ key.function as usize
             ^ (key.vbase as usize).wrapping_mul(31)
     }
@@ -211,7 +211,8 @@ impl PartialEq for VirtualBaseKey {
 pub struct VirtualBaseHash;
 impl VirtualBaseHash {
     pub fn hash(&self, key: &VirtualBaseKey) -> usize {
-        (key.cls as usize).wrapping_mul(0x9E3779B97F4A7C15) ^ (key.base as usize).wrapping_mul(31)
+        (key.cls as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize)
+            ^ (key.base as usize).wrapping_mul(31)
     }
 }
 
@@ -284,10 +285,10 @@ pub struct SpecializationHash;
 impl SpecializationHash {
     #[inline(always)]
     pub fn hash(&self, key: &SpecializationKey<'_>) -> usize {
-        let mut hash = (key.primary as usize).wrapping_mul(0x9E3779B97F4A7C15);
+        let mut hash = (key.primary as usize).wrapping_mul(0x9E3779B97F4A7C15u64 as usize);
         for &arg in key.arguments.as_slice() {
             let addr = arg.map_or(0usize, |t| std::ptr::from_ref(t).addr());
-            hash = (hash ^ addr).wrapping_mul(0x100000001B3);
+            hash = (hash ^ addr).wrapping_mul(0x100000001B3u64 as usize);
         }
         hash
     }

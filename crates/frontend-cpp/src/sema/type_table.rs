@@ -59,7 +59,10 @@ pub(super) struct SubobjectAddressHash;
 pub(super) struct InternedTypeHash;
 
 pub(super) type Slot<'g> = crate::compat::zeroed_slots::PairSlot<u32, Option<ArenaNode<'g, Type>>>;
-const _: () = assert!(mem::size_of::<Slot<'_>>() == 16 && mem::align_of::<Slot<'_>>() == 8);
+const _: () = assert!(
+    mem::size_of::<Slot<'_>>() == 2 * size_of::<usize>()
+        && mem::align_of::<Slot<'_>>() == size_of::<usize>()
+);
 
 impl<'g> TypeTable<'g> {
     #[inline]

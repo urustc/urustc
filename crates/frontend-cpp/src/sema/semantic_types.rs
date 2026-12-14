@@ -151,7 +151,10 @@ pub struct Type {
     pub params: PackedRefSlice<Type, u32, SubobjectAddress, Expr>,
     interned: InternedType,
 }
-const _: () = assert!(std::mem::size_of::<Type>() == 72 && std::mem::align_of::<Type>() == 8);
+const _: () = assert!(
+    std::mem::size_of::<Type>() == urc_memory::host_layout(48, 72)
+        && std::mem::align_of::<Type>() == 8
+);
 
 impl Type {
     #[allow(clippy::too_many_arguments)]

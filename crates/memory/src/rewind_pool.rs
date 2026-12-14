@@ -16,9 +16,9 @@ const FIRST_BLOCK_SIZE: usize = 16 * 1024;
 const MAX_BLOCK_GROWTH: usize = 8 * 1024 * 1024;
 /// Matches `size_of::<arena_h::Block>()` (two pointer-sized words) so slab
 /// capacity and block-growth thresholds match `Arena::allocate_slow` exactly.
-const BLOCK_HEADER: usize = 16;
+const BLOCK_HEADER: usize = size_of::<[*mut u8; 2]>();
 
-const _: () = assert!(BLOCK_HEADER == size_of::<[*mut u8; 2]>());
+const _: () = assert!(BLOCK_HEADER == 2 * size_of::<usize>());
 const _: () = assert!(align_of::<u128>() == 16);
 
 /// Identifies which evaluator pool owns a [`TaggedPoolAddr`].
@@ -99,8 +99,8 @@ impl TaggedPoolAddr {
 
     /// Packed 64-bit identity key for hash/identity maps without raw pointers.
     #[inline(always)]
-    pub const fn key_bits(self) -> usize {
-        ((self.block_and_kind as usize) << 32) | (self.index as usize)
+    pub const fn key_bits(self) -> u64 {
+        ((self.block_and_kind as u64) << 32) | self.index as u64
     }
 }
 

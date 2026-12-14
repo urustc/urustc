@@ -109,19 +109,19 @@ impl<'a> InitializerView<'a> {
 }
 
 #[inline(always)]
-fn pool_addr_key(addr: TaggedPoolAddr) -> *const c_void {
-    ptr::without_provenance(addr.key_bits() ^ (3usize << (usize::BITS - 2)))
+fn pool_addr_key(addr: TaggedPoolAddr) -> u64 {
+    addr.key_bits() ^ (3u64 << 62)
 }
 
 #[inline(always)]
-fn shared_elements_key(value: &ConstValueDraft<'_>) -> Option<*const c_void> {
+fn shared_elements_key(value: &ConstValueDraft<'_>) -> Option<u64> {
     if let Some((addr, _)) = value.pool_elements() {
         Some(pool_addr_key(addr))
     } else if let Some(elems) = value.published_elements() {
         if elems.is_empty() {
             None
         } else {
-            Some(elems.as_ptr().cast())
+            Some(elems.as_ptr().addr() as u64)
         }
     } else {
         None

@@ -29,8 +29,8 @@ pub struct QualifiedNameWords<'a> {
     pub pattern: Option<&'a ClassEntity>,
 }
 const _: () = assert!(
-    std::mem::size_of::<QualifiedNameWords<'_>>() == 24
-        && std::mem::align_of::<QualifiedNameWords<'_>>() == 8
+    std::mem::size_of::<QualifiedNameWords<'_>>() == urc_memory::host_layout(20, 24)
+        && std::mem::align_of::<QualifiedNameWords<'_>>() == size_of::<usize>()
 );
 impl CppDefault for QualifiedNameWords<'_> {
     fn cpp_default() -> MaybeUninit<Self> {
@@ -122,7 +122,8 @@ pub struct Candidate<'a> {
     pub incompatible_pointer: bool,
 }
 const _: () = assert!(
-    std::mem::size_of::<Candidate<'_>>() == 16 && std::mem::align_of::<Candidate<'_>>() == 8
+    std::mem::size_of::<Candidate<'_>>() == urc_memory::host_layout(12, 16)
+        && std::mem::align_of::<Candidate<'_>>() == size_of::<usize>()
 );
 impl Candidate<'_> {
     #[inline(always)]

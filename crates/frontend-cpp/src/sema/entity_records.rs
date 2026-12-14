@@ -129,7 +129,7 @@ pub struct EntityLinks {
 /// `kind()` is the kind the entity's record was made for; `flags()` holds
 /// `C_REGISTER_STORAGE`, and the links are reached directly (`entity.name`).
 pub type Entity = EntityBase<Entities, EntityLinks>;
-const _: () = assert!(size_of::<Entity>() == 32);
+const _: () = assert!(size_of::<Entity>() == 4 * size_of::<usize>());
 
 #[inline(always)]
 fn zeroed_entity() -> ([bool; 2], EntityLinks) {
@@ -219,7 +219,7 @@ pub struct NamespaceList {
     pub next: Link<NamespaceList>,
     pub ordinal: Cell<u32>,
 }
-const _: () = assert!(size_of::<NamespaceList>() == 24);
+const _: () = assert!(size_of::<NamespaceList>() == 3 * size_of::<usize>());
 impl NamespaceList {
     #[inline(always)]
     pub fn alloc_in<'g>(
@@ -249,7 +249,7 @@ pub struct ClassList {
     pub entity: SameArenaLink<ClassEntity>,
     pub next: SameArenaLink<ClassList>,
 }
-const _: () = assert!(size_of::<ClassList>() == 16);
+const _: () = assert!(size_of::<ClassList>() == 2 * size_of::<usize>());
 impl CppDefault for ClassList {
     fn cpp_default() -> MaybeUninit<Self> {
         MaybeUninit::uninit()
@@ -272,7 +272,7 @@ pub struct NamespaceFields {
     pub inline_members: Link<NamespaceList>,
 }
 pub type NamespaceEntity = Record<Entity, NamespaceFields>;
-const _: () = assert!(size_of::<NamespaceEntity>() == 64);
+const _: () = assert!(size_of::<NamespaceEntity>() == urc_memory::host_layout(36, 64));
 #[inline(always)]
 fn zeroed_namespace() -> NamespaceFields {
     NamespaceFields {
@@ -297,7 +297,7 @@ pub struct NamespaceAliasFields {
     pub target: Link<NamespaceEntity>,
 }
 pub type NamespaceAliasEntity = Record<Entity, NamespaceAliasFields>;
-const _: () = assert!(size_of::<NamespaceAliasEntity>() == 40);
+const _: () = assert!(size_of::<NamespaceAliasEntity>() == 5 * size_of::<usize>());
 #[inline(always)]
 fn zeroed_namespace_alias() -> NamespaceAliasFields {
     NamespaceAliasFields {
@@ -327,7 +327,7 @@ pub struct BaseClass {
     pub offset: Cell<u64>,
     pub next: Link<BaseClass>,
 }
-const _: () = assert!(size_of::<BaseClass>() == 32);
+const _: () = assert!(size_of::<BaseClass>() == urc_memory::host_layout(24, 32));
 impl BaseClass {
     #[inline(always)]
     pub fn alloc_in<'g>(
@@ -413,7 +413,7 @@ pub struct InheritedConstructorBase {
     pub base: crate::compat::arena_link::RefLink<ClassEntity>,
     pub next: SameArenaLink<InheritedConstructorBase>,
 }
-const _: () = assert!(size_of::<InheritedConstructorBase>() == 16);
+const _: () = assert!(size_of::<InheritedConstructorBase>() == 2 * size_of::<usize>());
 
 impl CppDefault for InheritedConstructorBase {
     fn cpp_default() -> MaybeUninit<Self> {
@@ -596,7 +596,7 @@ pub struct ClassFields {
     pub templ: SameArenaLink<ClassTemplateFacts>,
 }
 pub type ClassEntity = Record<Entity, ClassFields>;
-const _: () = assert!(size_of::<ClassEntity>() == 288);
+const _: () = assert!(size_of::<ClassEntity>() == urc_memory::host_layout(200, 288));
 #[inline(always)]
 fn zeroed_class() -> ClassFields {
     ClassFields {
@@ -697,7 +697,7 @@ pub struct EnumFields {
     pub templ: SameArenaLink<EnumTemplateFacts>,
 }
 pub type EnumEntity = Record<Entity, EnumFields>;
-const _: () = assert!(size_of::<EnumEntity>() == 80);
+const _: () = assert!(size_of::<EnumEntity>() == urc_memory::host_layout(44, 80));
 #[inline(always)]
 fn zeroed_enum() -> EnumFields {
     EnumFields {
@@ -814,7 +814,7 @@ pub struct VariableFields {
 // The C++ size: its bit-fields share one unit (`bits`), so every arena
 // request for the record, and the reserved-bytes counter, match the C++.
 pub type VariableEntity = Record<Entity, VariableFields>;
-const _: () = assert!(size_of::<VariableEntity>() == 104);
+const _: () = assert!(size_of::<VariableEntity>() == urc_memory::host_layout(72, 104));
 impl VariableFields {
     #[inline(always)]
     pub fn is_thread_local(&self) -> BitFlag<'_, u32> {
@@ -1039,7 +1039,7 @@ pub struct AnonymousFieldLinks {
     pub field: Link<VariableEntity>,
 }
 pub type CAnonymousField = Record<VariableEntity, AnonymousFieldLinks>;
-const _: () = assert!(size_of::<CAnonymousField>() == 120);
+const _: () = assert!(size_of::<CAnonymousField>() == urc_memory::host_layout(80, 120));
 variant_record!(CAnonymousField, Variable, C_ANONYMOUS_FIELD);
 
 /// Allocate the alias of `field`, a member of the anonymous member `object`,
@@ -1134,7 +1134,7 @@ pub struct TemplateParameterObjectFields {
     pub argument: Link<Type>,
 }
 pub type TemplateParameterObject = Record<VariableEntity, TemplateParameterObjectFields>;
-const _: () = assert!(size_of::<TemplateParameterObject>() == 112);
+const _: () = assert!(size_of::<TemplateParameterObject>() == urc_memory::host_layout(80, 112));
 variant_record!(TemplateParameterObject, Variable, TEMPLATE_PARAMETER_OBJECT);
 
 /// Allocate a template-parameter object in `arena` with its `argument`.
@@ -1174,7 +1174,7 @@ pub struct PredefinedNameFields {
     pub text: CStrLink,
 }
 pub type PredefinedNameEntity = Record<VariableEntity, PredefinedNameFields>;
-const _: () = assert!(size_of::<PredefinedNameEntity>() == 112);
+const _: () = assert!(size_of::<PredefinedNameEntity>() == urc_memory::host_layout(80, 112));
 variant_record!(PredefinedNameEntity, Variable, PREDEFINED_NAME);
 
 /// Allocate a predefined-name variable in `arena` with its `text`.
@@ -1217,7 +1217,7 @@ pub struct EnumeratorFields {
     wide: bool,
 }
 pub type EnumeratorEntity = Record<Entity, EnumeratorFields>;
-const _: () = assert!(size_of::<EnumeratorEntity>() == 72);
+const _: () = assert!(size_of::<EnumeratorEntity>() == urc_memory::host_layout(48, 72));
 impl EnumeratorFields {
     #[inline(always)]
     fn zeroed(variant: u8) -> Self {
@@ -1249,7 +1249,7 @@ pub struct WideEnumeratorFields {
     pub high: Cell<u64>,
 }
 pub type WideEnumeratorEntity = Record<EnumeratorEntity, WideEnumeratorFields>;
-const _: () = assert!(size_of::<WideEnumeratorEntity>() == 80);
+const _: () = assert!(size_of::<WideEnumeratorEntity>() == urc_memory::host_layout(56, 80));
 variant_record!(WideEnumeratorEntity, Enumerator, WIDE_ENUMERATOR);
 
 /// Allocate a wide enumerator in `arena` with the high 64-bit word of its
@@ -1354,7 +1354,7 @@ pub struct TemplateParameterFields {
     pub named_parameters: Cell<u64>,
 }
 pub type TemplateParameterEntity = Record<Entity, TemplateParameterFields>;
-const _: () = assert!(size_of::<TemplateParameterEntity>() == 176);
+const _: () = assert!(size_of::<TemplateParameterEntity>() == urc_memory::host_layout(104, 176));
 #[inline(always)]
 fn zeroed_template_parameter() -> TemplateParameterFields {
     TemplateParameterFields {

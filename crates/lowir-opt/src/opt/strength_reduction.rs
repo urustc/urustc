@@ -509,8 +509,8 @@ impl StrengthReduction<'_, '_> {
                             mul.ops[1] = Value::none();
                             #[cfg(not(feature = "telemetry-off"))]
                             {
-                                (*self.c.stats).multiplies_reduced =
-                                    (*self.c.stats).multiplies_reduced.wrapping_add(1);
+                                self.c.stats.multiplies_reduced =
+                                    self.c.stats.multiplies_reduced.wrapping_add(1);
                             }
                             #[cfg(feature = "telemetry-off")]
                             self.c.stats.multiplies_reduced.pre_increment();
@@ -741,7 +741,7 @@ impl StrengthReduction<'_, '_> {
             }
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.c.stats).counters_shifted = (*self.c.stats).counters_shifted.wrapping_add(1);
+                self.c.stats.counters_shifted = self.c.stats.counters_shifted.wrapping_add(1);
             }
             #[cfg(feature = "telemetry-off")]
             self.c.stats.counters_shifted.pre_increment();

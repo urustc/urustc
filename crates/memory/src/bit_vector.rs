@@ -21,7 +21,7 @@ pub struct BitVector {
     bits: usize,
 }
 
-const _: () = assert!(std::mem::size_of::<BitVector>() == 32);
+const _: () = assert!(std::mem::size_of::<BitVector>() == 4 * size_of::<usize>());
 
 /// A word with every bit set to `value`.
 fn pattern(value: bool) -> u64 {

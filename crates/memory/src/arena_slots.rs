@@ -155,7 +155,7 @@ impl HashedSpelling {
         unsafe { std::ffi::CStr::from_ptr(self.text.add(start).cast()) }
     }
 }
-const _: () = assert!(std::mem::size_of::<HashedSpelling>() == 16);
+const _: () = assert!(std::mem::size_of::<HashedSpelling>() == crate::host_layout(12, 16));
 
 #[repr(C)]
 #[derive(Clone, Copy)]

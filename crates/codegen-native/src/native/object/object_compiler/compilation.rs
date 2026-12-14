@@ -922,7 +922,8 @@ impl<'a> ObjectCompiler<'a> {
             entry.lsda_count = self.lsda_pool_.len().wrapping_sub(before) as u32;
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.stats_).landings = (*self.stats_)
+                self.stats_.landings = self
+                    .stats_
                     .landings
                     .wrapping_add(self.mir_.eh.landings.len() as u64);
             }
@@ -934,7 +935,7 @@ impl<'a> ObjectCompiler<'a> {
             }
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.stats_).lsdas = (*self.stats_).lsdas.wrapping_add(lsda as u64);
+                self.stats_.lsdas = self.stats_.lsdas.wrapping_add(lsda as u64);
             }
             #[cfg(feature = "telemetry-off")]
             {
@@ -1198,7 +1199,7 @@ impl<'a> ObjectCompiler<'a> {
             }
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.stats_).pruned_functions = (*self.stats_).pruned_functions.wrapping_add(1);
+                self.stats_.pruned_functions = self.stats_.pruned_functions.wrapping_add(1);
             }
             #[cfg(feature = "telemetry-off")]
             {
@@ -1744,7 +1745,8 @@ impl<'a> ObjectCompiler<'a> {
             }
             #[cfg(not(feature = "telemetry-off"))]
             {
-                (*self.stats_).unwind_bytes = (*self.stats_)
+                self.stats_.unwind_bytes = self
+                    .stats_
                     .unwind_bytes
                     .wrapping_add(entry.lsda_count as u64);
             }
@@ -1822,7 +1824,7 @@ impl<'a> ObjectCompiler<'a> {
         (&mut out.sections)[frame as usize].size = size;
         #[cfg(not(feature = "telemetry-off"))]
         {
-            (*self.stats_).unwind_bytes = (*self.stats_).unwind_bytes.wrapping_add(size);
+            self.stats_.unwind_bytes = self.stats_.unwind_bytes.wrapping_add(size);
         }
         #[cfg(feature = "telemetry-off")]
         {

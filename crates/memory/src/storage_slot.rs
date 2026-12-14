@@ -279,7 +279,7 @@ impl StorageSlot<Vec<u64>> {
     /// Compute the FNV-style `DecltypeHash` of `&self[base..]` without lending
     /// any reference out of the slot.
     #[inline(always)]
-    pub fn fnv_hash_tail(&self, base: usize) -> usize {
+    pub fn fnv_hash_tail(&self, base: usize) -> u64 {
         // SAFETY: short shared read running only pure integer arithmetic.
         let words = unsafe { &*self.raw() };
         let Some(tail) = words.get(base..) else {
@@ -1349,7 +1349,8 @@ impl<T> Default for VecPair<T> {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<VecPair<*mut u8>>() == 48 && std::mem::align_of::<VecPair<*mut u8>>() == 8
+    std::mem::size_of::<VecPair<*mut u8>>() == 6 * size_of::<usize>()
+        && std::mem::align_of::<VecPair<*mut u8>>() == size_of::<usize>()
 );
 
 impl<T: Copy> StorageSlot<Vec<VecPair<T>>> {

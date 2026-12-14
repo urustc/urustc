@@ -164,7 +164,7 @@ pub struct ByteString {
     allocated: usize,
     storage: Storage,
 }
-const _: () = assert!(std::mem::size_of::<ByteString>() == 32);
+const _: () = assert!(std::mem::size_of::<ByteString>() == crate::host_layout(24, 32));
 
 // SAFETY: a ByteString is the only owner of its heap block, like a Box<[u8]>,
 // and has no interior mutability: shared access only reads the storage, and

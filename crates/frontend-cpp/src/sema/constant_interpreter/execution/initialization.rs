@@ -133,7 +133,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         if source.flags & kSharedElements != 0
             && let Some(key) = shared_elements_key(source)
         {
-            let known = shared.find(key);
+            let known = shared.find_bits(key);
             if known != PointerMap::kMissing {
                 target.set_published_elements(payloads[known as usize]);
                 return Ok(target);
@@ -152,7 +152,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         if source.flags & kSharedElements != 0
             && let Some(key) = shared_elements_key(source)
         {
-            shared.set(key, payloads.len() as u32)?;
+            shared.set_bits(key, payloads.len() as u32)?;
             vector::push(payloads, slice)?;
         }
         target.set_published_elements(slice);
@@ -175,7 +175,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             }
             if let Some((src_addr, count)) = source.pool_elements() {
                 let key = pool_addr_key(src_addr);
-                let known = shared.find(key);
+                let known = shared.find_bits(key);
                 if known != PointerMap::kMissing {
                     target.set_pool_elements(payloads[known as usize], count);
                     return Ok(target);
@@ -184,7 +184,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                     .class_storage()?
                     .immutable_arena
                     .alloc_slice_fill(count as usize, ConstValueDraft::zero())?;
-                shared.set(key, payloads.len() as u32)?;
+                shared.set_bits(key, payloads.len() as u32)?;
                 vector::push(payloads, dest_elems)?;
                 for i in 0..count as usize {
                     let child = self.element_draft(source, i);
@@ -322,7 +322,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         let Some(key) = shared_elements_key(value) else {
             return self.complete_elements(value);
         };
-        let known = cpp_try!(self.class_storage()).complete.find(key);
+        let known = cpp_try!(self.class_storage()).complete.find_bits(key);
         if known != PointerMap::kMissing {
             return Ok(known != 0);
         }
@@ -330,7 +330,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         cpp_try!(
             cpp_try!(self.class_storage())
                 .complete
-                .set(key, u32::from(result))
+                .set_bits(key, u32::from(result))
         );
         Ok(result)
     }

@@ -34,7 +34,10 @@ pub struct Decomposition {
     // (exact 32-byte record layout).
     pub bindings: PackedCellSlice<Link<BindingEntity>, Cell<DecompositionForm>>,
 }
-const _: () = assert!(size_of::<Decomposition>() == 32 && align_of::<Decomposition>() == 8);
+const _: () = assert!(
+    size_of::<Decomposition>() == urc_memory::host_layout(20, 32)
+        && align_of::<Decomposition>() == size_of::<usize>()
+);
 impl Decomposition {
     #[inline(always)]
     pub fn form(&self) -> DecompositionForm {
@@ -78,7 +81,10 @@ pub struct BindingFields {
     pub initializer: Link<Initializer>,
 }
 pub type BindingEntity = EntityRecord<VariableEntity, BindingFields>;
-const _: () = assert!(size_of::<BindingEntity>() == 144 && align_of::<BindingEntity>() == 8);
+const _: () = assert!(
+    size_of::<BindingEntity>() == urc_memory::host_layout(96, 144)
+        && align_of::<BindingEntity>() == 8
+);
 
 #[inline(always)]
 fn structured_binding(entity: Option<GraphRef<'_, Entity>>) -> Option<GraphRef<'_, BindingEntity>> {

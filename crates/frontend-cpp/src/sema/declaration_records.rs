@@ -150,8 +150,8 @@ pub struct RuntimeTypeEvaluation {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<RuntimeTypeEvaluation>() == 24
-        && std::mem::align_of::<RuntimeTypeEvaluation>() == 8
+    std::mem::size_of::<RuntimeTypeEvaluation>() == 3 * size_of::<usize>()
+        && std::mem::align_of::<RuntimeTypeEvaluation>() == size_of::<usize>()
 );
 
 impl Zeroed for RuntimeTypeEvaluation {
@@ -270,8 +270,8 @@ pub struct RepeatedTypeEvaluation {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<RepeatedTypeEvaluation>() == 24
-        && std::mem::align_of::<RepeatedTypeEvaluation>() == 8
+    std::mem::size_of::<RepeatedTypeEvaluation>() == 3 * size_of::<usize>()
+        && std::mem::align_of::<RepeatedTypeEvaluation>() == size_of::<usize>()
 );
 
 impl Zeroed for RepeatedTypeEvaluation {
@@ -442,7 +442,8 @@ pub struct DeferredBody<'a> {
     pub constant: Option<InArena<'a, VariableEntity>>,
 }
 const _: () = assert!(
-    std::mem::size_of::<DeferredBody<'_>>() == 64 && std::mem::align_of::<DeferredBody<'_>>() == 8
+    std::mem::size_of::<DeferredBody<'_>>() == size_of::<[usize; 8]>()
+        && std::mem::align_of::<DeferredBody<'_>>() == size_of::<usize>()
 );
 impl DeferredBody<'_> {
     #[inline(always)]

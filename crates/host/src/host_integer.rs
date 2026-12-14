@@ -2,8 +2,9 @@
 use std::ffi::{c_char, c_int};
 use std::ptr;
 
-// SAFETY: pinned x86-64 Linux libc has the C ABI below; unsigned long is u64.
+// SAFETY: strtoul on LP64 and strtoull on WASI both return a 64-bit integer.
 unsafe extern "C" {
+    #[cfg_attr(target_os = "wasi", link_name = "strtoull")]
     fn strtoul(text: *const c_char, end: *mut *mut c_char, base: c_int) -> u64;
 }
 

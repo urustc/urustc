@@ -1731,8 +1731,8 @@ impl<E, D> CppDefault for PairedOptChildListCell<E, D> {
 }
 
 const _: () = assert!(
-    size_of::<PairedOptChildListCell<u8, *const u8>>() == 32
-        && align_of::<PairedOptChildListCell<u8, *const u8>>() == 8
+    size_of::<PairedOptChildListCell<u8, *const u8>>() == 4 * size_of::<usize>()
+        && align_of::<PairedOptChildListCell<u8, *const u8>>() == size_of::<usize>()
 );
 
 /// Compact 16-byte `#[repr(C)]` arena-owned slice of `&T` references paired
@@ -1940,12 +1940,12 @@ impl<T, Aux, Extra, Extra2> PackedRefSlice<T, Aux, Extra, Extra2> {
 
 const _: () = {
     assert!(
-        size_of::<PackedRefSlice<u64, u32, u64>>() == 16
-            && std::mem::align_of::<PackedRefSlice<u64, u32, u64>>() == 8
+        size_of::<PackedRefSlice<u64, u32, u64>>() == crate::host_layout(12, 16)
+            && std::mem::align_of::<PackedRefSlice<u64, u32, u64>>() == size_of::<usize>()
     );
     assert!(
-        size_of::<PackedRefSlice<u64, u32, u64, u32>>() == 16
-            && std::mem::align_of::<PackedRefSlice<u64, u32, u64, u32>>() == 8
+        size_of::<PackedRefSlice<u64, u32, u64, u32>>() == crate::host_layout(12, 16)
+            && std::mem::align_of::<PackedRefSlice<u64, u32, u64, u32>>() == size_of::<usize>()
     );
 };
 
@@ -1985,7 +1985,8 @@ type CountedByteTypes<A, B> = PhantomData<(fn(A) -> A, fn(B) -> B)>;
 pub struct CountedByteLink<A, B>(*const CountedByteHeader<A, B>, CountedByteTypes<A, B>);
 
 const _: () = assert!(
-    size_of::<CountedByteLink<u8, bool>>() == 8 && align_of::<CountedByteLink<u8, bool>>() == 8
+    size_of::<CountedByteLink<u8, bool>>() == size_of::<usize>()
+        && align_of::<CountedByteLink<u8, bool>>() == size_of::<usize>()
 );
 
 impl<A, B> CountedByteLink<A, B> {
@@ -2520,11 +2521,11 @@ impl<P, Aux, A, B, C> CppDefault for ParallelLinkGroup3<P, Aux, A, B, C> {
 
 const _: () = {
     type G = ParallelLinkGroup3<u64, Cell<u32>, u64, u64, u64>;
-    assert!(size_of::<G>() == 40 && align_of::<G>() == 8);
+    assert!(size_of::<G>() == crate::host_layout(24, 40) && align_of::<G>() == size_of::<usize>());
     assert!(std::mem::offset_of!(G, primary) == 0);
-    assert!(std::mem::offset_of!(G, a) == 16);
-    assert!(std::mem::offset_of!(G, b) == 24);
-    assert!(std::mem::offset_of!(G, c) == 32);
+    assert!(std::mem::offset_of!(G, a) == crate::host_layout(12, 16));
+    assert!(std::mem::offset_of!(G, b) == crate::host_layout(16, 24));
+    assert!(std::mem::offset_of!(G, c) == crate::host_layout(20, 32));
 };
 
 type SliceTag<T, Aux> = PhantomData<(*const T, fn(Aux) -> Aux)>;
@@ -2640,8 +2641,8 @@ impl<T, Aux> CppDefault for PackedCellSlice<T, Aux> {
 }
 
 const _: () = assert!(
-    size_of::<PackedCellSlice<u64, Cell<u32>>>() == 16
-        && std::mem::align_of::<PackedCellSlice<u64, Cell<u32>>>() == 8
+    size_of::<PackedCellSlice<u64, Cell<u32>>>() == crate::host_layout(12, 16)
+        && std::mem::align_of::<PackedCellSlice<u64, Cell<u32>>>() == size_of::<usize>()
 );
 
 // Empty lists, the value a zeroed C++ member holds.
@@ -3420,7 +3421,7 @@ pub struct SafeLookaheadCursor<'a, C: SafeSpellingCursor + ?Sized> {
 const _: () = assert!(
     size_of::<
         SafeLookaheadCursor<'static, dyn SafeSpellingCursor<Meta = u32, Id = u32, Failure = ()>>,
-    >() == 24
+    >() == 3 * size_of::<usize>()
 );
 
 /// One demanded token from a [`SafeLookaheadCursor`].
@@ -3584,8 +3585,8 @@ impl<'a> CompactBytes<'a> {
     }
 }
 
-const _: () = assert!(size_of::<CompactBytes<'static>>() == 16);
-const _: () = assert!(size_of::<Option<CompactBytes<'static>>>() == 16);
+const _: () = assert!(size_of::<CompactBytes<'static>>() == 2 * size_of::<usize>());
+const _: () = assert!(size_of::<Option<CompactBytes<'static>>>() == 2 * size_of::<usize>());
 
 /// A `Copy` header `H` packed immediately before `(len: u32, ptr: Option<NonNull<u8>>)`
 /// for `'a`. When `H` is 12 bytes (align 4), total size is 24 bytes (align 8)
@@ -4573,10 +4574,13 @@ unsafe impl<'id, A: 'id, B: 'id> super::arena_h::EraseInArena<'id> for EitherSli
 
 const _: () = {
     assert!(
-        size_of::<EitherSliceDraft<'static, u32, u64>>() == 16
-            && align_of::<EitherSliceDraft<'static, u32, u64>>() == 8
+        size_of::<EitherSliceDraft<'static, u32, u64>>() == crate::host_layout(12, 16)
+            && align_of::<EitherSliceDraft<'static, u32, u64>>() == size_of::<usize>()
     );
-    assert!(size_of::<EitherSlice<u32, u64>>() == 16 && align_of::<EitherSlice<u32, u64>>() == 8);
+    assert!(
+        size_of::<EitherSlice<u32, u64>>() == crate::host_layout(12, 16)
+            && align_of::<EitherSlice<u32, u64>>() == size_of::<usize>()
+    );
 };
 
 #[cfg(test)]

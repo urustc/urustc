@@ -334,7 +334,7 @@ pub struct Stat {
     pub padding: i32,
     pub rdev: u64,
     pub size: i64,
-    pub block_size: i64,
+    pub block_size: std::ffi::c_long,
     pub blocks: i64,
     pub times: [i64; 6],
     pub reserved: [i64; 3],
@@ -352,7 +352,7 @@ unsafe extern "C" {
 // call and retains no pointer. It removes files or empty directories as in C++.
 unsafe extern "C" {
     pub fn remove(path: *const std::ffi::c_char) -> c_int;
-    #[link_name = "__isoc23_fscanf"]
+    #[cfg_attr(not(target_os = "wasi"), link_name = "__isoc23_fscanf")]
     fn fscanf(file: *mut c_void, format: *const c_char, ...) -> c_int;
 }
 

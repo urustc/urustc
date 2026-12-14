@@ -287,10 +287,10 @@ pub struct SpecialMemberDecl {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<SpecialMemberDecl>() == 104
-        && std::mem::align_of::<SpecialMemberDecl>() == 8
-        && std::mem::offset_of!(SpecialMemberDecl, attributes) == 88
-        && std::mem::offset_of!(SpecialMemberDecl, declared) == 96
+    std::mem::size_of::<SpecialMemberDecl>() == urc_memory::host_layout(56, 104)
+        && std::mem::align_of::<SpecialMemberDecl>() == size_of::<usize>()
+        && std::mem::offset_of!(SpecialMemberDecl, attributes) == urc_memory::host_layout(48, 88)
+        && std::mem::offset_of!(SpecialMemberDecl, declared) == urc_memory::host_layout(52, 96)
 );
 
 #[repr(C)]
@@ -412,12 +412,12 @@ pub struct EnumSpecifier {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<EnumSpecifier>() == 56
-        && std::mem::align_of::<EnumSpecifier>() == 8
-        && std::mem::offset_of!(EnumSpecifier, enumerators) == 24
-        && std::mem::offset_of!(EnumSpecifier, attributes) == 40
-        && std::mem::offset_of!(EnumSpecifier, trailing_comma) == 48
-        && std::mem::offset_of!(EnumSpecifier, location) == 52
+    std::mem::size_of::<EnumSpecifier>() == urc_memory::host_layout(32, 56)
+        && std::mem::align_of::<EnumSpecifier>() == size_of::<usize>()
+        && std::mem::offset_of!(EnumSpecifier, enumerators) == 3 * size_of::<usize>()
+        && std::mem::offset_of!(EnumSpecifier, attributes) == 5 * size_of::<usize>()
+        && std::mem::offset_of!(EnumSpecifier, trailing_comma) == 6 * size_of::<usize>()
+        && std::mem::offset_of!(EnumSpecifier, location) == urc_memory::host_layout(28, 52)
 );
 
 #[repr(C)]
