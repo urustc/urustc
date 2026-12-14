@@ -4,7 +4,7 @@ default-members = ["crates/driver", "crates/runtime", "crates/c-api"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.14.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

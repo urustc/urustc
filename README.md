@@ -4,7 +4,7 @@
 [![Benchmark queue](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg)](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml)
 <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict assignment tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 
-This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own compiler version, [compliance tests and benchmarks](validation/). The frozen cppgm v0.13.10 release provides a historical comparison. The Rust language frontend currently exposes only the shared target and program types.
+This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.10 for historical comparisons. The Rust language frontend currently exposes only the shared target and program types.
 
 [Component assignment vision](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
@@ -19,7 +19,9 @@ target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
-`urc`, `urustc` and `cppgm` enter the same compiler and report the [workspace version](Cargo.toml). The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
+urustc starts at **v0.14.0**, the next minor version after cppgm v0.13.10. Future urustc releases follow their own schedule. Existing build scripts can keep invoking `cppgm`. Running `--version` with `urc`, `urustc` or `cppgm` prints `urc` followed by the [workspace version](Cargo.toml).
+
+The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
 
 The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
 
