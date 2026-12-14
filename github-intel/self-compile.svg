@@ -1,5 +1,5 @@
-<svg data-original-label="self compile speed vs gcc" data-original-message="4.2×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="self compile speed vs gcc; Intel(R) Xeon(R) 6975P-C; measured 3b71d8107985c128f1ca293f179417a0be0dde18; 6 commits behind main: 4.2×">
-  <title>self compile speed vs gcc; Intel(R) Xeon(R) 6975P-C; measured 3b71d8107985c128f1ca293f179417a0be0dde18; 6 commits behind main: 4.2×</title>
+<svg data-original-label="self compile speed vs gcc" data-original-message="4.2×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="self compile speed vs gcc; Intel(R) Xeon(R) 6975P-C; measured 5ce4131479d1740964e6999beb97132704a54445; 0 commits behind main: 4.2×">
+  <title>self compile speed vs gcc; Intel(R) Xeon(R) 6975P-C; measured 5ce4131479d1740964e6999beb97132704a54445; 0 commits behind main: 4.2×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
