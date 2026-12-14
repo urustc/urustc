@@ -1,6 +1,6 @@
 # Tests and benchmarks
 
-The student course, full compliance suite and component assignments serve different purposes. The [course](../course/) is the cumulative cppgm student distribution. The [component plan](../assignments/) describes independent Rust exercises. The [validation submodule](../validation/cppgm) pins all upstream tests, expected outputs, benchmark manifests, drivers and reporting scripts to cppgm v0.13.9. The C++ source there is also input to the compiler bootstrap workloads.
+The student course, full compliance suite and component assignments serve different purposes. The [course](../course/) is the cumulative cppgm student distribution. The [component plan](../assignments/) describes independent Rust exercises. The [validation submodule](../validation/cppgm) pins all upstream tests, expected outputs, benchmark manifests, drivers and reporting scripts to cppgm v0.13.10. The C++ source there is also input to the compiler bootstrap workloads.
 
 ## Reproduce the suite
 

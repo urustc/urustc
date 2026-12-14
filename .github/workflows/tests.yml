@@ -221,9 +221,9 @@ jobs:
       - run: make wasm
       - name: Check 547 objects and the linked module
         run: |
-          archive=cppgm-v0.13.9-wasm32-wasip1.tar.gz
-          curl -fLsS --retry 3 -o "$archive" "https://github.com/vishvananda/cppgm/releases/download/v0.13.9/$archive"
-          echo "11cff9ce5dcc2a6482a956223673a21123b29b6dd44b8c6fa9ef0042bbb88c51  $archive" | sha256sum -c -
+          archive=cppgm-v0.13.10-wasm32-wasip1.tar.gz
+          curl -fLsS --retry 3 -o "$archive" "https://github.com/vishvananda/cppgm/releases/download/v0.13.10/$archive"
+          echo "63f75b04c4340e8f737a9855b37aaba7ed3697ea13489717de9e992306a3c483  $archive" | sha256sum -c -
           mkdir "$RUNNER_TEMP/reference"
           tar -xzf "$archive" -C "$RUNNER_TEMP/reference"
           bundle=$(dirname "$(find "$RUNNER_TEMP/reference" -name unpack_wasi_inputs.py -print -quit)")

@@ -4,7 +4,7 @@
 [![Benchmark queue](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg)](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml)
 <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict assignment tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 
-This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. The C and C++ behavior and course tests track cppgm v0.13.9. The Rust language frontend currently exposes only the shared target and program types.
+This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. The C and C++ behavior and course tests track cppgm v0.13.10. The Rust language frontend currently exposes only the shared target and program types.
 
 [Component assignment vision](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
@@ -68,11 +68,11 @@ The [student distribution](course/) retains its starter project and reference wr
 make course-test PA="1 2 3 4 16 38" BIN_DIR="$PWD/target/release"
 ```
 
-PA35 bootstrap and PA36 measurements use the separate compiler validation harness. The distribution includes 175 clean-room test changes. Its resulting Git tree is `d7287485d7da32649621cbf82a63c52c1f830c11`.
+PA35 bootstrap and PA36 measurements use the separate compiler validation harness. The distribution includes 175 clean-room test changes. Its resulting Git tree is `30e71e4f2e901555da7b1e74f8f7bdd944342833`.
 
 ## Compliance and benchmarks
 
-Initialize the pinned cppgm v0.13.9 suite with `git submodule update --init --depth 1`. See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
+Initialize the pinned cppgm v0.13.10 suite with `git submodule update --init --depth 1`. See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
 
 The table shows O3 speedups against GCC and Clang. Higher is faster. Each cell separates GitHub-hosted AMD EPYC and Intel measurements. `n/m` means no measurement for that host. Follow a badge for the measured revision and report.
 

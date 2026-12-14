@@ -34,7 +34,7 @@ Give the student the mechanisms needed to express an answer. Withhold the code t
 
 ## What PA39 can and cannot prove
 
-At cppgm v0.13.9 the 118 top-level PA39 cases break down as follows. Reproduce this table with `python3 tools/arm_cases.py` or list the units, flags, targets and test requirements with `--json`.
+At cppgm v0.13.10 the 118 top-level PA39 cases break down as follows. Reproduce this table with `python3 tools/arm_cases.py` or list the units, flags, targets and test requirements with `--json`.
 
 | PA39 group | Source | LowIR |
 | --- | ---: | ---: |

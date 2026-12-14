@@ -2,7 +2,7 @@
 #[macro_export]
 macro_rules! CPPGM_VERSION {
     () => {
-        "0.13.9"
+        "0.13.10"
     };
 }
 

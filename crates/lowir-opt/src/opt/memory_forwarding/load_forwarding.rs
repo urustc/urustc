@@ -1168,7 +1168,14 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         if missing.len() == preds {
             return Ok(false);
         }
-        self.fill_missing_loads(block, prev, id, (address, step, base_phi), pairs, missing)
+        self.fill_missing_loads(
+            block,
+            prev,
+            id,
+            (address, step, base_phi, want.offset),
+            pairs,
+            missing,
+        )
     }
 
     fn fill_missing_loads(
@@ -1176,7 +1183,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         block: BlockId,
         prev: InstId,
         id: InstId,
-        (address, step, base_phi): (Value, InstId, InstId),
+        (address, step, base_phi, offset): (Value, InstId, InstId, i64),
         mut pairs: Vec<Value>,
         missing: Vec<u32>,
     ) -> Result<bool, BadAlloc> {
@@ -1223,6 +1230,13 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 }
                 at_address =
                     crate::compat::cpp_try!(self.append_before_jump(pred, recompute, edge));
+                if base_phi != kNoId {
+                    // The incoming pointer may already include the loop stride.
+                    // Keep that displacement when translating the original address step.
+                    let mut facts = self.facts_of(recompute.ops[0]);
+                    facts.offset = facts.offset.wrapping_add(offset);
+                    self.address[at_address.index as usize] = facts;
+                }
             } else if base_phi != kNoId {
                 let body = self.body();
                 if let Some(phi_inst) = body.instructions.get(base_phi as usize) {
