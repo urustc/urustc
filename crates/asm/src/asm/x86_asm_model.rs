@@ -1,5 +1,3 @@
-//! Translation of dev/src/x86_asm_model.h.
-
 #[derive(Clone, Copy)]
 pub struct Branch {
     pub name: &'static [u8],

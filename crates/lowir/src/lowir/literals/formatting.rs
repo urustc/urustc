@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/literals.cpp.
 #[cfg(target_os = "wasi")]
 use super::extended_float_h::{IntegerExtended80, RoundExtended80};
 use super::interchange_float_h::{RoundInterchangeValue, ScanInterchangeValue, kExtended80};

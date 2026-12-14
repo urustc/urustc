@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/post_token.h.
 use super::fundamental_type_h::FundamentalType;
 use super::identifier_table_h::Identifier;
 use super::token_kind_h::TokenKind;

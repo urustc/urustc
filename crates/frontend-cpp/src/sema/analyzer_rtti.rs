@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_rtti.cpp.
 //! RTTI typing, ordered deferred-use replay and dynamic-cast facts.
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, DeferredUse, DeferredUseKind, Message, NameTypeUse,

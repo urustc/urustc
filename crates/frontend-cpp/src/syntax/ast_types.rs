@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_types.h.
-
 use super::ast_names_h::*;
 use super::identifier_table_h::Identifier;
 use super::token_kind_h::TokenKind;
@@ -707,7 +705,7 @@ pub fn TypeParameterConstraint(parameter: RefNode<'_, TemplateParameter>) -> *co
         .map_or(std::ptr::null(), |node| node.as_ptr().cast_const())
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for AttributeKind {
     const ZEROED: Self = Self(0);

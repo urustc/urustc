@@ -1,5 +1,4 @@
-// The staged functions of parser.cpp (parser_unit.rs, item E) over a real
-// parser, with a test grammar for their callees: the deferred bodies of a
+// Test deferred parsing on a live parser, with a test grammar for their callees: the deferred bodies of a
 // queue suffix, the deferred lambdas a kept region's commit parses, a
 // body deferred over real tokens and replayed, a handler sequence, and
 // declaration sequences and the translation unit over real tokens.

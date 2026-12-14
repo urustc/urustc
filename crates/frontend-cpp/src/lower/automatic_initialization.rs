@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/automatic_initialization.cpp.
-#![forbid(unsafe_code)]
 use super::conversions_h::ClassOf;
 use super::entity_records_h::VariableEntity;
 use super::function_lowering_cpp::{AutoInitType, EmissionFailure};

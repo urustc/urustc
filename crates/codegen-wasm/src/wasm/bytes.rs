@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/bytes.h.
 use crate::compat::{BadAlloc, vector};
 
 pub use super::wasm_bytes_cpp::validate_name;

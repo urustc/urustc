@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/token_kind.cpp.
 // Spelling table adapted from CPPGM PA2; (C) 2013 CPPGM Foundation. See NOTICE.
 
 use super::source_language_h::CEdition;

@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/object_aliases.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_declarations_h::{
     DeclKind, FunctionDecl, LinkageDecl, NamespaceDecl, SimpleDecl, TranslationUnit,
 };

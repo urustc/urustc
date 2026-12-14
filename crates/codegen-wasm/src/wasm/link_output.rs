@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/link_output.cpp.
-
 use super::{
     target_model_h::Target,
     wasm_bytes_h::Bytes,

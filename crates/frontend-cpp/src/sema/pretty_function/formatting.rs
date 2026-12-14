@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/pretty_function.cpp.
-#![forbid(unsafe_code)]
-
 use super::entity_records_h::{ClassEntity, EntityKind, EnumeratorEntity, NamespaceEntity};
 use super::function_records_h::FunctionEntity;
 use super::fundamental_type_cpp::FundamentalTypeName;

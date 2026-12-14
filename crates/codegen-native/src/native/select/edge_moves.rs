@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/edge_moves.cpp.
 use super::mir_facts_h::{plain_gpr, simple_inst, wide_kind, written_reg};
 use super::mir_h::*;
 use crate::compat::{BadAlloc, vector};

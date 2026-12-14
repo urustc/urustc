@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/local_lifetimes.cpp.
-
 use super::{
     machine_interval_slots_h::IntervalSlots,
     machine_model_h::MayThrow,

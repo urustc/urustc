@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_expressions.cpp.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::gnu_builtins_h::GnuTrait;
 use super::gnu_builtins_h::GnuTraitArity;
@@ -51,75 +49,61 @@ use std::ptr;
 /// reaches as `G::f` (and the staged name and constraint functions as
 /// `Self::f`).
 pub(super) trait ExpressionDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
-    /// Parser::parse_initializer_clause (lane E1).
     fn parse_initializer_clause<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_conditional_expression (lane E1).
     fn parse_conditional_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_cast_expression (lane E1).
     fn parse_cast_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::continue_expression (lane E1).
     fn continue_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
         primary: Node<'s, Expr>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_typeof_operand (lane E1).
     fn parse_typeof_operand<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_left_fold (lane E1).
     fn parse_left_fold<'s>(
         this: Ps<'_, 's, 'a, E>,
         start: u32,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_fold_rest (lane E1).
     fn parse_fold_rest<'s>(
         this: Ps<'_, 's, 'a, E>,
         start: u32,
         left: Option<Node<'s, Expr>>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_builtin_trait (lane E2).
     fn parse_builtin_trait<'s>(
         this: Ps<'_, 's, 'a, E>,
         r#trait: GnuTrait,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_postfix_expression (lane E2).
     fn parse_postfix_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_postfix_suffixes (lane E2).
     fn parse_postfix_suffixes<'s>(
         this: Ps<'_, 's, 'a, E>,
         expr: Node<'s, Expr>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_new (lane E2).
     fn parse_new<'s>(this: Ps<'_, 's, 'a, E>) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_delete (lane E2).
     fn parse_delete<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_type_trait (lane E2).
     fn parse_type_trait<'s>(
         this: Ps<'_, 's, 'a, E>,
         keyword: TokenKind,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_braced_init_list (lane E2).
     fn parse_braced_init_list<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, BracedInitList>>, ParserFailure<E>>;
-    /// Parser::parse_expression_list (lane E2; the agreed signature: the frame
+    /// Parser::parse_expression_list (the frame
     /// parameter, contract 5.2).
     fn parse_expression_list<'s>(
         this: Ps<'_, 's, 'a, E>,
         list: &mut NodeFrame<'_, 's, Expr>,
         close: TokenKind,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::collect_attribute_specifiers (lane S; the agreed signature: the
+    /// Parser::collect_attribute_specifiers (the
     /// accumulator, contract 5.2 and 6.6). C++ `collect_attributes` is
     /// `!this.st().at_attribute(0)? || G::collect_attribute_specifiers(..)?`.
     fn collect_attribute_specifiers<'s>(
@@ -128,38 +112,32 @@ pub(super) trait ExpressionDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         standard: Option<&mut bool>,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_compound_statement (lane T).
     fn parse_compound_statement<'s>(
         this: Ps<'_, 's, 'a, E>,
         new_scope: bool,
     ) -> Result<Option<Node<'s, CompoundStmt>>, ParserFailure<E>>;
-    /// Parser::parse_initializer (lane D2).
     fn parse_initializer<'s>(
         this: Ps<'_, 's, 'a, E>,
         allow_parenthesized: bool,
     ) -> Result<Option<RefNode<'s, Initializer>>, ParserFailure<E>>;
-    /// Parser::parse_template_parameter_clause (lane D2).
     fn parse_template_parameter_clause<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<RefNode<'s, TemplateParameterList>>, ParserFailure<E>>;
-    /// Parser::coroutine_operator (lane T).
     fn coroutine_operator<'s>(
         this: Ps<'_, 's, 'a, E>,
         keyword: Option<&'a Identifier>,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::coroutine_operation (lane T).
     fn coroutine_operation<'s>(
         this: Ps<'_, 's, 'a, E>,
         kind: TokenKind,
         operand: Option<Node<'s, Expr>>,
         location: u32,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parenthesized_from_name (lane E1).
     fn parenthesized_from_name<'s>(
         this: Ps<'_, 's, 'a, E>,
         start: u32,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_sizeof_operand (lane E1). The three out-parameters
+    /// Parser::parse_sizeof_operand. The three out-parameters
     /// are the C++'s.
     fn parse_sizeof_operand<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -168,28 +146,22 @@ pub(super) trait ExpressionDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         parenthesized: &mut bool,
         function_types: bool,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_lambda (lane E2).
     fn parse_lambda<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_generic_selection (lane E2, parser_c_expressions.cpp).
     fn parse_generic_selection<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_choose_expression (lane E2, parser_c_expressions.cpp).
     fn parse_choose_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::local_label (lane T): the label a name denotes in the
+    /// Parser::local_label: the label a name denotes in the
     /// innermost `__label__` scope that declares it, or the name.
     fn local_label<'s>(this: &Ps<'_, 's, 'a, E>, name: &'a Identifier) -> &'a Identifier;
-    /// Parser::parse_throw_types (lane D1's staged form).
     fn parse_throw_types<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<ArenaSlice<'s, OptRef<TypeId>>>, ParserFailure<E>>;
 }
-
-// ---- Lane E1: parser_expressions_cpp.rs up to parse_typeof_operand ----
 
 const kLogicalOrPrecedence: i32 = 3;
 
@@ -1175,7 +1147,6 @@ impl<'a, E: ParserThrown, G: ExpressionDeps<'a, E>> Staged<'a, E, G> {
     }
 }
 
-// Lane E2's functions (parser_expressions.cpp from parse_gnu_decltype_operand on).
 impl<'a, E: ParserThrown, G: ExpressionDeps<'a, E>> Staged<'a, E, G> {
     pub(super) fn parse_gnu_decltype_operand<'s>(
         mut this: Ps<'_, 's, 'a, E>,

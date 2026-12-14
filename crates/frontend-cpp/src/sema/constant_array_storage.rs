@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_array_storage.cpp.
-#![forbid(unsafe_code)]
-
 use crate::aggregates_h::IsAggregateClass;
 use crate::analyzer_h::{AnalyzerFailure, Message};
 use crate::ast_expressions_h::BracedInitList;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/image/executable_file.h.
 pub use super::arm64_macho_cpp::write_arm64_macho;
 pub use super::executable_file_cpp::{layout_executable, write_executable_file};
 pub use super::macho_executable_cpp::{layout_macho_executable, write_macho_executable};

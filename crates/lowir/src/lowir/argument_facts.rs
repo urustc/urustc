@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/argument_facts.h.
 pub use super::lowir_argument_facts_cpp::{
     valid_aggregate_shape, valid_object_classes, valid_parameter_shape, valid_this_return,
     validate_argument_facts,

@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/link_globals.cpp.
-
 use super::{
     wasm_bytes_h::Bytes,
     wasm_encoder_h::encode_expression,

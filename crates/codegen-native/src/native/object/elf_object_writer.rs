@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/elf_object_writer.cpp.
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::elf_format_h::*;

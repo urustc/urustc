@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/image/executable_file.cpp.
 use crate::compat::BadAlloc;
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::file_input::path_prefix;

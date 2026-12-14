@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/no_exceptions.cpp.
-#![forbid(unsafe_code)]
 use super::function_ir_cpp::unlink_after;
 use super::lowir_instruction_h::{SymbolId, kNoId};
 use super::lowir_model_h::is_eh_marker;

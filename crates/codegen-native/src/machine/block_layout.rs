@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/block_layout.h.
-
 use crate::compat::{BadAlloc, vector};
 
 pub use super::machine_block_layout_cpp::{find_placement_loops, placement_frequencies};

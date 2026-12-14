@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/debug_lexical_scopes.cpp.
-#![forbid(unsafe_code)]
 use super::function_lowering_h::{FunctionLowering, LexicalScope};
 use super::lowir_debug_info_h::{DebugInfo, DebugLexicalScope};
 use super::lowir_instruction_h::kNoId;

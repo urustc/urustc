@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_expressions.cpp.
 //! Original expression dispatch, arithmetic, members, casts and semantic demands.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, DeferredUse, DeferredUseKind, Message};
 use super::ast_expressions_h::{

@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/fenv.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "fenv.h",
     br###"#ifndef __CPPGM_WASI_C23_FENV_H

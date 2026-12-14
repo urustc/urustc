@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/assembly_data.cpp.
-
 use super::{
     pp_token_h::PPTokenKind,
     wasm_assembly_parser_h::{Kind, Line, Parser},

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/linker.cpp.
 use super::aarch64_link_h as aarch64;
 use super::allocation_cpp::Error;
 use super::executable_file_h::{ExecutableLayout, layout_executable, write_executable_file};

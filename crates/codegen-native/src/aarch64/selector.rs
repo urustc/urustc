@@ -1,4 +1,4 @@
-//! Frame, exception, placement and edge-query state of dev/src/aarch64/selector.h.
+//! Frame, exception, placement and edge-query state.
 use super::aarch64_abi_h::{Argument, Arguments};
 use super::aarch64_mir_h::{BitTest, BranchEstimate, Function};
 use super::aarch64_shrink_wrap_h::FrameCode;

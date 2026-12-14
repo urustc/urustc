@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/extend_forms.cpp.
 use super::asm_model_h::RegisterBank;
 use super::assembler_h::Assembler;
 use super::assembly_parser_h::{Instruction, OperandKind};

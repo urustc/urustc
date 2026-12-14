@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_compiler.cpp.
-
 use super::{
     asm_model_h::{AO_EXIT_TAG, AO_FLAG, AP_NORETURN, kNoId},
     backend_options_h::Options,

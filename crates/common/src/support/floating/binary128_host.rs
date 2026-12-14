@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/floating/binary128_host.cpp.
-
 use super::binary128_h::{Bits, finite, nan, negative};
 use super::binary128_internal_h::{Decoded, Wide, decode, length, rounded, rounded_shift};
 use crate::compat::{BadAlloc, long_double::LongDouble};

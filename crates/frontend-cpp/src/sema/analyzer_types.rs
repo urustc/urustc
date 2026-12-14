@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_types.cpp.
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, DeclaratorUse, Message, NameTypeUse, OptExprNode,

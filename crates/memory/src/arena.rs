@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/memory/arena.h.
-
 use super::{BadAlloc, CppDefault};
 use std::convert::Infallible;
 use std::marker::PhantomData;
@@ -1451,7 +1449,7 @@ pub struct ExtendedRecord<B, E> {
 
 type BrandedSlice<'id, T> = PhantomData<(&'id [T], fn(&'id ()) -> &'id ())>;
 /// Exact 16-byte growable arena buffer (`{ ptr, len, cap }`) branded to a
-/// monotonic arena `'id` (C++ `Checkpoints` in `lookup.h`).
+/// monotonic arena `'id` for lookup checkpoints.
 #[repr(C)]
 pub struct ArenaGrowBuf<'id, T: Copy> {
     data: *mut T,

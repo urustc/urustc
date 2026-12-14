@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/source_assembly.h.
 use super::{
     lowir_instruction_h::kNoId,
     wasm_mir_h::{Op, ValueType},

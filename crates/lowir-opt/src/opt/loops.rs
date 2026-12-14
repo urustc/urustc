@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loops.h.
 use super::lowir_instruction_h::{BlockId, Value, kNoId};
 use crate::compat::indexed::OwnedLoopIntervals;
 
@@ -33,9 +32,6 @@ pub struct Located {
     pub offset: i64,
     pub known: bool,
 }
-
-// find_loops, in_loop and locate are declared here in C++; their bodies belong
-// to the separate loops_cpp module. Rust has no non-FFI forward declarations.
 
 // The source's default member initializers for this independent address fact.
 #[derive(Clone, Copy)]

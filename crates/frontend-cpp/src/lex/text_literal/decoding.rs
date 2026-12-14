@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/text_literal.cpp.
-
 use super::char_classes_h::{HexDigitValue, IsHexDigit, IsOctalDigit, IsUniversalCharacterValue};
 use super::fundamental_type_h::FundamentalType;
 use super::text_literal_h::{

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_types.cpp.
 use super::dwarf_bytes_h::DwarfBytes;
 use super::dwarf_format_h::{Attribute as DwarfAttribute, Form, Tag};
 use super::dwarf_lines_h::Variable;

@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/char_classes.h.
-
 pub use super::char_classes_cpp::{
     IsAnnexE1Allowed, IsAnnexE2DisallowedInitially, IsBasicSourceCharacter,
     IsC99IdentifierCharacter,

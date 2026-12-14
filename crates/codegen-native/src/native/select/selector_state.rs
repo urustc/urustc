@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/selector_state.h.
 use super::allocation_structures_h::{PressureTree, RangeOr};
 use super::call_abi_h::{CallLayout, CallLayoutCache};
 use super::flat_map_h::{FlatMap, FlatMapHash};

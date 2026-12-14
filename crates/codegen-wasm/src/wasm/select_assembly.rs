@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_assembly.cpp.
 use super::{
     asm_model_h::{AL_REGISTER, AO_EXIT_TAG, AO_FLAG, AP_NORETURN},
     lowir_assembly_h::{AssemblyAlternative, AssemblyModule, AssemblyOperand},

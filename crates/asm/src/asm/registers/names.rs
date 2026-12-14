@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/registers.cpp.
 use super::asm_model_h::{Register, RegisterBank};
 use crate::compat::byte_string::{ByteString, StringError};
 const kGpr: [[&[u8]; 4]; 16] = [

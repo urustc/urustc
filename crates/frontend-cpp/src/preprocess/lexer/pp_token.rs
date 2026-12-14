@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/pp_token.h.
-
 use super::identifier_table_h::Identifier;
 use super::token_kind_h::TokenKind;
 

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/branch_layout.cpp.
 use super::block_placement_h::{
     PlacingFrequency, block_frequencies_scoped, place_blocks, place_cold_blocks,
 };

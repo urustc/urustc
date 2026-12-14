@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/unwind_rules.cpp.
 use super::{
     allocation_cpp::Error,
     backend_error_h::BackendError,

@@ -1,4 +1,3 @@
-//! Translation of dev/lowir_library-scaffold.cpp.
 //! The source's failing entry points are exported only in the scaffold build.
 use std::ffi::{c_char, c_int};
 use std::ptr;

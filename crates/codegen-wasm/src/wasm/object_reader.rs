@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_reader.h.
-
 pub use super::wasm_archive_cpp::read_link_file;
 pub use super::wasm_object_code_cpp::{decode_object_chunk, validate_object_code};
 pub use super::wasm_object_constants_cpp::{

@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/backend.cpp.
-#![forbid(unsafe_code)]
 pub use crate::allocation_cpp::{Error, ErrorKind};
 use crate::backend_h::BackendOptions;
 use crate::compat::byte_string::ByteString;

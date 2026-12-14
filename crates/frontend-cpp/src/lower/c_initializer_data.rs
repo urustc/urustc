@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/c_initializer_data.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_expressions_h::{BracedInitList, Expr};
 use super::c_initializer_h::*;
 use super::c_initializer_intervals_h::{CArrayRectangle, WinningInitializerRectangles};

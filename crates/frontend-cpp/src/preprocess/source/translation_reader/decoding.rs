@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/translation_reader.cpp.
-
 use super::source_buffer_h::{SourceError, SourceFailure};
 use super::translation_reader_h::*;
 use super::utf8_h::{DecodeUtf8, DescribeUtf8DecodeStatus, Utf8DecodeStatus};

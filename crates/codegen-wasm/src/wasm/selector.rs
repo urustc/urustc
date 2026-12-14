@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/selector.h.
 use super::{
     function_ir_h::Cfg,
     lowir_instruction_h::{BlockId, InstId, Value},

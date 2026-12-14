@@ -1,5 +1,3 @@
-//! Translation of dev/src/backend/compile.cpp.
-
 use super::{
     aarch64_backend_h, aarch64_link_h,
     allocation_cpp::{Error, ErrorKind},

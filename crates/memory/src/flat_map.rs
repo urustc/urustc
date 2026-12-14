@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/flat_map.h.
-
 use super::bad_alloc::BadAlloc;
 use super::cpp_default::CppDefault;
 use std::mem::{self, MaybeUninit};

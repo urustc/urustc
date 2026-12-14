@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-// Translation of dev/src/preprocess/macro/macro_expander.cpp.
-
 use super::super::arena_h::MonotonicArena;
 use super::super::gnu_builtins_h::{FindGnuTrait, GnuTrait, IsGnuKeyword, ProvidedBuiltinVersion};
 use super::super::hide_sets_h::HideSets;

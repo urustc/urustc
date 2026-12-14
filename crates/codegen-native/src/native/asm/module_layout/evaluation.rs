@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module_layout.cpp.
 use super::{
     aarch64_assembler_cpp::append_code_padding,
     allocation_cpp::Error,

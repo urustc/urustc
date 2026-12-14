@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/preprocessor_names.cpp.
-
 use super::arena_h::ArenaNode;
 use super::identifier_table_h::{Identifier, IdentifierTable, InternError};
 use super::preprocessor_names_h::{IdentifierRole, PreprocessorNames};

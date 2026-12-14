@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/ast_clone.h.
 pub use super::ast_clone_cpp::PackExpander;
 use super::ast_h::*;
 use super::identifier_table_h::Identifier;

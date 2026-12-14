@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/analyzer_virtual.cpp.
 //! Original virtual declaration, override, completion, table and query bodies.
 //! External semantic phases retain their own mapped owners and readiness.
-#![forbid(unsafe_code)]
 
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, GroupSubobject, Message, OverrideStep, PendingOverride,

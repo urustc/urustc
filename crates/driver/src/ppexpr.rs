@@ -1,5 +1,5 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/ppexpr.cpp, including the unwrapped batch fallback.
+//! Command-line and batch processing for ppexpr.
 
 use super::controlling_expression_h::{
     ControllingExpressionEvaluator, ControllingExpressionResult, ControllingExpressionStatus,

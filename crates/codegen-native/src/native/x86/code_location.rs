@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/x86/code_location.h.
 use crate::lowir_instruction_h::DebugLocation;
 
 #[repr(C)]

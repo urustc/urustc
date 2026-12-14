@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/type_table.h.
 //! The monotonic arena is borrowed for `'g`, not owned. It outlives all demands
 //! and returned types without rewind. Scratch persists for nested canonicalization.
-#![forbid(unsafe_code)]
 use super::flat_map_h::FlatMap;
 use super::fundamental_type_h::{
     FundamentalType, FundamentalTypeSizeForTarget, kFundamentalTypeCount,

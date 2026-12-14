@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/bit_forms.cpp.
 use super::assembler_h::{Assembler, fits_operation};
 use super::assembly_parser_h::{Instruction, OperandKind, Relocation};
 use super::emitter_cpp::Error;

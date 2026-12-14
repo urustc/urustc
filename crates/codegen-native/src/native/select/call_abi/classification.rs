@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/call_abi.cpp.
 use crate::backend_error_h::BackendError;
 use crate::call_abi_h::{ArgClass, ArgLayout, ArgPart, CallLayout};
 use crate::compat::BadAlloc;

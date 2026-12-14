@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/exception_layout.cpp.
 use super::{
     function_ir_h::{BF_HANDLER, Cfg, build_cfg_light},
     lowir_instruction_h::{SymbolId, kNoId},

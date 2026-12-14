@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/edges.cpp.
-
 use super::aarch64_abi_h::memory_value;
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::{Fixup, Op};

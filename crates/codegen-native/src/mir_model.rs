@@ -1,5 +1,3 @@
-//! Translation of dev/src/mir_model.h.
-
 use super::lowir_model_h;
 pub use super::registers_h::*;
 use std::ffi::CStr;

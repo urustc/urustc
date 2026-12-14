@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/reader_counts.h.
 use super::function_ir_h::unlink_after;
 use super::lowir_instruction_h::{BlockId, InstId, TempId, kNoId};
 use super::lowir_program_h::FunctionBody;

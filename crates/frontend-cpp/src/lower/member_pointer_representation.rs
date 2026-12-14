@@ -1,5 +1,3 @@
-//! Translation of lower/member_pointer_representation.cpp.
-#![forbid(unsafe_code)]
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, Place, RValue};
 use super::lowir_instruction_h::Value;

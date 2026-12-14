@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/scalar_fold.h.
 use super::lowir_instruction_h::{Constant, Value};
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::Type;
@@ -14,8 +13,6 @@ pub fn literal_constant(body: &FunctionBody, value: Value, out: &mut Constant) -
     true
 }
 
-// Rust has no free-function forward declarations. Each declaration retains its
-// separate implementation body in the mapped scalar_fold_cpp module.
 pub use super::scalar_fold_cpp::{
     fold_binary, fold_compare, fold_convert, fold_copy, fold_identical_phi, fold_numeric_index,
     fold_unary, integer_bits, integer_constant, integer_of, is_all_ones, is_integer,

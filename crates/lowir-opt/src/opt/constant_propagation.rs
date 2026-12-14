@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/constant_propagation.cpp.
-
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::SBM_INTERNAL;
 use super::lowir_instruction_h::*;

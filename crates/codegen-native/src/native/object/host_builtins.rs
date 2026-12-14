@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/host_builtins.h.
 use std::ffi::CStr;
 
 pub const kHostBuiltinCount: usize = 9;

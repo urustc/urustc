@@ -1,5 +1,3 @@
-//! Translation of dev/src/opt/code_sinking.cpp.
-#![forbid(unsafe_code)]
 use super::function_ir_cpp::{DominanceColumns, MarkedInstructions};
 use super::function_ir_h::*;
 use super::loops_cpp::find_loops;

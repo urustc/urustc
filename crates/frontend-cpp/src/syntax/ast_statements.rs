@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_statements.h.
-
 use super::ast_expressions_h::*;
 use super::ast_names_h::*;
 use super::ast_types_h::*;
@@ -256,7 +254,7 @@ pub struct AsmStmt {
     pub outputs: ListLink<AsmOperand>,
     pub inputs: ListLink<AsmOperand>,
     pub clobbers: ListLink<SpellingLink>,
-    // The typed assembly packet (sema/asm_statements.h).
+    // The typed assembly packet.
     pub program: Link<sema::AsmProgram>,
 }
 
@@ -658,7 +656,7 @@ impl CppDefault for AmbiguousStmt {
     }
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for AsmOperand {
     const ZEROED: Self = Self {

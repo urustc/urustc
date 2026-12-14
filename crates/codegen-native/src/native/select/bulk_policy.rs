@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/bulk_policy.h.
 pub fn direct_copy(bytes: u64, align: u64, wide: bool) -> bool {
     bytes <= 32 || (bytes <= 64 && align >= 8) || (wide && bytes <= 256)
 }

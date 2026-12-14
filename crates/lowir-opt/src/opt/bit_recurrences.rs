@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/bit_recurrences.h.
 use super::flat_map_h::FlatMap;
 use super::lowir_instruction_h::{InstId, SymbolId, TempId};
 use crate::compat::CppDefault;
@@ -24,7 +23,7 @@ impl CppDefault for BitTableKey {
 pub struct BitTableHash;
 
 // One optimization unit owns this pool separately from FunctionContext. The
-// context observes it through a nullable raw pointer, just as in passes.h.
+// context observes it through a nullable raw pointer.
 #[repr(C)]
 pub struct BitTablePool {
     pub tables: FlatMap<BitTableKey, SymbolId, BitTableHash>,

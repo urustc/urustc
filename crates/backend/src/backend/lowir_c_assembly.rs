@@ -1,4 +1,3 @@
-//! Translation of dev/src/backend/lowir_c_assembly.cpp.
 use super::allocation_cpp::Error;
 use super::asm_model_h as model;
 use super::assembly_packet_h::PacketInput;

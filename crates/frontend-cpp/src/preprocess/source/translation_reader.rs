@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/translation_reader.h.
-
 use super::source_buffer_h::{SourceBuffer, SourceFailure};
 use crate::compat::reentrant::Slot;
 use std::cell::RefCell;

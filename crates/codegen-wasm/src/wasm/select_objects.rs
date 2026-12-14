@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_objects.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Value, kNoId},
     lowir_types_h::{Opcode, TypeKind, storage_bytes},

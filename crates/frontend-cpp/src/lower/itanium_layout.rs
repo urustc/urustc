@@ -1,5 +1,4 @@
-//! Translation of dev/src/lower/itanium_layout.cpp: original Itanium table rows.
-#![forbid(unsafe_code)]
+//! Original Itanium table rows.
 
 use super::entity_records_h::{BaseClass, ClassEntity};
 use super::flat_map_h::FlatMapHash;

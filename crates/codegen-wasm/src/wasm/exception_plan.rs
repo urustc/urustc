@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/exception_plan.cpp.
 use super::{
     function_ir_h::{build_cfg_edges, is_eh_instruction},
     lowir_instruction_h::{SymbolId, kNoId},

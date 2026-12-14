@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/vex_forms.cpp.
 use super::asm_model_h::{Register, RegisterBank};
 use super::assembler_h::{Assembler, RM, fits_operation};
 use super::assembly_parser_h::{Instruction, OperandKind};

@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/pp_lexer_punctuators.cpp.
-
 use super::pp_lexer_h::PPLexer;
 use super::pp_token_h::*;
 use super::source_buffer_h::SourceFailure;

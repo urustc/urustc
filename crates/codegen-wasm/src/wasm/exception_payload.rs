@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/exception_payload.cpp.
 use super::{
     lowir_instruction_h::{Instruction, kNoId},
     lowir_types_h::{ExceptionAbi, Type, TypeKind},

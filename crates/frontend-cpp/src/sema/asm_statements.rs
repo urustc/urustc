@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/asm_statements.h.
-#![forbid(unsafe_code)]
-
 use super::assembly_packet_h::Packet;
 use super::constant_values_h::ConstValue;
 use crate::compat::arena_link::Link;

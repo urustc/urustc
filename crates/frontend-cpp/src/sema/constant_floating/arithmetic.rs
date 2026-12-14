@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_floating.cpp.
-#![forbid(unsafe_code)]
-
 use super::binary128_h as binary128;
 use super::constant_values_h::{
     Binary128Type, Binary128Value, ConstValueDraft, FloatingValue, IntegerValue, ValueKind,

@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/local_mangling.cpp.
-#![forbid(unsafe_code)]
-
 use super::abi_graph_h::AbiNode;
 use super::ast_declarations_h::{
     ClassDecl, ClassSpecifier, Decl, DeclKind, FunctionDecl, LinkageDecl, NamespaceDecl,

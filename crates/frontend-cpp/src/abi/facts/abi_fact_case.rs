@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/facts/abi_fact_case.h.
 use super::abi_fact_reader_cpp::kFactVocabulary;
 use super::abi_graph_h::{ABI_NONE, AbiGraph, AbiNode, GraphError};
 use super::abi_mangle_h::{self, *};
@@ -273,9 +272,6 @@ impl Drop for FunctionFacts {
     }
 }
 
-// Out-of-line methods remain in their two mapped cpp files as they are
-// translated. Rust has no separate inherent method declarations; no stub
-// bodies stand in for the still-pending definitions/target reader.
 // The C++ destroys members in reverse declaration order: scratch_, then
 // definition_index_, then definitions_. Rust drops fields in declaration
 // order, so they are declared first in that order; with no Drop impl the

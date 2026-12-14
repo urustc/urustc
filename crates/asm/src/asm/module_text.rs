@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_text.h.
 use super::{
     asm_model_h::Register,
     assembly_parser_h::{AssemblyError, LabelUse, SymbolUse},

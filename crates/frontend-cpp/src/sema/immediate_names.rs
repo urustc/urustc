@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/immediate_names.cpp.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, ImmediateName};
 use super::ast_expressions_h::*;
 use super::ast_types_h::Initializer;

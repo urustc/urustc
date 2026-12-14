@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/integer.cpp.
 use super::aarch64_abi_h::memory_value;
 use super::aarch64_logical_immediate_h::logical_immediate;
 use super::aarch64_mir_h::{BitTest, Fixup, Op, nzcv_satisfying};

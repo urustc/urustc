@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/preprocess/preprocessor.h.
-
 use super::arena_h::{ArenaNode, MonotonicArena};
 use super::c_float_pragmas_h::{CFloatPragma, CPragmaSetting};
 use super::controlling_expression_h::{ControllingExpressionEvaluator, MacroDefinitionQueryBase};

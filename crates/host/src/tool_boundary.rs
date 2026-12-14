@@ -1,5 +1,5 @@
 //! Borrow the host argv without collecting/copying it. Per-argument std::string
-//! construction remains in the mapped HasBatchStdinArg loop, including failures.
+//! construction remains in the HasBatchStdinArg loop, including failures.
 
 use std::ffi::{CStr, c_char, c_int};
 

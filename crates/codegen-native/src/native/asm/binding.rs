@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/binding.h.
 use super::{
     asm_model_h as model,
     assembly_parser_h::Instruction,

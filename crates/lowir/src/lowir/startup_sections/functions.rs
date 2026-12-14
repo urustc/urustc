@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/startup_sections.cpp.
 use super::lowir_instruction_h::kNoId;
 use super::lowir_program_h::{Program, SymbolKind, is_function_kind};
 use super::lowir_startup_sections_h::{StartupFunction, finalizer_section, initializer_section};

@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_wide_arithmetic.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Value},
     lowir_types_h::{BinaryOp, ComparePredicate},

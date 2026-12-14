@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/assembly_writer.cpp.
 use super::{
     wasm_bytes_h::Bytes,
     wasm_mir_h::{

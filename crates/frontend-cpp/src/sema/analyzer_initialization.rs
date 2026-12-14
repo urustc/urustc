@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_initialization.cpp.
 use super::aggregates_h::{
     InitializesSubaggregate, IsAggregateClass, IsSubaggregate, ListUnionMemberRef, PartList,
     UnionListMemberRef,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_input_relocations.cpp.
 use super::aarch64_link_h as aarch64;
 use super::macho_reader_h::Reader;
 use super::object_file_h::*;

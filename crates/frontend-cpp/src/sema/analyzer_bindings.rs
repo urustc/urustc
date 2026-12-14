@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_bindings.cpp.
 //! Decomposer retains its lexical lifetime and borrowed stationary graph identities.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, DeclaratorUse, Message};
 use super::ast_declarations_h::SimpleDecl;

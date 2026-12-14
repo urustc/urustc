@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/wide_helpers.cpp.
 use super::{
     ir_symbol_model_h::{CUM_NO, LLM_C, SBM_STRONG},
     lowir_builder_cpp::make_instruction,

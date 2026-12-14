@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/block_lanes.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{locate_steps, strided_address, strided_apart};
 use super::loops_h::Located;

@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/time.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "time.h",
     br###"#ifndef __CPPGM_WASI_C23_TIME_H

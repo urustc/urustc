@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/local_cleanup.cpp.
-
 use super::{
     wasm_local_lifetimes_h::reuse_locals,
     wasm_mir_h::{Function, Op},

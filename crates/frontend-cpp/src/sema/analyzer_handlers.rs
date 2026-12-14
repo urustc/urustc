@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/analyzer_handlers.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_bodies_cpp::handler_queries::{Declared, Query, Syntax, TypeId};
 use super::analyzer_h::AnalyzerFailure;
 use super::ast_expressions_h::{Expr, ThrowExpr};

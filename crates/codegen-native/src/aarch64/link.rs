@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/link.h.
 pub use super::aarch64_inputs_cpp::read_input;
 pub use super::aarch64_link_cpp::apply_relocation;
 pub use super::aarch64_runtime_cpp::add_startup;

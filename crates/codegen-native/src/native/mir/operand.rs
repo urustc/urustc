@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/mir/operand.h.
 use crate::lowir_instruction_h::{Literal, kNoId};
 use crate::lowir_types_h::TypeKind;
 pub use crate::mir_model_h::*;
@@ -136,7 +135,6 @@ impl Operand {
     }
 }
 impl PartialEq for Operand {
-    // operator== is defined in native/select/operands.cpp, not this header.
     fn eq(&self, other: &Self) -> bool {
         crate::operands_cpp::operand_equal(self, other)
     }

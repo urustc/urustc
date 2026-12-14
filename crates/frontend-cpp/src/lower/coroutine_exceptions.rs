@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/coroutine_exceptions.cpp.
-#![forbid(unsafe_code)]
 use super::{
     coroutine_frame_h::{
         CoroutineBody, CoroutineFrameLayout, CoroutineStartup, CoroutineSuspension, StartupObject,

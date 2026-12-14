@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/declared_deduction_guides.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{AnalyzerFailure, Message};
 use super::class_deduction_guides_cpp::{
     DeclaredGuideRegistration, DeclaredGuideResult, DeclaredGuideSite, register_declared_guide,

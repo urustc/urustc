@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_member_pointers.cpp.
 //! Member access/casts, base paths and composite pointer types.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_keys_h::EntityPair;

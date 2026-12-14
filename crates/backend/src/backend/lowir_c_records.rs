@@ -1,5 +1,3 @@
-//! Translation of dev/src/backend/lowir_c_records.cpp.
-
 use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_cpp::{r#type, valid_type};
 use super::backend_lowir_c_module_h::{BodyRecords, CppgmLowir, ErrorText, Record};

@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/analyzer_coroutine_allocation.cpp.
-#![forbid(unsafe_code)]
-
 use super::analysis_records_h::Resolution;
 use super::analyzer_coroutines_cpp::allocation_owner::{Chosen, Frame, Lookup};
 use super::analyzer_h::AnalyzerFailure;

@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/declaration_records.h.
 //! Scratch identities preserve their analyzer owner's lifetime; no graph borrow
 //! spans a demand. Scalar storage remains indeterminate until source assignment.
-#![forbid(unsafe_code)]
 use super::ast_declarations_h::FunctionBody;
 use super::ast_expressions_h::Expr;
 use super::ast_names_h::{Name, NameComponentKind};

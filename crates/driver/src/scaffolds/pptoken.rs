@@ -1,6 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Literal translation of dev/pptoken-scaffold.cpp. The working pptoken tool
-//! never dispatches this distinct frozen source's original scaffold behavior.
 use super::DebugPPTokenStream_h::DebugPPTokenStream;
 use super::IPPTokenStream_h::IPPTokenStream;
 use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
@@ -44,7 +42,7 @@ pub fn HexCharToValue(c: i32) -> Result<i32, ToolFailure> {
 /// The translation unit's four original global owners. The standalone scaffold
 /// boundary constructs these before main, retains them through the invocation,
 /// then destroys them in reverse order before standard stream teardown. The
-/// Rust library has several independent C++ mains, so linking this mapped module
+/// Rust library has several independent C++ mains, so linking this module
 /// must not initialize another executable's globals in a working compiler tool.
 pub struct Globals {
     pub SimpleEscapeSequence_CodePoints: UnorderedSet<i32>,

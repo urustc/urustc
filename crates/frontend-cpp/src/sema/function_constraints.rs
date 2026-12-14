@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/function_constraints.cpp.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, ConstraintOverload, ConstraintOverloadKey, Message,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_expand.h.
 use super::{
     asm_model_h::{Dialect, Register},
     assembly_module_text_h::{ModuleError, ModuleLine},

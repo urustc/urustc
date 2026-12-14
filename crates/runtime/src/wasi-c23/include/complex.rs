@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/complex.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "complex.h",
     br###"#ifndef __CPPGM_WASI_C23_COMPLEX_H

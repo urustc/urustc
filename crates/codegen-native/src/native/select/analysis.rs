@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/analysis.cpp.
-#![forbid(unsafe_code)]
 use super::allocation_cpp::Error as SelectionError;
 use super::bulk_policy_h::{always_direct_zero, direct_copy};
 use super::call_abi_cpp::{Error, value_align, value_bytes};

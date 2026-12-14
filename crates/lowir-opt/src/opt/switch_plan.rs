@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/switch_plan.h.
 pub use super::switch_plan_cpp::{cluster_switch_cases, dense_switch, native_table};
 
 #[repr(C)]

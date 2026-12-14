@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/name_table.h.
-
 use super::{arena_h::Arena, owned::Owned};
 
 // A dense name identity; 0 is "no name".

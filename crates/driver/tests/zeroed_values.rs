@@ -1,6 +1,6 @@
 //! `Zeroed::ZEROED` is the value a C++ memset of the record leaves: for
 //! records without padding, the same bytes as `mem::zeroed()`. Those byte
-//! checks are cppgm-memory's `tests/zeroed_bytes.rs`; these read the members.
+//! checks are urc-memory's `tests/zeroed_bytes.rs`; these read the members.
 use std::cell::Cell;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;

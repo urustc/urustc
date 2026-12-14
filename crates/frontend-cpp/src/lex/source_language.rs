@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/source_language.h.
-
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SourceLanguage(pub u8);

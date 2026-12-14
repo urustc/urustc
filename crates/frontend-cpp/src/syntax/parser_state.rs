@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_state.h.
-#![forbid(unsafe_code)]
 use super::arena_h::{Arena, Mark, MonotonicArena};
 use super::ast_h::*;
 use super::fundamental_type_h::FundamentalType;
@@ -815,11 +813,6 @@ impl TemplateListKey {
     }
 }
 impl<E: ParserThrown> ParserState<'_, E> {
-    // Non-inline declarations resolve in their frozen implementation modules:
-    // parser_names.cpp: current_instantiation, record_parameter_base,
-    // parameter_base_lookup, argument_class, specialization_record, typedef_record.
-    // parser_specifiers.cpp: scope_pending. They remain pending with those files;
-    // Rust has no standalone inherent method declaration without a body.
     // parse_deferred_lambdas is the derived grammar callback supplied to commit.
     pub const kPackBase: u32 = 0x80000000;
     pub const kDefiniteType: u8 = 1;
@@ -1118,7 +1111,7 @@ impl<'a> ParserScopes<'a> {
     }
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for AttributeToken {
     const ZEROED: Self = Self {
@@ -1129,7 +1122,7 @@ impl crate::compat::zeroed::Zeroed for AttributeToken {
     };
 }
 
-// The mapped implementation is a child so its constructor can install the
+// The implementation is a child so its constructor can install the
 // private arena pointer. The translated module keeps its existing export.
 #[path = "parser_state/cursor.rs"]
 pub mod parser_state_cpp;

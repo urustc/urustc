@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/encoding.cpp.
 use super::asm_model_h::{RegisterBank, kNoId};
 use super::assembler_h::{Assembler, FixupKind, RM, fits_i8, fits_i32, fits_operation, kNoLabel};
 use super::assembly_module_text_h::{ModuleError, ModuleErrorKind};

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/constraints.h.
 use super::{asm_model_h as model, lowir_instruction_h::Literal, mir_h::Reg};
 pub fn assembly_vector_register(reg: Reg) -> bool {
     (16..48).contains(&reg)

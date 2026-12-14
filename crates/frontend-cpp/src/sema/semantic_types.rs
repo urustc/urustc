@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/semantic_types.h.
 //! Interned identities and parameter arrays belong to the unit's semantic arena.
 //! No node reference may span a graph demand that mutates its cached fields.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::Expr;
 use super::entity_records_h::{ClassEntity, Entity, EnumEntity};
 use super::fundamental_type_h::FundamentalType;

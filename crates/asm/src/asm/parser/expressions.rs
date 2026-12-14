@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/parser.cpp.
 use super::asm_model_h::{Dialect, Register, RegisterBank, SymbolReference, kNoId};
 use super::asm_registers_cpp::parse_register;
 use super::assembly_module_expression_h::{

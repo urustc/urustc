@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/operands.cpp.
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::call_abi_cpp::value_bytes;

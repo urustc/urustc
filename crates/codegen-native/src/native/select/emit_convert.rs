@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/emit_convert.cpp.
 use super::allocation_cpp::Error;
 use super::function_selector_h::{FunctionSelector, Selecting};
 use super::internal_error_h::InternalError;

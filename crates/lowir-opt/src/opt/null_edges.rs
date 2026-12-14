@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/null_edges.cpp.
 use super::function_ir_h::*;
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::*;

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer.cpp.
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, MemberTemplate, MemberTemplateHash, MemberTemplateKey,
     MemberTemplateSet, Message, SubstitutionFailure,

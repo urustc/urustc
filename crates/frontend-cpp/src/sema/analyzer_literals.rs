@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_literals.cpp.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_expressions_h::{
     BitIntLiteralExpr, Expr, ExprKind, FloatingLiteralExpr, ImaginaryLiteralExpr,

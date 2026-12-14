@@ -1,7 +1,4 @@
-//! Translation of dev/src/opt/interprocedural.h.
-// Rust has no free-function forward declarations; the body remains in its
-// separate mapped implementation module, including its unsafe owner contract. The callback receives an ephemeral
-// reborrow of the same Program and stats that the C++ std::function captures.
+// The callback temporarily reborrows the program and statistics.
 pub use super::interprocedural_cpp::{
     copy_for_callees, forward_calls, infer_function_memory, infer_optimized_readonly,
     specialize_arguments,

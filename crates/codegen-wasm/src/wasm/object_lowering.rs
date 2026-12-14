@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/object_lowering.cpp.
 use super::{
     backend_options_h::Options,
     call_graph_h::prune_unreachable,

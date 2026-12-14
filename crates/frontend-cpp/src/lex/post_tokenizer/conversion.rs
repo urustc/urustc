@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/post_tokenizer.cpp.
-#![forbid(unsafe_code)]
 use super::fundamental_type_h::{FundamentalType, FundamentalTypeSizeForTarget};
 use super::identifier_table_h::Identifier;
 use super::number_literal_h::{

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/host_unwind.h.
 use crate::flat_map_h::{FlatMap, FlatMapHash};
 
 #[repr(C)]

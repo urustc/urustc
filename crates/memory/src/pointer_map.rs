@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/pointer_map.h.
-
 use super::bad_alloc::BadAlloc;
 use std::ffi::c_void;
 

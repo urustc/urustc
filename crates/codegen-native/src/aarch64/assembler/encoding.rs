@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/assembler.cpp.
 use super::{
     aarch64_assembler_h::{AssemblyFeatures, AssemblyWord, assemble_neon, extract_neon_lane},
     aarch64_error_h::AArch64Error,

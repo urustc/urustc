@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/routine_builder.h.
 use super::lowir_builder_h::BodyBuilder;
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::{FunctionBody, Program};

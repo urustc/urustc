@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/control.cpp.
 use super::{
     function_ir_cpp::build_cfg,
     function_ir_h::Cfg,

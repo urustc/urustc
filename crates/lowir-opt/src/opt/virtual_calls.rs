@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/virtual_calls.cpp.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
 use super::lowir_builder_cpp::make_instruction;

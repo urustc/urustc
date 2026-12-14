@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/string_literals.h.
-#![forbid(unsafe_code)]
-
 use super::fundamental_type_h::FundamentalType;
 use super::target_model_h::Target;
 

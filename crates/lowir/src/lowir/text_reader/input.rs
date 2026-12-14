@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_reader.cpp.
 use super::lowir_program_h::Program;
 use super::lowir_text_parser_cpp::Error;
 use super::lowir_text_parser_h::Parser;

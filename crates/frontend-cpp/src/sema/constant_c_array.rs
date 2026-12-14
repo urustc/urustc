@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_c_array.h.
-#![forbid(unsafe_code)]
-
 use super::c_initializer_h::{CInitializer, CInitializerProjection};
 use super::constant_values_h::ConstValue;
 use crate::compat::arena_h::{ArenaNode, MonotonicArena};

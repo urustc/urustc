@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/linker.h.
 pub use super::linker_cpp::link_executable;
 use super::telemetry_h::{Counter, Milliseconds};
 

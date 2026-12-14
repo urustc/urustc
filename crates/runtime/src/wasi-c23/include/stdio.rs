@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/stdio.h.
-
 pub(super) const HEADER: (&str, &[u8]) = ("stdio.h", br###"#ifndef __CPPGM_WASI_C23_STDIO_H
 #define __CPPGM_WASI_C23_STDIO_H
 

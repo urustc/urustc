@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm_model.h.
 use std::ffi::CStr;
 pub const kNoId: u32 = 0xffffffff;
 #[repr(transparent)]

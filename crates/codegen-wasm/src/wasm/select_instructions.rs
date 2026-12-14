@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_instructions.cpp.
 use super::{
     asm_model_h,
     loops_cpp::locate,

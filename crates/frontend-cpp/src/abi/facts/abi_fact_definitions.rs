@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/facts/abi_fact_definitions.cpp.
 use super::abi_fact_case_h::*;
 use super::abi_fact_reader_cpp::{FactReadError, kFactVocabulary, quoted};
 use super::abi_graph_h::*;

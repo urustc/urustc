@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/target.h.
 use std::ffi::CStr;
 
 pub use super::target_parse_h::Target;

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_construction.cpp.
 //! Original constructor/destructor plans and allocation-expression consumers.
 
 use super::aggregates_h::{

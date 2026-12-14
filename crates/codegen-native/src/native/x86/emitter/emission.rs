@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/x86/emitter.cpp.
-#![forbid(unsafe_code)]
 use crate::asm_model_h::RegisterBank;
 use crate::assembler_h::{
     Assembler, AssemblerCore, CodeFixup, CodeSink, CodeTarget, RM, fits_i8, fits_i32,

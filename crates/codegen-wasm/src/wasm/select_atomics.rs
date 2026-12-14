@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_atomics.cpp.
 use super::{
     lowir_instruction_h::{Instruction, kNoId},
     lowir_types_h::{MemoryOrder, Opcode, Type, spelling_Opcode, storage_bytes},

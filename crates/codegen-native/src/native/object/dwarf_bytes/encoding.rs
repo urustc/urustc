@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_bytes.cpp.
 use crate::compat::{BadAlloc, vector};
 use crate::dwarf_bytes_h::DwarfBytes;
 use std::ffi::CStr;

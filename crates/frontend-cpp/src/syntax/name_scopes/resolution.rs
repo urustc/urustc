@@ -1,6 +1,3 @@
-//! Translation of dev/src/syntax/name_scopes.cpp.
-#![forbid(unsafe_code)]
-
 use super::super::pointer_map_h::PointerMap;
 use super::*;
 use crate::compat::{BadAlloc, heap, vector};

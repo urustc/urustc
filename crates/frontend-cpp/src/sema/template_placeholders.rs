@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/template_placeholders.cpp.
 //! Original structural key, equivalence, creation and substitution owners.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::QualifiedNameWords;
 use super::analyzer_h::{AccessPoint, Analyzer, AnalyzerFailure, SubstitutionContext};
 use super::analyzer_keys_h::{DecltypeKey, SubstitutionKey};

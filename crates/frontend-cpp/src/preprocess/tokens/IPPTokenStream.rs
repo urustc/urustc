@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/tokens/IPPTokenStream.h.
-
 use super::source_buffer_h::SourceFailure;
 use crate::compat::byte_string::ByteString;
 

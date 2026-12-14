@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/reloads.cpp.
 use super::aarch64_mir_h::{
     BitTest, Fixup, Function, Instruction, Op, kLeafKept, remove_instructions,
 };

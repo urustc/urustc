@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/template_packs.cpp.
 //! Frame/expression/type pack discovery, structural substitution and argument
 //! expansion retain the original owners and call/type deduction consumers.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_clone_h::{CloneFailureKind, PackExpander, SyntaxCloner};
 use super::ast_expressions_h::{Expr, ExprKind, ParameterPack};

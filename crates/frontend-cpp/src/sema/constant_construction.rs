@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/constant_construction.cpp.
 //! Preserve frozen control flow, shared interpreter state and storage lifetimes.
-#![forbid(unsafe_code)]
 
 use crate::aggregates_h::{
     InitializesSubaggregate, IsAggregateClass, IsSubaggregate, LaneList, ListUnionMember,

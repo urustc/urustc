@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/assembly_validation.cpp.
 use super::asm_model_h::*;
 use super::lowir_assembly_h::{AssemblyModule, AssemblyTemplate};
 use super::lowir_types_h::{Type, TypeKind};

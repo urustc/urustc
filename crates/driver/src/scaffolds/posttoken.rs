@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Literal translation of the separate frozen posttoken scaffold.
 use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::hash_map::{PathKey, UnorderedMap};

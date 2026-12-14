@@ -342,7 +342,7 @@ fn the_pending_link_over_an_older_last_attribute_pass_miri() {
     });
 }
 
-/// Lane S's later rounds (try_parse_decl_specifiers checks `link_chain`
+/// The specifier parser's later rounds (try_parse_decl_specifiers checks `link_chain`
 /// once, at the start): the end of the pending list is an attribute of
 /// the innermost region allocated before a nested region opened and
 /// closed (a named type's Tentative, kept or rewound; an

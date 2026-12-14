@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module_layout.h.
 use super::{assembler_h::CodeLabelReference, assembly_module_expression_h::ModuleExpression};
 use crate::compat::ordered_map::OrderedMap;
 

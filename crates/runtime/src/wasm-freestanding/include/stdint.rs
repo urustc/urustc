@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/stdint.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "stdint.h",
     br###"#include_next <stdint.h>

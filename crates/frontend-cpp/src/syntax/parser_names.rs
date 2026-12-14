@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_names.cpp.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::gnu_builtins_h::{GnuTrait, IsGnuTypeTransform};
 use super::identifier_table_h::Identifier;
@@ -1066,7 +1064,6 @@ impl<'a, E: ParserThrown, G: NameDeps<'a, E>> Staged<'a, E, G> {
         Ok(conversion.is_some())
     }
 
-    /// Parser::member_lookup_scope (parser_declarators.cpp).
     pub(super) fn member_lookup_scope<'s>(
         this: &mut Ps<'_, 's, 'a, E>,
         member_of: ScopeRef<'a>,

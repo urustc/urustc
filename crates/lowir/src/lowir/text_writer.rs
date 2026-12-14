@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_writer.h.
 //! Canonical phases end with object aliases and equivalent-entry facts in declaration order.
 use super::lowir_program_h::DefinitionSink;
 use crate::compat::byte_string::{ByteString, StringError};

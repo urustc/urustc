@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/function_selector.h.
 use super::allocation_cpp::Error;
 use super::lowir_program_h::{FunctionBody, Program, Signature};
 use super::lowir_types_h::{Type, TypeKind};
@@ -14,8 +13,7 @@ use std::marker::PhantomPinned;
 
 // Private base inheritance becomes composition. Sibling phase implementations
 // access this same state_ owner through Selecting<'q>; no temporary/default
-// state is substituted. The original constructor (analysis.cpp) and phase
-// bodies remain in their separate mapped cpp modules.
+// state is substituted.
 //
 // Environment loan: assembly_environment_ is reached only through
 // FunctionSelector::assembly_environment / Selecting::assembly_environment,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/selector_facts.h.
 use crate::lowir_instruction_h::{BlockId, kNoId};
 use crate::lowir_types_h::{ComparePredicate, TypeKind};
 use crate::mir_h::*;

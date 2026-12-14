@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/x86/emitter_vector.cpp.
 use crate::assembler_h::RM;
 use crate::emitter_cpp::Error;
 use crate::emitter_h::Emitting;

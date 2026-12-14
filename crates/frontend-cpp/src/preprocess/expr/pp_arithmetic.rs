@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/expr/pp_arithmetic.h.
-
 // Signed preprocessing values retain their two's complement bit patterns.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,5 +40,4 @@ pub fn IsPPUnaryOperator(op: PPOperator) -> bool {
     op.0 <= PPOperator::Complement.0
 }
 
-// Rust free-function declarations re-export their separately mapped bodies.
 pub use super::pp_arithmetic_cpp::{ApplyPPBinary, ApplyPPUnary, PPOperatorPrecedence};

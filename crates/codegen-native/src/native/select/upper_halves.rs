@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/upper_halves.cpp.
 use super::lowir_types_h::TypeKind;
 use super::mir_facts_cpp::flags_dead_in;
 use super::mir_facts_h::{narrow_kind, plain_gpr};

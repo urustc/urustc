@@ -1,8 +1,6 @@
-//! Translation of dev/src/sema/conversions.h.
 //! Rules retain the original TypeTable identity and reusable derivation stack.
 //! Shared `&ConversionRules` receivers permit a completer demand to reenter the
 //! same rules before the outer walk starts without holding any exclusive borrow.
-#![forbid(unsafe_code)]
 use super::entity_records_h::{ClassEntity, Entity};
 use super::expression_facts_h::ValueCategory;
 use super::flat_map_h::FlatMap;

@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Declarations from dev/src/sema/c_initializer_intervals.h.
-
 pub use super::c_initializer_intervals_cpp::{WinningInitializerSpans, WinningUnionSelections};
 pub use super::c_initializer_rectangles_cpp::WinningInitializerRectangles;
 

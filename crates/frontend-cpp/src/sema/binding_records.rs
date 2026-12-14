@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/binding_records.h.
 //! Arena records retain typed arena links and packed slices.
 //! No reference may span a demand that mutates a reachable record.
-#![forbid(unsafe_code)]
 
 use super::ast_types_h::Initializer;
 use super::entity_records_h::{Entity, VariableEntity};

@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/opcodes.h.
-
 // A64 instruction names and base encodings. The selector supplies operand fields.
 // Each instruction starts with this word before operands and fixups.
 #[repr(transparent)]

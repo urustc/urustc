@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/asm_data_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::asm_model_h::{Dialect, Piece};
 use super::assembly_packet_h::PacketInput;
 use super::ast_declarations_h::{AsmDecl, Decl, DeclKind, LinkageDecl, NamespaceDecl};

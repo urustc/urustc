@@ -1,5 +1,4 @@
 // Student-facing scaffold for the PA5+ cppgm binary. See NOTICE.
-//! Translation of dev/cppgm-scaffold.cpp, independently registered as frozen.
 use super::not_implemented_h::NotImplementedException;
 use crate::compat::byte_string::ByteString;
 use crate::compat::output_stream::OutputStream;

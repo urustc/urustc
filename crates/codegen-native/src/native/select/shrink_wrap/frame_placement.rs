@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/shrink_wrap.cpp.
 use super::block_placement_h::{place_blocks, reorder_blocks};
 use super::bulk_policy_h::{always_direct_zero, direct_copy};
 use super::lowir_instruction_h::kNoId;

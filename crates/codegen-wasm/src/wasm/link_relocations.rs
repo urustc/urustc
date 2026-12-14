@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/link_relocations.cpp.
-
 use super::{
     wasm_bytes_h::Bytes,
     wasm_linker_h::{Linker, ObjectRef, kAbsent},

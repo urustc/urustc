@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/layout.cpp. The original class layout, bit-field
-//! units and empty-subobject walks share their persistent Analyzer scratch.
-#![forbid(unsafe_code)]
+//! Class layout, bit-field units and empty-subobject walks share analyzer scratch space.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, BitRun, BitRunField};
 use super::ast_expressions_h::{Expr, ExprKind, ParenExpr, TypeTraitExpr, UnaryExpr};
 use super::conversions_h::IsVoid;

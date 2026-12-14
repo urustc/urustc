@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/aarch64/encoder.cpp.
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_link_h::{AdrPrelLo21, Call26, CondBranch19, Jump26, TestBranch14};
 use super::aarch64_mir_h::*;

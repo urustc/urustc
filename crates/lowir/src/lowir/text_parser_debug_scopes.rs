@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_parser_debug_scopes.cpp.
 use super::lowir_debug_info_h::*;
 use super::lowir_instruction_h::*;
 use super::lowir_text_lexer_h::TokenKind;

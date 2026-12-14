@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/runtime_inputs.cpp.
-
 use super::{
     backend_options_h::Options,
     target_model_h::Target,

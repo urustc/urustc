@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/type_generic_math.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_builtins_cpp::TgmathCall;
 use super::analyzer_h::AnalyzerFailure;
 use super::conversions_h::{IsComplex, IsFloating, IsIntegralOrUnscopedEnum};

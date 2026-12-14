@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/object_compiler.h.
 use super::emitter_h::EmitStats;
 use super::lowir_program_h::DefinitionSink;
 use super::object_compiler_cpp::ObjectCompiler;
@@ -54,8 +53,6 @@ impl ObjectBuilder<'_> {
         match deleted {}
     }
 }
-// Source virtual inline bodies belong to this mapped header; the forwarding
-// append body is supplied by object_compiler.cpp through append_definition.
 impl DefinitionSink for ObjectBuilder<'_> {
     type Error = super::allocation_cpp::Error;
     fn append(

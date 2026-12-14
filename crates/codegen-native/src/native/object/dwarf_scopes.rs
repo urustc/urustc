@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_scopes.h.
 use super::dwarf_lines_h::Variable;
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::lowir_debug_info_h::DebugLocal;

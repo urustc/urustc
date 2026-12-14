@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/preprocess_error.h.
-
 use crate::compat::{BadAlloc, RuntimeError};
 use std::ffi::CStr;
 

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/x86/emitter_floating.cpp.
 use crate::assembler_h::{RM, fits_i32};
 use crate::emitter_cpp::Error;
 use crate::emitter_h::Emitting;

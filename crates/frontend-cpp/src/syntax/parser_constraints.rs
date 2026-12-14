@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_constraints.cpp.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::gnu_builtins_h::{GnuTrait, IsGnuTypeTransform};
 use super::name_scopes_h::{NameBinding, NameCategory, ScopeRef};

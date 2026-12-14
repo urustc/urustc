@@ -1,5 +1,3 @@
-//! Source-order translation of dev/src/lower/aggregate_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::aggregates_h::{
     InitializesSubaggregate, IsAggregateClass, IsSubaggregate, LaneList, ListUnionMemberRef,
 };

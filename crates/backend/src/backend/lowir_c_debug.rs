@@ -1,4 +1,3 @@
-//! Translation of dev/src/backend/lowir_c_debug.cpp.
 use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText, Text};
 use super::lowir_debug_info_h::*;

@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/limits.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "limits.h",
     br###"#include_next <limits.h>

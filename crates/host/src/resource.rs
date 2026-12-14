@@ -1,5 +1,5 @@
 //! Resource-limit ABI of the pinned x86-64 Linux/glibc host. Only the host
-//! service is imported; resource-limit policy stays in the mapped source.
+//! service is imported; resource-limit policy stays with the caller.
 use std::ffi::c_int;
 
 #[repr(C)]

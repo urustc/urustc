@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/archive.cpp.
-
 use super::archive_h::Member;
 use crate::compat::{
     byte_string::{ByteString, StringError},

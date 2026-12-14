@@ -1,5 +1,3 @@
-//! Source-order translation of dev/src/lower/cleanup_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::ast_declarations_h::{Decl, SimpleDecl};
 use super::ast_expressions_h::{
     BinaryExpr, BracedInitList, CallExpr, CastExpr, ConditionalExpr, DeleteExpr, Expr, ExprKind,

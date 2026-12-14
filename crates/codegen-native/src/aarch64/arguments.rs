@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/arguments.cpp.
 use super::aarch64_abi_h::{Argument, Arguments, Bank, classify, memory_value};
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::{BitTest, Fixup, FrameRule, Op};

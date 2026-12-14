@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/constraints.cpp.
 use super::aarch64_logical_immediate_h::logical_immediate;
 use super::allocation_cpp::Error;
 use super::asm_model_h::*;

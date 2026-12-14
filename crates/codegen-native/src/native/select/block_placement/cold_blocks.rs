@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/block_placement.cpp.
-#![forbid(unsafe_code)]
 use super::lowir_instruction_h::kNoId;
 use super::lowir_types_h::TypeKind;
 use super::mir_facts_h::simple_inst;

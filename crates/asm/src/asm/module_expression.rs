@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_expression.h.
 use super::{
     asm_model_h::kNoId,
     assembly_module_text_h::{ModuleCursor, ModuleError},

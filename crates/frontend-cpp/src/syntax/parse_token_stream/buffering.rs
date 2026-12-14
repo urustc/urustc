@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parse_token_stream.cpp.
-#![forbid(unsafe_code)]
 use super::arena_h::MonotonicArena;
 use super::c_float_pragmas_h::{CFloatPragma, CFloatPragmas, CPragmaSetting};
 use super::fundamental_type_h::FundamentalType;

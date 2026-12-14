@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_storage.h.
-#![forbid(unsafe_code)]
-
 use super::constant_values_h::{ConstPlace, ConstValueDraft};
 use super::pointer_map_h::PointerMap;
 use super::semantic_types_h::Type;

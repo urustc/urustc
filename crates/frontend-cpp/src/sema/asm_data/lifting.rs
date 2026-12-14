@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/asm_data.cpp.
 use super::asm_data_h::AsmDataImage;
 use crate::compat::{
     byte_string::{ByteString, StringError},

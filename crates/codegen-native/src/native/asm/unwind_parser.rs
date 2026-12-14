@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/unwind_parser.cpp.
 use super::{
     asm_model_h::{Register, RegisterBank},
     asm_registers_h::parse_register,

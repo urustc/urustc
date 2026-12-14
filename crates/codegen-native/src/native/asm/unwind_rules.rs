@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/unwind_rules.h.
 use super::asm_model_h::SymbolReference;
 pub(super) use super::native_asm_unwind_parser_cpp::parse_assembly_cfi;
 

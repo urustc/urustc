@@ -1,7 +1,4 @@
-//! Translation of dev/src/sema/constant_evaluator.h.
-//! Method bodies retain their separate constant_evaluator.cpp mapping.
 //! Reverse member order retains C++ destruction order.
-#![forbid(unsafe_code)]
 
 use super::analyzer_h::{Analyzer, Message};
 use super::ast_expressions_h::BinaryExpr;

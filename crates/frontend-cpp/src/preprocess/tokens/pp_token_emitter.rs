@@ -1,4 +1,3 @@
-//! Translation of dev/src/preprocess/tokens/pp_token_emitter.h.
 //! Spelling and newline callbacks follow the physical source-location callback.
 //! Errors propagate after all preceding events, without emitting an EOF.
 

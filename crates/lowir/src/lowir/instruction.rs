@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/instruction.h.
-
 use super::lowir_name_table_h::NameId;
 use super::lowir_types_h::{MemoryOrder, Opcode, Type, TypeKind, ValueKind};
 

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/lower/wide_vector_lowering.cpp.
 use super::ast_expressions_h::CallExpr;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, LanewiseCall, Place, RValue};

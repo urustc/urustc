@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_substitution.cpp.
 use super::assembly_module_expand_h::Bindings;
 use super::assembly_module_text_h::{ModuleError, ModuleLine, append_module_line, module_slice};
 use crate::compat::{byte_string::ByteString, decimal};

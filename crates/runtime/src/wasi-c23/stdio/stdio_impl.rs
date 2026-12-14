@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/stdio/stdio_impl.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "stdio_impl.h",
     br###"#ifndef _STDIO_IMPL_H

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/runtime_support.h.
 //! Runtime library LowIR members: allocation, exit handlers, exceptions,
 //! dynamic/bad casts, wide division and floating conversions.
 #[repr(transparent)]

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/interprocedural.cpp.
 use super::call_graph_h::*;
 use super::function_ir_cpp::literal_value_in;
 use super::function_ir_h::*;

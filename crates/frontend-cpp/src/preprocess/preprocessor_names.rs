@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/preprocessor_names.h.
-
 use super::arena_h::ArenaNode;
 use super::identifier_table_h::Identifier;
 

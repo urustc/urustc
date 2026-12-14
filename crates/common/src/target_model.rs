@@ -1,4 +1,3 @@
-//! Translation of dev/src/target_model.h.
 use std::ffi::CStr;
 
 #[repr(transparent)]

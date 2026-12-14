@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/global_data.cpp.
 use crate::compat::long_double::LongDouble;
 use crate::compat::vector;
 use crate::compat::{BadAlloc, u32_map::UnorderedU32Map};

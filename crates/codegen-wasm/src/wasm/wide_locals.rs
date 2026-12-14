@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/wide_locals.cpp.
 use super::{
     function_ir_h::for_each_operand_const,
     lowir_instruction_h::kNoId,

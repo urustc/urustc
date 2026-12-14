@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/intrinsic_lowering.cpp.
 use super::function_lowering_h::FunctionLowering;
 use super::lowir_types_h::{Type, TypeKind};
 use crate::compat::node::{Must as _, Node};

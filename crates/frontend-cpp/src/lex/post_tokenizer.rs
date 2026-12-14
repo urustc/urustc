@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/post_tokenizer.h.
 use super::identifier_table_h::InternError;
 use super::macro_expander_h::ExpansionFailure;
 use super::number_literal_h::NumberDialect;

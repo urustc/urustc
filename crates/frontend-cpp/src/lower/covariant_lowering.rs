@@ -1,5 +1,4 @@
-//! Covariant result adjustment translation from dev/src/lower/covariant_lowering.cpp.
-#![forbid(unsafe_code)]
+//! Covariant result adjustment.
 use super::entity_records_h::ClassEntity;
 use super::flat_map_h::FlatMapHash;
 use super::function_records_h::FunctionEntity;

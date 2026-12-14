@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/memory/arena.cpp.
-
 use super::BadAlloc;
 use super::arena_h::{Arena, Block, Mark};
 use std::alloc::{Layout, alloc, dealloc};

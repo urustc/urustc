@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/pp_lexer.h.
-
 use super::pp_token_cursor_h::PPTokenCursorBase;
 use super::pp_token_h::PPTokenSlot;
 use super::source_buffer_h::{SourceBuffer, SourceFailure};

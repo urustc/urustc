@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/lowir.cpp.
 use super::internal_error_h::InternalError;
 use super::lowir_exercises_h::build_exercise;
 use super::lowir_program_h::Program;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/mir/eh_tables.h.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EhModel(pub u8);

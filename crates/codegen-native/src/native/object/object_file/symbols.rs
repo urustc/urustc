@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/object_file.cpp.
 use crate::compat::{BadAlloc, byte_string::ByteString, vector};
 use crate::object_file_h::{ObjectFile, Section, SectionKind, Symbol};
 use std::ffi::CStr;

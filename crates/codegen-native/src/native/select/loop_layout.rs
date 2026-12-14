@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/loop_layout.cpp.
 use super::allocation_cpp::Error;
 use super::function_selector_h::{FunctionSelector, Selecting};
 use super::global_data_cpp::global_size;

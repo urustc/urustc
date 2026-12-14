@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/lower/coroutine_lowering.cpp.
 use super::{
     ast_expressions_h::{CoroutineExpr, Expr},
     ast_statements_h::CompoundStmt,

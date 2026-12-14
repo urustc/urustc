@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation. All Rights Reserved. www.cppgm.org
-//! Translation of dev/src/preprocess/tokens/DebugPPTokenStream.h.
 
 use super::IPPTokenStream_h::{IPPTokenStream, IPPTokenStreamBase};
 use super::source_buffer_h::SourceFailure;

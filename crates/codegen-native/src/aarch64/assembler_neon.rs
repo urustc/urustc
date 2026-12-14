@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/assembler_neon.cpp.
 use super::{
     aarch64_assembler_h::{AssemblyFeatures, AssemblyWord},
     aarch64_mir_h::Op,

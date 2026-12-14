@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loop_rotation.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{
     claim_loop, find_loops, in_loop, make_loop_preheader, separate_nested_loop,

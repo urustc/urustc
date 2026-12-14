@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_clone_lambdas.cpp.
-#![forbid(unsafe_code)]
 use super::ast_clone_cpp::Cloner;
 use super::ast_clone_h::{CloneFailure, CloneThrown};
 use super::ast_h::*;

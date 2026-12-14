@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/template_addresses.cpp.
 //! Safe borrowed graph identities retain source lifetimes and demand order.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_expressions_h::{Expr, ExprKind, ParenExpr, UnaryExpr};
 use super::constant_values_h::{

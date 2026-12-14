@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/facts/abi_fact_reader.cpp.
 use super::abi_fact_case_h::{
     CaseReader, Entry, FactLine, FactVocabulary, FactWord, FactWordClass, Prefix, kNotFactWord,
 };
@@ -201,10 +200,7 @@ impl FactVocabulary {
     }
 }
 
-// The C++ object is constructed once before main, not once per case, and only
-// in the abimangle tool: frontend_source_sets.mk links abi_fact_reader.cpp and
-// abi_fact_definitions.cpp into no other executable, so cppgm has no such
-// object and pays nothing for it at start-up. LazyLock supplies Rust's
+// Only abimangle constructs this vocabulary at startup. LazyLock supplies
 // synchronized immutable publication; the abimangle entry file records
 // initialize_fact_vocabulary in its own ELF startup array, which eagerly
 // forces it at the same lifetime boundary there. Every other executable

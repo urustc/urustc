@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/sse_instructions.cpp.
-#![forbid(unsafe_code)]
 use super::gnu_builtins_h::VectorLanewiseOp;
 use super::lowir_model_h::VectorOp;
 use super::sse_instructions_h::{SseForm, SseInstruction};

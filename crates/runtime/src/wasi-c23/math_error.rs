@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/wasi-c23/math_error.h.
-
 use crate::binary128_h::Bits;
 
 // Values from the WASI SDK errno ABI.

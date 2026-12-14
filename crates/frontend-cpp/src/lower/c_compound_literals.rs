@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/c_compound_literals.cpp.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::{BracedInitList, Expr, FunctionalCastExpr};
 use super::conversions_h::ClassOf;
 use super::function_lowering_cpp::EmissionFailure;

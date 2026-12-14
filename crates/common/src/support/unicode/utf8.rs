@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/unicode/utf8.h.
-
 /// A scoped C++ enum without an enum-base has fixed underlying type int.
 /// Every i32 value is valid, including negative and unnamed status values.
 #[repr(transparent)]

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/lower/coroutine_storage.cpp.
 use super::{
     coroutine_frame_h::{CoroutineFrameLayout, FrameParameter},
     coroutine_records_h::CoroutineFacts,

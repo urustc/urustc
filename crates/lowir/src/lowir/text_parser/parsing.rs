@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_parser.cpp.
 use super::lowir_argument_facts_h::{
     object_classes_bytes, valid_object_classes, valid_parameter_shape, valid_this_return,
 };

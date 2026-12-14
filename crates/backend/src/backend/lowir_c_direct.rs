@@ -1,4 +1,3 @@
-//! Translation of dev/src/backend/lowir_c_direct.cpp.
 use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText};
 use super::lowir_interface_h::{BodyConstruction, CppgmBodyBuffers, CppgmBodyCounts};

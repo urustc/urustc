@@ -1,4 +1,3 @@
-//! Literal translation of support/stack_budget.h.
 #[cfg(not(target_os = "wasi"))]
 use crate::compat::resource::{RLIM_INFINITY, RLIMIT_STACK, read_limit};
 

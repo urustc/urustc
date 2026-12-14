@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/call_graph.h.
 use super::lowir_instruction_h::SymbolId;
 
 /// Dense definition order, direct call sites, observations and Tarjan SCCs.

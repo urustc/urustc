@@ -1,5 +1,3 @@
-//! Translation of dev/src/driver/binary128_predefines.h.
-
 pub const kFloatingNumericPredefines: &[u8] = b"\
 #define __DBL_DECIMAL_DIG__ 17\n\
 #define __DBL_DENORM_MIN__ 4.9406564584124654e-324\n\

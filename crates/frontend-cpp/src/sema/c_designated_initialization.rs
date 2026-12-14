@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/c_designated_initialization.cpp.
-#![forbid(unsafe_code)]
-
 use super::aggregates_h::{InitializesSubaggregate, IsSubaggregate};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, CLegacyInitializer, Message};
 use super::ast_expressions_h::{BracedInitList, CDesignator, CastExpr, Expr, ExprKind};

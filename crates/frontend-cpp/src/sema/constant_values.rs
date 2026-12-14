@@ -1,9 +1,7 @@
-//! Translation of dev/src/sema/constant_values.h.
 //! Tagged strict-provenance constant values and places backed by
 //! `compat::tagged_const`. `ConstValue` is the non-`Copy` published arena twin
 //! (48B, align 16); `ConstValueDraft<'a>` is its `Copy` scratch/evaluator twin
 //! (48B, align 16) that automatically implements `EraseInArena<'a, Stored = ConstValue>`.
-#![forbid(unsafe_code)]
 
 pub use super::constant_floating_cpp::Binary128FromHost;
 pub use super::constant_interpreter_cpp::{LaneVector, PlaceOf};

@@ -1,6 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Literal translation of dev/preproc-scaffold.cpp. This independent original
-//! scaffold is registered for correspondence; the compiler tool never calls it.
 use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::file_input::{FileInput, path_prefix, stat_path};

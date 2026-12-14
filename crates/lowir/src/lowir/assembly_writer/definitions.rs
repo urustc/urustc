@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/assembly_writer.cpp.
 use super::asm_model_h as model;
 use super::asm_registers_h::register_name;
 use super::lowir_assembly_h::*;

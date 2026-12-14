@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/literals.h. Declarations retain their separate
-//! mapped header; Rust reexports link the same implementation functions.
 // nan_with_payload uses the bits below the quiet bit for its payload. The
 // payload must fit and must be nonzero for a signaling NaN.
 pub use super::lowir_literals_cpp::{

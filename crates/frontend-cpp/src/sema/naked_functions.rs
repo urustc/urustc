@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/naked_functions.cpp.
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_declarations_h::FunctionBody;
 use super::ast_statements_h::{AsmStmt, CompoundStmt, ExpressionStmt, Stmt, compound_statements};

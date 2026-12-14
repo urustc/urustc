@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_closures.cpp.
-#![forbid(unsafe_code)]
-
 use super::constant_interpreter_cpp::closure_loans::{
     Captured, Function, Place, Query, Syntax, Typed,
 };

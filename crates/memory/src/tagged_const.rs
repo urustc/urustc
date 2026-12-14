@@ -281,7 +281,7 @@ type StoredPayload<K, R, F, E, N, T, U, C> =
 ///
 /// Erases directly into [`TaggedConstStored`] inside a monotonic `'id` arena
 /// via [`EraseInArena`], without needing any wrapper newtype or `unsafe impl`
-/// outside `cppgm-memory`.
+/// outside `urc-memory`.
 #[repr(C, align(16))]
 pub struct TaggedConstDraft<'id, K: Copy, R: Copy, F: Copy, E, N, T, U, C> {
     pub kind: K,
@@ -1224,7 +1224,7 @@ mod tests {
         len: u32,
     }
 
-    /// Direct type aliases (zero newtype, zero unsafe impl outside `cppgm-memory`).
+    /// Direct type aliases (zero newtype, zero unsafe impl outside `urc-memory`).
     type StoredVal = TaggedConstStored<
         KindTag,
         RootTag,

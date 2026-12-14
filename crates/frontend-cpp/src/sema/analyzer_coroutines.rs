@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/analyzer_coroutines.cpp.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::{Candidate, Resolution};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_h::{

@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_cursor.h.
-
 use super::{
     wasm_bytes_h::{Bytes, validate_name},
     wasm_mir_h::{Error, WasmError},

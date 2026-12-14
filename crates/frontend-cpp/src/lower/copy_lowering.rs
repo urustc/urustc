@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/copy_lowering.cpp.
 use super::conversions_h::ClassOfRef;
 use super::entity_records_h::{BaseClass, ClassEntity, FactState, VariableEntity};
 use super::function_lowering_cpp::EmissionFailure;

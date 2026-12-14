@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_macros.cpp.
 use super::assembly_module_expand_h::{
     Bindings, Formal, Macro, ModuleExpander, Output, module_arguments, module_macro_name,
     substitute_module,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/source_assembly.cpp.
 use super::{
     asm_model_h::{Dialect, Format, PieceKind},
     assembly_module_text_h::{

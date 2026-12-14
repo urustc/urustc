@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/analyzer_exception_sets.cpp.
 //! Original specification resolution, live queues, allowed sets and matching.
-#![forbid(unsafe_code)]
 
 use super::analyzer_exceptions_cpp::exception_set_owner::{
     ExceptionClass, ExceptionFunction, ExceptionType, PublicPath, Query, ThrowWork,

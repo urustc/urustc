@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/phi_inputs.h.
-
 #[derive(Default)]
 pub struct PhiInputs {
     pub(super) first_: Vec<u32>,

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/object_lowering.cpp.
 //! Object construction, subobject plans and lexical destruction owners.
 use super::aggregates_h::{IsAggregateClass, IsSubaggregate, LaneList};
 use super::ast_declarations_h::MemInitializer;

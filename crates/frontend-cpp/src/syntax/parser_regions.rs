@@ -1,11 +1,8 @@
-//! Translation of dev/src/syntax/parser_regions.h.
-//!
 //! The regions are guards that restore parser state when they end, while the
 //! function that opened them goes on parsing through the same state. The
 //! state is therefore a re-entered record (see ParserState): each guard holds
 //! a shared borrow of the state, or of the one cell it restores, and every
 //! member it writes is a Cell or a Slot.
-#![forbid(unsafe_code)]
 use super::parse_token_stream_h::{ParseError, ParseTokenFailure};
 use super::parser_state_h::{ParserFailure, ParserState, ParserThrown};
 use super::source_buffer_h::SourceFailure;

@@ -1,5 +1,5 @@
 // The runner policy of the compiler's tool binaries. The C entry symbol and
-// the startup section entry stay with each binary (`dev/bin/tool_entry.rs`);
+// the startup section entry stay with each binary (`crates/c-api/bin/tool_entry.rs`);
 // the WASI heap exports (`sbrk`, `__cppgm_wasi_heap_break`) are the host
 // leaf's (`urc_host::process_abi`).
 use super::process_abi::{ProcessArguments, ProcessEntry, abort_after_stderr};

@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_state.cpp.
-#![forbid(unsafe_code)]
 use super::super::arena_h::Arena;
 use super::super::ast_h::*;
 use super::super::gnu_builtins_h::IsGnuTypeTransform;

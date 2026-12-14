@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/control.h.
-
 // C layout in declaration order: the C++ 40-byte vector element.
 #[derive(Default)]
 #[repr(C)]

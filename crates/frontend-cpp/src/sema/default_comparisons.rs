@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/default_comparisons.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_declarations_h::{DeclKind, FunctionBody, InitDeclarator, SimpleDecl};
 use super::ast_expressions_h::{

@@ -1,4 +1,4 @@
-//! Translation of dev/src/abi/itanium/abi_encoder.cpp (Itanium ABI 5.1).
+//! Itanium ABI name mangling (section 5.1).
 use super::abi_encoder_h::{AbiEncoder, AbiTarget, EncoderError, Encoding};
 use super::abi_encoding_error_h::EncodingError;
 use super::abi_graph_h::*;

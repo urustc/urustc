@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/allocation.cpp.
-#![forbid(unsafe_code)]
 use super::analysis_cpp::{resolve_temp, visit_resolved_operands};
 use super::backend_error_h::BackendError;
 use super::bulk_policy_h::{always_direct_zero, direct_copy};

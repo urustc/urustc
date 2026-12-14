@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_exceptions.cpp.
 //! Declaration registration, lazy noexcept, throw walks, redeclaration and
 //! end-of-unit/template checks retain their original Analyzer owners.
 use super::analyzer_h::Analyzer;

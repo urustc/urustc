@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/emit_divide.cpp.
 use super::allocation_cpp::Error;
 use super::constant_division_h::{narrow_unsigned_magic, signed_magic, unsigned_magic, word_magic};
 use super::exact_division_h::odd_inverse;

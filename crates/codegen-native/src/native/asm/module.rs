@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module.h.
 use super::{
     aarch64_assembler_h::AssemblyFeatures,
     assembly_module_expression_h::{ModuleExpression, ModuleValue},

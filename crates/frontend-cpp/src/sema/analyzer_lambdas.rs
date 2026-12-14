@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/analyzer_lambdas.cpp.
 //! Closure creation, capture discovery/finalization, call operators and numbering.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::LambdaFrame;
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, DeclaratorUse, DeferredUse, DeferredUseKind, Message,

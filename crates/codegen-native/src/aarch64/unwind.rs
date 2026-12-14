@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/unwind.cpp.
 use super::aarch64_link_h::{Abs64, DarwinPointerToGot, Prel32};
 use super::aarch64_mir_h::{FrameEvent, FrameRule, Function};
 use super::dwarf_bytes_h::DwarfBytes;

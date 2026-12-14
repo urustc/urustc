@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_class_storage.cpp.
-#![forbid(unsafe_code)]
-
 use crate::analyzer_h::AnalyzerFailure;
 use crate::compat::node::Must as _;
 use crate::compat::rewind_pool::{PoolKind, RewindPool};

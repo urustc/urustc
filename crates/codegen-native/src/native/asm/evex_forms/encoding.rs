@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/evex_forms.cpp.
 use super::asm_model_h::{Register, RegisterBank, kNoId};
 use super::assembler_h::{Assembler, RM, fits_i8, kNoLabel};
 use super::assembly_parser_h::{Instruction, OperandKind};

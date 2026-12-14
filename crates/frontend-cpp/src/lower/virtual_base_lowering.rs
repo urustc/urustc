@@ -1,6 +1,4 @@
-//! Translation of dev/src/lower/virtual_base_lowering.cpp.
 //! Table producers and function-level virtual-base/VTT consumers.
-#![forbid(unsafe_code)]
 
 use super::abi_encoder_h::AbiTarget;
 use super::abi_mangle_h::*;

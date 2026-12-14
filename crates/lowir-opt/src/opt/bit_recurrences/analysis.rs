@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/bit_recurrences.cpp.
 use super::bit_recurrences_h::{BitTableHash, BitTableKey, BitTablePool};
 use super::flat_map_h::FlatMapHash;
 use super::function_ir_h::*;

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_initializer_lists.cpp.
 use super::analysis_records_h::{Candidate, Resolution};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_expressions_h::{BracedInitList, Expr, ExprKind};

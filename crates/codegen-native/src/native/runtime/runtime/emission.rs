@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/runtime/runtime.cpp.
 use crate::assembler_h::{Assembler, OwnerAssembler, RM};
 use crate::compat::{BadAlloc, vector};
 use crate::cpu_query_cpp::{emit_cpu_query, emit_xstate_query};
@@ -59,7 +58,7 @@ fn emit_builtin(a: &mut Assembler, name: &CStr) -> Result<(), Error> {
         // An aligned 16-byte load never crosses a page, so the scan reads
         // the aligned chunks holding the string; the first chunk's bytes
         // before the string's start are shifted out of its NUL mask. The
-        // O1 call-site probe (x86/emitter.cpp strlen_prefix) calls this
+        // O1 call-site probe (`strlen_prefix`) calls this
         // for strings of 16 bytes or more, which a byte loop_label would walk at
         // a byte per iteration.
         let chunk: Reg = XMM0 + 1;
@@ -420,7 +419,7 @@ pub fn emit_dispatcher(image: &mut Image, runtime: &RuntimeSymbols) -> Result<()
     // abandoned), mark the innermost remaining record active, restore the
     // frame and callee-saved registers it captured, and continue at its
     // landing; the record stays on the stack while the landing runs (a
-    // record below the frame saved itself as RSP: eh_record.h).
+    // record below the frame saved itself as RSP).
     crate::compat::cpp_try!(align_text(a.owner()));
     {
         let image = a.owner();

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/value_reads.cpp.
 use super::function_ir_h::*;
 use super::lowir_builder_cpp::make_instruction;
 use super::lowir_instruction_h::*;

@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_customs.cpp.
-
 use super::{
     wasm_bytes_h::Bytes,
     wasm_mir_h::{Error, WasmError},

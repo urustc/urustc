@@ -1,8 +1,5 @@
-//! Translation of dev/src/sema/constant_interpreter.h.
-//! Method declarations resolve in the separate constant_*.cpp mappings.
 //! All evaluation state stays with its original owner; pool addresses and
 //! lifetime-checked graph handles eliminate raw pointer dereferences.
-#![forbid(unsafe_code)]
 
 use super::analyzer_h::{Analyzer, Message};
 use super::ast_statements_h::Stmt;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/link.cpp.
 use super::aarch64_link_h::*;
 use super::elf_format_h::get_le;
 use crate::compat::{

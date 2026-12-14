@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/program_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::abi_graph_h::{AbiGraph, GraphError};
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_declarations_h::{Decl, DeclKind, SimpleDecl};

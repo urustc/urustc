@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/char_classes.cpp.
-
 struct CodePointRange<T> {
     first: T,
     last: T,

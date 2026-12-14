@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/image/arm64_macho.cpp.
 use super::executable_file_h::ExecutableLayout;
 use super::macho_image_h::{align_up, put, section, segment};
 use super::macho_signature_h::{append_macho_signature, macho_signature_size, set_macho_uuid};

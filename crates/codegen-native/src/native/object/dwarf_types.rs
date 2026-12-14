@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_types.h.
 use super::lowir_debug_info_h::DebugInfo;
 use super::lowir_program_h::Program;
 use super::object_file_h::Relocation;

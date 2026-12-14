@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_text.cpp.
 use super::asm_model_h::{Bits, Dialect, SymbolReference};
 use super::assembly_module_text_h::{ModuleCursor, ModuleError, ModuleLine};
 use super::assembly_parser_h::{LabelUse, SymbolUse};

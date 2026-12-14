@@ -1,4 +1,3 @@
-//! Translation of dev/src/preprocess/visibility_pragma.h.
 use super::ir_symbol_model_h::{SV_DEFAULT, SymbolVisibility};
 
 #[repr(C)]

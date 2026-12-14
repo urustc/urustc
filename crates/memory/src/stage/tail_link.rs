@@ -918,7 +918,7 @@ mod tests {
 
     /// The innermost region's mark is put back at every close: a record of
     /// the region allocated before a sibling opened and closed is still
-    /// innermost (lane S's later rounds rely on it), and a link deferred
+    /// innermost, and a link deferred
     /// in a nested region is stored at the close that brings its holder
     /// inside.
     #[test]

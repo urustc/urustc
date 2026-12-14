@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_vectors.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Literal},
     lowir_types_h::{

@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/source_inlining.h.
-#![forbid(unsafe_code)]
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::lowir_instruction_h::{SymbolId, kNoId};
 use super::lowir_types_h::VectorOp;

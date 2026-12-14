@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/return_tables.cpp.
 use super::function_ir_h::*;
 use super::lowir_builder_cpp::{integer_literal, make_instruction};
 use super::lowir_instruction_h::*;

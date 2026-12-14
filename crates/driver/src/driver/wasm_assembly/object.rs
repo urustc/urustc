@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/assembly_object.cpp.
-
 use super::{
     lowir_instruction_h::kNoId,
     wasm_assembly_parser_h::{Kind, Parser},

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/emit_assembly.cpp.
 use super::{
     allocation_cpp::Error,
     asm_model_h::{

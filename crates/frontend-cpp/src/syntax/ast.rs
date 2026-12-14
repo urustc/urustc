@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/ast.h.
 //! Unit nodes and child slices live in the syntax arena until owner destruction
 //! or rewind. Identifiers and token spellings borrow the upstream owners.
 //! The written syntax and unresolved alternatives remain available to analysis.

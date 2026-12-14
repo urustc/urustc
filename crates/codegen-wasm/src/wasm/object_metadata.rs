@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_metadata.cpp.
-
 use super::{
     wasm_mir_h::{Error, Relocation, RelocationKind, WasmError},
     wasm_object_cursor_h::Cursor,

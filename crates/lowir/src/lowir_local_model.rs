@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir_local_model.h.
 // Fixed-underlying enums retain every byte, including unnamed values.
 
 #[repr(transparent)]
@@ -278,8 +277,3 @@ impl TempKind {
     pub const Plain: Self = Self(0);
     pub const Inlined: Self = Self(1);
 }
-
-// block_kind_stem(BlockKind) and slot_kind_stem(SlotKind) are declared
-// here in C++; their bodies remain owned by the separately mapped
-// lowir/local_names.cpp (pending). Rust has no separate non-FFI free-function
-// declaration. No implementation or fallback is supplied by this header.

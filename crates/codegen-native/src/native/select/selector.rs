@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/selector.h.
 use super::function_selector_h::FunctionSelector;
 use super::telemetry_h::Counter;
 use crate::compat::owned::Owned;
@@ -98,7 +97,6 @@ fn zero_counter() -> Counter {
     }
 }
 
-// Construction, destruction and forwarded operations belong to selector.cpp.
 // state_ owns exactly one persistent
 // FunctionSelector (C++ deletes it in the destructor; stats_ has no destructor,
 // so the field order of the Rust drop is not observable).

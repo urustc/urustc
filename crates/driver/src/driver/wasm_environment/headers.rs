@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/wasm_environment.cpp.
 use super::binary128_predefines_h::{kBinary128NumericPredefines, kFloatingNumericPredefines};
 use super::host_environment_h::StandardIncludes;
 use super::integer_predefines_h::target_integer_predefines;

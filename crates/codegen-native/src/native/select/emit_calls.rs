@@ -1,6 +1,4 @@
-//! Translation of dev/src/native/select/emit_calls.cpp.
 //! System V entry, calls, returns and variadic state.
-#![forbid(unsafe_code)]
 use super::analysis_cpp::{resolve_temp, visit_resolved_operands};
 use super::call_abi_cpp::{Error, classify_call, classify_i386_call};
 use super::call_abi_h::{CallLayout, CallLayoutCache, call_argument_types};

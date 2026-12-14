@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/integer_patterns.cpp.
 use super::function_ir_h::*;
 use super::integer_patterns_h::IntegerPatternFacts;
 use super::loops_cpp::locate;

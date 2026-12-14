@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/c_initializer_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::aggregates_h::{IsSubaggregate, UnionListMemberRef};
 use super::ast_expressions_h::{BracedInitList, Expr};
 use super::c_initializer_h::{CInitializer, CInitializerFieldKind, CInitializerProjection};

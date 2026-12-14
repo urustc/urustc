@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine_model.h.
-
 #[derive(Clone, Copy, Default)]
 pub struct Range {
     pub first: u32,

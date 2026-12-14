@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_conditions.cpp.
 use super::assembly_module_expression_h::{ExpressionSymbols, module_expression};
 use super::assembly_module_text_h::{ModuleCursor, ModuleError, ModuleLine};
 use crate::compat::byte_string::ByteString;

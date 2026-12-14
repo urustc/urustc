@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/archive.h.
-
 use crate::compat::byte_string::ByteString;
 
 pub use super::archive_cpp::members;

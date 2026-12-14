@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/string.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "string.h",
     br###"#ifndef __CPPGM_FREESTANDING_STRING_H

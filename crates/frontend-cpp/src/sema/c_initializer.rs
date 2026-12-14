@@ -1,5 +1,4 @@
-//! Sparse initializer records and syntax queries from dev/src/sema/c_initializer.h.
-#![forbid(unsafe_code)]
+//! Sparse initializer records and syntax queries.
 
 use super::ast_expressions_h::{BracedInitList, Expr, FunctionalCastExpr, LiteralExpr, ParenExpr};
 use super::entity_records_h::DataMember;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_bytes.h.
 // The source reference observes a caller-owned vector; the borrow lasts as long
 // as the writer, and callers that also write the vector directly do so through
 // bytes_.

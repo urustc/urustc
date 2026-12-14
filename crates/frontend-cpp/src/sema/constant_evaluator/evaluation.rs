@@ -1,8 +1,6 @@
-//! Translation of dev/src/sema/constant_evaluator.cpp.
 //! Integral expression traversal, first failure, skipped operand typing and
 //! persistent variable-value publication and all original Analyzer entry points.
 //! Expression typing/interpreter/template collaborators keep separate mappings.
-#![forbid(unsafe_code)]
 
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};

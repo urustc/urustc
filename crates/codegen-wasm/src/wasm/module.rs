@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/module.h.
-
 pub use super::wasm_mir_writer_cpp::{dump_function, dump_module};
 pub use super::wasm_module_cpp::prepare_module;
 use super::{

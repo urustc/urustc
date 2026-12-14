@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/builtin_contract.h.
 use super::ir_symbol_model_h::CAM_FIXED;
 use super::lowir_model_h::storage_bytes;
 use super::lowir_program_h::{Parameter, Signature};

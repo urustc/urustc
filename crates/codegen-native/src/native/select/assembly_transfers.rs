@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/assembly_transfers.cpp.
 use super::{
     allocation_cpp::Error,
     asm_model_h::{Register, RegisterBank},

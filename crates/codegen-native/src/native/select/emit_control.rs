@@ -1,6 +1,4 @@
-//! Translation of dev/src/native/select/emit_control.cpp.
 //! Block, edge, terminator, EH and native drivers retain frozen source ordering and owners.
-#![forbid(unsafe_code)]
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::division_width_cpp::narrow_variable_divides;

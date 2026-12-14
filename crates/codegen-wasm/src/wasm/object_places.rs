@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/object_places.h.
 use super::lowir_instruction_h::kNoId;
 
 pub use super::wasm_object_places_cpp::plan_object_places;

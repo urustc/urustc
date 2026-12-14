@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/finalization.cpp.
 use super::{
     ir_symbol_model_h::{CAM_FIXED, CUM_NO, LLM_C, SBM_INTERNAL, SR_FINI, SR_INIT},
     lowir_builder_cpp::make_instruction,

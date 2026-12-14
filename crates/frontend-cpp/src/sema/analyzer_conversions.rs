@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_conversions.cpp.
 use super::analysis_records_h::{Candidate, Ordering, Resolution};
 use super::analyzer_calls_cpp::{missing_invariant, view_operand};
 use super::analyzer_h::{

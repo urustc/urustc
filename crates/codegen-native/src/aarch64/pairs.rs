@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/aarch64/pairs.cpp.
 use super::aarch64_mir_h::{
     BitTest, Fixup, Function, Instruction, Op, insert_instructions, remove_instructions,
 };

@@ -1,6 +1,6 @@
 //! The C ABI boundary above the compiler crate. It owns the foreign entry
 //! points that the C ABI forces to be unsafe: the LowIR C library's exports
-//! here, and the nine tools' C process entries in its binaries. Each one forms
+//! here, and the tools' C process entries in its binaries. Each one forms
 //! safe views of its foreign arguments and calls safe compiler-crate APIs.
 //!
 //! The tool binaries do not link this library; each lists the compiler's

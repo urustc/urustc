@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/selector.cpp.
 use super::{
     lowir_instruction_h::{BlockId, Literal, SymbolId, Value, kNoId},
     lowir_literals_h::integer_as_float,

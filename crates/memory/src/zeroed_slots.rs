@@ -287,7 +287,7 @@ impl<T: Copy> CopySlotWindow<'_, T> {
 /// Marker for `Copy` types whose all-zero byte pattern is a valid value and
 /// whose alignment is supported by `calloc` (`<= align_of::<u128>()`).
 ///
-/// Sealed inside `cppgm-memory`: callers compose `PairSlot`/`TripleSlot` over
+/// Sealed inside `urc-memory`: callers compose `PairSlot`/`TripleSlot` over
 /// standard scalars, raw pointers, and `Option` handles without writing any
 /// external `unsafe impl`.
 ///

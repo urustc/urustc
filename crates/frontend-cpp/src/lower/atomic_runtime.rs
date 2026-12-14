@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/atomic_runtime.cpp.
 use super::ast_expressions_h::CallExpr;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{

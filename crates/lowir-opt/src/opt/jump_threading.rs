@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/jump_threading.cpp.
 use super::cfg_cleanup_cpp::cleanup_cfg;
 use super::function_ir_h::*;
 use super::lowir_builder_cpp::make_instruction;

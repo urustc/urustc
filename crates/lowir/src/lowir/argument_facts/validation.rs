@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/argument_facts.cpp.
 use super::ir_symbol_model_h as ir;
 use super::lowir_instruction_h::{InstId, kNoId};
 use super::lowir_program_h::{FunctionBody, Program, Signature};

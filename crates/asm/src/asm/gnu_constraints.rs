@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/gnu_constraints.cpp.
 use super::asm_model_h::*;
 use super::asm_registers_h::parse_register;
 use super::assembly_module_text_h::ModuleError;

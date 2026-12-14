@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/text_lexer.h.
-
 use super::lowir_name_table_h::{NameId, NameTable};
 use crate::compat::byte_string::StringError;
 use std::ffi::CStr;

@@ -1,5 +1,3 @@
-//! Translation of dev/src/asm/packet.h.
-#![forbid(unsafe_code)]
 use super::asm_model_h as model;
 use crate::compat::{
     arena_slice::{ListLink, PackedCellSlice},

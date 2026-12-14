@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/semantics_dump.cpp.
 //! The printer borrows immutable analyzed records.
-#![forbid(unsafe_code)]
 use super::ast_declarations_h::*;
 use super::ast_expressions_h::*;
 use super::ast_names_h::NameComponentKind;

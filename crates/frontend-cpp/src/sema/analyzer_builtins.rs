@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_builtins.cpp.
 //! Builtin registration, query/intrinsic typing and callable rewrites.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, AtomicForm, Message};
 use super::ast_expressions_h::{

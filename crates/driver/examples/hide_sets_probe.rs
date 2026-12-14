@@ -1,4 +1,4 @@
-//! Validation only: private state observations of the exact mapped modules.
+//! Inspect macro hide sets.
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
 use urc_driver::compat;
 use urc_driver::compat::BadAlloc;

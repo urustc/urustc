@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/macro/hide_sets.cpp.
-
 use super::hide_sets_h::{HideSets, IndexNode, Node};
 use super::identifier_table_h::Identifier;
 use crate::compat::{BadAlloc, vector};

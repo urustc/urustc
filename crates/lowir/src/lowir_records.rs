@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir_records.h.
 use super::ir_symbol_model_h::ParameterMetadata;
 use super::lowir_local_model_h::SlotKind;
 use super::lowir_types_h::*;
@@ -88,7 +87,7 @@ impl Value {
     }
 }
 
-/// Opcode-specific operand/extra/immediate meanings remain in instruction.h.
+/// The opcode determines the meaning of each operand, extra field and immediate.
 /// Records have no default initialization; each producer supplies its fields.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -213,7 +212,7 @@ const _: () = assert!(std::mem::offset_of!(CValue, reserved) == 2);
 const _: () = assert!(std::mem::offset_of!(Value, reserved) == 2);
 const _: () = assert!(std::mem::offset_of!(Value, index) == 4);
 
-// Lane lower-nodes: the all-zero value that `std::mem::zeroed()` gave a Value (compat::zeroed).
+// The all-zero value that `std::mem::zeroed()` gave a Value (compat::zeroed).
 impl crate::compat::zeroed::Zeroed for Value {
     const ZEROED: Self = Self {
         kind: crate::compat::zeroed::Zeroed::ZEROED,

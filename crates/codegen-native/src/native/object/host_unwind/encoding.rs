@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/host_unwind.cpp.
 use crate::compat::{BadAlloc, vector};
 use crate::{
     emitter_h::{UnwindFacts, unwind_facts},

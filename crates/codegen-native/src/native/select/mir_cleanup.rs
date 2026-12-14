@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/mir_cleanup.h.
-// Rust declarations re-export their separately mapped implementation bodies.
 // The C++ default addressed = false on duplicate_short_tails is explicit at calls.
 pub use super::mir_cleanup_cpp::{
     drop_guarded_integer_extensions, drop_redundant_constants, drop_redundant_copies,

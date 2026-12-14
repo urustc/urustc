@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/function_records.h.
 //! Arena records retain typed arena links and packed slices.
 //! No reference may span a demand that mutates a reachable record.
-#![forbid(unsafe_code)]
 use super::ast_declarations_h::{FunctionBody, MemInitializer};
 use super::ast_expressions_h::{Expr, LambdaExpr};
 use super::ast_types_h::{Initializer, ParameterClause};
@@ -422,7 +420,7 @@ pub struct FunctionFields {
     pub is_inline: Cell<bool>,
     pub nothrow: Cell<bool>,
     pub builtin: Cell<BuiltinFunction>,
-    // The registry entry a builtin was declared from (lex/gnu_builtins.h).
+    // The registry entry a builtin was declared from.
     pub gnu_builtin: Cell<GnuBuiltin>,
     pub builtin_variant: Cell<u8>,
     // Its own class declaration has public access. Inherited constructors
@@ -494,7 +492,7 @@ pub struct FunctionFields {
     // Semantics mode, a constructor: its subobjects' initializations in
     // initialization order, once its definition (or the implicit one's
     // first odr-use) is analyzed. `aux` holds `lookup_mark` (the function set
-    // lookup last united it into, sema/lookup.cpp), preserving the 296-byte
+    // lookup last united it into), preserving the 296-byte
     // record size.
     pub inits: PackedCellSlice<SubobjectInit, Cell<u32>>,
     // Which copy or move special member it is, once its class completes.
@@ -917,8 +915,6 @@ pub const kLiteralOperatorPrefix: &[u8; 12] = b"operator\"\" \0";
 pub fn IsLiteralOperator(function: &FunctionEntity) -> bool {
     !function.is_operator.get() && function.operator_token.get() == TokenKind::KW_OPERATOR
 }
-
-// LiteralOperatorSuffix is declared here in C++ and defined in analyzer_declarations.cpp.
 
 pub fn IgnoredByOverloadResolution(function: &FunctionEntity) -> bool {
     function.deleted.get()

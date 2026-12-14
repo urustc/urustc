@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/class_templates.cpp.
 //! Instantiation owners retain the original independent semantic phase demands.
-#![forbid(unsafe_code)]
 use super::analyzer_keys_h::{PlaceholderHash, PlaceholderKey};
 use super::ast_clone_h::{CloneFailureKind, SyntaxCloner};
 use super::ast_declarations_h::{ClassSpecifier, EnumSpecifier};

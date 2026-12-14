@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/register_pressure.cpp.
 use super::machine_register_pressure_h::PressureTree;
 use crate::compat::indexed::BinaryTreeSpace;
 use crate::compat::{BadAlloc, vector};

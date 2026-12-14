@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_memo.cpp.
-#![forbid(unsafe_code)]
-
 use super::super::ast_expressions_h::{
     BinaryExpr, CallExpr, CastExpr, ConditionalExpr, Expr, ExprKind, ParenExpr, SelectionExpr,
     UnaryExpr,

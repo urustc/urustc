@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/class_deduction.cpp.
-#![forbid(unsafe_code)]
-
 use super::analysis_records_h::Resolution;
 use super::analyzer_declarations_cpp::deduction_queries::{
     Arguments, Braced, Class, Declared, Deduced, Guides, Query, WrittenName,

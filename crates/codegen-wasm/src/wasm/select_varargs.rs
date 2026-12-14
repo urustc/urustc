@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_varargs.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Value, kNoId},
     lowir_program_h::{FunctionBody, Program, Signature},

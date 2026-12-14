@@ -1,5 +1,3 @@
-// Translation of dev/src/preprocess/macro/macro_expander.h.
-
 use super::arena_h::MonotonicArena;
 use super::hide_sets_h::HideSets;
 use super::identifier_table_h::{Identifier, IdentifierTable, InternError};

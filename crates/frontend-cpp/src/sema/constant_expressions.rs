@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/constant_expressions.cpp.
 //! Preserve frozen control flow, shared interpreter state and storage lifetimes.
-#![forbid(unsafe_code)]
 
 use crate::aggregates_h::LaneList;
 use crate::analyzer_h::{Analyzer, AnalyzerFailure, Message};

@@ -1,5 +1,4 @@
-//! Translation of tracked_lifetime_lowering.cpp: guarded temporary lifetime owner.
-#![forbid(unsafe_code)]
+//! Guarded temporary lifetime owner.
 
 use super::aggregates_h::IsAggregateClass;
 use super::ast_expressions_h::{

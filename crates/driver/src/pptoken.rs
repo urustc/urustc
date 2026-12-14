@@ -1,5 +1,4 @@
-//! Translation of dev/pptoken.cpp. The separately mapped linked test runner
-//! dispatches this tool entry, including its original unwrapped batch fallback.
+//! Emit preprocessing tokens for a single input or a batch.
 
 use super::DebugPPTokenStream_h::DebugPPTokenStream;
 use super::internal_error_h::InternalError;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/aggregate_shape.h.
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape};
 use super::lowir_types_h::TypeKind;
 

@@ -1,6 +1,3 @@
-//! Translation of dev/src/lowir/builder.cpp.
-#![forbid(unsafe_code)]
-
 use super::lowir_builder_h::{BodyBuilder, FunctionBuilder};
 use super::lowir_instruction_h::*;
 use super::lowir_local_kinds_h::{BlockKind, SlotKind, TempKind};

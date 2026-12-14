@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/assembly.h.
 use super::asm_model_h as model;
 use super::lowir_instruction_h::{DebugLocation, Instruction, Literal, SymbolId, Value};
 use super::lowir_name_table_h::NameId;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/target_cost.cpp.
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::*;

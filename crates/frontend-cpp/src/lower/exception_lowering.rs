@@ -1,5 +1,3 @@
-//! Source-order translation of dev/src/lower/exception_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::{Expr, ThrowExpr};
 use super::ast_statements_h::{Handler, TryStmt};
 use super::coroutine_records_h::CoroutineFacts;

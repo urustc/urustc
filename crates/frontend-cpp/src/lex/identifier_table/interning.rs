@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/lex/identifier_table.cpp.
-
 use super::arena_h::{ArenaNode, MonotonicArena};
 use super::identifier_table_h::{Identifier, IdentifierTable, InternError, MacroDefinition};
 use super::source_language_h::{CEdition, SourceLanguage};

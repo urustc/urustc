@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/ssa_liveness.h.
 use crate::compat::{BadAlloc, vector};
 
 // Edge table contract. The three users (the x86-64 register and global

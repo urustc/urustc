@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/constraint_normalization.cpp.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_keys_h::{EntityPair, SpecializationKey};

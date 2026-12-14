@@ -1,6 +1,3 @@
-//! Translation of dev/src/backend/lowir_c_module.h.
-#![forbid(unsafe_code)]
-
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape};
 use super::lowir_interface_h::{
     CPPGM_NO_ID, CppgmAsmAlternative, CppgmAsmGroup, CppgmAsmImmediate, CppgmAsmOperand,

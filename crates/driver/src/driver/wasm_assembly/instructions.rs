@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/assembly_instructions.cpp.
-
 use super::{
     lowir_instruction_h::kNoId,
     pp_token_h::PPTokenKind,

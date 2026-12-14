@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/make_dependencies.cpp.
 use super::make_dependencies_h::MakeDependencies;
 use crate::compat::{
     byte_string::{ByteString, StringError},

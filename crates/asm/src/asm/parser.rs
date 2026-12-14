@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/parser.h.
 use super::asm_model_h as model;
 use crate::compat::byte_string::ByteString;
 #[derive(Clone, Copy, Default, PartialEq, Eq)]

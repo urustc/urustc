@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/c_float_pragmas.h.
-
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum CFloatPragma {

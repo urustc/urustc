@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/interchange_float.cpp.
-
 use super::binary128_h::{Bits, finite, infinity, nan, negate, negative, quiet_nan, zero};
 use super::char_classes_h::{IsAsciiDigit, IsHexDigit};
 use super::interchange_float_h::InterchangeFormat;

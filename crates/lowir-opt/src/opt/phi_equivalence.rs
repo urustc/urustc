@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/phi_equivalence.h.
 use super::lowir_instruction_h::*;
 
 #[derive(Default)]

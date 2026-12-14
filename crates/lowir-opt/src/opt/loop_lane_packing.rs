@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loop_lane_packing.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::locate_steps;
 use super::loops_h::Located;

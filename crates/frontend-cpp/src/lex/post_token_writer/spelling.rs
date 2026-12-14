@@ -1,6 +1,5 @@
 // Output format of DebugPostTokenOutputStream from the CPPGM PA2 starter code
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/lex/post_token_writer.cpp.
 
 use super::fundamental_type_cpp::FundamentalTypeName;
 use super::fundamental_type_h::FundamentalType;

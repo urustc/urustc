@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/abi.h.
-
 use super::lowir_types_h::{Type, TypeKind};
 
 pub use super::wasm_abi_cpp::{classify_value, variadic_storage};

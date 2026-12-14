@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/preprocess/macro/macro_definition.cpp.
-
 use super::arena_h::{ArenaNode, MonotonicArena};
 use super::identifier_table_h::Identifier;
 use super::macro_definition_h::*;

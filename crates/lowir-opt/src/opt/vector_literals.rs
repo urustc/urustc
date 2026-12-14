@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/vector_literals.cpp.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{GSM_READONLY, SBM_INTERNAL};
 use super::lowir_builder_cpp::{integer_literal, make_instruction};

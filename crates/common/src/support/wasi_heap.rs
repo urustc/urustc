@@ -1,4 +1,3 @@
-//! Translation of dev/src/support/wasi_heap.cpp.
 #![cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 
 // Use the same break address as the exported libc entry point.

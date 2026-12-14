@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/string_literals.cpp.
-#![forbid(unsafe_code)]
-
 pub use super::analyzer_literals_cpp::literal_views::{
     AnalyzeLiteralExprString, AnalyzeStringLiteral, AnalyzeStringLiteralWithMode, BuiltinNan,
     BuiltinNanPayload, BuiltinNanText, BuiltinSignalingNan, DecodeStringLiteral,

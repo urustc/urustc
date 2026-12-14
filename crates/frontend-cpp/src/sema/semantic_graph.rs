@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/semantic_graph.h.
 //! Arena records retain raw graph identities and source-owned syntax pointers.
 //! No reference may span a demand that mutates a reachable record.
-#![forbid(unsafe_code)]
 use super::entity_records_h::{
     CAnonymousField, ClassEntity, Entity, NamespaceList, VariableEntity,
 };
@@ -515,8 +513,6 @@ impl CppDefault for NameEntry<'_> {
         MaybeUninit::uninit()
     }
 }
-
-// InstanceLevels is declared here; its body belongs to template_packs.cpp.
 
 #[derive(Debug, Clone)]
 pub struct SemanticError {

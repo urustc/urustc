@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/frame_lifetimes.cpp.
 use super::function_ir_h::is_eh_instruction;
 use super::loops_cpp::locate;
 use super::lowir_instruction_h::{Instruction, Value, kNoId};

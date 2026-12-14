@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/block_layout.cpp.
-
 use super::machine_block_layout_h::{Edge, LoopChains, PlacementGraph, PlacementLoops, kNoBlock};
 use crate::compat::{BadAlloc, sequence, sort, stable_sort, vector};
 

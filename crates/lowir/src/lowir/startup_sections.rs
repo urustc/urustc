@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/startup_sections.h.
 use super::lowir_instruction_h::SymbolId;
 pub use super::lowir_startup_sections_cpp::startup_functions;
 use std::ffi::CStr;

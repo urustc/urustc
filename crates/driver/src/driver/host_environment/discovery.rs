@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/driver/host_environment.cpp.
 use super::builtin_host_configuration;
 use super::feature_probes_h::{FeatureModes, IsLanguageFeatureMacro};
 use super::host_environment_h::StandardIncludes;

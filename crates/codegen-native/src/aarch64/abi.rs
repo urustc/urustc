@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/abi.h.
-
 pub use super::aarch64_abi_cpp::{classify, memory_value};
 
 #[repr(i32)]

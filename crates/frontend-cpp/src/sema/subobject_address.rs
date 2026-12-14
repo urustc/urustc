@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/subobject_address.h.
-#![forbid(unsafe_code)]
-
 use super::entity_records_h::DataMember;
 use super::semantic_types_h::Type;
 use crate::compat::arena_h::{ArenaNode, MonotonicArena};

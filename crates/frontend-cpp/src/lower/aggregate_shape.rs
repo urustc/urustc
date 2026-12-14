@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/aggregate_shape.cpp.
-#![forbid(unsafe_code)]
 use super::fundamental_type_h::{FloatingRepresentationForTarget, FundamentalType};
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape};
 use super::lowir_aggregate_shape_h::{merge_shape, scalar_element, shape};

@@ -1,6 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Literal translation of dev/lowir2native-scaffold.cpp. Independent original scaffold,
-//! registered for source correspondence; never dispatched by a compiler tool.
 
 use crate::compat::byte_string::ByteString;
 use crate::compat::output_stream::OutputStream;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/selector.cpp.
 use super::allocation_cpp::Error;
 use super::function_selector_h::{FunctionSelector, Selecting};
 use super::lowir_program_h::Program;

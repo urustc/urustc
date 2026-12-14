@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/allocation_origins.cpp.
 use super::allocation_origins_h::AllocationOrigins;
 use super::function_ir_h::{for_each_operand_const, fresh_result_call, releasing_call};
 use super::lowir_instruction_h::*;

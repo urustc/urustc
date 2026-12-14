@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_expression_validation.cpp.
-
 use super::{
     wasm_mir_h::{Error, Function, Op, ValueType, WasmError},
     wasm_module_h::{Module, Signature},

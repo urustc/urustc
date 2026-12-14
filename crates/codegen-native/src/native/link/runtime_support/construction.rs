@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/runtime_support.cpp.
 //! Nested calls use explicit temporaries in the frozen host's argument order;
 //! initializer-list elements retain left-to-right sequencing. All routine owners
 //! stay at their original scopes, including early failure cleanup.

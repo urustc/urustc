@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/object_startup.cpp.
 use super::{
     lowir_program_h::Program,
     lowir_startup_sections_h::startup_functions,

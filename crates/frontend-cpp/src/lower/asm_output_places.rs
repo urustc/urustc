@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/asm_output_places.cpp.
-#![forbid(unsafe_code)]
 use super::aggregate_lowering_cpp::{AsmCaptureDesignator, AsmCaseCapture};
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{Place, RValue};

@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/vector_helpers.cpp.
-#![forbid(unsafe_code)]
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, Place, RValue};
 use super::ir_symbol_model_h::IPK_FIELD;

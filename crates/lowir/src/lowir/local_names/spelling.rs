@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/local_names.cpp.
-
 use super::flat_map_h::FlatMap;
 use super::lowir_instruction_h::{BlockId, SlotId, TempId};
 use super::lowir_local_kinds_h::{BlockKind, SlotKind, TempKind};

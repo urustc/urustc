@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/mir.h.
 use super::aarch64_link_h as relocation;
 pub use super::aarch64_opcodes_h::Op;
 use super::lowir_instruction_h::{SymbolId, kNoId};

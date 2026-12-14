@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/assembly_functions.cpp.
 use super::asm_model_h as model;
 use super::lowir_assembly_h::{AssemblyFunction, AssemblyModule};
 use super::lowir_instruction_h::{SymbolId, kNoId};

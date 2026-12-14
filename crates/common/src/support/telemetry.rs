@@ -1,4 +1,4 @@
-//! Translation of dev/src/support/telemetry.h, including its telemetry-off arm.
+//! Counters and timing with a zero-cost disabled mode.
 
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;

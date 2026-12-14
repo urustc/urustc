@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/logical_immediate.h.
-
 // A logical immediate is a rotated run of ones repeated across the register.
 pub fn logical_immediate(mut bits: u64, width: u32, field: &mut u32) -> bool {
     if width == 32 {

@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/wasi-c23/stdio/scanf_arguments.h.
-
 use super::integer_width_h::{IntegerWidth, width_kind};
 use crate::compat::wasi_variadic::VaList;
 

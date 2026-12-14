@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/driver/host_link.cpp.
 use super::host_link_h::{HostLinkArgument, HostLinkObjects, HostLinkOptions};
 use super::target_h::Target;
 use crate::compat::{byte_string::ByteString, vector};

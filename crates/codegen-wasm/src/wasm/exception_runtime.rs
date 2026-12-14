@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/exception_runtime.cpp.
 use super::{
     function_ir_h::is_eh_instruction,
     ir_symbol_model_h::{CUM_NO, LLM_C},

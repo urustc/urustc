@@ -1,4 +1,4 @@
-//! Validation only: observe the actual mapped public functions and option state.
+//! Report environment discovery and option state.
 use compat::byte_string::{ByteString, StringError};
 use compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
 use std::alloc::Layout;
@@ -52,9 +52,6 @@ fn string_state(s: &ByteString) {
     print!(" {} {}", hex(s.as_bytes()), s.capacity());
 }
 fn main() {
-    // The standalone control imports the mapped production source paths under
-    // its own OUT_DIR to exercise alternative build configurations. The normal
-    // cargo example uses the actual registered production library modules.
     use urc_driver::tool_help_text_h::*;
     use urc_driver::{
         host_environment_h as host, preprocessor_h::PreprocessorOptions, target_h::host_target,

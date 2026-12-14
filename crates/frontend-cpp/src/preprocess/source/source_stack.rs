@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/source_stack.h.
-
 use super::arena_h::{ArenaNode, MonotonicArena};
 use super::embedded_resource_h::EmbeddedResource;
 use super::identifier_table_h::{Identifier, IdentifierTable};

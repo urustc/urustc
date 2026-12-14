@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/integer_forms.cpp.
 use super::asm_model_h::RegisterBank;
 use super::assembler_h::{Assembler, fits_i8, fits_operation};
 use super::assembly_parser_h::{Instruction, OperandKind};

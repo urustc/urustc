@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_validation.cpp.
-
 use super::{
     wasm_mir_h::{Error, ValueType, WasmError, wide_relocation},
     wasm_object_cursor_h::Cursor,

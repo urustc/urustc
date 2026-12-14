@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_reader.cpp.
-
 use super::{
     lowir_instruction_h::kNoId,
     wasm_bytes_h::Bytes,

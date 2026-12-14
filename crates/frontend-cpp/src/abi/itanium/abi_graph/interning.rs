@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/itanium/abi_graph.cpp.
 use super::abi_graph_h::*;
 use super::abi_mangle_h::*;
 use super::flat_map_h::FlatMap;

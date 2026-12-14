@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/eh_regions.cpp.
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{CUM_NO, SF_REPLACEABLE};

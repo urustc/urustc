@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/lower/function_lowering.cpp.
 //! Function definitions, closure captures, emission and initialization entries.
 use super::ast_expressions_h::{BracedInitList, Expr, ExprKind, FunctionalCastExpr};
 use super::ast_types_h::{Initializer, InitializerKind};

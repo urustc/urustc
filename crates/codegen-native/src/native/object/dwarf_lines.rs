@@ -1,5 +1,3 @@
-//! Declaration translation of dev/src/native/object/dwarf_lines.h.
-// Bodies remain in the separately mapped dwarf_lines_cpp.rs module.
 use super::code_location_h::CodeLocation;
 use super::lowir_instruction_h::{DebugLocation, SlotId, SymbolId};
 

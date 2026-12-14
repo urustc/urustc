@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser.h.
-#![forbid(unsafe_code)]
 use super::ast_h::{Attribute, DeclSpecifier, Name, Slice, TemplateArgument};
 use super::c_float_pragmas_h::CFloatPragmas;
 use super::identifier_table_h::{Identifier, InternError};
@@ -351,12 +349,7 @@ impl<'a, E: ParserThrown> Parser<'a, E> {
     }
 }
 
-// Non-inline member declarations remain owned by their frozen implementation
-// files. Rust has no separate inherent method declarations: the full original
-// declaration catalogue and defaults are retained in this source's review,
-// with their implementation owners. No grammar stubs are supplied here.
-
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for PrefixState {
     const ZEROED: Self = Self(0);

@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_builtins.cpp.
 use super::{
     lowir_instruction_h::Instruction,
     lowir_program_h::Signature,

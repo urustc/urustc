@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/gnu_template.cpp.
 use super::asm_model_h::*;
 use super::asm_registers_h::{parse_aarch64_register, parse_register};
 use super::assembly_gnu_constraints_cpp::gnu_constraints;

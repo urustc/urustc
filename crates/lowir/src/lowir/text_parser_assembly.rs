@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_parser_assembly.cpp.
 use super::asm_model_h as model;
 use super::asm_registers_h::parse_register;
 use super::lowir_assembly_h::*;

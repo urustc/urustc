@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/preprocess/preprocessor.cpp.
-
 use super::arena_h::{ArenaNode, CoPool, MonotonicArena, MonotonicArenaStorage};
 use super::c_float_pragmas_h::CFloatPragma;
 use super::controlling_expression_h::{

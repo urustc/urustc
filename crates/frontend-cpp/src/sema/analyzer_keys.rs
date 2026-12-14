@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_keys.h.
 //! Keys borrow identities and structural arrays from their original owners.
 //! Comparing/hashing identities never reads the pointed-to graph. Structural
 //! array demands have explicit unsafe contracts in their mapped body files.

@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/itanium/abi_mangle.h.
 //! Itanium vocabulary and fact-file words; declarations and table entries retain
 //! source order. Fixed-underlying enums use transparent integers so unnamed
 //! values, masks and explicit narrowing casts remain valid. Immutable C strings

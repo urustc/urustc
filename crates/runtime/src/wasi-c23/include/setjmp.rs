@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/setjmp.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "setjmp.h",
     br###"#ifndef __CPPGM_WASI_C23_SETJMP_H

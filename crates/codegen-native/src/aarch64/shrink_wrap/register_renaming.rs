@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/shrink_wrap.cpp.
 use super::aarch64_mir_h::{Fixup, FrameEvent, FrameRule, Function, Instruction, Op};
 use super::aarch64_shrink_wrap_h::FrameCode;
 use super::lowir_instruction_h::kNoId;

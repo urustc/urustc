@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/template_dependence.cpp.
 //! Source expression dependence, fixed keys and operand checks.
-#![forbid(unsafe_code)]
 
 use super::analyzer_h::AnalyzerFailure;
 use super::ast_expressions_h::*;

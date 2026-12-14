@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/concepts.cpp.
 //! Publication and satisfaction retain arena identities. A map slot is read
 //! once before subsequent queries can grow the map.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_keys_h::SpecializationKey;

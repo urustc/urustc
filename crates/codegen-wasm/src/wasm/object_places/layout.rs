@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/object_places.cpp.
 use super::{
     loops_cpp::locate,
     lowir_instruction_h::{BlockId, Instruction, Value, kNoId},

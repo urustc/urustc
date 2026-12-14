@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/frame_extraction.cpp.
 use super::lowir_instruction_h::kNoId;
 use super::lowir_types_h::TypeKind;
 use super::mir_h::*;

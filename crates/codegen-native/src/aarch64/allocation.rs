@@ -1,5 +1,4 @@
-#![forbid(unsafe_code)]
-//! Register allocation from dev/src/aarch64/allocation.cpp.
+//! Register allocation.
 use super::aarch64_abi_h::{Arguments, Bank, classify, memory_value};
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_integer_cpp::division_constants;

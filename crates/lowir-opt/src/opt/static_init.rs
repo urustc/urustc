@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/static_init.cpp.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
 use super::lowir_instruction_h::*;

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/dead_code.cpp.
 use super::function_ir_h::*;
 use super::lowir_instruction_h::*;
 use super::lowir_model_h::{CFXM_READNONE, CFXM_READONLY, CRM_NORETURN, CUM_NO};

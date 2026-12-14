@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/frame_layout.cpp.
 use super::block_placement_h::block_frequencies_scoped;
 use super::frame_layout_h::{FrameObject, FrameObjectIndex};
 use super::lowir_instruction_h::kNoId;

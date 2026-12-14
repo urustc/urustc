@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/abi.cpp.
-
 use super::{
     ir_symbol_model_h::{AggregateElement, AggregateShape},
     lowir_types_h::{Type, TypeKind, data_alignment, storage_bytes},

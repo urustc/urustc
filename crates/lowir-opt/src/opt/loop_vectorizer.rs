@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loop_vectorizer.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{claim_loop, find_loops, index_upper_bound, locate, make_loop_preheader};
 use super::loops_h::LoopForest;

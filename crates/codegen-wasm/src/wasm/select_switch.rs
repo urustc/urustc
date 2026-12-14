@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_switch.cpp.
 use super::{
     lowir_instruction_h::{BlockId, Instruction, Value, convert_source_type, kNoId},
     lowir_types_h::{ConvertOp, Opcode, Type, TypeKind, ValueKind, integer_bits, is_unsigned},

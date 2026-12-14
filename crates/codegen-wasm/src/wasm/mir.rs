@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/mir.h.
-
 use super::machine_model_h::{FrameObject as Storage, Range};
 pub use super::wasm_model_h::*;
 use crate::compat::{

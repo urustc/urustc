@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/x86/emitter.h.
 use crate::assembler_h::{AssemblerCore, CodeString, NoCode, kNoLabel};
 use crate::code_location_h::CodeLocation;
 use crate::image_h::Image;
@@ -208,14 +207,13 @@ impl Default for X86CodeOptions {
     }
 }
 
-// Constructor and out-of-line bodies stay in emitter.cpp and its three sibling
-// implementations. External identities (Image, RuntimeSymbols, EmitStats,
+// External identities (Image, RuntimeSymbols, EmitStats,
 // Function) are borrowed for each emission demand by `Emitting<'q>`, which
 // temporarily moves `asm_`'s reusable buffers over `&'q mut Image` and moves
 // them back on drop.
 //
 // Scalar default member initializers are recorded beside their fields; the
-// separately mapped constructor must apply them.
+// constructor must apply them.
 #[repr(C)]
 pub struct FunctionEmitter {
     pub(crate) locations_: Vec<CodeLocation>,

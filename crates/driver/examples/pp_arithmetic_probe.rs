@@ -1,4 +1,4 @@
-//! Validation only: exercise the actual mapped production functions.
+//! Exercise preprocessor arithmetic.
 use std::io::{Read, Write};
 use urc_driver::pp_arithmetic_h::{
     ApplyPPBinary, ApplyPPUnary, IsPPUnaryOperator, PPOperator, PPOperatorPrecedence, PPValue,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/ast_render.h.
 //! Private template_parameters(list, lambda = false) is defined in the mapped
 //! implementation; Rust callers pass the source default explicitly.
 use super::ast_h::Expr;

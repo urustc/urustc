@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_declarations.h.
-
 use super::ast_expressions_h::*;
 use super::ast_names_h::*;
 use super::ast_statements_h::*;
@@ -248,8 +246,7 @@ pub struct SimpleDecl {
     pub declarators: ListLink<InitDeclarator>,
     // The attributes before or among the decl-specifiers.
     pub attributes: OptRef<Attribute>,
-    // A structured binding declaration (C++17's 11.5, an extension here;
-    // syntax/parser_declarations.cpp): the first declarator is the object
+    // In a structured binding (C++17 11.5), the first declarator is the object
     // e's, `ref [a, b]` with the initializer (none in a range-based for,
     // whose for-range-declaration declares e), the others the names alone.
     pub decomposition: bool,

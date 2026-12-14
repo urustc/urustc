@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/mir/mir.h.
 use super::native_asm_binding_h::AssemblySites;
 use crate::compat::byte_string::StaticCStr;
 use crate::compat::shared::Shared;

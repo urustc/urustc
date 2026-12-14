@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/runtime/runtime.h.
 //! The handler stack and process runtime use the frozen course EH ABI.
 //! Runtime state is BSS-backed in the emitted image; emitters never execute it
 //! in the compiler process. Definitions stay in the separate implementation files.

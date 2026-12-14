@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/operands.h.
 pub use super::native_asm_operands_cpp::{byte_rex, fail, integer_width, physical, rm};
 
 use super::assembly_parser_h::Instruction;

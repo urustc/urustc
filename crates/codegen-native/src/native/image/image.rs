@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/image/image.h.
 use crate::assembler_h::CodeFixup;
 use crate::compat::hash_map::{PathKey, UnorderedMap};
 use crate::target_h::Target;

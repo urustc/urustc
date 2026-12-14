@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/object_copy.cpp.
 use super::aarch64_abi_h::{Arguments, Bank};
 use super::aarch64_mir_h::{Fixup, Op};
 use super::aarch64_selector_h::Selector;

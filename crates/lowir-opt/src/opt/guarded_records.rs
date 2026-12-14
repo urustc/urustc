@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/guarded_records.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::locate;
 use super::lowir_builder_cpp::{integer_literal, make_instruction};

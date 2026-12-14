@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_exceptions.cpp.
 use super::{
     lowir_instruction_h::{InstId, Instruction, Value, kNoId},
     lowir_program_h::Signature,

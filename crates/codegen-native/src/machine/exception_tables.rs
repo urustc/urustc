@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/exception_tables.h.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ExceptionCallSite {

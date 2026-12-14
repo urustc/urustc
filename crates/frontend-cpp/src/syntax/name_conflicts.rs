@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/name_conflicts.h.
-#![forbid(unsafe_code)]
 use super::ast_names_h::Name;
 use super::ast_statements_h::ReadingCategory;
 use super::name_scopes_h::NameCategory;

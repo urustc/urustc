@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/sse_instructions.h.
-#![forbid(unsafe_code)]
 use super::lowir_model_h::VectorOp;
 
 #[repr(C)]

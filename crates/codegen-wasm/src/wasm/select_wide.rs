@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_wide.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Value, convert_source_type, kNoId},
     lowir_model_h::is_conversion,

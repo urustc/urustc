@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/floating/binary128.h.
-
 #[derive(Clone, Copy, Default)]
 pub struct Bits {
     pub low: u64,

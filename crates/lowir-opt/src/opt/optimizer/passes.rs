@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/optimizer.cpp.
 use super::address_sinking_cpp::SINK_ADDRESSES;
 use super::bit_recurrences_cpp::FOLD_BIT_RECURRENCES;
 use super::bit_recurrences_h::BitTablePool;

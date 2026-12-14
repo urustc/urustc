@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/gnu_names.h.
 use super::gnu_builtins_h::{GnuTrait, GnuTraitName, kGnuChooseExpr};
 use super::identifier_table_h::{Identifier, IdentifierTable, InternError};
 use super::source_language_h::SourceLanguage;

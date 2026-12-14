@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/discard_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_expressions_h::{
     BinaryExpr, BracedInitList, BuiltinTraitExpr, CallExpr, CastExpr, ConditionalExpr, DeleteExpr,
     Expr, ExprKind, FunctionalCastExpr, LiteralExpr, MemberExpr, SelectionExpr, StatementExpr,

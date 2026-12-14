@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/ssa_segments.h.
 use super::machine_ssa_liveness_h::SsaLiveness;
 use crate::compat::{BadAlloc, sort, vector};
 

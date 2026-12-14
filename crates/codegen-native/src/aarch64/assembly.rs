@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/assembly.cpp.
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_link_h::{Call26, CondBranch19, Jump26, TestBranch14};
 use super::aarch64_mir_h::{AssemblyPacket, Fixup, FrameRule, Op};

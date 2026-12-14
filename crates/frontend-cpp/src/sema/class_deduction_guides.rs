@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/class_deduction_guides.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_declarations_h::DeductionGuideDecl;
 use super::ast_expressions_h::Expr;

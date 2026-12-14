@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/abimangle.cpp.
 use super::abi_encoder_h::{EncoderError, EncoderErrorKind};
 use super::abi_fact_reader_cpp::{FactFileError, FactReadError, mangle_fact_files};
 use super::abi_graph_h::{GraphError, GraphErrorKind};

@@ -1,6 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Literal translation of dev/abimangle-scaffold.cpp. Independent original scaffold,
-//! registered for source correspondence; never dispatched by a compiler tool.
 use super::not_implemented_h::{CPPGM_EXIT_NOT_IMPLEMENTED, NotImplementedException};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;

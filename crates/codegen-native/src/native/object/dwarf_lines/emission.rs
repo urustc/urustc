@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_lines.cpp.
 use super::code_location_h::CodeLocation;
 use super::dwarf_bytes_h::DwarfBytes;
 use super::dwarf_format_h::{

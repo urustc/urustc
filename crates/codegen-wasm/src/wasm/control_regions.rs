@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/control_regions.cpp.
 use super::{
     function_ir_h::Cfg,
     lowir_instruction_h::kNoId,

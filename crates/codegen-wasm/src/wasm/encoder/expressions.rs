@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/encoder.cpp.
-
 use super::{
     lowir_types_h::{Type, TypeKind},
     wasm_bytes_h::Bytes,

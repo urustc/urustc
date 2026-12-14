@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/default_comparison_fallback.cpp.
 use super::analyzer_h::AnalyzerFailure;
 use super::token_kind_h::TokenKind;
 use crate::compat::cpp_try;

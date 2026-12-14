@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/image/macho_signature.cpp.
 use crate::compat::{BadAlloc, vector};
 
 // FIPS 180-4, SHA-256. Each code-signature slot hashes one independent page.

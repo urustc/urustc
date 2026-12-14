@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/integral_arithmetic.cpp.
 //! Integer arithmetic consumes scalars and borrowed types. The evaluator's
 //! raw constant adapters retain the existing entry points and defer each
 //! projection until the source first needs it.

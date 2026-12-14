@@ -1,4 +1,3 @@
-//! Translation of dev/src/target/target.cpp.
 use super::target_parse_h::Target;
 use crate::compat::byte_string::{ByteString, StringError};
 

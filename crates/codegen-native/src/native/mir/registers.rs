@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/mir/registers.h.
-
 use std::ffi::CStr;
 
 pub type Reg = u8;

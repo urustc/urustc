@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/addressing.cpp.
 use super::aarch64_abi_h::memory_value;
 use super::aarch64_mir_h::{Fixup, Function, Op};
 use super::aarch64_selector_h::Selector;

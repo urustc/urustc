@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/stdio/floatscan.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "floatscan.h",
     br###"#ifndef FLOATSCAN_H

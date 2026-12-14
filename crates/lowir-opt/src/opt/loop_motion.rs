@@ -1,5 +1,3 @@
-//! Translation of dev/src/opt/loop_motion.cpp.
-#![forbid(unsafe_code)]
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::GSM_THREAD_LOCAL;
 use super::loops_cpp::{find_loops, make_loop_preheader};

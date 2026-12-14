@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/abi.cpp.
-
 use super::aarch64_abi_h::{Argument, Arguments, Bank};
 use super::aarch64_error_h::AArch64Error;
 use super::allocation_cpp::Error;

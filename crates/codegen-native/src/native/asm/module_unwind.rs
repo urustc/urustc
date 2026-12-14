@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module_unwind.h.
 use super::{
     host_unwind_h::CieDescription, native_asm_module_unwind_cpp::Procedure,
     native_asm_unwind_rules_h::AssemblyCfiEvent, target_h::Target,

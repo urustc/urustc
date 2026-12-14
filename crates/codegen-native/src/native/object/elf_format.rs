@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/elf_format.h.
 use crate::compat::{BadAlloc, vector};
 
 pub const kElfHeaderBytes: u32 = 64;

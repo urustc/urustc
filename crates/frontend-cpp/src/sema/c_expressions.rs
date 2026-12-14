@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/c_expressions.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_expressions_cpp::c_selection::{Association, Selection, SelectionType};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_expressions_h::SelectionKind;

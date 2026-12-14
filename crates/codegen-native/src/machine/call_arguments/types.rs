@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/call_arguments.cpp.
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape};
 use super::lowir_instruction_h::Instruction;
 use super::lowir_program_h::{FunctionBody, Parameter, Signature};

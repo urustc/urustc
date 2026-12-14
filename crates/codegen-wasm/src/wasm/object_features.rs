@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_features.cpp.
-
 use super::{
     wasm_mir_h::{Error, WasmError},
     wasm_object_h::Object,

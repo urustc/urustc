@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/expression_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_expressions_h::{FloatingLiteralExpr, SizeofExpr};
 use super::entity_records_h::ClassEntity;
 use super::expression_facts_h::{kRuntimeSize, kRuntimeSizeOperand, kRuntimeTypeEvaluation};

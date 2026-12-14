@@ -1,6 +1,4 @@
-//! Translation of dev/src/native/select/emit_values.cpp.
 //! MIR emission and instruction dispatch keep the frozen source call order.
-#![forbid(unsafe_code)]
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::call_abi_h::{value_align, value_bytes};

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/aarch64/select.cpp.
 use super::aarch64_abi_h::memory_value;
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::Op;

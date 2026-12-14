@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/stdio/variadic.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "variadic.h",
     br###"#ifndef CPPGM_WASI_STDIO_VARIADIC_H

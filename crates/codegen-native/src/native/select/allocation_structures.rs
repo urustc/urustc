@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/allocation_structures.h.
 use crate::compat::{BadAlloc, vector};
 
 #[derive(Default)]

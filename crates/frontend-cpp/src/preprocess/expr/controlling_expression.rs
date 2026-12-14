@@ -1,4 +1,3 @@
-//! Translation of dev/src/preprocess/expr/controlling_expression.h.
 use super::identifier_table_h::Identifier;
 use super::macro_expander_h::ExpansionFailure;
 use super::number_literal_h::NumberDialect;

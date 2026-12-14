@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/store_motion.cpp.
 use super::cfg_cleanup_cpp::restore_definition_order;
 use super::function_ir_h::*;
 use super::loops_cpp::{

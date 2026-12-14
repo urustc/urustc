@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/reader_counts.cpp.
 use super::function_ir_h::{Cfg, for_each_operand_const};
 use super::lowir_instruction_h::{BlockId, InstId, TempId, Value, kNoId};
 use super::lowir_program_h::FunctionBody;

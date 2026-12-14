@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_calls.cpp.
 use super::{
     ir_symbol_model_h::{CAM_FIXED, CAM_VARIADIC, CRM_NORETURN},
     lowir_instruction_h::{Instruction, Value, kNoId, kTailCall},

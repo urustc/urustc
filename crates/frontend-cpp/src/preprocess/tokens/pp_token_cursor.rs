@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/tokens/pp_token_cursor.h.
-
 use super::pp_token_h::PPToken;
 use super::source_buffer_h::SourceFailure;
 

@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/default_comparison_shapes.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::AnalyzerFailure;
 use super::default_comparison_fallback_cpp::comparison_fallback;
 use super::default_comparisons_cpp::ComparisonShape;

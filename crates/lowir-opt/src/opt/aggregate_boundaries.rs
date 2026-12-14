@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/aggregate_boundaries.cpp.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape, IPK_FIELD, PPM_DIRECT};
 use super::lowir_builder_cpp::make_instruction;

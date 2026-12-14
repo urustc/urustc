@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/preprocess/source/source_stack.cpp.
-
 use super::arena_h::MonotonicArena;
 use super::embedded_resource_h::{EmbeddedResource, EmbeddedResourceFailure};
 use super::identifier_table_h::{Identifier, IdentifierTable};

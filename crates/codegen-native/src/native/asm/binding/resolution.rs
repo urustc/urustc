@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/binding.cpp.
 use super::{
     allocation_cpp::Error,
     asm_model_h::*,

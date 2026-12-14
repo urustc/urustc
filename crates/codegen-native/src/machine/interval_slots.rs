@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/interval_slots.h.
-
 use crate::compat::{BadAlloc, heap, vector};
 
 #[derive(Default)]

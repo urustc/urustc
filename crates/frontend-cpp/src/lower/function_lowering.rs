@@ -1,7 +1,5 @@
-//! Translation of dev/src/lower/function_lowering.h.
 //! Original owner/nested declarations and inline bodies. Out-of-line bodies
 //! remain in their frozen implementation mappings.
-#![forbid(unsafe_code)]
 
 use super::ast_expressions_h::{BinaryExpr, ConditionalExpr, Expr};
 use super::ast_statements_h::{Stmt, TryStmt};
@@ -2152,7 +2150,7 @@ impl Drop for OverlapScope<'_> {
     }
 }
 
-// Lane lower-nodes: the all-zero values that `std::mem::zeroed()` gave these records
+// The all-zero values that `std::mem::zeroed()` gave these records
 // (compat::zeroed); every member is a number, a flag or a record of them.
 impl Zeroed for RValue {
     const ZEROED: Self = Self {

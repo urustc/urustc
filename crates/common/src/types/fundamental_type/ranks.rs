@@ -1,5 +1,3 @@
-//! Translation of dev/src/types/fundamental_type.cpp.
-
 use super::fundamental_type_h::FundamentalType;
 use super::target_model_h::{self as target_model, Target};
 use std::ffi::CStr;

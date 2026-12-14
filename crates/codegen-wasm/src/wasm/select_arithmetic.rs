@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/select_arithmetic.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Literal, Value, convert_source_type},
     lowir_types_h::{

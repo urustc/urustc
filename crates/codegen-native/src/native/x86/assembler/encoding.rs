@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/x86/assembler.cpp.
 use crate::assembler_h::{
     AssemblerCore, CodeFixup, CodeLabelReference, CodeSink, CodeString, FixupKind, LabelRef, RM,
     fits_i8, fits_i32, kNoLabel,

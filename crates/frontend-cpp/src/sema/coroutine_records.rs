@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/coroutine_records.h.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::Expr;
 use super::ast_types_h::Initializer;
 use super::entity_records_h::{Entity, VariableEntity};

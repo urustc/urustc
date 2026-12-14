@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/counter_ranges.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{find_loops, in_loop};
 use super::loops_h::{Loop, LoopForest};

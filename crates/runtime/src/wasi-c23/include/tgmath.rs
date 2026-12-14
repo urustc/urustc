@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/tgmath.h.
-
 pub(super) const HEADER: (&str, &[u8]) = ("tgmath.h", br###"#ifndef __CPPGM_WASI_C23_TGMATH_H
 #define __CPPGM_WASI_C23_TGMATH_H
 

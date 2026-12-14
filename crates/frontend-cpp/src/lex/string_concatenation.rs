@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/string_concatenation.h.
-
 use super::fundamental_type_h::FundamentalType;
 use super::text_literal_h::{EncodingPrefix, StringElementType};
 use super::token_spelling_h::TokenSpelling;

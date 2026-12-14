@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/lowiropt.cpp.
 use super::internal_error_h::InternalError;
 use super::lowir_program_h::Program;
 use super::lowir_text_parser_cpp::Error as ReadError;

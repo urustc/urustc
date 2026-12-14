@@ -1,6 +1,4 @@
-//! Translation of dev/src/lower/lexical_cleanup_lowering.cpp.
 //! Original lexical chains, whole-body queries and deferred/return consumers.
-#![forbid(unsafe_code)]
 
 use super::ast_declarations_h::{Decl, SimpleDecl};
 use super::ast_expressions_h::Expr;

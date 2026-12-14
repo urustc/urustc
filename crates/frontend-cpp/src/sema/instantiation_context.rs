@@ -1,9 +1,7 @@
-//! Translation of dev/src/sema/instantiation_context.h.
 //! Nested declarations are module-level Rust types. Guards borrow the
 //! stationary `Analyzer<'a>` through `&'s Analyzer<'a>` so nested analysis
 //! never holds overlapping mutable owner references. Scratch fields are
 //! reversed solely for C++ reverse member destruction.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::Candidate;
 use super::analyzer_h::{AccessPoint, Analyzer, SubstitutionFailure};
 use super::ast_expressions_h::BinaryExpr;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/vector_permute.cpp.
 use super::{
     lowir_instruction_h::{Instruction, Literal, Value},
     lowir_types_h::{Type, TypeKind, ValueKind, VectorOp, VectorShape, shape_of},

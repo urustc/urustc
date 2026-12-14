@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/syntax_unit.h.
 use super::ast_h::TranslationUnit;
 use super::identifier_table_h::IdentifierTable;
 use super::internal_error_h::InternalError;

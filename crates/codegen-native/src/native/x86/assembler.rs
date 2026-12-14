@@ -1,6 +1,3 @@
-//! Translation of dev/src/native/x86/assembler.h.
-//! Out-of-line instruction declarations, including bswap/test_ri/step and
-//! label/symbol transfers, are implemented in the separately mapped assembler_cpp.
 use crate::compat::{BadAlloc, vector};
 pub use crate::emitter_cpp::OwnerAssembler;
 use crate::image_h::Image;

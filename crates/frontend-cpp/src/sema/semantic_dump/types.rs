@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/semantic_dump.cpp.
-#![forbid(unsafe_code)]
 use super::entity_records_h::EntityKind;
 use super::fundamental_type_h::{FundamentalType, FundamentalTypeName};
 use super::integral_arithmetic_cpp::is_signed_integral_type;

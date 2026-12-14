@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/lifetimes.h.
 use super::lowir_instruction_h::{BlockId, kNoId};
 
 pub use super::aarch64_lifetimes_cpp::{

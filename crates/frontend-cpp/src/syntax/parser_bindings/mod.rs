@@ -1,5 +1,4 @@
 //! Bind calls between the mapped parser files and enter the translation unit.
-#![forbid(unsafe_code)]
 use super::*;
 use ast_h::*;
 use macro_expander_h::ExpansionFailure;

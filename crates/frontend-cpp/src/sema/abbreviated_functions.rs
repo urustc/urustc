@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/abbreviated_functions.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_declarations_cpp::abbreviated_boundary::{Abbreviation, DeclarationShape};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_declarations_h::{

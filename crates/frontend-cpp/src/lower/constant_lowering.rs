@@ -1,5 +1,3 @@
-//! Source-order translation of dev/src/lower/constant_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::AnalyzerFailure;
 use super::ast_expressions_h::{
     BinaryExpr, BracedInitList, CallExpr, CastExpr, ConditionalExpr, Expr, ExprKind,

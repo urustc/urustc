@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/inputs.cpp.
 use super::archive_h::{Member, members};
 use super::elf_object_h::{decode_elf_object, read_object_bytes};
 use super::macho_object_h::decode_macho_object;

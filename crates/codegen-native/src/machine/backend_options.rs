@@ -1,4 +1,3 @@
-//! Translation of dev/src/backend/options.h.
 use super::{optimizer_h::OptimizerOptions, target_model_h::Target};
 use crate::compat::{
     byte_string::{ByteString, StringError},

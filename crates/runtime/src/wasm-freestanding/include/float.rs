@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/float.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "float.h",
     br###"#include_next <float.h>

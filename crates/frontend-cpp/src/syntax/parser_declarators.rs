@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_declarators.cpp.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::generic_parameters_h::{
     GenericParametersFailure, HasInventedFunctionParameterSafe, InventedFunctionParametersSafe,
@@ -30,8 +28,7 @@ use crate::compat::zeroed::Zeroed;
 use std::ffi::CStr;
 use std::mem::MaybeUninit;
 
-/// C++ `IsNullability` (a static helper of parser_declarators.cpp): a Clang
-/// nullability qualifier spelling (the identifier's spelling up to its null,
+/// Recognize a Clang nullability qualifier spelling (the identifier's spelling up to its null,
 /// as the C++ compares C strings).
 fn is_nullability(spelling: &CStr) -> bool {
     let spelling = spelling.to_bytes();
@@ -41,8 +38,7 @@ fn is_nullability(spelling: &CStr) -> bool {
         || spelling == b"_Nullable_result"
 }
 
-/// C++ `FirstDerivation` (a static helper of parser_declarators.cpp): 1 when
-/// the declarator's innermost derivation is a function suffix, 0 for any
+/// Return 1 when the declarator's innermost derivation is a function suffix, 0 for any
 /// other derivation, -1 when it has none.
 fn first_derivation(declarator: &Declarator) -> i32 {
     if let Some(nested) = declarator.nested.get() {
@@ -137,11 +133,10 @@ pub(super) type LiftCIdentifierList = (
 /// reaches as `G::f` (and the staged name and constraint functions as
 /// `Self::f`).
 pub(super) trait DeclaratorDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
-    /// Parser::parse_initializer_clause (lane E1).
     fn parse_initializer_clause<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::collect_attribute_specifiers (lane S; the agreed signature: the
+    /// Parser::collect_attribute_specifiers (the
     /// accumulator, contract 5.2 and 6.6). C++ `collect_attributes` is
     /// `!this.st().at_attribute(0)? || G::collect_attribute_specifiers(..)?`.
     fn collect_attribute_specifiers<'s>(
@@ -158,7 +153,7 @@ pub(super) trait DeclaratorDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         standard: Option<&mut bool>,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_decl_specifier_seq (lane S; the agreed signature: the
+    /// Parser::parse_decl_specifier_seq (the
     /// frame and the staged `SpecifierInfo`, contract 5.2 and 6.7).
     fn parse_decl_specifier_seq<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -168,13 +163,12 @@ pub(super) trait DeclaratorDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         type_only: bool,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::leading_type_attributes (lane S).
     fn leading_type_attributes<'s>(
         this: Ps<'_, 's, 'a, E>,
         attributes: Option<RefNode<'s, Attribute>>,
         list: &mut RecordFrame<'_, 's, DeclSpecifier>,
     ) -> Result<(), BadAlloc>;
-    /// Parser::parse_type_specifier_seq (lane S): the frame and the staged
+    /// Parser::parse_type_specifier_seq: the frame and the staged
     /// `SpecifierInfo`, as parse_decl_specifier_seq.
     fn parse_type_specifier_seq<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -182,14 +176,13 @@ pub(super) trait DeclaratorDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         info: &mut SpecifierInfo<'a, Linked<'s>>,
         context: TypeIdContext,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::continue_type_specifier_seq (lane S).
     fn continue_type_specifier_seq<'s>(
         this: Ps<'_, 's, 'a, E>,
         list: &mut RecordFrame<'_, 's, DeclSpecifier>,
         info: &mut SpecifierInfo<'a, Linked<'s>>,
         context: TypeIdContext,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::add_default_c_int (lane S): C's implicit `int`. Lane S's
+    /// Parser::add_default_c_int: C's implicit `int`. The specifier parser's
     /// staged form is `Staged::add_default_c_int` (no Deps bound); the
     /// parameter grammar calls it directly once the lanes merge, and this
     /// method and its shim go.
@@ -225,8 +218,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
         )
     }
 
-    /// ParserState::typedef_record (parser_names.cpp), the staged twin: the
-    /// specialization record of a type-id's naming specifier, or 0.
+    /// The specialization record of a type-id's naming specifier, or 0.
     pub(super) fn typedef_record<'s>(
         this: &Ps<'_, 's, 'a, E>,
         name: Option<RefNode<'s, Name>>,
@@ -253,7 +245,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
 impl<'a, E: ParserThrown, G: DeclaratorDeps<'a, E>> Staged<'a, E, G> {
     /// Parser::parse_throw_types: the type-ids of a dynamic exception
     /// specification, taken from a `type_ids_` frame. The C++ out-parameter
-    /// is the result (agreed with lane E2): `None` where the C++ returns
+    /// is the result: `None` where the C++ returns
     /// false (its out-parameter is not written then), the list where it
     /// returns true.
     #[inline(never)]
@@ -1711,7 +1703,6 @@ impl<'a, E: ParserThrown, G: DeclaratorDeps<'a, E>> Staged<'a, E, G> {
 }
 
 pub(super) mod generic_storage {
-    #![forbid(unsafe_code)]
     use super::super::ast_names_h::{Name, NameComponent, NameComponentKind};
     use super::super::ast_types_h::{
         DeclSpecKind, DeclSpecifier, Declarator, DeclaratorSuffix, ParameterClause,

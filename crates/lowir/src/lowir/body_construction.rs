@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/body_construction.cpp.
 use super::lowir_builder_h::FunctionBuilder;
 use super::lowir_instruction_h::*;
 use super::lowir_local_kinds_h::{BlockKind, SlotKind, TempKind};

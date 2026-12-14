@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/vtable_records.h.
 //! Arena records retain typed arena links and slices without borrowing records
 //! across analysis demands.
-#![forbid(unsafe_code)]
 use super::entity_records_h::{BaseClass, ClassEntity};
 use super::function_records_h::FunctionEntity;
 use crate::compat::arena_h::{ArenaNode, MonotonicArena};

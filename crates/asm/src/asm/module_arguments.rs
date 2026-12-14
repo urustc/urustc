@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_arguments.cpp.
 use super::{
     asm_model_h::Dialect,
     assembly_module_text_h::{

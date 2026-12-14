@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/analyzer_declarations.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, CAlignmentDeclaration, CFunctionConstraint, CVariableLinkage,
     TentativeDefinition,
@@ -1447,7 +1445,7 @@ pub(super) mod abbreviated_boundary {
     }
 }
 
-// Branded safe queries for the mapped class-deduction algorithm. An invariant
+// Branded safe queries for the class-deduction algorithm. An invariant
 // brand binds graph identities and argument extents to this demand.
 pub(super) mod deduction_queries {
     use super::super::analysis_records_h::{Candidate, Resolution};

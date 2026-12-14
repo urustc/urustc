@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/constraints.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_clone_h::{CloneFailure, CloneFailureKind, SyntaxCloner};
 use super::ast_expressions_h::{BinaryExpr, Expr, ParenExpr, RequirementKind, RequiresExpr};

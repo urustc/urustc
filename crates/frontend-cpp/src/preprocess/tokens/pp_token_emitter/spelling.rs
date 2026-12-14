@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/tokens/pp_token_emitter.cpp.
-
 use super::IPPTokenStream_h::IPPTokenStream;
 use super::pp_lexer_h::{PPLexer, PPLexerOptions};
 use super::pp_token_cursor_h::PPTokenCursor;

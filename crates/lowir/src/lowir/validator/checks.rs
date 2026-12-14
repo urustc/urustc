@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/validator.cpp.
-
 use super::asm_model_h as asm;
 use super::ir_symbol_model_h::object_vector_bytes;
 use super::lowir_argument_facts_h::*;

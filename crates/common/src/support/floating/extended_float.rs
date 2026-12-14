@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/extended_float.h.
-
 use super::binary128_h::Bits;
 pub use super::interchange_float_cpp::{
     CalculateExtended80, IntegerExtended80, LoadExtended80, LoadExtended80Binary64,

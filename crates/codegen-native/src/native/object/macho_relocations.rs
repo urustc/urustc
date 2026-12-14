@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_relocations.cpp.
 use super::aarch64_link_h as aarch64;
 use super::macho_encoder_h::{Address, Encoder, Placement, Symbol};
 use super::macho_object_writer_cpp::patch;

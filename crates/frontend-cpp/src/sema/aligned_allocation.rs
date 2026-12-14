@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/aligned_allocation.cpp.
-#![forbid(unsafe_code)]
-
 use super::analysis_records_h::Resolution;
 use super::analyzer_construction_cpp::allocation_queries::{
     Arguments, Class, Function, Lookup, New, Overloads, Query, TypeId,

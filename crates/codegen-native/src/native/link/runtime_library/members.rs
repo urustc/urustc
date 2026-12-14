@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/runtime_library.cpp.
 use super::allocation_cpp::Error;
 use super::assembler_h::{Assembler, FixupKind, OwnerAssembler, RM};
 use super::emitter_h::RuntimeSymbols;

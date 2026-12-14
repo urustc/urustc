@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/operands.cpp.
 use super::asm_model_h::{Register, RegisterBank, kNoId};
 use super::assembler_h::RM;
 use super::assembly_parser_h::{Instruction, Operand, OperandKind, Relocation};

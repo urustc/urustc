@@ -1,6 +1,4 @@
-#![forbid(unsafe_code)]
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/driver/toolchain.cpp.
 use super::{
     aarch64_link_h::read_input as read_aarch64_input,
     analyzer_h::{AnalysisMode, Analyzer},

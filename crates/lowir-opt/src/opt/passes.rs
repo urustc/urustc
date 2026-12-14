@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/passes.h.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{GSM_READONLY, LLM_C, SBM_INTERNAL, SBM_STRONG};
 use super::lowir_instruction_h::{BlockId, InstId, Instruction, SlotId, SymbolId, Value, kNoId};

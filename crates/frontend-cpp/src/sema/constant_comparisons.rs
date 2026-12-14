@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_comparisons.cpp.
-#![forbid(unsafe_code)]
-
 use crate::analyzer_h::AnalyzerFailure;
 use crate::ast_expressions_h::{BinaryExpr, Expr};
 use crate::compat::cpp_try;

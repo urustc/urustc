@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/macro/feature_probes.h.
-
 use super::source_language_h::CEdition;
 
 /// The language modes used by the hosted feature probes.

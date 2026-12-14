@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/token_kind.h.
 // Token kinds adapted from CPPGM PA2; (C) 2013 CPPGM Foundation. See NOTICE.
 
 /// C++ fixed-underlying enum: every u8 representation is valid, including the
@@ -189,7 +188,7 @@ pub fn IsComparisonOperatorToken(kind: TokenKind) -> bool {
         || kind == TokenKind::OP_SPACESHIP
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for TokenKind {
     const ZEROED: Self = Self(0);

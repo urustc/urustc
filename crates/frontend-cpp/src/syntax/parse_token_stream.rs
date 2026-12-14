@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/parse_token_stream.h.
 use super::arena_h::MonotonicArena;
 use super::c_float_pragmas_h::CFloatPragmas;
 use super::fundamental_type_h::{FundamentalType, kFundamentalTypeCount};

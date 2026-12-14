@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir_model.h.
-
 use std::ffi::CStr;
 
 pub use super::ir_symbol_model_h::*;
@@ -1513,7 +1511,7 @@ pub fn inverted_BranchPrediction(prediction: BranchPrediction) -> BranchPredicti
     }
 }
 
-// Lane lower-nodes: the all-zero values that `std::mem::zeroed()` gave these byte and word
+// The all-zero values that `std::mem::zeroed()` gave these byte and word
 // records, as safe constants (compat::zeroed).
 impl crate::compat::zeroed::Zeroed for TypeKind {
     const ZEROED: Self = Self(0);

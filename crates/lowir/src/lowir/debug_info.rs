@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/debug_info.h.
 use super::lowir_instruction_h::{DebugLocation, SlotId};
 use super::lowir_name_table_h::NameId;
 use crate::compat::{BadAlloc, vector};

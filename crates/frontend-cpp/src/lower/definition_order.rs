@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/definition_order.cpp.
-#![forbid(unsafe_code)]
 use super::entity_records_h::ClassEntity;
 use super::function_records_h::{CopyKind, FunctionEntity};
 use super::lowir_instruction_h::{SymbolId, kNoId};

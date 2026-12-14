@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/variadic.cpp.
 use super::conversions_h::ClassOf;
 use super::fundamental_type_h::FundamentalType;
 use super::semantic_types_h::{Type, TypeKind};

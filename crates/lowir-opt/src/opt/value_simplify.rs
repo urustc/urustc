@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/value_simplify.cpp.
-
 use super::cfg_cleanup_cpp::restore_definition_order;
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::function_ir_h::*;

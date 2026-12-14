@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/primary_bases.cpp. The original primary-base
-//! choice, indirect-base discovery and claimant tree share layout's scratch.
-#![forbid(unsafe_code)]
+//! Primary base selection and indirect base discovery share layout scratch space.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, ClaimEntry, ClaimFrame, ClaimNode};
 use super::declaration_records_h::EmptyWalk;
 use super::entity_records_h::{BaseClass, ClassEntity};

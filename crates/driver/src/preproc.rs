@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/preproc.cpp.
 use super::internal_error_h::InternalError;
 use super::language_mode_h::{LanguageModeFailure, ReadLanguageMode};
 use super::macro_expander_h::{ExpansionFailure, ExpansionFailureKind};

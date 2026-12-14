@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/aarch64_environment.cpp.
 use super::binary128_predefines_h::{
     kBinary64LongDoublePredefines, kBinary128NumericPredefines, kFloatingNumericPredefines,
 };

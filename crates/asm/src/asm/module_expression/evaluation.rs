@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_expression.cpp.
 use super::{
     asm_model_h::{Register, kNoId},
     asm_registers_h::parse_register,

@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/function_templates.cpp.
 //! Original specialization keys, structural/call/target deduction, ordering,
 //! defaults and specialization publication; external semantic phases stay separate.
-#![forbid(unsafe_code)]
 
 use super::analysis_records_h::Ordering;
 use super::analyzer_h::{

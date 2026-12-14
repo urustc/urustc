@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/string_concatenation.cpp.
-
 use super::string_concatenation_h::{Piece, SequenceSuffix, StringLiteralSequence};
 use super::text_literal_h::{
     CodeUnitWidth, DecodeLiteralCharacterWithOptions, EncodingPrefix, LiteralCharacter,

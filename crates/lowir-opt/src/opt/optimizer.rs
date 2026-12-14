@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/optimizer.h.
 use super::telemetry_h::{Counter, Milliseconds};
 use crate::compat::byte_string::ByteString;
 

@@ -1,11 +1,7 @@
-//! Translation of dev/src/native/select/loop_split.h.
 use super::selector_facts_h::SplitMove;
 use super::selector_state_h::AllocationRange;
 
-// SelectorState is forward-declared in C++. reset, candidates, plan and
-// plan_homes retain their definitions in loop_split_cpp (still pending).
 // plan takes a nullable conflicts vector; plan_homes defaults bound to u64::MAX.
-// Rust has no non-FFI method forward declarations; no stubs stand in for them.
 #[repr(C)]
 #[derive(Default)]
 pub struct LoopSplitter {

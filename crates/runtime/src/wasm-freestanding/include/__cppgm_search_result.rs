@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/__cppgm_search_result.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "__cppgm_search_result.h",
     br###"#ifndef __CPPGM_SEARCH_RESULT_H

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loop_literals.cpp.
 use super::aarch64_logical_immediate_h::logical_immediate;
 use super::function_ir_h::*;
 use super::loops_cpp::{find_loops, in_loop, rare_float_path};

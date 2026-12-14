@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/coroutine_frame.h.
-#![forbid(unsafe_code)]
 use super::{
     entity_records_h::Entity,
     lowir_instruction_h::{BlockId, SlotId, Value, kNoId},

@@ -1,5 +1,5 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/posttoken.cpp, including the unwrapped batch fallback.
+//! Command-line and batch processing for posttoken.
 
 use super::identifier_table_h::{InternError, InternErrorKind};
 use super::internal_error_h::InternalError;

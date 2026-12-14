@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/module_expand.cpp.
 use super::assembly_module_expand_h::{ModuleExpander, module_condition};
 use super::assembly_module_text_h::{ModuleCursor, ModuleError, ModuleLine};
 use crate::compat::{byte_string::ByteString, vector};

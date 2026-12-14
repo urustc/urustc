@@ -1,5 +1,3 @@
-//! Translation of dev/src/opt/private_allocations.cpp.
-#![forbid(unsafe_code)]
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
 use super::lowir_builder_cpp::integer_literal;

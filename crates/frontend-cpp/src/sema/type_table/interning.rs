@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/type_table.cpp.
 //! Every interned `Type` and copied parameter slice lives in the table's
 //! monotonic `'g` arena. Slot and scratch ownership remains in `TypeTable`.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::Expr;
 use super::entity_records_h::{ClassEntity, DataMember, Entity, TemplateParameterEntity};
 use super::flat_map_h::{FlatMap, FlatMapHash};

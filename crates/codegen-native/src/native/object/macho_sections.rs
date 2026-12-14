@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_sections.cpp.
 use super::lowir_startup_sections_h::{finalizer_section, initializer_section};
 use super::macho_encoder_h::{Address, Encoder, Placement, Section, Symbol, align_up};
 use super::object_file_h::{self as object, *};

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/machine/exception_regions.cpp.
 use super::flat_map_h::FlatMap;
 use super::ir_symbol_model_h::CUM_NO;
 use super::lowir_assembly_h::assembly_may_unwind;

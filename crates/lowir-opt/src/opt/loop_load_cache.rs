@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loop_load_cache.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{find_loops, in_loop, make_loop_preheader};
 use super::loops_h::{Loop, LoopForest};

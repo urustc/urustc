@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/vector_operands.h.
 use super::assembler_h::RM;
 
 pub struct VectorEncodingPlan {

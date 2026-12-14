@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/assembly_parser.h.
-
 use super::{
     arena_h::Arena,
     lowir_instruction_h::kNoId,

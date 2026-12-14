@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/register_pressure.h.
 pub struct PressureTree {
     pub(super) size_: usize,
     pub(super) max_: Vec<i32>,

@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/register_allocation.cpp.
-#![forbid(unsafe_code)]
 use super::allocation_structures_h::PressureTree;
 use super::machine_block_frequency_h::block_frequencies;
 use super::machine_exception_predecessors_h::exception_predecessors;

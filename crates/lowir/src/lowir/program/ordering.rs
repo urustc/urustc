@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/program.cpp.
-
 use super::ir_symbol_model_h::{
     CRM_NORETURN, LLM_C, SBM_INTERNAL, SBM_WEAK, SF_COLD, SF_OBJECT_ROOT, SV_DEFAULT,
 };

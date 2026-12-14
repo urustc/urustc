@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/program.h.
-
 use super::ir_symbol_model_h::{AggregateElement, AggregateShape, SymbolFacts};
 use super::lowir_instruction_h::*;
 use super::lowir_local_kinds_h::{BlockKind, SlotKind, TempKind};

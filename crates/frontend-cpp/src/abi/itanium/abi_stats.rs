@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/itanium/abi_stats.h.
 use super::telemetry_h::Counter;
 
 #[derive(Clone, Copy)]

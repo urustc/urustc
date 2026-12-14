@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/function_ir.h.
 use super::function_ir_cpp::copy_argument_facts;
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::{ArgumentFacts, FunctionBody, FunctionWrites, MathFunction, Program};
@@ -540,7 +538,7 @@ impl DomChildren {
     }
 }
 
-// Cfg edge invariant (built by function_ir.cpp for one body): flags has
+// Cfg edge invariant: flags has
 // block_count entries; succ, handler and pred are committed OwnedCsrs with
 // block_count rows and col_bound <= block_count. Once complete_cfg has run,
 // idom, dom_in and dom_out have block_count entries too.

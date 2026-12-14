@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/validator.h.
-
 use super::lowir_instruction_h::{InstId, SymbolId, kNoId};
 use super::lowir_name_table_h::NameId;
 use std::ffi::CStr;
@@ -25,8 +23,6 @@ impl Default for Diagnostic {
     }
 }
 
-// Function declarations remain in this mapped header, with bodies in .cpp.
-// Rust has no separate non-FFI function declaration, so re-export the bodies.
 pub use super::lowir_validator_cpp::{
     apply_legacy_roles, describe, validate_constructed_program, validate_program,
 };

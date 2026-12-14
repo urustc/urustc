@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_writer.cpp.
 use super::lowir_argument_facts_h::object_classes_bytes;
 use super::lowir_assembly_writer_h::{append_assembly_definitions, append_assembly_reference};
 use super::lowir_instruction_h::*;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/exception_layout.h.
 use super::{
     lowir_instruction_h::BlockId, machine_exception_analysis_h::ExceptionAnalysis,
     machine_exception_tables_h::ExceptionTables,

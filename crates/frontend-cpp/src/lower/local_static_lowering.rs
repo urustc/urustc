@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/local_static_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::abi_graph_h::AbiNode;
 use super::ast_declarations_h::InitDeclarator;
 use super::ast_expressions_h::Expr;

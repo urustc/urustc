@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/asm_exit_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::ast_statements_h::AsmStmt;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, Place};

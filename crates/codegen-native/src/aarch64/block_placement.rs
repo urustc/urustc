@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/aarch64/block_placement.cpp.
-
 use super::aarch64_mir_h::BranchEstimate;
 use super::aarch64_selector_h::{EdgeQueries, Selector};
 use super::function_ir_cpp::phi_incoming;

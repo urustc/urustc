@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/shrink_region.h.
-
 #[derive(Default)]
 pub struct ShrinkGraph {
     // Rust drops fields in declaration order, C++ in reverse.

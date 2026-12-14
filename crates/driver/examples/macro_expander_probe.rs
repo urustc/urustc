@@ -1,4 +1,4 @@
-//! Validation only: execute the mapped bodies with frozen-source controls.
+//! Exercise macro expansion with fixed inputs.
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
 use macro_expander_h::macro_expander_cpp;
 use urc_driver::compat;

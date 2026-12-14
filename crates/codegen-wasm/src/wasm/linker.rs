@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/linker.h.
-
 use super::{
     backend_options_h::Options,
     wasm_module_h::Signature,

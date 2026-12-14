@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/ud_suffix.cpp.
-
 use super::char_classes_h::{IsIdentifierContinue, IsIdentifierStart};
 use super::utf8_h::{DecodeUtf8, Utf8DecodeStatus};
 

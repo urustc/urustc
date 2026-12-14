@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/assembly_tokens.cpp.
-
 use super::{
     pp_token_h::{PPTokenKind, kHashPunctuator, kLeadingSpace, kStartOfLine},
     wasm_assembly_parser_h::{AssemblyError, Line, LineToken, Parser},

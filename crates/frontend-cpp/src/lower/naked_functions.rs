@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/naked_functions.cpp.
-#![forbid(unsafe_code)]
 use super::asm_model_h::{AP_SIDE_EFFECT, Dialect, Memory, Piece, PieceKind};
 use super::assembly_packet_h::PacketInput;
 use super::ast_statements_h::{AsmStmt, CompoundStmt, Stmt, compound_statements};

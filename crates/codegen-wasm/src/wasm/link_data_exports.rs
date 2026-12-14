@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/link_data_exports.cpp.
-
 use super::{
     wasm_linker_h::{Linker, ObjectRef, kAbsent},
     wasm_mir_h::{Error, WasmError},

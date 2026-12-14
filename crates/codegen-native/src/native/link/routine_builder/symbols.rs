@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/link/routine_builder.cpp.
 use super::ir_symbol_model_h::*;
 use super::lowir_builder_cpp::{integer_literal, make_instruction};
 use super::lowir_builder_h::BodyBuilder;

@@ -1,6 +1,3 @@
-//! Translation of dev/src/syntax/generic_parameters.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_types_h::{
     DeclSpecKind, DeclSpecifier, Declarator, DeclaratorSuffix, DeclaratorSuffixKind, PackPosition,
     ParameterClause, ParameterDeclaration, TemplateParameterKind, TemplateParameterList,

@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/for_each_inst.h.
-#![forbid(unsafe_code)]
 use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::InstId;
 use crate::compat::indexed::{IndexSpace, ValidIdx};

@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/constant_complex.cpp.
 //! Preserve frozen control flow, shared interpreter state and storage lifetimes.
-#![forbid(unsafe_code)]
 
 use crate::analyzer_h::{AnalyzerFailure, Message};
 use crate::ast_expressions_h::{BuiltinTraitExpr, Expr, ExprKind, ParenExpr};

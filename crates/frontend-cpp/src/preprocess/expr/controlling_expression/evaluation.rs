@@ -1,4 +1,3 @@
-//! Translation of dev/src/preprocess/expr/controlling_expression.cpp.
 use super::controlling_expression_h::*;
 use super::fundamental_type_h::FundamentalType;
 use super::number_literal_h::{

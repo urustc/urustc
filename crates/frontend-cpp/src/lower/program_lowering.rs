@@ -1,7 +1,3 @@
-//! Translation of dev/src/lower/program_lowering.h.
-//! Original declarations and owner state; out-of-line bodies keep their mapped files.
-#![forbid(unsafe_code)]
-
 use crate::compat::{BadAlloc, RuntimeError};
 use std::ffi::CStr;
 
@@ -23,7 +19,7 @@ impl LoweringError {
     pub fn location(&self) -> u32 {
         self.location_
     }
-    // std::runtime_error's inherited view, not another mapped C++ body.
+    // std::runtime_error's inherited view.
     pub fn what(&self) -> &CStr {
         self.message.what()
     }

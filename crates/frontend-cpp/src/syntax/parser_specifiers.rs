@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/parser_specifiers.cpp.
 //! The class and enum parsers publish their specifiers in the order the
 //! scopes require. Attribute collection accepts a fresh list for an in-place
 //! filter or a chain that may already have a tail.
@@ -11,7 +10,6 @@
 //! * `gnu_attribute` takes the spelling as bytes (identifier spellings hold no
 //!   NUL, so the raw C-string view and the byte view are the same string).
 //!
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::gnu_builtins_h::{GnuTrait, IsGnuTypeTransform};
 use super::gnu_names_h::GnuNames;
@@ -70,17 +68,14 @@ impl<'s> AppendAttribute<'s> for FreshAttributes<'s> {
 /// reaches as `G::f` (and the staged name and constraint functions as
 /// `Self::f`).
 pub(super) trait SpecifierDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
-    /// Parser::continue_expression (lane E1).
     fn continue_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
         primary: Node<'s, Expr>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_builtin_trait (lane E2).
     fn parse_builtin_trait<'s>(
         this: Ps<'_, 's, 'a, E>,
         r#trait: GnuTrait,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_typeof_operand (lane E1).
     fn parse_typeof_operand<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;

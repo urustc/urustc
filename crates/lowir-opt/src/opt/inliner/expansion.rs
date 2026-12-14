@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/inliner.cpp.
 use super::call_graph_h::*;
 use super::function_ir_h::*;
 use super::inliner_h::{InlineBudgets, InlineWave};

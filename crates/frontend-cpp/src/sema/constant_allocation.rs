@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_allocation.cpp.
-#![forbid(unsafe_code)]
-
 use crate::analyzer_h::{AnalyzerFailure, Message};
 use crate::ast_expressions_h::{BracedInitList, DeleteExpr, NewExpr};
 use crate::ast_types_h::InitializerKind;

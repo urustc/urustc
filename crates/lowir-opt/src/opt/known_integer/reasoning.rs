@@ -1,5 +1,3 @@
-//! Translation of dev/src/opt/known_integer.cpp.
-
 use super::lowir_instruction_h::Instruction;
 use super::{
     lowir_instruction_h::{Literal, Value, convert_source_type, kNoId},

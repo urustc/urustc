@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/constant_frames.h.
 //! Analyzer-owned stacks survive nested evaluations; records borrow graph and
 //! rewind-pool storage via lifetime-checked handles and `TaggedPoolAddr`s.
-#![forbid(unsafe_code)]
 
 use crate::ast_expressions_h::Expr;
 use crate::compat::CppDefault;

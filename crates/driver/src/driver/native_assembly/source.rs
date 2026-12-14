@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/native_assembly.cpp.
 use super::{
     asm_model_h::Dialect,
     assembly_module_expand_h::ModuleExpander,

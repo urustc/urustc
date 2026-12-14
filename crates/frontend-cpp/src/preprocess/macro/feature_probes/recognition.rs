@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/macro/feature_probes.cpp.
-
 use super::gnu_builtins_h::{FindGnuTrait, GnuTrait, IsGnuTypeTransform};
 use super::{feature_probes_h::FeatureModes, source_language_h::CEdition};
 use crate::compat::byte_string::{ByteString, StringError};

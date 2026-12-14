@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/mir/mir_writer.h.
 use crate::compat::byte_string::ByteString;
 use crate::file_handle_h::FileHandle;
 use crate::lowir_program_h::Program;

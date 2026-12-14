@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/assembly_globals.cpp.
 use super::asm_model_h as model;
 use super::lowir_program_h::Program;
 use super::lowir_types_h::ValueKind;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/runtime/tlv.cpp.
 use crate::assembler_h::{Assembler, RM};
 use crate::compat::vector;
 use crate::emitter_cpp::Error;

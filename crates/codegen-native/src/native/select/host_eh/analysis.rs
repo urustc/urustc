@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/host_eh.cpp.
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::function_selector_h::{FunctionSelector, Selecting};

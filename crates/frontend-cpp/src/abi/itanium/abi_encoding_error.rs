@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/itanium/abi_encoding_error.h.
 use crate::compat::{BadAlloc, RuntimeError};
 use std::ffi::CStr;
 

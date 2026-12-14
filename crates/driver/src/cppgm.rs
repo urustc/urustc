@@ -1,6 +1,5 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/cppgm.cpp; frozen source views and toolchain dispatch.
-#![forbid(unsafe_code)]
+//! Compiler command line and toolchain dispatch.
 use super::*;
 use crate::compat::{
     BadAlloc,

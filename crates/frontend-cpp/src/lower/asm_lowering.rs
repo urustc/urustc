@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/asm_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::asm_model_h::{self as model, AO_NO_MEMORY, AO_READ};
 use super::assembly_packet_h::Packet;
 use super::ast_expressions_h::Expr;

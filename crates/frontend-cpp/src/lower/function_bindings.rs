@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/function_bindings.cpp.
-#![forbid(unsafe_code)]
-
 use super::function_records_h::FunctionEntity;
 use super::lowir_instruction_h::SymbolId;
 use super::lowir_program_h::FunctionBinding;

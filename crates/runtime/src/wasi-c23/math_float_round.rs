@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/wasi-c23/math_float_round.h.
-
 const binary64_fraction_bits: u32 = f64::MANTISSA_DIGITS - 1;
 const binary64_bias: i32 = f64::MAX_EXP - 1;
 const float_fraction_drop: u32 = f64::MANTISSA_DIGITS - f32::MANTISSA_DIGITS;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loop_interchange.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{find_loops, in_loop, locate, make_loop_preheader};
 use super::loops_h::LoopForest;

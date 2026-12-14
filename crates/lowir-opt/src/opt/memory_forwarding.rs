@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/memory_forwarding.cpp.
 use super::flat_map_h::FlatMapHash;
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::SBM_INTERNAL;

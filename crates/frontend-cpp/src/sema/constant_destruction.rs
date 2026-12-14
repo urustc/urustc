@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/constant_destruction.cpp.
-#![forbid(unsafe_code)]
-
 use crate::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use crate::ast_expressions_h::Expr;
 use crate::compat::derived::GraphRef;

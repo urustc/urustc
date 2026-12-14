@@ -187,7 +187,7 @@ mod monotonic_owned_vec_tests {
 
 pub mod probe_allocator {
     //! Validation-only global allocator for the fault-injecting probes under
-    //! `dev/examples/`. Its one `GlobalAlloc` implementation forwards every
+    //! `crates/driver/examples/`. Its one `GlobalAlloc` implementation forwards every
     //! admitted request to `System` with the caller's layout; each probe supplies
     //! only a safe [`AllocationPolicy`] that counts, records or refuses requests.
     //! The compiler and tools never install it. It lives in the library rather

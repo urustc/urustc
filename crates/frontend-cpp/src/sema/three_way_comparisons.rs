@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/three_way_comparisons.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_operators_cpp::comparison_boundary::{
     ComparisonBinary, ComparisonClass, ComparisonExpr, ComparisonGraph, ComparisonScope,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/backend.cpp.
 use super::aarch64_assembly_cpp::checked_entry;
 use super::aarch64_link_h::Abs64;
 use super::aarch64_mir_h::{

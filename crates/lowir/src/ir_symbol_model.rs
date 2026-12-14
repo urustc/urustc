@@ -1,5 +1,3 @@
-//! Translation of dev/src/ir_symbol_model.h.
-
 use std::ffi::CStr;
 
 use crate::compat::byte_string::{ByteString, StringError};

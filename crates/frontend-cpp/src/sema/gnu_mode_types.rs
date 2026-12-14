@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/gnu_mode_types.cpp.
 use super::analyzer_h::AnalyzerFailure;
 use super::ast_types_h::{Attribute, AttributeKind, DeclSpecKind, DeclSpecifier};
 use super::fundamental_type_h::{FundamentalType, FundamentalTypeSize, IsFloatingFundamental};

@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/constant_division.h.
-
 pub struct UnsignedMagic {
     pub multiplier: u64,
     pub shift: u32,

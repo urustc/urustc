@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/exceptions.h.
 use super::{
     function_ir_h::Cfg, lowir_instruction_h::kNoId, machine_exception_layout_h::ExceptionLayout,
 };

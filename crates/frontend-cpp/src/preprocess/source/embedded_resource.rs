@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/embedded_resource.h.
-
 use super::pp_token_h::StablePPToken;
 use super::preprocess_error_h::PreprocessError;
 use crate::compat::BadAlloc;

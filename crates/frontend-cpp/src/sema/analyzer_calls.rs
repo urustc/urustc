@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_calls.cpp.
 //! Lookup, ranking, template preparation, call dispatch and concrete consumers.
 use super::analysis_records_h::{Candidate, Ordering, Resolution};
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};

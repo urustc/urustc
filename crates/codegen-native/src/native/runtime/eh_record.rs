@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/runtime/eh_record.h.
 //! Handler records retain the previous top, landing, RBP, RSP and saved GPRs.
 //! Aligned saved RBP carries cleanup/active state in its low bits. O1 records
 //! nest below the static frame unless stack_alloc requires individual slots;

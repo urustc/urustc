@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/make_dependencies.h.
 use crate::compat::byte_string::ByteString;
 
 pub use super::make_dependencies_cpp::{quote_make_name, write_make_rule};

@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/bitfields.cpp.
 use super::aarch64_mir_h::Op;
 use super::aarch64_selector_h::Selector;
 use super::allocation_cpp::Error;

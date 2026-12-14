@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/template_parameter_objects.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_h::AnalyzerFailure;
 use super::class_templates_cpp::parameter_object_queries::{
     Constant, Expression, Lexical, Objects, Restore, Ty, Types,

@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/debug_info.cpp.
-#![forbid(unsafe_code)]
 use super::debug_info_h::{DebugFailure, DebugInfo};
 use super::entity_records_h::{ClassEntity, EnumeratorEntity, FactState, VariableEntity};
 use super::function_records_h::FunctionEntity;

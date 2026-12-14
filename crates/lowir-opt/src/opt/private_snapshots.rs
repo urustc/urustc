@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/private_snapshots.cpp.
 use super::call_graph_h::{CallGraph, build_call_graph, discardable};
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{CAM_FIXED, PPM_DIRECT, SBM_INTERNAL};

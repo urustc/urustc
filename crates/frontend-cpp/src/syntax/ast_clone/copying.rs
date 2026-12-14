@@ -1,9 +1,7 @@
-//! Translation of dev/src/syntax/ast_clone.cpp.
 //! Safe arena-scoped AST cloning using `DiscardArena`, `DraftNode`, `DraftVal`,
 //! `DraftSlice`, `Node`, and `RefNode`. Collect-only copies are discarded on
 //! normal exit of `DiscardArena::discard_scope`, and source failures
 //! intentionally skip later restorations (matching C++).
-#![forbid(unsafe_code)]
 use super::ast_clone_h::{CloneFailure, CloneState, CloneThrown, SyntaxCloner};
 use super::ast_h::*;
 use super::identifier_table_h::Identifier;

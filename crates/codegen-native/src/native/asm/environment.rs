@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/environment.h.
 use super::{
     allocation_cpp::Error,
     assembly_module_expand_h::ModuleExpander,

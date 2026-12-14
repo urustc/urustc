@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_c_expressions.cpp.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::GenericAssociation;
 use super::ast_h::*;
 use super::parser_expressions::ExpressionDeps;
@@ -21,7 +19,7 @@ use crate::compat::zeroed::Zeroed;
 /// reaches as `G::f` (and the staged name and constraint functions as
 /// `Self::f`).
 pub(super) trait CExpressionDeps<'a, E: ParserThrown>: ExpressionDeps<'a, E> {
-    /// Parser::parse_declaration (lane D2; the agreed signature: the context and
+    /// Parser::parse_declaration (the context and
     /// the leading attributes, contract 5.2).
     fn parse_declaration<'s>(
         this: Ps<'_, 's, 'a, E>,

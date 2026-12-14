@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/backend.cpp.
-
 use super::{
     backend_options_h::Options,
     lowir_program_h::Program,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/query_groups.cpp.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{CAM_FIXED, SBM_INTERNAL, SF_COLD, SF_REPLACEABLE};
 use super::lowir_builder_cpp::make_instruction;

@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/startup_functions.cpp.
-
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_types_h::{Attribute, AttributeKind};
 use super::conversions_h::IsVoid;

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/symbol_lowering.cpp.
 use super::abi_encoder_h::{AbiTarget, EncoderError};
 use super::abi_graph_h::{
     ABI_FLAG_VARIADIC, ABI_NODE_FUNCTION_ENCODING, ABI_NODE_LITERAL, ABI_NONE, AbiItems, AbiNode,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/scalar_fold.cpp.
 use super::function_ir_h::literal_value;
 use super::lowir_instruction_h::{Constant, Instruction, Literal, Value, kNoId};
 use super::lowir_literals_cpp::{float_literal, float_value};

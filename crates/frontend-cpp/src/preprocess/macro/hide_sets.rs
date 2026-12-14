@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/macro/hide_sets.h.
-
 use super::identifier_table_h::Identifier;
 use crate::compat::BadAlloc;
 use std::cell::RefCell;

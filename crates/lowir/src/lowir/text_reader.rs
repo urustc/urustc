@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_reader.h.
 use super::telemetry_h::{Counter, Milliseconds};
 
 pub struct ReadStatistics {
@@ -31,9 +30,3 @@ impl ReadStatistics {
         }
     }
 }
-
-// Non-inline declarations have bodies in the separately mapped text_reader.cpp:
-// bool read_program_files(Program&, const std::vector<std::string>&,
-//                         std::string&, ReadStatistics* = nullptr);
-// bool read_program_text(Program&, const std::string&, const std::string&,
-//                        std::string&);

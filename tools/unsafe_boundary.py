@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Report where `unsafe` is written and check that it stays inside the unsafe crates.
 
-The exact ledger (port/unsafe.json) counts unsafe fns, blocks and impls.
+The exact ledger (notes/unsafe.json) counts unsafe fns, blocks and impls.
 The source census also counts unsafe attributes
 (`#[unsafe(no_mangle)]`, `#[unsafe(link_section = ...)]`), which the
 `unsafe_code` lint rejects too. This script counts every `unsafe` keyword in
@@ -24,13 +24,13 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from boundaries import UNSAFE
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Crates that may contain unsafe code, by source directory.
 UNSAFE_CRATES = {
-    'crates/memory/': 'urc-memory',
-    'crates/host/': 'urc-host',
-    'crates/c-api/': 'urc-c-api',
+    f"crates/{name.removeprefix('urc-')}/": name for name in sorted(UNSAFE)
 }
 OTHER_SCOPES = (('crates/', 'safe crates'), ('tools/', 'tools'))
 PRODUCTION = ('safe crates',)

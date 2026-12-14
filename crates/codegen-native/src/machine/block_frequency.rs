@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/block_frequency.h.
 use super::lowir_instruction_h::{Instruction, kNoId};
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::{BranchPrediction, Opcode};

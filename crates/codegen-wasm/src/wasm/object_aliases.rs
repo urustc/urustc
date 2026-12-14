@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/object_aliases.cpp.
 use super::{
     ir_symbol_model_h::{SBM_INTERNAL, SBM_WEAK, SF_OBJECT_ROOT},
     lowir_instruction_h::kNoId,

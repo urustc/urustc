@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/aggregates.h.
 //! Borrow only the reached links and keep the original pointer identities.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::{BracedInitList, Expr, ExprKind, ParenExpr};
 use super::conversions_h::{ClassOf, IsComplex};
 use super::entity_records_h::{ClassEntity, DataMember, VariableEntity};

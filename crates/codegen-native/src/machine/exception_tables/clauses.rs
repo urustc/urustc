@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/exception_tables.cpp.
 use super::flat_map_h::FlatMap;
 use super::lowir_instruction_h::{Instruction, kNoId};
 use super::lowir_program_h::FunctionBody;

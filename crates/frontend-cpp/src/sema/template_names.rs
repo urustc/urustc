@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/template_names.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{AliasFact, Analyzer, AnalyzerFailure, EnclosingSpecializations};
 use super::analyzer_keys_h::{PlaceholderKey, SpecializationKey};
 use super::ast_expressions_h::{ExprKind, IdExpr};

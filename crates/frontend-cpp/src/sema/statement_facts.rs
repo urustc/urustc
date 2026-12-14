@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/statement_facts.h.
 //! The implicit range-for syntax is stored once and shared by its later demands.
-#![forbid(unsafe_code)]
 
 use super::ast_declarations_h::InitDeclarator;
 use super::ast_expressions_h::Expr;

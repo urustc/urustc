@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/preprocess/resource_embedding.cpp.
-
 use super::controlling_expression_h::{
     ControllingExpressionStatus, ExpressionTokenCursor, ExpressionTokenRecord,
 };

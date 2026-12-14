@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/array_tail_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::aggregate_lowering_cpp::{ArrayTailInput, ArrayTailWork};
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::Place;

@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/analysis_records.h.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::LambdaExpr;
 use super::coroutine_records_h::CoroutineFacts;
 use super::entity_records_h::{BaseClass, ClassEntity, DataMember, Entity};
@@ -15,8 +13,7 @@ use crate::compat::zeroed::Zeroed;
 use crate::compat::{CppDefault, byte_string::StringError, process, reentrant::Slot};
 use std::mem::MaybeUninit;
 use std::num::NonZeroU32;
-// The declared function body belongs to analyzer_calls.cpp, whose other bodies
-// remain pending. This re-export preserves the header declaration identity.
+
 pub use super::analyzer_calls_cpp::DeferredBuiltinName;
 
 #[repr(C)]

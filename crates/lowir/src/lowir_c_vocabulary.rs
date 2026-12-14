@@ -1,4 +1,4 @@
-//! Translation of dev/src/lowir_c_vocabulary.h. Frozen numeric C vocabulary.
+//! Frozen numeric C vocabulary.
 pub type CppgmTypeKind = u32;
 pub const CPPGM_TYPE_VOID: CppgmTypeKind = 0;
 pub const CPPGM_TYPE_I1: CppgmTypeKind = 1;

@@ -1,4 +1,3 @@
-//! Translation of dev/lowir_library.cpp.
 //! The C library's exports live in the C ABI boundary crate; each demand
 //! forms safe views of its foreign arguments and calls the compiler crate.
 use std::ffi::{c_char, c_int};

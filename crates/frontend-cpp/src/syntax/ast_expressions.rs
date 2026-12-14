@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_expressions.h.
-
 use super::ast_names_h::*;
 use super::ast_types_h::*;
 use super::fundamental_type_h::FundamentalType;
@@ -525,9 +523,8 @@ pub struct PackExpansionExpr {
 
 // `( pattern op ... )`, `( ... op pattern )`, `( pattern op ... op init )`
 // or `( init op ... op pattern )` (C++17's 5.1.6): an instantiation expands
-// it into the operator's applications over the pack's elements (see
-// syntax/ast_clone.cpp), so analysis meets it only in a template's
-// definition.
+// it into applications of the operator over the pack. Only a template
+// definition can reach analysis with the fold still present.
 #[repr(C)]
 pub struct FoldExpr {
     pub base_: Expr,
@@ -1154,7 +1151,7 @@ impl LambdaExpr {
     }
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for GenericAssociation {
     const ZEROED: Self = Self {

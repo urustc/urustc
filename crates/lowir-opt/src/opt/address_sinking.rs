@@ -1,5 +1,3 @@
-//! Translation of dev/src/opt/address_sinking.cpp.
-#![forbid(unsafe_code)]
 use super::dead_code_cpp::remove_dead_code;
 use super::function_ir_h::*;
 use super::loops_cpp::find_loops;

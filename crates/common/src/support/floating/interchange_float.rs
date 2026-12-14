@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/interchange_float.h.
-
 /// IEEE interchange precision (including the hidden bit) and maximum exponent.
 #[derive(Clone, Copy)]
 #[repr(C)]

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/loop_passes.cpp.
 use super::allocation_origins_h::AllocationOrigins;
 use super::function_ir_h::*;
 use super::ir_symbol_model_h as ir_model;

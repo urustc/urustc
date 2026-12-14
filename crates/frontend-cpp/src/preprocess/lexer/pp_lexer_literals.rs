@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/pp_lexer_literals.cpp.
-
 use super::char_classes_h::*;
 use super::pp_lexer_h::{PPLexer, UniversalCharacterName};
 use super::pp_token_h::*;

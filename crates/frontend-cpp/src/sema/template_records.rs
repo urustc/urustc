@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/template_records.h.
 //! Arena records retain graph identities and source-owned syntax links.
 //! No reference may span a demand that mutates a reachable record.
-#![forbid(unsafe_code)]
 use super::ast_declarations_h::{ClassSpecifier, EnumSpecifier};
 use super::ast_expressions_h::Expr;
 use super::ast_names_h::Name;
@@ -434,7 +432,7 @@ pub struct VariableTemplateFacts {
     // Source arguments pointer, argument_count and location share this exact
     // 16-byte layout (preserving the exact 112-byte C++ record size).
     pub(super) argument_record: NullableArenaArrayRecord<Type>,
-    // Variable templates (PA15, sema/variable_templates.cpp): a template's
+    // Variable templates: a template's
     // (or a partial specialization's) head and its partial
     // specializations, unindexed and indexed as a class template's (see
     // ClassTemplateFacts::partials); a partial specialization's argument
@@ -590,9 +588,6 @@ pub fn IsClassTemplate(binding: Option<&Binding>) -> bool {
         .get()
         .is_some_and(|facts| facts.role.get() == TemplateRole::Template)
 }
-
-// AddressParameterType and AddressArgument are declared here; their bodies
-// belong to template_addresses.cpp.
 
 // Link reach (urc_memory::arena_link::LinkTarget): `Whole` targets are read
 // back as handles (downcast, extensions), so their links take handles only;

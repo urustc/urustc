@@ -1,9 +1,7 @@
-//! Translation of dev/src/sema/semantic_unit.h.
 //! Graph owner parameterized by the monotonic arena lifetime `'g`. Arena records
 //! and borrowed syntax/string identities retain source lifetimes. Fields are
 //! physically reversed solely to give Rust the source's reverse declaration
 //! destruction order.
-#![forbid(unsafe_code)]
 use super::analyzer_cpp::{ObjectAliasRows, WasmBindingRows};
 use super::ast_types_h::{Initializer, ParameterClause};
 use super::binding_records_h::Decomposition;

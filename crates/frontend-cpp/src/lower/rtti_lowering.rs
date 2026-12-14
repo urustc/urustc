@@ -1,5 +1,4 @@
-//! Translation of dev/src/lower/rtti_lowering.cpp: runtime declarations and RTTI objects.
-#![forbid(unsafe_code)]
+//! Runtime declarations and RTTI objects.
 
 use super::abi_encoder_h::AbiTarget;
 use super::abi_graph_h::AbiNode;

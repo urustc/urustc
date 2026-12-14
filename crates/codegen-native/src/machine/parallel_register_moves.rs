@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/parallel_register_moves.h.
-
 #[derive(Clone, Copy)]
 pub struct ScalarTransfer {
     pub destination: u32,

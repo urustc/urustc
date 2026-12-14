@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/nonlocal_jumps.cpp.
 use super::{
     lowir_instruction_h::{Instruction, kNoId},
     lowir_program_h::NonlocalFunction,

@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/driver/host_link.h.
 use crate::compat::byte_string::ByteString;
 
 pub use super::host_link_cpp::{host_link_available, parse_host_link_option, run_host_linker};

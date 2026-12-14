@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_object_reader.cpp.
 use super::macho_reader_h::*;
 use super::object_file_h::*;
 use super::target_model_h::Architecture;

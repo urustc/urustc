@@ -7,8 +7,7 @@ mod tool_entry;
 #[cfg(not(test))]
 use self::abimangle_real_main as tool_main;
 
-// abi_fact_reader.cpp's vocabulary is constructed before main in exactly
-// this tool: no other pinned executable links that translation unit.
+// Initialize the ABI fact vocabulary before processing the first case.
 #[cfg(not(any(test, miri)))]
 const TOOL_STARTUP: Option<extern "C" fn()> =
     Some(urc_driver::abi_fact_reader_cpp::initialize_fact_vocabulary);

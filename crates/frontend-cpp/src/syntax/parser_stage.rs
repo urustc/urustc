@@ -12,7 +12,6 @@
 //!
 //! The stage owns every field that can outlive a speculative reading.
 //! Only ordinary state and parser effects are handled here.
-#![forbid(unsafe_code)]
 use super::ast_declarations_h::FunctionBody;
 use super::ast_expressions_h::{
     BitIntLiteralExpr, ChooseExpr, FloatingLiteralExpr, GenericExpr, ImaginaryLiteralExpr,
@@ -1157,7 +1156,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
 
     /// C++ `Attribute* tail = head; while (tail->next) tail = tail->next;`
     /// and then `&tail->next`: the link at the end of the list from `head`
-    /// (a caller's leading attributes, lane D2), walked through
+    /// (a caller's leading attributes), walked through
     /// [`Self::attribute_next`].
     pub(super) fn link_end_of<'s>(
         this: &Ps<'_, 's, 'a, E>,

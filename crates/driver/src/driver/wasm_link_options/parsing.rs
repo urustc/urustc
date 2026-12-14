@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/wasm_link_options.cpp.
 use super::backend_options_h::WasmLinkOptions;
 use crate::compat::byte_string::ByteString;
 use crate::failure::Failure;

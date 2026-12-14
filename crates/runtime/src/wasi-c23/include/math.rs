@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/math.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "math.h",
     br###"#ifndef __CPPGM_WASI_C23_MATH_H

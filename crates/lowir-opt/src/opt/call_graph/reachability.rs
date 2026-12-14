@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/call_graph.cpp.
 use super::call_graph_h::CallGraph;
 use super::function_ir_h::{InstructionWindow, for_each_operand_const};
 use super::ir_symbol_model_h::{

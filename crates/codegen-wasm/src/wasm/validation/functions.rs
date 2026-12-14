@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/validation.cpp.
-
 use super::{
     wasm_mir_h::{
         AtomicForm, CatchKind, Error, Function, Immediate, Instruction, Op, SimdForm, ValueType,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/call_abi.h.
 use crate::compat::array::CopyPrefix;
 use crate::lowir_types_h::TypeKind;
 use crate::mir_h::{Reg, is_xmm, kArgGprs};

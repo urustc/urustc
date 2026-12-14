@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/analyzer_constexpr.cpp.
-#![forbid(unsafe_code)]
-
 use super::aggregates_h::{IsAggregateClass, MemberInitialized};
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};

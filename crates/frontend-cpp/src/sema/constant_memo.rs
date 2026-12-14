@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/constant_memo.h.
 //! One evaluation owns the call table and its separate argument arena.
-#![forbid(unsafe_code)]
 
 #[path = "constant_memo/caching.rs"]
 pub mod constant_memo_cpp;

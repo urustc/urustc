@@ -1,5 +1,4 @@
-//! Translation of dispatch_lowering.cpp: table stores and virtual call/destructor consumers.
-#![forbid(unsafe_code)]
+//! Table stores and virtual call/destructor consumers.
 
 use super::entity_records_h::ClassEntity;
 use super::function_lowering_cpp::EmissionFailure;

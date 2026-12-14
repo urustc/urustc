@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/lifetimes.cpp.
-#![forbid(unsafe_code)]
 use super::aarch64_lifetimes_h::{LiveRange, PhiCopy, RangeFacts, loose_values};
 use super::function_ir_cpp::{build_cfg_light_with_no_eh, complete_cfg};
 use super::function_ir_h::{BF_REACHABLE, Cfg, InstructionWindow, for_each_operand_const};

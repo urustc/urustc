@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/x86/emitter_memory.cpp.
 use crate::assembler_h::{RM, fits_i8, fits_i32, kNoLabel};
 use crate::backend_error_h::BackendError;
 use crate::bulk_policy_h::{always_direct_zero, direct_copy};

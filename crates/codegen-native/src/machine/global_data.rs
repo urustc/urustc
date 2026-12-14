@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/global_data.h.
 use crate::lowir_instruction_h::SymbolId;
 
 pub use super::global_data_cpp::{

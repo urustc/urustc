@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/slot_promotion.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::find_loops;
 use super::loops_h::LoopForest;

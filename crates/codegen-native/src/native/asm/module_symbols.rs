@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module_symbols.h.
 use super::allocation_cpp::Error;
 use super::{
     asm_model_h::Register,

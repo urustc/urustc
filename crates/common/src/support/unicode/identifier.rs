@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/unicode/identifier.h.
-
 #[derive(Clone, Copy, Default)]
 pub struct CharacterProperties {
     pub combining_class: u8,

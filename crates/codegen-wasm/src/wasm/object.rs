@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object.h.
-
 pub use super::wasm_archive_cpp::read_link_inputs;
 pub use super::wasm_assembly_writer_cpp::{write_assembly, write_assembly_body};
 pub use super::wasm_finalization_cpp::prepare_finalizers;

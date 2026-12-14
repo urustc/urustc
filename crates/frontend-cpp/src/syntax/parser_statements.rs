@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser_statements.cpp.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::c_float_pragmas_h::CPragmaSetting;
 use super::gnu_builtins_h::GnuTrait;
@@ -37,7 +35,7 @@ use std::ptr;
 /// reaches as `G::f` (and the staged name and constraint functions as
 /// `Self::f`).
 pub(super) trait StatementDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
-    /// Parser::collect_attribute_specifiers (lane S; the agreed signature: the
+    /// Parser::collect_attribute_specifiers (the
     /// accumulator, contract 5.2 and 6.6). C++ `collect_attributes` is
     /// `!this.st().at_attribute(0)? || G::collect_attribute_specifiers(..)?`.
     fn collect_attribute_specifiers<'s>(
@@ -46,11 +44,10 @@ pub(super) trait StatementDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         standard: Option<&mut bool>,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_braced_init_list (lane E2).
     fn parse_braced_init_list<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, BracedInitList>>, ParserFailure<E>>;
-    /// Parser::parse_decl_specifier_seq (lane S; the agreed signature: the
+    /// Parser::parse_decl_specifier_seq (the
     /// frame and the staged `SpecifierInfo`, contract 5.2 and 6.7).
     fn parse_decl_specifier_seq<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -60,24 +57,21 @@ pub(super) trait StatementDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         type_only: bool,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_declaration (lane D2; the agreed signature: the context and
+    /// Parser::parse_declaration (the context and
     /// the leading attributes, contract 5.2).
     fn parse_declaration<'s>(
         this: Ps<'_, 's, 'a, E>,
         context: DeclContext,
         leading: Option<RefNode<'s, Attribute>>,
     ) -> Result<Option<Node<'s, Decl>>, ParserFailure<E>>;
-    /// Parser::parse_declarator (lane D1; the agreed signature, contract 5.2).
     fn parse_declarator<'s>(
         this: Ps<'_, 's, 'a, E>,
         mode: DeclaratorMode,
     ) -> Result<Option<RefNode<'s, Declarator>>, ParserFailure<E>>;
-    /// Parser::parse_initializer (lane D2).
     fn parse_initializer<'s>(
         this: Ps<'_, 's, 'a, E>,
         allow_parenthesized: bool,
     ) -> Result<Option<RefNode<'s, Initializer>>, ParserFailure<E>>;
-    /// Parser::parse_using (lane D2).
     fn parse_using<'s>(this: Ps<'_, 's, 'a, E>)
     -> Result<Option<Node<'s, Decl>>, ParserFailure<E>>;
     /// Parser::parse_handlers (item E's file).
@@ -137,7 +131,6 @@ type KeptReading<'i> = (
 const SELECTION_SCAN: u32 = 1024;
 
 impl<'a, E: ParserThrown, G: StatementDeps<'a, E>> Staged<'a, E, G> {
-    /// C++ `collect_attributes(list, nullptr, alignment)` (parser.h):
     /// `!at_attribute(0) || collect_attribute_specifiers(..)`.
     #[inline(always)]
     fn collect_attributes<'s>(
@@ -402,7 +395,7 @@ impl<'a, E: ParserThrown, G: StatementDeps<'a, E>> Staged<'a, E, G> {
 
     /// Parser::coroutine_operator: whether `keyword` (an identifier spelled
     /// co_await, co_yield or co_return, in a hosted unit) is the operator
-    /// here rather than a name. The agreed signature (lane E) takes an
+    /// here rather than a name. The agreed signature takes an
     /// `Option`; the C++ dereferences the keyword, so it is never null.
     pub(super) fn coroutine_operator(
         mut this: Ps<'_, '_, 'a, E>,
@@ -576,8 +569,7 @@ impl<'a, E: ParserThrown, G: StatementDeps<'a, E>> Staged<'a, E, G> {
         Ok(parsed)
     }
 
-    /// C++ `is_coroutine_keyword(token, kind, keyword)` (parser.h): the
-    /// keyword token, or (hosted) an identifier spelled like it that is the
+    /// Match the keyword token, or (hosted) an identifier spelled like it that is the
     /// operator here. `token` is `tok(0)`; its identifier is read with
     /// `identifier_at(0)`, a demand of the token in the window.
     #[inline(always)]

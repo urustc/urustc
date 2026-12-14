@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/control_emission.cpp.
 use super::{
     function_ir_cpp::build_cfg_light,
     lowir_instruction_h::{BlockId, Instruction, Value, kNoId},

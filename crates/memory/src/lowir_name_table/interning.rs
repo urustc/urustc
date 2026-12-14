@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/name_table.cpp.
-
 use super::arena_h::Arena;
 use super::lowir_name_table_h::{Entry, NameId, NameTable};
 use super::{BadAlloc, owned::Owned, vector};

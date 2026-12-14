@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/syntax_unit.cpp.
-#![forbid(unsafe_code)]
 use super::ast_record_contracts::SyntaxParseParts;
 use super::internal_error_h::InternalError;
 use super::macro_expander_h::{ExpansionFailure, ExpansionFailureKind};

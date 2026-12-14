@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/number_literal.cpp.
 use super::char_classes_h::{HexDigitValue, IsAsciiDigit, IsHexDigit, IsOctalDigit};
 use super::fundamental_type_h::{FloatingRepresentationForTarget, FundamentalType};
 use super::interchange_float_h::{

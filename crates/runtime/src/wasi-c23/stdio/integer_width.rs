@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/wasi-c23/stdio/integer_width.h.
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum IntegerWidth {

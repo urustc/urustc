@@ -1,5 +1,3 @@
-//! Translation of dev/src/opt/aggregate_slots.cpp.
-#![forbid(unsafe_code)]
 use super::function_ir_h::*;
 use super::loops_cpp::{find_loops, index_upper_bound};
 use super::loops_h::LoopForest;

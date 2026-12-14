@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/c_constant_expressions.cpp.
-#![forbid(unsafe_code)]
-
 use crate::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use crate::ast_expressions_h::{
     BinaryExpr, BuiltinTraitExpr, CastExpr, ConditionalExpr, Expr, ExprKind, FunctionalCastExpr,

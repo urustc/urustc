@@ -1,6 +1,4 @@
-//! Translation of dev/src/lower/vtable_lowering.cpp: segment offsets,
-//! slot anchors, entry adjustments, table symbols and thunk emission.
-#![forbid(unsafe_code)]
+//! Virtual table layout, slot anchors, entry adjustments and thunk emission.
 
 use super::abi_encoder_h::AbiTarget;
 use super::abi_mangle_h::*;

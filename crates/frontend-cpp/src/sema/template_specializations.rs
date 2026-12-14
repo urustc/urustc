@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/template_specializations.cpp.
 //! Original specialization declarations, deduction, selection and instantiation.
-#![forbid(unsafe_code)]
 
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, DeclaratorUse, NamedInstantiation, SubstitutionContext,

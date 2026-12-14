@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module.cpp.
 use super::{
     aarch64_assembler_h::{
         AssemblyFeatures, append_code_padding, assemble_word, finish_assembly_branches,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/mir_writer.cpp.
 use super::{
     lowir_instruction_h::SymbolId,
     lowir_program_h::{Program, is_function_kind},

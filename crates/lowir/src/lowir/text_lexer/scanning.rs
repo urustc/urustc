@@ -1,5 +1,3 @@
-//! Translation of dev/src/lowir/text_lexer.cpp.
-
 use super::lowir_name_table_h::NameTable;
 use super::lowir_text_lexer_h::{Lexer, Token, TokenKind};
 use super::utf8_h::{DecodeUtf8, Utf8DecodeStatus};

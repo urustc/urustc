@@ -1,5 +1,3 @@
-//! Translation of dev/src/machine/shrink_region.cpp.
-
 use super::shrink_region_h::{ShrinkGraph, ShrinkPlan, ShrinkRegion};
 use crate::compat::{BadAlloc, vector};
 

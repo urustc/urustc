@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/wasi-c23/math_sdk_power.h.
-
 pub use super::math_error_h::{math_domain_error, math_quad_overflow, math_range_error};
 pub use super::math_float_round_h::{float_midpoint, float_normal_midpoint};
 

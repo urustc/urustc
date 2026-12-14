@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/switch_plan.cpp.
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::switch_plan_h::{CaseCluster, kNativeSwitchClusters, kNativeSwitchTargets};
 use crate::compat::{BadAlloc, stable_sort, vector};

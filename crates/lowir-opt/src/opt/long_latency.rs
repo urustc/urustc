@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/long_latency.cpp.
 use super::function_ir_h::{for_each_operand_const, is_pure};
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::FunctionBody;

@@ -1,4 +1,4 @@
-//! Translation of dev/src/lowir_interface.h. C declarations and the shared construction interface.
+//! C declarations and the shared construction interface.
 pub use super::lowir_c_vocabulary_h::*;
 use super::lowir_records_h::*;
 use crate::compat::BadAlloc;

@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/lowir2native.cpp.
 use super::allocation_cpp::Error as NativeError;
 use super::allocation_cpp::ErrorKind as NativeErrorKind;
 use super::backend_h::BackendOptions;

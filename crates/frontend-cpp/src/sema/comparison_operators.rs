@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/comparison_operators.cpp.
-#![forbid(unsafe_code)]
-
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_operators_cpp::comparison_boundary::{
     ComparisonArguments, ComparisonCandidate, ComparisonGraph, ComparisonScope, ComparisonSyntax,

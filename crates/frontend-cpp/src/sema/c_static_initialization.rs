@@ -1,6 +1,3 @@
-//! Translation of dev/src/sema/c_static_initialization.cpp.
-#![forbid(unsafe_code)]
-
 use crate::analyzer_h::{Analyzer, AnalyzerFailure, CLegacyInitializer, DeclaratorUse, Message};
 use crate::ast_expressions_h::{
     BinaryExpr, BracedInitList, CastExpr, ConditionalExpr, Expr, ExprKind, FunctionalCastExpr,

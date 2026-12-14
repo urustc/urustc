@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/image/image.cpp.
 use crate::assembler_h::{CodeFixup, FixupKind, fits_i32, fits_operation};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::hash_map::UnorderedMap;

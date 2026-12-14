@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/lambda_initializers.cpp.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_lambdas_cpp::InitializedCapture;
 use super::ast_expressions_h::{BracedInitList, Expr};

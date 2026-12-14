@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/wasi-c23/stdio/printf_arguments.h.
-
 use super::integer_width_h::{IntegerWidth, width_kind};
 use crate::binary128_h::Bits;
 use crate::compat::wasi_variadic::VaList;

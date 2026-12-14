@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/exception_analysis.h.
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::lowir_instruction_h::kNoId;
 use super::lowir_program_h::{FunctionBody, Program};

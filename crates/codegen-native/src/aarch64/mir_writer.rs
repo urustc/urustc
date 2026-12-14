@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/mir_writer.cpp.
 use super::aarch64_mir_h::{Fixup, Function};
 use super::lowir_program_h::Program;
 use crate::compat::{

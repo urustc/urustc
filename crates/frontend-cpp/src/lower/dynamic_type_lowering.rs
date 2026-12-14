@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/dynamic_type_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_expressions_h::{BinaryExpr, CastExpr, Expr, TypeTraitExpr, UnaryExpr};
 use super::conversions_h::IsVoid;
 use super::entity_records_h::ClassEntity;

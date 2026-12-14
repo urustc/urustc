@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/opt/select_formation.cpp.
 use super::function_ir_cpp::integer_value;
 use super::function_ir_h::*;
 use super::integer_patterns_h::simplify_floor_correction;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/syntax/parser_c_functions.cpp.
 use super::ast_h::*;
 use super::parse_token_stream_h::{ParseError, ParseTokenFailure};
 use super::parser_h::Parser;

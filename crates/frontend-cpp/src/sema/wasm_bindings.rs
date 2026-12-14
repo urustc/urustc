@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/wasm_bindings.cpp.
-
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_expressions_h::LiteralExpr;
 use super::ast_types_h::{Attribute, AttributeKind, Declarator};

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/test_merging.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::find_loops;
 use super::loops_cpp::in_loop;

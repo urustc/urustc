@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/select/mir_cleanup.cpp.
-#![forbid(unsafe_code)]
 use super::frame_extraction_h::*;
 use super::frame_layout_cpp::tracked_frame_objects;
 use super::frame_layout_h::{FrameObject, FrameObjectIndex};

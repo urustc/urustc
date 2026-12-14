@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_operators.cpp.
 //! Original operator candidates, builtin competition, ranking and conversions.
 use super::analysis_records_h::Candidate;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};

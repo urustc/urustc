@@ -1,5 +1,3 @@
-//! Translation of dev/src/aarch64/assembler.h.
-
 pub use super::aarch64_assembler_cpp::{
     append_code_padding, assemble_word, finish_assembly_branches, set_assembly_features,
 };

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/tail_recursion.cpp.
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::{CAM_VARIADIC, SF_REPLACEABLE};
 use super::lowir_builder_cpp::make_instruction;

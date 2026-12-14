@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/vector_construction.cpp.
-#![forbid(unsafe_code)]
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::RValue;
 use super::lowir_types_h::{BinaryOp, ConvertOp, Type, TypeKind, VectorOp};

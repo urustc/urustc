@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/frame.cpp.
 use super::{
     ir_symbol_model_h::CAM_VARIADIC,
     lowir_instruction_h::kNoId,

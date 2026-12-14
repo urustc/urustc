@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/analyzer_asm.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_bodies_cpp::asm_analysis::{Query, Text};
 use super::analyzer_h::AnalyzerFailure;
 use super::asm_model_h::*;

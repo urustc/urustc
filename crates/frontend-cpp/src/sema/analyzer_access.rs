@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/analyzer_access.cpp.
 //! Member access, qualified declaration context, friendship and deferred checks.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{
     AccessPoint, Analyzer, AnalyzerFailure, BaseWalkFrame, Message, SubstitutionContext,
 };

@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/numeric_literals.cpp.
-#![forbid(unsafe_code)]
-
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, RValue};
 use super::lowir_instruction_h::Literal;

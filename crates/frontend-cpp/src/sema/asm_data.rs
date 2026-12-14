@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/asm_data.h.
-#![forbid(unsafe_code)]
 use crate::compat::arena_link::CStrLink;
 use crate::compat::arena_slice::ListLink;
 use crate::compat::byte_string::ByteString;

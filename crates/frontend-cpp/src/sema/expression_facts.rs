@@ -1,8 +1,6 @@
-//! Translation of dev/src/sema/expression_facts.h.
 //! Facts and shared conversions belong to the semantic arena. Typed arena links
 //! and tagged cells preserve graph identities and strict pointer provenance
 //! without borrowing records across analysis demands.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::Expr;
 use super::coroutine_records_h::CoroutineAwait;
 use super::entity_records_h::Entity;

@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/condition_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_expressions_h::{
     BinaryExpr, CallExpr, ConditionalExpr, Expr, ExprKind, KeywordLiteralExpr,
 };

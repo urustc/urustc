@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/string_literal_value.h.
-#![forbid(unsafe_code)]
 use super::fundamental_type_h::FundamentalType;
 use crate::compat::arena_slice::CountedByteHeader;
 

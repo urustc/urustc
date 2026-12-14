@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/unicode/utf8.cpp.
-
 use super::utf8_h::{Utf8DecodeStatus, Utf8Decoded};
 use crate::compat::byte_string::{ByteString, StringError};
 use std::ffi::CStr;

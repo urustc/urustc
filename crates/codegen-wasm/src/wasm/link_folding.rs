@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/link_folding.cpp.
-
 use super::{wasm_bytes_h::Bytes, wasm_linker_h::Linker, wasm_mir_h::Error};
 use crate::compat::{hash_map::UnorderedMap, vector};
 

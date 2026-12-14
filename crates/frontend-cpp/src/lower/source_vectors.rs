@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/source_vectors.cpp.
-#![forbid(unsafe_code)]
 use super::ir_symbol_model_h::{CFXM_READNONE, CUM_NO, SBM_INTERNAL};
 use super::lowir_instruction_h::*;
 use super::lowir_model_h::spelling_VectorOp;

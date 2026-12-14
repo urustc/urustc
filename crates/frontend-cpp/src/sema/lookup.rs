@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/lookup.h.
 //! Graph identities are arena-owned over monotonic lifetime `'g`.
 //! All storage is safe and bounded; no raw slot pointers escape.
-#![forbid(unsafe_code)]
 #[path = "lookup/resolution.rs"]
 pub mod lookup_cpp;
 
@@ -83,7 +81,7 @@ const _: () = {
     assert!(std::mem::size_of::<MemberRow<'static>>() == urc_memory::host_layout(32, 48));
 };
 
-/// The analyzer's name lookup (lookup.h). Every method takes `&self`: the
+/// The analyzer's name lookup. Every method takes `&self`: the
 /// members that change after construction are `Cell`s, `ScopedChain`,
 /// `reentrant::Slot`s and `PowerOfTwoZeroedSlots` storages. All graph and
 /// arena records live in the monotonic arena branded `'g`, and no reference

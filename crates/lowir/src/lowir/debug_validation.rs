@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/debug_validation.h.
 use super::lowir_instruction_h::{SymbolId, kNoId};
 use std::ffi::CStr;
 pub struct DebugDiagnostic {

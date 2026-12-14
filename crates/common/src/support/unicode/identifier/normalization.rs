@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/unicode/identifier.cpp.
-
 use super::identifier_h::{CharacterProperties, NfcCheck};
 use crate::compat::algorithm::lower_bound;
 use crate::compat::{BadAlloc, vector};

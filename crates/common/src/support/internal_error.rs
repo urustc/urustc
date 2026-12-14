@@ -1,5 +1,3 @@
-//! Translation of dev/src/support/internal_error.h.
-
 use crate::compat::{BadAlloc, RuntimeError};
 use std::ffi::CStr;
 

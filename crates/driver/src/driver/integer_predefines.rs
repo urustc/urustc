@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/integer_predefines.h.
 use crate::compat::byte_string::ByteString;
 use std::ops::Deref;
 use std::sync::RwLockReadGuard;

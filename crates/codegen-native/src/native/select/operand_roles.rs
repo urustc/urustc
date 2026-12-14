@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/operand_roles.h.
 use super::lowir_instruction_h::Value;
 use super::lowir_types_h::{Opcode, ValueKind};
 

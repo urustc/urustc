@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/gnu_builtins.h.
-
 use super::token_kind_h::TokenKind;
 pub use crate::compat::byte_string::StaticCStr;
 use std::ffi::CStr;

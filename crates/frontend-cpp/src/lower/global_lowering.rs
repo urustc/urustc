@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/global_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::abi_mangle_h::ABI_TARGET_GUARD_VARIABLE;
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_expressions_h::{

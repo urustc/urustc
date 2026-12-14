@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_reader.h.
 use super::object_file_h::{ObjectFile, SectionKind};
 use crate::compat::byte_string::ByteString;
 

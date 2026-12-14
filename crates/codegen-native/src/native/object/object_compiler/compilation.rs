@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/object/object_compiler.cpp.
-#![forbid(unsafe_code)]
 use super::allocation_cpp::{Error, ErrorKind};
 use super::assembler_h::{CodeString, FixupKind};
 use super::assembly_module_text_h::{ModuleError, ModuleErrorKind};

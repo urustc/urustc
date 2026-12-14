@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/module_directives.cpp.
 use super::{
     aarch64_assembler_h::{AssemblyWord, append_code_padding, set_assembly_features},
     aarch64_link_h::{Abs32, Abs64, Prel32, Prel64},

@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/analyzer_asm_data.cpp.
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_declarations_h::AsmDecl;
 use super::fundamental_type_h::FundamentalType;

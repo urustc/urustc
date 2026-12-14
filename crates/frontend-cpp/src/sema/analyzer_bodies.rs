@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/analyzer_bodies.cpp.
 //! Function/statement bodies and expression-name traversal.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, CFunctionConstraint, Message};
 use super::entity_records_h::{
     C_REGISTER_STORAGE, ClassEntity, Entity, EntityKind, VariableEntity,

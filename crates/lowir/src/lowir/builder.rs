@@ -1,6 +1,3 @@
-//! Translation of dev/src/lowir/builder.h.
-#![forbid(unsafe_code)]
-
 use super::lowir_builder_cpp::integer_literal;
 use super::lowir_instruction_h::*;
 use super::lowir_name_table_h::{NameId, NameTable};

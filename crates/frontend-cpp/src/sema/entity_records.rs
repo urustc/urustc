@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/entity_records.h.
 //! Arena records retain raw graph identities and source-owned syntax pointers.
 //! No reference may span a demand that mutates a reachable record.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::Expr;
 use super::ast_types_h::Initializer;
 use super::binding_records_h::{BindingEntity, BindingFields};
@@ -548,7 +546,7 @@ pub struct ClassFields {
     pub empty_list_mark: Cell<u32>,
     pub size: Cell<u64>,
     pub alignment: Cell<u64>,
-    // Traversal mark of derivation queries (sema/conversions.h), and the
+    // Traversal mark of derivation queries, and the
     // argument-dependent lookup that last associated the class (3.4.2p2).
     pub derivation_visit: Cell<u32>,
     pub association_mark: Cell<u32>,
@@ -591,8 +589,7 @@ pub struct ClassFields {
     // facts (null for another class).
     pub virtuals: SameArenaLink<VirtualFacts>,
     // Templates: a class template, a member class of a templated
-    // class, a specialization or a member class of one (null otherwise;
-    // sema/template_records.h).
+    // class, a specialization or a member class of one (null otherwise).
     pub templ: SameArenaLink<ClassTemplateFacts>,
 }
 pub type ClassEntity = Record<Entity, ClassFields>;
@@ -693,7 +690,7 @@ pub struct EnumFields {
     pub scope: SameArenaLink<Scope>,
     pub definition: Link<super::ast_declarations_h::EnumSpecifier>,
     // A member enumeration of a templated class defined out of it, or of an
-    // instance (null otherwise; sema/template_records.h).
+    // instance (null otherwise).
     pub templ: SameArenaLink<EnumTemplateFacts>,
 }
 pub type EnumEntity = Record<Entity, EnumFields>;
@@ -776,7 +773,7 @@ pub struct VariableFields {
     // __PRETTY_FUNCTION__: a PredefinedNameEntity. This flag and the three
     // below that name a variant are fixed when the record is built.
     // bit 12: predefined_name
-    // A structured binding (a BindingEntity, sema/binding_records.h).
+    // A structured binding (a BindingEntity).
     // bit 13: structured_binding
     // C++14's variable introduced by an initialized lambda capture.
     // bit 14: init_capture
@@ -808,7 +805,7 @@ pub struct VariableFields {
     // A non-static data member's layout record in its class.
     pub data_member: Link<DataMember>,
     // A static data member of a templated class or of an instance (null
-    // otherwise; sema/template_records.h).
+    // otherwise).
     pub templ: SameArenaLink<VariableTemplateFacts>,
 }
 // The C++ size: its bit-fields share one unit (`bits`), so every arena
@@ -1321,7 +1318,7 @@ pub struct TemplateParameterFields {
     // which are still dependent: the placeholder and the
     // substitution it waits to apply (see Analyzer::substitute_value).
     pub pending: Link<PendingSubstitution>,
-    // A keyed placeholder's structural key (sema/placeholder_words.h), its
+    // A keyed placeholder's structural key, its
     // word count first: the resolved structure of its operand, which the
     // lowering mangles (Itanium 5.1.6); null for an operand of its own.
     pub key: LengthPrefixedTypedKeyLink<Type, Entity, Identifier>,
@@ -1410,9 +1407,6 @@ pub fn DirectBoundParameter(bound: &Type) -> Option<&TemplateParameterEntity> {
         Some(parameter)
     }
 }
-
-// The records of the remaining kinds, defined beside their facts
-// (function_records.h, template_records.h).
 
 #[inline(always)]
 fn zeroed_function() -> FunctionFields {

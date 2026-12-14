@@ -1,11 +1,5 @@
-//! Lane S's later rounds through the whole front end (request S-5,
-//! "Builder on Per-region cost"): decl-specifier rounds after a named
-//! type's Tentative (C++ parse_named_type_specifier) and after an
-//! `alignas(type-id)` operand's, at block scope, inside
-//! read_statement's Tentative. The matched C++ parses both files. A
-//! form of the innermost mark under which a later round gets no chain
-//! stops lane S's `.must()` here, in the default and the trial-flip
-//! build. Not a Miri test (it reads a file).
+//! Check that specifier chains survive nested tentative parses of named
+//! types and alignas operands inside a block. These tests use real files.
 use crate::compat::byte_string::ByteString;
 use crate::number_literal_h::NumberDialect;
 use crate::parser_bindings::parse_unit;

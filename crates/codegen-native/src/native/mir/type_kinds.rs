@@ -1,5 +1,3 @@
-//! Translation of dev/src/native/mir/type_kinds.h.
-
 use crate::lowir_types_h::TypeKind;
 
 pub fn register_bytes(kind: TypeKind) -> u32 {

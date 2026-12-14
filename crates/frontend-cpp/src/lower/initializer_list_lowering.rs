@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/initializer_list_lowering.cpp.
 use super::aggregates_h::{IsAggregateClass, IsSubaggregate, LaneList};
 use super::ast_expressions_h::{BracedInitList, Expr, ExprKind, FunctionalCastExpr};
 use super::ast_types_h::{Initializer, InitializerKind};

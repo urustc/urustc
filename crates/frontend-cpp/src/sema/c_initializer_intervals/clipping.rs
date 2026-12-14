@@ -1,6 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/c_initializer_intervals.cpp.
-
 use super::c_initializer_intervals_h::{
     CArrayWrite, CInitializerResets, CUnionSelectionSpan, Node,
 };

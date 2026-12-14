@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/backend_error.h.
 use crate::compat::{BadAlloc, RuntimeError};
 use std::ffi::CStr;
 

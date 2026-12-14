@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/stdio/shgetc.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "shgetc.h",
     br###"#include "stdio_impl.h"

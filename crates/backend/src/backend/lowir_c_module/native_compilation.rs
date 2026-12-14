@@ -1,4 +1,3 @@
-//! Translation of dev/src/backend/lowir_c_module.cpp.
 use super::allocation_cpp::Error;
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText, Text};
 use super::ir_symbol_model_h as ir;

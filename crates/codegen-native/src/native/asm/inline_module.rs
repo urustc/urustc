@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/inline_module.h.
 use super::{
     native_asm_module_symbols_h::ModuleSymbols,
     object_file_h::{ObjectFile, Section},

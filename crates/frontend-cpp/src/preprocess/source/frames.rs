@@ -1,6 +1,6 @@
 use crate::*;
 
-// The mapped header re-exports this record. The stable frame and its
+// The stable frame and its
 // scoped lexer projection share one definition with the focused probes.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

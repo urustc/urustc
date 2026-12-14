@@ -1,5 +1,3 @@
-//! Translation of dev/src/lower/comparison_lowering.cpp.
-#![forbid(unsafe_code)]
 use super::ast_expressions_h::Expr;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, RValue};

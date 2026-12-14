@@ -1,4 +1,4 @@
-//! Frozen scalar policy; the native long-double ABI itself is in cppgm-host.
+//! Frozen scalar policy; the native long-double ABI itself is in urc-host.
 use super::long_double::LongDouble;
 
 /// The three scalar instantiations of the frozen C++ FloatingArithmetic<T>.

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/object_file.h.
 use super::target_model_h::Architecture;
 use crate::compat::byte_string::ByteString;
 use std::convert::Infallible;

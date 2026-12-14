@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/analyzer_copy.cpp.
 //! Copy/move classification, lazy declaration, plans and candidate production.
-#![forbid(unsafe_code)]
 
 use super::analysis_records_h::{Candidate, CopyFrame, Resolution};
 use super::analyzer_h::{Analyzer, AnalyzerFailure};

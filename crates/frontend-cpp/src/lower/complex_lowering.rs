@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/complex_lowering.cpp.
 use super::fundamental_type_h::FundamentalType;
 use super::ir_symbol_model_h::*;
 use super::program_lowering_h::{ComplexHelper, UnitLowering};

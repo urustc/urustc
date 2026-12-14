@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/vector_operands.cpp.
 use super::asm_model_h::RegisterBank;
 use super::assembler_h::RM;
 use super::assembly_parser_h::{Instruction, Operand, OperandKind};

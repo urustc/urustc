@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/number_literal.h.
 use super::fundamental_type_h::FundamentalType;
 
 #[repr(transparent)]

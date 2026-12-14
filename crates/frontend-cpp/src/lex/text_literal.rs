@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/text_literal.h.
-
 use super::fundamental_type_h::FundamentalType;
 
 #[repr(transparent)]
@@ -57,8 +55,6 @@ pub use super::text_literal_cpp::{
     EvaluateCharacterLiteralWithOptions, SplitTextLiteral, StringElementType, TextLiteralPieceEnd,
 };
 
-// Rust has no default arguments. These adapters pass the frozen defaults;
-// the separately mapped implementation bodies accept all explicit options.
 pub fn DecodeLiteralCharacter(
     text: &[u8],
     end: u32,

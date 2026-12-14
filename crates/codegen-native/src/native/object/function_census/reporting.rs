@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/function_census.cpp.
 use super::lowir_program_h::Program;
 use super::mir_h::*;
 use super::selector_h::SelectStats;

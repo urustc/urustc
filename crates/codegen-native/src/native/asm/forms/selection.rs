@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/forms.cpp.
 use super::assembly_parser_h::{Instruction, Operand, OperandKind};
 use super::native_asm_forms_h::{Encoding as E, Form};
 use super::x86_asm_model_h;

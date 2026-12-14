@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/c_function_linkage.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_declarations_cpp::{
     CBlockDeclaration, CDeclaredLinkage, CFileName, CLinkageViews,
 };

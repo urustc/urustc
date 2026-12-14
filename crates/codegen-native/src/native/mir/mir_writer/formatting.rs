@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/mir/mir_writer.cpp.
 use crate::backend_cpp::SelectedMir;
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::long_double::{self, LongDouble};

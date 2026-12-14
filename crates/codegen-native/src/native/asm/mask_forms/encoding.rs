@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/asm/mask_forms.cpp.
 use super::asm_model_h::{Register, RegisterBank};
 use super::assembler_h::{Assembler, RM};
 use super::assembly_parser_h::{Instruction, Operand, OperandKind};

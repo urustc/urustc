@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/identifier_table.h.
-
 use super::arena_h::{ArenaNode, MonotonicArena};
 use super::source_language_h::{CEdition, SourceLanguage};
 use super::token_kind_h::TokenKind;
@@ -11,7 +9,6 @@ use crate::compat::{
 use std::cell::Cell;
 use std::ffi::CStr;
 
-// The C++ forward declaration resolves to its separately mapped definition.
 pub use super::macro_definition_h::MacroDefinition;
 
 // Interned records are shared: code holds &'a Identifier for the lifetime of

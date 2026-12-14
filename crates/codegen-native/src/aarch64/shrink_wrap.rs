@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/shrink_wrap.h.
 pub use super::aarch64_shrink_wrap_cpp::{general_operands, rename_reads, shrink_wrap};
 
 // The selector's prologue ends at prologue_end. Each epilogue has an event

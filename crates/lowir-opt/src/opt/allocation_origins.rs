@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/allocation_origins.h.
 use super::lowir_instruction_h::TempId;
 
 // Valid while pointer definitions and uses remain unchanged. Moving loads and

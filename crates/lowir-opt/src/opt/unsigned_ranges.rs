@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/unsigned_ranges.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::find_loops;
 use super::loops_h::LoopForest;

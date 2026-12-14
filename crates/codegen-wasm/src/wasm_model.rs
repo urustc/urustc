@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm_model.h.
-
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ValueType(pub u8);

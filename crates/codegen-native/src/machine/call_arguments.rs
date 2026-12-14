@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/call_arguments.h.
 use super::lowir_instruction_h::kNoId;
 pub use super::machine_call_arguments_cpp::{
     apply_argument_types, argument_shape, call_argument_types,

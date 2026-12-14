@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/c_runtime_arrays.cpp.
-#![forbid(unsafe_code)]
-
 use super::declaration_records_h::RepeatedTypeEvaluation;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, Local, Place, RValue, RuntimeArrayStride};

@@ -1,6 +1,3 @@
-//! Translation of dev/src/lower/startup_functions.cpp.
-#![forbid(unsafe_code)]
-
 use super::ir_symbol_model_h::{CUM_NO, LLM_C, SBM_INTERNAL, SBM_STRONG, SF_OBJECT_ROOT};
 use super::lowir_builder_h::OwnedBodyBuilder;
 use super::lowir_instruction_h::{Constant, Literal, SymbolId, Value, kNoId};

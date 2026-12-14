@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/analyzer_range_for.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, DeclaratorUse, Message};
 use super::ast_declarations_h::InitDeclarator;
 use super::ast_expressions_h::{

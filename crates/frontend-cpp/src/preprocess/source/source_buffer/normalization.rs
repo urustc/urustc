@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/source_buffer.cpp.
-
 use super::source_buffer_h::*;
 use super::tool_errors_h::{InputOutputError, LimitError};
 use super::translation_reader_h::TranslationReader;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/abi/itanium/abi_encoder.h.
 use super::abi_encoding_error_h::EncodingError;
 use super::abi_graph_h::{ABI_NONE, AbiGraph, AbiNode};
 use super::abi_mangle_h::{ABI_TARGET_TYPE, AbiCallOffset, AbiTargetKind};

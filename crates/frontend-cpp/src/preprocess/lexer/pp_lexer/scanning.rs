@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/lexer/pp_lexer.cpp.
-
 use super::char_classes_h::*;
 use super::identifier_h::{CharacterProperties, NfcCheck, Properties};
 use super::pp_lexer_h::{DirectiveContext, PPLexer, PPLexerOptions, UniversalCharacterName};

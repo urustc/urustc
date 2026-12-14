@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/source_buffer.h.
-
 use super::tool_errors_h::{InputOutputError, LimitError};
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::{BadAlloc, RuntimeError};

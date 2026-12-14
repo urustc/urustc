@@ -1,4 +1,3 @@
-//! Translation of dev/src/driver/integer_predefines.cpp.
 use super::fundamental_type_cpp::{FundamentalTypeName, FundamentalTypeSizeForTarget};
 use super::fundamental_type_h::FundamentalType;
 use super::integer_predefines_h::IntegerPredefines;

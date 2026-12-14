@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/narrow.cpp.
 use super::aarch64_abi_cpp::memory_value;
 use super::aarch64_selector_h::Selector;
 use super::lowir_instruction_h::{Instruction, Value, kNoId};

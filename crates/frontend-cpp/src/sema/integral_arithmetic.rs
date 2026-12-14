@@ -1,8 +1,4 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/integral_arithmetic.h.
 //! Target integral representation; bool and bit-precise width one are distinct.
-//! The implementation remains
-//! in its separately mapped source module. No type or entity ownership changes.
 use crate::compat::CppDefault;
 use std::mem::MaybeUninit;
 
@@ -30,8 +26,6 @@ impl CppDefault for IntegralKind {
     }
 }
 
-// Rust has no separate function prototypes: expose the declarations through
-// their implementation identities, preserving one body per C++ function.
 pub use super::integral_arithmetic_cpp::{
     BitIntStorage, CommonType, CommonTypeRef, ConvertIntegral, ConvertWideIntegral,
     HeldAsWideConstant, IntegralCompare, IntegralKindOf, IntegralOperation, IntegralShift,

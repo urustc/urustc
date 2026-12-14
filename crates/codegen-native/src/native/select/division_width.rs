@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/division_width.cpp.
 use super::block_placement_h::reorder_blocks;
 use super::lowir_types_h::TypeKind;
 use super::mir_h::*;

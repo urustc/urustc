@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/object_aliases.cpp.
 use super::ir_symbol_model_h::{SBM_WEAK, SF_REPLACEABLE};
 use super::lowir_instruction_h::{Value, kNoId};
 use super::lowir_program_h::{Program, SymbolKind, is_function_kind};

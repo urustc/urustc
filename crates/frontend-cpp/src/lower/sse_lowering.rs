@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/sse_lowering.cpp.
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::{FunctionLowering, RValue};
 use super::lowir_builder_cpp::make_instruction;
@@ -54,7 +52,7 @@ use super::lowir_types_h::{BinaryOp, ComparePredicate, ConvertOp, UnaryOp, Vecto
 use super::program_lowering_h::{LoweringError, SoftFloatHelper};
 use super::semantic_types_h::{Type as SemanticType, TypeKind as SK};
 use super::token_kind_h::TokenKind;
-// Rust constants cannot call the mapped non-const scalar constructor. Its
+// Rust constants cannot call the non-const scalar constructor. Its
 // packed representation is the kind byte with the remaining fields zero.
 const kI32: Type = Type(TypeKind::I32.0 as u64);
 const kI64: Type = Type(TypeKind::I64.0 as u64);

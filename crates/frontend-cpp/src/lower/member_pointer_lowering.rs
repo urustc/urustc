@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/member_pointer_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::ast_expressions_h::{BinaryExpr, Expr, UnaryExpr};
 use super::constant_values_h::ConstValueDraft;
 use super::entity_records_h::{EnumeratorEntity, VariableEntity};

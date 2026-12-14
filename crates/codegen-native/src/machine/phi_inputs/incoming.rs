@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/phi_inputs.cpp.
 use super::lowir_instruction_h::{Value, kNoId};
 use super::lowir_program_h::FunctionBody;
 use super::phi_inputs_h::PhiInputs;

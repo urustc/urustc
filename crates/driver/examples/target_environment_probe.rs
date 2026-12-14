@@ -1,4 +1,4 @@
-//! Validation only: observe the actual mapped public functions and option state.
+//! Report environment discovery and option state.
 use compat::byte_string::{ByteString, StringError};
 use std::alloc::Layout;
 use std::io::Read;

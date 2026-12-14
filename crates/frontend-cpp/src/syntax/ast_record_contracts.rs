@@ -161,7 +161,7 @@ mod tagged_head_tests {
     }
 }
 
-// Lane syntax-forms: the kind and location members ParserState::make_kind
+// The kind and location members ParserState::make_kind
 // writes, by record type (the projection the parser's closures spelled out):
 // each root's own members; a derived record has its root's, at offset zero.
 // The bare roots (Stmt Break and Continue, Decl Empty) are the roots' exact
@@ -281,7 +281,7 @@ ast_node!(DeductionGuideDecl: Decl = Decls, DeclKind { DeductionGuide });
 ast_node!(BitFieldDecl: SimpleDecl = Decls, DeclKind { BitField });
 ast_node!(ConstrainedTemplateDecl: TemplateDecl = Decls, DeclKind { ConstrainedTemplate });
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 
 // Expression records (compat::ast_node). The table is the one the parser's

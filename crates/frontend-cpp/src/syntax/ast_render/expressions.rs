@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_render.cpp.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::ast_names_h::SliceIter;
 use super::ast_render_h::SyntaxRenderer;

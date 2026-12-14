@@ -1,6 +1,4 @@
-//! Translation of dev/src/lower/placeholder_mangling.cpp.
 //! Safe key reader using `TypedKeyPrefixed` with strict provenance.
-#![forbid(unsafe_code)]
 use super::abi_graph_h::*;
 use super::abi_mangle_h::*;
 use super::ast_expressions_h::ExprKind;

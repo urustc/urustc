@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/archive.cpp.
-
 use super::{
     archive_h::members,
     wasm_bytes_h::Bytes,

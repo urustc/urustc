@@ -1,8 +1,7 @@
-//! Declaration grammar from dev/src/syntax/parser_declarations.cpp.
+//! Declaration grammar.
 //! The parser publishes declarations after their last ordinary field
 //! writes. Members that C++ fills after publication use the current
 //! region's late-fill tokens.
-#![forbid(unsafe_code)]
 use super::ast_h::*;
 use super::generic_parameters_cpp::{has_invented_function_parameters, own_function_suffix};
 use super::gnu_names_h::GnuNames;
@@ -89,7 +88,7 @@ impl<'s> CIdentifierSlots<'s> {
 /// reaches as `G::f` (and the staged name and constraint functions as
 /// `Self::f`).
 pub(super) trait DeclarationDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
-    /// Parser::collect_attribute_specifiers (lane S; the agreed signature: the
+    /// Parser::collect_attribute_specifiers (the
     /// accumulator, contract 5.2 and 6.6). C++ `collect_attributes` is
     /// `!this.st().at_attribute(0)? || G::collect_attribute_specifiers(..)?`.
     fn collect_attribute_specifiers<'s>(
@@ -98,7 +97,7 @@ pub(super) trait DeclarationDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         standard: Option<&mut bool>,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_decl_specifier_seq (lane S; the agreed signature: the
+    /// Parser::parse_decl_specifier_seq (the
     /// frame and the staged `SpecifierInfo`, contract 5.2 and 6.7).
     fn parse_decl_specifier_seq<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -108,19 +107,17 @@ pub(super) trait DeclarationDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         type_only: bool,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_decl_specifiers (lane S; agreed as parse_decl_specifier_seq).
     fn parse_decl_specifiers<'s>(
         this: Ps<'_, 's, 'a, E>,
         list: &mut RecordFrame<'_, 's, DeclSpecifier>,
         info: &mut SpecifierInfo<'a, Linked<'s>>,
         alignment: CAlignment,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_declarator (lane D1; the agreed signature, contract 5.2).
     fn parse_declarator<'s>(
         this: Ps<'_, 's, 'a, E>,
         mode: DeclaratorMode,
     ) -> Result<Option<RefNode<'s, Declarator>>, ParserFailure<E>>;
-    /// Parser::parse_type_id with its `specified` record (lane D1; NameDeps'
+    /// Parser::parse_type_id with its `specified` record (NameDeps'
     /// `parse_type_id` passes none).
     fn parse_type_id_specified<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -129,19 +126,16 @@ pub(super) trait DeclarationDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         specified: Option<&mut SpecifierInfo<'a, Linked<'s>>>,
         context: TypeIdContext,
     ) -> Result<Option<RefNode<'s, TypeId>>, ParserFailure<E>>;
-    /// Parser::parse_conditional_expression (lane E1).
     fn parse_conditional_expression<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_initializer_clause (lane E1).
     fn parse_initializer_clause<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, Expr>>, ParserFailure<E>>;
-    /// Parser::parse_braced_init_list (lane E2).
     fn parse_braced_init_list<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, BracedInitList>>, ParserFailure<E>>;
-    /// Parser::parse_expression_list (lane E2; the agreed signature: the frame
+    /// Parser::parse_expression_list (the frame
     /// parameter, contract 5.2).
     fn parse_expression_list<'s>(
         this: Ps<'_, 's, 'a, E>,
@@ -162,7 +156,7 @@ pub(super) trait DeclarationDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         until_brace: bool,
         context: DeclContext,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_declarator_suffixes (lane D1; its staged signature with
+    /// Parser::parse_declarator_suffixes (its staged signature with
     /// the raw `Suffixes` request's `type_only` (false) and C prefix (none),
     /// which the binding passes).
     fn parse_declarator_suffixes<'s>(
@@ -794,8 +788,7 @@ impl<'a, E: ParserThrown, G: DeclarationDeps<'a, E>> Staged<'a, E, G> {
         Ok(SpecialMember::Defined(member, body))
     }
 
-    /// Parser::note_type_name (parser_names.cpp; its callers are in this
-    /// file): the flags of the binding `binding` of a name declared with the
+    /// Set the flags of the binding `binding` of a name declared with the
     /// type the specifiers `info` describe (a typedef, or an alias when
     /// `alias_template`), and the scope graph's uncertainty note.
     fn note_type_name<'s>(
@@ -932,7 +925,7 @@ impl<'a, E: ParserThrown, G: DeclarationDeps<'a, E>> Staged<'a, E, G> {
     /// The declarator `ref name` of a structured binding (C++
     /// binding_declarator; `ref` is `&`, `&&`, or `,` for none): the
     /// declarator's record first, then the pointer's, then the name's, as
-    /// the C++ requests them. Never none (the form agreed with lane T).
+    /// the C++ requests them. Never none.
     pub(super) fn binding_declarator<'s>(
         this: &mut Ps<'_, 's, 'a, E>,
         name: &'a Identifier,
@@ -2208,7 +2201,7 @@ impl<'a, E: ParserThrown, G: DeclarationDeps<'a, E>> Staged<'a, E, G> {
                 if definition.is_none()
                     && let Some(parent) = scope.parent.get()
                 {
-                    // NameScopes::own reads the name (name_scopes.cpp:575): an
+                    // NameScopes::own reads the name: an
                     // enum scope found by name has one.
                     let updated = this.st().scopes().own_ident(parent, scope.name.must());
                     if let Some(updated_scope) = updated.scope

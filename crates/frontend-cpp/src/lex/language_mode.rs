@@ -1,4 +1,3 @@
-//! Translation of dev/src/lex/language_mode.h.
 use super::number_literal_h::{HasNumberSyntax, NumberDialect, number_syntax};
 use super::pp_lexer_h::PPLexerOptions;
 use super::tool_errors_h::InvocationError;

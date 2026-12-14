@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/lookup.cpp.
 //! Safe graph traversal and lookup tables over monotonic arena records.
-#![forbid(unsafe_code)]
 use super::super::entity_records_h::{
     BaseClass, ClassEntity, Entity, EntityKind, NamespaceAliasEntity, NamespaceEntity,
     NamespaceList, TemplateParameterEntity,

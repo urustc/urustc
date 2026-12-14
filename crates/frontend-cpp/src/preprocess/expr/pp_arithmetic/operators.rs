@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/expr/pp_arithmetic.cpp.
-
 use super::pp_arithmetic_h::{PPOperator, PPValue};
 
 // Signed values are handled through their bit patterns, as in the source.

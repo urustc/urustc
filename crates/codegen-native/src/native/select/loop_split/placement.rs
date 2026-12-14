@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/select/loop_split.cpp.
 use super::loop_split_h::LoopSplitter;
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::Opcode;

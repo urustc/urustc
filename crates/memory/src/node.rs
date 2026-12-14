@@ -5762,7 +5762,7 @@ fn sealed_kind_overwrite() -> ! {
 
 /// Unique arena-allocated family AST record (`LocatedBase`, `AstSubBase`, or
 /// `AstRecord`) whose `KindTag` (and `sub_kind`, if any) was stamped by
-/// `cppgm-memory` at allocation time and cannot be overwritten through safe
+/// `urc-memory` at allocation time and cannot be overwritten through safe
 /// code. [`FamilyDraft::publish`] mints [`Node<'out, T>`] with **zero runtime
 /// tag checks**.
 pub struct FamilyDraft<'out, T> {

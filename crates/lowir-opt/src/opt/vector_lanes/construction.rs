@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/vector_lanes.cpp.
 use super::function_ir_h::integer_value;
 use super::lowir_builder_cpp::{integer_literal, make_instruction};
 use super::lowir_instruction_h::{Instruction, Value};

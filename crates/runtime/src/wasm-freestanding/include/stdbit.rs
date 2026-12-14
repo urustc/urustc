@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/stdbit.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "stdbit.h",
     br###"#ifndef __CPPGM_STDBIT_H

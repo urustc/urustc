@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/macro/macro_definition.h.
-
 use super::arena_h::{ArenaNode, MonotonicArena};
 use super::identifier_table_h::Identifier;
 use super::pp_token_h::{PPTokenHead, PPTokenTail, StablePPToken};

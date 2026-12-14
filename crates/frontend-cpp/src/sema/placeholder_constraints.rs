@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/placeholder_constraints.cpp.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_types_h::{DeclSpecKind, DeclSpecifier, DeclaratorSuffix, FunctionQualifierKind};
 use super::function_records_h::{FunctionEntity, pattern_view};

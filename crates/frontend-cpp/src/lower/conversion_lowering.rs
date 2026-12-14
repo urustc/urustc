@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/conversion_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::expression_facts_h::Conversion;
 use super::function_lowering_cpp::EmissionFailure;
 use super::function_lowering_h::FunctionLowering;

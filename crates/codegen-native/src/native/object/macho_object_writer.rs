@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_object_writer.cpp.
 use super::macho_encoder_h::{Encoder, Section, Symbol, align_up};
 use super::object_file_h::ObjectFile;
 use super::target_model_h::Architecture;

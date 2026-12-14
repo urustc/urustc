@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/mir_facts.cpp.
-
 use super::{
     machine_model_h::*,
     wasm_model_h::{AtomicForm, Op, SimdForm, atomic_info, simd_info},

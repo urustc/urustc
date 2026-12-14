@@ -1,6 +1,5 @@
-//! SourceInlining translation from dev/src/lower/source_inlining.cpp.
+//! Decide which source-level calls to inline before lowering.
 //! Mandatory source inlining, lazy marking and definition release.
-#![forbid(unsafe_code)]
 use super::function_records_h::{FunctionEntity, pattern_ref};
 use super::ir_symbol_model_h::{CUM_NO, SF_FORCE_INLINE};
 use super::lowir_instruction_h::*;

@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/template_fixed_expressions.cpp.
 //! Literal/sizeof facts feed the original bounded expression walk, built-in
 //! operator validation and nondependent call viability checks.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::QualifiedNameFrame;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message, NameTypeUse};
 use super::ast_expressions_h::*;

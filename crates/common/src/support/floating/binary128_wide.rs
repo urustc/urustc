@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/floating/binary128_wide.cpp.
-
 use super::binary128_h::{Bits, finite};
 use super::binary128_internal_h::{Decoded, Wide, decode, length, shift_jam};
 use super::interchange_float_h::{InterchangeFormat, RoundInterchangeValue};

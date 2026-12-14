@@ -1,5 +1,3 @@
-//! Translation of dev/runtime/aarch64/include/arm_neon.h.
-
 pub type Int8x16 = [i8; 16];
 pub type Uint8x16 = [u8; 16];
 pub type Uint16x8 = [u16; 8];

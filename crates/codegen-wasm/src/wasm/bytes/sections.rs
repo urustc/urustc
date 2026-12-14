@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/bytes.cpp.
-
 use super::{
     utf8_h::{DecodeUtf8, Utf8DecodeStatus},
     wasm_bytes_h::Bytes,

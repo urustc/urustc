@@ -1,5 +1,3 @@
-//! Translation of dev/src/sema/floating/binary128_internal.h.
-
 pub(super) type Wide = u128;
 
 #[derive(Clone, Copy)]

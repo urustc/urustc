@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Source-order translation of dev/src/lower/statement_lowering.cpp.
 use super::aggregates_h::LaneList;
 use super::ast_declarations_h::{Decl, DeclKind, InitDeclarator, SimpleDecl};
 use super::ast_expressions_h::{

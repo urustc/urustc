@@ -301,7 +301,7 @@ fn wasi_sbrk_step(
     Some(position)
 }
 
-/// WASI bump-heap `sbrk` implementation matching `dev/src/support/wasi_heap.cpp`.
+/// Grow the WASI bump heap in response to an `sbrk` request.
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 #[inline(always)]
 pub fn wasi_sbrk(increment: isize) -> *mut c_void {

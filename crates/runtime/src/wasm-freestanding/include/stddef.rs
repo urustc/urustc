@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasm-freestanding/include/stddef.h.
-
 pub(super) const HEADER: (&str, &[u8]) = (
     "stddef.h",
     br###"// Forward each inclusion so the resource header can process partial requests.

@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/parser.cpp.
-#![forbid(unsafe_code)]
 use super::arena_h::Arena;
 use super::ast_h::*;
 use super::identifier_table_h::Identifier;
@@ -27,35 +25,30 @@ use crate::compat::zeroed::Zeroed;
 use std::cell::Cell;
 use std::ffi::CStr;
 
-/// What the staged functions of parser.cpp call in other files.
+/// Grammar operations used while parsing a translation unit.
 pub(super) trait UnitDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
-    /// Parser::parse_lambda_body (lane E2).
     fn parse_lambda_body<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, CompoundStmt>>, ParserFailure<E>>;
-    /// Parser::parse_compound_statement (lane T).
     fn parse_compound_statement<'s>(
         this: Ps<'_, 's, 'a, E>,
         new_scope: bool,
     ) -> Result<Option<Node<'s, CompoundStmt>>, ParserFailure<E>>;
-    /// Parser::parse_handler (lane T): fills the zeroed draft, true if a
+    /// Parser::parse_handler: fills the zeroed draft, true if a
     /// handler parsed.
     fn parse_handler<'s>(
         this: Ps<'_, 's, 'a, E>,
         handler: &mut DraftVal<'s, Handler>,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::parse_declaration (lane D2): `None` if no declaration parsed.
+    /// Parser::parse_declaration: `None` if no declaration parsed.
     fn parse_declaration<'s>(
         this: Ps<'_, 's, 'a, E>,
         context: DeclContext,
         leading: Option<RefNode<'s, Attribute>>,
     ) -> Result<Option<Node<'s, Decl>>, ParserFailure<E>>;
-    /// Parser::parse_braced_init_list (lane E2).
     fn parse_braced_init_list<'s>(
         this: Ps<'_, 's, 'a, E>,
     ) -> Result<Option<Node<'s, BracedInitList>>, ParserFailure<E>>;
-    /// Parser::parse_expression_list (lane E2; the agreed signature, contract
-    /// 5.2).
     fn parse_expression_list<'s>(
         this: Ps<'_, 's, 'a, E>,
         list: &mut NodeFrame<'_, 's, Expr>,
@@ -458,8 +451,7 @@ impl<'a, E: ParserThrown, G: UnitDeps<'a, E>> Staged<'a, E, G> {
     }
 }
 
-/// The functions of parser.cpp that other files' staged functions call
-/// directly (`Self::defer_function_body`), whatever their own dependencies.
+/// Deferred function bodies requested by other grammar rules.
 impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
     /// Parser::at_function_body_start: a function body (or a
     /// function-try-block, or, where allowed, a ctor-initializer) starts here.

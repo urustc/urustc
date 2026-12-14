@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/strength_reduction.cpp.
 use super::function_ir_h::*;
 use super::loops_cpp::{find_loops, in_loop, make_loop_preheader, rare_float_path};
 use super::loops_h::LoopForest;

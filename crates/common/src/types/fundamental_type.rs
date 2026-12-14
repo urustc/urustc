@@ -1,5 +1,3 @@
-//! Translation of dev/src/types/fundamental_type.h.
-
 /// A fixed-underlying C++ enum admits every byte, including unnamed values.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

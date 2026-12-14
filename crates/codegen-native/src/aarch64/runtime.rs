@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/runtime.cpp.
 use super::aarch64_mir_h::{Fixup, Function, Op, encode};
 use super::allocation_cpp::Error;
 use super::lowir_instruction_h::kNoId;

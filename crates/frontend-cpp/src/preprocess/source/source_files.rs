@@ -1,5 +1,3 @@
-//! Translation of dev/src/preprocess/source/source_files.h.
-
 use super::arena_h::{CoHandle, CoPool, CoRecord};
 use super::identifier_table_h::Identifier;
 use super::preprocess_error_h::PreprocessError;

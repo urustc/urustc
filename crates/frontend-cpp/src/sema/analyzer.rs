@@ -1,9 +1,7 @@
-//! Translation of dev/src/sema/analyzer.h.
 //! All original owner state and inline method boundaries remain here;
 //! out-of-line bodies stay in their separate frozen source mappings.
 //! Owner references and monotonic arena handles retain `'a`. The represented
 //! fields retain source order except physical reversal for C++ member drop order.
-#![forbid(unsafe_code)]
 use super::analysis_records_h::{
     BodyContext, Candidate, CopyFrame, LambdaFrame, PendingAccess, PendingGoto, PendingLabel,
     QualifiedNameWords,
@@ -131,7 +129,6 @@ impl FlatMapHash<super::analyzer_keys_h::DefaultKey> for super::analyzer_keys_h:
     }
 }
 
-// Rust's map trait delegates to the separately mapped original hash bodies.
 impl FlatMapHash<super::analyzer_keys_h::ChainKey> for super::analyzer_keys_h::ChainHash {
     fn hash(&self, key: &super::analyzer_keys_h::ChainKey) -> u64 {
         super::analyzer_keys_h::ChainHash::hash(self, key) as u64

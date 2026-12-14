@@ -1,4 +1,3 @@
-//! Translation of dev/src/asm/persistent_map.h.
 use crate::compat::{
     byte_string::{ByteString, StringError},
     shared::InplaceShared,

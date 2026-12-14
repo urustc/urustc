@@ -1,7 +1,4 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/support/testing/test_runner.cpp with TEST_RUNNER_ENABLE.
-//! The renamed tool entry is an explicit function pointer rather than a C++
-//! link-time symbol. All parent/child stream owners survive their original scopes.
+//! Run the selected tool with the test harness or on standard input.
 use crate::compat::BadAlloc;
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::output_stream::OutputStream;

@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/wchar.h.
-
 pub(super) const HEADER: (&str, &[u8]) = ("wchar.h", br###"#ifndef __CPPGM_WASI_C23_WCHAR_H
 #define __CPPGM_WASI_C23_WCHAR_H
 

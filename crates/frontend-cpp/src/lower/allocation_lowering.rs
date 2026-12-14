@@ -1,6 +1,3 @@
-//! Source-order translation of dev/src/lower/allocation_lowering.cpp.
-#![forbid(unsafe_code)]
-
 use super::aggregates_h::IsAggregateClass;
 use super::ast_expressions_h::{BracedInitList, DeleteExpr, Expr, ExprKind, NewExpr};
 use super::ast_types_h::InitializerKind;

@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/macho_encoder.h.
 pub use super::macho_object_writer_cpp::{name, patch, put};
 use super::object_file_h::ObjectFile;
 use crate::compat::{byte_string::ByteString, ordered_map::OrderedMap};

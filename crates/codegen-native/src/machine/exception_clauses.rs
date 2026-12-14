@@ -1,4 +1,3 @@
-//! Translation of dev/src/machine/exception_clauses.h.
 use super::lowir_instruction_h::Instruction;
 use super::lowir_types_h::{Opcode, ValueKind};
 

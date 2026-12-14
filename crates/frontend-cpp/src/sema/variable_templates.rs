@@ -1,6 +1,4 @@
-//! Translation of dev/src/sema/variable_templates.cpp.
 //! Variable-template declarations, canonical specialization cache and definitions.
-#![forbid(unsafe_code)]
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::analyzer_keys_h::SpecializationKey;
 use super::ast_clone_h::{CloneFailureKind, SyntaxCloner};

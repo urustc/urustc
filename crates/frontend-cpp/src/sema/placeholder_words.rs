@@ -1,5 +1,3 @@
-#![forbid(unsafe_code)]
-//! Translation of dev/src/sema/placeholder_words.h.
 //! A structural key starts with three scope/type words, followed by tagged
 //! operands in prefix order. Pointer words retain their original identities.
 

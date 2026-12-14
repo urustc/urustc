@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/inttypes.h.
-
 pub(super) const HEADER: (&str, &[u8]) = ("inttypes.h", br###"#ifndef __CPPGM_WASI_C23_INTTYPES_H
 #define __CPPGM_WASI_C23_INTTYPES_H
 

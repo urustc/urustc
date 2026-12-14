@@ -1,4 +1,3 @@
-//! Translation of dev/src/wasm/vector_horizontal.cpp.
 use super::{
     lowir_instruction_h::Instruction,
     lowir_types_h::{Type, TypeKind, VectorOp},

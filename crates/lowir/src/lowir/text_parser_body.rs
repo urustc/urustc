@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/text_parser_body.cpp.
 use super::lowir_builder_cpp::make_instruction;
 use super::lowir_builder_h::BodyBuilder;
 use super::lowir_instruction_h::*;

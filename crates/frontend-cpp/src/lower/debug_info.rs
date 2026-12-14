@@ -1,8 +1,6 @@
-//! Translation of dev/src/lower/debug_info.h.
 //! PointerMap owners are reversed physically to retain C++ member destruction
 //! order. The active unit lowering is passed explicitly to each demand so
 //! DebugInfo holds no back-pointer or raw loan.
-#![forbid(unsafe_code)]
 use super::pointer_map_h::PointerMap;
 use crate::compat::{BadAlloc, RuntimeError, byte_string::StringError};
 

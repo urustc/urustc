@@ -1,7 +1,5 @@
-//! Translation of dev/src/sema/conversions.cpp.
 //! Every conversion query runs over safe shared graph references and bounded
 //! `TypeTable` / `Slot` operations; no borrow spans a class-completion demand.
-#![forbid(unsafe_code)]
 use super::conversions_h::{
     BoundConversions, CTagPair, CTagPairHash, ConversionRules, IsVoid, Operand, TypeSlot,
 };

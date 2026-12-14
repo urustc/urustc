@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/ast_names.h.
-
 pub use super::ast_declarations_h::{ClassSpecifier, Decl, EnumSpecifier};
 pub use super::ast_expressions_h::{BracedInitList, Expr};
 pub use super::ast_statements_h::{CompoundStmt, Stmt};
@@ -12,7 +10,6 @@ use crate::compat::node::OptChild;
 use std::cell::Cell;
 use std::mem::MaybeUninit;
 
-// Semantic forward declarations share their owning mapped record identities.
 // Records whose source bodies remain pending retain opaque declarations here.
 pub mod sema {
     pub use crate::asm_statements_h::AsmProgram;
@@ -226,7 +223,7 @@ impl CppDefault for Name {
     }
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for NameComponentKind {
     const ZEROED: Self = Self(0);

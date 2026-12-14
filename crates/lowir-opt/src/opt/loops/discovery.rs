@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/loops.cpp.
 use super::function_ir_h::*;
 use super::loops_h::*;
 use super::lowir_builder_cpp::make_instruction;

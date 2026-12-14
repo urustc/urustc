@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/support/not_implemented.h.
 use crate::compat::{BadAlloc, RuntimeError};
 
 pub const CPPGM_EXIT_NOT_IMPLEMENTED: i32 = 86;

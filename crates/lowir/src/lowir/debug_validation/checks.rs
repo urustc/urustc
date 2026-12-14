@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/debug_validation.cpp.
 use super::lowir_debug_info_h::{DebugInfo, DebugKind};
 use super::lowir_debug_validation_h::DebugDiagnostic;
 use super::lowir_instruction_h::{SymbolId, kNoId};

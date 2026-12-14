@@ -1225,7 +1225,7 @@ impl<E> OptChildListCell<E> {
     }
 }
 
-// Lane syntax-forms: the readers OptChildList has, for the list a cell holds
+// The readers OptChildList has, for the list a cell holds
 // (BracedInitList::elements became one). Each reads the member once and lends
 // the array it read for the borrow of the holder: by set's contract that
 // array stays allocated, in place and unchanged for as long as safe code can

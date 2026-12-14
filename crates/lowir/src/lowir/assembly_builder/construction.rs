@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/assembly_builder.cpp.
 use super::asm_model_h::PieceKind;
 use super::assembly_packet_h::PacketInput;
 use super::lowir_assembly_h::*;

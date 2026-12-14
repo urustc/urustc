@@ -1,5 +1,3 @@
-//! Translation of dev/src/syntax/generic_parameters.h.
-#![forbid(unsafe_code)]
 use super::ast_h::{ParameterClause, TemplateParameterList};
 pub use super::parser_declarators::generic_storage::{
     HasInventedFunctionParameterSafe, HasInventedFunctionParametersSafe,

@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/support/tool_help_text.h.
 use std::ffi::CStr;
 
 pub fn abimangle_help_text() -> &'static CStr {

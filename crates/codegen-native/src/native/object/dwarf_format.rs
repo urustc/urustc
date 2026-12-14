@@ -1,4 +1,3 @@
-//! Translation of dev/src/native/object/dwarf_format.h.
 // Unscoped C++ enumerators retain distinct typed vocabularies in Rust.
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq, Eq)]

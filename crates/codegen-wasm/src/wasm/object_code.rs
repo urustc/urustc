@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_code.cpp.
-
 use super::{
     lowir_instruction_h::kNoId,
     machine_model_h::Range,

@@ -1,4 +1,3 @@
-//! Translation of dev/src/opt/packed_loads.h.
 use super::lowir_instruction_h::Instruction;
 use super::lowir_types_h::{BinaryOp, Opcode};
 

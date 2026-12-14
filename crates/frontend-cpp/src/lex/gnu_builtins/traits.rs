@@ -1,5 +1,3 @@
-//! Translation of dev/src/lex/gnu_builtins.cpp.
-
 use super::gnu_builtins_h::*;
 use super::token_kind_h::TokenKind;
 use std::ffi::CStr;

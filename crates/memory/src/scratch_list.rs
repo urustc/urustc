@@ -1353,7 +1353,7 @@ fn scratch_frame_lifo_violation() -> ! {
     panic!("scratch stack frame accessed out of LIFO order")
 }
 
-// Inline-first fixed-size list storage from dev/src/support/small_list.h.
+// Fixed-size list storage keeps the first elements inline.
 use super::CppDefault;
 use std::alloc::{Layout, alloc, dealloc};
 use std::ffi::{c_int, c_void};

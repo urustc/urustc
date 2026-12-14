@@ -1,4 +1,3 @@
-//! Translation of dev/src/lowir/object_classes.h.
 use super::ir_symbol_model_h::{
     EB_INTEGER, EB_NONE, EB_SSE, EB_SSEUP, OC_COMPLEX_X87, OC_MEMORY, OC_STATED, OC_X87,
     object_vector_bytes,

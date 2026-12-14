@@ -1,5 +1,4 @@
 // (C) 2013 CPPGM Foundation www.cppgm.org. See NOTICE.
-//! Translation of dev/src/driver/toolchain.h. Out-of-line bodies stay in .cpp.
 //! ParseUnit supplies the original SyntaxUnit::parse grammar call, following
 //! the existing raw-owner callback representation of parser bodies.
 pub use super::toolchain_cpp::{

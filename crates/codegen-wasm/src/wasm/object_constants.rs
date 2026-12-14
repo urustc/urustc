@@ -1,5 +1,3 @@
-//! Translation of dev/src/wasm/object_constants.cpp.
-
 use super::{
     wasm_mir_h::{Error, Op, ValueType, WasmError, spelling_value_type},
     wasm_object_cursor_h::Cursor,

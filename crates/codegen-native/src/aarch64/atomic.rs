@@ -1,4 +1,3 @@
-//! Translation of dev/src/aarch64/atomic.cpp.
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::{Fixup, Op};
 use super::aarch64_selector_h::Selector;

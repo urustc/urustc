@@ -1,4 +1,3 @@
-// Translation of dev/src/syntax/name_scopes.h.
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::identifier_table_h::Identifier;
 use super::telemetry_h::Counter;
@@ -352,7 +351,7 @@ impl Drop for NameScopes<'_> {
     }
 }
 
-// Lane syntax-forms: member-wise zero values (C++ value-initialization, the
+// Member-wise zero values (C++ value-initialization, the
 // memset the code made with mem::zeroed), see compat::zeroed.
 impl crate::compat::zeroed::Zeroed for NameCategory {
     const ZEROED: Self = Self(0);

@@ -1,5 +1,3 @@
-//! Target header bytes from dev/runtime/wasi-c23/include/assert.h.
-
 pub(super) const HEADER: (&str, &[u8]) = ("assert.h", br###"// The SDK assertion header must run again after changes to NDEBUG.
 #include_next <assert.h>
 
