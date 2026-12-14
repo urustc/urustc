@@ -4,90 +4,90 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| quick.test | RUN | 0.097851 | 0.210289 | 0.280620 | 0.001286 | 0.000521 | 0.001395 |
-| variant_size.test | RUN | 0.158201 | 0.523996 | 0.561671 | 0.001235 | 0.001190 | 0.001316 |
-| variant_alternative.test | RUN | 0.216790 | 1.745171 | 0.979572 | 0.001212 | 0.001287 | 0.001338 |
-| variant_holds_alternative.test | RUN | 0.151998 | 0.389491 | 0.529222 | 0.001181 | 0.001228 | 0.001160 |
-| variant_holds_alternative_cx.test | COMPILE | 0.100812 | 0.225412 | 0.297548 | — | — | — |
-| variant_get_by_index.test | RUN | 0.245440 | 1.910430 | 1.171516 | 0.001280 | 0.001450 | 0.001458 |
-| variant_get_by_index_cx.test | COMPILE | 0.101880 | 0.232858 | 0.317463 | — | — | — |
-| variant_get_by_type.test | RUN | 0.256904 | 2.050841 | 1.280377 | 0.001429 | 0.001285 | 0.001466 |
-| variant_get_by_type_cx.test | COMPILE | 0.091875 | 0.203020 | 0.270671 | — | — | — |
-| variant_default_construct.test | RUN | 0.241578 | 1.500047 | 1.009421 | 0.001267 | 0.001181 | 0.001234 |
-| variant_default_construct_cx.test | COMPILE | 0.102396 | 0.227526 | 0.307369 | — | — | — |
-| variant_copy_construct.test | RUN | 0.383448 | 2.545296 | 1.853295 | 0.001223 | 0.001245 | 0.001232 |
-| variant_copy_construct_cx.test | COMPILE | 0.114725 | 0.255572 | 0.384329 | — | — | — |
-| variant_move_construct.test | RUN | 0.348909 | 2.153998 | 1.679331 | 0.001300 | 0.001226 | 0.001181 |
-| variant_move_construct_cx.test | COMPILE | 0.089437 | 0.202407 | 0.283186 | — | — | — |
-| variant_value_construct.test | RUN | 0.189504 | 0.534489 | 0.693101 | 0.001397 | 0.001363 | 0.001261 |
-| variant_value_construct_cx.test | COMPILE | 0.107074 | 0.234651 | 0.330903 | — | — | — |
-| variant_in_place_index_construct.test | RUN | 0.197065 | 0.531933 | 0.710982 | 0.001293 | 0.001274 | 0.001344 |
-| variant_in_place_index_construct_cx.test | COMPILE | 0.103743 | 0.237337 | 0.315142 | — | — | — |
-| variant_in_place_type_construct.test | RUN | 0.188075 | 0.537432 | 0.693478 | 0.001157 | 0.001384 | 0.001167 |
-| variant_in_place_type_construct_cx.test | COMPILE | 0.104757 | 0.232480 | 0.321372 | — | — | — |
-| variant_copy_assign.test | RUN | 0.259131 | 1.737146 | 1.106429 | 0.001296 | 0.001370 | 0.001250 |
-| variant_copy_assign_cx.test | COMPILE | 0.091620 | 0.207008 | 0.255393 | — | — | — |
-| variant_move_assign.test | RUN | 0.257462 | 1.735538 | 1.127591 | 0.001350 | 0.001241 | 0.001347 |
-| variant_move_assign_cx.test | COMPILE | 0.089502 | 0.205893 | 0.262452 | — | — | — |
-| variant_value_assign.test | RUN | 0.195465 | 0.597544 | 0.785707 | 0.001305 | 0.001276 | 0.001098 |
-| variant_value_assign_cx.test | COMPILE | 0.092105 | 0.205026 | 0.271508 | — | — | — |
-| variant_emplace_index.test | RUN | 0.221146 | 0.687205 | 0.845020 | 0.001273 | 0.001266 | 0.001233 |
-| variant_emplace_index_cx.test | COMPILE | 0.091063 | 0.203969 | 0.263636 | — | — | — |
-| variant_emplace_type.test | RUN | 0.204670 | 0.597936 | 0.750509 | 0.001278 | 0.001264 | 0.001295 |
-| variant_emplace_type_cx.test | COMPILE | 0.092646 | 0.206692 | 0.265114 | — | — | — |
-| variant_swap.test | RUN | 0.212471 | 0.747440 | 0.819646 | 0.001207 | 0.001233 | 0.001191 |
-| variant_eq_ne.test | RUN | 0.167840 | 0.445510 | 0.592052 | 0.001280 | 0.001270 | 0.001201 |
-| variant_eq_ne_cx.test | COMPILE | 0.091092 | 0.213093 | 0.254443 | — | — | — |
-| variant_lt_gt.test | RUN | 0.174643 | 0.507695 | 0.619902 | 0.001396 | 0.001336 | 0.001221 |
-| variant_lt_gt_cx.test | COMPILE | 0.091996 | 0.205177 | 0.268058 | — | — | — |
-| variant_destroy.test | RUN | 0.175149 | 0.508971 | 0.637957 | 0.001332 | 0.001276 | 0.001316 |
-| variant_visit.test | RUN | 1.081664 | 3.938802 | 10.853013 | 0.001178 | 0.001401 | 0.001391 |
-| variant_convert_construct.test | RUN | 0.221187 | 0.661645 | 0.887392 | 0.001251 | 0.001488 | 0.001351 |
-| variant_subset.test | RUN | 0.223093 | 0.705253 | 0.916128 | 0.001374 | 0.000925 | 0.001367 |
-| variant_valueless.test | RUN | 0.169356 | 0.472616 | 0.612389 | 0.001523 | 0.001282 | 0.001264 |
-| variant_copy_construct_throw.test | RUN | 0.131520 | 0.338940 | 0.438376 | 0.001303 | 0.001406 | 0.001294 |
-| variant_move_construct_throw.test | RUN | 0.134148 | 0.345916 | 0.428089 | 0.001224 | 0.001527 | 0.001462 |
-| variant_convert_construct_throw.test | RUN | 0.136099 | 0.369769 | 0.453899 | 0.001246 | 0.001084 | 0.001195 |
-| variant_copy_assign_throw.test | RUN | 0.130573 | 0.326522 | 0.427802 | 0.001164 | 0.001270 | 0.001228 |
-| variant_move_assign_throw.test | RUN | 0.131309 | 0.320858 | 0.431406 | 0.001268 | 0.001258 | 0.001260 |
-| variant_get_by_index_nx.test | RUN | 0.317803 | 1.628677 | 1.127620 | 0.001412 | 0.001233 | 0.001314 |
-| variant_get_by_index_cx_nx.test | COMPILE | 0.104047 | 0.228317 | 0.307547 | — | — | — |
-| variant_get_by_type_nx.test | RUN | 0.305423 | 1.820282 | 1.217361 | 0.001289 | 0.001393 | 0.001306 |
-| variant_get_by_type_cx_nx.test | COMPILE | 0.090523 | 0.205416 | 0.266122 | — | — | — |
-| variant_subset_nx.test | RUN | 0.243055 | 0.698523 | 0.933393 | 0.001261 | 0.001189 | 0.001372 |
-| variant_hash.test | RUN | 0.230761 | 0.805337 | 0.839654 | 0.001237 | 0.001238 | 0.001347 |
-| variant_trivial.test | RUN | 1.349259 | 4.572841 | 6.257918 | 0.001305 | 0.001340 | 0.001236 |
-| variant_special.test | RUN | 1.311708 | 5.107050 | 6.824450 | 0.001232 | 0.001348 | 0.001277 |
-| variant_visit_derived.test | RUN | 0.158921 | 0.423122 | 0.631148 | 0.001182 | 0.001375 | 0.001314 |
-| variant_many_types.test | RUN | 1.427298 | 6.096687 | 8.923233 | 0.001221 | 0.001370 | 0.001184 |
-| variant_visit_r.test | RUN | 0.574983 | 1.977305 | 3.513217 | 0.001954 | 0.001252 | 0.001279 |
-| variant_derived_construct.test | COMPILE | 0.095466 | 0.212707 | 0.276474 | — | — | — |
-| variant_visit_by_index.test | RUN | 0.207244 | 0.543387 | 0.832906 | 0.001266 | 0.001248 | 0.001384 |
-| variant_ostream_insert.test | RUN | 0.150250 | 0.451851 | 0.548656 | 0.001231 | 0.001226 | 0.001338 |
-| is_output_streamable.test | RUN | 0.191990 | 0.941101 | 0.749535 | 0.001203 | 0.001303 | 0.001371 |
-| variant_json_value_from.test | RUN | 0.288112 | 0.724164 | 0.965711 | 0.001346 | 0.001251 | 0.001314 |
-| variant_json_value_to.test | RUN | 0.361474 | 1.021290 | 1.320706 | 0.001321 | 0.001191 | 0.001382 |
-| variant_uses_double_storage.test | COMPILE | 0.097968 | 0.216562 | 0.320619 | — | — | — |
-| variant_derived_construct2.test | RUN | 0.132425 | 0.356060 | 0.442148 | 0.000899 | 0.001242 | 0.001340 |
-| variant_visit_cx.test | COMPILE | 0.091713 | 0.206526 | 0.264729 | — | — | — |
-| variant_visit_cx_2.test | COMPILE | 0.088734 | 0.201958 | 0.259935 | — | — | — |
-| variant_visit_r_cx.test | COMPILE | 0.090472 | 0.205494 | 0.278165 | — | — | — |
-| variant_index_type_126.test | RUN | 0.851738 | 1.975357 | 3.925011 | 0.001333 | 0.001408 | 0.001220 |
-| variant_index_type_127.test | RUN | 0.849405 | 1.979098 | 4.008194 | 0.001516 | 0.001314 | 0.001197 |
-| variant_index_type_128.test | RUN | 0.871619 | 2.044770 | 4.088621 | 0.001266 | 0.001157 | 0.000931 |
-| variant_index_type_129.test | RUN | 0.869212 | 2.011465 | 4.006029 | 0.001336 | 0.001235 | 0.001381 |
-| variant_index_type_254.test | RUN | 3.052755 | 7.666260 | 12.688464 | 0.001423 | 0.001145 | 0.001269 |
-| variant_index_type_255.test | RUN | 3.049507 | 7.956104 | 12.892493 | 0.001255 | 0.001340 | 0.001385 |
-| variant_index_type_256.test | RUN | 3.101815 | 8.065641 | 13.088678 | 0.001291 | 0.001372 | 0.001176 |
-| variant_index_type_257.test | RUN | 3.130329 | 8.077973 | 12.992321 | 0.001340 | 0.001234 | 0.001275 |
-| variant_default_construct_cx_2.test | COMPILE | 0.091472 | 0.212423 | 0.241967 | — | — | — |
-| variant_default_construct_cx_3.test | COMPILE | 0.089420 | 0.211571 | 0.255677 | — | — | — |
-| variant_default_construct_cx_4.test | COMPILE | 0.090756 | 0.203055 | 0.257550 | — | — | — |
-| variant_default_construct_cx_5.test | COMPILE | 0.091676 | 0.203090 | 0.262052 | — | — | — |
-| variant_value_construct_cx_2.test | COMPILE | 0.091155 | 0.201485 | 0.258713 | — | — | — |
-| variant_value_construct_cx_3.test | COMPILE | 0.084920 | 0.196115 | 0.263247 | — | — | — |
-| variant_value_construct_cx_4.test | COMPILE | 0.074034 | 0.173796 | 0.237399 | — | — | — |
-| variant_issue_55.test | RUN | 0.130127 | 0.390931 | 0.402746 | 0.000928 | 0.000910 | 0.000893 |
+| quick.test | RUN | 0.091698 | 0.205877 | 0.266674 | 0.001198 | 0.000488 | 0.001196 |
+| variant_size.test | RUN | 0.153256 | 0.510668 | 0.525933 | 0.001187 | 0.001295 | 0.001165 |
+| variant_alternative.test | RUN | 0.212431 | 1.706700 | 0.934794 | 0.001164 | 0.001214 | 0.001107 |
+| variant_holds_alternative.test | RUN | 0.147622 | 0.377030 | 0.535749 | 0.001083 | 0.001196 | 0.001246 |
+| variant_holds_alternative_cx.test | COMPILE | 0.091651 | 0.220009 | 0.295862 | — | — | — |
+| variant_get_by_index.test | RUN | 0.237890 | 1.881575 | 1.164542 | 0.001186 | 0.001386 | 0.001344 |
+| variant_get_by_index_cx.test | COMPILE | 0.093181 | 0.230591 | 0.308188 | — | — | — |
+| variant_get_by_type.test | RUN | 0.247936 | 2.006125 | 1.246422 | 0.001180 | 0.001308 | 0.001278 |
+| variant_get_by_type_cx.test | COMPILE | 0.080811 | 0.199748 | 0.261496 | — | — | — |
+| variant_default_construct.test | RUN | 0.229939 | 1.481621 | 0.998187 | 0.001184 | 0.001328 | 0.001273 |
+| variant_default_construct_cx.test | COMPILE | 0.094848 | 0.220410 | 0.305866 | — | — | — |
+| variant_copy_construct.test | RUN | 0.367571 | 2.486027 | 1.796208 | 0.001152 | 0.001183 | 0.001134 |
+| variant_copy_construct_cx.test | COMPILE | 0.107234 | 0.248235 | 0.368348 | — | — | — |
+| variant_move_construct.test | RUN | 0.338064 | 2.130719 | 1.663511 | 0.001127 | 0.001149 | 0.001121 |
+| variant_move_construct_cx.test | COMPILE | 0.088355 | 0.197323 | 0.254762 | — | — | — |
+| variant_value_construct.test | RUN | 0.183218 | 0.518727 | 0.682167 | 0.001138 | 0.001245 | 0.001201 |
+| variant_value_construct_cx.test | COMPILE | 0.097377 | 0.231061 | 0.305565 | — | — | — |
+| variant_in_place_index_construct.test | RUN | 0.185755 | 0.523366 | 0.686407 | 0.001242 | 0.001185 | 0.001241 |
+| variant_in_place_index_construct_cx.test | COMPILE | 0.096221 | 0.228883 | 0.306240 | — | — | — |
+| variant_in_place_type_construct.test | RUN | 0.179295 | 0.529045 | 0.663332 | 0.001137 | 0.001274 | 0.001106 |
+| variant_in_place_type_construct_cx.test | COMPILE | 0.095213 | 0.226258 | 0.317357 | — | — | — |
+| variant_copy_assign.test | RUN | 0.252239 | 1.715911 | 1.087818 | 0.001118 | 0.001259 | 0.001201 |
+| variant_copy_assign_cx.test | COMPILE | 0.083841 | 0.202936 | 0.247196 | — | — | — |
+| variant_move_assign.test | RUN | 0.247313 | 1.696678 | 1.073415 | 0.001196 | 0.001189 | 0.001075 |
+| variant_move_assign_cx.test | COMPILE | 0.083597 | 0.199164 | 0.252654 | — | — | — |
+| variant_value_assign.test | RUN | 0.186810 | 0.578833 | 0.739243 | 0.001206 | 0.001255 | 0.001125 |
+| variant_value_assign_cx.test | COMPILE | 0.083568 | 0.198409 | 0.259006 | — | — | — |
+| variant_emplace_index.test | RUN | 0.209797 | 0.668549 | 0.825985 | 0.001252 | 0.001197 | 0.001305 |
+| variant_emplace_index_cx.test | COMPILE | 0.084271 | 0.196792 | 0.248399 | — | — | — |
+| variant_emplace_type.test | RUN | 0.191313 | 0.586967 | 0.739937 | 0.001145 | 0.001239 | 0.001159 |
+| variant_emplace_type_cx.test | COMPILE | 0.082557 | 0.198309 | 0.248676 | — | — | — |
+| variant_swap.test | RUN | 0.192677 | 0.722978 | 0.788924 | 0.001137 | 0.001207 | 0.001182 |
+| variant_eq_ne.test | RUN | 0.162224 | 0.429201 | 0.555343 | 0.001224 | 0.001171 | 0.001120 |
+| variant_eq_ne_cx.test | COMPILE | 0.086210 | 0.202726 | 0.263108 | — | — | — |
+| variant_lt_gt.test | RUN | 0.159617 | 0.491187 | 0.587256 | 0.001137 | 0.001151 | 0.001277 |
+| variant_lt_gt_cx.test | COMPILE | 0.084206 | 0.191498 | 0.253236 | — | — | — |
+| variant_destroy.test | RUN | 0.166040 | 0.491863 | 0.619642 | 0.001128 | 0.001265 | 0.001102 |
+| variant_visit.test | RUN | 1.031265 | 3.769237 | 10.564593 | 0.001186 | 0.001272 | 0.001134 |
+| variant_convert_construct.test | RUN | 0.210019 | 0.648939 | 0.870594 | 0.001082 | 0.001189 | 0.001156 |
+| variant_subset.test | RUN | 0.213201 | 0.694572 | 0.890242 | 0.001114 | 0.001187 | 0.001012 |
+| variant_valueless.test | RUN | 0.160632 | 0.460274 | 0.597684 | 0.001156 | 0.001313 | 0.001208 |
+| variant_copy_construct_throw.test | RUN | 0.127371 | 0.332833 | 0.418315 | 0.001170 | 0.001205 | 0.001090 |
+| variant_move_construct_throw.test | RUN | 0.122201 | 0.331113 | 0.418895 | 0.001091 | 0.001306 | 0.001095 |
+| variant_convert_construct_throw.test | RUN | 0.128271 | 0.361759 | 0.441697 | 0.001114 | 0.001075 | 0.001182 |
+| variant_copy_assign_throw.test | RUN | 0.119370 | 0.308225 | 0.417044 | 0.001064 | 0.001137 | 0.001174 |
+| variant_move_assign_throw.test | RUN | 0.119347 | 0.315274 | 0.414624 | 0.001198 | 0.001272 | 0.001158 |
+| variant_get_by_index_nx.test | RUN | 0.302196 | 1.586451 | 1.090626 | 0.001097 | 0.001222 | 0.001304 |
+| variant_get_by_index_cx_nx.test | COMPILE | 0.093848 | 0.219997 | 0.302668 | — | — | — |
+| variant_get_by_type_nx.test | RUN | 0.291287 | 1.777408 | 1.190814 | 0.001240 | 0.001190 | 0.001266 |
+| variant_get_by_type_cx_nx.test | COMPILE | 0.083209 | 0.199869 | 0.259693 | — | — | — |
+| variant_subset_nx.test | RUN | 0.226509 | 0.682248 | 0.921331 | 0.001186 | 0.001122 | 0.001257 |
+| variant_hash.test | RUN | 0.216407 | 0.779739 | 0.814000 | 0.001181 | 0.001182 | 0.001343 |
+| variant_trivial.test | RUN | 1.311612 | 4.535474 | 6.066090 | 0.001273 | 0.001428 | 0.001174 |
+| variant_special.test | RUN | 1.287230 | 4.794353 | 6.440108 | 0.001361 | 0.001280 | 0.001238 |
+| variant_visit_derived.test | RUN | 0.148355 | 0.419921 | 0.626599 | 0.001166 | 0.001233 | 0.001279 |
+| variant_many_types.test | RUN | 1.375629 | 5.963902 | 8.941080 | 0.001091 | 0.001194 | 0.001157 |
+| variant_visit_r.test | RUN | 0.557260 | 1.835965 | 3.486447 | 0.001232 | 0.001177 | 0.001145 |
+| variant_derived_construct.test | COMPILE | 0.091416 | 0.204189 | 0.269217 | — | — | — |
+| variant_visit_by_index.test | RUN | 0.203247 | 0.530873 | 0.797594 | 0.001155 | 0.001291 | 0.001030 |
+| variant_ostream_insert.test | RUN | 0.141704 | 0.437017 | 0.502436 | 0.001190 | 0.001186 | 0.001250 |
+| is_output_streamable.test | RUN | 0.188079 | 0.912045 | 0.726476 | 0.001132 | 0.001230 | 0.001279 |
+| variant_json_value_from.test | RUN | 0.276746 | 0.725737 | 1.010395 | 0.001255 | 0.001151 | 0.001179 |
+| variant_json_value_to.test | RUN | 0.355164 | 0.990523 | 1.295953 | 0.001288 | 0.001313 | 0.001137 |
+| variant_uses_double_storage.test | COMPILE | 0.093831 | 0.208449 | 0.301095 | — | — | — |
+| variant_derived_construct2.test | RUN | 0.127583 | 0.348725 | 0.446924 | 0.001188 | 0.001147 | 0.001196 |
+| variant_visit_cx.test | COMPILE | 0.086432 | 0.203521 | 0.258483 | — | — | — |
+| variant_visit_cx_2.test | COMPILE | 0.084095 | 0.201006 | 0.249767 | — | — | — |
+| variant_visit_r_cx.test | COMPILE | 0.082415 | 0.193888 | 0.254443 | — | — | — |
+| variant_index_type_126.test | RUN | 0.812124 | 1.907473 | 3.782989 | 0.001255 | 0.001160 | 0.001290 |
+| variant_index_type_127.test | RUN | 0.811518 | 1.903256 | 3.877682 | 0.001194 | 0.001147 | 0.001200 |
+| variant_index_type_128.test | RUN | 0.826907 | 1.933153 | 3.886948 | 0.001137 | 0.001250 | 0.001105 |
+| variant_index_type_129.test | RUN | 0.825279 | 1.953360 | 3.869957 | 0.001305 | 0.001095 | 0.001174 |
+| variant_index_type_254.test | RUN | 2.934406 | 7.718914 | 12.436378 | 0.001136 | 0.001282 | 0.001060 |
+| variant_index_type_255.test | RUN | 2.942143 | 7.659482 | 12.332167 | 0.001156 | 0.001035 | 0.001115 |
+| variant_index_type_256.test | RUN | 2.961311 | 7.882071 | 12.596955 | 0.001151 | 0.001312 | 0.001315 |
+| variant_index_type_257.test | RUN | 3.005211 | 8.015339 | 12.650496 | 0.001242 | 0.001187 | 0.001166 |
+| variant_default_construct_cx_2.test | COMPILE | 0.087067 | 0.195963 | 0.258951 | — | — | — |
+| variant_default_construct_cx_3.test | COMPILE | 0.082581 | 0.197660 | 0.258756 | — | — | — |
+| variant_default_construct_cx_4.test | COMPILE | 0.085418 | 0.192255 | 0.256347 | — | — | — |
+| variant_default_construct_cx_5.test | COMPILE | 0.082626 | 0.199444 | 0.253448 | — | — | — |
+| variant_value_construct_cx_2.test | COMPILE | 0.085391 | 0.195658 | 0.255829 | — | — | — |
+| variant_value_construct_cx_3.test | COMPILE | 0.082814 | 0.195140 | 0.253954 | — | — | — |
+| variant_value_construct_cx_4.test | COMPILE | 0.077126 | 0.174127 | 0.186687 | — | — | — |
+| variant_issue_55.test | RUN | 0.116329 | 0.331991 | 0.380905 | 0.000850 | 0.000855 | 0.000827 |
 
 ## Native runtime replay
 
@@ -95,68 +95,68 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 0.990× | 0.991×, 0.988× | 0.985× |
-| clang | 0.986× | 0.979×, 0.992× | 0.991× |
+| gcc | 0.985× | 0.986×, 0.983× | 0.997× |
+| clang | 0.993× | 0.994×, 0.991× | 1.019× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1363 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/49204635767).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1364 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/49231396938).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| is_output_streamable.test | 10 | 0.000803s | 0.000810s | 0.000806s | byte equality observed |
-| quick.test | 10 | 0.000784s | 0.000378s | 0.000780s | byte equality observed |
-| variant_alternative.test | 10 | 0.000789s | 0.000824s | 0.000810s | byte equality observed |
-| variant_convert_construct.test | 10 | 0.000820s | 0.000785s | 0.000800s | byte equality observed |
-| variant_convert_construct_throw.test | 10 | 0.000830s | 0.000836s | 0.000841s | byte equality observed |
-| variant_copy_assign.test | 10 | 0.000820s | 0.000816s | 0.000796s | byte equality observed |
-| variant_copy_assign_throw.test | 10 | 0.000846s | 0.000830s | 0.000818s | byte equality observed |
-| variant_copy_construct.test | 10 | 0.000820s | 0.000813s | 0.000795s | byte equality observed |
-| variant_copy_construct_throw.test | 10 | 0.000840s | 0.000803s | 0.000820s | byte equality observed |
-| variant_default_construct.test | 10 | 0.000813s | 0.000821s | 0.000811s | byte equality observed |
-| variant_derived_construct2.test | 10 | 0.000815s | 0.000809s | 0.000817s | byte equality observed |
-| variant_destroy.test | 10 | 0.000813s | 0.000827s | 0.000827s | byte equality observed |
-| variant_emplace_index.test | 10 | 0.000817s | 0.000821s | 0.000833s | byte equality observed |
-| variant_emplace_type.test | 10 | 0.000833s | 0.000837s | 0.000820s | byte equality observed |
-| variant_eq_ne.test | 10 | 0.000810s | 0.000783s | 0.000838s | byte equality observed |
-| variant_get_by_index.test | 10 | 0.000857s | 0.000855s | 0.000841s | byte equality observed |
-| variant_get_by_index_nx.test | 10 | 0.000821s | 0.000794s | 0.000780s | byte equality observed |
-| variant_get_by_type.test | 10 | 0.000838s | 0.000828s | 0.000821s | byte equality observed |
-| variant_get_by_type_nx.test | 10 | 0.000811s | 0.000812s | 0.000799s | byte equality observed |
-| variant_hash.test | 10 | 0.000815s | 0.000804s | 0.000788s | byte equality observed |
-| variant_holds_alternative.test | 10 | 0.000828s | 0.000806s | 0.000785s | byte equality observed |
-| variant_in_place_index_construct.test | 10 | 0.000828s | 0.000811s | 0.000799s | byte equality observed |
-| variant_in_place_type_construct.test | 10 | 0.000814s | 0.000815s | 0.000812s | byte equality observed |
-| variant_index_type_126.test | 10 | 0.000816s | 0.000802s | 0.000818s | byte equality observed |
-| variant_index_type_127.test | 10 | 0.000817s | 0.000799s | 0.000850s | byte equality observed |
-| variant_index_type_128.test | 10 | 0.000813s | 0.000803s | 0.000844s | byte equality observed |
-| variant_index_type_129.test | 10 | 0.000848s | 0.000827s | 0.000843s | byte equality observed |
-| variant_index_type_254.test | 10 | 0.000841s | 0.000828s | 0.000818s | byte equality observed |
-| variant_index_type_255.test | 10 | 0.000814s | 0.000801s | 0.000831s | byte equality observed |
-| variant_index_type_256.test | 10 | 0.000802s | 0.000806s | 0.000848s | byte equality observed |
-| variant_index_type_257.test | 10 | 0.000822s | 0.000815s | 0.000808s | byte equality observed |
-| variant_issue_55.test | 10 | 0.000858s | 0.000849s | 0.000829s | byte equality observed |
-| variant_json_value_from.test | 10 | 0.000859s | 0.000876s | 0.000818s | byte equality observed |
-| variant_json_value_to.test | 10 | 0.000845s | 0.000874s | 0.000825s | byte equality observed |
-| variant_lt_gt.test | 10 | 0.000781s | 0.000833s | 0.000794s | byte equality observed |
-| variant_many_types.test | 10 | 0.000838s | 0.000851s | 0.000817s | byte equality observed |
-| variant_move_assign.test | 10 | 0.000809s | 0.000845s | 0.000835s | byte equality observed |
-| variant_move_assign_throw.test | 10 | 0.000832s | 0.000838s | 0.000858s | byte equality observed |
-| variant_move_construct.test | 10 | 0.000812s | 0.000821s | 0.000792s | byte equality observed |
-| variant_move_construct_throw.test | 10 | 0.000837s | 0.000818s | 0.000822s | byte equality observed |
-| variant_ostream_insert.test | 10 | 0.000857s | 0.000826s | 0.000841s | byte equality observed |
-| variant_size.test | 10 | 0.000830s | 0.000808s | 0.000808s | byte equality observed |
-| variant_special.test | 10 | 0.000871s | 0.000862s | 0.000843s | byte equality observed |
-| variant_subset.test | 10 | 0.000848s | 0.000863s | 0.000833s | byte equality observed |
-| variant_subset_nx.test | 10 | 0.000804s | 0.000812s | 0.000813s | byte equality observed |
-| variant_swap.test | 10 | 0.000815s | 0.000812s | 0.000840s | byte equality observed |
-| variant_trivial.test | 10 | 0.000873s | 0.000843s | 0.000806s | byte equality observed |
-| variant_value_assign.test | 10 | 0.000846s | 0.000819s | 0.000824s | byte equality observed |
-| variant_value_construct.test | 10 | 0.000822s | 0.000799s | 0.000781s | byte equality observed |
-| variant_valueless.test | 10 | 0.000834s | 0.000839s | 0.000819s | byte equality observed |
-| variant_visit.test | 10 | 0.000832s | 0.000801s | 0.000816s | byte equality observed |
-| variant_visit_by_index.test | 10 | 0.000820s | 0.000791s | 0.000805s | byte equality observed |
-| variant_visit_derived.test | 10 | 0.000822s | 0.000819s | 0.000847s | byte equality observed |
-| variant_visit_r.test | 10 | 0.000799s | 0.000795s | 0.000840s | byte equality observed |
+| is_output_streamable.test | 10 | 0.000783s | 0.000787s | 0.000769s | byte equality observed |
+| quick.test | 10 | 0.000755s | 0.000365s | 0.000763s | byte equality observed |
+| variant_alternative.test | 10 | 0.000805s | 0.000839s | 0.000769s | byte equality observed |
+| variant_convert_construct.test | 10 | 0.000815s | 0.000775s | 0.000791s | byte equality observed |
+| variant_convert_construct_throw.test | 10 | 0.000795s | 0.000797s | 0.000797s | byte equality observed |
+| variant_copy_assign.test | 10 | 0.000791s | 0.000778s | 0.000802s | byte equality observed |
+| variant_copy_assign_throw.test | 10 | 0.000804s | 0.000818s | 0.000828s | byte equality observed |
+| variant_copy_construct.test | 10 | 0.000800s | 0.000813s | 0.000786s | byte equality observed |
+| variant_copy_construct_throw.test | 10 | 0.000837s | 0.000817s | 0.000812s | byte equality observed |
+| variant_default_construct.test | 10 | 0.000797s | 0.000790s | 0.000761s | byte equality observed |
+| variant_derived_construct2.test | 10 | 0.000781s | 0.000794s | 0.000783s | byte equality observed |
+| variant_destroy.test | 10 | 0.000783s | 0.000799s | 0.000778s | byte equality observed |
+| variant_emplace_index.test | 10 | 0.000826s | 0.000786s | 0.000799s | byte equality observed |
+| variant_emplace_type.test | 10 | 0.000802s | 0.000833s | 0.000798s | byte equality observed |
+| variant_eq_ne.test | 10 | 0.000786s | 0.000798s | 0.000798s | byte equality observed |
+| variant_get_by_index.test | 10 | 0.000825s | 0.000841s | 0.000818s | byte equality observed |
+| variant_get_by_index_nx.test | 10 | 0.000793s | 0.000803s | 0.000785s | byte equality observed |
+| variant_get_by_type.test | 10 | 0.000824s | 0.000813s | 0.000842s | byte equality observed |
+| variant_get_by_type_nx.test | 10 | 0.000803s | 0.000775s | 0.000786s | byte equality observed |
+| variant_hash.test | 10 | 0.000776s | 0.000777s | 0.000780s | byte equality observed |
+| variant_holds_alternative.test | 10 | 0.000800s | 0.000797s | 0.000772s | byte equality observed |
+| variant_in_place_index_construct.test | 10 | 0.000815s | 0.000811s | 0.000792s | byte equality observed |
+| variant_in_place_type_construct.test | 10 | 0.000812s | 0.000799s | 0.000817s | byte equality observed |
+| variant_index_type_126.test | 10 | 0.000796s | 0.000803s | 0.000810s | byte equality observed |
+| variant_index_type_127.test | 10 | 0.000790s | 0.000784s | 0.000818s | byte equality observed |
+| variant_index_type_128.test | 10 | 0.000817s | 0.000797s | 0.000808s | byte equality observed |
+| variant_index_type_129.test | 10 | 0.000809s | 0.000825s | 0.000770s | byte equality observed |
+| variant_index_type_254.test | 10 | 0.000812s | 0.000814s | 0.000768s | byte equality observed |
+| variant_index_type_255.test | 10 | 0.000792s | 0.000774s | 0.000802s | byte equality observed |
+| variant_index_type_256.test | 10 | 0.000805s | 0.000797s | 0.000782s | byte equality observed |
+| variant_index_type_257.test | 10 | 0.000809s | 0.000810s | 0.000801s | byte equality observed |
+| variant_issue_55.test | 10 | 0.000806s | 0.000795s | 0.000807s | byte equality observed |
+| variant_json_value_from.test | 10 | 0.000843s | 0.000831s | 0.000800s | byte equality observed |
+| variant_json_value_to.test | 10 | 0.000814s | 0.000819s | 0.000805s | byte equality observed |
+| variant_lt_gt.test | 10 | 0.000800s | 0.000809s | 0.000772s | byte equality observed |
+| variant_many_types.test | 10 | 0.000819s | 0.000813s | 0.000792s | byte equality observed |
+| variant_move_assign.test | 10 | 0.000811s | 0.000792s | 0.000774s | byte equality observed |
+| variant_move_assign_throw.test | 10 | 0.000800s | 0.000792s | 0.000794s | byte equality observed |
+| variant_move_construct.test | 10 | 0.000809s | 0.000782s | 0.000784s | byte equality observed |
+| variant_move_construct_throw.test | 10 | 0.000828s | 0.000801s | 0.000777s | byte equality observed |
+| variant_ostream_insert.test | 10 | 0.000822s | 0.000825s | 0.000830s | byte equality observed |
+| variant_size.test | 10 | 0.000800s | 0.000817s | 0.000818s | byte equality observed |
+| variant_special.test | 10 | 0.000858s | 0.000834s | 0.000815s | byte equality observed |
+| variant_subset.test | 10 | 0.000835s | 0.000817s | 0.000826s | byte equality observed |
+| variant_subset_nx.test | 10 | 0.000801s | 0.000782s | 0.000767s | byte equality observed |
+| variant_swap.test | 10 | 0.000800s | 0.000819s | 0.000779s | byte equality observed |
+| variant_trivial.test | 10 | 0.000830s | 0.000845s | 0.000816s | byte equality observed |
+| variant_value_assign.test | 10 | 0.000823s | 0.000789s | 0.000806s | byte equality observed |
+| variant_value_construct.test | 10 | 0.000821s | 0.000795s | 0.000816s | byte equality observed |
+| variant_valueless.test | 10 | 0.000845s | 0.000807s | 0.000838s | byte equality observed |
+| variant_visit.test | 10 | 0.000804s | 0.000842s | 0.000813s | byte equality observed |
+| variant_visit_by_index.test | 10 | 0.000797s | 0.000779s | 0.000801s | byte equality observed |
+| variant_visit_derived.test | 10 | 0.000808s | 0.000800s | 0.000795s | byte equality observed |
+| variant_visit_r.test | 10 | 0.000804s | 0.000828s | 0.000780s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/49204635767).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/49231396938).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
