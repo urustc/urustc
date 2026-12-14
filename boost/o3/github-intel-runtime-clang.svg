@@ -1,5 +1,5 @@
-<svg data-original-label="Boost runtime CPU vs clang" data-original-message="1.05×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost runtime CPU vs clang; Intel(R) Xeon(R) 6975P-C; measured e5c829ec2633a8d11e0d06f15dc9d976db18b9c1; 12 commits behind main: 1.05×*">
-  <title>Boost runtime CPU vs clang; Intel(R) Xeon(R) 6975P-C; measured e5c829ec2633a8d11e0d06f15dc9d976db18b9c1; 12 commits behind main: 1.05×*</title>
+<svg data-original-label="Boost runtime CPU vs clang" data-original-message="1.05×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost runtime CPU vs clang; Intel(R) Xeon(R) 6975P-C; measured 26f129f529b348e49fb2c043e5f3a44e54d48725; 13 commits behind main: 1.05×*">
+  <title>Boost runtime CPU vs clang; Intel(R) Xeon(R) 6975P-C; measured 26f129f529b348e49fb2c043e5f3a44e54d48725; 13 commits behind main: 1.05×*</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
