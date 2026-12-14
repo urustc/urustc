@@ -1,0 +1,1 @@
+../../../objects-and-linking/tests/general/300-runtime-startup-hooks-across-sources.t

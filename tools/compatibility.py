@@ -4,9 +4,8 @@ import json
 import re
 import subprocess
 
+from features import CATALOG, HISTORICAL, STAGED, check_layout, translate_link
 from validation import BASELINE, ROOT, SOURCE, git
-
-FIXTURE = re.compile(r'pa[0-9]+/tests/.+')
 
 
 def changes(original, current, reviews):
@@ -42,14 +41,39 @@ def changes(original, current, reviews):
         raise ValueError(f'Stale reviews for {sorted(pending)}')
 
 
-def fixtures(tree):
+def link_blob(path, blob):
+    # Git stores the literal target. Only the feature directory can change.
+    raw = subprocess.check_output(['git', 'cat-file', 'blob', blob], cwd=ROOT)
+    target = translate_link(path, raw.decode(), HISTORICAL).encode()
+    if target == raw:
+        return blob
+    return subprocess.check_output(['git', 'hash-object', '--stdin'], cwd=ROOT,
+                                   input=target).decode().strip()
+
+
+def fixtures(tree, historical=False):
+    directories = set(git(ROOT, 'ls-tree', '-d', '--name-only', tree).splitlines())
+    if historical:
+        numbered = {d for d in directories if re.fullmatch('pa[0-9]+', d)}
+        if numbered != HISTORICAL.keys():
+            raise ValueError('Catalog does not cover the original cppgm groups exactly')
+    else:
+        check_layout(directories)
     result = {}
     for row in git(ROOT, 'ls-tree', '-rz', tree).split('\0'):
         if row:
             info, path = row.split('\t', 1)
-            if FIXTURE.fullmatch(path):
-                mode, _, blob = info.split()
-                result[path] = (mode, blob)
+            group, _, rest = path.partition('/')
+            if not rest.startswith('tests/') or group == 'scripts':
+                continue
+            mode, _, blob = info.split()
+            if historical:
+                if mode == '120000':
+                    blob = link_blob(path, blob)
+                path = f'{HISTORICAL[group]}/{rest}'
+            elif group not in STAGED:
+                raise ValueError(f'Unregistered feature {group}')
+            result[path] = (mode, blob)
     return result
 
 
@@ -59,12 +83,12 @@ def main():
         raise SystemExit('Wrong urustc import tree')
     if git(ROOT, 'rev-parse', ':validation/cppgm') != BASELINE['revision']:
         raise SystemExit('Historical cppgm revision changed')
-    if subprocess.call(['git', 'diff', '--quiet', '--', SOURCE], cwd=ROOT):
+    if subprocess.call(['git', 'diff', '--quiet', '--', SOURCE, CATALOG], cwd=ROOT):
         raise SystemExit('Stage suite changes before checking compatibility')
     tree = git(ROOT, 'write-tree', '--prefix=validation/suite/')
     if git(ROOT, 'rev-parse', f'{tree}:dev') != BASELINE['dev_tree']:
         raise SystemExit('Frozen C++ bootstrap workload changed')
-    original = fixtures(BASELINE['suite_tree'])
+    original = fixtures(BASELINE['suite_tree'], historical=True)
     current = fixtures(tree)
     reviews = json.loads((ROOT / 'validation/differences.json').read_text())
     changes(original, current, reviews)

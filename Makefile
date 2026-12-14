@@ -27,4 +27,4 @@ wasm:
 
 .PHONY: validation
 validation:
-	$(PYTHON) tools/validation.py $(if $(BIN_DIR),--bin-dir "$(BIN_DIR)",)
+	$(PYTHON) tools/validation.py $(if $(BIN_DIR),--bin-dir "$(BIN_DIR)",) $(foreach name,$(FEATURES),--feature $(name))

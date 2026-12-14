@@ -1,0 +1,55 @@
+# Names are stable. cppgm only identifies the original group in the inherited harness.
+
+["Preprocessing and tokens"]
+preprocessing-tokens = { cppgm = 1, coverage = "Source characters, line splicing, comments and preprocessing tokens" }
+tokens-and-literals = { cppgm = 2, coverage = "Token classification, literal values and string concatenation" }
+preprocessor-expressions = { cppgm = 3, coverage = "Integer expressions in conditional directives" }
+macros-and-directives = { cppgm = 4, coverage = "Macro expansion, includes, conditional inclusion and full preprocessing" }
+
+["Parsing, semantics and lowering"]
+cpp-syntax = { cppgm = 5, coverage = "Parsing and AST output" }
+types-and-lookup = { cppgm = 6, coverage = "Scopes, declarations, bindings and canonical types" }
+expressions-and-calls = { cppgm = 7, coverage = "Conversions, initialization and overload resolution" }
+procedural-lowering = { cppgm = 10, coverage = "Functions, control flow and globals lowered to LowIR" }
+auto-lambdas-and-range-for = { cppgm = 20, coverage = "Type deduction, braced initialization, closures, structured bindings and range-for" }
+rtti-and-cleanup = { cppgm = 21, coverage = "Dynamic casts, type information, initializer lists and exception cleanup" }
+c-frontend = { cppgm = 38, coverage = "C parsing, semantics, ABI and lowering" }
+
+["C++ object model"]
+class-layout = { cppgm = 11, coverage = "Members, access, alignment, construction and lifetime" }
+value-semantics = { cppgm = 12, coverage = "Copy, move, assignment, passing and returning objects" }
+virtual-dispatch = { cppgm = 13, coverage = "Virtual functions, destructors, overrides and vtables" }
+multiple-inheritance = { cppgm = 22, coverage = "Multiple non-virtual bases, lookup and inherited constructors" }
+virtual-inheritance = { cppgm = 23, coverage = "Shared bases, multiple vtables and cross-casts" }
+
+["Templates and compile-time evaluation"]
+template-instantiation = { cppgm = 14, coverage = "Function and class templates, dependent names and instantiation" }
+template-arguments-and-packs = { cppgm = 15, coverage = "Non-type arguments, packs, explicit specializations and static assertions" }
+constant-evaluation = { cppgm = 16, coverage = "Constant expressions and constexpr execution" }
+template-specialization = { cppgm = 17, coverage = "Template declarations, ownership and specialization selection" }
+template-deduction = { cppgm = 18, coverage = "Argument deduction, substitution and SFINAE" }
+template-integration = { cppgm = 19, coverage = "Interactions across lookup, deduction, instantiation and lowering" }
+
+["LowIR, optimization and targets"]
+lowir = { cppgm = 8, coverage = "Program construction, parsing, verification and canonical output" }
+lowir-optimization = { cppgm = 33, coverage = "IR passes, optimization levels and preserved behavior" }
+machine-optimization = { cppgm = 34, coverage = "Native code quality, ABI, unwinding and debug information" }
+x86-64 = { cppgm = 24, coverage = "LowIR to native x86-64 programs" }
+wasm32 = { cppgm = 37, coverage = "WebAssembly objects, modules, ABI and execution" }
+aarch64 = { cppgm = 39, coverage = "Linux and Apple Silicon code generation, ABI and linking" }
+i386-linux = { cppgm = 40, coverage = "Experimental 32-bit x86 Linux backend" }
+
+["ABI, toolchain and hosted C++"]
+itanium-mangling = { cppgm = 9, coverage = "ABI facts to C++ symbol names" }
+objects-and-linking = { cppgm = 25, coverage = "Compile mode, separate compilation and the internal linker" }
+exception-unwinding = { cppgm = 26, coverage = "Exception tables, unwind metadata and host runtime calls" }
+host-objects = { cppgm = 27, coverage = "Relocatable objects, external symbols and host linker compatibility" }
+host-cpp-abi = { cppgm = 28, coverage = "Mixed-compiler C++ calls, object behavior and runtime interoperation" }
+assembly = { cppgm = 29, coverage = "Integrated assembler and inline assembly" }
+hosted-extensions = { cppgm = 30, coverage = "Vendor syntax, builtins, intrinsics and system headers" }
+standard-header-compilation = { cppgm = 31, coverage = "Compiling substantial C++ standard library headers" }
+standard-header-linkage = { cppgm = 32, coverage = "Linking and running code emitted from headers" }
+
+["Whole-compiler checks"]
+cppgm-bootstrap = { cppgm = 35, coverage = "Rebuilding the frozen C++ compiler and checking the result" }
+compiler-performance = { cppgm = 36, coverage = "Compiler workloads and generated code performance" }

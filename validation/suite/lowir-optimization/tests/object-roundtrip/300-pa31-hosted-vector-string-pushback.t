@@ -1,0 +1,1 @@
+../../../standard-header-linkage/tests/link/700-hosted-vector-string-pushback-link-smoke.t

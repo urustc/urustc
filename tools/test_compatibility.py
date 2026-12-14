@@ -58,6 +58,8 @@ class Fixtures(TestCase):
         with TemporaryDirectory() as tmp:
             local = Path(tmp) / 'suite'
             local.mkdir()
+            for name in validation.STAGED:
+                (local / name).mkdir()
             case = local / 'new.t'
             case.write_text('local')
             stage = Path(tmp) / 'staged'

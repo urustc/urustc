@@ -1,5 +1,6 @@
 # C++ sources used as input to bootstrap and performance measurements.
 validation/suite/dev/** linguist-vendored
-validation/suite/pa*/tests/** linguist-vendored
-validation/suite/pa*/grammar/** linguist-vendored
+validation/suite/*/tests/** linguist-vendored
+validation/suite/scripts/tests/** !linguist-vendored
+validation/suite/*/grammar/** linguist-vendored
 validation/suite/third_party/** linguist-vendored

@@ -1,0 +1,1 @@
+../../../rtti-and-cleanup/tests/controls/200-synthesized-copy-move-construction-prefix.t

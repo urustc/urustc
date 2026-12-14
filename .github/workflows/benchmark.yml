@@ -31,7 +31,8 @@ jobs:
       CPPGM_STDLIB_FLAGS: ''
       CPPGM_WARNINGS_AS_ERRORS: '1'
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      SUITE: ${{ inputs.suite }}
+      # The staged benchmark driver also runs on previously tested revisions.
+      SUITE: ${{ inputs.suite == 'compiler-performance' && 'pa36' || inputs.suite }}
     steps:
       - run: |
           apt-get update
@@ -101,7 +102,7 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' &&
-      !contains(fromJSON('["llvm", "arm", "pa36"]'), inputs.suite)
+      !contains(fromJSON('["llvm", "arm", "pa36", "compiler-performance"]'), inputs.suite)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

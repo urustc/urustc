@@ -1,0 +1,1 @@
+../../../lowir-optimization/tests/driver/o2/600-object-representations.t

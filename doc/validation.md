@@ -4,7 +4,7 @@
 
 ## Reproduce the suite
 
-Install the Rust toolchain from the workspace and the host dependencies described in [Tests](../.github/workflows/tests.yml). Install Valgrind for the PA33 and PA34 instruction-count checks. Use a disk-backed temporary directory for the compiler builds, tool downloads and test outputs.
+Install the Rust toolchain from the workspace and the host dependencies described in [Tests](../.github/workflows/tests.yml). Install Valgrind for the LowIR and machine optimization instruction-count checks. Use a disk-backed temporary directory for the compiler builds, tool downloads and test outputs.
 
 ```sh
 perl validation/suite/scripts/install_wasm_tools.pl --prefix "$PWD/target/wasm-tools"
@@ -12,9 +12,17 @@ export PATH="$PWD/target/wasm-tools/bin:$PATH"
 make validation
 ```
 
-This builds the nine Rust tools and runs the strict PA1–34 and PA37 report. The runner copies the working suite, including local edits and new cases, to an isolated directory. The staged `dev/GNUmakefile` stops accidental C++ seed rebuilds. SHA-256 checks cover the staged tools. Use `BIN_DIR` to reuse an existing release build.
+This builds the nine Rust tools and runs the strict report across the 35 features originally covered by PA1–34 and PA37. The runner copies the working suite, including local edits and new cases, to an isolated directory. The staged `dev/GNUmakefile` stops accidental C++ seed rebuilds. SHA-256 checks cover the staged tools. Use `BIN_DIR` to reuse an existing release build.
 
-For a persistent tree, choose an unused destination. Running under the ignored `target/` directory allows benchmarks to record the Rust commit and check for uncommitted changes.
+List [feature names](../assignments/feature-map.md) and select one or more to run in a single copy. The compiler performance selector runs the correctness workloads. The bootstrap selector runs the native fixed-point comparison.
+
+```sh
+python3 tools/features.py
+make validation FEATURES="template-deduction lowir"
+python3 tools/validation.py --bin-dir target/release --feature c-frontend --feature compiler-performance
+```
+
+For a persistent tree, choose an unused destination. Only this private copy uses the original cppgm harness names. Running under the ignored `target/` directory allows benchmarks to record the Rust commit and check for uncommitted changes.
 
 ```sh
 python3 tools/validation.py --stage target/validation --libraries
@@ -29,7 +37,7 @@ sha256sum -c rust.sha256
 | CI coverage | Evidence |
 | --- | --- |
 | Rust | Formatting, Clippy, size, dependency and safety audits, Python tests, debug and release tests, standalone starter check |
-| Ubuntu 24.04 and 26.04, GCC/libstdc++ and Clang/libc++ | Separate Rust release builds configured for each host, strict assignment report, debug info, target features and PA35 through PA5 |
+| Ubuntu 24.04 and 26.04, GCC/libstdc++ and Clang/libc++ | Separate Rust release builds configured for each host, strict feature report, debug info, target features and PA35 through PA5 |
 | Additional checks | PA36 correctness, PA38 C and interoperability, PA39 Arm, PA40 i386, semantic reuse, student PA1–4 and the static/shared LowIR C API |
 | [Historical compatibility](../.github/workflows/compatibility.yml) | Check the PA35 fixed point and compare the 547 WASI objects and linked module with the frozen release |
 | Language suites | Pinned GCC and Clang language cases, C tests and Boost replay. Scheduled and manual Tests runs add Csmith, GCC torture, musl and LLVM runtime cases. Full Boost replay is a manual option. |

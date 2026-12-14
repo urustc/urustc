@@ -46,9 +46,11 @@ jobs:
           python3 tools/compatibility.py
           python3 -m unittest discover -s tools
           python3 validation/suite/scripts/tests/test_public_benchmarks.py
-      - name: Check the standalone student export
+      - name: Check standalone and ordered student exports
         run: |
           python3 tools/export_assignment.py utf8-decode "$RUNNER_TEMP/starter"
+          python3 tools/export_assignment.py --track assignments/tracks/foundations.toml "$RUNNER_TEMP/track"
+          diff -r "$RUNNER_TEMP/starter" "$RUNNER_TEMP/track/01-utf8-decode"
           cd "$RUNNER_TEMP/starter"
           cargo test --offline --locked --no-run
           if cargo test --offline --locked > starter.log 2>&1; then exit 1; fi
@@ -57,7 +59,7 @@ jobs:
       - run: cargo test --workspace --locked --release
 
   strict:
-    name: Assignments / Ubuntu ${{ matrix.ubuntu }} / ${{ matrix.host }}
+    name: Compliance / Ubuntu ${{ matrix.ubuntu }} / ${{ matrix.host }}
     runs-on: ubuntu-24.04
     container: ubuntu:${{ matrix.ubuntu }}
     timeout-minutes: 120
@@ -97,10 +99,10 @@ jobs:
           for tool in urc cppgm urustc; do
             target/release/"$tool" --version | grep -F "urc $version ("
           done
-          casefile=target/validation/pa2/tests/310-extended-range
+          casefile=validation/suite/tokens-and-literals/tests/310-extended-range
           valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
             target/validation/dev/posttoken < "$casefile.t" | cmp "$casefile.ref" -
-      - name: Strict assignment report
+      - name: Strict feature report
         working-directory: target/validation
         run: |
           make test-report-nobuild 2>&1 | tee "$RUNNER_TEMP/strict.log"
@@ -123,7 +125,7 @@ jobs:
       - name: Debug info and target features
         working-directory: target/validation
         run: make test-debuginfo-nobuild test-target-features-nobuild
-      - name: Build cppgm from Rust and test the generated tools through PA5
+      - name: Build cppgm from Rust and test the generated tools through C++ parsing
         working-directory: target/validation
         run: |
           make -C pa35 test-through-pa5 CXX=../dev/cppgm CPPGM_HOST_CXX="$CPPGM_HOST_CXX" CPPGM_STDLIB_FLAGS="$CPPGM_STDLIB_FLAGS"
@@ -138,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [C-and-i386, AArch64, PA36, LowIR, reuse, course]
+        suite: [C-and-i386, AArch64, compiler-performance, LowIR, reuse, course]
     defaults:
       run:
         shell: bash

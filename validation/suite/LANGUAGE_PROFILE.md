@@ -12,7 +12,7 @@ feature need only work in its stated mode; earlier-mode negative checks remain
 required. The variable-template, relaxed constexpr and visible-body return-deduction
 extensions remain course compatibility features in GNU C++11. ISO source
 uses the edition specified by each rule. Hosted use of a suppressible
-extension follows the source-location rules in [PA30](pa30/README.md).
+extension follows the source-location rules in [PA30](hosted-extensions/README.md).
 
 | Feature | Mode | Owning lessons |
 | --- | --- | --- |
@@ -66,5 +66,5 @@ x86-64 targets. The source-language profile stays the same, but target facts
 change before preprocessing and semantic analysis: wasm32 has 32-bit pointers
 and `long`, and binary128 `long double`. Its single-threaded profile excludes
 TLS, atomics and architecture-specific assembly/intrinsics. See
-[PA37](pa37/README.md) for the portable runtime, ABI and target requirements,
+[PA37](wasm32/README.md) for the portable runtime, ABI and target requirements,
 and the [WebAssembly references](doc/wasm/README.md) for the supplied contracts.

@@ -1,7 +1,7 @@
 [
   {
-    "test": "pa22/tests/general/310-callback-enclosing-parameter-pack.t",
-    "path": "pa22/tests/general/310-callback-enclosing-parameter-pack.ref",
+    "test": "multiple-inheritance/tests/general/310-callback-enclosing-parameter-pack.t",
+    "path": "multiple-inheritance/tests/general/310-callback-enclosing-parameter-pack.ref",
     "before": null,
     "after": "c2e1194756f2c1cc9d74da9ba6bb9c94fd0e0227",
     "reason": "cppgm v0.13.10 rejects sizeof...(outer) after a callback declares its own parameter pack. The inner pack belongs to the callback. GCC and Clang both return two for the enclosing pack. The expected LowIR matches cppgm compiling the equivalent sizeof...(T) expression."

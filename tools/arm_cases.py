@@ -5,7 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-TESTS = Path(__file__).resolve().parents[1] / 'validation/suite/pa39/tests'
+TESTS = Path(__file__).resolve().parents[1] / 'validation/suite/aarch64/tests'
 
 
 def cases(root):

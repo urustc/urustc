@@ -1,0 +1,1 @@
+../../../hosted-extensions/tests/compile/500-conditional-explicit-specifier.t

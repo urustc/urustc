@@ -2,11 +2,11 @@
 
 [![Tests](https://github.com/urustc/urustc/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/urustc/urustc/actions/workflows/tests.yml)
 [![Benchmark queue](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg)](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml)
-<a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict assignment tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
+<a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict compiler tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 
 This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.10 for historical comparisons. The Rust language frontend currently exposes only the shared target and program types.
 
-[Component assignment vision](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
+[Feature map](assignments/feature-map.md) · [Component lessons](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
 ## Build and run
 
@@ -62,7 +62,7 @@ cargo test --workspace --locked --release
 
 ## Rebuild a component
 
-The [assignment plan](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [standalone UTF-8 exercise](assignments/utf8-decode/) or read the proposed [AArch64 scaffold](assignments/aarch64.md).
+The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [standalone UTF-8 exercise](assignments/utf8-decode/) or export the [foundations track](assignments/README.md#export-a-track). The [RustGM plan](assignments/rustgm.md) describes shared lessons across the two frontends.
 
 ## Course
 
@@ -76,7 +76,7 @@ PA35 bootstrap and PA36 measurements use the separate compiler validation harnes
 
 ## Compliance and benchmarks
 
-A regular clone includes the full suite. Add compiler regressions and expected outputs in [validation/suite](validation/suite/). See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
+A regular clone includes the full suite. Browse the [feature map](assignments/feature-map.md) and add regressions in [validation/suite](validation/suite/). Run a subset with `make validation FEATURES="preprocessing-tokens lowir"`. See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
 
 The table shows O3 speedups against GCC and Clang. Higher is faster. Each cell separates GitHub-hosted AMD EPYC and Intel measurements. `n/m` means no measurement for that host. Follow a badge for the measured revision and report.
 

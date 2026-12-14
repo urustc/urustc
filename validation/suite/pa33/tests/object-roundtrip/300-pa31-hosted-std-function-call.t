@@ -1,1 +1,0 @@
-../../../pa32/tests/link/600-hosted-std-function-call-link-smoke.t

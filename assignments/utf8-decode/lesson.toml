@@ -1,0 +1,17 @@
+id = "utf8-decode"
+title = "Decode one UTF-8 scalar"
+revision = 1
+prerequisites = "Rust slices, integers and bit operations"
+implements = ["utf8-decode"]
+editable = ["src/decode.rs"]
+files = ["README.md", "Cargo.toml", "Cargo.lock"]
+supplied = ["utf8-api", "utf8-cases"]
+integration = ["preprocessing-tokens"]
+test = "cargo test --offline --locked"
+
+[support.utf8-api]
+files = ["src/lib.rs"]
+
+[support.utf8-cases]
+requires = ["utf8-api"]
+files = ["src/cases.rs"]

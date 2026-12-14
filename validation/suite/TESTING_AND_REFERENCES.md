@@ -269,7 +269,7 @@ make ref-test-debuginfo
 ```
 
 Before changing a LowIR reference, distinguish behavior from presentation;
-[pa8/lowir.md](pa8/lowir.md) defines what normal comparison absorbs. Maintainer
+[pa8/lowir.md](lowir/lowir.md) defines what normal comparison absorbs. Maintainer
 CI enables byte-exact LowIR comparison. Regeneration on an unchanged compiler
 must leave tracked references unchanged. Never change a fixture or reference
 merely to hide an implementation failure.
@@ -525,7 +525,7 @@ actual fixture outputs. Pure comparison-harness unit tests belong to
 `make test-harness`; CI runs them once per Ubuntu image and once on macOS.
 
 PA39 is the optional AArch64 Linux backend assignment. Run `make test-pa39`
-on x86 Linux with the cross tools from the [PA39 handout](pa39/README.md).
+on x86 Linux with the cross tools from the [PA39 handout](aarch64/README.md).
 The checker links mixed cppgm/Clang objects and executes static Arm programs
 at O0 through O3. Set `CPPGM_AARCH64_ARTIFACTS` to an empty output directory
 to retain the guests and their expected outcomes for native replay. Set

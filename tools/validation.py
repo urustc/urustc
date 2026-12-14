@@ -12,6 +12,7 @@ import tempfile
 import tomllib
 
 from course import ROOT, TOOLS, cargo_bin_dir
+from features import STAGED, stage_features
 
 SOURCE = ROOT / 'validation/suite'
 BASELINE = json.loads((ROOT / 'validation/baseline.json').read_bytes())
@@ -30,6 +31,7 @@ def extract(directory, baseline=False):
             raise SystemExit('Stage validation outside the source suite')
         shutil.copytree(SOURCE, directory, symlinks=True,
                         ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        stage_features(directory)
         return
     # Replay the original import in urustc history without contacting cppgm.
     tree = BASELINE['suite_tree']
@@ -74,25 +76,39 @@ def destination(path):
             yield Path(temp) / 'validation'
 
 
+def feature_command(name):
+    if name == 'cppgm-bootstrap':
+        return ['python3', str(ROOT / 'tools/bootstrap.py')]
+    if name == 'compiler-performance':
+        return ['perl', 'pa36/scripts/check.pl', '--group', 'correctness', '--seed', 'dev/cppgm']
+    return ['make', '-C', STAGED[name], 'test']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', action='store_true', help='replay the frozen cppgm suite')
     parser.add_argument('--stage', type=Path, help='keep an isolated tree in a new directory')
     parser.add_argument('--bin-dir', type=Path, help='reuse an existing Rust release build')
     parser.add_argument('--libraries', action='store_true', help='include the Rust LowIR C libraries')
+    parser.add_argument('--feature', choices=sorted(STAGED), action='append',
+                        help='run a named feature in the active suite (repeatable)')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.feature and (args.command or args.baseline):
+        parser.error('--feature selects active tests and cannot accompany a command or --baseline')
     bins = args.bin_dir or cargo_bin_dir()
     if args.libraries and not args.bin_dir:
         subprocess.run(['cargo', 'rustc', '--locked', '--release', '-p', 'urc-c-api',
                         '--lib', '--crate-type', 'staticlib,cdylib'], cwd=ROOT, check=True)
     with destination(args.stage) as root:
         stage(root, bins, args.libraries, args.baseline)
-        if args.command or not args.stage:
+        if args.command or args.feature or not args.stage:
             env = dict(os.environ, CPPGM_SKIP_DEV_REBUILD='1', CPPGM_LOWIR_DIRECT_TEXT_COMPARE='1')
             try:
-                subprocess.run(args.command or ['make', 'test-report-nobuild'],
-                               env=env, cwd=root, check=True)
+                commands = ([feature_command(name) for name in args.feature] if args.feature
+                            else [args.command or ['make', 'test-report-nobuild']])
+                for command in commands:
+                    subprocess.run(command, env=env, cwd=root, check=True)
             finally:
                 subprocess.run(['sha256sum', '-c', 'rust.sha256'], cwd=root, check=True)
 

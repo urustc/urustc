@@ -44,7 +44,7 @@ case "$1" in
     python3 ../../tools/arm_cases.py
     python3 ../../tools/check_arm_boundary.py dev
     ;;
-  PA36)
+  compiler-performance)
     perl pa36/scripts/check.pl --group correctness --seed dev/cppgm
     ;;
   LowIR)

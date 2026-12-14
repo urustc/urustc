@@ -1,1 +1,0 @@
-../../../pa25/tests/general/300-runtime-startup-hooks-across-sources.t

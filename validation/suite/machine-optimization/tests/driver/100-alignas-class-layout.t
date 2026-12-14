@@ -1,0 +1,1 @@
+../../../class-layout/tests/general/300-alignas-class-layout.t
