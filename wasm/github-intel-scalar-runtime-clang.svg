@@ -1,10 +1,10 @@
-<svg data-original-label="Wasm scalar runtime vs Clang" data-original-message="n/m" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm scalar runtime vs Clang: n/m">
-  <title>Wasm scalar runtime vs Clang: n/m</title>
+<svg data-original-label="Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision 3b71d8107985c128f1ca293f179417a0be0dde18" data-original-message="1.14×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision 3b71d8107985c128f1ca293f179417a0be0dde18; measured 3b71d8107985c128f1ca293f179417a0be0dde18; 6 commits behind main: 1.14×">
+  <title>Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision 3b71d8107985c128f1ca293f179417a0be0dde18; measured 3b71d8107985c128f1ca293f179417a0be0dde18; 6 commits behind main: 1.14×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#475569"/>
+    <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="52" lengthAdjust="spacingAndGlyphs">CI Intel</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="23" lengthAdjust="spacingAndGlyphs">n/m</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">1.14×</text>
 </svg>
