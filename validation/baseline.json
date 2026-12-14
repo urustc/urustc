@@ -1,8 +1,11 @@
 {
-  "version": "0.13.10",
-  "revision": "4c83c8436fad08d87e00bebb36a32d46545c559e",
-  "import": "8649e31cfe71088c861cf9318357b0923da713d8",
-  "suite_tree": "1053e75f604b5b962da9041119c5147e33278d97",
-  "dev_tree": "5ce356f21a1eb61358f604ea74fea65ad1380202",
-  "wasm_archive_sha256": "63f75b04c4340e8f737a9855b37aaba7ed3697ea13489717de9e992306a3c483"
+  "version": "0.13.11",
+  "revision": "583c3b54b95852ea6de8812b1a04b965568d1548",
+  "import": "f5bb0b7b3fb8173ab322cfc78458e687845c47f7",
+  "suite_tree": "83b038a01a792892e4132e3cc7720fda84c15982",
+  "clean_import": "0c93e93081ef2fa4e039db4d32139d5aabb9dc19",
+  "clean_suite_tree": "30872b380727d7d0b2a155e32761bb2aa3bbfdc1",
+  "dev_tree": "e8222c6320ffed2ddcc8996b416611d4615d745a",
+  "wasm_archive_sha256": "d8d5a7957445c4a3614d8950651f691aed17d1550afc1f6568d55e9177a43b80",
+  "assignments_revision": "a897a8c3a7d34b006b2f93066173e4d03b663820"
 }

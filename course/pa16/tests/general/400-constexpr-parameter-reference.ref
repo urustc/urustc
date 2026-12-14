@@ -1,9 +1,0 @@
-function @classify(%mode : ptr [pass=by_address, object_bytes=1]) -> i32 [binding=strong, object=_Z8classifyRK3Tag] {
-  slot $mode : ptr
-  slot $value : i32
-
-  block ^entry:
-    store typed ptr %mode, $mode
-    store typed i32 42, $value
-    return i32 42
-}

@@ -1,2 +1,0 @@
-#define RESULT PROBE
-RESULT

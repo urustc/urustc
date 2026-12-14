@@ -1,1 +1,0 @@
-ERROR: tests/spec/400-cxx20-unresolved-enum-greater-equal-reversed-bad.t:5:36: overloaded function name without a target type

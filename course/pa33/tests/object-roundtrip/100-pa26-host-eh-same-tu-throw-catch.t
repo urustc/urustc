@@ -1,1 +1,0 @@
-../../../pa26/tests/general/100-host-eh-same-tu-throw-catch.t

@@ -1,3 +1,0 @@
-instructions <= 2 in @same_value
-instructions <= 2 in @overwrite
-count(store volatile) >= 2 in @volatile_writes

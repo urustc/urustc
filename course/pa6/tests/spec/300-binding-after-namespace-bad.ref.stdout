@@ -1,1 +1,0 @@
-ERROR: tests/spec/300-binding-after-namespace-bad.t:3:5: variable name conflicts with an earlier declaration

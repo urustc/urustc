@@ -1,5 +1,0 @@
-count(convert) <= 0 in @compare_roundtrip
-count(binary and) <= 0 in @compare_roundtrip
-count(convert) <= 0 in @float_roundtrip
-count(binary and) <= 0 in @copied_truth
-count(binary and) >= 1 in @arbitrary_copy

@@ -1,1 +1,0 @@
-ERROR: tests/general/200-braced-constructor-narrowing-bad.t:11:18: narrowing conversion in list-initialization

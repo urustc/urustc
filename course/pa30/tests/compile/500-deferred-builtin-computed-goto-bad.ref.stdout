@@ -1,1 +1,0 @@
-ERROR: tests/compile/500-deferred-builtin-computed-goto-bad.t:5:32: an emitted inline function that calls a reserved builtin this compiler lacks

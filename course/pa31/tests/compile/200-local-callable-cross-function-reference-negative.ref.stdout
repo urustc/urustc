@@ -1,1 +1,0 @@
-ERROR: tests/compile/200-local-callable-cross-function-reference-negative.t:7:31: a local class odr-uses an automatic variable of an enclosing function (9.8p1)

@@ -1,3 +1,0 @@
-struct Object {
-  constexpr ~Object() {}
-};

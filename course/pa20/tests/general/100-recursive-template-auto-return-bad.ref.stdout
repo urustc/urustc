@@ -1,1 +1,0 @@
-ERROR: tests/general/100-recursive-template-auto-return-bad.t:4:10: a function whose return type is not deduced yet (7.1.6.4p11)

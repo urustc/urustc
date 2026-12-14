@@ -2,7 +2,7 @@
 
 **Design proposal.** A student gets a tiny Rust workspace, builds it and sees a failing test for a leaf function. They can inspect the input LowIR, the expected return value and the object they produced. By the end, a program compiled by Clang can call their functions and their code can call Clang's. They can replace the Arm backend in the full compiler without having to write a C++ parser first.
 
-This is the design for a family of assignments. There is no Arm starter yet. [PA39](../course/pa39/README.md) supplies the original conformance requirements and examples.
+This is the design for a family of assignments. There is no Arm starter yet. [PA39](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa39/README.md) supplies the original conformance requirements and examples.
 
 ## Where to draw the line
 

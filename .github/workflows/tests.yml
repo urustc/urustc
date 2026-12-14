@@ -140,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [C-and-i386, AArch64, compiler-performance, LowIR, reuse, course]
+        suite: [C-and-i386, AArch64, compiler-performance, LowIR, reuse, preprocessing-cli]
     defaults:
       run:
         shell: bash
@@ -164,10 +164,7 @@ jobs:
         run: |
           cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib
           for ext in a so; do cp target/release/liburc_c_api.$ext target/validation/dev/libcppgm_lowir.$ext; done
-      - if: matrix.suite == 'course'
-        run: make course-test BIN_DIR="$RUNNER_TEMP/tested"
       - name: Validate with the tested build
-        if: matrix.suite != 'course'
         working-directory: target/validation
         run: |
           bash ../../tools/check_suite.sh "${{ matrix.suite }}"

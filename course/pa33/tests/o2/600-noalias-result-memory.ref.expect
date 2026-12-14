@@ -1,3 +1,0 @@
-# The store through the fresh result cannot change what %p reads.
-count(load) <= 1 in @fresh_store
-count(load) <= 1 in @indirect_fresh

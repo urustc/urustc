@@ -7,7 +7,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import validation
-from compatibility import changes
+from compatibility import changes, check_replacements
 
 
 class LanguageReferences(TestCase):
@@ -48,6 +48,13 @@ class Fixtures(TestCase):
                 changes(self.original, self.current, reviews)
         with self.assertRaisesRegex(ValueError, 'Stale'):
             changes({}, self.current, [self.review])
+
+    def test_old_inputs_cannot_return_under_new_names(self):
+        historical = {f'{i}.t': ('100644', f'old{i}') for i in range(175)}
+        clean = {f'{i}.t': ('100644', f'clean{i}') for i in range(175)}
+        check_replacements(historical, clean, clean)
+        with self.assertRaisesRegex(ValueError, 'Reintroduced'):
+            check_replacements(historical, clean, {**clean, 'new.t': historical['1.t']})
 
     def test_no_deletions_or_mode_changes(self):
         for current in ({}, {'x.ref': ('120000', 'old')}):

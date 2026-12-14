@@ -1,1 +1,0 @@
-type ptr:const:int

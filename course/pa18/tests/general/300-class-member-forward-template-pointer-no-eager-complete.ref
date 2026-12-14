@@ -1,3 +1,0 @@
-global @b [binding=strong] = {
-  zero 1
-}

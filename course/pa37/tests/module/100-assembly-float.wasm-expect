@@ -1,1 +1,0 @@
-{"source":true,"assembly":true,"llvm_interop":true,"calls":[{"export":"observe","result":"42"}]}

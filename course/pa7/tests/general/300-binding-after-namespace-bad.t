@@ -1,3 +1,0 @@
-namespace conflict {}
-
-int conflict;

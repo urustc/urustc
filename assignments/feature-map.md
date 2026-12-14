@@ -1,6 +1,6 @@
 # Feature directories and ordered lessons
 
-Each active test group has a descriptive directory under [validation/suite](../validation/suite/). Each standalone lesson lives under `assignments/<lesson-id>/`. The original [C++ student distribution](../course/) keeps its published paths and instructions.
+Each active test group has a descriptive directory under [validation/suite](../validation/suite/). Each standalone lesson lives under `assignments/<lesson-id>/`. The Origin column links to the cppgm v0.13.11 student handouts. Use the active suite’s clean-room cases for new lessons.
 
 A **feature** owns tests. A **lesson** defines one implementable contract, the permitted scaffold files and selected cases. A **track** lists lesson IDs in teaching order. Each ID stays the same across tracks. A lesson can use multiple features, and a feature can support several lessons.
 
@@ -16,76 +16,76 @@ For example, [aarch64](../validation/suite/aarch64/) covers both Linux and Apple
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [preprocessing-tokens](../validation/suite/preprocessing-tokens/) | [PA1](../course/pa1/) | Source characters, line splicing, comments and preprocessing tokens |
-| [tokens-and-literals](../validation/suite/tokens-and-literals/) | [PA2](../course/pa2/) | Token classification, literal values and string concatenation |
-| [preprocessor-expressions](../validation/suite/preprocessor-expressions/) | [PA3](../course/pa3/) | Integer expressions in conditional directives |
-| [macros-and-directives](../validation/suite/macros-and-directives/) | [PA4](../course/pa4/) | Macro expansion, includes, conditional inclusion and full preprocessing |
+| [preprocessing-tokens](../validation/suite/preprocessing-tokens/) | [PA1](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa1/README.md) | Source characters, line splicing, comments and preprocessing tokens |
+| [tokens-and-literals](../validation/suite/tokens-and-literals/) | [PA2](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa2/README.md) | Token classification, literal values and string concatenation |
+| [preprocessor-expressions](../validation/suite/preprocessor-expressions/) | [PA3](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa3/README.md) | Integer expressions in conditional directives |
+| [macros-and-directives](../validation/suite/macros-and-directives/) | [PA4](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa4/README.md) | Macro expansion, includes, conditional inclusion and full preprocessing |
 
 ### Parsing, semantics and lowering
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [cpp-syntax](../validation/suite/cpp-syntax/) | [PA5](../course/pa5/) | Parsing and AST output |
-| [types-and-lookup](../validation/suite/types-and-lookup/) | [PA6](../course/pa6/) | Scopes, declarations, bindings and canonical types |
-| [expressions-and-calls](../validation/suite/expressions-and-calls/) | [PA7](../course/pa7/) | Conversions, initialization and overload resolution |
-| [procedural-lowering](../validation/suite/procedural-lowering/) | [PA10](../course/pa10/) | Functions, control flow and globals lowered to LowIR |
-| [auto-lambdas-and-range-for](../validation/suite/auto-lambdas-and-range-for/) | [PA20](../course/pa20/) | Type deduction, braced initialization, closures, structured bindings and range-for |
-| [rtti-and-cleanup](../validation/suite/rtti-and-cleanup/) | [PA21](../course/pa21/) | Dynamic casts, type information, initializer lists and exception cleanup |
-| [c-frontend](../validation/suite/c-frontend/) | [PA38](../course/pa38/) | C parsing, semantics, ABI and lowering |
+| [cpp-syntax](../validation/suite/cpp-syntax/) | [PA5](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa5/README.md) | Parsing and AST output |
+| [types-and-lookup](../validation/suite/types-and-lookup/) | [PA6](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa6/README.md) | Scopes, declarations, bindings and canonical types |
+| [expressions-and-calls](../validation/suite/expressions-and-calls/) | [PA7](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa7/README.md) | Conversions, initialization and overload resolution |
+| [procedural-lowering](../validation/suite/procedural-lowering/) | [PA10](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa10/README.md) | Functions, control flow and globals lowered to LowIR |
+| [auto-lambdas-and-range-for](../validation/suite/auto-lambdas-and-range-for/) | [PA20](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa20/README.md) | Type deduction, braced initialization, closures, structured bindings and range-for |
+| [rtti-and-cleanup](../validation/suite/rtti-and-cleanup/) | [PA21](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa21/README.md) | Dynamic casts, type information, initializer lists and exception cleanup |
+| [c-frontend](../validation/suite/c-frontend/) | [PA38](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa38/README.md) | C parsing, semantics, ABI and lowering |
 
 ### C++ object model
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [class-layout](../validation/suite/class-layout/) | [PA11](../course/pa11/) | Members, access, alignment, construction and lifetime |
-| [value-semantics](../validation/suite/value-semantics/) | [PA12](../course/pa12/) | Copy, move, assignment, passing and returning objects |
-| [virtual-dispatch](../validation/suite/virtual-dispatch/) | [PA13](../course/pa13/) | Virtual functions, destructors, overrides and vtables |
-| [multiple-inheritance](../validation/suite/multiple-inheritance/) | [PA22](../course/pa22/) | Multiple non-virtual bases, lookup and inherited constructors |
-| [virtual-inheritance](../validation/suite/virtual-inheritance/) | [PA23](../course/pa23/) | Shared bases, multiple vtables and cross-casts |
+| [class-layout](../validation/suite/class-layout/) | [PA11](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa11/README.md) | Members, access, alignment, construction and lifetime |
+| [value-semantics](../validation/suite/value-semantics/) | [PA12](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa12/README.md) | Copy, move, assignment, passing and returning objects |
+| [virtual-dispatch](../validation/suite/virtual-dispatch/) | [PA13](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa13/README.md) | Virtual functions, destructors, overrides and vtables |
+| [multiple-inheritance](../validation/suite/multiple-inheritance/) | [PA22](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa22/README.md) | Multiple non-virtual bases, lookup and inherited constructors |
+| [virtual-inheritance](../validation/suite/virtual-inheritance/) | [PA23](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa23/README.md) | Shared bases, multiple vtables and cross-casts |
 
 ### Templates and compile-time evaluation
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [template-instantiation](../validation/suite/template-instantiation/) | [PA14](../course/pa14/) | Function and class templates, dependent names and instantiation |
-| [template-arguments-and-packs](../validation/suite/template-arguments-and-packs/) | [PA15](../course/pa15/) | Non-type arguments, packs, explicit specializations and static assertions |
-| [constant-evaluation](../validation/suite/constant-evaluation/) | [PA16](../course/pa16/) | Constant expressions and constexpr execution |
-| [template-specialization](../validation/suite/template-specialization/) | [PA17](../course/pa17/) | Template declarations, ownership and specialization selection |
-| [template-deduction](../validation/suite/template-deduction/) | [PA18](../course/pa18/) | Argument deduction, substitution and SFINAE |
-| [template-integration](../validation/suite/template-integration/) | [PA19](../course/pa19/) | Interactions across lookup, deduction, instantiation and lowering |
+| [template-instantiation](../validation/suite/template-instantiation/) | [PA14](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa14/README.md) | Function and class templates, dependent names and instantiation |
+| [template-arguments-and-packs](../validation/suite/template-arguments-and-packs/) | [PA15](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa15/README.md) | Non-type arguments, packs, explicit specializations and static assertions |
+| [constant-evaluation](../validation/suite/constant-evaluation/) | [PA16](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa16/README.md) | Constant expressions and constexpr execution |
+| [template-specialization](../validation/suite/template-specialization/) | [PA17](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa17/README.md) | Template declarations, ownership and specialization selection |
+| [template-deduction](../validation/suite/template-deduction/) | [PA18](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa18/README.md) | Argument deduction, substitution and SFINAE |
+| [template-integration](../validation/suite/template-integration/) | [PA19](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa19/README.md) | Interactions across lookup, deduction, instantiation and lowering |
 
 ### LowIR, optimization and targets
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [lowir](../validation/suite/lowir/) | [PA8](../course/pa8/) | Program construction, parsing, verification and canonical output |
-| [lowir-optimization](../validation/suite/lowir-optimization/) | [PA33](../course/pa33/) | IR passes, optimization levels and preserved behavior |
-| [machine-optimization](../validation/suite/machine-optimization/) | [PA34](../course/pa34/) | Native code quality, ABI, unwinding and debug information |
-| [x86-64](../validation/suite/x86-64/) | [PA24](../course/pa24/) | LowIR to native x86-64 programs |
-| [wasm32](../validation/suite/wasm32/) | [PA37](../course/pa37/) | WebAssembly objects, modules, ABI and execution |
-| [aarch64](../validation/suite/aarch64/) | [PA39](../course/pa39/) | Linux and Apple Silicon code generation, ABI and linking |
-| [i386-linux](../validation/suite/i386-linux/) | [PA40](../course/pa40/) | Experimental 32-bit x86 Linux backend |
+| [lowir](../validation/suite/lowir/) | [PA8](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa8/README.md) | Program construction, parsing, verification and canonical output |
+| [lowir-optimization](../validation/suite/lowir-optimization/) | [PA33](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa33/README.md) | IR passes, optimization levels and preserved behavior |
+| [machine-optimization](../validation/suite/machine-optimization/) | [PA34](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa34/README.md) | Native code quality, ABI, unwinding and debug information |
+| [x86-64](../validation/suite/x86-64/) | [PA24](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa24/README.md) | LowIR to native x86-64 programs |
+| [wasm32](../validation/suite/wasm32/) | [PA37](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa37/README.md) | WebAssembly objects, modules, ABI and execution |
+| [aarch64](../validation/suite/aarch64/) | [PA39](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa39/README.md) | Linux and Apple Silicon code generation, ABI and linking |
+| [i386-linux](../validation/suite/i386-linux/) | [PA40](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa40/README.md) | Experimental 32-bit x86 Linux backend |
 
 ### ABI, toolchain and hosted C++
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [itanium-mangling](../validation/suite/itanium-mangling/) | [PA9](../course/pa9/) | ABI facts to C++ symbol names |
-| [objects-and-linking](../validation/suite/objects-and-linking/) | [PA25](../course/pa25/) | Compile mode, separate compilation and the internal linker |
-| [exception-unwinding](../validation/suite/exception-unwinding/) | [PA26](../course/pa26/) | Exception tables, unwind metadata and host runtime calls |
-| [host-objects](../validation/suite/host-objects/) | [PA27](../course/pa27/) | Relocatable objects, external symbols and host linker compatibility |
-| [host-cpp-abi](../validation/suite/host-cpp-abi/) | [PA28](../course/pa28/) | Mixed-compiler C++ calls, object behavior and runtime interoperation |
-| [assembly](../validation/suite/assembly/) | [PA29](../course/pa29/) | Integrated assembler and inline assembly |
-| [hosted-extensions](../validation/suite/hosted-extensions/) | [PA30](../course/pa30/) | Vendor syntax, builtins, intrinsics and system headers |
-| [standard-header-compilation](../validation/suite/standard-header-compilation/) | [PA31](../course/pa31/) | Compiling substantial C++ standard library headers |
-| [standard-header-linkage](../validation/suite/standard-header-linkage/) | [PA32](../course/pa32/) | Linking and running code emitted from headers |
+| [itanium-mangling](../validation/suite/itanium-mangling/) | [PA9](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa9/README.md) | ABI facts to C++ symbol names |
+| [objects-and-linking](../validation/suite/objects-and-linking/) | [PA25](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa25/README.md) | Compile mode, separate compilation and the internal linker |
+| [exception-unwinding](../validation/suite/exception-unwinding/) | [PA26](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa26/README.md) | Exception tables, unwind metadata and host runtime calls |
+| [host-objects](../validation/suite/host-objects/) | [PA27](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa27/README.md) | Relocatable objects, external symbols and host linker compatibility |
+| [host-cpp-abi](../validation/suite/host-cpp-abi/) | [PA28](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa28/README.md) | Mixed-compiler C++ calls, object behavior and runtime interoperation |
+| [assembly](../validation/suite/assembly/) | [PA29](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa29/README.md) | Integrated assembler and inline assembly |
+| [hosted-extensions](../validation/suite/hosted-extensions/) | [PA30](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa30/README.md) | Vendor syntax, builtins, intrinsics and system headers |
+| [standard-header-compilation](../validation/suite/standard-header-compilation/) | [PA31](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa31/README.md) | Compiling substantial C++ standard library headers |
+| [standard-header-linkage](../validation/suite/standard-header-linkage/) | [PA32](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa32/README.md) | Linking and running code emitted from headers |
 
 ### Whole-compiler checks
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [cppgm-bootstrap](../validation/suite/cppgm-bootstrap/) | [PA35](../course/pa35/) | Rebuilding the frozen C++ compiler and checking the result |
-| [compiler-performance](../validation/suite/compiler-performance/) | [PA36](../course/pa36/) | Compiler workloads and generated code performance |
+| [cppgm-bootstrap](../validation/suite/cppgm-bootstrap/) | [PA35](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa35/README.md) | Rebuilding the frozen C++ compiler and checking the result |
+| [compiler-performance](../validation/suite/compiler-performance/) | [PA36](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa36/README.md) | Compiler workloads and generated code performance |
 
 <!-- features:end -->
 
@@ -158,4 +158,4 @@ arm-linux/
 3. Generate a linked index with the lesson IDs, titles, prerequisites and test commands. Derive the directory prefixes from the list positions. Independent lessons can appear in any order. For a cumulative track, check that every reused submission comes from an earlier lesson. Submissions and tests identify a lesson by its ID and revision.
 4. Verify each directory works alone, with the same files and checks as a standalone export. For a partial track, select the lessons explicitly. Never silently omit an unavailable lesson.
 
-Run `python3 tools/features.py --course` to print a Markdown reading index in the original numeric order, including experimental PA40. Its links are relative to the repository root. A Rust course can follow that sequence by listing the corresponding lessons explicitly. One group such as LowIR may yield several lessons, and whole-compiler checks can remain instructor exercises.
+Run `python3 tools/features.py --course` to print a Markdown reading index in the original numeric order, including experimental PA40. Each link names an exact commit in cppgm-assignments. A Rust course can follow that sequence by listing the corresponding lessons explicitly. One group such as LowIR may yield several lessons, and whole-compiler checks can remain instructor exercises.

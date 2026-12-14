@@ -1,1 +1,0 @@
-type named:ns::C

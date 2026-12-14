@@ -1,1 +1,0 @@
-struct Record value;

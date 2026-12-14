@@ -54,6 +54,12 @@ case "$1" in
     python3 scripts/tests/test_lowir_library_targets.py --target wasm32-unknown-unknown \
       wasm32-wasip1 wasm32-unknown-emscripten aarch64-linux-gnu arm64-apple-macos11
     ;;
+  preprocessing-cli)
+    # Run each case in its own process as the student tools do.
+    for group in pa1 pa2 pa3 pa4; do
+      make -C "$group" test TEST_DEPS= CPPGM_BATCH_TESTS=0
+    done
+    ;;
   reuse)
     python3 scripts/tests/test_compare_lowir_results.py LowIrComparisonTest ParallelLowIrComparisonTest
     python3 scripts/tests/test_template_assert_reuse.py

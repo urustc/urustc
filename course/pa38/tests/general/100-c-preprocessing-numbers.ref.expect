@@ -1,4 +1,0 @@
-# explicit-outcomes
-
-# The native and Wasm controls check preprocessor behavior.
-has(return) in @main

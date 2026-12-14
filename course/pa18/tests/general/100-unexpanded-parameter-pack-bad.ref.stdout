@@ -1,1 +1,0 @@
-ERROR: tests/general/100-unexpanded-parameter-pack-bad.t:3:27: a function declaration names a parameter pack it does not expand

@@ -1,7 +1,0 @@
-{
-  "source": true,
-  "exports": [
-    "memory"
-  ],
-  "reject": true
-}

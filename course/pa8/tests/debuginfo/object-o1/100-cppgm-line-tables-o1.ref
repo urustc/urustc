@@ -1,8 +1,0 @@
-dwarf-facts 1
-object native
-debug_info present
-debug_line present
-debug_loc not-requested
-compile_unit tests/debuginfo/object-o1/100-cppgm-line-tables-o1.t
-subprogram _Z1fi line 1
-line 3

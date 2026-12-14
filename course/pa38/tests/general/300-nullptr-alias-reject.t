@@ -1,1 +1,0 @@
-nullptr_t pointer;

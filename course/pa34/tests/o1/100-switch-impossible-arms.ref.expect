@@ -1,8 +1,0 @@
-# Dispatch bounds permit equivalent comparisons, arithmetic or tables.
-instructions <= 21 in @dense
-instructions <= 21 in @signed_byte
-instructions <= 21 in @unsigned_byte
-# Defined defaults, their effects and non-returning calls remain observable.
-instructions <= 26 in @defined_default
-instructions <= 26 in @throwing_default
-instructions <= 6 in @all_dead_cases

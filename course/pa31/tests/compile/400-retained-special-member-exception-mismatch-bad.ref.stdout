@@ -1,1 +1,0 @@
-ERROR: tests/compile/400-retained-special-member-exception-mismatch-bad.t:8:1: redeclaration with an incompatible exception-specification

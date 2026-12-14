@@ -1,1 +1,0 @@
-ERROR: tests/general/100-local-class-enclosing-constant-address-bad.t:1:65: a local class odr-uses an automatic variable of an enclosing function (9.8p1)

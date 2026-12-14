@@ -1,1 +1,0 @@
-ERROR: tests/general/300-virtual-member-template-bad.t:3:30: virtual specifiers require a non-template member declaration

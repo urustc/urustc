@@ -1,1 +1,0 @@
-ERROR: tests/macros/300-define-missing-macro-name.t:1:2: a macro name must be an identifier

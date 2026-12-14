@@ -1,1 +1,0 @@
-ERROR: tests/general/100-bad-function-template-deduction-cv-mismatch-call.t:5:10: no viable function for the call

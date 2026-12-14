@@ -1,7 +1,0 @@
-# explicit-outcomes
-
-# The loop of run uses a helper that grew to four copies of mix. Calling the
-# helper, or calling mix eight times, is compact; two copies of the grown
-# helper are not.
-instructions <= 135 in @run
-instructions <= 199

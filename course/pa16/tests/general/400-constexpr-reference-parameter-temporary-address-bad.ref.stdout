@@ -1,1 +1,0 @@
-ERROR: tests/general/400-constexpr-reference-parameter-temporary-address-bad.t:10:30: a constant designates an object without static storage duration

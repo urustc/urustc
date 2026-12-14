@@ -1,1 +1,0 @@
-ERROR: tests/spec/500-constexpr-void-function-bad.t:4:1: a constexpr function's return type is not a literal type

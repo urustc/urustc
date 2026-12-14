@@ -1,1 +1,0 @@
-bool check() { return requires {}; }

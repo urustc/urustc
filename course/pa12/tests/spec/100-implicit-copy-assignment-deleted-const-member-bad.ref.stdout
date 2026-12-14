@@ -1,1 +1,0 @@
-ERROR: tests/spec/100-implicit-copy-assignment-deleted-const-member-bad.t:15:3: use of a deleted function

@@ -1,1 +1,0 @@
-vtable named:ns::C

@@ -1,1 +1,0 @@
-auto value = 1;

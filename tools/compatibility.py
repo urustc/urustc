@@ -77,10 +77,26 @@ def fixtures(tree, historical=False):
     return result
 
 
+def check_replacements(historical, clean, current):
+    # A filename change must not bring a withdrawn input back into the suite.
+    def inputs(files):
+        return {blob for path, (_, blob) in files.items() if path.endswith('.t')}
+
+    retired = inputs(historical) - inputs(clean)
+    if len(retired) != 175 or len(inputs(clean) - inputs(historical)) != 175:
+        raise ValueError('Expected 175 clean-room replacements')
+    for path, (_, blob) in current.items():
+        if blob in retired:
+            raise ValueError(f'Reintroduced historical test input {path}')
+
+
 def main():
-    imported = BASELINE['import']
-    if git(ROOT, 'rev-parse', f'{imported}:validation/suite') != BASELINE['suite_tree']:
-        raise SystemExit('Wrong urustc import tree')
+    for prefix in ('', 'clean_'):
+        imported = BASELINE[prefix + 'import']
+        if git(ROOT, 'rev-parse', f'{imported}:validation/suite') != BASELINE[prefix + 'suite_tree']:
+            raise SystemExit('Wrong urustc import tree')
+        if git(ROOT, 'rev-parse', f'{imported}:validation/suite/dev') != BASELINE['dev_tree']:
+            raise SystemExit('Wrong bootstrap inputs in historical import')
     if git(ROOT, 'rev-parse', ':validation/cppgm') != BASELINE['revision']:
         raise SystemExit('Historical cppgm revision changed')
     if subprocess.call(['git', 'diff', '--quiet', '--', SOURCE, CATALOG], cwd=ROOT):
@@ -88,8 +104,10 @@ def main():
     tree = git(ROOT, 'write-tree', '--prefix=validation/suite/')
     if git(ROOT, 'rev-parse', f'{tree}:dev') != BASELINE['dev_tree']:
         raise SystemExit('Frozen C++ bootstrap workload changed')
-    original = fixtures(BASELINE['suite_tree'], historical=True)
+    historical = fixtures(BASELINE['suite_tree'], historical=True)
+    original = fixtures(BASELINE['clean_suite_tree'], historical=True)
     current = fixtures(tree)
+    check_replacements(historical, original, current)
     reviews = json.loads((ROOT / 'validation/differences.json').read_text())
     changes(original, current, reviews)
     print(f'{len(original)} inherited files, {len(current) - len(original)} added, '

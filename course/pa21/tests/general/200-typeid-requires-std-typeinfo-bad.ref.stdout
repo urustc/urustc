@@ -1,1 +1,0 @@
-ERROR: tests/general/200-typeid-requires-std-typeinfo-bad.t:5:11: typeid without a declaration of std::type_info (5.2.8p6)

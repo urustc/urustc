@@ -1,1 +1,0 @@
-ERROR: tests/general/300-union-class-template-base-bad.t:10:26: unions have no base classes

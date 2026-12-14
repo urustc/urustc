@@ -1,1 +1,0 @@
-ERROR: tests/general/200-reference-cv-base-mutable-xvalue-cast-negative.t:3:31: cast of an rvalue to an lvalue reference

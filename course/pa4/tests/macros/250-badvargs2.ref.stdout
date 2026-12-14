@@ -1,1 +1,0 @@
-ERROR: tests/macros/250-badvargs2.t:1:13: __VA_ARGS__ outside a variadic macro's replacement list

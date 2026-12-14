@@ -1,7 +1,0 @@
-global @value : i32 [storage=readonly, binding=internal, object=_ZL5value] = 6
-
-function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
-  block ^entry:
-    %t1 = binary sub nowrap i32 6, 6
-    return i32 %t1
-}

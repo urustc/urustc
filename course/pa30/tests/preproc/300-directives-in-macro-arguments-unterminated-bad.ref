@@ -1,2 +1,0 @@
-preproc 1
-sof tests/preproc/300-directives-in-macro-arguments-unterminated-bad.t

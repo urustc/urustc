@@ -1,1 +1,0 @@
-ERROR: tests/general/300-bad-indirect-call-too-few-arguments.t:3:10: wrong number of arguments in an indirect call

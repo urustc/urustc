@@ -1,1 +1,0 @@
-ERROR: tests/general/200-constexpr-call-is-not-null-pointer-constant-bad.t:5:15: no viable function for the call

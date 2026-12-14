@@ -1,1 +1,0 @@
-ERROR: tests/spec/100-implicit-copy-assignment-deleted-base-bad.t:19:3: use of a deleted function

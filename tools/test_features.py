@@ -15,8 +15,10 @@ class Features(TestCase):
         self.assertIn(features.index_text(), features.INDEX.read_text())
         for name in features.STAGED:
             self.assertTrue((SOURCE / name / 'Makefile').is_file(), name)
+        revision = features.BASELINE['assignments_revision']
+        self.assertRegex(revision, r'^[a-f0-9]{40}$')
         for alias in features.HISTORICAL:
-            self.assertTrue((features.ROOT / 'course' / alias / 'README.md').is_file(), alias)
+            self.assertIn(f'/blob/{revision}/{alias}/README.md)', features.index_text())
 
     def test_new_feature_needs_no_number(self):
         self.assertEqual(features.names({'group': {'lexer': {}}}), {'lexer': 'lexer'})

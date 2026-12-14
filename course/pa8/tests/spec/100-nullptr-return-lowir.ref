@@ -1,4 +1,0 @@
-function @main() -> ptr [role=entry] {
-  block ^entry:
-    return ptr 0
-}

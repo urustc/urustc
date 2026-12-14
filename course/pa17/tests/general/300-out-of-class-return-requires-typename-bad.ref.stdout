@@ -1,1 +1,0 @@
-ERROR: tests/general/300-out-of-class-return-requires-typename-bad.t:11:1: a dependent qualified name before the declarator-id needs typename

@@ -1,4 +1,0 @@
-preproc 1
-sof tests/directives/300-line-new-line.t
-literal 15 int 0F000000
-eof

@@ -1,2 +1,0 @@
-enum FY;
-FY *p;

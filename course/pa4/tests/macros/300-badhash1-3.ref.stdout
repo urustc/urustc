@@ -1,1 +1,0 @@
-ERROR: tests/macros/300-badhash1-3.t:1:17: `#` is not followed by a macro parameter

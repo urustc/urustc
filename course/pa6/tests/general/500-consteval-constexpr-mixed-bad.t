@@ -1,1 +1,0 @@
-consteval constexpr int value();

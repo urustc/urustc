@@ -1,3 +1,0 @@
-# Constant bit carriers preserve representations through serialized output.
-instructions <= 20
-blocks <= 2

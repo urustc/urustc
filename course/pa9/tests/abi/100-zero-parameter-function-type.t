@@ -1,1 +1,0 @@
-type function-type int

@@ -1,2 +1,0 @@
-// A separate translation unit supplies the distinct external function.
-int target(int value) { return value + 20; }

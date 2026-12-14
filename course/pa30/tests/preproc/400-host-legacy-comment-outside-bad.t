@@ -1,2 +1,0 @@
-/* legacy Ô */
-int Ôvalue;

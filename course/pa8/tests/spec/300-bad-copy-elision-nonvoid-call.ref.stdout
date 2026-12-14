@@ -1,1 +1,0 @@
-ERROR: copy elision requires a direct void call with destination and source in function @main at tests/spec/300-bad-copy-elision-nonvoid-call.t:12

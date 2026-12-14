@@ -1,6 +1,6 @@
 # Tests and benchmarks
 
-[urustc’s suite](../validation/) owns the compliance cases, expected outputs, benchmark programs, runners and reporting scripts. The [course](../course/) is a separate snapshot of the cppgm student distribution. The [component plan](../assignments/) describes independent Rust exercises.
+[urustc’s suite](../validation/) owns the compliance cases, expected outputs, benchmark programs, runners and reporting scripts. The [component plan](../assignments/) describes independent Rust exercises.
 
 ## Reproduce the suite
 
@@ -38,15 +38,26 @@ sha256sum -c rust.sha256
 | --- | --- |
 | Rust | Formatting, Clippy, size, dependency and safety audits, Python tests, debug and release tests, standalone starter check |
 | Ubuntu 24.04 and 26.04, GCC/libstdc++ and Clang/libc++ | Separate Rust release builds configured for each host, strict feature report, debug info, target features and PA35 through PA5 |
-| Additional checks | PA36 correctness, PA38 C and interoperability, PA39 Arm, PA40 i386, semantic reuse, student PA1–4 and the static/shared LowIR C API |
-| [Historical compatibility](../.github/workflows/compatibility.yml) | Check the PA35 fixed point and compare the 547 WASI objects and linked module with the frozen release |
+| Additional checks | PA36 correctness, PA38 C and interoperability, PA39 Arm, PA40 i386, semantic reuse, individual preprocessing commands and the static/shared LowIR C API |
+| [Historical compatibility](../.github/workflows/compatibility.yml) | Check the PA35 fixed point, replay the original groups covered by the clean-room rewrite and compare the 547 WASI objects and linked module with the frozen release |
 | Language suites | Pinned GCC and Clang language cases, C tests and Boost replay. Scheduled and manual Tests runs add Csmith, GCC torture, musl and LLVM runtime cases. Full Boost replay is a manual option. |
 
 The count in the README is the strict Ubuntu 26.04 GCC-host report alone. The separate lanes never inflate it. [Tests](../.github/workflows/tests.yml) retains the matching build and report. Pull requests run read-only checks.
 
+## Original student assignments
+
+The [cppgm v0.13.11 student export](https://github.com/vishvananda/cppgm-assignments/tree/a897a8c3a7d34b006b2f93066173e4d03b663820) supplies the original C++ scaffolds and handouts. To check compatibility, run either command from the repository root.
+
+```sh
+make course-test
+make course-test PA="1 2 3 4 16 38" BIN_DIR="$PWD/target/release"
+```
+
+The runner fetches the exact cppgm-assignments commit in [baseline.json](../validation/baseline.json) into a temporary directory, verifies its source revision and runs the selected tests with the Rust tools. This needs network access. The default covers PA1–4 with batching disabled. Use the separate bootstrap and performance checks for PA35 and PA36. Regular CI runs the same four command-line tools against local feature tests, including newer regressions.
+
 ## Historical comparisons
 
-A normal clone includes the [original import](../validation/baseline.json) in its Git history. In a shallow checkout, fetch that urustc commit first. The commands below review staged cases, run the original strict suite and check a native bootstrap. The two replays use the historical harness from urustc’s Git objects.
+A normal clone includes the [original import](../validation/baseline.json) in its Git history. In a shallow checkout, fetch that urustc commit first. The commands below review staged cases, run the original strict suite and check a native bootstrap. The two replays use the historical harness and original cases from urustc’s Git objects. The active suite uses the [clean-room replacements](../validation/README.md#clean-room-tests).
 
 ```sh
 python3 tools/compatibility.py

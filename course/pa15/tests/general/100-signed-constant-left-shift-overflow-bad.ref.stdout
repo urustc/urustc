@@ -1,1 +1,0 @@
-ERROR: tests/general/100-signed-constant-left-shift-overflow-bad.t:1:16: a shift outside its defined range

@@ -1,1 +1,0 @@
-ERROR: tests/macros/300-variadic-only-parameter-must-close.t:1:16: `...` must end the macro parameters

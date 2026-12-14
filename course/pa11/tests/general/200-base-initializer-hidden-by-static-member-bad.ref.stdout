@@ -1,1 +1,0 @@
-ERROR: tests/general/200-base-initializer-hidden-by-static-member-bad.t:7:27: the mem-initializer does not name a non-static data member of the class

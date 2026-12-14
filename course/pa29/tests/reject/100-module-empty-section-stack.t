@@ -1,1 +1,0 @@
-asm(".popsection\n");

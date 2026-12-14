@@ -4,7 +4,7 @@
 [![Benchmark queue](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg)](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml)
 <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict compiler tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 
-This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.10 for historical comparisons. The Rust language frontend currently exposes only the shared target and program types.
+This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.11 for historical comparisons. The Rust language frontend currently exposes only the shared target and program types.
 
 [Feature map](assignments/feature-map.md) · [Component lessons](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
@@ -69,15 +69,7 @@ cargo test --workspace --locked --release
 
 The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [standalone UTF-8 exercise](assignments/utf8-decode/) or export the [foundations track](assignments/README.md#export-a-track). The [RustGM plan](assignments/rustgm.md) describes shared lessons across the two frontends.
 
-## Course
-
-The [student distribution](course/) retains its starter project and reference wrappers. `make course-test` copies it into a temporary directory, connects the built Rust tools and runs PA1–4. Select other assignments or reuse an existing build with the following command.
-
-```sh
-make course-test PA="1 2 3 4 16 38" BIN_DIR="$PWD/target/release"
-```
-
-PA35 bootstrap and PA36 measurements use the separate compiler validation harness. The distribution includes 175 clean-room test changes. Its resulting Git tree is `30e71e4f2e901555da7b1e74f8f7bdd944342833`.
+The [feature map](assignments/feature-map.md) links to the original handouts in [cppgm-assignments](https://github.com/vishvananda/cppgm-assignments/tree/a897a8c3a7d34b006b2f93066173e4d03b663820). Run [student compatibility checks](doc/validation.md#original-student-assignments) on demand with `make course-test`. This is the only assignment command that downloads the C++ student project.
 
 ## Compliance and benchmarks
 

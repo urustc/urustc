@@ -1,1 +1,0 @@
-ERROR: tests/general/100-shared-virtual-exception-wide-bad.t:7:132: an overrider allows exceptions its overridden function does not

@@ -1,1 +1,0 @@
-ERROR: tests/spec/300-nullptr-t-vs-long-overload-bad.t:14:10: ambiguous call to overloaded function

@@ -1,3 +1,0 @@
-# Broad code-quality envelope; execution defines the result.
-instructions <= 900
-stack_size <= 1024

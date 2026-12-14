@@ -1,1 +1,0 @@
-ERROR: tests/spec/300-inherited-const-method-base-pointer-cv-bad.t:32:3: assignment to something that is not a modifiable lvalue

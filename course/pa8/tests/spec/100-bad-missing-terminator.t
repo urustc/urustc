@@ -1,4 +1,0 @@
-function @main() -> i64 {
-  block ^entry:
-    %0 = const i64 0
-}

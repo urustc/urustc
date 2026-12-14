@@ -1,4 +1,0 @@
-preproc 1
-sof tests/macros/200-cxx17-requires-identifier.t
-identifier requires
-eof

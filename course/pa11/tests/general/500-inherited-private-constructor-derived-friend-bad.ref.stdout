@@ -1,1 +1,0 @@
-ERROR: tests/general/500-inherited-private-constructor-derived-friend-bad.t:4:49: inaccessible member

@@ -27,7 +27,7 @@ For another order or subset, write a TOML file with a `title` and an ordered `le
 
 ## What belongs in a handout
 
-Keep [the original course](../course/) intact. Its assignment numbers identify the source of requirements and fixtures. Its cumulative C++ build instructions assume an entirely different starting point. Each new Rust assignment needs one student-facing brief that can be understood in isolation.
+Use the [feature map](feature-map.md) to trace requirements and examples to the original C++ course. Its cumulative C++ build instructions assume an entirely different starting point. Each new Rust assignment needs one student-facing brief that can be understood in isolation.
 
 1. Give a concrete input, expected output and a command to try. Explain the part of the compiler the student is rebuilding and what their caller already guarantees.
 2. Name the editable files and public entry points. Specify ordering, errors, target and language options, ownership, allowed allocations or resource bounds where relevant, and what must remain unchanged on failure.

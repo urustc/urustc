@@ -1,1 +1,0 @@
-ERROR: tests/general/300-binding-before-namespace-bad.t:3:1: namespace name conflicts with an earlier declaration

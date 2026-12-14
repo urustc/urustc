@@ -34,6 +34,14 @@ jobs:
         run: |
           python3 tools/validation.py --baseline --stage target/compatibility \
             python3 "$PWD/tools/bootstrap.py" --jobs "$(nproc)"
+      - name: Replay the original tests replaced in the active suite
+        working-directory: target/compatibility
+        run: |
+          set -eu
+          for group in pa5 pa6 pa10 pa11 pa12 pa14 pa15 pa16 pa17 pa18 pa20 pa21 pa22; do
+            make -C "$group" test TEST_DEPS= CPPGM_SKIP_DEV_REBUILD=1 CPPGM_BATCH_TESTS=1
+          done
+          sha256sum -c rust.sha256
       - uses: actions/upload-artifact@v6
         if: always()
         with:

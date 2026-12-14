@@ -1,1 +1,0 @@
-ERROR: call argument slot type does not match the parameter type: src in function @main at tests/spec/400-bad-slot-argument-type.t:15

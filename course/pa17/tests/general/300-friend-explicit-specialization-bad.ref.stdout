@@ -1,1 +1,0 @@
-ERROR: tests/general/300-friend-explicit-specialization-bad.t:4:12: an explicit specialization declaration cannot be a friend

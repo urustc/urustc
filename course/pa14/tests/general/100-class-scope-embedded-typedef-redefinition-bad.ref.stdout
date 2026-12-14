@@ -1,1 +1,0 @@
-ERROR: tests/general/100-class-scope-embedded-typedef-redefinition-bad.t:4:16: member typedef redeclared

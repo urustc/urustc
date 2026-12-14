@@ -1,5 +1,0 @@
-void invalid()
-{
-  default:
-    return;
-}

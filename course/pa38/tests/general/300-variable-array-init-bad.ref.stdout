@@ -1,1 +1,0 @@
-ERROR: tests/general/300-variable-array-init-bad.t:1:43: a variable-length array initializer must be empty and requires C23

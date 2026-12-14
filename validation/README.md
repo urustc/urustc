@@ -1,12 +1,18 @@
 # Maintaining the compiler suite
 
-Use [suite/](suite/) for all new compiler fixes, expected outputs and benchmarks. The initial import copied 50,683 files from cppgm v0.13.10. The [baseline](baseline.json) identifies the source revision, the immutable import in urustc history and the archived WASI release. The optional `cppgm` submodule is available for inspecting the original source. Normal builds, tests and benchmarks use the files in this repository.
+Use [suite/](suite/) for all new compiler fixes, expected outputs and benchmarks. The historical import contains 50,686 files from cppgm v0.13.11. The [baseline](baseline.json) identifies the source revision, the immutable import in urustc history and the archived WASI release. The optional `cppgm` submodule is available for inspecting the original source. Normal builds, tests and benchmarks use the files in this repository.
 
 Browse the [feature map](../assignments/feature-map.md) or run `python3 tools/features.py`. Run focused checks from the repository root with `make validation FEATURES="tokens-and-literals template-deduction"`. [Staging](../tools/validation.py) translates feature names, relative links and handout links to the original paths in an isolated copy for the inherited scripts. The working tree holds one copy of each case.
 
 ## Registering a feature
 
-Add a stable, descriptive key and coverage to [features.toml](features.toml) and a same-named directory under `suite/` with a `Makefile` test target. Run `python3 tools/features.py --write-index` and stage the catalog and generated table together. Omit `cppgm` for new groups. The existing numbers identify the frozen import and link to the archived course. Use a dedicated test job for suites with separate toolchains or inputs. Record which CI command runs each new group. See [the RustGM plan](../assignments/rustgm.md) for the upcoming Rust suites.
+Add a stable, descriptive key and coverage to [features.toml](features.toml) and a same-named directory under `suite/` with a `Makefile` test target. Run `python3 tools/features.py --write-index` and stage the catalog and generated table together. Omit `cppgm` for new groups. The existing numbers identify the frozen import and link to the matching cppgm-assignments export. Use a dedicated test job for suites with separate toolchains or inputs. Record which CI command runs each new group. See [the RustGM plan](../assignments/rustgm.md) for the upcoming Rust suites.
+
+## Clean-room tests
+
+The v0.13.11 import preserves cppgm’s original inputs for historical replay. Its direct child replaces the 175 GCC-derived cases with independently written Apache-2.0 tests and their expected results from [the former student tree](https://github.com/urustc/urustc/tree/v0.14.2/course). The 13 affected groups cover syntax, semantics and lowering. The two imports share identical bootstrap sources.
+
+[baseline.json](baseline.json) records both commits and tree IDs. The fixture audit compares the active suite to the clean-room tree, checks the retired input hashes even under new names and requires a review for subsequent changes. Use the active cases for new student exports. Use `python3 tools/validation.py --baseline` to replay cppgm’s tests, or [run the original student harness](../doc/validation.md#original-student-assignments).
 
 ## Adding a regression
 
@@ -18,6 +24,6 @@ When behavior intentionally differs from cppgm, add one entry per affected refer
 
 ## Maintaining workloads and versions
 
-The drivers, manifests and reporting scripts under `suite/` evolve with urustc. Keep `suite/dev/` byte-identical to the historical C++ compiler input used by the bootstrap and performance workloads. Its header also supplies the existing C ABI tests. The [student distribution](../course/) is independently versioned. Changes to the compiler suite never regenerate that distribution.
+The drivers, manifests and reporting scripts under `suite/` evolve with urustc. Keep `suite/dev/` byte-identical to the historical C++ compiler input used by the bootstrap and performance workloads. Its header also supplies the existing C ABI tests.
 
 Set the compiler release in [Cargo.toml](../Cargo.toml) under `workspace.package.version` and update the workspace lockfile. All three CLI names and the C library report this version. The LowIR ABI has its own [version constant](../crates/lowir/src/lowir_interface.rs). Neither a compiler release nor an ABI revision updates the historical comparison.

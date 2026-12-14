@@ -1,1 +1,0 @@
-ERROR: exception ABI requires a Wasm or AArch64 target at tests/spec/200-bad-exception-abi-native.t:2

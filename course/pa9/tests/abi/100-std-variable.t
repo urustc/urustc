@@ -1,1 +1,0 @@
-variable std::nothrow

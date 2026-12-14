@@ -1,1 +1,0 @@
-ERROR: tests/general/500-bad-nontype-argument-discarded-runtime-comma.t:12:9: a call of a function that is not constexpr

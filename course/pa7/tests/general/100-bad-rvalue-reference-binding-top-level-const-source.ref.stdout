@@ -1,1 +1,0 @@
-ERROR: tests/general/100-bad-rvalue-reference-binding-top-level-const-source.t:3:11: no viable function for the call

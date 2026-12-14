@@ -11,13 +11,21 @@ import subprocess
 import tempfile
 import tomllib
 
-from course import ROOT, TOOLS, cargo_bin_dir
-from features import STAGED, stage_features
+from features import BASELINE, ROOT, STAGED, stage_features
 
 SOURCE = ROOT / 'validation/suite'
-BASELINE = json.loads((ROOT / 'validation/baseline.json').read_bytes())
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
 LIBRARIES = {f'liburc_c_api.{ext}': f'libcppgm_lowir.{ext}' for ext in ('a', 'so')}
+TOOLS = ('cppgm', 'pptoken', 'posttoken', 'ppexpr', 'preproc',
+         'abimangle', 'lowir', 'lowir2native', 'lowiropt')
+
+
+def cargo_bin_dir():
+    subprocess.run(['cargo', 'build', '--locked', '--release', '--workspace', '--bins'],
+                   cwd=ROOT, check=True)
+    metadata = json.loads(subprocess.check_output(
+        ['cargo', 'metadata', '--no-deps', '--format-version', '1', '--locked'], cwd=ROOT))
+    return Path(metadata['target_directory']) / 'release'
 
 
 def git(directory, *args):

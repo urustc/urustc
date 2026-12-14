@@ -1,1 +1,0 @@
-linux # The observer's long double uses the x86-64 ELF x87 ABI.

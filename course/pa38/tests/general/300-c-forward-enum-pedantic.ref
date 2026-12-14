@@ -1,1 +1,0 @@
-global @selected : ptr [linkage=c, binding=strong] = zero

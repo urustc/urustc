@@ -1,1 +1,0 @@
-ERROR: tests/spec/300-bad-final-override.t:7:32: overriding a final virtual function

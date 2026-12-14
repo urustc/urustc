@@ -1,1 +1,0 @@
-ERROR: tests/compile/500-builtin-incomplete-derived-base-of-bad.t:1:41: __is_base_of of an incomplete derived class

@@ -1,1 +1,0 @@
-struct missing_semicolon {}

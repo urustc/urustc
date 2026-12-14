@@ -1,1 +1,0 @@
-ERROR: tests/general/500-constexpr-global-mutation-bad.t:4:3: a modification of an object whose lifetime began outside the evaluation

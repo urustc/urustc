@@ -1,1 +1,0 @@
-ERROR: tests/general/100-signed-constant-unary-overflow-bad.t:1:15: a negation that overflows

@@ -1,1 +1,0 @@
-ERROR: tests/general/100-explicit-specialized-ctor-template-header-bad.t:12:1: an explicit specialization matches no function template

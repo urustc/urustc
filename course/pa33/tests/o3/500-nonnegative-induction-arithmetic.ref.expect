@@ -1,3 +1,0 @@
-instructions <= 96 in @nonnegative
-none(binary mod) in @nonnegative
-none(binary div) in @nonnegative

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Index the active feature directories and adapt the inherited cppgm harness."""
 import argparse
+import json
 import os
 from pathlib import Path
 import posixpath
 import re
 import tomllib
 
-from course import ROOT
+ROOT = Path(__file__).resolve().parents[1]
 
+BASELINE = json.loads((ROOT / 'validation/baseline.json').read_bytes())
+ASSIGNMENTS = 'https://github.com/vishvananda/cppgm-assignments'
 CATALOG = ROOT / 'validation/features.toml'
 GROUPS = tomllib.loads(CATALOG.read_text())
 INDEX = ROOT / 'assignments/feature-map.md'
@@ -88,12 +91,16 @@ def stage_features(directory):
                     os.symlink(new, path)
 
 
+def handout(alias):
+    return f'{ASSIGNMENTS}/blob/{BASELINE["assignments_revision"]}/{alias}/README.md'
+
+
 def index_text():
     lines = [START]
     for section, items in GROUPS.items():
         lines += ['', f'### {section}', '', '| Feature | Origin | Coverage |', '| --- | --- | --- |']
         for name, info in items.items():
-            origin = f'[PA{info["cppgm"]}](../course/{STAGED[name]}/)' if 'cppgm' in info else 'urustc'
+            origin = f'[PA{info["cppgm"]}]({handout(STAGED[name])})' if 'cppgm' in info else 'urustc'
             lines.append(f'| [{name}](../validation/suite/{name}/) | {origin} | {info["coverage"]} |')
     return '\n'.join([*lines, '', END])
 
@@ -114,7 +121,7 @@ def main():
         update_index()
     elif args.course:
         for alias in sorted(HISTORICAL, key=lambda key: int(key[2:])):
-            print(f'* [{alias.upper()} · {HISTORICAL[alias]}](course/{alias}/README.md)')
+            print(f'* [{alias.upper()} · {HISTORICAL[alias]}]({handout(alias)})')
     else:
         for section, items in GROUPS.items():
             print(section)

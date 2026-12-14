@@ -1,1 +1,0 @@
-#define INDIRECT 99

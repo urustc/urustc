@@ -1,1 +1,0 @@
-ERROR: tests/compile/500-deferred-builtin-bit-field-width-bad.t:6:1: an emitted inline function that calls a reserved builtin this compiler lacks

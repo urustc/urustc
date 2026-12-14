@@ -1,1 +1,0 @@
-ERROR: tests/general/500-compound-static-nonconstant-bad.t:1:37: a C static initializer requires a constant expression

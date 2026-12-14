@@ -1,1 +1,0 @@
-ERROR: tests/general/400-unqualified-function-rvalue-constructor-ambiguous-bad.t:2:155: no unambiguous user-defined conversion initializes the class object

@@ -1,4 +1,0 @@
-none(binary ushr) in @unsigned_bit
-none(binary shr) in @signed_bit
-none(binary ushr) in @branch_bits
-has(binary ushr) in @shared_shift

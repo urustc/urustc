@@ -1,1 +1,0 @@
-ERROR: tests/compile/700-gnu-atomic-runtime-scalar-form-reject.t:2:26: an atomic builtin on an unsupported scalar type or width

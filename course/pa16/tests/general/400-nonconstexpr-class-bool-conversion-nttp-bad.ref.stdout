@@ -1,1 +1,0 @@
-ERROR: tests/general/400-nonconstexpr-class-bool-conversion-nttp-bad.t:13:6: a template argument that is not a constant expression

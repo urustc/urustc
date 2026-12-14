@@ -1,4 +1,0 @@
-preproc 1
-sof tests/directives/400-header-guarded.t
-identifier header_guarded
-eof

@@ -1,1 +1,0 @@
-linux # Uses the ELF linker option --gc-sections

@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Run assignment test targets on the Rust tools in a disposable copy of the course."""
+"""Replay selected original cppgm student assignments in a temporary checkout."""
 import argparse
-import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
-ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ('cppgm', 'pptoken', 'posttoken', 'ppexpr', 'preproc',
-         'abimangle', 'lowir', 'lowir2native', 'lowiropt')
+from features import ASSIGNMENTS, BASELINE, HISTORICAL
+from validation import TOOLS, cargo_bin_dir
 
 
-def cargo_bin_dir():
-    subprocess.run(['cargo', 'build', '--locked', '--release', '--workspace', '--bins'],
-                   cwd=ROOT, check=True)
-    metadata = json.loads(subprocess.check_output(
-        ['cargo', 'metadata', '--no-deps', '--format-version', '1', '--locked'], cwd=ROOT))
-    return Path(metadata['target_directory']) / 'release'
+def checkout(directory):
+    revision = BASELINE['assignments_revision']
+    git = ['git', '-C', directory]
+    subprocess.run([*git, 'init', '-q'], check=True)
+    subprocess.run([*git, 'fetch', '-q', '--depth=1', '--no-tags', ASSIGNMENTS, revision],
+                   check=True)
+    subprocess.run([*git, 'checkout', '-q', '--detach', revision], check=True)
+    manifest = (directory / 'reference-binaries/manifest.tsv').read_text().splitlines()
+    if 'source_sha\t' + BASELINE['revision'] not in manifest:
+        raise ValueError('Student export does not match the historical cppgm revision')
 
 
 def run(course, bins, assignments):
@@ -38,16 +39,12 @@ def main():
     parser.add_argument('assignments', nargs='+', type=int)
     args = parser.parse_args()
     for number in args.assignments:
-        if number in (35, 36) or not (ROOT / 'course' / f'pa{number}' / 'Makefile').is_file():
+        if number in (35, 36) or f'pa{number}' not in HISTORICAL:
             parser.error(f'PA{number} requires a separate harness or is unavailable')
     bins = args.bin_dir or cargo_bin_dir()
     with TemporaryDirectory() as tmp:
-        # Keep the student's work, reference wrappers and ephemeral output separate.
-        course = Path(tmp) / 'course'
-        shutil.copytree(ROOT / 'course', course, symlinks=True,
-                        ignore=shutil.ignore_patterns('obj', '*.my.*'))
-        for name in TOOLS:
-            (course / 'dev' / name).unlink(missing_ok=True)
+        course = Path(tmp)
+        checkout(course)
         run(course, bins, args.assignments)
 
 

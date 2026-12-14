@@ -1,1 +1,0 @@
--x assembler-with-cpp -MM -MT object.o -nostdinc
