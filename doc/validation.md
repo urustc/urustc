@@ -4,7 +4,7 @@ The student course, full compliance suite and component assignments serve differ
 
 ## Reproduce the suite
 
-Install the Rust toolchain from the workspace and the host dependencies described in [Tests](../.github/workflows/tests.yml). Use a disk-backed temporary directory for the compiler builds, tool downloads and test outputs.
+Install the Rust toolchain from the workspace and the host dependencies described in [Tests](../.github/workflows/tests.yml). Install Valgrind for the PA33 and PA34 instruction-count checks. Use a disk-backed temporary directory for the compiler builds, tool downloads and test outputs.
 
 ```sh
 git submodule update --init --depth 1 validation/cppgm

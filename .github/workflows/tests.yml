@@ -74,7 +74,7 @@ jobs:
     steps:
       - run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential ca-certificates curl gdb git perl python3 xz-utils
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl gdb git perl python3 valgrind xz-utils
           if [ "$CXX" = clang++ ]; then
             apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
           fi
