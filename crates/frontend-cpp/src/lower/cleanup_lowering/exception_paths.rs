@@ -380,6 +380,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
     }
     #[inline(never)]
     pub fn statement_may_throw(&self, stmt: Node<'u, Stmt>) -> Result<bool, EmissionFailure> {
+        let stmt = Unlabeled(stmt);
         crate::compat::cpp_try!(self.check_stack(stmt.location));
         Ok(match stmt.kind {
             StmtKind::Compound => {
@@ -504,16 +505,6 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                     }
                 }
                 false
-            }
-            StmtKind::Case => {
-                crate::compat::cpp_try!(
-                    self.statement_may_throw(stmt.cast::<CaseStmt>().get().body.get().must())
-                )
-            }
-            StmtKind::Default | StmtKind::Labeled => {
-                crate::compat::cpp_try!(
-                    self.statement_may_throw(stmt.cast::<LabeledStmt>().get().body.get().must())
-                )
             }
             StmtKind::Asm => {
                 let assembly = stmt.cast::<AsmStmt>().get();

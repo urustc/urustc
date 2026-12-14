@@ -1249,31 +1249,30 @@ impl<'out, 'ast> AstDumper<'out, 'ast> {
                     crate::compat::cpp_try!(self.statement(lp.body.get().expect("body")));
                     self.close();
                 }
-                StmtKind::Case => {
-                    let label = stmt.cast::<CaseStmt>().get();
-                    crate::compat::cpp_try!(self.open(b"case-statement", b""));
-                    crate::compat::cpp_try!(self.expression(label.value.get().expect("value")));
-                    if let Some(range_end) = label.range_end.get() {
-                        self.expression(range_end.get().expression.get().expect("expression"))?;
+                StmtKind::Case | StmtKind::Default | StmtKind::Labeled => {
+                    let saved = self.depth_;
+                    let mut stmt = stmt;
+                    while let Some(body) = LabelBody(stmt) {
+                        if stmt.kind == StmtKind::Case {
+                            let label = stmt.cast::<CaseStmt>().get();
+                            self.open(b"case-statement", b"")?;
+                            self.expression(label.value.get().expect("value"))?;
+                            if let Some(end) = label.range_end.get() {
+                                self.expression(end.get().expression.get().expect("expression"))?;
+                            }
+                        } else if stmt.kind == StmtKind::Default {
+                            self.open(b"default-statement", b"")?;
+                        } else {
+                            let label = stmt.cast::<LabeledStmt>().get();
+                            self.open(
+                                b"labeled-statement",
+                                Spelling_identifier(label.label.get())?.as_bytes(),
+                            )?;
+                        }
+                        stmt = body;
                     }
-                    crate::compat::cpp_try!(self.statement(label.body.get().expect("body")));
-                    self.close();
-                }
-                StmtKind::Default => {
-                    crate::compat::cpp_try!(self.open(b"default-statement", b""));
-                    crate::compat::cpp_try!(
-                        self.statement(stmt.cast::<LabeledStmt>().get().body.get().expect("body"))
-                    );
-                    self.close();
-                }
-                StmtKind::Labeled => {
-                    let label = stmt.cast::<LabeledStmt>().get();
-                    crate::compat::cpp_try!(self.open(
-                        b"labeled-statement",
-                        crate::compat::cpp_try!(Spelling_identifier(label.label.get())).as_bytes()
-                    ));
-                    crate::compat::cpp_try!(self.statement(label.body.get().expect("body")));
-                    self.close();
+                    self.statement(stmt)?;
+                    self.depth_ = saved;
                 }
                 StmtKind::Asm => crate::compat::cpp_try!(self.line(b"asm-statement", b"")),
                 StmtKind::Break => {

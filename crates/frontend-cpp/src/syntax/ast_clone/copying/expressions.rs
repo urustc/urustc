@@ -521,32 +521,50 @@ impl<'out, 'exp, 'ident: 'out, E: CloneThrown> Cloner<'_, 'out, 'exp, 'ident, E>
                 self.state.shadows_.truncate(shadows);
                 Ok(Some(result.publish_derived().upcast()))
             }
-            StmtKind::Case => {
-                let src = stmt.cast::<CaseStmt>();
-                let mut result = crate::compat::cpp_try!(self.arena.copy_node(src));
-                let value = crate::compat::cpp_try!(self.opt_expr(src.get().value.get()));
-                result.set_child(|s| &s.value, value);
-                if let Some(src_end) = src.get().range_end.get() {
-                    let mut end = crate::compat::cpp_try!(self.arena.copy_ref(src_end));
-                    let expr =
-                        crate::compat::cpp_try!(self.opt_expr(src_end.get().expression.get()));
-                    end.set_child(|e| &e.expression, expr);
-                    end.converted.set(0);
-                    end.converted_high.set(0);
-                    result.set_ref(|s| &s.range_end, Some(end.publish_ref()));
+            StmtKind::Case | StmtKind::Default | StmtKind::Labeled => {
+                let mut labels = Vec::new();
+                let mut stmt = stmt;
+                while let Some(body) = LabelBody(stmt) {
+                    let label = if stmt.kind == StmtKind::Case {
+                        let src = stmt.cast::<CaseStmt>();
+                        let mut result = crate::compat::cpp_try!(self.arena.copy_node(src));
+                        let value = crate::compat::cpp_try!(self.opt_expr(src.get().value.get()));
+                        result.set_child(|s| &s.value, value);
+                        if let Some(src_end) = src.get().range_end.get() {
+                            let mut end = crate::compat::cpp_try!(self.arena.copy_ref(src_end));
+                            let expr = crate::compat::cpp_try!(
+                                self.opt_expr(src_end.get().expression.get())
+                            );
+                            end.set_child(|e| &e.expression, expr);
+                            end.converted.set(0);
+                            end.converted_high.set(0);
+                            result.set_ref(|s| &s.range_end, Some(end.publish_ref()));
+                        }
+                        result.converted.set(0);
+                        result.converted_high.set(0);
+                        PendingLabel::Case(result)
+                    } else {
+                        PendingLabel::NamedOrDefault(
+                            self.arena.copy_node(stmt.cast::<LabeledStmt>())?,
+                        )
+                    };
+                    vector::push(&mut labels, label)?;
+                    stmt = body;
                 }
-                let body = crate::compat::cpp_try!(self.opt_stmt(src.get().body.get()));
-                result.set_child(|s| &s.body, body);
-                result.converted.set(0);
-                result.converted_high.set(0);
-                Ok(Some(result.publish_derived().upcast()))
-            }
-            StmtKind::Default | StmtKind::Labeled => {
-                let src = stmt.cast::<LabeledStmt>();
-                let mut result = crate::compat::cpp_try!(self.arena.copy_node(src));
-                let body = crate::compat::cpp_try!(self.opt_stmt(src.get().body.get()));
-                result.set_child(|s| &s.body, body);
-                Ok(Some(result.publish_derived().upcast()))
+                let mut body = self.stmt(Some(stmt))?;
+                for label in labels.into_iter().rev() {
+                    body = Some(match label {
+                        PendingLabel::Case(mut label) => {
+                            label.set_child(|s| &s.body, body);
+                            label.publish_derived().upcast()
+                        }
+                        PendingLabel::NamedOrDefault(mut label) => {
+                            label.set_child(|s| &s.body, body);
+                            label.publish_derived().upcast()
+                        }
+                    });
+                }
+                Ok(body)
             }
             StmtKind::Return | StmtKind::Throw => {
                 let src = stmt.cast::<ValueStmt>();

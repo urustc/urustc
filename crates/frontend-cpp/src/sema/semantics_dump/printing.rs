@@ -1446,29 +1446,25 @@ impl<'a, 'out, 'g, O: OutputStream> Printer<'a, 'out, 'g, O> {
                 }
                 self.statement(s.get().body.get().must(), depth.wrapping_add(1))
             }
-            StmtKind::Case => {
-                let s = stmt.cast::<CaseStmt>();
-                crate::compat::cpp_try!(self.simple_line(depth, b"case-statement"));
-                crate::compat::cpp_try!(
-                    self.expression(s.get().value.get().must(), depth.wrapping_add(1),)
-                );
-                if let Some(range_end) = s.get().range_end.get() {
-                    self.expression(
-                        range_end.get().expression.get().must(),
-                        depth.wrapping_add(1),
-                    )?;
+            StmtKind::Case | StmtKind::Default | StmtKind::Labeled => {
+                let mut stmt = stmt;
+                let mut depth = depth;
+                while let Some(body) = LabelBody(stmt) {
+                    if stmt.kind == StmtKind::Case {
+                        let label = stmt.cast::<CaseStmt>().get();
+                        self.simple_line(depth, b"case-statement")?;
+                        depth = depth.wrapping_add(1);
+                        self.expression(label.value.get().must(), depth)?;
+                        if let Some(end) = label.range_end.get() {
+                            self.expression(end.get().expression.get().must(), depth)?;
+                        }
+                    } else if stmt.kind == StmtKind::Default {
+                        self.simple_line(depth, b"default-statement")?;
+                        depth = depth.wrapping_add(1);
+                    }
+                    stmt = body;
                 }
-                self.statement(s.get().body.get().must(), depth.wrapping_add(1))
-            }
-            StmtKind::Default => {
-                crate::compat::cpp_try!(self.simple_line(depth, b"default-statement"));
-                self.statement(
-                    stmt.cast::<LabeledStmt>().get().body.get().must(),
-                    depth.wrapping_add(1),
-                )
-            }
-            StmtKind::Labeled => {
-                self.statement(stmt.cast::<LabeledStmt>().get().body.get().must(), depth)
+                self.statement(stmt, depth)
             }
             StmtKind::Break => self.simple_line(depth, b"break-statement"),
             StmtKind::Continue => self.simple_line(depth, b"continue-statement"),

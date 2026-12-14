@@ -622,46 +622,6 @@ impl<'a, E: ParserThrown, G: StatementDeps<'a, E>> Staged<'a, E, G> {
         first
     }
 
-    /// Parser::parse_label_body. `declaration_after_label` is the enclosing
-    /// compound statement's slot (None outside one): a C23 declaration after
-    /// a label goes there, and the label gets an empty statement.
-    fn parse_label_body<'s>(
-        mut this: Ps<'_, 's, 'a, E>,
-        mut declaration_after_label: Option<&mut Option<Node<'s, Stmt>>>,
-    ) -> Result<Option<Node<'s, Stmt>>, ParserFailure<E>> {
-        if !this.st().c_source_ {
-            return Self::parse_statement(this, None);
-        }
-        let following = this.st().tok(0)?;
-        if declaration_after_label.is_some() && following.is(TokenKind::OP_RBRACE) {
-            this.require_c_extension_token(
-                &following,
-                CEdition::C23,
-                c"a label at the end of a compound statement requires C23",
-            )?;
-        } else {
-            let body = Self::parse_statement(this.rb(), declaration_after_label.as_deref_mut())?;
-            let Some(body) = body.filter(|body| body.kind == StmtKind::Declaration) else {
-                return Ok(body);
-            };
-            let Some(slot) = declaration_after_label else {
-                return Err(ParseTokenFailure::Parse(ParseError::new(
-                    following.location,
-                    c"a label before a declaration requires an enclosing compound statement",
-                )?)
-                .into());
-            };
-            this.require_c_extension_token(
-                &following,
-                CEdition::C23,
-                c"a label before a declaration requires C23",
-            )?;
-            *slot = Some(body);
-        }
-        let empty = Self::node::<ExpressionStmt>(&this, StmtKind::Expression, following.location)?;
-        Ok(Some(empty.publish().upcast()))
-    }
-
     /// Parser::parse_control_body (every caller's statement callback is
     /// `parse_statement(p, nullptr)`).
     fn parse_control_body<'s>(
@@ -1525,23 +1485,115 @@ impl<'a, E: ParserThrown, G: StatementDeps<'a, E>> Staged<'a, E, G> {
         declaration_after_label: Option<&mut Option<Node<'s, Stmt>>>,
     ) -> Result<Option<Node<'s, Stmt>>, ParserFailure<E>> {
         let _nesting = NestingGuard::new(this.cells())?;
-        let mut attributes = AttributeChain::new();
-        if !Self::collect_attributes(this.rb(), &mut attributes, CAlignment::EndAttributes)? {
-            return Ok(None);
+        let mut labels = Vec::new();
+        let mut body = loop {
+            let following = this.st().tok(0)?;
+            if !labels.is_empty()
+                && this.st().c_source_
+                && declaration_after_label.is_some()
+                && following.is(TokenKind::OP_RBRACE)
+            {
+                this.require_c_extension_token(
+                    &following,
+                    CEdition::C23,
+                    c"a label at the end of a compound statement requires C23",
+                )?;
+            } else {
+                let mut attributes = AttributeChain::new();
+                if !Self::collect_attributes(this.rb(), &mut attributes, CAlignment::EndAttributes)?
+                {
+                    return Ok(None);
+                }
+                let token = this.st().tok(0)?;
+                let start = token.location;
+                if token.is(TokenKind::KW_CASE) {
+                    let mut label = Self::node::<CaseStmt>(&this, StmtKind::Case, start)?;
+                    this.st().next();
+                    let value = G::parse_expression(this.rb())?;
+                    label.set_child(|l| &l.value, value);
+                    if this.st().c_source_ && this.st().accept(TokenKind::OP_DOTS)? {
+                        this.require_gnu_c_extension(start, c"case ranges are a GNU C extension")?;
+                        let Some(last) = G::parse_expression(this.rb())? else {
+                            return Ok(None);
+                        };
+                        let mut range_end = Self::draft::<CaseRangeEnd>(&this)?;
+                        range_end.set_child(|r| &r.expression, Some(last));
+                        label.set_opt_ref(|l| &l.range_end, Some(range_end.publish_ref()));
+                    }
+                    if value.is_none() || !this.st().expect(TokenKind::OP_COLON)? {
+                        return Ok(None);
+                    }
+                    vector::push(&mut labels, PendingLabel::Case(label))?;
+                    continue;
+                }
+                if token.is(TokenKind::KW_DEFAULT)
+                    || (token.is_identifier() && this.st().at(TokenKind::OP_COLON, 1)?)
+                {
+                    let kind = if token.is_identifier() {
+                        StmtKind::Labeled
+                    } else {
+                        StmtKind::Default
+                    };
+                    let mut label = Self::node::<LabeledStmt>(&this, kind, start)?;
+                    if token.is_identifier() {
+                        let name = this.st().identifier_at(0)?.must();
+                        label.set_ident(|l| &l.label, Some(Self::local_label_ident(&this, name)));
+                    }
+                    this.st().next();
+                    if !this.st().expect(TokenKind::OP_COLON)? {
+                        return Ok(None);
+                    }
+                    vector::push(&mut labels, PendingLabel::NamedOrDefault(label))?;
+                    continue;
+                }
+                let Some(body) =
+                    Self::parse_unlabeled_statement(this.rb(), attributes.head(), token)?
+                else {
+                    return Ok(None);
+                };
+                if labels.is_empty() || !this.st().c_source_ || body.kind != StmtKind::Declaration {
+                    break body;
+                }
+                let Some(slot) = declaration_after_label else {
+                    return Err(ParseTokenFailure::Parse(ParseError::new(
+                        following.location,
+                        c"a label before a declaration requires an enclosing compound statement",
+                    )?)
+                    .into());
+                };
+                this.require_c_extension_token(
+                    &following,
+                    CEdition::C23,
+                    c"a label before a declaration requires C23",
+                )?;
+                *slot = Some(body);
+            }
+            // A C23 free label has an implicit null statement.
+            let empty =
+                Self::node::<ExpressionStmt>(&this, StmtKind::Expression, following.location)?;
+            break empty.publish().upcast();
+        };
+        for label in labels.into_iter().rev() {
+            body = match label {
+                PendingLabel::Case(mut label) => {
+                    label.set_child(|l| &l.body, Some(body));
+                    label.publish().upcast()
+                }
+                PendingLabel::NamedOrDefault(mut label) => {
+                    label.set_child(|l| &l.body, Some(body));
+                    label.publish().upcast()
+                }
+            };
         }
-        let attributes = attributes.head();
-        let start = this.st().location()?;
-        let token = this.st().tok(0)?;
-        if token.is_identifier() && this.st().at(TokenKind::OP_COLON, 1)? {
-            let mut label = Self::node::<LabeledStmt>(&this, StmtKind::Labeled, start)?;
-            let name = this.st().identifier_at(0)?.must();
-            label.set_ident(|l| &l.label, Some(Self::local_label_ident(&this, name)));
-            this.st().next();
-            this.st().next();
-            let body = Self::parse_label_body(this.rb(), declaration_after_label)?;
-            label.set_child(|l| &l.body, body);
-            return Ok(body.map(|_| label.publish().upcast()));
-        }
+        Ok(Some(body))
+    }
+
+    fn parse_unlabeled_statement<'s>(
+        mut this: Ps<'_, 's, 'a, E>,
+        attributes: Option<RefNode<'s, Attribute>>,
+        token: ParseToken,
+    ) -> Result<Option<Node<'s, Stmt>>, ParserFailure<E>> {
+        let start = token.location;
         if Self::is_statement_coroutine_keyword(this.rb(), &token, TokenKind::KW_CO_RETURN, 2)? {
             this.st().next();
             let mut operand = None;
@@ -1653,37 +1705,6 @@ impl<'a, E: ParserThrown, G: StatementDeps<'a, E>> Staged<'a, E, G> {
                 Self::read_statement(this, Self::parse_value_statement, None)
             }
             TokenKind::KW_ASM => Self::parse_asm(this),
-            TokenKind::KW_CASE => {
-                let mut label = Self::node::<CaseStmt>(&this, StmtKind::Case, start)?;
-                this.st().next();
-                let value = G::parse_expression(this.rb())?;
-                label.set_child(|l| &l.value, value);
-                if this.st().c_source_ && this.st().accept(TokenKind::OP_DOTS)? {
-                    this.require_gnu_c_extension(start, c"case ranges are a GNU C extension")?;
-                    let Some(last) = G::parse_expression(this.rb())? else {
-                        return Ok(None);
-                    };
-                    let mut range_end = Self::draft::<CaseRangeEnd>(&this)?;
-                    range_end.set_child(|r| &r.expression, Some(last));
-                    label.set_opt_ref(|l| &l.range_end, Some(range_end.publish_ref()));
-                }
-                if value.is_none() || !this.st().expect(TokenKind::OP_COLON)? {
-                    return Ok(None);
-                }
-                let body = Self::parse_label_body(this.rb(), declaration_after_label)?;
-                label.set_child(|l| &l.body, body);
-                Ok(body.map(|_| label.publish().upcast()))
-            }
-            TokenKind::KW_DEFAULT => {
-                let mut label = Self::node::<LabeledStmt>(&this, StmtKind::Default, start)?;
-                this.st().next();
-                if !this.st().expect(TokenKind::OP_COLON)? {
-                    return Ok(None);
-                }
-                let body = Self::parse_label_body(this.rb(), declaration_after_label)?;
-                label.set_child(|l| &l.body, body);
-                Ok(body.map(|_| label.publish().upcast()))
-            }
             _ => Self::parse_declaration_or_expression_statement(this, attributes),
         }
     }

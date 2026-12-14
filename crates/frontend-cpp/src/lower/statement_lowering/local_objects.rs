@@ -741,6 +741,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         local: &mut Option<GraphRef<'u, Entity>>,
         single: &mut bool,
     ) -> Result<(), EmissionFailure> {
+        let stmt = Unlabeled(stmt);
         crate::compat::cpp_try!(self.check_stack(stmt.location));
         match stmt.kind {
             StmtKind::Compound => {
@@ -851,16 +852,6 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
             ),
             StmtKind::RangeFor => self.returned_local(
                 stmt.cast::<RangeForStmt>().get().body.get().must(),
-                local,
-                single,
-            ),
-            StmtKind::Case => self.returned_local(
-                stmt.cast::<CaseStmt>().get().body.get().must(),
-                local,
-                single,
-            ),
-            StmtKind::Default | StmtKind::Labeled => self.returned_local(
-                stmt.cast::<LabeledStmt>().get().body.get().must(),
                 local,
                 single,
             ),

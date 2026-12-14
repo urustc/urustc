@@ -9,8 +9,8 @@ use super::ast_expressions_h::{
 use super::ast_statements_h::{
     AmbiguousStmt, AsmStmt, CaseStmt, ChosenReading, CompoundStmt, ConditionDeclaration,
     ConditionalLoopStmt, DeclarationStmt, DoStmt, ExpressionStmt, ForStmt, GotoStmt, IfStmt,
-    LabeledStmt, LiveElse, LiveThen, RangeForStmt, StatementExprValue, Stmt, StmtKind, TryStmt,
-    ValueStmt,
+    LabelBody, LabeledStmt, LiveElse, LiveThen, RangeForStmt, StatementExprValue, Stmt, StmtKind,
+    TryStmt, Unlabeled, ValueStmt,
 };
 use super::ast_types_h::{Declarator, Initializer, InitializerKind};
 use super::binding_records_h::VariableInitializer;
@@ -838,8 +838,36 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         Ok(live)
     }
 
-    pub fn count_returns(&self, stmt: Node<'u, Stmt>, live: u32) -> Result<u32, EmissionFailure> {
+    pub fn count_returns(
+        &self,
+        mut stmt: Node<'u, Stmt>,
+        live: u32,
+    ) -> Result<u32, EmissionFailure> {
         crate::compat::cpp_try!(self.check_stack(stmt.location));
+        while let Some(body) = LabelBody(stmt) {
+            if stmt.kind == StmtKind::Labeled {
+                let labeled = stmt.cast::<LabeledStmt>();
+                let label_key = labeled.label.ptr().cast();
+                crate::compat::cpp_try!(self.label_live_.set(
+                    label_key,
+                    if live == Self::kNoLive {
+                        0
+                    } else {
+                        live.wrapping_add(1)
+                    },
+                ));
+                crate::compat::cpp_try!(
+                    self.label_contexts_
+                        .set(label_key, self.scan_contexts_.get())
+                );
+                if self.scan_floor_.get() != 0 {
+                    crate::compat::cpp_try!(
+                        self.label_floors_.set(label_key, self.scan_floor_.get())
+                    );
+                }
+            }
+            stmt = body;
+        }
         match stmt.kind {
             StmtKind::Compound => {
                 let mut inner = live;
@@ -990,34 +1018,6 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                 ));
                 crate::compat::cpp_try!(self.count_returns(lp.get().body.get().must(), inner));
                 Ok(live)
-            }
-            StmtKind::Case => {
-                self.count_returns(stmt.cast::<CaseStmt>().get().body.get().must(), live)
-            }
-            StmtKind::Labeled => {
-                let labeled = stmt.cast::<LabeledStmt>();
-                let label_key = labeled.label.ptr().cast();
-                crate::compat::cpp_try!(self.label_live_.set(
-                    label_key,
-                    if live == Self::kNoLive {
-                        0
-                    } else {
-                        live.wrapping_add(1)
-                    },
-                ));
-                crate::compat::cpp_try!(
-                    self.label_contexts_
-                        .set(label_key, self.scan_contexts_.get())
-                );
-                if self.scan_floor_.get() != 0 {
-                    crate::compat::cpp_try!(
-                        self.label_floors_.set(label_key, self.scan_floor_.get())
-                    );
-                }
-                self.count_returns(labeled.get().body.get().must(), live)
-            }
-            StmtKind::Default => {
-                self.count_returns(stmt.cast::<LabeledStmt>().get().body.get().must(), live)
             }
             StmtKind::Try => {
                 let attempt = stmt.cast::<TryStmt>();
@@ -1506,8 +1506,18 @@ fn emit_analyzed_asm<'p, 'a, 'u, R>(
 
 impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
     #[inline(never)]
-    pub fn statement(&self, stmt: Node<'u, Stmt>) -> Result<(), EmissionFailure> {
+    pub fn statement(&self, mut stmt: Node<'u, Stmt>) -> Result<(), EmissionFailure> {
         crate::compat::cpp_try!(self.check_stack(stmt.location));
+        while let Some(body) = LabelBody(stmt) {
+            let _debug = DebugScope::new(self, stmt.location)?;
+            let block = if stmt.kind == StmtKind::Labeled {
+                self.goto_label(stmt.cast::<LabeledStmt>().get().label.get().must())?
+            } else {
+                self.switch_label(stmt)?
+            };
+            self.enter_label(block)?;
+            stmt = body;
+        }
         let _debug = crate::compat::cpp_try!(DebugScope::new(self, stmt.location));
         if self.terminated_.get() && !crate::compat::cpp_try!(self.reachable_label(stmt)) {
             let chosen = ChosenReading(stmt);
@@ -1578,23 +1588,6 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
             StmtKind::For => self.for_statement(stmt.cast()),
             StmtKind::RangeFor => self.range_for_statement(stmt.cast()),
             StmtKind::Switch => self.switch_statement(stmt.cast()),
-            StmtKind::Case | StmtKind::Default => {
-                let label = crate::compat::cpp_try!(self.switch_label(stmt));
-                crate::compat::cpp_try!(self.enter_label(label));
-                let body = if stmt.kind == StmtKind::Case {
-                    stmt.cast::<CaseStmt>().get().body.get().must()
-                } else {
-                    stmt.cast::<LabeledStmt>().get().body.get().must()
-                };
-                self.statement(body)
-            }
-            StmtKind::Labeled => {
-                let labeled = stmt.cast::<LabeledStmt>();
-                let block =
-                    crate::compat::cpp_try!(self.goto_label(labeled.get().label.get().must()));
-                crate::compat::cpp_try!(self.enter_label(block));
-                self.statement(labeled.get().body.get().must())
-            }
             StmtKind::Goto => self.goto_statement(stmt.cast::<GotoStmt>()),
             StmtKind::Break => {
                 let target = self.jumps_.last().must();
@@ -2023,29 +2016,24 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         Ok(())
     }
 
-    pub fn scan_switch_labels(&self, stmt: Node<'u, Stmt>) -> Result<(), EmissionFailure> {
+    pub fn scan_switch_labels(&self, mut stmt: Node<'u, Stmt>) -> Result<(), EmissionFailure> {
+        while let Some(body) = LabelBody(stmt) {
+            if stmt.kind != StmtKind::Labeled {
+                let kind = if stmt.kind == StmtKind::Case {
+                    BlockKind::SwitchCase
+                } else {
+                    BlockKind::SwitchDefault
+                };
+                let block = self.new_block(kind)?;
+                self.switch_labels_.push(SwitchLabels {
+                    statement: stmt,
+                    block,
+                })?;
+                self.switch_blocks_.set(stmt.as_ptr().cast(), block)?;
+            }
+            stmt = body;
+        }
         match stmt.kind {
-            StmtKind::Case => {
-                let block = crate::compat::cpp_try!(self.new_block(BlockKind::SwitchCase));
-                crate::compat::cpp_try!(self.switch_labels_.push(SwitchLabels {
-                    statement: stmt,
-                    block,
-                }));
-                crate::compat::cpp_try!(self.switch_blocks_.set(stmt.as_ptr().cast(), block));
-                self.scan_switch_labels(stmt.cast::<CaseStmt>().get().body.get().must())
-            }
-            StmtKind::Default => {
-                let block = crate::compat::cpp_try!(self.new_block(BlockKind::SwitchDefault));
-                crate::compat::cpp_try!(self.switch_labels_.push(SwitchLabels {
-                    statement: stmt,
-                    block,
-                }));
-                crate::compat::cpp_try!(self.switch_blocks_.set(stmt.as_ptr().cast(), block));
-                self.scan_switch_labels(stmt.cast::<LabeledStmt>().get().body.get().must())
-            }
-            StmtKind::Labeled => {
-                self.scan_switch_labels(stmt.cast::<LabeledStmt>().get().body.get().must())
-            }
             StmtKind::Ambiguous => self.scan_switch_labels(AmbiguousStmt::reading(stmt.cast())),
             StmtKind::Compound => {
                 for item in stmt.cast::<CompoundStmt>().get().items.iter() {

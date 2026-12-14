@@ -991,36 +991,38 @@ impl<'a> Analyzer<'a> {
     #[inline(never)]
     pub(in super::super) fn statement(
         &self,
-        stmt: Node<'a, Stmt>,
+        mut stmt: Node<'a, Stmt>,
         scope: ArenaNode<'a, Scope>,
     ) -> Result<(), AnalyzerFailure> {
         crate::compat::cpp_try!(Self::check_stack(self, stmt.location));
-        let has_body = self.semantic() && !self.body_.is_null();
-        let has_switch = has_body && self.has_switch();
-        let initialized = if has_switch {
-            self.switch_ref(|s| s.initialized).unwrap_or(0)
-        } else {
-            0
-        };
-        if self.deferring_reserved_.get() != 0 && has_body {
-            if self.deferred_reserved_call() {
-                return Ok(());
-            }
-            if !self.body_field(|b| &b.pattern).unwrap_or(true) {
-                crate::compat::cpp_try!(self.deferrable_statement(stmt, scope));
+        loop {
+            let has_body = self.semantic() && !self.body_.is_null();
+            let has_switch = has_body && self.has_switch();
+            let initialized = if has_switch {
+                self.switch_ref(|s| s.initialized).unwrap_or(0)
             } else {
-                crate::compat::cpp_try!(self.scoped_statement(stmt, scope, true));
+                0
+            };
+            if self.deferring_reserved_.get() != 0 && has_body {
+                if self.deferred_reserved_call() {
+                    return Ok(());
+                }
+                if !self.body_field(|b| &b.pattern).unwrap_or(true) {
+                    crate::compat::cpp_try!(self.deferrable_statement(stmt, scope));
+                } else {
+                    crate::compat::cpp_try!(self.scoped_statement(stmt, scope, true));
+                }
+            } else {
+                crate::compat::cpp_try!(self.scoped_statement(stmt, scope, has_body));
             }
-        } else {
-            crate::compat::cpp_try!(self.scoped_statement(stmt, scope, has_body));
-        }
-        if has_switch
-            && ChosenReading(stmt).kind != StmtKind::Declaration
-            && stmt.kind != StmtKind::Case
-            && stmt.kind != StmtKind::Default
-            && stmt.kind != StmtKind::Labeled
-        {
-            self.switch_mut(|s| s.initialized = initialized);
+            if let Some(body) = LabelBody(stmt) {
+                stmt = body;
+                continue;
+            }
+            if has_switch && ChosenReading(stmt).kind != StmtKind::Declaration {
+                self.switch_mut(|s| s.initialized = initialized);
+            }
+            break;
         }
         Ok(())
     }
@@ -1196,7 +1198,7 @@ impl<'a> Analyzer<'a> {
                         self.expression(end.get().expression.get(), scope, false)?;
                     }
                 }
-                self.statement(s_ref.body.get().must(), scope)
+                Ok(())
             }
             StmtKind::Default => {
                 if has_body {
@@ -1234,7 +1236,7 @@ impl<'a> Analyzer<'a> {
                     }
                     self.switch_mut(|c| c.has_default = true);
                 }
-                self.statement(stmt.cast::<LabeledStmt>().get().body.get().must(), scope)
+                Ok(())
             }
             StmtKind::Labeled => {
                 if has_body {
@@ -1245,7 +1247,7 @@ impl<'a> Analyzer<'a> {
                         self.label_statement(stmt.cast::<LabeledStmt>(), scope_ref)
                     );
                 }
-                self.statement(stmt.cast::<LabeledStmt>().get().body.get().must(), scope)
+                Ok(())
             }
             StmtKind::Return => {
                 if has_body

@@ -73,23 +73,16 @@ fn SwitchTarget<'a>(
     fallback: &mut Option<Node<'a, Stmt>>,
     depth: u32,
 ) -> Option<Node<'a, Stmt>> {
-    let stmt = stmt?;
+    let mut stmt = stmt?;
     if depth > 256 {
         return None;
     }
-    match stmt.kind {
-        StmtKind::Compound => {
-            let block = stmt.cast::<CompoundStmt>();
-            for item in block.get().items.iter() {
-                if let Some(found) =
-                    SwitchTarget(Some(item), value, fallback, depth.wrapping_add(1))
-                {
-                    return Some(found);
-                }
-            }
-            None
+    // Only nested blocks consume the depth budget.
+    while let Some(body) = LabelBody(stmt) {
+        if stmt.kind == StmtKind::Default && fallback.is_none() {
+            *fallback = Some(stmt);
         }
-        StmtKind::Case => {
+        if stmt.kind == StmtKind::Case {
             let label = stmt.cast::<CaseStmt>();
             let ty = value.r#type().must();
             if let Some(end) = label.get().range_end.get() {
@@ -113,46 +106,21 @@ fn SwitchTarget<'a>(
             {
                 return Some(stmt);
             }
-            SwitchTarget(
-                label.get().body.get(),
-                value,
-                fallback,
-                depth.wrapping_add(1),
-            )
         }
-        StmtKind::Default => {
-            if fallback.is_none() {
-                *fallback = Some(stmt);
-            }
-            SwitchTarget(
-                stmt.cast::<LabeledStmt>().get().body.get(),
-                value,
-                fallback,
-                depth.wrapping_add(1),
-            )
-        }
-        StmtKind::Labeled => SwitchTarget(
-            stmt.cast::<LabeledStmt>().get().body.get(),
-            value,
-            fallback,
-            depth.wrapping_add(1),
-        ),
-        _ => None,
+        stmt = body;
     }
+    if stmt.kind == StmtKind::Compound {
+        for item in stmt.cast::<CompoundStmt>().get().items.iter() {
+            if let Some(found) = SwitchTarget(Some(item), value, fallback, depth.wrapping_add(1)) {
+                return Some(found);
+            }
+        }
+    }
+    None
 }
 
-fn Declares(mut stmt: Node<'_, Stmt>) -> bool {
-    while stmt.kind == StmtKind::Case
-        || stmt.kind == StmtKind::Default
-        || stmt.kind == StmtKind::Labeled
-    {
-        stmt = if stmt.kind == StmtKind::Case {
-            stmt.cast::<CaseStmt>().get().body.get().must()
-        } else {
-            stmt.cast::<LabeledStmt>().get().body.get().must()
-        };
-    }
-    ChosenReading(stmt).kind == StmtKind::Declaration
+fn Declares(stmt: Node<'_, Stmt>) -> bool {
+    ChosenReading(Unlabeled(stmt)).kind == StmtKind::Declaration
 }
 
 impl<'e, 'a> ConstantInterpreter<'e, 'a> {
@@ -1980,31 +1948,22 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
 
     pub(super) fn execute(
         &mut self,
-        stmt: Node<'a, Stmt>,
+        mut stmt: Node<'a, Stmt>,
         flow: &mut Flow,
         result: &mut ConstEvalResult<'a>,
     ) -> Result<bool, AnalyzerFailure> {
-        if !cpp_try!(self.step(stmt.location)) {
-            return Ok(false);
-        }
-        if let Some(seeking) = self.seeking_ {
-            match stmt.kind {
-                StmtKind::Compound => {
-                    return self.compound(stmt.cast::<CompoundStmt>(), flow, result);
-                }
-                StmtKind::Case | StmtKind::Default | StmtKind::Labeled => {
-                    let inner = if stmt.kind == StmtKind::Case {
-                        stmt.cast::<CaseStmt>().get().body.get().must()
-                    } else {
-                        stmt.cast::<LabeledStmt>().get().body.get().must()
-                    };
-                    if stmt == seeking {
-                        self.seeking_ = None;
-                    }
-                    return self.execute(inner, flow, result);
-                }
-                _ => return Ok(true),
+        loop {
+            if !cpp_try!(self.step(stmt.location)) {
+                return Ok(false);
             }
+            let Some(body) = LabelBody(stmt) else { break };
+            if Some(stmt) == self.seeking_ {
+                self.seeking_ = None;
+            }
+            stmt = body;
+        }
+        if self.seeking_.is_some() && stmt.kind != StmtKind::Compound {
+            return Ok(true);
         }
         let statement = self.region();
         let location = stmt.location;
@@ -2146,16 +2105,6 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             StmtKind::RangeFor => self.range_for(stmt.cast(), flow, result),
             StmtKind::Try => self.execute_substatement(
                 stmt.cast::<TryStmt>().get().body.get().must().upcast(),
-                flow,
-                result,
-            ),
-            StmtKind::Case => self.execute(
-                stmt.cast::<CaseStmt>().get().body.get().must(),
-                flow,
-                result,
-            ),
-            StmtKind::Default | StmtKind::Labeled => self.execute(
-                stmt.cast::<LabeledStmt>().get().body.get().must(),
                 flow,
                 result,
             ),

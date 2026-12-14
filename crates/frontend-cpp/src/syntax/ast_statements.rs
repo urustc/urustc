@@ -334,6 +334,28 @@ impl AmbiguousStmt {
     pub const kMaxReadings: u32 = 4;
 }
 
+/// Follow one label without entering another statement visitor.
+pub fn LabelBody(stmt: Node<'_, Stmt>) -> Option<Node<'_, Stmt>> {
+    match stmt.kind {
+        StmtKind::Case => stmt.cast::<CaseStmt>().get().body.get(),
+        StmtKind::Default | StmtKind::Labeled => stmt.cast::<LabeledStmt>().get().body.get(),
+        _ => None,
+    }
+}
+
+pub fn Unlabeled(mut stmt: Node<'_, Stmt>) -> Node<'_, Stmt> {
+    while let Some(body) = LabelBody(stmt) {
+        stmt = body;
+    }
+    stmt
+}
+
+// Parsing and cloning both publish arena nodes from the body outwards.
+pub(crate) enum PendingLabel<C, L> {
+    Case(C),
+    NamedOrDefault(L),
+}
+
 /// The statement selected during analysis, or the original ordinary statement.
 pub fn ChosenReading(stmt: Node<'_, Stmt>) -> Node<'_, Stmt> {
     if let Some(ambiguous) = stmt.downcast::<AmbiguousStmt>() {

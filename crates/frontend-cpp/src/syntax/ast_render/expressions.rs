@@ -1271,26 +1271,26 @@ impl<'out, 'ast> SyntaxRenderer<'out, 'ast> {
                     crate::compat::cpp_try!(self.text(b")"));
                     crate::compat::cpp_try!(self.statement(lp.body.get().expect("body")));
                 }
-                StmtKind::Case => {
-                    let label = stmt.cast::<CaseStmt>().get();
-                    crate::compat::cpp_try!(self.text(b"case"));
-                    crate::compat::cpp_try!(self.expression(label.value.get().expect("value")));
-                    if let Some(range_end) = label.range_end.get() {
-                        self.text(b"...")?;
-                        self.expression(range_end.get().expression.get().expect("expression"))?;
+                StmtKind::Case | StmtKind::Default | StmtKind::Labeled => {
+                    let mut stmt = stmt;
+                    while let Some(body) = LabelBody(stmt) {
+                        if stmt.kind == StmtKind::Case {
+                            let label = stmt.cast::<CaseStmt>().get();
+                            self.text(b"case")?;
+                            self.expression(label.value.get().expect("value"))?;
+                            if let Some(end) = label.range_end.get() {
+                                self.text(b"...")?;
+                                self.expression(end.get().expression.get().expect("expression"))?;
+                            }
+                        } else if stmt.kind == StmtKind::Default {
+                            self.text(b"default")?;
+                        } else {
+                            self.identifier(stmt.cast::<LabeledStmt>().get().label.get())?;
+                        }
+                        self.text(b":")?;
+                        stmt = body;
                     }
-                    crate::compat::cpp_try!(self.text(b":"));
-                    crate::compat::cpp_try!(self.statement(label.body.get().expect("body")));
-                }
-                StmtKind::Default | StmtKind::Labeled => {
-                    let label = stmt.cast::<LabeledStmt>().get();
-                    if stmt.kind == StmtKind::Default {
-                        crate::compat::cpp_try!(self.text(b"default"));
-                    } else {
-                        crate::compat::cpp_try!(self.identifier(label.label.get()));
-                    }
-                    crate::compat::cpp_try!(self.text(b":"));
-                    crate::compat::cpp_try!(self.statement(label.body.get().expect("body")));
+                    self.statement(stmt)?;
                 }
                 StmtKind::Asm => crate::compat::cpp_try!(self.text(b"asm(...);")),
                 StmtKind::Break => crate::compat::cpp_try!(self.text(b"break;")),

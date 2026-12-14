@@ -717,6 +717,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         stmt: Node<'u, Stmt>,
         alive: &mut bool,
     ) -> Result<bool, EmissionFailure> {
+        let stmt = Unlabeled(stmt);
         crate::compat::cpp_try!(self.check_stack(stmt.location));
         match stmt.kind {
             StmtKind::Compound => {
@@ -799,12 +800,6 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                     return Ok(true);
                 }
                 self.body_unwinds(loop_.get().body.get().must(), &mut inner)
-            }
-            StmtKind::Case => {
-                self.body_unwinds(stmt.cast::<CaseStmt>().get().body.get().must(), alive)
-            }
-            StmtKind::Default | StmtKind::Labeled => {
-                self.body_unwinds(stmt.cast::<LabeledStmt>().get().body.get().must(), alive)
             }
             _ => Ok(*alive && crate::compat::cpp_try!(self.statement_may_throw(stmt))),
         }
