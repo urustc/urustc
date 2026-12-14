@@ -1,0 +1,231 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full-boost:
+        type: boolean
+        description: Replay all recovered Boost projects
+        default: false
+  schedule:
+    - cron: '33 5 * * 1'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CPPGM_SKIP_DEV_REBUILD: 1
+  CPPGM_LOWIR_DIRECT_TEXT_COMPARE: 1
+
+jobs:
+  rust:
+    name: Rust quality and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/audit"
+          . "$RUNNER_TEMP/audit/bin/activate"
+          pip install -r tools/requirements.txt
+          make quality
+          python3 -m unittest discover -s tools
+      - name: Check the standalone student export
+        run: |
+          python3 tools/export_assignment.py utf8-decode "$RUNNER_TEMP/starter"
+          cd "$RUNNER_TEMP/starter"
+          cargo test --offline --locked --no-run
+          if cargo test --offline --locked > starter.log 2>&1; then exit 1; fi
+          grep '0 passed; 6 failed' starter.log
+      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --release
+
+  strict:
+    name: Assignments / Ubuntu ${{ matrix.ubuntu }} / ${{ matrix.host }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.ubuntu }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['24.04', '26.04']
+        host: [g++, clang++]
+    env:
+      CXX: ${{ matrix.host }}
+      CPPGM_HOST_CXX: ${{ matrix.host }}
+      CPPGM_BUILD_HOST_CXX: /usr/bin/${{ matrix.host }}
+      CPPGM_STDLIB_FLAGS: ${{ matrix.host == 'clang++' && '-stdlib=libc++' || '' }}
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl gdb git perl python3 xz-utils
+          if [ "$CXX" = clang++ ]; then
+            apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
+          fi
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - name: Build Rust tools and stage the pinned tests
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/validation/cppgm"
+          python3 tools/validation.py --stage target/validation
+          perl target/validation/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
+          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+      - name: Strict assignment report
+        working-directory: target/validation
+        run: |
+          make test-report-nobuild 2>&1 | tee "$RUNNER_TEMP/strict.log"
+          sha256sum -c rust.sha256
+          python3 scripts/internal_test_badges.py record "$RUNNER_TEMP/strict.log" "$RUNNER_TEMP/internal-tests.json"
+      - name: Archive the tested build
+        if: matrix.ubuntu == '26.04' && matrix.host == 'g++'
+        run: |
+          tar -C target/release -czf "$RUNNER_TEMP/tools.tar.gz" \
+            cppgm pptoken posttoken ppexpr preproc abimangle lowir lowir2native lowiropt
+      - uses: actions/upload-artifact@v6
+        if: matrix.ubuntu == '26.04' && matrix.host == 'g++'
+        with:
+          name: urc-linux-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/tools.tar.gz
+            ${{ runner.temp }}/internal-tests.json
+            ${{ runner.temp }}/strict.log
+          if-no-files-found: error
+          retention-days: 14
+      - name: Debug info and target features
+        working-directory: target/validation
+        run: make test-debuginfo-nobuild test-target-features-nobuild
+      - name: Build cppgm from Rust and test the generated tools through PA5
+        working-directory: target/validation
+        run: |
+          make -C pa35 test-through-pa5 CXX=../dev/cppgm CPPGM_HOST_CXX="$CPPGM_HOST_CXX" CPPGM_STDLIB_FLAGS="$CPPGM_STDLIB_FLAGS"
+          sha256sum -c rust.sha256
+
+  extended:
+    name: ${{ matrix.suite }}
+    needs: strict
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [C-and-i386, AArch64, PA36, LowIR, reuse, course]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CXX: g++
+      CPPGM_HOST_CXX: g++
+      CPPGM_STDLIB_FLAGS: ''
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git perl python3 xz-utils
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: ./.github/actions/validation
+        with:
+          revision: ${{ github.sha }}
+      - if: matrix.suite == 'LowIR'
+        uses: ./.github/actions/rust
+      - if: matrix.suite == 'LowIR'
+        run: |
+          cargo rustc --locked --release -p urc-c-api --lib --crate-type staticlib,cdylib
+          for ext in a so; do cp target/release/liburc_c_api.$ext target/validation/dev/libcppgm_lowir.$ext; done
+      - if: matrix.suite == 'course'
+        run: make course-test BIN_DIR="$RUNNER_TEMP/tested"
+      - name: Validate with the tested build
+        if: matrix.suite != 'course'
+        working-directory: target/validation
+        run: |
+          bash ../../tools/check_suite.sh "${{ matrix.suite }}"
+          sha256sum -c rust.sha256
+      - uses: actions/upload-artifact@v6
+        if: always() && matrix.suite == 'C-and-i386'
+        with:
+          name: c-conformance
+          path: ${{ runner.temp }}/c-conformance/*.json
+
+  upstream-language:
+    needs: strict
+    uses: ./.github/workflows/upstream-cxx11.yml
+
+  boost-language:
+    needs: strict
+    uses: ./.github/workflows/boost-language.yml
+    with:
+      full: ${{ inputs.full-boost || false }}
+
+  assignment-badge:
+    needs: strict
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: benchmark-badge-publication
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: benchmark-badges
+          path: badge-branch
+      - uses: actions/download-artifact@v7
+        with:
+          name: urc-linux-${{ github.sha }}
+          path: artifact
+      - run: bash tools/publish.sh assignments "$GITHUB_SHA"
+
+  wasi:
+    name: Rebuild the published WASI objects with urc.wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - name: Install pinned WASI tools
+        run: |
+          rustup target add wasm32-wasip1
+          perl validation/cppgm/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
+          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+          echo "WASI_SDK_PATH=$RUNNER_TEMP/wasm-tools/wasi-sdk" >> "$GITHUB_ENV"
+      - run: make wasm
+      - name: Check 547 objects and the linked module
+        run: |
+          archive=cppgm-v0.13.9-wasm32-wasip1.tar.gz
+          curl -fLsS --retry 3 -o "$archive" "https://github.com/vishvananda/cppgm/releases/download/v0.13.9/$archive"
+          echo "11cff9ce5dcc2a6482a956223673a21123b29b6dd44b8c6fa9ef0042bbb88c51  $archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/reference"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/reference"
+          bundle=$(dirname "$(find "$RUNNER_TEMP/reference" -name unpack_wasi_inputs.py -print -quit)")
+          python3 tools/verify_wasm.py target/wasm32-wasip1/release/urc.wasm "$bundle" --jobs 2

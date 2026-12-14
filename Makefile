@@ -24,3 +24,7 @@ course-test:
 .PHONY: wasm
 wasm:
 	sh tools/wasm.sh
+
+.PHONY: validation
+validation:
+	$(PYTHON) tools/validation.py $(if $(BIN_DIR),--bin-dir "$(BIN_DIR)",)

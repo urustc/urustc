@@ -1,0 +1,133 @@
+name: Measure a tested compiler
+on:
+  workflow_call:
+    inputs:
+      suite:
+        type: string
+        required: true
+      revision:
+        type: string
+        required: true
+      run:
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  measure:
+    name: ${{ inputs.suite }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      CXX: g++
+      CPPGM_HOST_CXX: g++
+      CPPGM_STDLIB_FLAGS: ''
+      CPPGM_WARNINGS_AS_ERRORS: '1'
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SUITE: ${{ inputs.suite }}
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git perl python3
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.revision }}
+          submodules: true
+          persist-credentials: false
+      - uses: ./.github/actions/validation
+        with:
+          revision: ${{ inputs.revision }}
+          run: ${{ inputs.run }}
+      - name: Cache pinned public sources
+        if: inputs.suite == 'public'
+        uses: actions/cache@v4
+        with:
+          path: target/validation/obj/public-benchmarks/src
+          key: public-${{ hashFiles('target/validation/benchmarks/public/**') }}
+      - name: Cache pinned Boost archive
+        if: inputs.suite == 'boost'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/boost_1_92_0.tar.bz2
+          key: boost-1.92.0-5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c
+      - name: Measure and retain the upstream evidence
+        working-directory: target/validation
+        id: measure
+        run: |
+          bash ../../tools/benchmark.sh "$SUITE"
+          sha256sum -c rust.sha256
+      - uses: actions/upload-artifact@v6
+        if: always() && steps.measure.outputs.files != ''
+        with:
+          name: evidence-${{ inputs.suite }}
+          path: ${{ steps.measure.outputs.files }}
+          if-no-files-found: error
+          retention-days: 14
+
+  arm:
+    needs: measure
+    if: inputs.suite == 'arm'
+    runs-on: ubuntu-24.04-arm
+    container: ubuntu:26.04
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.revision }}
+          submodules: true
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: evidence-arm
+          path: kernels
+      - run: |
+          python3 validation/cppgm/scripts/aarch64_benchmarks.py measure kernels timings --blocks 2
+          cat timings/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: arm64-timings
+          path: timings
+
+  publish:
+    needs: measure
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      !contains(fromJSON('["llvm", "arm", "pa36"]'), inputs.suite)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: benchmark-badge-publication
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.revision }}
+          submodules: true
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: benchmark-badges
+          path: badge-branch
+      - uses: actions/download-artifact@v7
+        with:
+          name: evidence-${{ inputs.suite }}
+          path: artifact
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+          SUITE: ${{ inputs.suite }}
+        run: bash tools/publish.sh "$SUITE" "$REVISION"

@@ -1,0 +1,25 @@
+name: Stage tested Rust binaries
+description: Unpack the exact tested tools over a clean archive of the pinned validation suite
+inputs:
+  revision:
+    required: true
+    description: Compiler commit
+  run:
+    description: Tests workflow run
+    default: ${{ github.run_id }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v7
+      with:
+        name: urc-linux-${{ inputs.revision }}
+        run-id: ${{ inputs.run }}
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/tested
+    - shell: bash
+      run: |
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        git config --global --add safe.directory "$GITHUB_WORKSPACE/validation/cppgm"
+        tar -xzf "$RUNNER_TEMP/tested/tools.tar.gz" -C "$RUNNER_TEMP/tested"
+        python3 tools/validation.py --bin-dir "$RUNNER_TEMP/tested" --stage target/validation
+        target/validation/dev/cppgm --version

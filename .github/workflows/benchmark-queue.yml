@@ -1,0 +1,80 @@
+name: Benchmark queue
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        description: Measure the most recent tested build of this commit
+        options: [all, public, internal, index-cpp, simdjson, boost, godot, self-build, wasm, wasm-selfbuild, llvm, arm, pa36]
+        default: all
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_run' && 'hosted-benchmark-batches' || github.run_id }}
+  queue: max
+
+jobs:
+  select:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'run-benchmarks')
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+      revision: ${{ steps.select.outputs.revision }}
+      suites: ${{ steps.select.outputs.suites }}
+    steps:
+      - uses: actions/github-script@v8
+        id: select
+        with:
+          script: |
+            const {workflow_run: main, pull_request: pr, inputs} = context.payload;
+            const revision = main ? main.head_sha : context.sha;
+            const name = 'urc-linux-' + revision;
+            const {owner, repo} = context.repo;
+            const candidates = main ? [main] : (await github.rest.actions.listWorkflowRuns({
+              owner, repo, workflow_id: 'tests.yml', head_sha: pr ? pr.head.sha : revision,
+              event: pr ? 'pull_request' : undefined
+            })).data.workflow_runs;
+            for (const run of candidates) {
+              if (!pr && run.head_repository?.full_name !== context.repo.owner + '/' + repo) continue;
+              if (!pr && !['push', 'workflow_dispatch', 'schedule'].includes(run.event)) continue;
+              const {data} = await github.rest.actions.listWorkflowRunArtifacts({owner, repo, run_id: run.id, name});
+              if (!data.artifacts.some(a => !a.expired && a.name === name)) continue;
+              const all = ['public', 'internal', 'index-cpp', 'simdjson', 'boost', 'godot',
+                           'self-build', 'wasm', 'wasm-selfbuild', 'llvm', 'arm', 'pa36'];
+              core.setOutput('suites', JSON.stringify(inputs?.suite && inputs.suite !== 'all' ? [inputs.suite] : all));
+              core.setOutput('run', String(run.id));
+              core.setOutput('revision', revision);
+              return;
+            }
+            core.setFailed('No strict-tested Rust build for this revision. Run Tests before requesting measurements.');
+
+  benchmarks:
+    needs: select
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        suite: ${{ fromJSON(needs.select.outputs.suites) }}
+    uses: ./.github/workflows/benchmark.yml
+    permissions:
+      actions: read
+      contents: write
+    with:
+      suite: ${{ matrix.suite }}
+      revision: ${{ needs.select.outputs.revision }}
+      run: ${{ needs.select.outputs.run }}

@@ -1,0 +1,4 @@
+[submodule "cppgm"]
+	path = validation/cppgm
+	url = https://github.com/vishvananda/cppgm.git
+	shallow = true
