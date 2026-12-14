@@ -1,0 +1,12 @@
+1 translation units
+start translation unit 1
+translation-unit
+  scope namespace <global>
+    type device struct device
+    function main function of () returning int
+    scope class device
+      type status enum status
+      enumerator ready enum status 0
+    scope function main
+      scope block
+end translation unit
