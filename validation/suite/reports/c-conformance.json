@@ -1,0 +1,2644 @@
+{
+  "schema": 1,
+  "profiles": [
+    {
+      "id": "linux-x86_64-hosted",
+      "target": "x86_64-linux-gnu",
+      "environment": "hosted"
+    },
+    {
+      "id": "linux-aarch64-hosted",
+      "target": "aarch64-linux-gnu",
+      "environment": "hosted"
+    },
+    {
+      "id": "darwin-x86_64-hosted",
+      "target": "x86_64-apple-darwin",
+      "environment": "hosted"
+    },
+    {
+      "id": "darwin-arm64-hosted",
+      "target": "arm64-apple-darwin",
+      "environment": "hosted"
+    },
+    {
+      "id": "wasi-hosted",
+      "target": "wasm32-wasip1",
+      "environment": "hosted"
+    },
+    {
+      "id": "wasi-c23-hosted",
+      "target": "wasm32-wasip1",
+      "environment": "hosted",
+      "editions": [23]
+    },
+    {
+      "id": "wasm-freestanding",
+      "target": "wasm32-unknown-unknown",
+      "environment": "freestanding"
+    }
+  ],
+  "rules": [
+    {
+      "id": "storage.register-address",
+      "clause": "C11 6.5.3.2p1, 6.7.1p8; C23 6.5.4.2p1, 6.7.2p14",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Diagnose explicit address-of on a named register object, its record subobject, or a register parameter. Permit object reads, sizeof on a register array, and address-of through an independent pointer target.",
+      "cases": [
+        "storage.register-address",
+        "storage.register-member-address",
+        "storage.register-parameter-address",
+        "storage.register-use"
+      ]
+    },
+    {
+      "id": "storage.register-identifier-list",
+      "clause": "C11 6.5.3.2p1, 6.9.1",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17],
+      "environment": "all",
+      "requirement": "Apply the address constraint to a register parameter declared after the identifier list of a function definition.",
+      "cases": ["storage.register-identifier-list-address"]
+    },
+    {
+      "id": "storage.register-vla-parameter-scope",
+      "clause": "C11 6.5.3.2p1, 6.7.6.3; C23 6.5.4.2p1, 6.7.7.4",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Apply the address constraint to an earlier register parameter when a later parameter uses it in an array bound in a function definition.",
+      "cases": ["storage.register-retained-parameter-address"]
+    },
+    {
+      "id": "storage.register-placement",
+      "clause": "C11 6.7.1p2, p7, 6.9p2; C23 6.7.2p2, p13, 6.9.1p2",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Diagnose a file-scope register declaration, a block-scope register function declaration, and incompatible register storage-class combinations.",
+      "cases": [
+        "storage.register-file-scope",
+        "storage.register-function",
+        "storage.register-combination"
+      ]
+    },
+    {
+      "id": "function.ignored-fallthrough",
+      "clause": "C11 6.9.1p12; C23 6.9.2",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Continue execution after a function reaches its end when the caller discards its result. Preserve observable side effects and the ABI return path.",
+      "cases": ["function.ignored-fallthrough"]
+    },
+    {
+      "id": "expression.pointer-ordering-constraints",
+      "clause": "C11 6.5.8p2; C23 6.5.9",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Require pointers to qualified or unqualified versions of compatible object types in a relational comparison. Diagnose ordered comparisons of function pointers or an array pointer with a void pointer.",
+      "cases": [
+        "expression.pointer-order",
+        "expression.pointer-order-array-void",
+        "expression.pointer-order-function",
+        "expression.pointer-order-zero",
+        "expression.pointer-order-void-zero",
+        "expression.pointer-order-signedness"
+      ]
+    },
+    {
+      "id": "expression.pointer-order-extensions",
+      "clause": "GNU C relational comparison extensions",
+      "kind": "gnu",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Apply explicit GNU extension and system-header diagnostic policy to supported pointer ordering extensions.",
+      "cases": ["expression.pointer-order-extension"]
+    },
+    {
+      "id": "expression.gnu-choose",
+      "clause": "GNU C __builtin_choose_expr",
+      "kind": "gnu",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Evaluate only the arm selected by an integer constant condition and preserve its type and value category.",
+      "cases": ["expression.choose"]
+    },
+    {
+      "id": "expression.gnu-choose-constraints",
+      "clause": "GNU C __builtin_choose_expr",
+      "kind": "gnu",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Reject a nonconstant condition or an invalid unselected expression. Test the condition at its full integer precision.",
+      "cases": ["expression.choose-runtime-condition", "expression.choose-invalid-arm", "c23.choose-wide-condition"]
+    },
+    {
+      "id": "function.gnu-shutdown-attributes",
+      "clause": "GNU C constructor and destructor attributes",
+      "kind": "gnu",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "requirement": "Retain destructor attributes across declarations. Run the registered functions at normal exit in reverse priority order after callbacks registered by the program.",
+      "cases": ["function.gnu-shutdown"]
+    },
+    {
+      "id": "limits.block-depth",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Execute with at least 15 nested blocks in C90 and C95, or 127 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.conditional-depth",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Translate at least 8 nested preprocessing conditionals in C90 and C95, or 63 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.derived-declarators",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept a declaration with 12 type modifiers made up of pointers, arrays, and functions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.declarator-parentheses",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept a declarator nested in 31 pairs of parentheses in C90 and C95, or 63 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.expression-parentheses",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept an expression nested in 32 pairs of parentheses in C90 and C95, or 63 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.internal-name-significance",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Distinguish internal identifiers and macro names at character 31 in C90 and C95, or character 63 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.external-name-significance",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Distinguish external identifiers at character 6 in C90 and C95, or character 31 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.external-identifiers",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Translate at least 511 external identifiers in C90 and C95, or 4,095 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.block-identifiers",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept a block with at least 127 block-scope names in C90 and C95, or 511 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.macro-identifiers",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Define at least 1,024 macros simultaneously in C90 and C95, or 4,095 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.function-parameters",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept a definition with at least 31 function parameters in C90 and C95, or 127 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.function-arguments",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Pass at least 31 arguments in one call in C90 and C95, or 127 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.macro-parameters",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Declare at least 31 parameters to one macro in C90 and C95, or 127 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.macro-arguments",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Substitute at least 31 arguments in one macro invocation in C90 and C95, or 127 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.logical-line",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Translate a logical source line of 509 characters in C90 and C95, or 4,095 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.string-literal",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Construct a concatenated narrow or wide string literal of at least 509 characters in C90 and C95, or 4,095 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.object-size",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Store and read an object occupying at least 32,767 bytes in C90, C95 and C23, or 65,535 in C99 through C17.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.include-depth",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Reach a header through 8 nested inclusions in C90 and C95, or 15 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.switch-cases",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Execute a switch with at least 257 case labels in C90 and C95, or 1,023 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.record-members",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Access members of one record containing at least 127 members in C90 and C95, or 1,023 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.enum-constants",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept at least 127 enumeration constants in C90 and C95, or 1,023 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "limits.nested-records",
+      "clause": "C90–C17 5.2.4.1p1, C23 5.3.5.2p1",
+      "kind": "required",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Access a member through at least 15 nested record definitions in C90 and C95, or 63 in later editions.",
+      "cases": [
+        "limits.combined"
+      ]
+    },
+    {
+      "id": "line.diagnostic-location",
+      "clause": "6.10.4",
+      "kind": "implementation-defined",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Use the presumed filename and line in a following diagnostic.",
+      "cases": [
+        "line.diagnostic-location"
+      ]
+    },
+    {
+      "id": "include.physical",
+      "clause": "6.10.2",
+      "kind": "implementation-defined",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Resolve quoted headers from the directory of the current physical includer.",
+      "cases": [
+        "include.physical"
+      ]
+    },
+    {
+      "id": "include.query-extension",
+      "clause": "GNU __has_include",
+      "kind": "gnu",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Recognize a source header-name token and resolve macro-produced header operands.",
+      "cases": [
+        "include.query"
+      ]
+    },
+    {
+      "id": "error.message",
+      "clause": "6.10.5",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Include the directive message tokens when diagnosing an active #error.",
+      "cases": [
+        "error.message"
+      ]
+    },
+    {
+      "id": "literal.adjacent-storage",
+      "clause": "6.4.5p5-p7",
+      "kind": "required",
+      "editions": [
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Initialize narrow string arrays from adjacent tokens with an embedded zero and a separate final null.",
+      "cases": [
+        "literal.code-units"
+      ]
+    },
+    {
+      "id": "literal.utf16-units",
+      "clause": "6.4.5p5-p7",
+      "kind": "required",
+      "editions": [
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Encode a supplementary character as two UTF-16 code units and retain both the embedded and final zeros.",
+      "cases": [
+        "literal.code-units"
+      ]
+    },
+    {
+      "id": "literal.utf32-units",
+      "clause": "6.4.5p5-p7",
+      "kind": "required",
+      "editions": [
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Encode a supplementary character as one UTF-32 code unit and retain both the embedded and final zeros.",
+      "cases": [
+        "literal.code-units"
+      ]
+    },
+    {
+      "id": "limits.integer-ranges",
+      "clause": "5.2.4.2.1p1",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Provide the specified minimum integer ranges as preprocessing integer constant expressions and a positive MB_LEN_MAX.",
+      "cases": [
+        "limits.integer"
+      ]
+    },
+    {
+      "id": "limits.plain-char-range",
+      "clause": "5.2.4.2.1p2",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Make CHAR_MIN and CHAR_MAX agree with the actual signedness of plain char.",
+      "cases": [
+        "limits.integer"
+      ]
+    },
+    {
+      "id": "limits.integer-macro-types",
+      "clause": "5.2.4.2.1p1",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Give each integer limit the type of the corresponding standard integer type after integer promotion.",
+      "cases": [
+        "limits.integer"
+      ]
+    },
+    {
+      "id": "limits.floating-model",
+      "clause": "5.2.4.2.2",
+      "kind": "implementation-defined",
+      "editions": [
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Report the selected floating formats, evaluation method, significand digits, exponents, finite extrema and epsilon in float.h.",
+      "cases": [
+        "limits.float"
+      ]
+    },
+    {
+      "id": "limits.floating-subnormal",
+      "clause": "5.2.4.2.2p10,p13",
+      "kind": "implementation-defined",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Advertise the supported subnormals and expose the exact least positive value of each type.",
+      "cases": [
+        "limits.float"
+      ]
+    },
+    {
+      "id": "limits.floating-rounds-default",
+      "clause": "5.2.4.2.2p8 (C99 p7)",
+      "kind": "implementation-defined",
+      "editions": [
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "all",
+      "requirement": "Report default round-to-nearest through FLT_ROUNDS in the selected header and runtime.",
+      "cases": [
+        "limits.rounding-default"
+      ]
+    },
+    {
+      "id": "limits.native-rounding-query",
+      "clause": "5.2.4.2.2p8 (C99 p7), 7.6.3",
+      "kind": "gnu",
+      "editions": [
+        99,
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "Wasm selects round-to-nearest for ordinary arithmetic and has no directed rounding modes.",
+      "requirement": "Map all four native C fenv modes to the standard rounding codes through __builtin_flt_rounds.",
+      "cases": [
+        "limits.rounding-query"
+      ]
+    },
+    {
+      "id": "floating.fenv-access",
+      "clause": "7.6.1, F.8.4",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "This rule checks arithmetic under a non-default native rounding mode.",
+      "requirement": "Honor the active rounding mode in scalar double arithmetic with FENV_ACCESS ON, including block scope and _Pragma.",
+      "cases": [
+        "floating.fenv-binary"
+      ]
+    },
+    {
+      "id": "floating.cx-limited-range",
+      "clause": "7.3.4, G.5.1",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Accept the scoped complex-range pragma and preserve scaled division and infinity recovery in the OFF and DEFAULT scopes. Exercise elementary complex multiplication and division with safe operands under ON.",
+      "cases": [
+        "floating.complex-range"
+      ]
+    },
+    {
+      "id": "floating.complex-fenv",
+      "clause": "7.6.1, G.5.1p5",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "The probe requires observable floating-point status flags.",
+      "requirement": "Preserve invalid from a discarded full-range complex quotient and inexact from a discarded limited-range complex quotient under FENV_ACCESS ON.",
+      "cases": [
+        "floating.complex-fenv"
+      ]
+    },
+    {
+      "id": "floating.complex-fenv-wasm",
+      "clause": "7.3.4, G.5.1",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "profiles": [
+        "wasi-hosted",
+        "wasm-freestanding"
+      ],
+      "outside_profile": "The native profile exercises status flags in a separate rule.",
+      "requirement": "Compute the round-to-nearest limited-range complex quotient in a scope with FENV_ACCESS ON.",
+      "cases": [
+        "floating.complex-fenv"
+      ]
+    },
+    {
+      "id": "floating.fp-contract-scope",
+      "clause": "6.5p8, 7.12.2",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Honor file, block, and _Pragma settings for FP_CONTRACT. Preserve separate rounding under OFF and restore the enclosing setting after a block. The AArch64 profile also checks its chosen same-expression multiply-add contraction.",
+      "cases": [
+        "floating.fp-contract"
+      ]
+    },
+    {
+      "id": "floating.fenv-status",
+      "clause": "7.6.1, F.8.1",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "This rule checks arithmetic under a non-default native rounding mode.",
+      "requirement": "Preserve the inexact status effect of a discarded arithmetic result in a region with FENV_ACCESS ON.",
+      "cases": [
+        "floating.fenv-binary"
+      ]
+    },
+    {
+      "id": "floating.fenv-conversions",
+      "clause": "7.6.1, F.4",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "This rule checks arithmetic under a non-default native rounding mode.",
+      "requirement": "Honor directed rounding for int to float and double to float and preserve invalid for an out-of-range float to int conversion.",
+      "cases": [
+        "floating.fenv-convert"
+      ]
+    },
+    {
+      "id": "floating.fenv-library-calls",
+      "clause": "7.6.1, 7.12.7, Annex F.3 and F.10",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "This test requires a hosted runtime with accessible floating-point status and rounding controls.",
+      "requirement": "In a scope with FENV_ACCESS ON, sqrt observes downward rounding and raises inexact when the result is discarded. A discarded pow raises divide-by-zero on a negative zero raised to -1. Calls to sin and cos of infinity each raise invalid when a flag clear intervenes.",
+      "cases": [
+        "floating.fenv-libm"
+      ]
+    },
+    {
+      "id": "floating.library-fixed-rounding",
+      "clause": "7.12.7",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "wasi-hosted"
+      ],
+      "outside_profile": "This probe qualifies default rounding results of the math library on WASI.",
+      "requirement": "Check the square root interfaces and a double power result with the selected WASI math library.",
+      "cases": [
+        "floating.fenv-libm"
+      ]
+    },
+    {
+      "id": "floating.fenv-ordered-comparison",
+      "clause": "7.6.1, F.3",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "This rule checks the native invalid exception flag for a floating comparison.",
+      "requirement": "Raise invalid for an ordered relational comparison with a quiet NaN under FENV_ACCESS ON.",
+      "cases": [
+        "floating.fenv-compare"
+      ]
+    },
+    {
+      "id": "floating.fenv-quiet-comparison",
+      "clause": "7.12.14, F.3",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted",
+        "darwin-x86_64-hosted",
+        "darwin-arm64-hosted"
+      ],
+      "outside_profile": "This rule checks the native invalid exception flag for a floating comparison.",
+      "requirement": "Compare a quiet NaN through equality and isless without setting the invalid flag.",
+      "cases": [
+        "floating.fenv-compare"
+      ]
+    },
+    {
+      "id": "floating.long-double-classification",
+      "clause": "7.12.3, 7.12.14",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "requirement": "Classify long double values from signed zeros and subnormals to infinities and quiet NaNs, and give all six quiet comparisons their ordered and unordered results in the underlying compiler operations.",
+      "cases": [
+        "floating.fenv-quad"
+      ]
+    },
+    {
+      "id": "floating.hosted-math-classification",
+      "clause": "7.12.3, 7.12.14",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "requirement": "Exercise classification and quiet comparison through the selected hosted math.h macros for all three standard real floating types.",
+      "cases": [
+        "floating.hosted-math"
+      ]
+    },
+    {
+      "id": "floating.static-zero-division",
+      "clause": "F.8.2, F.8.4–5",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Initialize static real floating objects with a quiet NaN or signed infinity from division by zero. Native startup leaves the floating exception flags clear.",
+      "cases": [
+        "floating.static-zero-division"
+      ]
+    },
+    {
+      "id": "floating.fenv-binary128-comparison",
+      "clause": "7.12.3, 7.12.14, F.3",
+      "kind": "conditional",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-aarch64-hosted"
+      ],
+      "outside_profile": "This rule checks the native invalid exception flag where long double has binary128 format.",
+      "requirement": "Classify and quietly compare binary128 quiet NaNs without invalid, and raise invalid for a scoped relational comparison even when its result is discarded.",
+      "cases": [
+        "floating.fenv-quad"
+      ]
+    },
+    {
+      "id": "limits.numeric-macros",
+      "clause": "5.2.4.2",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Qualify the minimum ranges and numeric limits macros on the selected target.",
+      "cases": [
+        "limits.integer",
+        "limits.float",
+        "limits.rounding-default"
+      ]
+    },
+    {
+      "id": "record.flexible-member-placement",
+      "clause": "6.7.2.1p3",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Diagnose a flexible array in a union, before a later member, or in a struct with no other named member.",
+      "cases": [
+        "record.flexible-only-member",
+        "record.flexible-nonfinal",
+        "record.flexible-union-member"
+      ]
+    },
+    {
+      "id": "record.flexible-containing-types",
+      "clause": "6.7.2.1p3",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Diagnose by-value use of a flexible record as a struct member or array element under the pedantic policy, including through recursively containing unions.",
+      "cases": [
+        "record.flexible-struct-member",
+        "record.flexible-array-element"
+      ]
+    },
+    {
+      "id": "record.function-member-type",
+      "clause": "6.7.2.1p3",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Diagnose a record member of function type even when the type comes from a typedef.",
+      "cases": [
+        "record.function-member"
+      ]
+    },
+    {
+      "id": "record.flexible-member-initializers",
+      "clause": "6.7.2.1p18, 6.7.9",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Diagnose a nonempty direct initializer of a flexible array member under the pedantic policy, with both positional and designated forms.",
+      "cases": [
+        "record.flexible-positional-initializer",
+        "record.flexible-designated-initializer"
+      ]
+    },
+    {
+      "id": "record.flexible-member-access",
+      "clause": "6.7.2.1p18, p20–p23",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "requirement": "Access the flexible tail within allocated storage and check the header after an ordinary struct copy.",
+      "cases": [
+        "record.flexible-array"
+      ]
+    },
+    {
+      "id": "record.flexible-member-valid-types",
+      "clause": "6.7.2.1p3, p18",
+      "kind": "required",
+      "editions": [
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Accept a flexible record as a union member including through another union, and accept arrays of pointers to the record. In C11 and C17, count a name injected by an anonymous union when checking the struct's named members.",
+      "cases": [
+        "record.flexible-array"
+      ]
+    },
+    {
+      "id": "library.c95-wide-headers",
+      "clause": "AMD1 (Multibyte Support Extension and alternative tokens)",
+      "kind": "required",
+      "editions": [95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "requirement": "Compose iso646.h, wchar.h, and wctype.h for restartable conversions, string operations, and classification in the C locale.",
+      "cases": [
+        "library.c95-wide-headers"
+      ]
+    },
+    {
+      "id": "library.c11-header-facilities",
+      "clause": "7.2, 7.15, 7.23",
+      "kind": "required",
+      "editions": [
+        11,
+        17
+      ],
+      "environment": "hosted",
+      "requirement": "Expose static_assert, alignas, alignof and noreturn in their headers. A member alignment raises the aggregate alignment, the static object meets that alignment and the noreturn declaration is usable.",
+      "cases": [
+        "library.c11-header-facilities"
+      ]
+    },
+    {
+      "id": "library.aligned-allocation",
+      "clause": "7.22.3.1",
+      "kind": "required",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Allocate a 128-byte object at 64-byte alignment, permit access at both ends and free it using the selected libc.",
+      "cases": [
+        "library.aligned-allocation"
+      ]
+    },
+    {
+      "id": "library.timespec-get",
+      "clause": "7.27.2.5",
+      "kind": "required",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Use TIME_UTC and struct timespec from <time.h>. Obtain the requested time base and a normalized nanosecond field.",
+      "cases": [
+        "library.timespec-get"
+      ]
+    },
+    {
+      "id": "library.uchar-conversions",
+      "clause": "7.28.1, 7.28.1.1–4",
+      "kind": "required",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Convert basic execution characters and the null character through the C-locale UTF-16 and UTF-32 interfaces. Verify byte counts and code units.",
+      "cases": [
+        "library.uchar-conversions"
+      ]
+    },
+    {
+      "id": "library.quick-exit",
+      "clause": "7.22.4.3, 7.22.4.7",
+      "kind": "required",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Call successfully registered at_quick_exit handlers in reverse registration order.",
+      "cases": [
+        "library.quick-exit"
+      ]
+    },
+    {
+      "id": "library.exclusive-fopen",
+      "clause": "7.21.5.3",
+      "kind": "required",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Create a file with mode wx, reject a second exclusive open and retain the original contents.",
+      "cases": [
+        "library.exclusive-fopen"
+      ]
+    },
+    {
+      "id": "library.c11-atomics",
+      "clause": "6.10.8.3, 7.17.5, 7.17.7, 7.17.8",
+      "kind": "conditional",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "requirement": "Expose the default hosted atomic interface. Check read-modify-write, compare-exchange, flag operations and agreement with the lock-free macro.",
+      "cases": [
+        "library.c11-atomics"
+      ]
+    },
+    {
+      "id": "library.c11-threads",
+      "clause": "6.2.4, 7.26",
+      "kind": "conditional",
+      "editions": [
+        11,
+        17,
+        23
+      ],
+      "environment": "hosted",
+      "profiles": [
+        "linux-x86_64-hosted",
+        "linux-aarch64-hosted"
+      ],
+      "outside_profile": "This probe qualifies the C11 thread entry points of the selected Linux runtimes.",
+      "requirement": "Exercise the advertised C11 thread library. Verify the start callback and join result, thread-local isolation, call_once, thread-specific storage and its destructor, and condition-variable handoff under a mutex.",
+      "cases": [
+        "library.c11-threads"
+      ]
+    },
+    {
+      "id": "environment.thread-predefine",
+      "clause": "6.10.8.3",
+      "kind": "implementation-defined",
+      "editions": [
+        90,
+        95,
+        99,
+        11,
+        17
+      ],
+      "environment": "all",
+      "requirement": "Match the target compiler predefines. Define __STDC_NO_THREADS__ as 1 on Darwin. Leave it undefined on Linux, WASI and bare Wasm before including any runtime headers.",
+      "cases": [
+        "environment.thread-predefine"
+      ]
+    },
+    {
+      "id": "c90.version",
+      "clause": "C90 6.8.8",
+      "kind": "implementation-defined",
+      "editions": [
+        90
+      ],
+      "environment": "all",
+      "requirement": "Leave __STDC_VERSION__ undefined in the unamended C90 profile.",
+      "cases": [
+        "environment.c-version"
+      ]
+    },
+    {
+      "id": "c95.version",
+      "clause": "6.8.8 (Amd.1)",
+      "kind": "required",
+      "editions": [
+        95
+      ],
+      "environment": "all",
+      "requirement": "Define __STDC_VERSION__ as 199409L in the C95 profile.",
+      "cases": [
+        "environment.c-version"
+      ]
+    },
+    {
+      "id": "c23.version",
+      "clause": "6.10.10.2",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Define __STDC_VERSION__ as 202311L in the C23 profile.",
+      "cases": [
+        "c23.version"
+      ]
+    },
+    {
+      "id": "c23.include-query",
+      "clause": "6.10.2p5-p6",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Look up a direct header name as written and process a tokenized operand with normal macro replacement.",
+      "cases": [
+        "include.query"
+      ]
+    },
+    {
+      "id": "c23.trigraph-removal",
+      "clause": "5.1.1.2p1",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Leave trigraph sequences unchanged in the default C23 lexical profile, including before backslash-newline splicing.",
+      "cases": [
+        "c23.trigraph-default",
+        "c23.trigraph-spelling-and-splice"
+      ]
+    },
+    {
+      "id": "c23.identifier-xid-nfc",
+      "clause": "6.4.2.1p1-p3, Annex D",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Use XID_Start and XID_Continue for raw and escaped Unicode identifiers and diagnose identifiers outside Normalization Form C.",
+      "cases": [
+        "c23.unicode-identifiers",
+        "c23.identifier-escaped-start",
+        "c23.identifier-raw-continue",
+        "c23.identifier-nfc-reorder",
+        "c23.identifier-nfc-singleton",
+        "c23.identifier-nfc-paste",
+        "c23.identifier-nfc-hangul"
+      ]
+    },
+    {
+      "id": "c23.literal-universal-names",
+      "clause": "6.4.3, 6.4.4.4, 6.4.5",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Permit universal character names for basic, control and NUL characters within quoted literals, while enforcing the restrictions on malformed names and surrogate values.",
+      "cases": [
+        "c23.literal-ucn",
+        "c23.literal-surrogate",
+        "c23.literal-malformed-ucn"
+      ]
+    },
+    {
+      "id": "c23.binary-integer-constant",
+      "clause": "6.4.4.2",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Read binary integer constants with the nondecimal base and suffix rules for value and type.",
+      "cases": [
+        "c23.number-spellings"
+      ]
+    },
+    {
+      "id": "c23.digit-separators",
+      "clause": "6.4.4.2-6.4.4.3, 6.4.8",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Recognize digit separators in integer and floating constants, including exponent digits, and preserve preprocessing token boundaries through stringization and pasting.",
+      "cases": [
+        "c23.number-spellings"
+      ]
+    },
+    {
+      "id": "c23.elifdef",
+      "clause": "6.10.2p11-p17",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Select elifdef and elifndef branches by macro definedness, sharing the conditional group's skip and state rules.",
+      "cases": [
+        "c23.preprocessing-conditionals"
+      ]
+    },
+    {
+      "id": "c23.boolean-keywords",
+      "clause": "6.4.1, 6.4.4.6, 6.10.2p11",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Recognize bool as a type specifier and true and false as bool constants. Treat true as 1 and false as 0 in preprocessing conditions.",
+      "cases": ["c23.boolean-keywords"]
+    },
+    {
+      "id": "c23.static-assert-spelling",
+      "clause": "6.7.12",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Accept static_assert with and without a message, including bool integer constant expressions.",
+      "cases": ["c23.boolean-keywords"]
+    },
+    {
+      "id": "c23.typeof-keywords",
+      "clause": "6.4.1, 6.7.3.6p1",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Reserve typeof and typeof_unqual as keywords and accept their parenthesized type-name and expression operands.",
+      "cases": ["c23.typeof-qualifiers", "c23.typeof-reserved", "c23.typeof-unqual-reserved"]
+    },
+    {
+      "id": "c23.typeof-qualifiers",
+      "clause": "6.2.5p31-p32, 6.7.3.6p4-p5",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Preserve the operand type in typeof and remove top-level qualifiers in typeof_unqual, preserving pointee qualifiers and array atomic element types.",
+      "cases": ["c23.typeof-qualifiers"]
+    },
+    {
+      "id": "c23.typeof-operand-evaluation",
+      "clause": "6.7.3.6p4",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Evaluate a typeof or typeof_unqual operand only when its type is variably modified, retaining written bounds and nested evaluation.",
+      "cases": ["c23.typeof-vla"]
+    },
+    {
+      "id": "c23.typeof-bitfield-constraint",
+      "clause": "6.7.3.6p3",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Diagnose both typeof operators on operands designating a bit-field.",
+      "cases": ["c23.typeof-bitfield", "c23.typeof-unqual-bitfield"]
+    },
+    {
+      "id": "c23.nullptr-type",
+      "clause": "6.4.4.6, 7.21.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Reserve nullptr as a predefined constant of its own scalar type. Use pointer-compatible size, alignment and null representation, and use null for default and empty initialization.",
+      "cases": ["c23.nullptr-conversions", "c23.nullptr-reserved", "c23.nullptr-not-ice"]
+    },
+    {
+      "id": "c23.nullptr-conversion",
+      "clause": "6.3.2.4, 6.5.5, 6.5.17.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Allow nullptr_t values to be converted to void, bool and pointer types, and allow nullptr_t and null pointer constants to initialize or assign nullptr_t. Preserve operand effects.",
+      "cases": ["c23.nullptr-conversions", "c23.nullptr-cast-int", "c23.nullptr-from-pointer"]
+    },
+    {
+      "id": "c23.nullptr-operators",
+      "clause": "6.5.10, 6.5.13–6.5.16",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Apply the nullptr_t equality, logical and conditional operand rules. Preserve pointer type in a mixed conditional and reject ordered comparisons and integer null constant conditional arms.",
+      "cases": ["c23.nullptr-conversions", "c23.nullptr-conditional", "c23.nullptr-ordered"]
+    },
+    {
+      "id": "c23.alignment-keywords",
+      "clause": "6.5.4.4, 6.7.6",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Recognize alignas and alignof and apply the existing type and alignment rules to their operands.",
+      "cases": ["c23.nullptr-conversions"]
+    },
+    {
+      "id": "c23.ellipsis-only-functions",
+      "clause": "6.7.7.4, 7.16.1.1, 7.16.1.4",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Allow a variadic function type with no named parameters. Start traversal from its first argument without an anchor, and allow variadic nullptr_t values to be read as void or character pointers.",
+      "cases": ["c23.nullptr-variadic", "c23.va-start-context"]
+    },
+    {
+      "id": "c23.enumeration-values",
+      "clause": "6.7.3.3",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Type ordinary enum members during and after their definition. Preserve signedness on implicit widening and diagnose a range with no eligible integer type.",
+      "cases": ["c23.enum-values", "c23.enum-signed-overflow", "c23.enum-unsigned-overflow", "c23.enum-no-compatible-type"]
+    },
+    {
+      "id": "c23.fixed-enumeration",
+      "clause": "6.7.3.3, 6.7.3.4",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Check the fixed base and forward declaration, use the enumeration member type and base conversions, and diagnose values outside that base.",
+      "cases": ["c23.enum-fixed", "c23.enum-bit-precise-base", "c23.enum-qualified-forward", "c23.enum-fixed-overflow"]
+    },
+    {
+      "id": "c23.fixed-wide-enumeration",
+      "clause": "6.7.3.3",
+      "kind": "implementation-defined",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Preserve both words of values of the supported fixed __int128 base through constant evaluation, storage, a function result, and a switch.",
+      "cases": ["c23.enum-fixed-wide"]
+    },
+    {
+      "id": "c23.bit-precise-types",
+      "clause": "6.2.5, 6.3.1.1, 6.3.1.8, 6.7.3.1, 6.7.3.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Form a distinct integer type for each width and signedness within the advertised limits. Check the width's constant expression and range. Use the declared precision for bit-fields, conversions and arithmetic.",
+      "cases": ["c23.bitint-integers", "c23.bitint-width-limit", "c23.bitint-nonconstant-width", "c23.bitint-signed-one", "c23.bitint-bitfield-width", "c23.bitint-overflow"]
+    },
+    {
+      "id": "c23.bit-precise-literals",
+      "clause": "6.4.4.2, 6.10.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Interpret wb and WB constants at the smallest representable precision. In preprocessing conditions evaluate them in the intmax_t or uintmax_t domain.",
+      "cases": ["c23.bitint-literals", "c23.bitint-suffix", "c23.bitint-pp-range"]
+    },
+    {
+      "id": "c23.bit-precise-execution",
+      "clause": "6.5.3.3, 6.8.5.3, 7.16.1.1, 7.17.7",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Preserve bit-precise values across calls, unnamed arguments, case label comparisons, and atomic updates.",
+      "cases": ["c23.bitint-calls", "c23.bitint-atomics", "c23.bitint-duplicate-case"]
+    },
+    {
+      "id": "c23.bitint-gnu-bit-builtins",
+      "clause": "6.2.5, GNU bit operation builtins",
+      "kind": "gnu",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Apply type-generic bit counts and bit utilities using the operand's precision at compile time and at runtime.",
+      "cases": ["c23.bitint-bit-builtins"]
+    },
+    {
+      "id": "library.c23-integer-widths",
+      "clause": "C23 5.3.5.3.2, N3220 5.2.5.3.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Expose the standard integer widths and a supported maximum bit-precise width through limits.h.",
+      "cases": ["library.c23-integer-widths"]
+    },
+    {
+      "id": "library.c23-stdint-widths",
+      "clause": "C23 7.22.2–7.22.3",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Use stdint.h widths consistent with the range and promoted limit macro types for the integer typedefs on the selected target.",
+      "cases": ["library.c23-stdint-widths"]
+    },
+    {
+      "id": "floating.c23-static-signaling-nan",
+      "clause": "C23 5.3.5.3.3, N3220 5.2.5.3.3p28",
+      "kind": "conditional",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Initialize signaling NaNs of all three real types with the written sign and payload.",
+      "cases": ["c23.static-signaling-nan"]
+    },
+    {
+      "id": "library.c23-float-constants",
+      "clause": "C23 5.3.5.3.3, N3220 5.2.5.3.3p28–p30,p32",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Supply normalized maxima and the infinity and NaN constants for the target formats, preserving signaling NaNs during static initialization.",
+      "cases": ["library.c23-float-constants"]
+    },
+    {
+      "id": "library.c23-float-formats",
+      "clause": "C23 5.3.5.3.3, N3220 5.2.5.3.3p24",
+      "kind": "implementation-defined",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Report whether each real type matches an ISO/IEC 60559 format in radix, precision and exponent range.",
+      "cases": ["library.c23-float-formats"]
+    },
+    {
+      "id": "library.c23-variadics",
+      "clause": "7.16.1",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Use the selected stdarg.h to initialize a variadic list without a named parameter and copy and consume the list.",
+      "cases": ["library.c23-variadics"]
+    },
+    {
+      "id": "library.assert-reinclusion",
+      "clause": "7.2",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "assert",
+      "requirement": "Redefine assert on each inclusion according to NDEBUG and evaluate its operand exactly once when enabled.",
+      "cases": ["library.assert-reinclusion"]
+    },
+    {
+      "id": "library.ctype-locale",
+      "clause": "Character handling and localization, C99–C23 7.4 and 7.11",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "ctype",
+      "requirement": "Classify and map basic characters, evaluate a macro argument once, call the underlying function, and obtain the C locale's formatting fields.",
+      "cases": ["library.ctype-locale"]
+    },
+    {
+      "id": "library.stddef-layout",
+      "clause": "Common definitions <stddef.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "all",
+      "header": "stddef",
+      "requirement": "Provide size_t, ptrdiff_t, NULL and offsetof. Match the offset of a structure member to its actual address.",
+      "cases": ["library.stddef-layout"]
+    },
+    {
+      "id": "library.stdio-formats",
+      "clause": "Formatted input/output <stdio.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Format promoted integer and floating arguments through a va_list and parse typed fields and a character count through the actual sscanf function.",
+      "cases": ["library.stdio-formats"]
+    },
+    {
+      "id": "library.stdio-long-double",
+      "clause": "Formatted input/output <stdio.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Pass long double through a va_list to the formatter and read it back with the L length modifier.",
+      "cases": ["library.stdio-long-double"]
+    },
+    {
+      "id": "library.wasi-stdio-long-double",
+      "clause": "WASI SDK long double printscan archive",
+      "kind": "conditional",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdio",
+      "profiles": ["wasi-hosted"],
+      "outside_profile": "This opt-in configuration uses a WASI SDK archive.",
+      "requirement": "Format and read long double with the SDK's optional stdio implementation.",
+      "cases": ["library.wasi-stdio-long-double"]
+    },
+    {
+      "id": "library.stdio-streams",
+      "clause": "File access, character I/O, direct I/O and file positioning",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Write and read a binary update stream, use the putc and getc function forms, push back a character, clear end-of-file and restore a saved file position.",
+      "cases": ["library.stdio-streams"]
+    },
+    {
+      "id": "library.stdlib-allocation",
+      "clause": "Memory management <stdlib.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Allocate zeroed storage with calloc, copy the original contents through expansion by realloc and release the allocation.",
+      "cases": ["library.stdlib-allocation"]
+    },
+    {
+      "id": "library.stdlib-conversion",
+      "clause": "Numeric conversion and integer arithmetic <stdlib.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Parse valid and invalid subjects in several bases. Report overflow through the result, end pointer and errno. Return the quotient and remainder from div.",
+      "cases": ["library.stdlib-conversion"]
+    },
+    {
+      "id": "library.stdlib-search",
+      "clause": "Searching and sorting <stdlib.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Sort distinct integer keys through a C comparator and search for a present and an absent key.",
+      "cases": ["library.stdlib-search"]
+    },
+    {
+      "id": "library.string-functions",
+      "clause": "Copying, comparison and searching <string.h>",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "string",
+      "requirement": "Copy overlapping and disjoint byte ranges, compare bytes through a function pointer and find a prefix, a character and a substring.",
+      "cases": ["library.string-functions"]
+    },
+    {
+      "id": "library.freestanding-string-functions",
+      "clause": "C23 4p7, 7.26",
+      "kind": "required",
+      "editions": [23],
+      "environment": "freestanding",
+      "header": "string",
+      "requirement": "Provide the required locale-independent string functions and the C23 qualifier-preserving searches in a freestanding program.",
+      "cases": ["library.string-functions", "library.c23-string-operations"]
+    },
+    {
+      "id": "library.va-copy-stdio",
+      "clause": "<stdarg.h> va_copy and <stdio.h> vsnprintf",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdarg",
+      "requirement": "Copy an already advanced argument list. Print the same remaining arguments independently to a full buffer and a truncated buffer.",
+      "cases": ["library.va-copy-stdio"]
+    },
+    {
+      "id": "library.inttypes-conversion",
+      "clause": "7.8",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "inttypes",
+      "requirement": "Use integer conversions and arithmetic from inttypes.h and round-trip maximum, least, fast and pointer-width integers with the public format macros.",
+      "cases": ["library.inttypes-conversion"]
+    },
+    {
+      "id": "library.c17-binary-prefix-control",
+      "clause": "C17 7.22.1.4",
+      "kind": "required",
+      "editions": [17],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "In C17's initial C locale, consume the leading zero without interpreting a binary prefix.",
+      "cases": ["library.c17-binary-prefix-control"]
+    },
+    {
+      "id": "library.c23-assert",
+      "clause": "C23 7.2.1–2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "assert",
+      "requirement": "Pass a compound literal containing a comma to the variadic assert macro and evaluate the scalar operand once.",
+      "cases": ["library.c23-assert"]
+    },
+    {
+      "id": "library.c23-binary-conversion",
+      "clause": "C23 7.8.2, 7.24.1.7, 7.31.4.1.4",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Recognize lowercase and uppercase binary prefixes with base zero and base two in narrow and wide conversions. Check malformed subjects, stop positions, signed limits and unsigned wraparound.",
+      "cases": ["library.c23-binary-conversion"]
+    },
+    {
+      "id": "library.c23-sized-deallocation",
+      "clause": "C23 7.24.3.4–5",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Release resized and aligned allocations through their sized deallocation functions, and accept null pointers.",
+      "cases": ["library.c23-sized-deallocation"]
+    },
+    {
+      "id": "library.c23-qualified-bsearch",
+      "clause": "C23 7.24.5.1",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Preserve the searched elements' const qualification and evaluate arguments once. Keep the concrete bsearch function accessible.",
+      "cases": ["library.c23-qualified-bsearch"]
+    },
+    {
+      "id": "library.c17-binary-stdio-control",
+      "clause": "C17 7.21.6.2, 7.22.1.4, 7.29.2.2",
+      "kind": "required",
+      "editions": [17],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Stop a narrow or wide i input conversion at the start of a binary prefix in C17.",
+      "cases": ["library.c17-binary-stdio-control"]
+    },
+    {
+      "id": "library.stdio-temporary",
+      "clause": "C23 7.23.4.3–4 and earlier editions",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Create independent temporary binary update streams. Generate distinct available names with both caller storage and internal storage, with at least 25 possible names.",
+      "cases": ["library.stdio-temporary"]
+    },
+    {
+      "id": "library.c23-binary-stdio",
+      "clause": "C23 7.8.1, 7.23.6.1–2, 7.31.2.1–2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Format and scan binary integers with b, wN and wfN. Check field widths, precision, padding, assignment suppression and the number of consumed characters. Use the inttypes binary format macros and recognize a binary prefix in an i input conversion on narrow and wide streams.",
+      "cases": ["library.c23-binary-stdio"]
+    },
+    {
+      "id": "library.c23-stdio-nan",
+      "clause": "C23 7.23.1",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdio",
+      "requirement": "Provide the maximum NaN output length as an integer constant expression valid in preprocessing and within the specified range.",
+      "cases": ["library.c23-stdio-nan"]
+    },
+    {
+      "id": "library.c23-math-classification",
+      "clause": "C23 7.12.3, 7.12.11.7",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Classify canonical values, signed zeros, subnormals, and signaling NaNs. Quiet a signaling NaN in canonicalization, including when source and destination coincide.",
+      "cases": ["library.c23-math-classification"]
+    },
+    {
+      "id": "library.c23-math-extrema",
+      "clause": "C23 7.12.12.4–11",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Check the numeric and magnitude minima and maxima at all three precisions, including ties, signed zero ordering, and quiet and signaling NaN behavior.",
+      "cases": ["library.c23-math-extrema"]
+    },
+    {
+      "id": "library.c23-math-exp-log",
+      "clause": "C23 7.12.6.2–3, 7.12.6.5, 7.12.6.13, 7.12.6.16, 7.12.7.9",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Check base-ten and compensated exponentials and compensated logarithms at all three precisions, including results outside binary64. Check the float and double reciprocal square roots.",
+      "cases": ["library.c23-math-exp-log"]
+    },
+    {
+      "id": "library.c23-math-fromfp",
+      "clause": "C23 7.12.9.10–11, F.10.6.10–11",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Round values in all five directions and return the original real type. Enforce signed and unsigned widths, including widths larger than the floating format's exponent range, and report domain and inexact conditions according to the runtime's supported error handling.",
+      "cases": ["library.c23-math-fromfp"]
+    },
+    {
+      "id": "library.c23-math-logp1",
+      "clause": "C23 7.12.6.14, F.10.3.14",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Evaluate both natural-logarithm-of-one-plus spellings at full precision, including small magnitudes, signed zero, and the pole and domain boundaries.",
+      "cases": ["library.c23-math-logp1"]
+    },
+    {
+      "id": "library.c23-math-narrow",
+      "clause": "C23 7.12.14, F.10.11",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Round arithmetic directly to the narrower return type. Check halfway cases, subnormals, overflow, signed zeros, nonfinite arguments, and a directed rounding mode when available.",
+      "cases": ["library.c23-math-narrow"]
+    },
+    {
+      "id": "library.c23-tgmath-supplement",
+      "clause": "C23 7.27",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "tgmath",
+      "requirement": "Select the type-generic narrowing, rounding, extrema, adjacency, logp1, and reciprocal-square-root functions by their generic parameters. Preserve the return type and argument evaluation count.",
+      "cases": ["library.c23-tgmath-supplement"]
+    },
+    {
+      "id": "library.c23-math-pi",
+      "clause": "C23 7.12.4.8–14",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Check half-revolution trigonometric functions at all three real precisions. Include quadrant and domain boundaries, signed zeros, poles, and the wide integer and fractional range of binary128.",
+      "cases": ["library.c23-math-pi"]
+    },
+    {
+      "id": "library.wasi-math-errno-paths",
+      "clause": "C23 7.12.1p7",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "profiles": ["wasi-c23-hosted"],
+      "outside_profile": "the probe exercises the supplemental WASI libm error paths",
+      "header": "math",
+      "requirement": "Report domain, pole, and overflow errors through errno for the qualified SDK and supplemental functions, preserving errno on ordinary calls and exact infinities.",
+      "cases": ["library.wasi-math-errno-paths"]
+    },
+    {
+      "id": "library.math-error-reporting",
+      "clause": "C99–C17 7.12, 7.12.1; C23 7.12p20, 7.12.1",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Provide a hosted math error reporting mechanism. If exceptions are advertised, supply the required flags. Verify domain and overflow reporting through the advertised mechanisms.",
+      "cases": ["library.math-error-reporting"]
+    },
+    {
+      "id": "library.long-double-remainders",
+      "clause": "C99–C23 7.12.10.2–3",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Compute long double remainders and expose at least three low quotient bits. Check ties to even, signed zero, subnormal divisors, and the largest finite input.",
+      "cases": ["library.long-double-remainders"]
+    },
+    {
+      "id": "library.long-double-transcendentals",
+      "clause": "C99–C17 7.12.6, 7.12.7; C23 7.12.6, 7.12.7",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Evaluate long double powers, exponentials and logarithms over the exponent and significand range of the target format. Check powers near one, parity, signed zero, and the domain boundary.",
+      "cases": ["library.long-double-transcendentals"]
+    },
+    {
+      "id": "library.c23-math-power",
+      "clause": "C23 7.12.7.2, 7.12.7.6–8, F.10.4.2, F.10.4.6–8",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Compute integer and real powers, integer roots, and compound growth at all three real precisions, preserving signed zero, large integer parity, and near-one and subnormal results.",
+      "cases": ["library.c23-math-power"]
+    },
+    {
+      "id": "library.c23-math-representation",
+      "clause": "C23 7.12.6.10, 7.12.11.5–6",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Select the next representable value and extract the floating exponent as long in all three standard real types. Check signed zeros, subnormals, finite format boundaries, infinities, and NaNs.",
+      "cases": ["library.c23-math-representation"]
+    },
+    {
+      "id": "library.c23-math-roundeven",
+      "clause": "C23 7.12.9.8, F.10.6.8",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Round to nearest with ties to even in all three standard real types. Preserve signed zeros and infinities, and verify independence from the current rounding direction when the runtime allows changing it.",
+      "cases": ["library.c23-math-roundeven"]
+    },
+    {
+      "id": "library.c23-math-rsqrt-long-double",
+      "clause": "C23 7.12.7.9, F.10.4.9",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "math",
+      "requirement": "Check long double reciprocal square roots at exact results, signed zeros, infinities and domain errors. Exercise the full significand and subnormal range on binary128 targets.",
+      "cases": ["library.c23-math-rsqrt-long-double"]
+    },
+    {
+      "id": "library.c23-complex-interfaces",
+      "clause": "C23 7.3.1, 7.3.4–9",
+      "kind": "conditional",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "complex",
+      "requirement": "Construct all three complex types with the CMPLX macros, preserve component values and signs in constant initializers, and call each function family through its concrete signature.",
+      "cases": ["library.c23-complex-interfaces"]
+    },
+    {
+      "id": "library.c23-fenv-interfaces",
+      "clause": "C23 7.6.4.4, 7.6.4.6, 7.6.5.1, 7.6.5.4",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "fenv",
+      "requirement": "Set supported exceptions, inspect saved flags, and save and restore the supported dynamic control modes independently of the status flags.",
+      "cases": ["library.c23-fenv-interfaces"]
+    },
+    {
+      "id": "library.c23-atomic-interfaces",
+      "clause": "C23 7.17.1–8",
+      "kind": "conditional",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdatomic",
+      "requirement": "Expose the char8_t atomic type and lock-free macro, omit ATOMIC_VAR_INIT, and provide callable fences and flag operations with explicit memory orders.",
+      "cases": ["library.c23-atomic-interfaces"]
+    },
+    {
+      "id": "library.c23-stdlib-interfaces",
+      "clause": "C23 7.24, 7.24.1.3, 7.28.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "stdlib",
+      "requirement": "Provide the once flag and call_once in stdlib.h. Format each standard floating type with strfromd, strfromf, and strfroml, preserving long double precision and reporting the required buffer length.",
+      "cases": ["library.c23-stdlib-interfaces"]
+    },
+    {
+      "id": "library.c23-wchar-width",
+      "clause": "C23 7.22.3.4, 7.31.1",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "wchar",
+      "requirement": "Expose WCHAR_WIDTH by including wchar.h on its own and report the width of the target type.",
+      "cases": ["library.c23-wchar-width"]
+    },
+    {
+      "id": "library.c23-wide-searches",
+      "clause": "C23 7.31.4.5",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "wchar",
+      "requirement": "Preserve the searched elements' const qualification in all five generic wide searches, evaluate arguments once, and retain the concrete function types.",
+      "cases": ["library.c23-wide-searches"]
+    },
+    {
+      "id": "library.c23-memalignment",
+      "clause": "C23 4p7, 7.24.9.1",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "header": "stdlib",
+      "requirement": "Return the alignment of a known object and its byte-offset address, and return zero for a null pointer.",
+      "cases": ["library.c23-memalignment"]
+    },
+    {
+      "id": "library.c23-memset-explicit",
+      "clause": "C23 4p7, 7.26.6.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "header": "string",
+      "requirement": "Write the converted byte value to the requested range, retain the surrounding bytes, and return the destination address.",
+      "cases": ["library.c23-memset-explicit"]
+    },
+    {
+      "id": "library.c23-string-allocation",
+      "clause": "C23 7.26.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "string",
+      "requirement": "Duplicate a complete string and both shorter and longer bounded prefixes, with independent mutable storage that can be freed.",
+      "cases": ["library.c23-string-allocation"]
+    },
+    {
+      "id": "library.c23-hosted-string-operations",
+      "clause": "C23 7.26",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "string",
+      "requirement": "Preserve the searched pointer's const qualifier and evaluate each argument once. Exercise the underlying string and byte functions independently of their macros.",
+      "cases": ["library.c23-string-operations"]
+    },
+    {
+      "id": "library.c23-time-resolution",
+      "clause": "C23 7.29.2.7",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "time",
+      "requirement": "Get the TIME_UTC resolution with and without a destination, check an invalid base, and exercise reentrant calendar conversion.",
+      "cases": ["library.c23-time-resolution"]
+    },
+    {
+      "id": "library.c23-uchar-utf8",
+      "clause": "C23 7.30.1.1–2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "header": "uchar",
+      "requirement": "Convert basic and multibyte characters through independent restartable states. Check split input, pending output, null arguments, and encoding errors.",
+      "cases": ["library.c23-uchar-utf8"]
+    },
+    {
+      "id": "environment.vla-capability",
+      "clause": "C11 6.10.8.3, C23 6.10.10.4",
+      "kind": "implementation-defined",
+      "editions": [11, 17, 23],
+      "environment": "all",
+      "requirement": "Omit the negative feature macro on the qualified targets and compile, link and run an automatic variable-length array.",
+      "cases": ["vla.capability"]
+    },
+    {
+      "id": "vla.automatic-c99",
+      "clause": "C99 6.2.4, 6.7.5.2",
+      "kind": "required",
+      "editions": [99],
+      "environment": "all",
+      "requirement": "Allocate automatic VLAs, keep captured sizes and strides, and reclaim storage on scope exits and across calls.",
+      "cases": ["vla.capability", "vla.exit-edges", "vla.strides", "vla.typedef-bounds", "vla.external-call"]
+    },
+    {
+      "id": "vla.automatic",
+      "clause": "C11–C23 6.2.4 and array declarators",
+      "kind": "conditional",
+      "editions": [11, 17, 23],
+      "environment": "all",
+      "requirement": "Exercise the selected automatic VLA feature through stack allocation, stable extents, multidimensional indexing and all tested exit edges.",
+      "cases": ["vla.capability", "vla.exit-edges", "vla.strides", "vla.typedef-bounds", "vla.external-call"]
+    },
+    {
+      "id": "vla.declaration-contexts",
+      "clause": "Array declarators and constraint diagnostics",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Reject incomplete array element types, noninteger bounds, file-scope variably modified types and VLA objects with static storage or linkage.",
+      "cases": ["vla.incomplete-element", "vla.file-scope", "vla.external-object", "vla.static-object", "vla.noninteger-bound"]
+    },
+    {
+      "id": "vla.legacy-editions",
+      "clause": "C90 and C95 array bounds",
+      "kind": "required",
+      "editions": [90, 95],
+      "environment": "all",
+      "requirement": "Diagnose an automatic array with a nonconstant bound in pedantic C90 and C95.",
+      "cases": ["vla.before-c99"]
+    },
+    {
+      "id": "vla.variably-modified-pointers",
+      "clause": "Array declarators, scopes and linkage",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Retain runtime array bounds on local and static pointers and a local function pointer. Diagnose variably modified identifiers with linkage.",
+      "cases": ["vla.pointers", "vla.function-pointer", "vla.linked-pointer", "vla.linked-function"]
+    },
+    {
+      "id": "vla.parameter-adjustment",
+      "clause": "Array declarators and function parameter adjustment",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Adjust prototype and definition parameters to pointers, preserve a written inner stride and reject conflicting fixed strides or definition-site stars.",
+      "cases": ["vla.parameters", "vla.prototype-star", "vla.star-definition", "vla.star-static", "vla.incompatible-strides", "vla.parameter-abi"]
+    },
+    {
+      "id": "vla.mixed-compiler-abi",
+      "clause": "Function parameter adjustment and calling conventions",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Call an adjusted multidimensional array parameter using cppgm and a reference compiler in both caller and callee roles.",
+      "cases": ["vla.cppgm-caller", "vla.cppgm-callee"]
+    },
+    {
+      "id": "vla.scope-transfers",
+      "clause": "The goto and switch constraints",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Diagnose entry into the scope of a variably modified object, pointer, typedef or function pointer through goto or a case label.",
+      "cases": ["vla.goto-object", "vla.goto-typedef", "vla.goto-function-pointer", "vla.case-object", "vla.case-pointer"]
+    },
+    {
+      "id": "vla.initializer-constraints",
+      "clause": "Initialization and compound literals",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Diagnose a nonempty VLA initializer and a compound literal of VLA type.",
+      "cases": ["vla.nonempty-initializer", "vla.array-compound-literal"]
+    },
+    {
+      "id": "vla.empty-initializer-before-c23",
+      "clause": "Initializer edition boundary",
+      "kind": "required",
+      "editions": [99, 11, 17],
+      "environment": "all",
+      "requirement": "Diagnose an empty VLA initializer before C23.",
+      "cases": ["vla.empty-before-c23"]
+    },
+    {
+      "id": "vla.sizeof-expression",
+      "clause": "The sizeof operator on array expressions",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Distinguish evaluated VLA operands from unevaluated operands with fixed size.",
+      "cases": ["vla.sizeof-operand"]
+    },
+    {
+      "id": "vla.cast-expressions",
+      "clause": "Variably modified type names in cast expressions",
+      "kind": "required",
+      "editions": [99, 11, 17],
+      "environment": "all",
+      "requirement": "Evaluate the runtime bounds in casts and pointer compound literals, including a cast whose value is discarded.",
+      "cases": ["vla.cast"]
+    },
+    {
+      "id": "vla.identifier-list",
+      "clause": "Adjusted array parameters in identifier-list definitions",
+      "kind": "required",
+      "editions": [99, 11, 17],
+      "environment": "all",
+      "requirement": "Retain adjusted array parameter bounds and qualifiers in definitions using an identifier list.",
+      "cases": ["vla.legacy-definition", "vla.restrict-array-parameter"]
+    },
+    {
+      "id": "vla.prototype-contexts",
+      "clause": "Prototype scope, alignment operators and generic associations",
+      "kind": "required",
+      "editions": [11, 17, 23],
+      "environment": "all",
+      "requirement": "Accept prototype-scope stars in permitted type names and diagnose stars outside prototype scope or variably modified associations.",
+      "cases": ["vla.prototype-type-names", "vla.star-type-name-file", "vla.star-type-name-definition", "vla.star-type-name-body", "vla.generic-association"]
+    },
+    {
+      "id": "vla.type-queries",
+      "clause": "Typedefs, type compatibility and sizeof with runtime extents",
+      "kind": "required",
+      "editions": [11, 17, 23],
+      "environment": "all",
+      "requirement": "Preserve captured extents, check compatible fixed and runtime bounds, and distinguish demanded bounds from bounds that cannot affect a type query.",
+      "cases": ["vla.type-compatibility", "vla.sizeof-type", "vla.repeated-typedef"]
+    },
+    {
+      "id": "vla.qualified-atomic-types",
+      "clause": "C11–C23 atomic qualifiers and array parameter adjustment",
+      "kind": "conditional",
+      "editions": [11, 17, 23],
+      "environment": "all",
+      "requirement": "Preserve atomic qualification and effects on adjusted pointers. Diagnose direct atomic qualification of an array.",
+      "cases": ["vla.atomic-parameter", "vla.atomic-types", "vla.atomic-array"]
+    },
+    {
+      "id": "vla.alignment-and-qualified-parameters",
+      "clause": "C11–C23 alignment and array declarators",
+      "kind": "required",
+      "editions": [11, 17, 23],
+      "environment": "all",
+      "requirement": "Place an aligned VLA and retain qualifiers on its adjusted parameters. Diagnose an explicitly weaker alignment.",
+      "cases": ["vla.declarations", "vla.parameter-qualifiers", "vla.weaker-alignment"]
+    },
+    {
+      "id": "vla.c23-qualified-arrays",
+      "clause": "C23 6.2.5 and qualification conversion",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Convert to a qualified pointer to an array with runtime extent and apply restrict to an array typedef with pointer elements.",
+      "cases": ["vla.c23-qualified-pointer", "vla.c23-restrict-array"]
+    },
+    {
+      "id": "vla.c23-qualified-composites",
+      "clause": "C23 6.2.5, 6.2.7, 6.5.10 and 6.5.16",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Apply array-pointer qualification to conversions, comparisons, subtraction and conditional expressions involving compatible fixed and runtime bounds.",
+      "cases": ["vla.c23-qualified-composite", "vla.c23-qualified-void", "vla.c23-atomic-mismatch", "vla.c23-fixed-bounds-mismatch", "vla.c23-nested-qualifiers"]
+    },
+    {
+      "id": "vla.qualified-pointer-edition",
+      "clause": "C99\u2013C17 6.3.2.3 and 6.5.16.1, WG14 N2607",
+      "kind": "required",
+      "editions": [99, 11, 17],
+      "environment": "all",
+      "requirement": "Apply earlier-edition qualification rules to implicit conversions between pointers to arrays and between such pointers and void pointers.",
+      "cases": ["vla.pre-c23-array-to-void", "vla.pre-c23-qualifier-addition", "vla.pre-c23-qualified-void", "vla.pre-c23-qualified-difference", "vla.pre-c23-qualified-conditional", "vla.pre-c23-operand-extension", "vla.pre-c23-array-extension"]
+    },
+    {
+      "id": "vla.restrict-array-edition",
+      "clause": "C23 qualification edition boundary",
+      "kind": "required",
+      "editions": [99, 11, 17],
+      "environment": "all",
+      "requirement": "Diagnose restrict applied to the earlier-edition array typedef in pedantic mode.",
+      "cases": ["vla.restrict-array-before-c23"]
+    },
+    {
+      "id": "vla.gnu-restrict-array",
+      "clause": "GNU array qualification extension",
+      "kind": "gnu",
+      "editions": [17],
+      "environment": "all",
+      "requirement": "Apply restrict to the elements of an array typedef in GNU17.",
+      "cases": ["vla.gnu-restrict-array"]
+    },
+    {
+      "id": "vla.gnu-typeof",
+      "clause": "GNU typeof with variably modified types",
+      "kind": "gnu",
+      "editions": [17, 23],
+      "environment": "all",
+      "requirement": "Evaluate runtime bounds and dependent expression effects in the GNU type inquiry.",
+      "cases": ["vla.gnu-typeof"]
+    },
+    {
+      "id": "library.setjmp",
+      "clause": "C90 4.6, C99–C23 7.13",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "setjmp",
+      "requirement": "Establish a jump target via setjmp and return to it from another function with the requested longjmp value.",
+      "cases": ["library.setjmp"]
+    },
+    {
+      "id": "library.signal",
+      "clause": "C90 4.7, C99–C23 7.14",
+      "kind": "required",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "header": "signal",
+      "requirement": "Install a handler through signal, invoke it through raise, and change the disposition to ignore the signal.",
+      "cases": ["library.signal"]
+    },
+    {
+      "id": "library.wasi-signal-emulation",
+      "clause": "WASI SDK signal.h",
+      "kind": "conditional",
+      "editions": [90, 95, 99, 11, 17, 23],
+      "environment": "hosted",
+      "profiles": ["wasi-hosted"],
+      "outside_profile": "This opt-in configuration uses the WASI SDK signal emulation library.",
+      "requirement": "Use the WASI signal emulation library with the SDK's opt-in macro and link option.",
+      "cases": ["library.wasi-signal-emulation"]
+    },
+    {
+      "id": "library.c23-checked-arithmetic",
+      "clause": "7.20",
+      "kind": "required",
+      "editions": [23],
+      "environment": "hosted",
+      "requirement": "Use the checked arithmetic header version and its macros to produce mathematical results, overflow flags and wrapped stores for mixed types.",
+      "cases": ["library.c23-checked-arithmetic"]
+    },
+    {
+      "id": "library.c23-bit-utilities",
+      "clause": "7.18",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Supply the C23 bit utilities header version, work on all five standard unsigned widths and link a typed function from the runtime.",
+      "cases": ["library.c23-bit-utilities"]
+    },
+    {
+      "id": "library.c23-bit-utilities-extended",
+      "clause": "7.18.3–7.18.16",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Accept extended unsigned integers and bit-precise unsigned integers with a standard width in bit utility macros.",
+      "cases": ["library.c23-bit-utilities-extended"]
+    },
+    {
+      "id": "c23.constexpr-objects",
+      "clause": "6.2.2, 6.7.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Give constexpr object definitions const qualification and file-scope internal linkage, preserve automatic addresses, and check the permitted declaration types and storage specifiers.",
+      "cases": ["c23.constexpr-scalars", "c23.constexpr-reserved", "c23.constexpr-no-initializer", "c23.constexpr-function", "c23.constexpr-extern", "c23.constexpr-subobject-qualifier", "c23.constexpr-atomic", "c23.constexpr-vla"]
+    },
+    {
+      "id": "c23.named-constants",
+      "clause": "6.6",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Use named constants and recursive dot members in matching constant expressions. Reject ordinary object reads, array subscripts, and reads of inactive union members in these expressions.",
+      "cases": ["c23.constexpr-scalars", "c23.constexpr-aggregates", "c23.constexpr-ordinary-const", "c23.constexpr-array-read", "c23.constexpr-inactive-member"]
+    },
+    {
+      "id": "c23.constexpr-initializers",
+      "clause": "6.4.4.4, 6.4.5, 6.7.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Require exactly representable written initializer values and null pointer values. Check integer expression form, real and complex domains, signaling NaNs, bit-field widths, overwritten designators and UTF-8 code units.",
+      "cases": ["c23.constexpr-scalars", "c23.constexpr-complex", "c23.constexpr-integer-narrowing", "c23.constexpr-floating-narrowing", "c23.constexpr-bitfield-narrowing", "c23.constexpr-string-narrowing", "c23.constexpr-pointer-nonnull", "c23.constexpr-overridden", "c23.constexpr-fractional-integer", "c23.constexpr-complex-to-real", "c23.constexpr-signaling-narrowing"]
+    },
+    {
+      "id": "c23.auto-object-types",
+      "clause": "6.7.2, 6.7.10",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Infer an object's type after lvalue, array-to-pointer and function-to-pointer conversions, apply the declared qualifiers and capture any runtime bounds once.",
+      "cases": ["c23.auto-inference", "c23.auto-qualified", "c23.auto-vla", "c23.auto-no-value"]
+    },
+    {
+      "id": "c23.auto-scope-and-form",
+      "clause": "6.2.1, 6.7.1, 6.7.2, 6.7.10",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Reserve the pending inferred name during its initializer and require an initialized object declaration. Accept a single identifier declarator with optional parentheses and attributes. Restrict auto with a written type to block-scope objects without another storage class.",
+      "cases": ["c23.auto-inference", "c23.auto-pending-name", "c23.auto-sizeof-self", "c23.auto-multiple", "c23.auto-same-scope", "c23.auto-pointer-declarator", "c23.auto-array-declarator", "c23.auto-braced-initializer", "c23.auto-no-initializer", "c23.auto-file-explicit-type", "c23.auto-explicit-storage", "c23.auto-parameter", "c23.auto-typed-parameter", "c23.auto-return-type", "c23.auto-type-name", "c23.auto-typedef"]
+    },
+    {
+      "id": "c23.thread-local-spellings",
+      "clause": "6.4.1, 6.7.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Recognize both spellings of the thread storage class and preserve thread duration when the object type is inferred.",
+      "cases": ["c23.auto-thread-local"]
+    },
+    {
+      "id": "c23.empty-vla-initialization",
+      "clause": "6.5.3.6, 6.7.11",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Permit empty initialization of an automatic variable-length array and default-initialize its entire captured extent. Diagnose nonempty VLA initializers, VLA compound literals, and empty initializers for arrays of unknown bound.",
+      "cases": ["c23.vla-empty", "c23.vla-empty-typedef", "c23.vla-nonempty", "c23.vla-static-empty", "c23.vla-compound-empty", "c23.array-unknown-bound-empty"]
+    },
+    {
+      "id": "c23.free-labels",
+      "clause": "6.8.2, 6.8.3, 6.8.5.3, 6.8.7.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Allow labels before declarations and at compound-statement ends. Require a statement after a label on an unbraced substatement. Preserve declaration scope and variably modified scope restrictions on jumps.",
+      "cases": ["c23.block-labels", "c23.block-labels-vla", "c23.label-on-substatement-declaration", "c23.label-at-substatement-end", "c23.block-label-goto-vla", "c23.block-label-case-vla"]
+    },
+    {
+      "id": "compound.sizeof-operand",
+      "clause": "C99 6.5.2.5 and 6.5.3.4, C23 6.5.3.6 and 6.5.4.4",
+      "kind": "required",
+      "editions": [99, 11, 17, 23],
+      "environment": "all",
+      "requirement": "Treat a compound literal with its postfix operations as an operand of sizeof. Leave a fixed-size operand unevaluated.",
+      "cases": ["compound.sizeof"]
+    },
+    {
+      "id": "c23.compound-storage-classes",
+      "clause": "6.5.3.6, 6.7.2, 6.7.11",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Apply static, thread, register, and constexpr storage rules to compound literal objects. Check scope, compatibility, addressability, initialization, and persistent or automatic object behavior.",
+      "cases": ["c23.compound-storage", "c23.compound-thread-storage", "c23.compound-register-address", "c23.compound-register-file", "c23.compound-thread-without-static", "c23.compound-constexpr-thread", "c23.compound-duplicate-storage", "c23.compound-static-runtime", "c23.compound-thread-address", "c23.compound-inline-static", "c23.compound-storage-in-cast"]
+    },
+    {
+      "id": "c23.constexpr-compound-literals",
+      "clause": "6.5.3.6, 6.6, 6.7.2",
+      "kind": "required",
+      "editions": [23],
+      "environment": "all",
+      "requirement": "Use constexpr compound literals and selected members as constant operands. Add const qualification, diagnose unrepresentable initializers, and withhold address constants for automatic objects.",
+      "cases": ["c23.compound-constexpr", "c23.compound-constexpr-narrowing", "c23.compound-constexpr-address"]
+    },
+    {
+      "id": "c23.attribute-query",
+      "clause": "6.10.2p9-p11, 6.7.13",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Treat __has_c_attribute as defined in conditional directives, and report the supported revision for a known standard attribute and zero for unsupported attributes.",
+      "cases": [
+        "c23.attribute-probe",
+        "c23.attribute-probe-context",
+        "c23.attribute-probe-operand"
+      ]
+    },
+    {
+      "id": "c23.variadic-macro-omission",
+      "clause": "6.10.5.1",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Accept omitted variable arguments, and expand __VA_OPT__ with the correct empty or nonempty result, including stringization and pasting.",
+      "cases": [
+        "c23.variadic-expansion"
+      ]
+    },
+    {
+      "id": "c23.warning-directive",
+      "clause": "6.10.7",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Diagnose a reached warning directive using its written preprocessing tokens. A warning directive does not require translation to fail.",
+      "cases": [
+        "c23.preprocessing-warning"
+      ]
+    },
+    {
+      "id": "c23.embed-replacement",
+      "clause": "6.10.4.1",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Replace a resource directive with its comma-separated byte values and report a missing or unsupported required resource.",
+      "cases": [
+        "c23.embed",
+        "c23.embed-missing",
+        "c23.embed-unsupported"
+      ]
+    },
+    {
+      "id": "c23.embed-parameters",
+      "clause": "6.10.4.2–6.10.4.5",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Apply limit, prefix, suffix and if_empty, including alternative parameter spellings, and diagnose malformed and repeated parameters.",
+      "cases": [
+        "c23.embed",
+        "c23.embed-duplicate",
+        "c23.embed-negative-limit",
+        "c23.embed-defined-limit",
+        "c23.embed-unbalanced"
+      ]
+    },
+    {
+      "id": "c23.embed-query",
+      "clause": "6.10.2p7-p11, 6.10.10.2",
+      "kind": "required",
+      "editions": [
+        23
+      ],
+      "environment": "all",
+      "requirement": "Use the same search and effective resource size as embed to distinguish zero for unavailable or unsupported resources, one for nonempty resources and two for empty resources.",
+      "cases": [
+        "c23.embed",
+        "c23.embed-duplicate"
+      ]
+    }
+  ]
+}

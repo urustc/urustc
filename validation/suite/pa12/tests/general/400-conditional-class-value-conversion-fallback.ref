@@ -1,0 +1,715 @@
+global @tracker_alive : i32 [binding=strong] = zero
+global @box_alive : i32 [binding=strong] = zero
+global @conversions : i32 [binding=strong] = zero
+global @invalid_lifetimes : i32 [binding=strong] = zero
+
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $existing : obj<4x4>
+  slot $left : obj<4x4>
+  slot $arg__1 : obj<4x4>
+  slot $lifetime__2 : u8
+  slot $right : obj<4x4>
+  slot $arg__3 : obj<4x4>
+  slot $lifetime__4 : u8
+  slot $reversed : obj<4x4>
+  slot $arg__5 : obj<4x4>
+  slot $lifetime__6 : u8
+  slot $fixed : obj<4x4>
+  slot $constant : obj<4x4>
+  slot $arg__7 : obj<4x4>
+  slot $lifetime__8 : u8
+  slot $cleanup_return__9 : i32
+  slot $reference : obj<8x8>
+  slot $selected : ptr
+  slot $condaddr__10 : ptr
+  slot $call__11 : ptr
+  slot $base : obj<4x4>
+  slot $derived : obj<4x4>
+  slot $selected__shadow2 : ptr
+  slot $condaddr__12 : ptr
+  slot $lor__13 : i64
+  slot $lor__14 : i64
+
+  block ^entry:
+    %t1 = addr $existing
+    call void @Box__Box(%t1, 7)
+    store u8 0, $lifetime__2
+    %t2 = addr $left
+    branch 0, ^condobj_then_1, ^condobj_else_2
+
+  block ^conditional_cleanup_resume_5:
+    resume
+
+  block ^conditional_cleanup_dispatch_6:
+    %t5 = addr $existing
+    call void @Box___Box(%t5)
+    jump ^conditional_cleanup_resume_5
+
+  block ^conditional_cleanup_dispatch_7:
+    %t6 = load u8 $lifetime__2
+    branch %t6, ^conditional_temporary_destroy_8, ^conditional_temporary_done_9
+
+  block ^conditional_temporary_destroy_8:
+    store u8 0, $lifetime__2
+    %t7 = addr $arg__1
+    call void @Tracker___Tracker(%t7)
+    jump ^conditional_temporary_done_9
+
+  block ^conditional_temporary_done_9:
+    jump ^conditional_cleanup_dispatch_6
+
+  block ^condobj_then_1:
+    eh_try ^conditional_cleanup_dispatch_7
+    %t3 = addr $arg__1
+    call void @Tracker__Tracker(%t3, 5)
+    store u8 1, $lifetime__2
+    eh_end
+    eh_try ^conditional_cleanup_dispatch_7
+    call void @Box__Box__ov2(%t2, %t3)
+    eh_end
+    jump ^condobj_end_3
+
+  block ^condobj_else_2:
+    eh_try ^conditional_cleanup_dispatch_7
+    %t4 = addr $existing
+    call void @Box__Box__ov3(%t2, %t4)
+    eh_end
+    jump ^condobj_end_3
+
+  block ^condobj_end_3:
+    %t8 = load u8 $lifetime__2
+    branch %t8, ^conditional_temporary_destroy_10, ^conditional_temporary_done_11
+
+  block ^conditional_temporary_destroy_10:
+    store u8 0, $lifetime__2
+    %t9 = addr $arg__1
+    call void @Tracker___Tracker(%t9)
+    jump ^conditional_temporary_done_11
+
+  block ^conditional_temporary_done_11:
+    store u8 0, $lifetime__4
+    %t10 = addr $right
+    branch 1, ^condobj_then_12, ^condobj_else_13
+
+  block ^conditional_cleanup_dispatch_16:
+    %t13 = addr $left
+    call void @Box___Box(%t13)
+    jump ^conditional_cleanup_dispatch_6
+
+  block ^conditional_cleanup_dispatch_17:
+    %t14 = load u8 $lifetime__4
+    branch %t14, ^conditional_temporary_destroy_18, ^conditional_temporary_done_19
+
+  block ^conditional_temporary_destroy_18:
+    store u8 0, $lifetime__4
+    %t15 = addr $arg__3
+    call void @Tracker___Tracker(%t15)
+    jump ^conditional_temporary_done_19
+
+  block ^conditional_temporary_done_19:
+    jump ^conditional_cleanup_dispatch_16
+
+  block ^condobj_then_12:
+    eh_try ^conditional_cleanup_dispatch_17
+    %t11 = addr $arg__3
+    call void @Tracker__Tracker(%t11, 5)
+    store u8 1, $lifetime__4
+    eh_end
+    eh_try ^conditional_cleanup_dispatch_17
+    call void @Box__Box__ov2(%t10, %t11)
+    eh_end
+    jump ^condobj_end_14
+
+  block ^condobj_else_13:
+    eh_try ^conditional_cleanup_dispatch_17
+    %t12 = addr $existing
+    call void @Box__Box__ov3(%t10, %t12)
+    eh_end
+    jump ^condobj_end_14
+
+  block ^condobj_end_14:
+    %t16 = load u8 $lifetime__4
+    branch %t16, ^conditional_temporary_destroy_20, ^conditional_temporary_done_21
+
+  block ^conditional_temporary_destroy_20:
+    store u8 0, $lifetime__4
+    %t17 = addr $arg__3
+    call void @Tracker___Tracker(%t17)
+    jump ^conditional_temporary_done_21
+
+  block ^conditional_temporary_done_21:
+    store u8 0, $lifetime__6
+    %t18 = addr $reversed
+    branch 0, ^condobj_then_22, ^condobj_else_23
+
+  block ^conditional_cleanup_dispatch_26:
+    %t21 = addr $right
+    call void @Box___Box(%t21)
+    jump ^conditional_cleanup_dispatch_16
+
+  block ^conditional_cleanup_dispatch_27:
+    %t22 = load u8 $lifetime__6
+    branch %t22, ^conditional_temporary_destroy_28, ^conditional_temporary_done_29
+
+  block ^conditional_temporary_destroy_28:
+    store u8 0, $lifetime__6
+    %t23 = addr $arg__5
+    call void @Tracker___Tracker(%t23)
+    jump ^conditional_temporary_done_29
+
+  block ^conditional_temporary_done_29:
+    jump ^conditional_cleanup_dispatch_26
+
+  block ^condobj_then_22:
+    eh_try ^conditional_cleanup_dispatch_27
+    %t19 = addr $existing
+    call void @Box__Box__ov3(%t18, %t19)
+    eh_end
+    jump ^condobj_end_24
+
+  block ^condobj_else_23:
+    eh_try ^conditional_cleanup_dispatch_27
+    %t20 = addr $arg__5
+    call void @Tracker__Tracker(%t20, 8)
+    store u8 1, $lifetime__6
+    eh_end
+    eh_try ^conditional_cleanup_dispatch_27
+    call void @Box__Box__ov2(%t18, %t20)
+    eh_end
+    jump ^condobj_end_24
+
+  block ^condobj_end_24:
+    %t24 = load u8 $lifetime__6
+    branch %t24, ^conditional_temporary_destroy_30, ^conditional_temporary_done_31
+
+  block ^conditional_temporary_destroy_30:
+    store u8 0, $lifetime__6
+    %t25 = addr $arg__5
+    call void @Tracker___Tracker(%t25)
+    jump ^conditional_temporary_done_31
+
+  block ^conditional_temporary_done_31:
+    %t26 = addr $fixed
+    eh_try ^cleanup_action_36
+    call void @Box__Box(%t26, 3)
+    eh_end
+    jump ^call_unwind_end_37
+
+  block ^cleanup_resume_32:
+    resume
+
+  block ^cleanup_action_33:
+    %t27 = addr $existing
+    call void @Box___Box(%t27)
+    jump ^cleanup_resume_32
+
+  block ^cleanup_action_34:
+    %t28 = addr $left
+    call void @Box___Box(%t28)
+    jump ^cleanup_action_33
+
+  block ^cleanup_action_35:
+    %t29 = addr $right
+    call void @Box___Box(%t29)
+    jump ^cleanup_action_34
+
+  block ^cleanup_action_36:
+    %t30 = addr $reversed
+    call void @Box___Box(%t30)
+    jump ^cleanup_action_35
+
+  block ^call_unwind_end_37:
+    store u8 0, $lifetime__8
+    %t31 = addr $constant
+    branch 1, ^condobj_then_38, ^condobj_else_39
+
+  block ^conditional_cleanup_dispatch_42:
+    %t34 = addr $reversed
+    call void @Box___Box(%t34)
+    jump ^conditional_cleanup_dispatch_26
+
+  block ^conditional_cleanup_dispatch_43:
+    %t35 = addr $fixed
+    call void @Box___Box(%t35)
+    jump ^conditional_cleanup_dispatch_42
+
+  block ^conditional_cleanup_dispatch_44:
+    %t36 = load u8 $lifetime__8
+    branch %t36, ^conditional_temporary_destroy_45, ^conditional_temporary_done_46
+
+  block ^conditional_temporary_destroy_45:
+    store u8 0, $lifetime__8
+    %t37 = addr $arg__7
+    call void @Tracker___Tracker(%t37)
+    jump ^conditional_temporary_done_46
+
+  block ^conditional_temporary_done_46:
+    jump ^conditional_cleanup_dispatch_43
+
+  block ^condobj_then_38:
+    eh_try ^conditional_cleanup_dispatch_44
+    %t32 = addr $arg__7
+    call void @Tracker__Tracker(%t32, 2)
+    store u8 1, $lifetime__8
+    eh_end
+    eh_try ^conditional_cleanup_dispatch_44
+    call void @Box__Box__ov2(%t31, %t32)
+    eh_end
+    jump ^condobj_end_40
+
+  block ^condobj_else_39:
+    eh_try ^conditional_cleanup_dispatch_44
+    %t33 = addr $fixed
+    call void @Box__Box__ov3(%t31, %t33)
+    eh_end
+    jump ^condobj_end_40
+
+  block ^condobj_end_40:
+    %t38 = load u8 $lifetime__8
+    branch %t38, ^conditional_temporary_destroy_47, ^conditional_temporary_done_48
+
+  block ^conditional_temporary_destroy_47:
+    store u8 0, $lifetime__8
+    %t39 = addr $arg__7
+    call void @Tracker___Tracker(%t39)
+    jump ^conditional_temporary_done_48
+
+  block ^conditional_temporary_done_48:
+    %t40 = addr $left
+    %t41 = index inbounds i8 [projection=field] %t40, 0
+    %t42 = load typed i32 %t41
+    %t43 = cmp ne i32 %t42, 7
+    branch %t43, ^if_then_49, ^lor_rhs_57
+
+  block ^lor_rhs_57:
+    %t44 = addr $right
+    %t45 = index inbounds i8 [projection=field] %t44, 0
+    %t46 = load typed i32 %t45
+    %t47 = cmp ne i32 %t46, 15
+    branch %t47, ^if_then_49, ^lor_rhs_56
+
+  block ^lor_rhs_56:
+    %t48 = addr $reversed
+    %t49 = index inbounds i8 [projection=field] %t48, 0
+    %t50 = load typed i32 %t49
+    %t51 = cmp ne i32 %t50, 18
+    branch %t51, ^if_then_49, ^lor_rhs_55
+
+  block ^lor_rhs_55:
+    %t52 = addr $constant
+    %t53 = index inbounds i8 [projection=field] %t52, 0
+    %t54 = load typed i32 %t53
+    %t55 = cmp ne i32 %t54, 12
+    branch %t55, ^if_then_49, ^lor_rhs_54
+
+  block ^lor_rhs_54:
+    %t56 = load typed i32 @tracker_alive
+    %t57 = cmp ne i32 %t56, 0
+    branch %t57, ^if_then_49, ^lor_rhs_53
+
+  block ^lor_rhs_53:
+    %t58 = load typed i32 @box_alive
+    %t59 = cmp ne i32 %t58, 6
+    branch %t59, ^if_then_49, ^lor_rhs_52
+
+  block ^lor_rhs_52:
+    %t60 = load typed i32 @conversions
+    %t61 = cmp ne i32 %t60, 3
+    branch %t61, ^if_then_49, ^lor_rhs_51
+
+  block ^lor_rhs_51:
+    %t62 = load typed i32 @invalid_lifetimes
+    %t63 = cmp ne i32 %t62, 0
+    branch %t63, ^if_then_49, ^if_else_50
+
+  block ^if_then_49:
+    store typed i32 1, $cleanup_return__9
+    jump ^return_cleanup_action_64
+
+  block ^return_cleanup_terminal_58:
+    return i32 $cleanup_return__9
+
+  block ^return_cleanup_action_59:
+    %t64 = addr $existing
+    call void @Box___Box(%t64)
+    jump ^return_cleanup_terminal_58
+
+  block ^return_cleanup_action_60:
+    %t65 = addr $left
+    call void @Box___Box(%t65)
+    jump ^return_cleanup_action_59
+
+  block ^return_cleanup_action_61:
+    %t66 = addr $right
+    call void @Box___Box(%t66)
+    jump ^return_cleanup_action_60
+
+  block ^return_cleanup_action_62:
+    %t67 = addr $reversed
+    call void @Box___Box(%t67)
+    jump ^return_cleanup_action_61
+
+  block ^return_cleanup_action_63:
+    %t68 = addr $fixed
+    call void @Box___Box(%t68)
+    jump ^return_cleanup_action_62
+
+  block ^return_cleanup_action_64:
+    %t69 = addr $constant
+    call void @Box___Box(%t69)
+    jump ^return_cleanup_action_63
+
+  block ^if_else_50:
+    jump ^if_end_65
+
+  block ^if_end_65:
+    %t70 = addr $reference
+    %t71 = addr $existing
+    %t72 = addr $reference
+    %t73 = index inbounds i8 [projection=field] %t72, 0
+    store typed ptr %t71, %t73
+    branch 1, ^condaddr_then_66, ^condaddr_else_67
+
+  block ^condaddr_then_66:
+    eh_try ^cleanup_action_70
+    %t74 = addr $reference
+    %t75 = call ptr @Reference__operatorBox_(%t74)
+    store typed ptr %t75, $call__11
+    %t76 = load typed ptr $call__11
+    store typed ptr %t76, $condaddr__10
+    eh_end
+    jump ^call_unwind_end_71
+
+  block ^cleanup_action_69:
+    %t77 = addr $fixed
+    call void @Box___Box(%t77)
+    jump ^cleanup_action_36
+
+  block ^cleanup_action_70:
+    %t78 = addr $constant
+    call void @Box___Box(%t78)
+    jump ^cleanup_action_69
+
+  block ^call_unwind_end_71:
+    jump ^condaddr_end_68
+
+  block ^condaddr_else_67:
+    %t79 = addr $existing
+    store typed ptr %t79, $condaddr__10
+    jump ^condaddr_end_68
+
+  block ^condaddr_end_68:
+    %t80 = load typed ptr $condaddr__10
+    store typed ptr %t80, $selected
+    %t81 = load typed ptr $selected
+    %t82 = index inbounds i8 [projection=field] %t81, 0
+    store typed i32 9, %t82
+    %t83 = load typed ptr $selected
+    %t84 = addr $existing
+    %t85 = cmp ne ptr %t83, %t84
+    branch %t85, ^if_then_72, ^lor_rhs_75
+
+  block ^lor_rhs_75:
+    %t86 = addr $existing
+    %t87 = index inbounds i8 [projection=field] %t86, 0
+    %t88 = load typed i32 %t87
+    %t89 = cmp ne i32 %t88, 9
+    branch %t89, ^if_then_72, ^lor_rhs_74
+
+  block ^lor_rhs_74:
+    %t90 = load typed i32 @conversions
+    %t91 = cmp ne i32 %t90, 3
+    branch %t91, ^if_then_72, ^if_else_73
+
+  block ^if_then_72:
+    store typed i32 2, $cleanup_return__9
+    jump ^return_cleanup_action_64
+
+  block ^if_else_73:
+    jump ^if_end_76
+
+  block ^if_end_76:
+    %t92 = addr $constant
+    call void @Box___Box(%t92)
+    %t93 = addr $fixed
+    call void @Box___Box(%t93)
+    %t94 = addr $reversed
+    call void @Box___Box(%t94)
+    %t95 = addr $right
+    call void @Box___Box(%t95)
+    %t96 = addr $left
+    call void @Box___Box(%t96)
+    %t97 = addr $existing
+    call void @Box___Box(%t97)
+    %t98 = addr $base
+    call void @Box__Box(%t98, 5)
+    %t99 = addr $derived
+    eh_try ^cleanup_action_77
+    call void @Derived__Derived(%t99)
+    eh_end
+    jump ^call_unwind_end_78
+
+  block ^cleanup_action_77:
+    %t100 = addr $base
+    call void @Box___Box(%t100)
+    jump ^cleanup_resume_32
+
+  block ^call_unwind_end_78:
+    branch 0, ^condaddr_then_79, ^condaddr_else_80
+
+  block ^condaddr_then_79:
+    %t101 = addr $base
+    store typed ptr %t101, $condaddr__12
+    jump ^condaddr_end_81
+
+  block ^condaddr_else_80:
+    %t102 = addr $derived
+    %t103 = index i8 %t102, 0
+    store typed ptr %t103, $condaddr__12
+    jump ^condaddr_end_81
+
+  block ^condaddr_end_81:
+    %t104 = load typed ptr $condaddr__12
+    store typed ptr %t104, $selected__shadow2
+    %t105 = load typed ptr $selected__shadow2
+    %t106 = addr $derived
+    %t107 = index i8 %t106, 0
+    %t108 = cmp ne ptr %t105, %t107
+    branch %t108, ^if_then_82, ^lor_rhs_84
+
+  block ^lor_rhs_84:
+    %t109 = load typed ptr $selected__shadow2
+    %t110 = index inbounds i8 [projection=field] %t109, 0
+    %t111 = load typed i32 %t110
+    %t112 = cmp ne i32 %t111, 11
+    branch %t112, ^if_then_82, ^if_else_83
+
+  block ^if_then_82:
+    %t113 = addr $derived
+    call void @Derived___Derived(%t113)
+    %t114 = addr $base
+    call void @Box___Box(%t114)
+    return i32 3
+
+  block ^if_else_83:
+    jump ^if_end_85
+
+  block ^if_end_85:
+    %t115 = addr $derived
+    call void @Derived___Derived(%t115)
+    %t116 = addr $base
+    call void @Box___Box(%t116)
+    %t117 = load typed i32 @tracker_alive
+    %t118 = cmp ne i32 %t117, 0
+    branch %t118, ^lor_short_87, ^lor_rhs_86
+
+  block ^lor_rhs_86:
+    %t119 = load typed i32 @box_alive
+    %t120 = cmp ne i32 %t119, 0
+    store typed i64 %t120, $lor__13
+    jump ^lor_end_88
+
+  block ^lor_short_87:
+    store typed i64 1, $lor__13
+    jump ^lor_end_88
+
+  block ^lor_end_88:
+    %t121 = load typed i64 $lor__13
+    branch %t121, ^lor_short_90, ^lor_rhs_89
+
+  block ^lor_rhs_89:
+    %t122 = load typed i32 @invalid_lifetimes
+    %t123 = cmp ne i32 %t122, 0
+    store typed i64 %t123, $lor__14
+    jump ^lor_end_91
+
+  block ^lor_short_90:
+    store typed i64 1, $lor__14
+    jump ^lor_end_91
+
+  block ^lor_end_91:
+    %t124 = load typed i64 $lor__14
+    %t125 = convert trunc i32 i64 %t124
+    return i32 %t125
+}
+function @Box__Box__base_entry(%this : ptr [object_bytes=4], %input : i32) -> void [binding=weak, object=_ZN3BoxC2Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $input : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %input, $input
+    %t1 = load typed i32 $input
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    %t4 = load typed i32 @box_alive
+    %t5 = binary add nowrap i32 %t4, 1
+    store typed i32 %t5, @box_alive
+    return void
+}
+function @Tracker__Tracker(%this : ptr [object_bytes=4], %input : i32) -> void [binding=weak, object=_ZN7TrackerC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $input : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %input, $input
+    %t1 = load typed i32 $input
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    %t4 = load typed i32 @tracker_alive
+    %t5 = binary add nowrap i32 %t4, 1
+    store typed i32 %t5, @tracker_alive
+    return void
+}
+function @Box__Box__ov2(%this : ptr [object_bytes=4], %input : ptr [pass=by_address, object_bytes=4]) -> void [binding=weak, object=_ZN3BoxC1ERK7Tracker, inline_hint=yes] {
+  slot $this : ptr
+  slot $input : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %input, $input
+    %t1 = load typed ptr $input
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = binary add nowrap i32 %t3, 10
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store typed i32 %t4, %t6
+    %t7 = load typed i32 @tracker_alive
+    %t8 = cmp ne i32 %t7, 1
+    branch %t8, ^if_then_1, ^if_else_2
+
+  block ^if_then_1:
+    %t9 = load typed i32 @invalid_lifetimes
+    %t10 = binary add nowrap i32 %t9, 1
+    store typed i32 %t10, @invalid_lifetimes
+    jump ^if_end_3
+
+  block ^if_else_2:
+    jump ^if_end_3
+
+  block ^if_end_3:
+    %t11 = load typed i32 @box_alive
+    %t12 = binary add nowrap i32 %t11, 1
+    store typed i32 %t12, @box_alive
+    %t13 = load typed i32 @conversions
+    %t14 = binary add nowrap i32 %t13, 1
+    store typed i32 %t14, @conversions
+    return void
+}
+function @Box__Box__ov3(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN3BoxC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store typed i32 %t3, %t5
+    %t6 = load typed i32 @box_alive
+    %t7 = binary add nowrap i32 %t6, 1
+    store typed i32 %t7, @box_alive
+    return void
+}
+function @Box___Box(%this : ptr [object_bytes=4]) -> void [unwind=no, binding=weak, object=_ZN3BoxD1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed i32 @box_alive
+    %t2 = binary sub nowrap i32 %t1, 1
+    store typed i32 %t2, @box_alive
+    return void
+}
+function @Tracker___Tracker(%this : ptr [object_bytes=4]) -> void [unwind=no, binding=weak, object=_ZN7TrackerD1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed i32 @tracker_alive
+    %t2 = binary sub nowrap i32 %t1, 1
+    store typed i32 %t2, @tracker_alive
+    return void
+}
+function @Reference__operatorBox_(%this : ptr [object_bytes=8]) -> ptr [binding=weak, object=_ZN9ReferencecvR3BoxEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed ptr %t2
+    return ptr %t3
+}
+function @Derived__Derived(%this : ptr [object_bytes=4]) -> void [binding=weak, object=_ZN7DerivedC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index i8 %t1, 0
+    call void @Box__Box__base_entry(%t2, 11)
+    eh_cleanup ^constructor_cleanup_1
+    eh_end
+    return void
+
+  block ^constructor_cleanup_1:
+    %t3 = load typed ptr $this
+    %t4 = index i8 %t3, 0
+    call void @Box___Box(%t4)
+    eh_end
+    resume
+}
+function @Derived___Derived(%this : ptr [object_bytes=4]) -> void [unwind=no, binding=weak, object=_ZN7DerivedD1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    eh_cleanup ^destructor_cleanup_1
+    eh_end
+    %t1 = load typed ptr $this
+    %t2 = index i8 %t1, 0
+    call void @Box___Box(%t2)
+    jump ^destructor_end_2
+
+  block ^destructor_cleanup_1:
+    %t3 = load typed ptr $this
+    %t4 = index i8 %t3, 0
+    call void @Box___Box(%t4)
+    eh_end
+    resume
+
+  block ^destructor_end_2:
+    return void
+}
+function @Box__Box(%this : ptr [object_bytes=4], %input : i32) -> void [binding=weak, object=_ZN3BoxC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $input : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %input, $input
+    %t1 = load typed i32 $input
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    %t4 = load typed i32 @box_alive
+    %t5 = binary add nowrap i32 %t4, 1
+    store typed i32 %t5, @box_alive
+    return void
+}
+alias object _ZN7TrackerC2Ei = @Tracker__Tracker
+alias object _ZN3BoxC2ERK7Tracker = @Box__Box__ov2
+alias object _ZN3BoxC2ERKS_ = @Box__Box__ov3
+alias object _ZN3BoxD2Ev = @Box___Box
+alias object _ZN7TrackerD2Ev = @Tracker___Tracker
+alias object _ZN7DerivedC2Ev = @Derived__Derived
+alias object _ZN7DerivedD2Ev = @Derived___Derived
+equivalent_entry @Box__Box = @Box__Box__base_entry

@@ -1,0 +1,18 @@
+global @_GLOBAL__N_1__readonly_scalar : u32 [storage=readonly, binding=internal, object=_ZN12_GLOBAL__N_115readonly_scalarE] = 9
+global @_GLOBAL__N_1__volatile_scalar : u32 [binding=internal, object=_ZN12_GLOBAL__N_115volatile_scalarE] = 7
+global @_GLOBAL__N_1__thread_scalar : u32 [storage=thread_local, binding=internal, object=_ZN12_GLOBAL__N_113thread_scalarE] = 5
+global @_GLOBAL__N_1__class_object [storage=readonly, binding=internal, object=_ZN12_GLOBAL__N_112class_objectE] = {
+  u32 3
+}
+
+function @read_values() -> u32 [binding=strong, object=_Z11read_valuesv] {
+  block ^entry:
+    %t1 = load volatile u32 @_GLOBAL__N_1__volatile_scalar
+    %t2 = binary add u32 9, %t1
+    %t3 = binary add u32 %t2, 5
+    %t4 = addr @_GLOBAL__N_1__class_object
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    %t6 = load typed u32 %t5
+    %t7 = binary add u32 %t3, %t6
+    return u32 %t7
+}

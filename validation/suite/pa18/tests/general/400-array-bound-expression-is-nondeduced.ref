@@ -1,0 +1,23 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $matrix : obj<36x4>
+  slot $vector : obj<8x4>
+
+  block ^entry:
+    %t1 = addr $matrix
+    zeroinit 36x4 %t1
+    %t2 = addr $vector
+    zeroinit 8x4 %t2
+    %t3 = addr $matrix
+    %t4 = addr $vector
+    call void @translate(%t3, %t4)
+    return i32 0
+}
+function @translate(%__param0 : ptr [pass=by_address, object_bytes=36], %__param1 : ptr [pass=by_address, object_bytes=8]) -> void [binding=weak, object=_Z9translateIiLi3EEvRAT0__AT0__T_RAmiT0_Li1E_S0_] {
+  slot $__param0 : ptr
+  slot $__param1 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    store typed ptr %__param1, $__param1
+    return void
+}

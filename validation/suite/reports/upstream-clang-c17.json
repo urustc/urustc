@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "suite": "clang",
+  "language": "c",
+  "edition": 17,
+  "revision": "2078da43e25a4623cab2d0d60decddf709aaea28",
+  "coverage": "Reviewed clang C17 language configurations on Linux x86-64.",
+  "limitations": [
+    "Checks the listed compile, diagnostic or execution outcomes.",
+    "Upstream diagnostic wording and compiler-specific intermediate forms are ungraded."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "n2508-extension",
+      "path": "clang/test/C/C23/n2508.c",
+      "sha256": "d19c01a925da6692fe64e76b5da5cf633efa4fe5f80a7371ad260daade34e4f8",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Permit free labels as an extension under default C17 diagnostics"
+    },
+    {
+      "id": "n2508-pedantic",
+      "path": "clang/test/C/C23/n2508.c",
+      "sha256": "d19c01a925da6692fe64e76b5da5cf633efa4fe5f80a7371ad260daade34e4f8",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Diagnose free labels under C17 pedantic mode"
+    },
+    {
+      "id": "n2549-extension",
+      "path": "clang/test/C/C23/n2549.c",
+      "sha256": "be1b4471f9ab1d69d4ac60b56f5369b2745a56c34c24b8eb777119b3982854e6",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Binary integers as an extension in pre-C23 source"
+    },
+    {
+      "id": "n2549-pedantic",
+      "path": "clang/test/C/C23/n2549.c",
+      "sha256": "be1b4471f9ab1d69d4ac60b56f5369b2745a56c34c24b8eb777119b3982854e6",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Pedantic diagnostic for binary integers before C23"
+    },
+    {
+      "id": "tgmath-header-types",
+      "path": "clang/test/Headers/tgmath.c",
+      "sha256": "ce8189397447121966bb80ca7a801bcab1b4d63483c7c448c0aa17bb1ea44021",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Hosted type-generic creal, fabs, and logb result sizes for real and complex inputs",
+      "adaptations": [
+        "Uses each compiler's installed hosted header search in place of the upstream mock headers."
+      ]
+    },
+    {
+      "id": "n629",
+      "path": "clang/test/C/C99/n629.c",
+      "sha256": "9f1dff443205f100b0075a7dd0462e1964d24536cdc8f4a5dcd0960efa2b53ac",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Integer literal types on the Linux x86-64 ABI"
+    },
+    {
+      "id": "n725",
+      "path": "clang/test/C/C99/n725.c",
+      "sha256": "1cb6c2588425c31c5f120c7cb5204c442fb34988d6e9b5457bd638e211461077",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Integer literal type rules on the 64-bit configuration"
+    },
+    {
+      "id": "n1460",
+      "path": "clang/test/C/C11/n1460.c",
+      "sha256": "cbcd5e11be22f34ff7c7733dc3a46ca0f4d0a51928fdc032664f83ca52e176c1",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C11 conditional features as exercised by the native configuration"
+    },
+    {
+      "id": "tentative-array-decl",
+      "path": "clang/test/Sema/tentative-array-decl.c",
+      "sha256": "a304a5c26bfdaed00bd0a78e9520ab2227fea39be577fdcc2db47b367ff82668",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors",
+        "-Wno-tentative-definition-array"
+      ],
+      "obligation": "Complete an external tentative array with one element at the end of the translation unit",
+      "adaptations": [
+        "Uses the upstream diagnostic-free configuration. Optional warnings are ungraded."
+      ]
+    }
+  ]
+}

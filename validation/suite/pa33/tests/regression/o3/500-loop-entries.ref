@@ -1,0 +1,95 @@
+global @state : i32 [binding=internal] = 42
+global @__vector_literal_00000003000000030000000300000003 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 12884901891
+  i64 12884901891
+}
+global @__vector_literal_00000006000000060000000600000006 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 25769803782
+  i64 25769803782
+}
+global @__vector_literal_0000000c0000000c0000000c0000000c : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 51539607564
+  i64 51539607564
+}
+
+function @capped(%n : i32, %p : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %big = cmp gt i32 %n, 60
+    %t2 = select i32 %big, 60, %n
+    %more = cmp gt i32 %t2, 0
+    branch %more, ^split_1, ^done
+
+  block ^split_1:
+    %t4 = load typed i32 @state
+    %t5 = cmp uge i32 %t2, 4
+    %t6 = binary and i64 %more, %t5
+    branch %t6, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t7 = binary add i32 %t2, -4
+    %t8 = vector fromi64 12884901888
+    %t9 = vector fromi32 %t4
+    %t10 = vector pshufd %t9, 0
+    %t11 = vector paddd %t10, %t8
+    %t12 = addr @__vector_literal_00000003000000030000000300000003
+    %t13 = load v128 %t12
+    %t14 = vector pzero
+    %t15 = addr @__vector_literal_00000006000000060000000600000006
+    %t16 = load v128 %t15
+    %t17 = addr @__vector_literal_0000000c0000000c0000000c0000000c
+    %t18 = load v128 %t17
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t19 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t33]
+    %t20 = phi v128 [^loop_preheader_2: %t11, ^wide_loop_3: %t32]
+    %t21 = phi i32 [^loop_preheader_2: %t4, ^wide_loop_3: %t31]
+    %t22 = vector paddd %t20, %t13
+    %t23 = vector pcmpgtd %t14, %t22
+    %t24 = vector punpckldq %t22, %t23
+    %t25 = index i64 %p, %t19
+    store v128 %t24, %t25
+    %t26 = vector paddd %t20, %t16
+    %t27 = vector paddd %t26, %t13
+    %t28 = vector pcmpgtd %t14, %t27
+    %t29 = vector punpckldq %t27, %t28
+    %t30 = index i64 %t25, 2
+    store v128 %t29, %t30
+    %t31 = binary add nowrap i32 %t21, 12
+    %t32 = vector paddd %t20, %t18
+    %t33 = binary add nowrap i64 %t19, 4
+    %t34 = convert trunc exact i32 i64 %t33
+    %t35 = cmp le i32 %t34, %t7
+    branch %t35, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t36 = cmp lt i32 %t34, %t2
+    branch %t36, ^loop_preheader_5, ^loop_exit_7
+
+  block ^loop_preheader_5:
+    %t37 = phi i32 [^split_1: 0, ^loop_exit_4: %t34]
+    %t38 = phi i32 [^split_1: %t4, ^loop_exit_4: %t31]
+    %t39 = convert sext i64 i32 %t38
+    %t40 = convert sext i64 i32 %t37
+    jump ^body
+
+  block ^body:
+    %t41 = phi i64 [^loop_preheader_5: %t39, ^body: %t43]
+    %t42 = phi i64 [^body: %t46, ^loop_preheader_5: %t40]
+    %t43 = binary add nowrap i64 %t41, 3
+    %new = convert trunc exact i32 i64 %t43
+    %at = index i64 %p, %t42
+    store typed i64 %t43, %at
+    %t46 = binary add nowrap i64 %t42, 1
+    %next = convert trunc exact i32 i64 %t46
+    %t48 = cmp lt i32 %next, %t2
+    branch %t48, ^body, ^loop_exit_7
+
+  block ^loop_exit_7:
+    %t49 = phi i32 [^body: %new, ^loop_exit_4: %t31]
+    store typed i32 %t49, @state
+    jump ^done
+
+  block ^done:
+    return i32 %t2
+}

@@ -1,0 +1,43 @@
+struct Thrown { int value; };
+static int calls;
+static int cleanups;
+
+extern "C" void invoke_assembly(int, int*, int*, int (*)(int));
+extern "C" int assembly_thrower(int which)
+{
+    ++calls;
+    if (which)
+        throw Thrown{42};
+    return 17;
+}
+extern "C" void assembly_cleanup() noexcept
+{
+    ++cleanups;
+}
+
+int main()
+{
+    int result = -1;
+    int effect = -1;
+    invoke_assembly(0, &result, &effect, assembly_thrower);
+    if (result != 17 || effect != 77 || calls != 1 || cleanups != 0)
+        return 2;
+    for (int which = 1; which <= 2; ++which)
+    {
+        result = -1;
+        effect = -1;
+        try
+        {
+            invoke_assembly(which, &result, &effect, assembly_thrower);
+            return 1;
+        }
+        catch (const Thrown& value)
+        {
+            if (value.value != 42)
+                return 3;
+        }
+        if (result != -1 || effect != 77 || calls != which + 1 || cleanups != which)
+            return 4;
+    }
+    return 0;
+}

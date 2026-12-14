@@ -1,0 +1,196 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @values
+  storage data
+  item i32 3
+  item i32 9
+  item i32 1
+  item i32 7
+
+function @count_below
+  abi
+    param %p -> rdi : ptr
+    param %n -> rsi : i64
+    param %limit -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    mov rcx, 0
+
+  block ^loop
+    load.u32 r8, [rdi+rax*4]
+    cmp.i64 r8, rdx
+    adc rcx, 0
+    add rax, 1
+    cmp.i64 rax, rsi
+    jb ^loop
+    ret rcx
+
+  block ^done
+    ret rcx
+
+function @count_at_least
+  abi
+    param %a -> rdi : i64
+    param %b -> rsi : i64
+    param %c -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, rsi
+    mov rax, rdx
+    sbb rax, -1
+    ret rax
+
+function @down_below
+  abi
+    param %a -> rdi : i64
+    param %b -> rsi : i64
+    param %c -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, rsi
+    mov rax, rdx
+    sbb rax, 0
+    ret rax
+
+function @down_at_least
+  abi
+    param %a -> rdi : i64
+    param %b -> rsi : i64
+    param %c -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, rsi
+    mov rax, rdx
+    adc rax, -1
+    ret rax
+
+function @count_float
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %c -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm0, xmm1
+    zext.i32 rax, rdi
+    sbb.i32 rax, -1
+    ret rax
+
+function @count_signed
+  abi
+    param %a -> rdi : i64
+    param %b -> rsi : i64
+    param %c -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, rsi
+    mov rax, rdx
+    lea <gpr0>, [rax+<off0>]
+    cmovl rax, <gpr0>
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr1> <gpr2> <gpr3> <gpr4> <gpr5>
+    temp %f -> [rbp-<off0>] : i32
+    temp %e -> [rbp-<off1>] : i32
+
+  block ^entry
+    mov rdi, @values
+    mov rsi, 4
+    mov rdx, 8
+    call @count_below [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr1>, rax
+    mov rdi, 5
+    mov rsi, 5
+    mov rdx, 10
+    call @count_at_least [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr4>, rax
+    mov rdi, 5
+    mov rsi, 6
+    mov rdx, 10
+    call @down_below [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr5>, rax
+    mov rdi, 6
+    mov rsi, 5
+    mov rdx, 10
+    call @down_at_least [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr3>, rax
+    mov rdi, 100
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @count_float [args=(rdi,xmm0,xmm1)]
+    zext.i32 <gpr2>, rax
+    mov rdi, 100
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @count_float [args=(rdi,xmm0,xmm1)]
+    zext.i32 <gpr6>, rax
+    store.i32 [rbp-<off0>], <gpr6>
+    mov rdi, -1
+    mov rsi, 0
+    mov rdx, 7
+    call @count_signed [args=(rdx,rsi,rdi)]
+    store.i32 [rbp-<off1>], <gpr2>
+    zext.i32 <gpr2>, rax
+    mov rdi, 5
+    mov rsi, 6
+    mov rdx, 10
+    call @count_at_least [args=(rdx,rsi,rdi)]
+    add.u32 <gpr1>, <gpr4>
+    add.u32 <gpr5>, <gpr3>
+    add.u32 rax, <gpr2>
+    add.u32 <gpr1>, <gpr5>
+    add.u32 rax, <gpr1>
+    load.u32 rcx, [rbp-<off1>]
+    add.i32 rcx, [rbp-<off0>]
+    add.i32 rax, rcx
+    ret rax

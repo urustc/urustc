@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# Every result of the callee is a nonzero power of two, so the division and
+# the multiplication go: shifts by its bit index, or one mask, both fit.
+none(binary udiv) in @round_call
+none(binary mul) in @round_call
+instructions <= 10 in @round_call

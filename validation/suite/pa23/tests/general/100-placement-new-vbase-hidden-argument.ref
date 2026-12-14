@@ -1,0 +1,15 @@
+declare function @B__B(%arg0 : ptr [alias=noalias, object_bytes=8], %arg1 : ptr [pass=by_address, alias=noalias, object_bytes=8]) -> void [binding=strong, object=_ZN1BC1ERS_]
+
+function @make(%address : ptr, %value : ptr [pass=by_address, object_bytes=8]) -> void [binding=strong, object=_Z4makePvR1B] {
+  slot $address : ptr
+  slot $value : ptr
+
+  block ^entry:
+    store typed ptr %address, $address
+    store typed ptr %value, $value
+    %t1 = convert sext i64 i32 8
+    %t2 = load typed ptr $address
+    %t3 = load typed ptr $value
+    call void @B__B(%t2, %t3)
+    return void
+}

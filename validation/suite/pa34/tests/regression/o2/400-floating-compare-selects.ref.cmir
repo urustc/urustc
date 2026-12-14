@@ -1,0 +1,1580 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @nan_bits
+  storage scalar i64
+  init i64 9221120237041090560
+
+function @lt_f80
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 48
+    frame_pointer keep
+    epilogues duplicated
+    temp %p -> [rbp-<off0>] : f80
+    temp %q -> [rbp-<off1>] : f80
+
+  block ^entry
+    fpext.f64.f80 [rbp-<off0>], xmm0
+    fpext.f64.f80 [rbp-<off1>], xmm1
+    flt.f80 rax, [rbp-<off0>], [rbp-<off1>]
+    test.u8 rax, rax
+    mov rax, rsi
+    cmovne rax, rdi
+    ret rax
+
+function @ult_f80
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 48
+    frame_pointer keep
+    epilogues duplicated
+    temp %p -> [rbp-<off0>] : f80
+    temp %q -> [rbp-<off1>] : f80
+
+  block ^entry
+    fpext.f64.f80 [rbp-<off0>], xmm0
+    fpext.f64.f80 [rbp-<off1>], xmm1
+    fult.f80 rax, [rbp-<off0>], [rbp-<off1>]
+    test.u8 rax, rax
+    mov rax, rsi
+    cmovne rax, rdi
+    ret rax
+
+function @lt_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm1, xmm0
+    mov rax, rsi
+    cmova rax, rdi
+    ret rax
+
+function @le_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm1, xmm0
+    mov rax, rsi
+    cmovae rax, rdi
+    ret rax
+
+function @gt_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm0, xmm1
+    mov rax, rsi
+    cmova rax, rdi
+    ret rax
+
+function @ge_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm0, xmm1
+    mov rax, rsi
+    cmovae rax, rdi
+    ret rax
+
+function @ult_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm0, xmm1
+    mov rax, rsi
+    cmovb rax, rdi
+    ret rax
+
+function @ule_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm0, xmm1
+    mov rax, rsi
+    cmovbe rax, rdi
+    ret rax
+
+function @ugt_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm1, xmm0
+    mov rax, rsi
+    cmovb rax, rdi
+    ret rax
+
+function @uge_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm1, xmm0
+    mov rax, rsi
+    cmovbe rax, rdi
+    ret rax
+
+function @eq_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    feq.f64 rax, xmm0, xmm1
+    test.u8 rax, rax
+    mov rax, rsi
+    cmovne rax, rdi
+    ret rax
+
+function @ne_f64
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fne.f64 rax, xmm0, xmm1
+    test.u8 rax, rax
+    mov rax, rsi
+    cmovne rax, rdi
+    ret rax
+
+function @lt_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm1, xmm0
+    mov rax, rsi
+    cmova rax, rdi
+    ret rax
+
+function @le_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm1, xmm0
+    mov rax, rsi
+    cmovae rax, rdi
+    ret rax
+
+function @gt_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm0, xmm1
+    mov rax, rsi
+    cmova rax, rdi
+    ret rax
+
+function @ge_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm0, xmm1
+    mov rax, rsi
+    cmovae rax, rdi
+    ret rax
+
+function @ult_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm0, xmm1
+    mov rax, rsi
+    cmovb rax, rdi
+    ret rax
+
+function @ule_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm0, xmm1
+    mov rax, rsi
+    cmovbe rax, rdi
+    ret rax
+
+function @ugt_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm1, xmm0
+    mov rax, rsi
+    cmovb rax, rdi
+    ret rax
+
+function @uge_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f32 xmm1, xmm0
+    mov rax, rsi
+    cmovbe rax, rdi
+    ret rax
+
+function @eq_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    feq.f32 rax, xmm0, xmm1
+    test.u8 rax, rax
+    mov rax, rsi
+    cmovne rax, rdi
+    ret rax
+
+function @ne_f32
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fne.f32 rax, xmm0, xmm1
+    test.u8 rax, rax
+    mov rax, rsi
+    cmovne rax, rdi
+    ret rax
+
+function @same_register
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %x -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fcmp.f64 xmm0, xmm1
+    mov rax, 7
+    cmova rax, rdi
+    ret rax
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2>
+    temp %nan32 -> [rbp-<off0>] : f32
+    temp %nan -> [rbp-<off2>] : f64
+
+  block ^entry
+    fmov.f64 xmm0, @nan_bits
+    fptrunc.f64.f32 xmm1, xmm0
+    fmov.f32 [rbp-<off0>], xmm1
+    fmov.f64 [rbp-<off2>], xmm0
+
+  block ^b0
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    je ^b1
+
+  block ^bad0
+    mov rax, 2
+    ret rax
+
+  block ^b1
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b2
+
+  block ^bad1
+    mov rax, 3
+    ret rax
+
+  block ^b2
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b3
+
+  block ^bad2
+    mov rax, 4
+    ret rax
+
+  block ^b3
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b4
+
+  block ^bad3
+    mov rax, 5
+    ret rax
+
+  block ^b4
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    je ^b5
+
+  block ^bad4
+    mov rax, 6
+    ret rax
+
+  block ^b5
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b6
+
+  block ^bad5
+    mov rax, 7
+    ret rax
+
+  block ^b6
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    je ^b7
+
+  block ^bad6
+    mov rax, 8
+    ret rax
+
+  block ^b7
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b8
+
+  block ^bad7
+    mov rax, 9
+    ret rax
+
+  block ^b8
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b9
+
+  block ^bad8
+    mov rax, 10
+    ret rax
+
+  block ^b9
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    je ^b10
+
+  block ^bad9
+    mov rax, 11
+    ret rax
+
+  block ^b10
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    je ^b11
+
+  block ^bad10
+    mov rax, 12
+    ret rax
+
+  block ^b11
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad11
+
+  block ^b12
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @ge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad12
+
+  block ^b13
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @ge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad13
+
+  block ^b14
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @ge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad14
+
+  block ^b15
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @ge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad15
+
+  block ^b16
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @ult_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad16
+
+  block ^b17
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @ult_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad17
+
+  block ^b18
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @ult_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad18
+
+  block ^b19
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @ult_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad19
+
+  block ^b20
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @ule_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad20
+
+  block ^b21
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @ule_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad21
+
+  block ^b22
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @ule_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad22
+
+  block ^b23
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @ule_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad23
+
+  block ^b24
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @ugt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad24
+
+  block ^b25
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @ugt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad25
+
+  block ^b26
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @ugt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad26
+
+  block ^b27
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @ugt_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad27
+
+  block ^b28
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @uge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad28
+
+  block ^b29
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @uge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad29
+
+  block ^b30
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @uge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad30
+
+  block ^b31
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @uge_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad31
+
+  block ^b32
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @eq_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad32
+
+  block ^b33
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @eq_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad33
+
+  block ^b34
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @eq_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad34
+
+  block ^b35
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @eq_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad35
+
+  block ^b36
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @ne_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad36
+
+  block ^b37
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @ne_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad37
+
+  block ^b38
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 1.0
+    call @ne_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad38
+
+  block ^b39
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @ne_f64 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad39
+
+  block ^b40
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @lt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad40
+
+  block ^b41
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @lt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad41
+
+  block ^b42
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @lt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad42
+
+  block ^b43
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @lt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad43
+
+  block ^b44
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @le_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad44
+
+  block ^b45
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @le_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad45
+
+  block ^b46
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @le_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad46
+
+  block ^b47
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @le_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad47
+
+  block ^b48
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @gt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad48
+
+  block ^b49
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @gt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad49
+
+  block ^b50
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @gt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad50
+
+  block ^b51
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @gt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad51
+
+  block ^b52
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @ge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad52
+
+  block ^b53
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @ge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad53
+
+  block ^b54
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @ge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad54
+
+  block ^b55
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @ge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad55
+
+  block ^b56
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @ult_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad56
+
+  block ^b57
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @ult_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad57
+
+  block ^b58
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @ult_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad58
+
+  block ^b59
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @ult_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad59
+
+  block ^b60
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @ule_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad60
+
+  block ^b61
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @ule_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad61
+
+  block ^b62
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @ule_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad62
+
+  block ^b63
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @ule_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad63
+
+  block ^b64
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @ugt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad64
+
+  block ^b65
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @ugt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad65
+
+  block ^b66
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @ugt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad66
+
+  block ^b67
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @ugt_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad67
+
+  block ^b68
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @uge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad68
+
+  block ^b69
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @uge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad69
+
+  block ^b70
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @uge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad70
+
+  block ^b71
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @uge_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad71
+
+  block ^b72
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @eq_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad72
+
+  block ^b73
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @eq_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad73
+
+  block ^b74
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @eq_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad74
+
+  block ^b75
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @eq_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad75
+
+  block ^b76
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 2.0f
+    call @ne_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad76
+
+  block ^b77
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 2.0f
+    fmov.f32 xmm1, 1.0f
+    call @ne_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad77
+
+  block ^b78
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, 1.0f
+    fmov.f32 xmm1, 1.0f
+    call @ne_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 22
+    jne ^bad78
+
+  block ^b79
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f32 xmm0, [rbp-<off0>]
+    fmov.f32 xmm1, 1.0f
+    call @ne_f32 [args=(rsi,rdi,xmm0,xmm1)]
+    cmp.i64 rax, 11
+    jne ^bad79
+
+  block ^b80
+    mov rdi, 40
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @same_register [args=(rdi,xmm0,xmm1)]
+    mov <gpr0>, rax
+    mov rdi, 40
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @same_register [args=(rdi,xmm0,xmm1)]
+    mov <gpr1>, rax
+    mov rdi, 40
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @same_register [args=(rdi,xmm0,xmm1)]
+    add <gpr0>, <gpr1>
+    add <gpr0>, rax
+    cmp.i64 <gpr0>, 54
+    jne ^fail
+
+  block ^pass
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @lt_f80 [args=(rsi,rdi,xmm0,xmm1)]
+    mov <gpr0>, rax
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, 2.0
+    fmov.f64 xmm1, 1.0
+    call @lt_f80 [args=(rsi,rdi,xmm0,xmm1)]
+    mov <gpr1>, rax
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @lt_f80 [args=(rsi,rdi,xmm0,xmm1)]
+    mov <gpr2>, rax
+    mov rdi, 11
+    mov rsi, 22
+    fmov.f64 xmm0, [rbp-<off2>]
+    fmov.f64 xmm1, 1.0
+    call @ult_f80 [args=(rsi,rdi,xmm0,xmm1)]
+    add <gpr0>, <gpr1>
+    add <gpr2>, rax
+    add <gpr0>, <gpr2>
+    cmp.i64 <gpr0>, 66
+    jne ^fail80
+
+  block ^done
+    mov rax, 0
+    ret rax
+
+  block ^fail80
+    mov rax, 122
+    ret rax
+
+  block ^fail
+    mov rax, 121
+    ret rax
+
+  block ^bad79
+    mov rax, 81
+    ret rax
+
+  block ^bad78
+    mov rax, 80
+    ret rax
+
+  block ^bad77
+    mov rax, 79
+    ret rax
+
+  block ^bad76
+    mov rax, 78
+    ret rax
+
+  block ^bad75
+    mov rax, 77
+    ret rax
+
+  block ^bad74
+    mov rax, 76
+    ret rax
+
+  block ^bad73
+    mov rax, 75
+    ret rax
+
+  block ^bad72
+    mov rax, 74
+    ret rax
+
+  block ^bad71
+    mov rax, 73
+    ret rax
+
+  block ^bad70
+    mov rax, 72
+    ret rax
+
+  block ^bad69
+    mov rax, 71
+    ret rax
+
+  block ^bad68
+    mov rax, 70
+    ret rax
+
+  block ^bad67
+    mov rax, 69
+    ret rax
+
+  block ^bad66
+    mov rax, 68
+    ret rax
+
+  block ^bad65
+    mov rax, 67
+    ret rax
+
+  block ^bad64
+    mov rax, 66
+    ret rax
+
+  block ^bad63
+    mov rax, 65
+    ret rax
+
+  block ^bad62
+    mov rax, 64
+    ret rax
+
+  block ^bad61
+    mov rax, 63
+    ret rax
+
+  block ^bad60
+    mov rax, 62
+    ret rax
+
+  block ^bad59
+    mov rax, 61
+    ret rax
+
+  block ^bad58
+    mov rax, 60
+    ret rax
+
+  block ^bad57
+    mov rax, 59
+    ret rax
+
+  block ^bad56
+    mov rax, 58
+    ret rax
+
+  block ^bad55
+    mov rax, 57
+    ret rax
+
+  block ^bad54
+    mov rax, 56
+    ret rax
+
+  block ^bad53
+    mov rax, 55
+    ret rax
+
+  block ^bad52
+    mov rax, 54
+    ret rax
+
+  block ^bad51
+    mov rax, 53
+    ret rax
+
+  block ^bad50
+    mov rax, 52
+    ret rax
+
+  block ^bad49
+    mov rax, 51
+    ret rax
+
+  block ^bad48
+    mov rax, 50
+    ret rax
+
+  block ^bad47
+    mov rax, 49
+    ret rax
+
+  block ^bad46
+    mov rax, 48
+    ret rax
+
+  block ^bad45
+    mov rax, 47
+    ret rax
+
+  block ^bad44
+    mov rax, 46
+    ret rax
+
+  block ^bad43
+    mov rax, 45
+    ret rax
+
+  block ^bad42
+    mov rax, 44
+    ret rax
+
+  block ^bad41
+    mov rax, 43
+    ret rax
+
+  block ^bad40
+    mov rax, 42
+    ret rax
+
+  block ^bad39
+    mov rax, 41
+    ret rax
+
+  block ^bad38
+    mov rax, 40
+    ret rax
+
+  block ^bad37
+    mov rax, 39
+    ret rax
+
+  block ^bad36
+    mov rax, 38
+    ret rax
+
+  block ^bad35
+    mov rax, 37
+    ret rax
+
+  block ^bad34
+    mov rax, 36
+    ret rax
+
+  block ^bad33
+    mov rax, 35
+    ret rax
+
+  block ^bad32
+    mov rax, 34
+    ret rax
+
+  block ^bad31
+    mov rax, 33
+    ret rax
+
+  block ^bad30
+    mov rax, 32
+    ret rax
+
+  block ^bad29
+    mov rax, 31
+    ret rax
+
+  block ^bad28
+    mov rax, 30
+    ret rax
+
+  block ^bad27
+    mov rax, 29
+    ret rax
+
+  block ^bad26
+    mov rax, 28
+    ret rax
+
+  block ^bad25
+    mov rax, 27
+    ret rax
+
+  block ^bad24
+    mov rax, 26
+    ret rax
+
+  block ^bad23
+    mov rax, 25
+    ret rax
+
+  block ^bad22
+    mov rax, 24
+    ret rax
+
+  block ^bad21
+    mov rax, 23
+    ret rax
+
+  block ^bad20
+    mov rax, 22
+    ret rax
+
+  block ^bad19
+    mov rax, 21
+    ret rax
+
+  block ^bad18
+    mov rax, 20
+    ret rax
+
+  block ^bad17
+    mov rax, 19
+    ret rax
+
+  block ^bad16
+    mov rax, 18
+    ret rax
+
+  block ^bad15
+    mov rax, 17
+    ret rax
+
+  block ^bad14
+    mov rax, 16
+    ret rax
+
+  block ^bad13
+    mov rax, 15
+    ret rax
+
+  block ^bad12
+    mov rax, 14
+    ret rax
+
+  block ^bad11
+    mov rax, 13
+    ret rax

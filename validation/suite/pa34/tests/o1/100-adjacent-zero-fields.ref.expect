@@ -1,0 +1,6 @@
+# Bound memory work: five 16-byte stores, a bulk clear or wider stores all fit.
+mem <= 5 in @zero_fields
+
+# These are distinct observable accesses, independent of register selection.
+count(store) >= 2 in @volatile_fields
+count(store) >= 2 in @atomic_fields

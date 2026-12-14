@@ -1,0 +1,42 @@
+{
+  "source": true,
+  "wasi": true,
+  "exports": [
+    "mixed",
+    "find",
+    "before_limit",
+    "match",
+    "larger"
+  ],
+  "commands": [
+    {
+      "stdout": "",
+      "exit": 0
+    }
+  ],
+  "quality": {
+    "levels": [
+      1,
+      2,
+      3
+    ],
+    "functions": {
+      "mixed": {
+        "instructions": 139
+      },
+      "find": {
+        "instructions": 46
+      },
+      "before_limit": {
+        "instructions": 24
+      },
+      "match": {
+        "instructions": 63
+      },
+      "larger": {
+        "instructions": 18
+      }
+    }
+  },
+  "target": "wasm32-wasip1"
+}

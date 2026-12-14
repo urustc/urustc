@@ -1,0 +1,14 @@
+{
+  "2003-05-21-UnionTest": {
+    "diagnostic": "syntax error",
+    "reason": "The source uses the obsolete GNU field-colon initializer syntax."
+  },
+  "globalrefs": {
+    "diagnostic": "invalid implicit conversion",
+    "reason": "A global long pointer is initialized with an int pointer. The native controls permit this constraint violation as an extension."
+  },
+  "consumer-jpeg": {
+    "diagnostic": "a C static initializer requires a constant expression",
+    "reason": "The historical JPEG sign-extension table uses a negative signed left shift as a GNU17 integer constant expression."
+  }
+}

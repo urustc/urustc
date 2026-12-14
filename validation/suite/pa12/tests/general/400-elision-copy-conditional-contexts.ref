@@ -1,0 +1,149 @@
+function @take(%token : ptr [pass=by_address, object_bytes=4]) -> i32 [binding=strong, object=_Z4take5Token] {
+  slot $token : obj<4x4>
+
+  block ^entry:
+    %t1 = index inbounds i8 [projection=field] %token, 0
+    %t2 = load typed i32 %t1
+    return i32 %t2
+}
+function @choose(%ret : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=4], %c : u8) -> void [binding=strong, object=_Z6chooseb] {
+  slot $c : u8
+
+  block ^entry:
+    store u8 %c, $c
+    %t1 = load typed u8 $c
+    branch %t1, ^condobj_then_1, ^condobj_else_2
+
+  block ^condobj_then_1:
+    call void @Token__Token(%ret, 1)
+    jump ^condobj_end_3
+
+  block ^condobj_else_2:
+    call void @Token__Token(%ret, 2)
+    jump ^condobj_end_3
+
+  block ^condobj_end_3:
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $c : u8
+  slot $arg__1 : obj<4x4>
+  slot $copied : obj<4x4>
+  slot $direct : obj<4x4>
+  slot $arg__2 : obj<4x4>
+  slot $passed : i32
+  slot $arg__3 : obj<4x4>
+  slot $returned : obj<4x4>
+  slot $cond__4 : i32
+
+  block ^entry:
+    %t1 = addr $arg__1
+    call void @Token__Token(%t1, 0)
+    %t2 = call i32 @take(%t1)
+    %t3 = cmp eq i32 %t2, 0
+    %t4 = convert trunc u8 i64 %t3
+    store typed u8 %t4, $c
+    %t5 = addr $copied
+    %t6 = load typed u8 $c
+    branch %t6, ^condobj_then_1, ^condobj_else_2
+
+  block ^condobj_then_1:
+    call void @Token__Token(%t5, 3)
+    jump ^condobj_end_3
+
+  block ^condobj_else_2:
+    call void @Token__Token(%t5, 4)
+    jump ^condobj_end_3
+
+  block ^condobj_end_3:
+    %t7 = addr $direct
+    %t8 = addr $arg__2
+    %t9 = load typed u8 $c
+    branch %t9, ^condobj_then_4, ^condobj_else_5
+
+  block ^condobj_then_4:
+    call void @Token__Token(%t8, 5)
+    jump ^condobj_end_6
+
+  block ^condobj_else_5:
+    call void @Token__Token(%t8, 6)
+    jump ^condobj_end_6
+
+  block ^condobj_end_6:
+    call void @Token__Token__ov3(%t7, %t8)
+    %t10 = addr $arg__3
+    %t11 = load typed u8 $c
+    branch %t11, ^condobj_then_7, ^condobj_else_8
+
+  block ^condobj_then_7:
+    call void @Token__Token(%t10, 7)
+    jump ^condobj_end_9
+
+  block ^condobj_else_8:
+    call void @Token__Token(%t10, 8)
+    jump ^condobj_end_9
+
+  block ^condobj_end_9:
+    %t12 = call i32 @take(%t10)
+    store typed i32 %t12, $passed
+    %t13 = addr $returned
+    %t14 = load typed u8 $c
+    call void @choose(%t13, %t14)
+    %t15 = addr $copied
+    %t16 = index inbounds i8 [projection=field] %t15, 0
+    %t17 = load typed i32 %t16
+    %t18 = addr $direct
+    %t19 = index inbounds i8 [projection=field] %t18, 0
+    %t20 = load typed i32 %t19
+    %t21 = binary add nowrap i32 %t17, %t20
+    %t22 = load typed i32 $passed
+    %t23 = binary add nowrap i32 %t21, %t22
+    %t24 = addr $returned
+    %t25 = index inbounds i8 [projection=field] %t24, 0
+    %t26 = load typed i32 %t25
+    %t27 = binary add nowrap i32 %t23, %t26
+    %t28 = cmp eq i32 %t27, 16
+    branch %t28, ^cond_then_10, ^cond_else_11
+
+  block ^cond_then_10:
+    store typed i32 0, $cond__4
+    jump ^cond_end_12
+
+  block ^cond_else_11:
+    store typed i32 1, $cond__4
+    jump ^cond_end_12
+
+  block ^cond_end_12:
+    %t29 = load typed i32 $cond__4
+    return i32 %t29
+}
+function @Token__Token(%this : ptr [object_bytes=4], %x : i32) -> void [binding=weak, object=_ZN5TokenC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $x : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %x, $x
+    %t1 = load typed i32 $x
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    return void
+}
+function @Token__Token__ov3(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN5TokenC1EOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store typed i32 %t3, %t5
+    return void
+}
+alias object _ZN5TokenC2Ei = @Token__Token
+alias object _ZN5TokenC2EOS_ = @Token__Token__ov3

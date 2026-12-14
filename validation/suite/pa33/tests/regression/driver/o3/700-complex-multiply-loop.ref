@@ -1,0 +1,55 @@
+declare function @__cppgm_libgcc_muldc3(%arg0 : f64, %arg1 : f64, %arg2 : f64, %arg3 : f64) -> i128 [effects=readnone, unwind=no, result_classes=integer_integer, linkage=c, binding=strong, object=__muldc3]
+
+function @sum_scaled(%v : ptr, %w : i128 [classes=integer_integer]) -> f64 [binding=strong, object=_Z10sum_scaledP3VecCd] {
+  block ^entry:
+    %t1 = index inbounds i8 [projection=field] %v, 8
+    %t2 = load typed i64 %t1
+    %t3 = cmp gt i64 %t2, 0
+    branch %t3, ^split_1, ^for_end_6
+
+  block ^split_1:
+    %t4 = load typed ptr %v
+    %t5 = convert trunc i64 i128 %w
+    %t6 = binary ushr i128 %w, 64
+    %t7 = convert trunc i64 i128 %t6
+    %t8 = copy f64 %t5
+    %t9 = copy f64 %t7
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t10 = phi i64 [^complex_end_5: %t29, ^split_1: 0]
+    %t11 = phi f64 [^complex_end_5: %t28, ^split_1: 0]
+    %t12 = index inbounds obj<16x8> [projection=array_element] %t4, %t10
+    %t13 = load f64 %t12
+    %t14 = index i8 [projection=field] %t12, 8
+    %t15 = load f64 %t14
+    %t16 = binary mul f64 %t9, %t15
+    %t17 = binary mul f64 %t8, %t13
+    %t18 = binary sub f64 %t17, %t16
+    %t19 = cmp ne f64 %t18, %t18
+    branch %t19, ^complex_nan_3, ^complex_end_5
+
+  block ^complex_nan_3:
+    %t20 = binary mul f64 %t8, %t15
+    %t21 = binary mul f64 %t9, %t13
+    %t22 = binary add f64 %t20, %t21
+    %t23 = cmp ne f64 %t22, %t22
+    branch %t23, ^complex_recompute_4, ^complex_end_5
+
+  block ^complex_recompute_4:
+    %t24 = call i128 @__cppgm_libgcc_muldc3(%t13, %t15, %t8, %t9)
+    %t25 = convert trunc i64 i128 %t24
+    %t26 = copy f64 %t25
+    jump ^complex_end_5
+
+  block ^complex_end_5:
+    %t27 = phi f64 [^for_body_2: %t18, ^complex_nan_3: %t18, ^complex_recompute_4: %t26]
+    %t28 = binary add f64 %t27, %t11
+    %t29 = binary add nowrap i64 %t10, 1
+    %t30 = cmp lt i64 %t29, %t2
+    branch %t30, ^for_body_2, ^for_end_6
+
+  block ^for_end_6:
+    %t31 = phi f64 [^entry: 0, ^complex_end_5: %t28]
+    return f64 %t31
+}

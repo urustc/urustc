@@ -1,0 +1,10 @@
+# A sum whose operands stay in their registers reaches rax in one
+# instruction (an address calculation) and returns: two instructions.
+instructions <= 2 in @sum64
+instructions <= 2 in @step64
+instructions <= 2 in @sum32
+
+# `ret <reg>` of a register other than rax stands for a copy to rax and a return.
+none(/^ret\s+(?!rax\b)\S/) in @sum64
+none(/^ret\s+(?!rax\b)\S/) in @step64
+none(/^ret\s+(?!rax\b)\S/) in @sum32

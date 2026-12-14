@@ -1,0 +1,27 @@
+declare function @exit(%status : i32) -> void [unwind=no]
+
+function @grow(%begin : ptr, %end : ptr, %n : i64) -> i64 [unwind=no, binding=internal, no_inline=yes] {
+  block ^entry:
+    %size = binary sub ptr %end, %begin
+    %t2 = copy i64 %size
+    %less_3 = cmp ult i64 %t2, %n
+    %t4 = select i64 %less_3, %n, %t2
+    %r = binary add i64 %size, %t4
+    return i64 %r
+}
+function @main() -> i32 [unwind=no, role=entry] {
+  slot $buffer : obj<16x1>
+
+  block ^entry:
+    %p = addr $buffer
+    %q = index i8 %p, 5
+    %first = call i64 @grow(%p, %q, 3)
+    %second = call i64 @grow(%p, %q, 9)
+    %bad_first = cmp ne i64 %first, 10
+    %bad_second = cmp ne i64 %second, 14
+    %first_bad = convert zext i64 i1 %bad_first
+    %second_bad = convert zext i64 i1 %bad_second
+    %bad = binary or i64 %first_bad, %second_bad
+    %status = convert trunc i32 i64 %bad
+    return i32 %status
+}

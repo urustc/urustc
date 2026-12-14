@@ -1,0 +1,12 @@
+function @pick(%x : i32) -> i32 {
+  block ^entry:
+    %t2 = cmp eq i32 %x, 0
+    %t3 = convert trunc i32 i64 %t2
+    return i32 %t3
+}
+function @caller(%x : i32) -> i32 {
+  block ^entry:
+    %t2_1 = cmp eq i32 %x, 0
+    %t2 = select i32 %t2_1, 11, 22
+    return i32 %t2
+}

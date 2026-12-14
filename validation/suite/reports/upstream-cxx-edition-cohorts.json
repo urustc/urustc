@@ -1,0 +1,2238 @@
+{
+  "schema": 1,
+  "cohorts": {
+    "gcc:14": {
+      "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "cases": [
+        {
+          "id": "digit-sep-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/digit-sep.C",
+          "sha256": "5ef40f72871c2252250781bbf40761203a68ddefbec7daf6e98b2e41e83c73be",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "digit separator spellings",
+          "pr": true
+        },
+        {
+          "id": "digit-sep-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/digit-sep.C",
+          "sha256": "5ef40f72871c2252250781bbf40761203a68ddefbec7daf6e98b2e41e83c73be",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "digit separator spellings",
+          "pr": true
+        },
+        {
+          "id": "digit-sep-neg-2-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/digit-sep-neg-2.C",
+          "sha256": "b078a882c82d95876a9243e21630034be481afb4aa26e72ef7fd905ce527dba5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid separator placement",
+          "pr": true
+        },
+        {
+          "id": "digit-sep-neg-2-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/digit-sep-neg-2.C",
+          "sha256": "b078a882c82d95876a9243e21630034be481afb4aa26e72ef7fd905ce527dba5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid separator placement",
+          "pr": true
+        },
+        {
+          "id": "auto-fn1-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/auto-fn1.C",
+          "sha256": "4a3c1c5263636567156766df96b6c79c91ec931c694713482a8dfd3ff6d8d794",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "deduced return types",
+          "pr": false
+        },
+        {
+          "id": "auto-fn1-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/auto-fn1.C",
+          "sha256": "4a3c1c5263636567156766df96b6c79c91ec931c694713482a8dfd3ff6d8d794",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "deduced return types",
+          "pr": false
+        },
+        {
+          "id": "auto-fn17-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/auto-fn17.C",
+          "sha256": "0d8fdd2ba104d2fcd0ff77cf0c2efd46cd5f9d8cc775155189f50191f3c42e01",
+          "action": "run",
+          "expect": "accept",
+          "feature": "deduced reference-returning function execution",
+          "pr": false
+        },
+        {
+          "id": "auto-fn17-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/auto-fn17.C",
+          "sha256": "0d8fdd2ba104d2fcd0ff77cf0c2efd46cd5f9d8cc775155189f50191f3c42e01",
+          "action": "run",
+          "expect": "accept",
+          "feature": "deduced reference-returning function execution",
+          "pr": false
+        },
+        {
+          "id": "auto-fn2-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/auto-fn2.C",
+          "sha256": "7e13b746dfa2056eff6f4b2af4b572f817527e99c0498b9215199900767e294c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid deduced return",
+          "pr": false
+        },
+        {
+          "id": "auto-fn2-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/auto-fn2.C",
+          "sha256": "7e13b746dfa2056eff6f4b2af4b572f817527e99c0498b9215199900767e294c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid deduced return",
+          "pr": false
+        },
+        {
+          "id": "constexpr-loop1-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-loop1.C",
+          "sha256": "7fbb50df39e1ffa27adcd7c1ab0dcf807e528122b4eccdf3b23e22605be012d0",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "loop in a constexpr body",
+          "pr": true
+        },
+        {
+          "id": "constexpr-loop1-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-loop1.C",
+          "sha256": "7fbb50df39e1ffa27adcd7c1ab0dcf807e528122b4eccdf3b23e22605be012d0",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "loop in a constexpr body",
+          "pr": true
+        },
+        {
+          "id": "constexpr-loop8-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-loop8.C",
+          "sha256": "461004922aeef67761ad5f86a774a0caebd8996558ca86055806067bcb55f6bb",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constexpr evaluation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-loop8-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-loop8.C",
+          "sha256": "461004922aeef67761ad5f86a774a0caebd8996558ca86055806067bcb55f6bb",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constexpr evaluation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-array2-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-array2.C",
+          "sha256": "0a1c75444bd9b379c22031049639a390b7796dce79be1d450c953301110ddabd",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constexpr array mutation and execution",
+          "pr": false
+        },
+        {
+          "id": "constexpr-array2-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-array2.C",
+          "sha256": "0a1c75444bd9b379c22031049639a390b7796dce79be1d450c953301110ddabd",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constexpr array mutation and execution",
+          "pr": false
+        },
+        {
+          "id": "lambda-init1-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/lambda-init1.C",
+          "sha256": "6a1e38da8e2f7349f5deed106f6c57410004fcf40695f338f6ab9a38a7c191d2",
+          "action": "run",
+          "expect": "accept",
+          "feature": "init-capture execution",
+          "pr": true
+        },
+        {
+          "id": "lambda-init1-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/lambda-init1.C",
+          "sha256": "6a1e38da8e2f7349f5deed106f6c57410004fcf40695f338f6ab9a38a7c191d2",
+          "action": "run",
+          "expect": "accept",
+          "feature": "init-capture execution",
+          "pr": true
+        },
+        {
+          "id": "lambda-generic-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/lambda-generic.C",
+          "sha256": "d1a8104e3d8f64224a71369918d0ea8d4b2b08a92127c2c3d937b69245d9065c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "generic lambda syntax and deduction",
+          "pr": false
+        },
+        {
+          "id": "lambda-generic-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/lambda-generic.C",
+          "sha256": "d1a8104e3d8f64224a71369918d0ea8d4b2b08a92127c2c3d937b69245d9065c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "generic lambda syntax and deduction",
+          "pr": false
+        },
+        {
+          "id": "lambda-generic-variadic-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/lambda-generic-variadic.C",
+          "sha256": "d556128711fb094895985ca9274c1b21d4658df61ec84a12b8dabe2288174062",
+          "action": "run",
+          "expect": "accept",
+          "feature": "generic variadic lambda execution",
+          "pr": false,
+          "exclusion_reason": "GCC accepts placeholders nested in template arguments in C++14; Clang diagnoses this GNU extension. It is outside the required language profile."
+        },
+        {
+          "id": "lambda-generic-variadic-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/lambda-generic-variadic.C",
+          "sha256": "d556128711fb094895985ca9274c1b21d4658df61ec84a12b8dabe2288174062",
+          "action": "run",
+          "expect": "accept",
+          "feature": "generic variadic lambda execution",
+          "pr": false,
+          "exclusion_reason": "GCC accepts placeholders nested in template arguments in C++14; Clang diagnoses this GNU extension. It is outside the required language profile."
+        },
+        {
+          "id": "constexpr-union1-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-union1.C",
+          "sha256": "3770afd8783155cfec786cd7595adac0a125be5199efe1b6b97d678ee6a0971d",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant evaluation of unions",
+          "pr": true
+        },
+        {
+          "id": "constexpr-union1-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-union1.C",
+          "sha256": "3770afd8783155cfec786cd7595adac0a125be5199efe1b6b97d678ee6a0971d",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant evaluation of unions",
+          "pr": true
+        },
+        {
+          "id": "constexpr-union2-c++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-union2.C",
+          "sha256": "14af68ef3ff34a8c9a3d764f90ada843968494d4cc93e2676f55157f20c9242b",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant evaluation of unions",
+          "pr": true
+        },
+        {
+          "id": "constexpr-union2-gnu++14",
+          "path": "gcc/testsuite/g++.dg/cpp1y/constexpr-union2.C",
+          "sha256": "14af68ef3ff34a8c9a3d764f90ada843968494d4cc93e2676f55157f20c9242b",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant evaluation of unions",
+          "pr": true
+        }
+      ]
+    },
+    "clang:14": {
+      "revision": "2078da43e25a4623cab2d0d60decddf709aaea28",
+      "cases": [
+        {
+          "id": "clang-845137f9b9112ecd7516",
+          "path": "clang/test/CXX/dcl.dcl/dcl.spec/dcl.type/dcl.spec.auto/p5-cxx14.cpp",
+          "sha256": "0da5d02d6aecbdcee5329db9ae525e04583ebfce6670e72be5af11de837603a1",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "auto deduction across declarations",
+          "pr": false,
+          "exclusion_reason": "Strict native qualification rejects the storage-class specifier on an explicit specialization."
+        },
+        {
+          "id": "clang-213943abcdc3ff7b3d9d",
+          "path": "clang/test/SemaCXX/deduced-return-void.cpp",
+          "sha256": "b7e66fb38fddcb382467bb6b9ffc71579840aebe6c3e32a185c996e8f8e243c5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid placeholder return conversion",
+          "pr": true
+        },
+        {
+          "id": "clang-3695f2de9d31f367ef9f",
+          "path": "clang/test/SemaCXX/vartemplate-lambda.cpp",
+          "sha256": "c6534e3522f452d39f04ea879cc059442da2fa0590db8964c45ad0003dbcdb65",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "variable template and lambda declaration",
+          "pr": false
+        },
+        {
+          "id": "clang-056e757ecd12e5a54cac",
+          "path": "clang/test/SemaCXX/cxx14-access.cpp",
+          "sha256": "8657b4a425cb66691e29cd592626ca5957b4d9b054dc00729ad665f3029ce2f0",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "access diagnostics in C++14",
+          "pr": false
+        },
+        {
+          "id": "clang-4552ec340fb6208fc59b",
+          "path": "clang/test/CXX/basic/basic.link/p6.cpp",
+          "sha256": "47aa5ebac23f43ce75d534f167011fc0e939b146677b48e9fa4f98577b15887b",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constexpr blocks and extern declarations",
+          "pr": true
+        },
+        {
+          "id": "clang-40e86f3a58f60eaec376",
+          "path": "clang/test/SemaCXX/cdtor-fn-try-block.cpp",
+          "sha256": "19402d1aa9f180914c6a19bc4cd82b29751ae666f6c6a59fe9132b8b4f31f3b8",
+          "expect": "accept",
+          "action": "compile",
+          "feature": "C++14 explicit exception and function try-block configuration",
+          "pr": true
+        },
+        {
+          "id": "clang-fae86ad44d7462354dfc",
+          "path": "clang/test/CXX/temp/temp.decls/temp.class.spec/p8-1y.cpp",
+          "sha256": "9d1e31faf8e0eb3820a5a1d7b2e6d97e375a8b3b91eb63d881d0d1d437fd77a4",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "variable-template partial specialization must specialize an argument",
+          "pr": true
+        },
+        {
+          "id": "clang-33236b7f77de2be5ee46",
+          "path": "clang/test/CXX/class/class.mem/p13.cpp",
+          "sha256": "e3fe5a08c8fb59ab534b71fd23a55819daaa39a217476367e6e174681a06741a",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "anonymous union member declarations",
+          "pr": true
+        },
+        {
+          "id": "clang-e3cb48532679b08c0196",
+          "path": "clang/test/CXX/temp/temp.decls/temp.mem/p2.cpp",
+          "sha256": "12d5b82ccbb8459e2460dbdc21f37bac45cf93e8ed8364b8940547ac246daa9b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid member template declarations",
+          "pr": true
+        },
+        {
+          "id": "clang-adb8b6f128011c7a351b",
+          "path": "clang/test/CXX/dcl.decl/dcl.meaning/dcl.array/p3.cpp",
+          "sha256": "93e546d78af80923b7b9deca6b9ef18fcb16e6d5e3f37c717587f71d7245b2b4",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "array declarator constraints",
+          "pr": true
+        }
+      ]
+    },
+    "gcc:17": {
+      "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "cases": [
+        {
+          "id": "udlit-utf8char-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/udlit-utf8char.C",
+          "sha256": "357ceda41bde419bd37694bf6fee3bc17a8f04b030e9123825b06b8975621702",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "UTF-8 character literal operator argument",
+          "pr": true
+        },
+        {
+          "id": "udlit-utf8char-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/udlit-utf8char.C",
+          "sha256": "357ceda41bde419bd37694bf6fee3bc17a8f04b030e9123825b06b8975621702",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "UTF-8 character literal operator argument",
+          "pr": true
+        },
+        {
+          "id": "utf8-neg-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/utf8-neg.C",
+          "sha256": "d530396a72770f74e08a1ffdc8a5cbbbd42b097e898fa328280e95e93b38ba9b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid UTF-8 character literal",
+          "pr": true
+        },
+        {
+          "id": "utf8-neg-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/utf8-neg.C",
+          "sha256": "d530396a72770f74e08a1ffdc8a5cbbbd42b097e898fa328280e95e93b38ba9b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid UTF-8 character literal",
+          "pr": true
+        },
+        {
+          "id": "constexpr-if1-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/constexpr-if1.C",
+          "sha256": "d361790fd12f9477b0ca53d8c4a364f4f976b324763d6e0dc6f00112d5ba4f38",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "branch discard and return deduction",
+          "pr": true
+        },
+        {
+          "id": "constexpr-if1-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/constexpr-if1.C",
+          "sha256": "d361790fd12f9477b0ca53d8c4a364f4f976b324763d6e0dc6f00112d5ba4f38",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "branch discard and return deduction",
+          "pr": true
+        },
+        {
+          "id": "constexpr-if17-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/constexpr-if17.C",
+          "sha256": "00a6108eb351991291b81f92f49a2e94869e57f4676b7f09fba042419c540764",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constexpr selection execution",
+          "pr": false
+        },
+        {
+          "id": "constexpr-if17-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/constexpr-if17.C",
+          "sha256": "00a6108eb351991291b81f92f49a2e94869e57f4676b7f09fba042419c540764",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constexpr selection execution",
+          "pr": false
+        },
+        {
+          "id": "constexpr-if4-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/constexpr-if4.C",
+          "sha256": "bf95bd1614e2b029f3d1eff40bc0b972bfb95e6a12e3197f15976f2ef2388b59",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constexpr condition",
+          "pr": true
+        },
+        {
+          "id": "constexpr-if4-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/constexpr-if4.C",
+          "sha256": "bf95bd1614e2b029f3d1eff40bc0b972bfb95e6a12e3197f15976f2ef2388b59",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constexpr condition",
+          "pr": true
+        },
+        {
+          "id": "init-statement3-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/init-statement3.C",
+          "sha256": "46a60276166dbee963cef796b7d9249e697e0220d7192407612a1866ea685391",
+          "action": "run",
+          "expect": "accept",
+          "feature": "selection initializer execution",
+          "pr": true
+        },
+        {
+          "id": "init-statement3-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/init-statement3.C",
+          "sha256": "46a60276166dbee963cef796b7d9249e697e0220d7192407612a1866ea685391",
+          "action": "run",
+          "expect": "accept",
+          "feature": "selection initializer execution",
+          "pr": true
+        },
+        {
+          "id": "init-statement10-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/init-statement10.C",
+          "sha256": "de00b531033c51c943b9b34bbe7c1aec41fc68e4ce7bbc74765a92d412ff66d9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid selection initializer",
+          "pr": false
+        },
+        {
+          "id": "init-statement10-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/init-statement10.C",
+          "sha256": "de00b531033c51c943b9b34bbe7c1aec41fc68e4ce7bbc74765a92d412ff66d9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid selection initializer",
+          "pr": false
+        },
+        {
+          "id": "fold2-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/fold2.C",
+          "sha256": "d3701766f0db03e8df273933d7b84e286f8760fd4f760562976693b390504b4f",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "fold expression",
+          "pr": true
+        },
+        {
+          "id": "fold2-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/fold2.C",
+          "sha256": "d3701766f0db03e8df273933d7b84e286f8760fd4f760562976693b390504b4f",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "fold expression",
+          "pr": true
+        },
+        {
+          "id": "fold12-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/fold12.C",
+          "sha256": "20d488f503f2da4785505d20ed13727bb878b29b52161aaf0684bce8c4efd4a9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid fold expression",
+          "pr": false
+        },
+        {
+          "id": "fold12-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/fold12.C",
+          "sha256": "20d488f503f2da4785505d20ed13727bb878b29b52161aaf0684bce8c4efd4a9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid fold expression",
+          "pr": false
+        },
+        {
+          "id": "decomp1-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/decomp1.C",
+          "sha256": "07c275eba5d3e36edfb9063ab2dedc8cfd1df4fe2f43aff49b245271dedd593d",
+          "action": "run",
+          "expect": "accept",
+          "feature": "structured binding execution",
+          "pr": true
+        },
+        {
+          "id": "decomp1-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/decomp1.C",
+          "sha256": "07c275eba5d3e36edfb9063ab2dedc8cfd1df4fe2f43aff49b245271dedd593d",
+          "action": "run",
+          "expect": "accept",
+          "feature": "structured binding execution",
+          "pr": true
+        },
+        {
+          "id": "decomp3-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/decomp3.C",
+          "sha256": "c23c1f2673a12bf01ee82bf6f1d316fe1850ae685848e31fda2035aecd0ceb98",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid structured binding",
+          "pr": false
+        },
+        {
+          "id": "decomp3-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/decomp3.C",
+          "sha256": "c23c1f2673a12bf01ee82bf6f1d316fe1850ae685848e31fda2035aecd0ceb98",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid structured binding",
+          "pr": false
+        },
+        {
+          "id": "inline-var4-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/inline-var4.C",
+          "sha256": "8eb889b94ac8c4834db7190c4df56c2b70d714ea22f94dbc3424f835b22f6295",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "inline variable declarations",
+          "pr": true
+        },
+        {
+          "id": "inline-var4-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/inline-var4.C",
+          "sha256": "8eb889b94ac8c4834db7190c4df56c2b70d714ea22f94dbc3424f835b22f6295",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "inline variable declarations",
+          "pr": true
+        },
+        {
+          "id": "inline-var11-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/inline-var11.C",
+          "sha256": "1eb5e4bcfd22ff13d5ae485f20612e393960b88a927ee38d2069ca3c9cda5a0d",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid inline variable placement",
+          "pr": false
+        },
+        {
+          "id": "inline-var11-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/inline-var11.C",
+          "sha256": "1eb5e4bcfd22ff13d5ae485f20612e393960b88a927ee38d2069ca3c9cda5a0d",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid inline variable placement",
+          "pr": false
+        },
+        {
+          "id": "noexcept-type8-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/noexcept-type8.C",
+          "sha256": "137ea1d84fb114dd876dc64c40b49cca76b1416a7d5dd6112b94f1cc57574e8f",
+          "action": "run",
+          "expect": "accept",
+          "feature": "function type exception specification execution",
+          "pr": false
+        },
+        {
+          "id": "noexcept-type8-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/noexcept-type8.C",
+          "sha256": "137ea1d84fb114dd876dc64c40b49cca76b1416a7d5dd6112b94f1cc57574e8f",
+          "action": "run",
+          "expect": "accept",
+          "feature": "function type exception specification execution",
+          "pr": false
+        },
+        {
+          "id": "noexcept-type23-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/noexcept-type23.C",
+          "sha256": "be09aa92c4efdc055aaf3d1f5fc65bc15239a6d5ba1c43ac918652be4c46cc95",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid noexcept function type usage",
+          "pr": false
+        },
+        {
+          "id": "noexcept-type23-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/noexcept-type23.C",
+          "sha256": "be09aa92c4efdc055aaf3d1f5fc65bc15239a6d5ba1c43ac918652be4c46cc95",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid noexcept function type usage",
+          "pr": false
+        },
+        {
+          "id": "class-deduction1-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/class-deduction1.C",
+          "sha256": "7212b34a2b82bb1bc09a4b4b199fd5b9c1afece455e0ecd744b7cd37577f0053",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "class template argument deduction",
+          "pr": false
+        },
+        {
+          "id": "class-deduction1-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/class-deduction1.C",
+          "sha256": "7212b34a2b82bb1bc09a4b4b199fd5b9c1afece455e0ecd744b7cd37577f0053",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "class template argument deduction",
+          "pr": false
+        },
+        {
+          "id": "class-deduction10-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/class-deduction10.C",
+          "sha256": "c447eed64f590d114a2ab14b51995d5c873d81c7684a213731bf2160bce36fd5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid class template argument deduction",
+          "pr": false
+        },
+        {
+          "id": "class-deduction10-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/class-deduction10.C",
+          "sha256": "c447eed64f590d114a2ab14b51995d5c873d81c7684a213731bf2160bce36fd5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid class template argument deduction",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1.C",
+          "sha256": "e55b2dd097c237e6caf9920f4d0de1a470fe62c5c74679084ea7efe9d0bb4800",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1.C",
+          "sha256": "e55b2dd097c237e6caf9920f4d0de1a470fe62c5c74679084ea7efe9d0bb4800",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1a-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1a.C",
+          "sha256": "afd40c9afffe031dfc505f1dde9b499891114c3b36bd66a84c7026ef5c6ac10b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1a-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1a.C",
+          "sha256": "afd40c9afffe031dfc505f1dde9b499891114c3b36bd66a84c7026ef5c6ac10b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1b-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1b.C",
+          "sha256": "d5ad5fdd851ea6e2495a127131963898e36faa3e6235c0f55fd106a11e729a6c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1b-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1b.C",
+          "sha256": "d5ad5fdd851ea6e2495a127131963898e36faa3e6235c0f55fd106a11e729a6c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1c-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1c.C",
+          "sha256": "b25eb0b0b69395420e9d8eb1df5b9984e3e352a513bced4a9a4021fdd6b1753f",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic1c-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic1c.C",
+          "sha256": "b25eb0b0b69395420e9d8eb1df5b9984e3e352a513bced4a9a4021fdd6b1753f",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic2-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic2.C",
+          "sha256": "7041cfffeaaf5f6451e37606874036fba6030bf0f88472b19fd6257107d89248",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic2-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic2.C",
+          "sha256": "7041cfffeaaf5f6451e37606874036fba6030bf0f88472b19fd6257107d89248",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic3-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic3.C",
+          "sha256": "f6ef7535d444127051ff9fa701adee77db78a81cb41a222f2face84d17149e46",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using-variadic3-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using-variadic3.C",
+          "sha256": "f6ef7535d444127051ff9fa701adee77db78a81cb41a222f2face84d17149e46",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using1-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using1.C",
+          "sha256": "3b9c88f522856d82b507985bb62a9e192879a907da079e851afd6479b7c2d70a",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using1-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using1.C",
+          "sha256": "3b9c88f522856d82b507985bb62a9e192879a907da079e851afd6479b7c2d70a",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using2-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using2.C",
+          "sha256": "563c9cd5ac437887991d3ebd55b8d0ea04ec0bb5714ae8f63f548b4e0b6b2214",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": true
+        },
+        {
+          "id": "using2-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using2.C",
+          "sha256": "563c9cd5ac437887991d3ebd55b8d0ea04ec0bb5714ae8f63f548b4e0b6b2214",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using3-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using3.C",
+          "sha256": "31ee9ce8ae0ad46d185080db6bee5e464ba88edbe5aa28c3db012b069238d93e",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": true
+        },
+        {
+          "id": "using3-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using3.C",
+          "sha256": "31ee9ce8ae0ad46d185080db6bee5e464ba88edbe5aa28c3db012b069238d93e",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using4-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using4.C",
+          "sha256": "c92b0b9f39a9974a1dcda226dd758a36ac8d2fe0276e0ba1848aabb14b88ab9a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using4-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using4.C",
+          "sha256": "c92b0b9f39a9974a1dcda226dd758a36ac8d2fe0276e0ba1848aabb14b88ab9a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using5-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using5.C",
+          "sha256": "a7a0e567cd5f38a95e5f11aafd43a9a02014b73085c860763cb243b7f7f6f7d9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using5-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using5.C",
+          "sha256": "a7a0e567cd5f38a95e5f11aafd43a9a02014b73085c860763cb243b7f7f6f7d9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using7-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using7.C",
+          "sha256": "b1b503ee45a0e9d1844cde4b77234c8d63fd7ab529f5f5caf625e775eab06e10",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using7-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using7.C",
+          "sha256": "b1b503ee45a0e9d1844cde4b77234c8d63fd7ab529f5f5caf625e775eab06e10",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using8-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using8.C",
+          "sha256": "2959220beee5b50a834cfe1932879df84d8d7697ebd8a85be2de81146528f43f",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using8-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using8.C",
+          "sha256": "2959220beee5b50a834cfe1932879df84d8d7697ebd8a85be2de81146528f43f",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using9-c++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using9.C",
+          "sha256": "181b6f9709af9008a34c19fa685ef36653dd9834737d5003ea8d68bc5a9e8838",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        },
+        {
+          "id": "using9-gnu++17",
+          "path": "gcc/testsuite/g++.dg/cpp1z/using9.C",
+          "sha256": "181b6f9709af9008a34c19fa685ef36653dd9834737d5003ea8d68bc5a9e8838",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "using-declarator lists and pack expansion",
+          "pr": false
+        }
+      ]
+    },
+    "clang:17": {
+      "revision": "2078da43e25a4623cab2d0d60decddf709aaea28",
+      "cases": [
+        {
+          "id": "clang-b05c566f9f776ff3b4e0",
+          "path": "clang/test/CXX/dcl.dcl/dcl.spec/dcl.type/dcl.spec.auto/p3-1z.cpp",
+          "sha256": "5519feac8ff40cc960fe4fe34f40b25bcecdf22166ac4031cb42178371e781c2",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "placeholder type constraints",
+          "pr": true
+        },
+        {
+          "id": "clang-6d7f8498838a259edb35",
+          "path": "clang/test/CXX/expr/expr.prim/expr.prim.lambda/p15-star-this-capture.cpp",
+          "sha256": "b337c1624ff88748afac7de71c4f1b77c4e0a106b599dea618e75980a64134fd",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid star-this capture",
+          "pr": false
+        },
+        {
+          "id": "clang-20c13f001b2855632e64",
+          "path": "clang/test/CXX/expr/expr.prim/expr.prim.lambda/p9.cpp",
+          "sha256": "540583cd9ec93b3d4007d4981dade207999513e50e15584214c1df31e3314e21",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "C++17 closure semantics",
+          "pr": true
+        },
+        {
+          "id": "clang-f9f631799aa46f17ea38",
+          "path": "clang/test/SemaCXX/fold_expr_typo.cpp",
+          "sha256": "3b85a144c5891e551d05e176d2f48429d24b7939d46f004da33e2c51cecfec22",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "fold expression rejection",
+          "pr": true
+        },
+        {
+          "id": "clang-590f21201a7344a72183",
+          "path": "clang/test/SemaCXX/invalid-deduction-guide-as-template-candidates.cpp",
+          "sha256": "231fd8d42dddc9b282478e81c3789f3e73afe13dbb2f585fa5633dd0f13d2802",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "deduction guide rejection",
+          "pr": false
+        },
+        {
+          "id": "clang-9b9fb2008e3b4ec810a1",
+          "path": "clang/test/SemaCXX/recursive-lambda.cpp",
+          "sha256": "fa77a6aee366f502684a3191cd23818392842e1f9ce9290b783a57ca4e832d6f",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "recursive lambda semantics",
+          "pr": false
+        },
+        {
+          "id": "clang-4ef2f0ed040ab0e7185d",
+          "path": "clang/test/SemaCXX/PR41139.cpp",
+          "sha256": "807b1e56994df3cc00e9892e0d673ba8e47e6f271e82164ff2ffb0525190579c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "class template argument deduction from a constructor's function-pointer parameter",
+          "pr": true
+        },
+        {
+          "id": "clang-0e948db2b7d08c2bdf8f",
+          "path": "clang/test/SemaCXX/dependent-noexcept-uninstantiated.cpp",
+          "sha256": "b50c20294f822d1dab2c010be64ac2f4e4af0a752fcb438c227b7ea770d720b4",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "later-edition template argument deduction",
+          "pr": true
+        },
+        {
+          "id": "clang-acd26658643ad0017a4b",
+          "path": "clang/test/SemaCXX/lambda-expressions-gh56071.cpp",
+          "sha256": "f574815a3c9c1ff5396a914e4f6951cf9032db933ccb3198d5e592aafd19ae95",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "generic lambda return deduction inside a fold expression",
+          "pr": false
+        },
+        {
+          "id": "clang-fc62a821f916afeb40f4",
+          "path": "clang/test/CXX/basic/basic.lookup/basic.lookup.argdep/p2-associated-namespaces-classes.cpp",
+          "sha256": "edcb90bf908a19d62b7405db7afe93fd603e7c185cc95cd6ad2a5a9281bb0c54",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "argument-dependent lookup in associated namespaces",
+          "pr": true
+        },
+        {
+          "id": "clang-8133f1048cd8ea36f497",
+          "path": "clang/test/CXX/dcl.dcl/dcl.attr/dcl.attr.unused/p2.cpp",
+          "sha256": "f2cc9444f2a93c010fed3819b016ec2e47d5e9f7275290fc082a4bec4d85ec48",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "maybe_unused on declarations",
+          "pr": true
+        },
+        {
+          "id": "clang-43e935515eee326c46bb",
+          "path": "clang/test/CXX/over/over.match/over.match.best/p1.cpp",
+          "sha256": "d093d6b10edc128fc70bf35f79314f4711c6dc0cdd97e39ed0b3f4f4ac8d2a0d",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "ordering of overload candidates",
+          "pr": true
+        },
+        {
+          "id": "clang-cb206069857786270f06",
+          "path": "clang/test/SemaCXX/GH62596.cpp",
+          "sha256": "ccba3837bc227eeefa4497da4dd646c4b8c098cde3154735f739470a2b65ec34",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "deduction with a pack of template arguments",
+          "pr": true
+        }
+      ]
+    },
+    "gcc:20": {
+      "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+      "cases": [
+        {
+          "id": "char8_t1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/char8_t1.C",
+          "sha256": "0db88d03f8448b2333d95616b5516f02e459841d760af681a957bd21f158276e",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "distinct char8_t and UTF-8 literal types",
+          "pr": true
+        },
+        {
+          "id": "char8_t3-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/char8_t3.C",
+          "sha256": "597b5ed91d6cf638e6d08db0494817ea7fbe55a4062386114addb951ec2878ad",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid char8_t conversion",
+          "pr": true
+        },
+        {
+          "id": "char8_t3-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/char8_t3.C",
+          "sha256": "597b5ed91d6cf638e6d08db0494817ea7fbe55a4062386114addb951ec2878ad",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid char8_t conversion",
+          "pr": true
+        },
+        {
+          "id": "char8_t4-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/char8_t4.C",
+          "sha256": "88c6fa68a341eed89ec8aa65ba9d61e65d5e3a2eab0ddbe9d920b5b7b846ab61",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid UTF-8 literal usage",
+          "pr": false
+        },
+        {
+          "id": "char8_t4-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/char8_t4.C",
+          "sha256": "88c6fa68a341eed89ec8aa65ba9d61e65d5e3a2eab0ddbe9d920b5b7b846ab61",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid UTF-8 literal usage",
+          "pr": false
+        },
+        {
+          "id": "concepts-fn1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn1.C",
+          "sha256": "dcbf7ad98f68d45567a4147ae8ec286a2450df059ee01694e6090d0acc9db0bc",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constrained function call",
+          "pr": true
+        },
+        {
+          "id": "concepts-fn1-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn1.C",
+          "sha256": "dcbf7ad98f68d45567a4147ae8ec286a2450df059ee01694e6090d0acc9db0bc",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constrained function call",
+          "pr": true
+        },
+        {
+          "id": "concepts-fn2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn2.C",
+          "sha256": "4aa4d12284aed5c482ec6b2884e0f99de50de4f732c6e072559da7efd1663066",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constrained overload execution",
+          "pr": true
+        },
+        {
+          "id": "concepts-fn2-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn2.C",
+          "sha256": "4aa4d12284aed5c482ec6b2884e0f99de50de4f732c6e072559da7efd1663066",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constrained overload execution",
+          "pr": true
+        },
+        {
+          "id": "concepts-fn3-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn3.C",
+          "sha256": "514d79499938d55fc3ca99d13ddba0cebf0b13f841ce2f364d756cfea45e82a9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constrained overload",
+          "pr": false
+        },
+        {
+          "id": "concepts-fn3-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn3.C",
+          "sha256": "514d79499938d55fc3ca99d13ddba0cebf0b13f841ce2f364d756cfea45e82a9",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constrained overload",
+          "pr": false
+        },
+        {
+          "id": "concepts-fn5-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn5.C",
+          "sha256": "f7f82c8288af816518edbe640f7b70411568d423dd4ab05857f9dc225f12aa72",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "concept declarations and function constraints",
+          "pr": false
+        },
+        {
+          "id": "concepts-fn5-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/concepts-fn5.C",
+          "sha256": "f7f82c8288af816518edbe640f7b70411568d423dd4ab05857f9dc225f12aa72",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "concept declarations and function constraints",
+          "pr": false
+        },
+        {
+          "id": "consteval1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/consteval1.C",
+          "sha256": "2505ef96f6b01476dc4ede08934fbca1cb438f283af1a5a5751d2db1c45fa4a5",
+          "action": "run",
+          "expect": "accept",
+          "feature": "immediate function execution",
+          "pr": true
+        },
+        {
+          "id": "consteval2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/consteval2.C",
+          "sha256": "443aaa3e075e27feb9d94b238df0d41474f69562e406125e8ce747d3750c163e",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constant evaluation and execution",
+          "pr": false
+        },
+        {
+          "id": "consteval20-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/consteval20.C",
+          "sha256": "e37e4b92b750d5429772ed318076ea7c195e84e7a224cf011eb3b43a66194724",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid immediate function",
+          "pr": false
+        },
+        {
+          "id": "consteval20-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/consteval20.C",
+          "sha256": "e37e4b92b750d5429772ed318076ea7c195e84e7a224cf011eb3b43a66194724",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid immediate function",
+          "pr": false
+        },
+        {
+          "id": "consteval3-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/consteval3.C",
+          "sha256": "8847ab346f5b7d4c86e26be8cbb8bba3ac67c31de054e7bca9046201a1dee4d6",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid consteval declaration placement",
+          "pr": false
+        },
+        {
+          "id": "consteval3-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/consteval3.C",
+          "sha256": "8847ab346f5b7d4c86e26be8cbb8bba3ac67c31de054e7bca9046201a1dee4d6",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid consteval declaration placement",
+          "pr": false
+        },
+        {
+          "id": "constinit1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constinit1.C",
+          "sha256": "75b19a7cb94b9e3f881815f2c65d3176a5dffb2465c212cbaa856016b923166e",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constinit use",
+          "pr": false
+        },
+        {
+          "id": "constinit1-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constinit1.C",
+          "sha256": "75b19a7cb94b9e3f881815f2c65d3176a5dffb2465c212cbaa856016b923166e",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid constinit use",
+          "pr": false
+        },
+        {
+          "id": "constinit2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constinit2.C",
+          "sha256": "907ec030f63c066cda356d004b88d2a64d61088449b2e45f77e7a6faf85b2694",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant initialization",
+          "pr": false
+        },
+        {
+          "id": "constinit2-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constinit2.C",
+          "sha256": "907ec030f63c066cda356d004b88d2a64d61088449b2e45f77e7a6faf85b2694",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant initialization",
+          "pr": false
+        },
+        {
+          "id": "constinit9-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constinit9.C",
+          "sha256": "307150cd9ef1937e263bf4ec77ca4fb4444cf31390a1d852b5f97b3191d0cefb",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constant-initialized object execution",
+          "pr": false
+        },
+        {
+          "id": "constinit9-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constinit9.C",
+          "sha256": "307150cd9ef1937e263bf4ec77ca4fb4444cf31390a1d852b5f97b3191d0cefb",
+          "action": "run",
+          "expect": "accept",
+          "feature": "constant-initialized object execution",
+          "pr": false
+        },
+        {
+          "id": "spaceship-eq1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-eq1.C",
+          "sha256": "6160165dbfe6038c872cbd241dab5c3570f6501322d7077337bcb48a0f3b3b4b",
+          "action": "run",
+          "expect": "accept",
+          "feature": "defaulted comparison execution",
+          "pr": true
+        },
+        {
+          "id": "spaceship-eq1-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-eq1.C",
+          "sha256": "6160165dbfe6038c872cbd241dab5c3570f6501322d7077337bcb48a0f3b3b4b",
+          "action": "run",
+          "expect": "accept",
+          "feature": "defaulted comparison execution",
+          "pr": true
+        },
+        {
+          "id": "spaceship-eq14-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-eq14.C",
+          "sha256": "71d142bceaa90c24a8280ce650c5959a3b2301a8b5264c32a90f46e37771748d",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid rewritten equality candidate",
+          "pr": false
+        },
+        {
+          "id": "spaceship-eq14-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-eq14.C",
+          "sha256": "71d142bceaa90c24a8280ce650c5959a3b2301a8b5264c32a90f46e37771748d",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid rewritten equality candidate",
+          "pr": false
+        },
+        {
+          "id": "spaceship-synth8-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-synth8.C",
+          "sha256": "6933e6309239cdea03316ba336ee13c6e44e4a984a9a7ef522da106260486bdc",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "synthesized comparison",
+          "pr": false
+        },
+        {
+          "id": "spaceship-synth8-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-synth8.C",
+          "sha256": "6933e6309239cdea03316ba336ee13c6e44e4a984a9a7ef522da106260486bdc",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "synthesized comparison",
+          "pr": false
+        },
+        {
+          "id": "spaceship-synth8a-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-synth8a.C",
+          "sha256": "bb904e47a2c6397a74b1307afc6506d35d4c5e924bd075f7fd6d77a09033a0f6",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid synthesized comparison",
+          "pr": false
+        },
+        {
+          "id": "spaceship-synth8a-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-synth8a.C",
+          "sha256": "bb904e47a2c6397a74b1307afc6506d35d4c5e924bd075f7fd6d77a09033a0f6",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid synthesized comparison",
+          "pr": false
+        },
+        {
+          "id": "spaceship-narrowing2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-narrowing2.C",
+          "sha256": "8107002aa6c475df2b708165518ab92a7c4c0b0ed950511691bcd3d368d6084a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "comparison and narrowing conversions",
+          "pr": false
+        },
+        {
+          "id": "spaceship-narrowing2-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/spaceship-narrowing2.C",
+          "sha256": "8107002aa6c475df2b708165518ab92a7c4c0b0ed950511691bcd3d368d6084a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "comparison and narrowing conversions",
+          "pr": false
+        },
+        {
+          "id": "using-enum-1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-1.C",
+          "sha256": "443a24c5df67cdef6609972b2ee81ff4ca6d8ea1a4eb85a5c1a51d7c43c8d99f",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-1-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-1.C",
+          "sha256": "443a24c5df67cdef6609972b2ee81ff4ca6d8ea1a4eb85a5c1a51d7c43c8d99f",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-10-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-10.C",
+          "sha256": "02b6f7ebe6185702539fd6388b7aca16711b9b9ef552df0eeb29a0a7243bf4c9",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "enumerator imports and using enum",
+          "pr": false,
+          "exclusion_reason": "GCC 15 reads a parenthesized qualified declarator-id at block scope as a construction. Clang 21 and 22 reject the declaration reading required by [stmt.ambig]."
+        },
+        {
+          "id": "using-enum-10-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-10.C",
+          "sha256": "02b6f7ebe6185702539fd6388b7aca16711b9b9ef552df0eeb29a0a7243bf4c9",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "enumerator imports and using enum",
+          "pr": false,
+          "exclusion_reason": "GCC 15 reads a parenthesized qualified declarator-id at block scope as a construction. Clang 21 and 22 reject the declaration reading required by [stmt.ambig]."
+        },
+        {
+          "id": "using-enum-10a-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-10a.C",
+          "sha256": "96a24a3a9a28ac384bc709b627bb983ae89a91a3a11ee2a772fdc95589785c3b",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "enumerator imports and using enum",
+          "pr": false,
+          "exclusion_reason": "GCC 15 reads a parenthesized qualified declarator-id at block scope as a construction. Clang 21 and 22 reject the declaration reading required by [stmt.ambig]."
+        },
+        {
+          "id": "using-enum-10a-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-10a.C",
+          "sha256": "96a24a3a9a28ac384bc709b627bb983ae89a91a3a11ee2a772fdc95589785c3b",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "enumerator imports and using enum",
+          "pr": false,
+          "exclusion_reason": "GCC 15 reads a parenthesized qualified declarator-id at block scope as a construction. Clang 21 and 22 reject the declaration reading required by [stmt.ambig]."
+        },
+        {
+          "id": "using-enum-11-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-11.C",
+          "sha256": "581c9bab17a26885e519eb20cc5b5564b449ffb029da5e14d9ce27c06a35e611",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "enumerator imports and using enum",
+          "pr": true
+        },
+        {
+          "id": "using-enum-11-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-11.C",
+          "sha256": "581c9bab17a26885e519eb20cc5b5564b449ffb029da5e14d9ce27c06a35e611",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-2.C",
+          "sha256": "95dbc421d68e46f4c24bf6523f342f6f3b2dc68d531b8b35e0eaddf77cb01f18",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-2-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-2.C",
+          "sha256": "95dbc421d68e46f4c24bf6523f342f6f3b2dc68d531b8b35e0eaddf77cb01f18",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-3-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-3.C",
+          "sha256": "69f72e818c909006e2c4527841b2f2f24be9e69ce7e01b85b548b825890ff868",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-3-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-3.C",
+          "sha256": "69f72e818c909006e2c4527841b2f2f24be9e69ce7e01b85b548b825890ff868",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-4-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-4.C",
+          "sha256": "982566834209f407b144825c438c84d7509099a65b4e2a58d6667bca6e775f0c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": true
+        },
+        {
+          "id": "using-enum-4-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-4.C",
+          "sha256": "982566834209f407b144825c438c84d7509099a65b4e2a58d6667bca6e775f0c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-5-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-5.C",
+          "sha256": "7706bc9c3694d74656e953361f01cd9cf5e32834e1251d8b7ef7e8001d18b10f",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-5-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-5.C",
+          "sha256": "7706bc9c3694d74656e953361f01cd9cf5e32834e1251d8b7ef7e8001d18b10f",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-6-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-6.C",
+          "sha256": "c68c7288f6074476f9c0d5a4708dc21066c7eb99989e1dc673dbb28372ea8e67",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-6-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-6.C",
+          "sha256": "c68c7288f6074476f9c0d5a4708dc21066c7eb99989e1dc673dbb28372ea8e67",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-7-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-7.C",
+          "sha256": "537313f24ce70c234e8c8aff27371b05a14b0fb970f228806597c4ce6d41a7e4",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-7-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-7.C",
+          "sha256": "537313f24ce70c234e8c8aff27371b05a14b0fb970f228806597c4ce6d41a7e4",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-8-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-8.C",
+          "sha256": "7fbc60795c1dc52f18e62f5612bf0f01982a6fc7161cd1ec03a993eec2f18973",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-8-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-8.C",
+          "sha256": "7fbc60795c1dc52f18e62f5612bf0f01982a6fc7161cd1ec03a993eec2f18973",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-9-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-9.C",
+          "sha256": "c32f3fe5f84cc0966217735f4b9ba92059fcb637d11b0a981cb4a5bef5f3bf38",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "using-enum-9-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/using-enum-9.C",
+          "sha256": "c32f3fe5f84cc0966217735f4b9ba92059fcb637d11b0a981cb4a5bef5f3bf38",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "enumerator imports and using enum",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor1-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor1.C",
+          "sha256": "0c2ce162d5735516a69365e0155f408d5c969e51daf0562b09d4add017bfadb0",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constexpr destructor declaration",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor1-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor1.C",
+          "sha256": "0c2ce162d5735516a69365e0155f408d5c969e51daf0562b09d4add017bfadb0",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constexpr destructor declaration",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor10-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor10.C",
+          "sha256": "08ade3c4ceafed45732a6d71caf568a31db152caeae545386620d6dd9b21ba4e",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant destruction of a const automatic class object",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor10-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor10.C",
+          "sha256": "08ade3c4ceafed45732a6d71caf568a31db152caeae545386620d6dd9b21ba4e",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant destruction of a const automatic class object",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor11-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor11.C",
+          "sha256": "0cc4ce327282c9421b482a2465611f5fed2919a1054b9459741dd07eed200f92",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "immediate temporary destruction after a call with an empty abbreviated parameter pack",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor11-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor11.C",
+          "sha256": "0cc4ce327282c9421b482a2465611f5fed2919a1054b9459741dd07eed200f92",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "immediate temporary destruction after a call with an empty abbreviated parameter pack",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor12-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor12.C",
+          "sha256": "7bdd36d94cda7407fb9fa27b4355b00f3a0a9ffea747584e4b20ea7a523782c6",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "derived and base destruction share transient storage",
+          "pr": true
+        },
+        {
+          "id": "constexpr-dtor12-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor12.C",
+          "sha256": "7bdd36d94cda7407fb9fa27b4355b00f3a0a9ffea747584e4b20ea7a523782c6",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "derived and base destruction share transient storage",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor16-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor16.C",
+          "sha256": "1624d9c67a44164dc738b0da8352d0814dc65349a6bb8fa57e422a995b42e670",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "C++20 constant destruction or allocation",
+          "pr": true
+        },
+        {
+          "id": "constexpr-dtor16-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor16.C",
+          "sha256": "1624d9c67a44164dc738b0da8352d0814dc65349a6bb8fa57e422a995b42e670",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "C++20 constant destruction or allocation",
+          "pr": true
+        },
+        {
+          "id": "constexpr-dtor17-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor17.C",
+          "sha256": "3473b81c625cdf8c870766149b086355d0812fae627764c254d010e609db6845",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "trivial default-initialization of array members in constexpr constructors",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor17-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor17.C",
+          "sha256": "3473b81c625cdf8c870766149b086355d0812fae627764c254d010e609db6845",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "trivial default-initialization of array members in constexpr constructors",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor2.C",
+          "sha256": "ecaad767ee3ccf66fe78960fc40b04792cace96234b5ea4aab94cde0d0dfd749",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant destruction of static and automatic class objects",
+          "pr": true
+        },
+        {
+          "id": "constexpr-dtor2-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor2.C",
+          "sha256": "ecaad767ee3ccf66fe78960fc40b04792cace96234b5ea4aab94cde0d0dfd749",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant destruction of static and automatic class objects",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor4-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor4.C",
+          "sha256": "a7a81183a4a23a389df451c89caaaa5096986c1db8f493d662f64dcaa2692cc2",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a constructor used before its definition",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor4-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor4.C",
+          "sha256": "a7a81183a4a23a389df451c89caaaa5096986c1db8f493d662f64dcaa2692cc2",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a constructor used before its definition",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor5-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor5.C",
+          "sha256": "59657deb214b943a8a5116bb8a0905b4ce88dfb9b46fb75830f7cdfa6d5e9943",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "destruction of parameters after a constant call",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor5-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor5.C",
+          "sha256": "59657deb214b943a8a5116bb8a0905b4ce88dfb9b46fb75830f7cdfa6d5e9943",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "destruction of parameters after a constant call",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor6-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor6.C",
+          "sha256": "6c7e2e05ed0f0d5bae2d34e617ccd90d161579457ed6d3fc909218617c7ea52c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "transient allocation ownership moved from a by-value parameter",
+          "pr": true
+        },
+        {
+          "id": "constexpr-dtor6-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor6.C",
+          "sha256": "6c7e2e05ed0f0d5bae2d34e617ccd90d161579457ed6d3fc909218617c7ea52c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "transient allocation ownership moved from a by-value parameter",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor7-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor7.C",
+          "sha256": "a01ee7c7bc8578d78201aea023dfa148db13de3a2fcace4c2f828f829903576c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "leaked transient allocation when a parameter discards its pointer",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor7-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor7.C",
+          "sha256": "a01ee7c7bc8578d78201aea023dfa148db13de3a2fcace4c2f828f829903576c",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "leaked transient allocation when a parameter discards its pointer",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor8-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor8.C",
+          "sha256": "f6fed6a5ea0a5bc0baede1f4f43874254fd56659d3ae4b6f169d68e5dda90e34",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "repeated deallocation when a parameter destructor runs",
+          "pr": true
+        },
+        {
+          "id": "constexpr-dtor8-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor8.C",
+          "sha256": "f6fed6a5ea0a5bc0baede1f4f43874254fd56659d3ae4b6f169d68e5dda90e34",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "repeated deallocation when a parameter destructor runs",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor9-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor9.C",
+          "sha256": "45462ebb13b8896a0903155f8b43b1add631ffc524919a79b19a41a1c0ab227a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "destruction of a class prvalue materialized for member access",
+          "pr": false
+        },
+        {
+          "id": "constexpr-dtor9-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-dtor9.C",
+          "sha256": "45462ebb13b8896a0903155f8b43b1add631ffc524919a79b19a41a1c0ab227a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "destruction of a class prvalue materialized for member access",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new15-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new15.C",
+          "sha256": "6e2094679400467b5a31b118b4b9a25b26de1099eb9ddfb09d0cb0e810b10f77",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject mismatched constant allocation and deallocation",
+          "pr": true
+        },
+        {
+          "id": "constexpr-new15-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new15.C",
+          "sha256": "6e2094679400467b5a31b118b4b9a25b26de1099eb9ddfb09d0cb0e810b10f77",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject mismatched constant allocation and deallocation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new17-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new17.C",
+          "sha256": "753d3675b18d059d68e677195c3ab02fda76a0020b6abbae9e364c62fe44dce3",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "independent allocation identities",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new17-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new17.C",
+          "sha256": "753d3675b18d059d68e677195c3ab02fda76a0020b6abbae9e364c62fe44dce3",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "independent allocation identities",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new18-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new18.C",
+          "sha256": "c29fb04c9484ed15f0042d210fb9c4f30a22581533a5fe608550cc4e8777ecba",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constexpr destruction of automatic objects and by-value parameters",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new18-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new18.C",
+          "sha256": "c29fb04c9484ed15f0042d210fb9c4f30a22581533a5fe608550cc4e8777ecba",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constexpr destruction of automatic objects and by-value parameters",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new19-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new19.C",
+          "sha256": "f799803806d28d3b8b6b482d96263951e56f02da571c56f8936834ec422b5d3c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant allocation across scalar and aggregate calls",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new19-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new19.C",
+          "sha256": "f799803806d28d3b8b6b482d96263951e56f02da571c56f8936834ec422b5d3c",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constant allocation across scalar and aggregate calls",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new21-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new21.C",
+          "sha256": "11c0aac160cf3ad1adfa1370b447f7cf504a56f19e9b2988c75d68685d927dd2",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "C++20 constant destruction or allocation",
+          "pr": true
+        },
+        {
+          "id": "constexpr-new21-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new21.C",
+          "sha256": "11c0aac160cf3ad1adfa1370b447f7cf504a56f19e9b2988c75d68685d927dd2",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "C++20 constant destruction or allocation",
+          "pr": true
+        },
+        {
+          "id": "constexpr-new22-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new22.C",
+          "sha256": "adc03b1eb91549bc6f051289276b4e7d3771c67c0afb136a3bc217eedaf11c5a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "GCC zero-length arrays",
+          "exclusion_reason": "The source tests the GCC zero-length array extension as the allocated element type."
+        },
+        {
+          "id": "constexpr-new22-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new22.C",
+          "sha256": "adc03b1eb91549bc6f051289276b4e7d3771c67c0afb136a3bc217eedaf11c5a",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "GCC zero-length arrays",
+          "exclusion_reason": "The source tests the GCC zero-length array extension as the allocated element type."
+        },
+        {
+          "id": "constexpr-new23-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new23.C",
+          "sha256": "32ceb123ec340994ae8966cfd445f90bf561cc4fe1dd99e906896d40c0167e3d",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "C++20 constant destruction or allocation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new23-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new23.C",
+          "sha256": "32ceb123ec340994ae8966cfd445f90bf561cc4fe1dd99e906896d40c0167e3d",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "C++20 constant destruction or allocation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new24-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new24.C",
+          "sha256": "fe3453c03a257264cc3ebb9640b19b8dd889563f3bf8724ec2d5e43e0e63a67e",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a pointer-derived bound in constant evaluation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new24-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new24.C",
+          "sha256": "fe3453c03a257264cc3ebb9640b19b8dd889563f3bf8724ec2d5e43e0e63a67e",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a pointer-derived bound in constant evaluation",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new25-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new25.C",
+          "sha256": "8cb77ec7f7ab6df32750bb0d7289dabf36adbf15cfdae0a6af1471eb792b235b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a pointer conversion in a constant initializer",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new25-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new25.C",
+          "sha256": "8cb77ec7f7ab6df32750bb0d7289dabf36adbf15cfdae0a6af1471eb792b235b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a pointer conversion in a constant initializer",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new26-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new26.C",
+          "sha256": "2156fb543eeee76221df2cf2f55a2b30b75ad4cc6df6048d0e2f828778367be1",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a pointer to deallocated storage",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new26-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new26.C",
+          "sha256": "2156fb543eeee76221df2cf2f55a2b30b75ad4cc6df6048d0e2f828778367be1",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "reject a pointer to deallocated storage",
+          "pr": false
+        },
+        {
+          "id": "constexpr-new7-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new7.C",
+          "sha256": "8fc75b5d03d32a23b07826162472bfb66298568992e869cfcd14c03faef8b2c6",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "C++20 constant destruction or allocation",
+          "exclusion_reason": "GCC 15.2 accepts the unused constexpr definitions, so the pinned reference does not satisfy the source's rejection oracle."
+        },
+        {
+          "id": "constexpr-new7-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/constexpr-new7.C",
+          "sha256": "8fc75b5d03d32a23b07826162472bfb66298568992e869cfcd14c03faef8b2c6",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "C++20 constant destruction or allocation",
+          "exclusion_reason": "GCC 15.2 accepts the unused constexpr definitions, so the pinned reference does not satisfy the source's rejection oracle."
+        },
+        {
+          "id": "udlit-class-nttp-ctad-neg2-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp-ctad-neg2.C",
+          "sha256": "84132a2d09b94d30c281e18f35b912572ea4c92d21e81541993ae29a065c558b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-ctad-neg2-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp-ctad-neg2.C",
+          "sha256": "84132a2d09b94d30c281e18f35b912572ea4c92d21e81541993ae29a065c558b",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-ctad-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp-ctad.C",
+          "sha256": "0f3b5df45ededc2a1838957f20cf3571532c624b983f5d136394f8c4873f1321",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-ctad-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp-ctad.C",
+          "sha256": "0f3b5df45ededc2a1838957f20cf3571532c624b983f5d136394f8c4873f1321",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-neg-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp-neg.C",
+          "sha256": "e1578b32f9dea843d189d8023dbc631d4d6bf2a57117093ae916788141ce7756",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-neg-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp-neg.C",
+          "sha256": "e1578b32f9dea843d189d8023dbc631d4d6bf2a57117093ae916788141ce7756",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-c++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp.C",
+          "sha256": "f7cd29bec218d41f648f30bb8ccf5b291b5d8323c6fb9c7a0699521de2977e11",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        },
+        {
+          "id": "udlit-class-nttp-gnu++20",
+          "path": "gcc/testsuite/g++.dg/cpp2a/udlit-class-nttp.C",
+          "sha256": "f7cd29bec218d41f648f30bb8ccf5b291b5d8323c6fb9c7a0699521de2977e11",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "structural string literal operator templates",
+          "pr": true
+        }
+      ]
+    },
+    "clang:20": {
+      "revision": "2078da43e25a4623cab2d0d60decddf709aaea28",
+      "cases": [
+        {
+          "id": "clang-094ff99e746d2445b62c",
+          "path": "clang/test/SemaCXX/concepts-subsumption.cpp",
+          "sha256": "719f83a3c0f7975e86c41a8e4b3c7a9451911e3ad4eff63ea11bdf7c44e9436b",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "concept constraint subsumption",
+          "pr": true
+        },
+        {
+          "id": "clang-2f03c9f735b72428f8cc",
+          "path": "clang/test/Parser/friend-concept.cpp",
+          "sha256": "dd96d861b8150ffc4630f8c3796c0d3d5cc298741ff9a726406b7cc6c02c9d96",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "invalid friend concept declaration",
+          "pr": true
+        },
+        {
+          "id": "clang-5a6120da2c2094b9477e",
+          "path": "clang/test/SemaCXX/consteval-return-void.cpp",
+          "sha256": "fa1bc3d6523ec12a66e8b7eef30520477c06117984cd272d04f1b72e64460314",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "immediate function rejection",
+          "pr": true
+        },
+        {
+          "id": "clang-83b8655dcb1ccc28ff79",
+          "path": "clang/test/SemaCXX/cxx2a-consteval-default-params.cpp",
+          "sha256": "18aca2fae8a2fa50ce06914df78bf89a962e24df27b1a31ce66568230ce239f5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "immediate default argument evaluation",
+          "pr": false
+        },
+        {
+          "id": "clang-ef4842f1e34f5ae83e4e",
+          "path": "clang/test/SemaCXX/cxx2a-explicit-bool.cpp",
+          "sha256": "0ce155b410389e4dafeaf6b02608b4bdb32e7a48ecd66a1c78b9f2e064ae2ded",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "conditional explicit validity",
+          "pr": false
+        },
+        {
+          "id": "clang-1ee4c2226e5a4f56dae7",
+          "path": "clang/test/CXX/temp/temp.decls/temp.fct/temp.func.order/p2.cpp",
+          "sha256": "bd2d1fe3caff45c6b08450e7e3978aa4525e1f6dc9d0734c4dcc50d0b5613507",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "template partial ordering",
+          "pr": true
+        },
+        {
+          "id": "clang-cd04c0a953eb83933c88",
+          "path": "clang/test/SemaCXX/gh138775.cpp",
+          "sha256": "a01cab75c48288ebfd1704ca0882a80b6ed8bedffdc0e3274974882294a37c07",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "immediate functions, implied typename and constant initialization",
+          "pr": true
+        },
+        {
+          "id": "clang-8b3dac7b1e5d32dfaeed",
+          "path": "clang/test/SemaCXX/gh138775.cpp",
+          "sha256": "a01cab75c48288ebfd1704ca0882a80b6ed8bedffdc0e3274974882294a37c07",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "immediate functions, implied typename and constant initialization",
+          "pr": true
+        },
+        {
+          "id": "clang-9d7fd4b6609c71b209d6",
+          "path": "clang/test/SemaCXX/PR86790.cpp",
+          "sha256": "cbcf037366e48d4baa04d77cb8cc035fe2cb4247e5f8c1b76c66cfa7198af2d1",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "lookup through enum aliases and class members",
+          "pr": true
+        },
+        {
+          "id": "clang-700d88fd441df14c848e",
+          "path": "clang/test/SemaCXX/GH106182.cpp",
+          "sha256": "24ed7dcd341d4fa9d60b21ef81e6a5ff23ed7a24745ec1f28f78232867515437",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "later-edition template argument deduction",
+          "pr": true
+        },
+        {
+          "id": "clang-22a453c53be84c2b8834",
+          "path": "clang/test/SemaCXX/P1155.cpp",
+          "sha256": "f603865deb53422e1c824373b0f333e63cab1bbc6d11c28238deb80c4666f9eb",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "implicit moves in throw and return expressions",
+          "pr": false
+        },
+        {
+          "id": "clang-2ecded94786b05bfce4c",
+          "path": "clang/test/SemaCXX/PR68885.cpp",
+          "sha256": "1a109aafa2e184a7c7ad200470ed98f1cdfcdf81a74ed8813399c1dff53a5d66",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "constraints order partial specializations with decltype(auto) template parameters",
+          "pr": true
+        },
+        {
+          "id": "clang-0005277e2681fa76c6fc",
+          "path": "clang/test/SemaCXX/cxx2a-explicit-bool-deferred.cpp",
+          "sha256": "3573e78e3ee5622168be9437098c43ecd3fd6f4954dcf748b832f28f345b3853",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "conditional explicit substitution after associated constraints",
+          "pr": true
+        },
+        {
+          "id": "clang-80f5354937021531e60b",
+          "path": "clang/test/SemaCXX/gh53815.cpp",
+          "sha256": "661e92a1d862053ddba5a405bd48e6fc728fc7cdb7f960418c07fd805f734557",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "invalid generic call-operator selection inside a requires expression",
+          "pr": false
+        },
+        {
+          "id": "clang-a2ae1502ee0462044a93",
+          "path": "clang/test/CXX/dcl.dcl/basic.namespace/namespace.def/p7.cpp",
+          "sha256": "d46bcea45600c52ebcece64aafe66bb1c70068ec0d20974f987ba504b0a09db5",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "namespace definition constraints",
+          "pr": true
+        },
+        {
+          "id": "clang-f697f8e56edbbc0ba7a5",
+          "path": "clang/test/CXX/expr/expr.prim/expr.prim.lambda/p23.cpp",
+          "sha256": "fc710a130c47117b12f8e1b24ffd82b36cb13b74bcdbc897f5332a97005de391",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "lambda declaration constraints",
+          "pr": true
+        },
+        {
+          "id": "clang-37b78a38c96e59bb8fc5",
+          "path": "clang/test/SemaCXX/coroutine-noreturn.cpp",
+          "sha256": "f8b31bc76932c20dd7745f74b9e4f0e2952251f212ab2c8bc4e76010afa20c7f",
+          "action": "compile",
+          "expect": "accept",
+          "feature": "coroutine declaration with noreturn",
+          "pr": true
+        },
+        {
+          "id": "clang-70f57312349eaf25348e",
+          "path": "clang/test/SemaCXX/ctad-copy-init-list-narrowing.cpp",
+          "sha256": "a3424f3caf3474471d4316a151fba8517562bdd8f5b0be65140281201fbc54cd",
+          "action": "compile",
+          "expect": "reject",
+          "feature": "list narrowing during class template argument deduction",
+          "pr": true
+        }
+      ]
+    }
+  }
+}

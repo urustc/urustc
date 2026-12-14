@@ -1,0 +1,665 @@
+{
+  "schema": 1,
+  "suite": "gcc",
+  "language": "c",
+  "edition": 99,
+  "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+  "coverage": "Reviewed gcc C99 language configurations on Linux x86-64.",
+  "limitations": [
+    "Checks the listed compile, diagnostic or execution outcomes.",
+    "Compiler-specific intermediate forms are ungraded. Diagnostic wording is checked only for cases with an explicit oracle."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "cpp-include4",
+      "path": "gcc/testsuite/gcc.dg/cpp/include4.c",
+      "sha256": "996094d8a7531c355a3ae4ab3ff5c2451b02cf2d777cf4198867023a64fb67aa",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "An incomplete angle header name is initially a token sequence and can be completed by macro replacement"
+    },
+    {
+      "id": "cpp-include5",
+      "path": "gcc/testsuite/gcc.dg/cpp/include5.c",
+      "sha256": "52b03decbbafe781e198388d3a8f70c0be82dc864978681c780767993ab00d0b",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Object-like and function-like macros after direct quoted and angle header names may expand to no additional tokens"
+    },
+    {
+      "id": "ucnid-1",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-1.c",
+      "sha256": "fabcdc855b24caab84a9205d077626f103445cd853bcbcd2a442c9ff00bfde1d",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-g3"
+      ],
+      "upstream_flags": [
+        "-g3"
+      ],
+      "obligation": "C99 macro lookup uses the code point named by either UCN form"
+    },
+    {
+      "id": "ucnid-1-utf8",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-1-utf8.c",
+      "sha256": "fd3de8c63ba64fef6c92ae7580c0565197b803d2e4fb40bfa413dd3a23633164",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-g3"
+      ],
+      "upstream_flags": [
+        "-g3"
+      ],
+      "obligation": "C99 macro lookup uses the code point named by either UCN form"
+    },
+    {
+      "id": "ucnid-2",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-2.c",
+      "sha256": "60ac7cda5258ee42265ed3f7f0252b6be2df4c4d83ee779cd7f0adf95ee8308c",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 stringization of an extended identifier retains its character value"
+    },
+    {
+      "id": "ucnid-2-utf8",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-2-utf8.c",
+      "sha256": "414366c5e853e58f9f41037e34fe5aae6be427ea765b4a27e740c588f34f3467",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 stringization of an extended identifier retains its character value"
+    },
+    {
+      "id": "ucnid-3",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-3.c",
+      "sha256": "cb454845ff0362008121f391e3b556876c310e0e214dd8dd0f26d4fcff5fc152",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 token pasting forms an identifier from two extended identifier tokens"
+    },
+    {
+      "id": "ucnid-3-utf8",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-3-utf8.c",
+      "sha256": "9397f8ec84f22e9b0d2fd7155e2c87ba9855692bd72979046bcd1715c5d25501",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 token pasting forms an identifier from two extended identifier tokens"
+    },
+    {
+      "id": "ucnid-9",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-9.c",
+      "sha256": "08c1cec682279fbfcbbf9a33af9493889eb53ca9b4c19aea6749bb6aed2553e7",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic"
+      ],
+      "upstream_flags": [
+        "-pedantic"
+      ],
+      "obligation": "C99 Annex D special identifier characters are accepted"
+    },
+    {
+      "id": "ucnid-9-utf8",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-9-utf8.c",
+      "sha256": "ff4322863d0377216b370edf23abd662b1243ad719b0cd863cbf51a78815e6bd",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic"
+      ],
+      "upstream_flags": [
+        "-pedantic"
+      ],
+      "obligation": "C99 Annex D special identifier characters are accepted"
+    },
+    {
+      "id": "ucnid-10",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-10.c",
+      "sha256": "5767e0fe261458b03de034c515208c74a68a53f48a4967296904aa8694073fc6",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 preprocessing numbers may continue with an allowed universal character name"
+    },
+    {
+      "id": "ucnid-10-utf8",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-10-utf8.c",
+      "sha256": "5912da8af3dec6a30ddc38ec1dffbd1f910f75e6a0e190f9925a6ea5cd7b1e7f",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 preprocessing numbers may continue with an allowed universal character name"
+    },
+    {
+      "id": "ucnid-11",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-11.c",
+      "sha256": "e0c9da2e2fcda5741d3a9c311393c0d600e0c62bcf072b4ed988e502995b65cb",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "diagnostic_contains": {
+        "cppgm": "macro redefined differently",
+        "upstream": "redefined"
+      },
+      "obligation": "C99 macro redefinitions compare written parameter and replacement-list spellings"
+    },
+    {
+      "id": "ucnid-12",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-12.c",
+      "sha256": "e013d1d14b10a8e883a819a41c3fa9bf5b3d40ecf96283cb4f9feaae718f19ed",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 macro names and parameters bind across UCN hex-digit case"
+    },
+    {
+      "id": "ucnid-12-utf8",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-12-utf8.c",
+      "sha256": "e36cd84806f75a7431ea18a280b0a3051e5b60b2990172f044b0f56055f603b2",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 macro names and parameters bind across UCN hex-digit case"
+    },
+    {
+      "id": "ucnid-5",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-5.c",
+      "sha256": "55a21d5d3ff70bf2c7a0a4df794d4afc300f48c69cc7b27944b2abca378d24e4",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A UCN outside C99 Annex D is diagnosed during preprocessing",
+      "diagnostic_contains": {
+        "cppgm": "universal character name cannot start a C99 identifier",
+        "upstream": "universal character \\u00AB is not valid in an identifier"
+      }
+    },
+    {
+      "id": "c99-digraphs",
+      "path": "gcc/testsuite/gcc.dg/cpp/digraphs.c",
+      "sha256": "3401641dfe94eac3090fbefea70670dfcddd49bd1a690fbee33f1e3afff8f17e",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 digraph punctuators, macro operators and directives"
+    },
+    {
+      "id": "c99-bool-1",
+      "path": "gcc/testsuite/gcc.dg/c99-bool-1.c",
+      "sha256": "ff0a641f3ab9ac4840ae81f62129986c47ed17265de79bc8902fed3cc0a03cfb",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 _Bool and stdbool.h macros"
+    },
+    {
+      "id": "c99-bool-2",
+      "path": "gcc/testsuite/gcc.dg/c99-bool-2.c",
+      "sha256": "795f8d2b14a2f2c51c18851317358ae8ea284d80ae0d88fb742f3d4805bc34dc",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "_Bool bit-field width constraint"
+    },
+    {
+      "id": "c99-bool-3",
+      "path": "gcc/testsuite/gcc.dg/c99-bool-3.c",
+      "sha256": "902e1a861bb7fab20617e2be21aa0b512ba1ed0a30ae1eec9e74a8cc0d219105",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "DR 335 _Bool bit-field semantics"
+    },
+    {
+      "id": "c99-bool-4",
+      "path": "gcc/testsuite/gcc.dg/c99-bool-4.c",
+      "sha256": "f937ffd1334feca5f3c883c2abd2d54cc77f3358f190fdfcf9ca951aa331448c",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 stdbool.h macro expansions"
+    },
+    {
+      "id": "c99-hexfloat-1",
+      "path": "gcc/testsuite/gcc.dg/c99-hexfloat-1.c",
+      "sha256": "c310ffc5711685596c76a5a8a9eb0dff87e292024e2a441a8cda25718cc658c9",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 hexadecimal floating constants"
+    },
+    {
+      "id": "c99-line-number",
+      "path": "gcc/testsuite/gcc.dg/cpp/line4.c",
+      "sha256": "1e532017c9d268f0f5fe790838b3c1ba749609ce1ae547ad308998f96d8340c7",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "C99 #line accepts a macro-expanded number and sets the presumed number of the following line"
+    },
+    {
+      "id": "c99-line-empty-argument",
+      "path": "gcc/testsuite/gcc.dg/cpp/line7.c",
+      "sha256": "ab89cd72b077aedc27efcf2ad72e3dfd025c3923864682930e4dbc552954960d",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "#line requires a line number",
+        "upstream": "unexpected end of file after"
+      },
+      "obligation": "C99 diagnoses a #line directive whose expanded arguments contain no line number",
+      "adaptations": ["Check the first required diagnostic; subsequent recovery diagnostics are ungraded."]
+    },
+    {
+      "id": "c99-line-empty-filename",
+      "path": "gcc/testsuite/gcc.dg/cpp/line8.c",
+      "sha256": "d05029ed795c64b696986b8b37d69975bd3c310411240e099a61609457ea778b",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "C99 #line may set an empty presumed filename, which __FILE__ then expands to"
+    },
+    {
+      "id": "c99-fordecl-1",
+      "path": "gcc/testsuite/gcc.dg/c99-fordecl-1.c",
+      "sha256": "74576689288181c0d1f37e11a2eaf410d211644c85e8533fed54b986e17a5f2e",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 for-loop declarations and scope"
+    },
+    {
+      "id": "c99-fordecl-2",
+      "path": "gcc/testsuite/gcc.dg/c99-fordecl-2.c",
+      "sha256": "ef3df63ebc22eb8f5a53a271487a4f237a97183f4ea96795abac87010a92be69",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C99 for declaration constraints on storage, functions, typedefs, tags, and enumerators"
+    },
+    {
+      "id": "c99-fordecl-3",
+      "path": "gcc/testsuite/gcc.dg/c99-fordecl-3.c",
+      "sha256": "2fce26c292569a308bb05f790b0c0ee946eab6486db0e59fa064fd2bd4aaddcd",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "DR 277 forbids declaring struct and union tags in a for initializer"
+    },
+    {
+      "id": "c99-condexpr-1",
+      "path": "gcc/testsuite/gcc.dg/c99-condexpr-1.c",
+      "sha256": "43c06f247ad5e4436f1061d0ff9352c8728da622a820b53ddc2e4651743462d7",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Conditional arithmetic promotions and pointer result types in both operand orders"
+    },
+    {
+      "id": "inline-15",
+      "path": "gcc/testsuite/gcc.dg/inline-15.c",
+      "sha256": "4a2583bc3814a0f8dbf8a2988e789baa9796d1918951252b2659643cdb72860f",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "External inline declarations require a definition in their translation unit",
+      "adaptations": [
+        "Runs in pedantic-errors mode to require rejection for the missing definitions."
+      ]
+    },
+    {
+      "id": "inline-25",
+      "path": "gcc/testsuite/gcc.dg/inline-25.c",
+      "sha256": "554a03abf8da7b412d617a8d70423a789b750391d9a19abb8207970995ee209e",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Constraints on references and modifiable static storage in an inline-only definition"
+    },
+    {
+      "id": "inline-34",
+      "path": "gcc/testsuite/gcc.dg/inline-34.c",
+      "sha256": "6552e5160f5002f2b1b582f99f0e2faeab988f009a1323d437ac47b68746721c",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A later external declaration removes the inline-only restriction on internal references"
+    },
+    {
+      "id": "inline-35",
+      "path": "gcc/testsuite/gcc.dg/inline-35.c",
+      "sha256": "831bc8dea38519231228064b0c3ff533a9e8c48c1de22dfd4caa61d80f611b71",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A prior static declaration gives an inline function internal linkage"
+    },
+    {
+      "id": "c99-const-expr-1",
+      "path": "gcc/testsuite/gcc.dg/c99-const-expr-1.c",
+      "sha256": "8acb12a788575ebc1008b86e913ff28436606beed50c3df7cfde1a1d97970886",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Unevaluated subexpressions in constant expressions"
+    },
+    {
+      "id": "c99-const-expr-2",
+      "path": "gcc/testsuite/gcc.dg/c99-const-expr-2.c",
+      "sha256": "ba9c150133900d8c0bc0ac452dea13a610e5988eb393f7bccc447b57521928ca",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C99 integer constant zeros and casts to unqualified void pointer"
+    },
+    {
+      "id": "c99-const-expr-3",
+      "path": "gcc/testsuite/gcc.dg/c99-const-expr-3.c",
+      "sha256": "c57abe4d46a550c5a1bfd6769407976486da382e45db55f4a88727e410b29124",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-O2"
+      ],
+      "upstream_flags": [
+        "-O2"
+      ],
+      "obligation": "Constant folding does not turn the value of a const object into a null pointer constant"
+    },
+    {
+      "id": "c99-const-expr-4",
+      "path": "gcc/testsuite/gcc.dg/c99-const-expr-4.c",
+      "sha256": "7eee8ec17a81974ac087334caec34947931df8b0607ef8e0c847d8ba68ca5199",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-O2"
+      ],
+      "upstream_flags": [
+        "-O2"
+      ],
+      "obligation": "A conditional with an object pointer and a void pointer object has void pointer type"
+    },
+    {
+      "id": "c99-const-expr-15",
+      "path": "gcc/testsuite/gcc.dg/c99-const-expr-15.c",
+      "sha256": "7852791fd948b19077800e0400160168c13f8a256a182b44a7ff64fa51a18dd7",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "An unused arithmetic branch can contain an operation that overflows if evaluated"
+    },
+    {
+      "id": "c99-const-expr-11",
+      "path": "gcc/testsuite/gcc.dg/c99-const-expr-11.c",
+      "sha256": "72f55fe4699cdf4f996742ab547fa168d932c783137034853e1225334ef920fa",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Evaluated side effects in a variably modified cast prevent a static address constant",
+      "adaptations": [
+        "Checks rejection of the mixed source. PA38 also checks independent acceptance of a bound without an evaluated side effect."
+      ]
+    },
+    {
+      "id": "c99-arraydecl-2",
+      "path": "gcc/testsuite/gcc.dg/c99-arraydecl-2.c",
+      "sha256": "e85e0853a91c42f850d252f36c93d9f8f74098ddb326ca9e65c116fe74cf0d12",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "An unparenthesized comma cannot be part of a C array bound",
+      "adaptations": [
+        "Checks translation failure for the source. PA38 independently checks block-scope and parameter bounds and the valid parenthesized form."
+      ]
+    },
+    {
+      "id": "c99-arraydecl-3",
+      "path": "gcc/testsuite/gcc.dg/c99-arraydecl-3.c",
+      "sha256": "257fbb96cfbda14e8d9ac6ba5d22730448e4dec5e55051d2b0ca1fae877ad01f",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "The restrict qualifier of an adjusted array parameter cannot be discarded by converting a pointer to that parameter object",
+      "adaptations": [
+        "Checks translation failure for the source. PA38 independently covers prototype and identifier-list definitions and compatible conversions."
+      ]
+    },
+    {
+      "id": "vla-5",
+      "path": "gcc/testsuite/gcc.dg/vla-5.c",
+      "sha256": "08512658788d522cc4337e8021d6346035d15ef11568289339e6c3b1f144bf11",
+      "dialect": "c99",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Prototype-scope array bounds and adjusted parameter types remain compatible with the tested definitions and callback declarations",
+      "adaptations": ["Checks accepted declarations and object emission. GCC warning text for sizeof on an array parameter is ungraded."]
+    },
+    {
+      "id": "vla-8",
+      "path": "gcc/testsuite/gcc.dg/vla-8.c",
+      "sha256": "e25d02f6016955ff6a50922fbf935d1706b4954c2210bc8a022c7af6783e9b0a",
+      "dialect": "c99",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "A jump cannot enter the scope of a pointer to a function returning a pointer to a variable-length array",
+      "adaptations": ["Checks translation failure for the source. The PA38 function pointer and jump cases independently exercise acceptance and rejection."]
+    },
+    {
+      "id": "vla-13-o0",
+      "path": "gcc/testsuite/gcc.dg/vla-13.c",
+      "sha256": "ee3451c98c2a49aac77a3062039b4f65fc7c4b91947be478b6672d2e0555443d",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0", "-pedantic-errors"],
+      "upstream_flags": ["-O0", "-pedantic-errors"],
+      "obligation": "Evaluated VLA bounds in casts and pointer compound literals run with the tested side effects"
+    },
+    {
+      "id": "vla-13-o2",
+      "path": "gcc/testsuite/gcc.dg/vla-13.c",
+      "sha256": "ee3451c98c2a49aac77a3062039b4f65fc7c4b91947be478b6672d2e0555443d",
+      "dialect": "c99",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2", "-pedantic-errors"],
+      "upstream_flags": ["-O2", "-pedantic-errors"],
+      "obligation": "Optimization preserves required VLA bound evaluation in casts and pointer compound literals"
+    },
+    {
+      "id": "c99-tgmath-1",
+      "path": "gcc/testsuite/gcc.dg/c99-tgmath-1.c",
+      "sha256": "d331371b610345c3837fbeec9a33ec1df8750a501890a24e3c1f17982cfd2578",
+      "dialect": "c99",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "The hosted C99 type-generic math header defines its required macro names",
+      "adaptations": ["Uses the Linux x86-64 glibc header and checks the original preprocessing assertions."]
+    }
+  ]
+}

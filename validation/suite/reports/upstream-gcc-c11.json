@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "suite": "gcc",
+  "language": "c",
+  "edition": 11,
+  "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+  "coverage": "Reviewed gcc C11 language configurations on Linux x86-64.",
+  "limitations": [
+    "Checks the listed compile, diagnostic or execution outcomes.",
+    "Upstream diagnostic wording and compiler-specific intermediate forms are ungraded."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "gnu-stdbit-runtime-o0",
+      "path": "gcc/testsuite/gcc.dg/builtin-stdc-bit-1.c",
+      "sha256": "1d30e7e9bddd4c486b639c04c1753696107e825b80f342de656a6b7bbab8504f",
+      "dialect": "c11",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0"],
+      "upstream_flags": ["-O0"],
+      "obligation": "Check all C bit utility builtins, builtin queries, result types and evaluation at O0"
+    },
+    {
+      "id": "gnu-stdbit-runtime-o2",
+      "path": "gcc/testsuite/gcc.dg/builtin-stdc-bit-1.c",
+      "sha256": "1d30e7e9bddd4c486b639c04c1753696107e825b80f342de656a6b7bbab8504f",
+      "dialect": "c11",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "Check all C bit utility builtins with optimization"
+    },
+    {
+      "id": "gnu-stdbit-operand-constraints",
+      "path": "gcc/testsuite/gcc.dg/builtin-stdc-bit-2.c",
+      "sha256": "b3d626cdfec2381c94ea3dd4efa7c491978ed9af695858ff073379572b3c6135",
+      "dialect": "c11",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "diagnostic_contains": {"cppgm": "no unsigned integer type", "upstream": "operand not an integral type"},
+      "obligation": "Diagnose unsupported bit builtin operands"
+    },
+    {
+      "id": "gnu-stdbit-plain-char",
+      "path": "gcc/testsuite/gcc.dg/builtin-stdc-bit-3.c",
+      "sha256": "f56569725fa834aed60ed6bbc316b00263d0dae962d10126ef152dd7db3114b6",
+      "dialect": "c11",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-funsigned-char"],
+      "upstream_flags": ["-funsigned-char"],
+      "diagnostic_contains": {"cppgm": "no unsigned integer type", "upstream": "has 'char' type"},
+      "obligation": "Keep plain char distinct from unsigned char for C bit builtins"
+    },
+    {
+      "id": "bitint-24",
+      "path": "gcc/testsuite/gcc.dg/bitint-24.c",
+      "sha256": "6839775143df71e05c97e2c180211eef9e826d2d3505d611c4380e54e05a156c",
+      "dialect": "c11",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Declarations and literal suffixes as C11 extensions"
+    },
+    {
+      "id": "c11-trigraphs",
+      "path": "gcc/testsuite/gcc.dg/cpp/trigraphs.c",
+      "sha256": "2122e526d79ccd1cf156d20eaf5dd8464328ecf816c08a18a1b648649a28cf5b",
+      "dialect": "c11",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C11 trigraph replacement before tokenization, as exercised by GCC's c11-trigraphs-1.c wrapper"
+    },
+    {
+      "id": "gnu11-trigraphs-opt-in",
+      "path": "gcc/testsuite/gcc.dg/cpp/trigraphs.c",
+      "sha256": "2122e526d79ccd1cf156d20eaf5dd8464328ecf816c08a18a1b648649a28cf5b",
+      "dialect": "gnu11",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-trigraphs"],
+      "upstream_flags": ["-trigraphs"],
+      "obligation": "The explicit option enables trigraph replacement in GNU C11, including before line splicing"
+    },
+    {
+      "id": "c11-generic-1",
+      "path": "gcc/testsuite/gcc.dg/c11-generic-1.c",
+      "sha256": "12c7397c91027e2d885830bee32694ba75f96a2914840433b9b720f79216a27a",
+      "dialect": "c11",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C11 generic selection"
+    },
+    {
+      "id": "c11-align-2",
+      "path": "gcc/testsuite/gcc.dg/c11-align-2.c",
+      "sha256": "57d3039b09fbd573483806daf1e7d9d1a4e2b107fc769b55e43a6604f39859ca",
+      "dialect": "c11",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C11 stdalign.h macros and valid alignment specifiers"
+    },
+    {
+      "id": "c11-align-4",
+      "path": "gcc/testsuite/gcc.dg/c11-align-4.c",
+      "sha256": "d553572b286f674e79c495ea0120effea35ebbae1903b31b41161ed29a7eef86",
+      "dialect": "c11",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C11 alignment requests must preserve the natural alignment of max_align_t"
+    }
+  ]
+}

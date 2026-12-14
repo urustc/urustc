@@ -1,0 +1,5 @@
+function @f(%x : i32) -> i32 {
+  block ^entry:
+    %4 = binary add i32 %x, 1 !dbg(calc.cpp, 6, 3)
+    return i32 %4 !dbg(calc.cpp, 7, 3)
+}

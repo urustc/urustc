@@ -1,0 +1,12 @@
+function @fold_false_edge(%condition : i64) -> i64 {
+  block ^entry:
+    branch %condition, ^entry, ^selected
+
+  block ^selected:
+    return i64 7
+}
+function @retain_removed_phi_edge(%condition : i64) -> i64 {
+  block ^entry:
+    %t1 = select i64 %condition, 11, 3
+    return i64 %t1
+}

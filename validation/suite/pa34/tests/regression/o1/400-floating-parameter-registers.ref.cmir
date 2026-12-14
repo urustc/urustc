@@ -1,0 +1,223 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @sub
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    return f64 -> xmm0
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fsub.f64 xmm0, xmm0, xmm1
+    ret xmm0
+
+function @exchanged
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    return f64 -> xmm0
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.f64 xmm14, xmm0
+    fmov.f64 xmm0, xmm1
+    fmov.f64 xmm1, xmm14
+    call @sub [args=(xmm0,xmm1)]
+    ret xmm0
+
+function @across_calls
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    param %c -> <xmm0> : f64
+    return f64 -> xmm0
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    param-slot %a -> [rbp-<off0>] : f64
+    param-slot %b -> [rbp-<off1>] : f64
+    param-slot %c -> [rbp-<off2>] : f64
+    temp %x -> [rbp-<off3>] : f64
+
+  block ^entry
+    fmov.f64 [rbp-<off0>], xmm0
+    fmov.f64 [rbp-<off1>], xmm1
+    fmov.f64 [rbp-<off2>], <xmm0>
+    fmov.f64 xmm0, xmm0
+    fmov.f64 xmm1, xmm1
+    call @sub [args=(xmm0,xmm1)]
+    fmov.f64 xmm14, xmm0
+    fmov.f64 [rbp-<off3>], xmm14
+    fmov.f64 xmm0, [rbp-<off1>]
+    fmov.f64 xmm1, [rbp-<off2>]
+    call @sub [args=(xmm0,xmm1)]
+    fmul.f64 xmm0, [rbp-<off3>], xmm0
+    fadd.f64 xmm0, xmm0, [rbp-<off0>]
+    fadd.f64 xmm0, xmm0, [rbp-<off2>]
+    ret xmm0
+
+function @scaled_sum
+  abi
+    param %p -> rdi : ptr
+    param %n -> rsi : i64
+    param %scale -> xmm0 : f64
+    return f64 -> xmm0
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.f64 xmm1, xmm0
+    mov rax, 0
+    fmov.f64 xmm0, 0.0
+
+  block ^head
+    cmp.i64 rax, rsi
+    jge ^done
+
+  block ^body
+    fmul.f64 <xmm0>, [rdi+rax*8], xmm1
+    fadd.f64 xmm0, xmm0, <xmm0>
+    add rax, 1
+    cmp.i64 rax, rsi
+    jl ^body
+    ret xmm0
+
+  block ^done
+    ret xmm0
+
+function @mixed
+  abi
+    param %i -> rdi : i64
+    param %a -> xmm0 : f64
+    param %j -> rsi : i64
+    param %b -> xmm1 : f32
+    param %k -> rdx : i64
+    return f64 -> xmm0
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fpext.f32.f64 xmm1, xmm1
+    add rdi, rsi
+    add rdi, rdx
+    sitofp.i64.f64 <xmm0>, rdi
+    fmul.f64 <xmm0>, <xmm0>, xmm0
+    fadd.f64 <xmm0>, <xmm0>, xmm1
+    ret <xmm0>
+
+function @extended_round_trip
+  abi
+    param %a -> xmm0 : f64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 48
+    frame_pointer keep
+    epilogues duplicated
+    temp %e -> [rbp-<off0>] : f80
+
+  block ^entry
+    fpext.f64.f80 [rbp-<off0>], xmm0
+    fptosi.f80.i64 rax, [rbp-<off0>]
+    ret rax
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $values -> [rbp-<off1>] : obj<24x8>
+
+  block ^entry
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    call @exchanged [args=(xmm0,xmm1)]
+    fcmp.f64 xmm0, 1.0
+    jp ^bad1
+    je ^across
+
+  block ^bad1
+    mov rax, 1
+    ret rax
+
+  block ^across
+    fmov.f64 xmm0, 1.0
+    fmov.f64 xmm1, 2.0
+    fmov.f64 <xmm0>, 3.0
+    call @across_calls [args=(xmm0,xmm1,<xmm0>)]
+    fcmp.f64 xmm0, 5.0
+    jp ^bad2
+    je ^loop
+
+  block ^bad2
+    mov rax, 2
+    ret rax
+
+  block ^loop
+    fmov.f64 [rbp-<off1>], 1.5
+    fmov.f64 [rbp-<off0>], 2.5
+    fmov.f64 [rbp-<off2>], 4.0
+    lea rdi, [rbp-<off1>]
+    mov rsi, 3
+    fmov.f64 xmm0, 2.0
+    call @scaled_sum [args=(rsi,rdi,xmm0)]
+    fcmp.f64 xmm0, 16.0
+    jp ^bad3
+    je ^mix
+
+  block ^bad3
+    mov rax, 3
+    ret rax
+
+  block ^mix
+    mov rdi, 1
+    mov rsi, 2
+    mov rdx, 3
+    fmov.f64 xmm0, 2.0
+    fmov.f32 xmm1, 0.5f
+    call @mixed [args=(rdx,rsi,rdi,xmm0,xmm1)]
+    fcmp.f64 xmm0, 12.5
+    jp ^bad4
+    je ^wide
+
+  block ^bad4
+    mov rax, 4
+    ret rax
+
+  block ^wide
+    fmov.f64 xmm0, 9.0
+    call @extended_round_trip [args=(xmm0)]
+    cmp.i64 rax, 9
+    je ^pass
+
+  block ^bad5
+    mov rax, 5
+    ret rax
+
+  block ^pass
+    mov rax, 0
+    ret rax

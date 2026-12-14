@@ -1,0 +1,271 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @negative_nan
+  storage scalar i64
+  init i64 -2251799813685247
+
+global @negative_nan32
+  storage scalar i32
+  init i32 -4194303
+
+function @clobber
+  abi
+    return void -> void
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    ret
+
+function @magnitude64
+  abi
+    param %x -> xmm0 : f64
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fabs.f64 xmm0, xmm0
+    ret xmm0
+
+function @magnitude32
+  abi
+    param %x -> xmm0 : f32
+    return f32 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fabs.f32 xmm0, xmm0
+    ret xmm0
+
+function @mask_first
+  abi
+    param %x -> xmm0 : f64
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fabs.f64 xmm0, xmm0
+    ret xmm0
+
+function @from_memory
+  abi
+    param %p -> rdi : ptr
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.f64 xmm0, [rdi]
+    fabs.f64 xmm0, xmm0
+    ret xmm0
+
+function @source_lives_on
+  abi
+    param %x -> xmm0 : f64
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fabs.f64 xmm1, xmm0
+    fdiv.f64 xmm2, xmm0, xmm1
+    fadd.f64 xmm0, xmm2, xmm0
+    ret xmm0
+
+function @across_call
+  abi
+    param %x -> xmm0 : f64
+    return f64 -> xmm0
+  frame
+    stack_size 16
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    param-slot %x -> [rbp-8] : f64
+
+  block ^entry
+    fmov.f64 [rbp-8], xmm0
+    call @clobber [args=()]
+    fabs.f64 xmm0, [rbp-8]
+    ret xmm0
+
+function @mask_read_again
+  abi
+    param %x -> xmm0 : f64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.f64 rax, xmm0
+    and rax, 9223372036854775807
+    fmov.f64 xmm0, rax
+    fmul.f64 xmm0, xmm0, 0.5
+    fmov.f64 rcx, xmm0
+    sub rax, rcx
+    ret rax
+
+function @other_mask
+  abi
+    param %x -> xmm0 : f64
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.f64 rax, xmm0
+    and rax, 9223372036854775806
+    fmov.f64 xmm0, rax
+    ret xmm0
+
+function @integer_source
+  abi
+    param %x -> rdi : i64
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    and rdi, 9223372036854775807
+    fmov.f64 xmm0, rdi
+    ret xmm0
+
+function @narrower_source
+  abi
+    param %x -> xmm0 : f32
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fadd.f32 xmm0, xmm0, 1.0f
+    fmov.f32 rax, xmm0
+    and rax, 9223372036854775807
+    fmov.f64 xmm0, rax
+    ret xmm0
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size 96
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r12 r13 r14 r15
+    slot $cell -> [rbp-8] : f64
+    temp %bad_f -> [rbp-16] : i64
+    temp %bad_g -> [rbp-24] : i64
+    temp %bad_h -> [rbp-32] : i64
+    temp %bad_i -> [rbp-40] : i64
+    temp %bad_j -> [rbp-48] : i64
+
+  block ^entry
+    fmov.f64 xmm0, @negative_nan
+    call @magnitude64 [args=(xmm0)]
+    fmov.f64 rax, xmm0
+    cmp.i64 rax, 9221120237041090561
+    setne rbx
+    movzx rbx, rbx
+    fmov.f64 xmm0, -0.0
+    call @magnitude64 [args=(xmm0)]
+    fmov.f64 rax, xmm0
+    cmp.i64 rax, 0
+    setne r14
+    movzx r14, r14
+    fmov.f32 xmm0, @negative_nan32
+    call @magnitude32 [args=(xmm0)]
+    fmov.f32 rax, xmm0
+    cmp.i32 rax, 2143289345
+    setne r15
+    movzx r15, r15
+    fmov.f64 xmm0, -2.5
+    call @mask_first [args=(xmm0)]
+    fne.f64 r13, xmm0, 2.5
+    fmov.f64 [rbp-8], -7.5
+    lea rdi, [rbp-8]
+    call @from_memory [args=(rdi)]
+    fne.f64 r12, xmm0, 7.5
+    fmov.f64 xmm0, -8.0
+    call @source_lives_on [args=(xmm0)]
+    fne.f64 r10, xmm0, -9.0
+    store.i64 [rbp-16], r10
+    fmov.f64 xmm0, -3.25
+    call @across_call [args=(xmm0)]
+    fne.f64 r10, xmm0, 3.25
+    store.i64 [rbp-24], r10
+    fmov.f64 xmm0, -1.0
+    call @mask_read_again [args=(xmm0)]
+    cmp.i64 rax, 4503599627370496
+    setne r10
+    movzx r10, r10
+    store.i64 [rbp-32], r10
+    fmov.f64 xmm0, -1.0000000000000002
+    call @other_mask [args=(xmm0)]
+    fmov.f64 rax, xmm0
+    cmp.i64 rax, 4607182418800017408
+    setne r10
+    movzx r10, r10
+    store.i64 [rbp-40], r10
+    mov rdi, -4616189618054758400
+    call @integer_source [args=(rdi)]
+    fne.f64 r10, xmm0, 1.0
+    store.i64 [rbp-48], r10
+    fmov.f32 xmm0, 0.5f
+    call @narrower_source [args=(xmm0)]
+    fmov.f64 rax, xmm0
+    cmp.i64 rax, 1069547520
+    setne rax
+    movzx rax, rax
+    or.u32 rbx, r14
+    or.u32 r15, r13
+    or.u32 r12, [rbp-16]
+    load.u32 rcx, [rbp-24]
+    or.u32 rcx, [rbp-32]
+    load.u32 rdx, [rbp-40]
+    or.u32 rdx, [rbp-48]
+    or.u32 rbx, r15
+    or.u32 r12, rcx
+    or.u32 rbx, r12
+    or.u32 rbx, rdx
+    or.u32 rbx, rax
+    sext.i32 rax, rbx
+    ret rax

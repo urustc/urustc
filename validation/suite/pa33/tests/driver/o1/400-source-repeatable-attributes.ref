@@ -1,0 +1,284 @@
+declare global @__external_rtti__int [role=rtti_data, binding=strong, object=_ZTIi]
+declare global @__external_rtti_vtable____fundamental_type_info [role=rtti_data, binding=strong, object=_ZTVN10__cxxabiv123__fundamental_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+
+global @__typeinfo_name__int [storage=readonly, binding=weak, object=_ZTSi] = {
+  i8 105
+  i8 0
+}
+global @__rtti_int [storage=readonly, binding=internal] = {
+  ptr addr @__external_rtti_vtable____fundamental_type_info + 16
+  ptr addr @__typeinfo_name__int
+}
+global @__ehobj_int [binding=internal] = {
+  zero 4
+}
+
+function @read_value(%p : ptr) -> i32 [effects=readonly, unwind=no, repeatable=yes, linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed i32 %p
+    return i32 %t1
+}
+function @calculate(%x : u32) -> u32 [effects=readnone, unwind=no, repeatable=yes, linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = binary mul u32 %x, 1664525
+    %t2 = binary add u32 %t1, 1013904223
+    %t3 = binary ushr u32 %x, 7
+    %t4 = binary xor u32 %t2, %t3
+    return u32 %t4
+}
+function @repeat_read(%p : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = call i32 @read_value(%p)
+    %t2 = binary add nowrap i32 %t1, %t1
+    return i32 %t2
+}
+function @write_between(%p : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = call i32 @read_value(%p)
+    store typed i32 7, %p
+    %t2 = call i32 @read_value(%p)
+    %t3 = binary add nowrap i32 %t1, %t2
+    return i32 %t3
+}
+function @constant_across_store(%x : u32, %p : ptr) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = call u32 @calculate(%x)
+    store typed u32 37, %p
+    %t2 = binary add u32 %t1, %t1
+    return u32 %t2
+}
+function @ordinary(%p : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = load volatile i32 %p
+    return i32 %t1
+}
+function @ordinary_twice(%p : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = call i32 @ordinary(%p)
+    %t2 = call i32 @ordinary(%p)
+    %t3 = binary add nowrap i32 %t1, %t2
+    return i32 %t3
+}
+function @volatile_between(%p : ptr, %output : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = call i32 @read_value(%p)
+    store volatile i32 11, %output
+    %t2 = call i32 @read_value(%p)
+    %t3 = binary add nowrap i32 %t1, %t2
+    return i32 %t3
+}
+function @payload_value(%value : obj<32x8>) -> i64 [effects=readnone, unwind=no, repeatable=yes, linkage=c, binding=strong, no_inline=yes] {
+  slot $value : obj<32x8>
+
+  block ^entry:
+    %t1 = addr $value
+    copyobj 32x8 %value, %t1
+    %t2 = load typed i64 %t1
+    %t3 = index inbounds i64 [projection=array_element] %t1, 3
+    %t4 = load typed i64 %t3
+    %t5 = binary add nowrap i64 %t2, %t4
+    return i64 %t5
+}
+function @payload_between(%p : ptr) -> i64 [linkage=c, binding=strong, no_inline=yes] {
+  slot $argobj__1 : obj<32x8>
+  slot $argobj__2 : obj<32x8>
+
+  block ^entry:
+    %t1 = addr $argobj__1
+    copyobj 32x8 %p, %t1
+    %t2 = call i64 @payload_value($argobj__1)
+    %t3 = index inbounds i64 [projection=array_element] %p, 3
+    store typed i64 7, %t3
+    %t4 = addr $argobj__2
+    copyobj 32x8 %p, %t4
+    %t5 = call i64 @payload_value($argobj__2)
+    %t6 = binary add nowrap i64 %t2, %t5
+    return i64 %t6
+}
+function @can_throw(%p : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = cmp eq ptr %p, 0
+    branch %t1, ^if_then_1, ^if_end_2
+
+  block ^if_then_1:
+    %t2 = call ptr @__external_runtime____cxa_allocate_exception(4)
+    store typed i32 19, %t2
+    %t3 = addr @__external_rtti__int
+    call void @__external_runtime____cxa_throw(%t2, %t3, 0)
+    unreachable
+
+  block ^if_end_2:
+    %t4 = load typed i32 %p
+    return i32 %t4
+}
+function @repeat_throw(%p : ptr) -> i32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = call i32 @can_throw(%p)
+    %t2 = call i32 @can_throw(%p)
+    %t3 = binary add nowrap i32 %t1, %t2
+    return i32 %t3
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $value : i32
+  slot $stored : u32
+  slot $payload : obj<32x8>
+
+  block ^entry:
+    jump ^for_cond_1
+
+  block ^for_cond_1:
+    %t1 = phi u32 [^entry: 0, ^if_else_20: %t40]
+    %t2 = cmp ne u32 %t1, 1024
+    branch %t2, ^for_body_2, ^for_end_21
+
+  block ^for_body_2:
+    %t3 = copy i32 %t1
+    %t4 = binary sub nowrap i32 %t3, 512
+    store typed i32 %t4, $value
+    %t5 = addr $value
+    %t6 = call i32 @repeat_read(%t5)
+    %t7 = binary mul nowrap i32 %t4, 2
+    %t8 = cmp ne i32 %t6, %t7
+    branch %t8, ^if_then_3, ^if_end_4
+
+  block ^if_then_3:
+    return i32 1
+
+  block ^if_end_4:
+    %t9 = binary add nowrap i32 %t3, -505
+    %t10 = call i32 @write_between(%t5)
+    %t11 = cmp ne i32 %t9, %t10
+    branch %t11, ^if_then_6, ^lor_rhs_5
+
+  block ^lor_rhs_5:
+    %t12 = load typed i32 $value
+    %t13 = cmp ne i32 %t12, 7
+    branch %t13, ^if_then_6, ^if_end_7
+
+  block ^if_then_6:
+    return i32 2
+
+  block ^if_end_7:
+    store typed u32 0, $stored
+    %t14 = binary mul u32 %t1, 1664525
+    %t15 = binary add u32 %t14, 1013904223
+    %t16 = binary ushr u32 %t1, 7
+    %t17 = binary xor u32 %t15, %t16
+    %t18 = addr $stored
+    %t19 = call u32 @constant_across_store(%t1, %t18)
+    %t20 = binary add u32 %t17, %t17
+    %t21 = cmp ne u32 %t19, %t20
+    branch %t21, ^if_then_9, ^lor_rhs_8
+
+  block ^lor_rhs_8:
+    %t22 = load typed u32 $stored
+    %t23 = cmp ne u32 %t22, 37
+    branch %t23, ^if_then_9, ^if_end_10
+
+  block ^if_then_9:
+    return i32 3
+
+  block ^if_end_10:
+    %t24 = call i32 @ordinary_twice(%t5)
+    %t25 = cmp ne i32 %t24, 14
+    branch %t25, ^if_then_11, ^if_else_12
+
+  block ^if_then_11:
+    return i32 4
+
+  block ^if_else_12:
+    %t26 = call i32 @volatile_between(%t5, %t5)
+    %t27 = cmp ne i32 %t26, 18
+    branch %t27, ^if_then_14, ^lor_rhs_13
+
+  block ^lor_rhs_13:
+    %t28 = load typed i32 $value
+    %t29 = cmp ne i32 %t28, 11
+    branch %t29, ^if_then_14, ^if_end_15
+
+  block ^if_then_14:
+    return i32 5
+
+  block ^if_end_15:
+    %t30 = addr $payload
+    store typed i64 1, %t30
+    %t31 = index i64 [projection=array_element] %t30, 1
+    store typed i64 2, %t31
+    %t32 = index i64 [projection=array_element] %t30, 2
+    store typed i64 3, %t32
+    %t33 = index i64 [projection=array_element] %t30, 3
+    store typed i64 4, %t33
+    %t34 = call i64 @payload_between(%t30)
+    %t35 = cmp ne i64 %t34, 13
+    branch %t35, ^if_then_17, ^lor_rhs_16
+
+  block ^lor_rhs_16:
+    %t36 = load typed i64 %t33
+    %t37 = cmp ne i64 %t36, 7
+    branch %t37, ^if_then_17, ^if_end_18
+
+  block ^if_then_17:
+    return i32 6
+
+  block ^if_end_18:
+    %t38 = call i32 @repeat_throw(%t5)
+    %t39 = cmp ne i32 %t38, 22
+    branch %t39, ^if_then_19, ^if_else_20
+
+  block ^if_then_19:
+    return i32 7
+
+  block ^if_else_20:
+    %t40 = binary add u32 %t1, 1
+    jump ^for_cond_1
+
+  block ^for_end_21:
+    eh_try ^catch_dispatch_24
+    %t41 = call i32 @repeat_throw(0)
+    branch %t41, ^if_then_22, ^if_end_23
+
+  block ^if_then_22:
+    eh_end
+    return i32 8
+
+  block ^if_end_23:
+    eh_end
+    return i32 10
+
+  block ^catch_dispatch_24:
+    eh_catch @__external_rtti__int, 1
+    %t42 = exception ptr
+    %t43 = exception_selector i32
+    %t44 = cmp eq i32 %t43, 1
+    branch %t44, ^catch_body_25, ^catch_next_29
+
+  block ^catch_body_25:
+    %t45 = call ptr @__external_runtime____cxa_begin_catch(%t42)
+    eh_cleanup ^catch_cleanup_28
+    %t46 = load typed i32 %t45
+    %t47 = cmp ne i32 %t46, 19
+    branch %t47, ^if_then_26, ^if_end_27
+
+  block ^if_then_26:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 9
+
+  block ^if_end_27:
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return i32 0
+
+  block ^catch_cleanup_28:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next_29:
+    resume
+}

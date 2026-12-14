@@ -1,0 +1,22 @@
+# budget from 400-inline-f32-argument-bits.ref: the course solution's count, widened by 10% and rounded up, plus one, and at least three more than the count
+instructions <= 10
+blocks <= 7
+count(call) <= 3
+count(load) <= 3
+count(store) <= 3
+count(phi) <= 3
+instructions <= 4 in @main
+instructions <= 5 in @bits_unsigned
+instructions <= 5 in @bits_signed
+instructions <= 5 in @bits_spilled
+
+# outcomes from 400-inline-f32-argument-bits.ref: what the course solution removed stays removed (a call inlined, memory promoted, a definition pruned)
+none(load) in @bits_signed
+none(store) in @bits_signed
+none(load) in @bits_spilled
+none(store) in @bits_spilled
+none(load) in @bits_unsigned
+none(store) in @bits_unsigned
+none(call @bits_signed) in @main
+none(call @bits_spilled) in @main
+none(call @bits_unsigned) in @main

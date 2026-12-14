@@ -1,0 +1,39 @@
+function @fill(%t : ptr, %from : ptr) -> void [binding=strong, object=_Z4fillP5TablePK3Vec] {
+  block ^entry:
+    %t1 = index inbounds i8 [projection=field] %t, 8
+    %t2 = load typed i64 %t1
+    jump ^for_cond_1
+
+  block ^for_cond_1:
+    %t3 = phi i64 [^entry: 0, ^for_body_2: %t15]
+    %t4 = phi i64 [^entry: 0, ^for_body_2: %t14]
+    %t5 = cmp lt i64 %t4, %t2
+    branch %t5, ^for_body_2, ^for_end_3
+
+  block ^for_body_2:
+    %t6 = load typed ptr %t
+    %t7 = copy i64 %t3
+    %t8 = index inbounds i8 [projection=array_element] %t6, %t7
+    %t9 = index inbounds i8 [projection=array_element] %from, %t7
+    %t10 = load typed f64 %t9
+    %t11 = index inbounds i8 [projection=field] %t9, 8
+    %t12 = load typed f64 %t11
+    store typed f64 %t10, %t8
+    %t13 = index inbounds i8 [projection=field] %t8, 8
+    store typed f64 %t12, %t13
+    %t14 = binary add nowrap i64 %t4, 1
+    %t15 = binary add i64 %t3, 16
+    jump ^for_cond_1
+
+  block ^for_end_3:
+    return void
+}
+function @boxed(%to : ptr, %from : ptr) -> void [binding=strong, object=_Z5boxedP5BoxedPKS_] {
+  block ^entry:
+    copyobj 8x8 %from, %to
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    return i32 7
+}

@@ -1,0 +1,739 @@
+global @data : obj<332x4> [binding=internal, object=_ZL4data] = {
+  zero 332
+}
+global @__vector_literal_00000007000000070000000700000007 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 30064771079
+  i64 30064771079
+}
+global @__vector_literal_80000000800000008000000080000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 -9223372034707292160
+  i64 -9223372034707292160
+}
+global @__vector_literal_0000001f0000001f0000001f0000001f : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 133143986207
+  i64 133143986207
+}
+global @__vector_literal_00000011000000110000001100000011 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 73014444049
+  i64 73014444049
+}
+global @__vector_literal_ffffffffffffffffffffffffffffffff : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 -1
+  i64 -1
+}
+global @__vector_literal_000000ff000000ff000000ff000000ff : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 1095216660735
+  i64 1095216660735
+}
+
+function @packed_sum(%p : ptr, %seed : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = copy i32 %seed
+    %t2 = vector fromi32 %t1
+    %t3 = vector pshufd %t2, 0
+    %t4 = load v128 %p
+    %t5 = vector paddd %t3, %t4
+    %t6 = vector psrldi %t4, 5
+    %t7 = vector pxor %t5, %t6
+    %t8 = vector pshufd %t7, 78
+    %t9 = vector paddd %t7, %t8
+    %t10 = vector pshufd %t9, 177
+    %t11 = vector paddd %t9, %t10
+    %t12 = vector toi32 %t11
+    %t13 = copy u32 %t12
+    %t14 = binary add u32 %seed, %t13
+    return u32 %t14
+}
+function @sum_less(%n : u32, %threshold : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_7
+
+  block ^loop_preheader_1:
+    %t1 = cmp uge u32 %n, 8
+    %t2 = convert zext i64 u32 %n
+    %t3 = addr @data
+    branch %t1, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t4 = binary add i64 %t2, -8
+    %t5 = vector fromi32 9
+    %t6 = addr @__vector_literal_00000007000000070000000700000007
+    %t7 = load v128 %t6
+    %t8 = copy i32 %threshold
+    %t9 = vector fromi32 %t8
+    %t10 = vector pshufd %t9, 0
+    %t11 = addr @__vector_literal_80000000800000008000000080000000
+    %t12 = load v128 %t11
+    %t13 = vector psrlqi %t7, 32
+    %t14 = vector pxor %t10, %t12
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t15 = phi v128 [^loop_preheader_2: %t5, ^wide_loop_3: %t41]
+    %t16 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t42]
+    %t17 = index inbounds u32 [projection=array_element] %t3, %t16
+    %t18 = load v128 %t17
+    %t19 = vector pmuludq %t18, %t7
+    %t20 = vector psrlqi %t18, 32
+    %t21 = vector pmuludq %t20, %t13
+    %t22 = vector pshufd %t19, 8
+    %t23 = vector pshufd %t21, 8
+    %t24 = vector punpckldq %t22, %t23
+    %t25 = vector pxor %t18, %t12
+    %t26 = vector pcmpgtd %t14, %t25
+    %t27 = vector pand %t26, %t24
+    %t28 = vector paddd %t15, %t27
+    %t29 = binary add nowrap i64 %t16, 4
+    %t30 = index inbounds u32 [projection=array_element] %t3, %t29
+    %t31 = load v128 %t30
+    %t32 = vector pmuludq %t31, %t7
+    %t33 = vector psrlqi %t31, 32
+    %t34 = vector pmuludq %t33, %t13
+    %t35 = vector pshufd %t32, 8
+    %t36 = vector pshufd %t34, 8
+    %t37 = vector punpckldq %t35, %t36
+    %t38 = vector pxor %t31, %t12
+    %t39 = vector pcmpgtd %t14, %t38
+    %t40 = vector pand %t39, %t37
+    %t41 = vector paddd %t28, %t40
+    %t42 = binary add nowrap i64 %t16, 8
+    %t43 = cmp ule i64 %t42, %t4
+    branch %t43, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t44 = vector pshufd %t41, 78
+    %t45 = vector paddd %t41, %t44
+    %t46 = vector pshufd %t45, 177
+    %t47 = vector paddd %t45, %t46
+    %t48 = vector toi32 %t47
+    %t49 = copy u32 %t48
+    %t50 = cmp ult i64 %t42, %t2
+    branch %t50, ^loop_preheader_5, ^for_end_7
+
+  block ^loop_preheader_5:
+    %t51 = phi u32 [^loop_preheader_1: 9, ^loop_exit_4: %t49]
+    %t52 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t42]
+    jump ^for_body_6
+
+  block ^for_body_6:
+    %t53 = phi u32 [^for_body_6: %t60, ^loop_preheader_5: %t51]
+    %t54 = phi i64 [^for_body_6: %t61, ^loop_preheader_5: %t52]
+    %t55 = index inbounds u32 [projection=array_element] %t3, %t54
+    %t56 = load typed u32 %t55
+    %t57 = binary mul u32 %t56, 7
+    %t58 = binary add u32 %t57, %t53
+    %t59 = cmp ult u32 %t56, %threshold
+    %t60 = select u32 %t59, %t58, %t53
+    %t61 = binary add i64 %t54, 1
+    %t62 = cmp ult i64 %t61, %t2
+    branch %t62, ^for_body_6, ^for_end_7
+
+  block ^for_end_7:
+    %t63 = phi u32 [^entry: 9, ^for_body_6: %t60, ^loop_exit_4: %t49]
+    return u32 %t63
+}
+function @sum_le(%n : u32, %threshold : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_7
+
+  block ^loop_preheader_1:
+    %t1 = cmp uge u32 %n, 8
+    %t2 = convert zext i64 u32 %n
+    %t3 = addr @data
+    branch %t1, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t4 = binary add i64 %t2, -8
+    %t5 = vector fromi32 9
+    %t6 = addr @__vector_literal_0000001f0000001f0000001f0000001f
+    %t7 = load v128 %t6
+    %t8 = copy i32 %threshold
+    %t9 = vector fromi32 %t8
+    %t10 = vector pshufd %t9, 0
+    %t11 = addr @__vector_literal_80000000800000008000000080000000
+    %t12 = load v128 %t11
+    %t13 = vector pxor %t10, %t12
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t14 = phi v128 [^loop_preheader_2: %t5, ^wide_loop_3: %t30]
+    %t15 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t31]
+    %t16 = index inbounds u32 [projection=array_element] %t3, %t15
+    %t17 = load v128 %t16
+    %t18 = vector pxor %t17, %t7
+    %t19 = vector pxor %t17, %t12
+    %t20 = vector pcmpgtd %t19, %t13
+    %t21 = vector pandn %t20, %t18
+    %t22 = vector psubd %t14, %t21
+    %t23 = binary add nowrap i64 %t15, 4
+    %t24 = index inbounds u32 [projection=array_element] %t3, %t23
+    %t25 = load v128 %t24
+    %t26 = vector pxor %t25, %t7
+    %t27 = vector pxor %t25, %t12
+    %t28 = vector pcmpgtd %t27, %t13
+    %t29 = vector pandn %t28, %t26
+    %t30 = vector psubd %t22, %t29
+    %t31 = binary add nowrap i64 %t15, 8
+    %t32 = cmp ule i64 %t31, %t4
+    branch %t32, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t33 = vector pshufd %t30, 78
+    %t34 = vector paddd %t30, %t33
+    %t35 = vector pshufd %t34, 177
+    %t36 = vector paddd %t34, %t35
+    %t37 = vector toi32 %t36
+    %t38 = copy u32 %t37
+    %t39 = cmp ult i64 %t31, %t2
+    branch %t39, ^loop_preheader_5, ^for_end_7
+
+  block ^loop_preheader_5:
+    %t40 = phi u32 [^loop_preheader_1: 9, ^loop_exit_4: %t38]
+    %t41 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t31]
+    jump ^for_body_6
+
+  block ^for_body_6:
+    %t42 = phi u32 [^for_body_6: %t49, ^loop_preheader_5: %t40]
+    %t43 = phi i64 [^for_body_6: %t50, ^loop_preheader_5: %t41]
+    %t44 = index inbounds u32 [projection=array_element] %t3, %t43
+    %t45 = load typed u32 %t44
+    %t46 = binary xor u32 %t45, 31
+    %t47 = binary sub u32 %t42, %t46
+    %t48 = cmp ule u32 %t45, %threshold
+    %t49 = select u32 %t48, %t47, %t42
+    %t50 = binary add i64 %t43, 1
+    %t51 = cmp ult i64 %t50, %t2
+    branch %t51, ^for_body_6, ^for_end_7
+
+  block ^for_end_7:
+    %t52 = phi u32 [^entry: 9, ^for_body_6: %t49, ^loop_exit_4: %t38]
+    return u32 %t52
+}
+function @sum_greater(%n : u32, %threshold : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_7
+
+  block ^loop_preheader_1:
+    %t1 = cmp uge u32 %n, 8
+    %t2 = convert zext i64 u32 %n
+    %t3 = addr @data
+    branch %t1, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t4 = binary add i64 %t2, -8
+    %t5 = vector fromi32 305419896
+    %t6 = addr @__vector_literal_00000011000000110000001100000011
+    %t7 = load v128 %t6
+    %t8 = copy i32 %threshold
+    %t9 = vector fromi32 %t8
+    %t10 = vector pshufd %t9, 0
+    %t11 = addr @__vector_literal_80000000800000008000000080000000
+    %t12 = load v128 %t11
+    %t13 = vector pxor %t10, %t12
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t14 = phi v128 [^loop_preheader_2: %t5, ^wide_loop_3: %t30]
+    %t15 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t31]
+    %t16 = index inbounds u32 [projection=array_element] %t3, %t15
+    %t17 = load v128 %t16
+    %t18 = vector paddd %t17, %t7
+    %t19 = vector pxor %t17, %t12
+    %t20 = vector pcmpgtd %t19, %t13
+    %t21 = vector pand %t20, %t18
+    %t22 = vector pxor %t14, %t21
+    %t23 = binary add nowrap i64 %t15, 4
+    %t24 = index inbounds u32 [projection=array_element] %t3, %t23
+    %t25 = load v128 %t24
+    %t26 = vector paddd %t25, %t7
+    %t27 = vector pxor %t25, %t12
+    %t28 = vector pcmpgtd %t27, %t13
+    %t29 = vector pand %t28, %t26
+    %t30 = vector pxor %t22, %t29
+    %t31 = binary add nowrap i64 %t15, 8
+    %t32 = cmp ule i64 %t31, %t4
+    branch %t32, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t33 = vector pshufd %t30, 78
+    %t34 = vector pxor %t30, %t33
+    %t35 = vector pshufd %t34, 177
+    %t36 = vector pxor %t34, %t35
+    %t37 = vector toi32 %t36
+    %t38 = copy u32 %t37
+    %t39 = cmp ult i64 %t31, %t2
+    branch %t39, ^loop_preheader_5, ^for_end_7
+
+  block ^loop_preheader_5:
+    %t40 = phi u32 [^loop_preheader_1: 305419896, ^loop_exit_4: %t38]
+    %t41 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t31]
+    jump ^for_body_6
+
+  block ^for_body_6:
+    %t42 = phi u32 [^for_body_6: %t49, ^loop_preheader_5: %t40]
+    %t43 = phi i64 [^for_body_6: %t50, ^loop_preheader_5: %t41]
+    %t44 = index inbounds u32 [projection=array_element] %t3, %t43
+    %t45 = load typed u32 %t44
+    %t46 = binary add u32 %t45, 17
+    %t47 = binary xor u32 %t46, %t42
+    %t48 = cmp ugt u32 %t45, %threshold
+    %t49 = select u32 %t48, %t47, %t42
+    %t50 = binary add i64 %t43, 1
+    %t51 = cmp ult i64 %t50, %t2
+    branch %t51, ^for_body_6, ^for_end_7
+
+  block ^for_end_7:
+    %t52 = phi u32 [^entry: 305419896, ^for_body_6: %t49, ^loop_exit_4: %t38]
+    return u32 %t52
+}
+function @sum_ge(%n : u32, %threshold : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_7
+
+  block ^loop_preheader_1:
+    %t1 = cmp uge u32 %n, 8
+    %t2 = convert zext i64 u32 %n
+    %t3 = addr @data
+    branch %t1, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t4 = binary add i64 %t2, -8
+    %t5 = addr @__vector_literal_ffffffffffffffffffffffffffffffff
+    %t6 = load v128 %t5
+    %t7 = addr @__vector_literal_000000ff000000ff000000ff000000ff
+    %t8 = load v128 %t7
+    %t9 = copy i32 %threshold
+    %t10 = vector fromi32 %t9
+    %t11 = vector pshufd %t10, 0
+    %t12 = addr @__vector_literal_80000000800000008000000080000000
+    %t13 = load v128 %t12
+    %t14 = vector pxor %t11, %t13
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t15 = phi v128 [^loop_preheader_2: %t6, ^wide_loop_3: %t31]
+    %t16 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t32]
+    %t17 = index inbounds u32 [projection=array_element] %t3, %t16
+    %t18 = load v128 %t17
+    %t19 = vector por %t18, %t8
+    %t20 = vector pxor %t18, %t13
+    %t21 = vector pcmpgtd %t14, %t20
+    %t22 = vector por %t19, %t21
+    %t23 = vector pand %t15, %t22
+    %t24 = binary add nowrap i64 %t16, 4
+    %t25 = index inbounds u32 [projection=array_element] %t3, %t24
+    %t26 = load v128 %t25
+    %t27 = vector por %t26, %t8
+    %t28 = vector pxor %t26, %t13
+    %t29 = vector pcmpgtd %t14, %t28
+    %t30 = vector por %t27, %t29
+    %t31 = vector pand %t23, %t30
+    %t32 = binary add nowrap i64 %t16, 8
+    %t33 = cmp ule i64 %t32, %t4
+    branch %t33, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t34 = vector pshufd %t31, 78
+    %t35 = vector pand %t31, %t34
+    %t36 = vector pshufd %t35, 177
+    %t37 = vector pand %t35, %t36
+    %t38 = vector toi32 %t37
+    %t39 = copy u32 %t38
+    %t40 = cmp ult i64 %t32, %t2
+    branch %t40, ^loop_preheader_5, ^for_end_7
+
+  block ^loop_preheader_5:
+    %t41 = phi u32 [^loop_preheader_1: 4294967295, ^loop_exit_4: %t39]
+    %t42 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t32]
+    jump ^for_body_6
+
+  block ^for_body_6:
+    %t43 = phi u32 [^for_body_6: %t50, ^loop_preheader_5: %t41]
+    %t44 = phi i64 [^for_body_6: %t51, ^loop_preheader_5: %t42]
+    %t45 = index inbounds u32 [projection=array_element] %t3, %t44
+    %t46 = load typed u32 %t45
+    %t47 = binary or u32 %t46, 255
+    %t48 = binary and u32 %t47, %t43
+    %t49 = cmp uge u32 %t46, %threshold
+    %t50 = select u32 %t49, %t48, %t43
+    %t51 = binary add i64 %t44, 1
+    %t52 = cmp ult i64 %t51, %t2
+    branch %t52, ^for_body_6, ^for_end_7
+
+  block ^for_end_7:
+    %t53 = phi u32 [^entry: 4294967295, ^for_body_6: %t50, ^loop_exit_4: %t39]
+    return u32 %t53
+}
+function @dependent(%n : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_6
+
+  block ^loop_preheader_1:
+    %t1 = convert zext i64 u32 %n
+    %t2 = binary and i64 %t1, -4
+    %t3 = addr @data
+    branch %t2, ^unrolled_2, ^wide_tail_4
+
+  block ^unrolled_2:
+    %t4 = phi u32 [^unrolled_2: %t25, ^loop_preheader_1: 9]
+    %t5 = phi i64 [^unrolled_2: %t26, ^loop_preheader_1: 0]
+    %t6 = index inbounds u32 [projection=array_element] %t3, %t5
+    %t7 = load typed u32 %t6
+    %t8 = binary add u32 %t4, %t7
+    %t9 = cmp ult u32 %t7, %t4
+    %t10 = select u32 %t9, %t8, %t4
+    %t11 = index inbounds u32 [projection=array_element] %t6, 1
+    %t12 = load typed u32 %t11
+    %t13 = binary add u32 %t10, %t12
+    %t14 = cmp ult u32 %t12, %t10
+    %t15 = select u32 %t14, %t13, %t10
+    %t16 = index inbounds u32 [projection=array_element] %t6, 2
+    %t17 = load typed u32 %t16
+    %t18 = binary add u32 %t15, %t17
+    %t19 = cmp ult u32 %t17, %t15
+    %t20 = select u32 %t19, %t18, %t15
+    %t21 = index inbounds u32 [projection=array_element] %t6, 3
+    %t22 = load typed u32 %t21
+    %t23 = binary add u32 %t20, %t22
+    %t24 = cmp ult u32 %t22, %t20
+    %t25 = select u32 %t24, %t23, %t20
+    %t26 = binary add i64 %t5, 4
+    %t27 = cmp ne i64 %t2, %t26
+    branch %t27, ^unrolled_2, ^loop_exit_3
+
+  block ^loop_exit_3:
+    %t28 = cmp ult i64 %t26, %t1
+    branch %t28, ^wide_tail_4, ^for_end_6
+
+  block ^wide_tail_4:
+    %t29 = phi u32 [^loop_preheader_1: 9, ^loop_exit_3: %t25]
+    %t30 = phi i64 [^loop_preheader_1: 0, ^loop_exit_3: %t26]
+    jump ^for_body_5
+
+  block ^for_body_5:
+    %t31 = phi u32 [^for_body_5: %t37, ^wide_tail_4: %t29]
+    %t32 = phi i64 [^for_body_5: %t38, ^wide_tail_4: %t30]
+    %t33 = index inbounds u32 [projection=array_element] %t3, %t32
+    %t34 = load typed u32 %t33
+    %t35 = binary add u32 %t34, %t31
+    %t36 = cmp ult u32 %t34, %t31
+    %t37 = select u32 %t36, %t35, %t31
+    %t38 = binary add i64 %t32, 1
+    %t39 = cmp ult i64 %t38, %t1
+    branch %t39, ^for_body_5, ^for_end_6
+
+  block ^for_end_6:
+    %t40 = phi u32 [^entry: 9, ^for_body_5: %t37, ^loop_exit_3: %t25]
+    return u32 %t40
+}
+function @updated_condition(%n : u32, %threshold : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^for_end_6
+
+  block ^loop_preheader_1:
+    %t1 = convert zext i64 u32 %n
+    %t2 = binary and i64 %t1, -4
+    %t3 = addr @data
+    branch %t2, ^unrolled_2, ^wide_tail_4
+
+  block ^unrolled_2:
+    %t4 = phi u32 [^unrolled_2: %t25, ^loop_preheader_1: 9]
+    %t5 = phi i64 [^unrolled_2: %t26, ^loop_preheader_1: 0]
+    %t6 = index inbounds u32 [projection=array_element] %t3, %t5
+    %t7 = load typed u32 %t6
+    %t8 = binary add u32 %t4, %t7
+    %t9 = cmp ult u32 %t8, %threshold
+    %t10 = select u32 %t9, %t8, %t4
+    %t11 = index inbounds u32 [projection=array_element] %t6, 1
+    %t12 = load typed u32 %t11
+    %t13 = binary add u32 %t10, %t12
+    %t14 = cmp ult u32 %t13, %threshold
+    %t15 = select u32 %t14, %t13, %t10
+    %t16 = index inbounds u32 [projection=array_element] %t6, 2
+    %t17 = load typed u32 %t16
+    %t18 = binary add u32 %t15, %t17
+    %t19 = cmp ult u32 %t18, %threshold
+    %t20 = select u32 %t19, %t18, %t15
+    %t21 = index inbounds u32 [projection=array_element] %t6, 3
+    %t22 = load typed u32 %t21
+    %t23 = binary add u32 %t20, %t22
+    %t24 = cmp ult u32 %t23, %threshold
+    %t25 = select u32 %t24, %t23, %t20
+    %t26 = binary add i64 %t5, 4
+    %t27 = cmp ne i64 %t2, %t26
+    branch %t27, ^unrolled_2, ^loop_exit_3
+
+  block ^loop_exit_3:
+    %t28 = cmp ult i64 %t26, %t1
+    branch %t28, ^wide_tail_4, ^for_end_6
+
+  block ^wide_tail_4:
+    %t29 = phi u32 [^loop_preheader_1: 9, ^loop_exit_3: %t25]
+    %t30 = phi i64 [^loop_preheader_1: 0, ^loop_exit_3: %t26]
+    jump ^for_body_5
+
+  block ^for_body_5:
+    %t31 = phi u32 [^for_body_5: %t37, ^wide_tail_4: %t29]
+    %t32 = phi i64 [^for_body_5: %t38, ^wide_tail_4: %t30]
+    %t33 = index inbounds u32 [projection=array_element] %t3, %t32
+    %t34 = load typed u32 %t33
+    %t35 = binary add u32 %t34, %t31
+    %t36 = cmp ult u32 %t35, %threshold
+    %t37 = select u32 %t36, %t35, %t31
+    %t38 = binary add i64 %t32, 1
+    %t39 = cmp ult i64 %t38, %t1
+    branch %t39, ^for_body_5, ^for_end_6
+
+  block ^for_end_6:
+    %t40 = phi u32 [^entry: 9, ^for_body_5: %t37, ^loop_exit_3: %t25]
+    return u32 %t40
+}
+function @observe(%seed : u32, %n : u32) -> u32 [linkage=c, binding=strong] {
+  slot $thresholds : obj<24x4>
+
+  block ^entry:
+    %t1 = addr @data
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t2 = phi i64 [^unrolled_1: %t22, ^entry: 0]
+    %t3 = phi u32 [^unrolled_1: %t15, ^entry: %seed]
+    %t4 = convert trunc exact u32 i64 %t2
+    %t5 = binary mul u32 %t3, 1664525
+    %t6 = binary add u32 %t5, 1013904223
+    %t7 = binary umod u32 %t4, 5
+    %t8 = cmp eq u32 %t7, 1
+    %t9 = select u32 %t8, 4294967295, %t6
+    %t10 = cmp eq u32 %t7, 0
+    %t11 = select u32 %t10, 2147483648, %t9
+    %t12 = index inbounds u32 [projection=array_element] %t1, %t2
+    store typed u32 %t11, %t12
+    %t13 = binary add nowrap u32 %t4, 1
+    %t14 = binary mul u32 %t6, 1664525
+    %t15 = binary add u32 %t14, 1013904223
+    %t16 = binary umod u32 %t13, 5
+    %t17 = cmp eq u32 %t16, 1
+    %t18 = select u32 %t17, 4294967295, %t15
+    %t19 = cmp eq u32 %t16, 0
+    %t20 = select u32 %t19, 2147483648, %t18
+    %t21 = index inbounds u32 [projection=array_element] %t12, 1
+    store typed u32 %t20, %t21
+    %t22 = binary add nowrap i64 %t2, 2
+    %t23 = convert trunc exact u32 i64 %t22
+    %t24 = cmp ne u32 %t23, 82
+    branch %t24, ^unrolled_1, ^loop_preheader_2
+
+  block ^loop_preheader_2:
+    jump ^for_body_3
+
+  block ^for_body_3:
+    %t25 = phi i64 [^for_body_3: %t36, ^loop_preheader_2: 82]
+    %t26 = phi u32 [^for_body_3: %t29, ^loop_preheader_2: %t15]
+    %t27 = convert trunc exact u32 i64 %t25
+    %t28 = binary mul u32 %t26, 1664525
+    %t29 = binary add u32 %t28, 1013904223
+    %t30 = binary umod u32 %t27, 5
+    %t31 = cmp eq u32 %t30, 1
+    %t32 = select u32 %t31, 4294967295, %t29
+    %t33 = cmp eq u32 %t30, 0
+    %t34 = select u32 %t33, 2147483648, %t32
+    %t35 = index inbounds u32 [projection=array_element] %t1, %t25
+    store typed u32 %t34, %t35
+    %t36 = binary add nowrap i64 %t25, 1
+    %t37 = convert trunc exact u32 i64 %t36
+    %t38 = cmp ult u32 %t37, 83
+    branch %t38, ^for_body_3, ^for_end_4
+
+  block ^for_end_4:
+    %t39 = addr $thresholds
+    store typed u32 0, %t39
+    %t40 = index i8 %t39, 4
+    store typed u32 1, %t40
+    %t41 = index i8 %t39, 8
+    store typed u32 2147483647, %t41
+    %t42 = index i8 %t39, 12
+    store typed u32 2147483648, %t42
+    %t43 = index i8 %t39, 16
+    store typed u32 4294967295, %t43
+    %t44 = index i8 %t39, 20
+    store typed u32 %t29, %t44
+    %t45 = load volatile u32 %t1
+    %t46 = binary add u32 %t29, %t45
+    %t47 = load volatile u32 %t1
+    %t48 = binary ushr u32 %t47, 5
+    %t49 = binary xor u32 %t46, %t48
+    %t50 = binary add u32 %t29, %t49
+    %t51 = index inbounds u32 [projection=array_element] %t1, 1
+    %t52 = load volatile u32 %t51
+    %t53 = binary add u32 %t29, %t52
+    %t54 = load volatile u32 %t51
+    %t55 = binary ushr u32 %t54, 5
+    %t56 = binary xor u32 %t53, %t55
+    %t57 = binary add u32 %t50, %t56
+    %t58 = index inbounds u32 [projection=array_element] %t1, 2
+    %t59 = load volatile u32 %t58
+    %t60 = binary add u32 %t29, %t59
+    %t61 = load volatile u32 %t58
+    %t62 = binary ushr u32 %t61, 5
+    %t63 = binary xor u32 %t60, %t62
+    %t64 = binary add u32 %t57, %t63
+    %t65 = index inbounds u32 [projection=array_element] %t1, 3
+    %t66 = load volatile u32 %t65
+    %t67 = binary add u32 %t29, %t66
+    %t68 = load volatile u32 %t65
+    %t69 = binary ushr u32 %t68, 5
+    %t70 = binary xor u32 %t67, %t69
+    %t71 = binary add u32 %t64, %t70
+    %t72 = call u32 @packed_sum(%t1, %t29)
+    %t73 = cmp ne u32 %t71, %t72
+    branch %t73, ^if_then_24, ^loop_preheader_5
+
+  block ^loop_preheader_5:
+    branch %n, ^for_body_13, ^loop_preheader_6
+
+  block ^loop_preheader_6:
+    %t74 = phi u32 [^loop_preheader_12: %t89, ^loop_preheader_5: 0]
+    %t75 = index inbounds u32 [projection=array_element] %t39, %t74
+    %t76 = load typed u32 %t75
+    %t77 = call u32 @sum_less(%n, %t76)
+    %t78 = cmp ne u32 %t77, 9
+    branch %t78, ^if_then_23, ^loop_preheader_7
+
+  block ^loop_preheader_7:
+    %t79 = call u32 @sum_le(%n, %t76)
+    %t80 = cmp ne u32 %t79, 9
+    branch %t80, ^if_then_23, ^loop_preheader_8
+
+  block ^loop_preheader_8:
+    %t81 = call u32 @sum_greater(%n, %t76)
+    %t82 = cmp ne u32 %t81, 305419896
+    branch %t82, ^if_then_23, ^loop_preheader_9
+
+  block ^loop_preheader_9:
+    %t83 = call u32 @sum_ge(%n, %t76)
+    %t84 = cmp ne u32 %t83, 4294967295
+    branch %t84, ^if_then_23, ^loop_preheader_10
+
+  block ^loop_preheader_10:
+    %t85 = call u32 @dependent(%n)
+    %t86 = cmp ne u32 %t85, 9
+    branch %t86, ^if_then_23, ^loop_preheader_11
+
+  block ^loop_preheader_11:
+    %t87 = call u32 @updated_condition(%n, %t76)
+    %t88 = cmp ne u32 %t87, 9
+    branch %t88, ^if_then_23, ^loop_preheader_12
+
+  block ^loop_preheader_12:
+    %t89 = binary add u32 %t74, 1
+    %t90 = cmp ult u32 %t89, 6
+    branch %t90, ^loop_preheader_6, ^for_end_22
+
+  block ^for_body_13:
+    %t91 = phi u32 [^if_end_21: %t139, ^loop_preheader_5: 0]
+    %t92 = index inbounds u32 [projection=array_element] %t39, %t91
+    %t93 = load typed u32 %t92
+    jump ^for_body_14
+
+  block ^for_body_14:
+    %t94 = phi u32 [^for_body_14: %t125, ^for_body_13: 0]
+    %t95 = phi u32 [^for_body_14: %t106, ^for_body_13: 9]
+    %t96 = phi u32 [^for_body_14: %t110, ^for_body_13: 9]
+    %t97 = phi u32 [^for_body_14: %t114, ^for_body_13: 305419896]
+    %t98 = phi u32 [^for_body_14: %t118, ^for_body_13: 4294967295]
+    %t99 = phi u32 [^for_body_14: %t121, ^for_body_13: 9]
+    %t100 = phi u32 [^for_body_14: %t124, ^for_body_13: 9]
+    %t101 = index inbounds u32 [projection=array_element] %t1, %t94
+    %t102 = load volatile u32 %t101
+    %t103 = binary mul u32 %t102, 7
+    %t104 = binary add u32 %t103, %t95
+    %t105 = cmp ult u32 %t102, %t93
+    %t106 = select u32 %t105, %t104, %t95
+    %t107 = binary xor u32 %t102, 31
+    %t108 = binary sub u32 %t96, %t107
+    %t109 = cmp ule u32 %t102, %t93
+    %t110 = select u32 %t109, %t108, %t96
+    %t111 = binary add u32 %t102, 17
+    %t112 = binary xor u32 %t111, %t97
+    %t113 = cmp ugt u32 %t102, %t93
+    %t114 = select u32 %t113, %t112, %t97
+    %t115 = binary or u32 %t102, 255
+    %t116 = binary and u32 %t115, %t98
+    %t117 = cmp uge u32 %t102, %t93
+    %t118 = select u32 %t117, %t116, %t98
+    %t119 = binary add u32 %t102, %t99
+    %t120 = cmp ult u32 %t102, %t99
+    %t121 = select u32 %t120, %t119, %t99
+    %t122 = binary add u32 %t102, %t100
+    %t123 = cmp ult u32 %t122, %t93
+    %t124 = select u32 %t123, %t122, %t100
+    %t125 = binary add u32 %t94, 1
+    %t126 = cmp ult u32 %t125, %n
+    branch %t126, ^for_body_14, ^for_end_15
+
+  block ^for_end_15:
+    %t127 = call u32 @sum_less(%n, %t93)
+    %t128 = cmp ne u32 %t127, %t106
+    branch %t128, ^if_then_23, ^lor_rhs_16
+
+  block ^lor_rhs_16:
+    %t129 = call u32 @sum_le(%n, %t93)
+    %t130 = cmp ne u32 %t129, %t110
+    branch %t130, ^if_then_23, ^lor_rhs_17
+
+  block ^lor_rhs_17:
+    %t131 = call u32 @sum_greater(%n, %t93)
+    %t132 = cmp ne u32 %t131, %t114
+    branch %t132, ^if_then_23, ^lor_rhs_18
+
+  block ^lor_rhs_18:
+    %t133 = call u32 @sum_ge(%n, %t93)
+    %t134 = cmp ne u32 %t133, %t118
+    branch %t134, ^if_then_23, ^lor_rhs_19
+
+  block ^lor_rhs_19:
+    %t135 = call u32 @dependent(%n)
+    %t136 = cmp ne u32 %t135, %t121
+    branch %t136, ^if_then_23, ^lor_rhs_20
+
+  block ^lor_rhs_20:
+    %t137 = call u32 @updated_condition(%n, %t93)
+    %t138 = cmp ne u32 %t137, %t124
+    branch %t138, ^if_then_23, ^if_end_21
+
+  block ^if_end_21:
+    %t139 = binary add u32 %t91, 1
+    %t140 = cmp ult u32 %t139, 6
+    branch %t140, ^for_body_13, ^for_end_22
+
+  block ^for_end_22:
+    return u32 17
+
+  block ^if_then_23:
+    return u32 0
+
+  block ^if_then_24:
+    return u32 0
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    jump ^for_body_1
+
+  block ^for_body_1:
+    %t1 = phi u32 [^if_end_3: %t5, ^entry: 0]
+    %t2 = binary mul u32 %t1, 19088743
+    %t3 = call u32 @observe(%t2, %t1)
+    %t4 = cmp ne u32 %t3, 17
+    branch %t4, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    return i32 1
+
+  block ^if_end_3:
+    %t5 = binary add u32 %t1, 1
+    %t6 = cmp ule u32 %t5, 83
+    branch %t6, ^for_body_1, ^for_end_4
+
+  block ^for_end_4:
+    return i32 0
+}

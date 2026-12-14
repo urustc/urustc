@@ -1,0 +1,441 @@
+declare function @__cppgm_runtime_cxa_guard_acquire(%arg0 : ptr) -> i32 [linkage=c, binding=strong, object=__cxa_guard_acquire]
+declare function @__cppgm_runtime_cxa_guard_abort(%arg0 : ptr) -> void [linkage=c, binding=strong, object=__cxa_guard_abort]
+declare function @__cppgm_runtime_cxa_guard_release(%arg0 : ptr) -> void [linkage=c, binding=strong, object=__cxa_guard_release]
+
+global @calls : i32 [binding=strong] = zero
+global @__local_static__whole__held__tokens66_73 : ptr [binding=internal, object=_ZZ5wholevE4held] = zero
+global @__local_static__whole__held__tokens66_73__guard : i64 [binding=internal, object=_ZGVZ5wholevE4held] = zero
+global @__cppgm_ref_temporary____local_static__whole__held__tokens66_73_0 : obj<16x8> [binding=internal, object=_ZGRZ5wholevE4held_] = {
+  zero 16
+}
+global @__local_static__member__decl0__held : ptr [binding=internal, object=_ZZ6membervE4held] = zero
+global @__local_static__member__decl0__held__guard : i64 [binding=internal, object=_ZGVZ6membervE4held] = zero
+global @__cppgm_ref_temporary____local_static__member__decl0__held_0 : obj<16x8> [binding=internal, object=_ZGRZ6membervE4held_] = {
+  zero 16
+}
+global @__local_static__chosen__held__tokens112_128 : ptr [binding=internal, object=_ZZ6chosenvE4held] = zero
+global @__local_static__chosen__held__tokens112_128__guard : i64 [binding=internal, object=_ZGVZ6chosenvE4held] = zero
+global @__cppgm_ref_temporary____local_static__chosen__held__tokens112_128_0 : obj<16x8> [binding=internal, object=_ZGRZ6chosenvE4held_] = {
+  zero 16
+}
+global @__local_static__scalar__held__tokens143_149 : ptr [binding=internal, object=_ZZ6scalarvE4held] = zero
+global @__local_static__scalar__held__tokens143_149__guard : i64 [binding=internal, object=_ZGVZ6scalarvE4held] = zero
+global @__cppgm_ref_temporary____local_static__scalar__held__tokens143_149_0 : i32 [binding=internal, object=_ZGRZ6scalarvE4held_] = zero
+
+function @next() -> i32 [binding=strong, object=_Z4nextv] {
+  block ^entry:
+    %t1 = load typed i32 @calls
+    %t2 = binary add nowrap i32 %t1, 1
+    store typed i32 %t2, @calls
+    %t3 = binary add nowrap i32 %t2, 40
+    return i32 %t3
+}
+function @first() -> u8 [binding=strong, object=_Z5firstv] {
+  block ^entry:
+    %t1 = load typed i32 @calls
+    %t2 = cmp eq i32 %t1, 0
+    %t3 = convert trunc u8 i64 %t2
+    return u8 %t3
+}
+function @whole() -> ptr [binding=strong, object=_Z5wholev] {
+  block ^entry:
+    %t1 = addr @__local_static__whole__held__tokens66_73__guard
+    %t2 = load i8 %t1
+    %t3 = cmp ne i8 %t2, 0
+    branch %t3, ^local_static_ready_1, ^local_static_ctor_run_3
+
+  block ^local_static_ctor_run_3:
+    %t4 = addr @__local_static__whole__held__tokens66_73__guard
+    %t5 = call i32 @__cppgm_runtime_cxa_guard_acquire(%t4)
+    %t6 = cmp ne i32 %t5, 0
+    branch %t6, ^local_static_init_2, ^local_static_ready_1
+
+  block ^local_static_init_2:
+    %t7 = addr @__local_static__whole__held__tokens66_73
+    %t8 = addr @__cppgm_ref_temporary____local_static__whole__held__tokens66_73_0
+    eh_try ^cleanup_action_5
+    call void @Value__Value(%t8, 1)
+    store typed ptr %t8, %t7
+    eh_end
+    jump ^call_unwind_end_6
+
+  block ^cleanup_resume_4:
+    resume
+
+  block ^cleanup_action_5:
+    %t9 = addr @__local_static__whole__held__tokens66_73__guard
+    call void @__cppgm_runtime_cxa_guard_abort(%t9)
+    jump ^cleanup_resume_4
+
+  block ^call_unwind_end_6:
+    %t10 = addr @__local_static__whole__held__tokens66_73__guard
+    call void @__cppgm_runtime_cxa_guard_release(%t10)
+    jump ^local_static_ready_1
+
+  block ^local_static_ready_1:
+    %t11 = load typed ptr @__local_static__whole__held__tokens66_73
+    return ptr %t11
+}
+function @member() -> ptr [binding=strong, object=_Z6memberv] {
+  block ^entry:
+    %t1 = addr @__local_static__member__decl0__held__guard
+    %t2 = load i8 %t1
+    %t3 = cmp ne i8 %t2, 0
+    branch %t3, ^local_static_ready_1, ^local_static_ctor_run_3
+
+  block ^local_static_ctor_run_3:
+    %t4 = addr @__local_static__member__decl0__held__guard
+    %t5 = call i32 @__cppgm_runtime_cxa_guard_acquire(%t4)
+    %t6 = cmp ne i32 %t5, 0
+    branch %t6, ^local_static_init_2, ^local_static_ready_1
+
+  block ^local_static_init_2:
+    %t7 = addr @__local_static__member__decl0__held
+    %t8 = addr @__cppgm_ref_temporary____local_static__member__decl0__held_0
+    eh_try ^cleanup_action_5
+    call void @Value__Value(%t8, 2)
+    %t9 = index inbounds i8 [projection=field] %t8, 8
+    store typed ptr %t9, %t7
+    eh_end
+    jump ^call_unwind_end_6
+
+  block ^cleanup_resume_4:
+    resume
+
+  block ^cleanup_action_5:
+    %t10 = addr @__local_static__member__decl0__held__guard
+    call void @__cppgm_runtime_cxa_guard_abort(%t10)
+    jump ^cleanup_resume_4
+
+  block ^call_unwind_end_6:
+    %t11 = addr @__local_static__member__decl0__held__guard
+    call void @__cppgm_runtime_cxa_guard_release(%t11)
+    jump ^local_static_ready_1
+
+  block ^local_static_ready_1:
+    %t12 = load typed ptr @__local_static__member__decl0__held
+    return ptr %t12
+}
+function @chosen() -> ptr [binding=strong, object=_Z6chosenv] {
+  slot $call__1 : u8
+
+  block ^entry:
+    %t1 = addr @__local_static__chosen__held__tokens112_128__guard
+    %t2 = load i8 %t1
+    %t3 = cmp ne i8 %t2, 0
+    branch %t3, ^local_static_ready_1, ^local_static_ctor_run_3
+
+  block ^local_static_ctor_run_3:
+    %t4 = addr @__local_static__chosen__held__tokens112_128__guard
+    %t5 = call i32 @__cppgm_runtime_cxa_guard_acquire(%t4)
+    %t6 = cmp ne i32 %t5, 0
+    branch %t6, ^local_static_init_2, ^local_static_ready_1
+
+  block ^local_static_init_2:
+    %t7 = addr @__local_static__chosen__held__tokens112_128
+    %t8 = addr @__cppgm_ref_temporary____local_static__chosen__held__tokens112_128_0
+    eh_try ^cleanup_action_8
+    %t9 = call u8 @first()
+    store u8 %t9, $call__1
+    %t10 = load u8 $call__1
+    eh_end
+    jump ^call_unwind_end_9
+
+  block ^cleanup_resume_7:
+    resume
+
+  block ^cleanup_action_8:
+    %t11 = addr @__local_static__chosen__held__tokens112_128__guard
+    call void @__cppgm_runtime_cxa_guard_abort(%t11)
+    jump ^cleanup_resume_7
+
+  block ^call_unwind_end_9:
+    branch %t10, ^condobj_then_4, ^condobj_else_5
+
+  block ^condobj_then_4:
+    eh_try ^cleanup_action_8
+    call void @Value__Value(%t8, 3)
+    eh_end
+    jump ^condobj_end_6
+
+  block ^condobj_else_5:
+    eh_try ^cleanup_action_8
+    call void @Value__Value(%t8, 4)
+    eh_end
+    jump ^condobj_end_6
+
+  block ^condobj_end_6:
+    store typed ptr %t8, %t7
+    %t12 = addr @__local_static__chosen__held__tokens112_128__guard
+    call void @__cppgm_runtime_cxa_guard_release(%t12)
+    jump ^local_static_ready_1
+
+  block ^local_static_ready_1:
+    %t13 = load typed ptr @__local_static__chosen__held__tokens112_128
+    return ptr %t13
+}
+function @scalar() -> ptr [binding=strong, object=_Z6scalarv] {
+  slot $call__1 : i32
+
+  block ^entry:
+    %t1 = addr @__local_static__scalar__held__tokens143_149__guard
+    %t2 = load i8 %t1
+    %t3 = cmp ne i8 %t2, 0
+    branch %t3, ^local_static_ready_1, ^local_static_ctor_run_3
+
+  block ^local_static_ctor_run_3:
+    %t4 = addr @__local_static__scalar__held__tokens143_149__guard
+    %t5 = call i32 @__cppgm_runtime_cxa_guard_acquire(%t4)
+    %t6 = cmp ne i32 %t5, 0
+    branch %t6, ^local_static_init_2, ^local_static_ready_1
+
+  block ^local_static_init_2:
+    %t7 = addr @__local_static__scalar__held__tokens143_149
+    eh_try ^cleanup_action_5
+    %t8 = call i32 @next()
+    store typed i32 %t8, $call__1
+    %t9 = load typed i32 $call__1
+    store typed i32 %t9, @__cppgm_ref_temporary____local_static__scalar__held__tokens143_149_0
+    %t10 = addr @__cppgm_ref_temporary____local_static__scalar__held__tokens143_149_0
+    store typed ptr %t10, %t7
+    eh_end
+    jump ^call_unwind_end_6
+
+  block ^cleanup_resume_4:
+    resume
+
+  block ^cleanup_action_5:
+    %t11 = addr @__local_static__scalar__held__tokens143_149__guard
+    call void @__cppgm_runtime_cxa_guard_abort(%t11)
+    jump ^cleanup_resume_4
+
+  block ^call_unwind_end_6:
+    %t12 = addr @__local_static__scalar__held__tokens143_149__guard
+    call void @__cppgm_runtime_cxa_guard_release(%t12)
+    jump ^local_static_ready_1
+
+  block ^local_static_ready_1:
+    %t13 = load typed ptr @__local_static__scalar__held__tokens143_149
+    return ptr %t13
+}
+function @clobber() -> i32 [binding=strong, object=_Z7clobberv] {
+  slot $frame : obj<128x8>
+  slot $i : i32
+
+  block ^entry:
+    store typed i32 0, $i
+    jump ^for_cond_1
+
+  block ^for_cond_1:
+    %t1 = load typed i32 $i
+    %t2 = cmp lt i32 %t1, 16
+    branch %t2, ^for_body_2, ^for_end_4
+
+  block ^for_body_2:
+    %t3 = unary neg i32 1
+    %t4 = convert sext i64 i32 %t3
+    %t5 = addr $frame
+    %t6 = load typed i32 $i
+    %t7 = index inbounds i64 [projection=array_element] %t5, %t6
+    store volatile i64 %t4, %t7
+    jump ^for_iter_3
+
+  block ^for_iter_3:
+    %t8 = load typed i32 $i
+    %t9 = binary add nowrap i32 %t8, 1
+    store typed i32 %t9, $i
+    jump ^for_cond_1
+
+  block ^for_end_4:
+    %t10 = addr $frame
+    %t11 = index inbounds i64 [projection=array_element] %t10, 5
+    %t12 = load volatile i64 %t11
+    %t13 = convert trunc i32 i64 %t12
+    return i32 %t13
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $a : ptr
+  slot $b : ptr
+  slot $c : ptr
+  slot $d : ptr
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+  slot $land__4 : i64
+  slot $land__5 : i64
+  slot $land__6 : i64
+  slot $land__7 : i64
+  slot $land__8 : i64
+  slot $land__9 : i64
+
+  block ^entry:
+    %t1 = call ptr @whole()
+    store typed ptr %t1, $a
+    %t2 = call i32 @clobber()
+    %t3 = call ptr @member()
+    store typed ptr %t3, $b
+    %t4 = call i32 @clobber()
+    %t5 = call ptr @chosen()
+    store typed ptr %t5, $c
+    %t6 = call i32 @clobber()
+    %t7 = call ptr @scalar()
+    store typed ptr %t7, $d
+    %t8 = call i32 @clobber()
+    %t9 = load typed ptr $a
+    %t10 = index inbounds i8 [projection=field] %t9, 8
+    %t11 = load typed i64 %t10
+    %t12 = cmp eq i64 %t11, 101
+    branch %t12, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t13 = load typed ptr $a
+    %t14 = call ptr @whole()
+    %t15 = cmp eq ptr %t13, %t14
+    store typed i64 %t15, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t16 = load typed i64 $land__2
+    branch %t16, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t17 = load typed ptr $b
+    %t18 = load typed i64 %t17
+    %t19 = cmp eq i64 %t18, 102
+    store typed i64 %t19, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t20 = load typed i64 $land__3
+    branch %t20, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t21 = load typed ptr $b
+    %t22 = call ptr @member()
+    %t23 = cmp eq ptr %t21, %t22
+    store typed i64 %t23, $land__4
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__4
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t24 = load typed i64 $land__4
+    branch %t24, ^land_rhs_13, ^land_short_14
+
+  block ^land_rhs_13:
+    %t25 = load typed ptr $c
+    %t26 = index inbounds i8 [projection=field] %t25, 8
+    %t27 = load typed i64 %t26
+    %t28 = cmp eq i64 %t27, 103
+    store typed i64 %t28, $land__5
+    jump ^land_end_15
+
+  block ^land_short_14:
+    store typed i64 0, $land__5
+    jump ^land_end_15
+
+  block ^land_end_15:
+    %t29 = load typed i64 $land__5
+    branch %t29, ^land_rhs_16, ^land_short_17
+
+  block ^land_rhs_16:
+    %t30 = load typed ptr $c
+    %t31 = call ptr @chosen()
+    %t32 = cmp eq ptr %t30, %t31
+    store typed i64 %t32, $land__6
+    jump ^land_end_18
+
+  block ^land_short_17:
+    store typed i64 0, $land__6
+    jump ^land_end_18
+
+  block ^land_end_18:
+    %t33 = load typed i64 $land__6
+    branch %t33, ^land_rhs_19, ^land_short_20
+
+  block ^land_rhs_19:
+    %t34 = load typed ptr $d
+    %t35 = load typed i32 %t34
+    %t36 = cmp eq i32 %t35, 41
+    store typed i64 %t36, $land__7
+    jump ^land_end_21
+
+  block ^land_short_20:
+    store typed i64 0, $land__7
+    jump ^land_end_21
+
+  block ^land_end_21:
+    %t37 = load typed i64 $land__7
+    branch %t37, ^land_rhs_22, ^land_short_23
+
+  block ^land_rhs_22:
+    %t38 = load typed ptr $d
+    %t39 = call ptr @scalar()
+    %t40 = cmp eq ptr %t38, %t39
+    store typed i64 %t40, $land__8
+    jump ^land_end_24
+
+  block ^land_short_23:
+    store typed i64 0, $land__8
+    jump ^land_end_24
+
+  block ^land_end_24:
+    %t41 = load typed i64 $land__8
+    branch %t41, ^land_rhs_25, ^land_short_26
+
+  block ^land_rhs_25:
+    %t42 = load typed i32 @calls
+    %t43 = cmp eq i32 %t42, 1
+    store typed i64 %t43, $land__9
+    jump ^land_end_27
+
+  block ^land_short_26:
+    store typed i64 0, $land__9
+    jump ^land_end_27
+
+  block ^land_end_27:
+    %t44 = load typed i64 $land__9
+    branch %t44, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t45 = load typed i32 $cond__1
+    return i32 %t45
+}
+function @Value__Value(%this : ptr [object_bytes=16], %n : i32) -> void [binding=weak, object=_ZN5ValueC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $n : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %n, $n
+    %t1 = load typed i32 $n
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    %t4 = load typed i32 $n
+    %t5 = binary add nowrap i32 100, %t4
+    %t6 = convert sext i64 i32 %t5
+    %t7 = load typed ptr $this
+    %t8 = index inbounds i8 [projection=field] %t7, 8
+    store typed i64 %t6, %t8
+    return void
+}
+alias object _ZN5ValueC2Ei = @Value__Value

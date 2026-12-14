@@ -1,0 +1,151 @@
+global @__constexpr_template__1 [storage=readonly, binding=internal] = {
+  i32 9
+}
+global @__constexpr_template__2 [storage=readonly, binding=internal] = {
+  i32 1
+  i32 2
+  i32 9
+}
+global @__constexpr_template__3 [storage=readonly, binding=internal] = {
+  i32 1
+  i32 2
+  zero 4
+}
+
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    %t1 = call i32 @check()
+    %t2 = call i32 @check__2()
+    %t3 = binary add nowrap i32 %t1, %t2
+    return i32 %t3
+}
+function @check() -> i32 [binding=weak, object=_Z5checkITpTniJEEiv] {
+  slot $inferred : obj<4x4>
+  slot $fixed : obj<12x4>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+
+  block ^entry:
+    %t1 = addr $inferred
+    copyobj 4x4 @__constexpr_template__1, %t1
+    %t2 = addr $fixed
+    zeroinit 12x4 %t2
+    %t3 = const i64 4
+    %t4 = const i64 4
+    %t5 = binary udiv i64 %t3, %t4
+    %t6 = const i64 0
+    %t7 = binary add i64 %t6, 1
+    %t8 = cmp eq i64 %t5, %t7
+    branch %t8, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t9 = addr $inferred
+    %t10 = const i64 0
+    %t11 = index inbounds i32 [projection=array_element] %t9, %t10
+    %t12 = load typed i32 %t11
+    %t13 = cmp eq i32 %t12, 9
+    store typed i64 %t13, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t14 = load typed i64 $land__2
+    branch %t14, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t15 = addr $fixed
+    %t16 = index inbounds i32 [projection=array_element] %t15, 2
+    %t17 = load typed i32 %t16
+    %t18 = cmp eq i32 %t17, 0
+    store typed i64 %t18, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t19 = load typed i64 $land__3
+    branch %t19, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t20 = load typed i32 $cond__1
+    return i32 %t20
+}
+function @check__2() -> i32 [binding=weak, object=_Z5checkIJLi1ELi2EEEiv] {
+  slot $inferred : obj<12x4>
+  slot $fixed : obj<12x4>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+
+  block ^entry:
+    %t1 = addr $inferred
+    copyobj 12x4 @__constexpr_template__2, %t1
+    %t2 = addr $fixed
+    copyobj 12x4 @__constexpr_template__3, %t2
+    %t3 = const i64 12
+    %t4 = const i64 4
+    %t5 = binary udiv i64 %t3, %t4
+    %t6 = const i64 2
+    %t7 = binary add i64 %t6, 1
+    %t8 = cmp eq i64 %t5, %t7
+    branch %t8, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t9 = addr $inferred
+    %t10 = const i64 2
+    %t11 = index inbounds i32 [projection=array_element] %t9, %t10
+    %t12 = load typed i32 %t11
+    %t13 = cmp eq i32 %t12, 9
+    store typed i64 %t13, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t14 = load typed i64 $land__2
+    branch %t14, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t15 = addr $fixed
+    %t16 = index inbounds i32 [projection=array_element] %t15, 2
+    %t17 = load typed i32 %t16
+    %t18 = cmp eq i32 %t17, 0
+    store typed i64 %t18, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t19 = load typed i64 $land__3
+    branch %t19, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t20 = load typed i32 $cond__1
+    return i32 %t20
+}

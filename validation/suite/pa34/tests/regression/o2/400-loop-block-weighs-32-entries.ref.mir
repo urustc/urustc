@@ -1,0 +1,104 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @seen
+  storage scalar i64
+  init i64 0
+
+function @step
+  abi
+    param %v -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, rdi
+    add rax, @seen
+    store.i64 @seen, rax
+    ret rax
+
+function @walk
+  abi
+    param %n -> rdi : i64
+    param %s -> rsi : i64
+    param %l -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size 32
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r13 r14 r15
+
+  block ^entry
+    mov r14, rdi
+    mov r13, rsi
+    mov r15, rdx
+    mov rbx, 0
+
+  block ^head
+    cmp.i64 rbx, r14
+    jge ^done
+
+  block ^body
+    lea rdi, [rbx+r15]
+    call @step [args=(rdi)]
+    add rbx, 1
+    cmp.i64 rbx, r14
+    jl ^body
+
+  block ^done
+    mov rax, r13
+    add rax, @seen
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    add rax, r13
+    xor rax, r13
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rdi, 5
+    mov rsi, 3
+    mov rdx, 7
+    call @walk [args=(rdx,rsi,rdi)]
+    mov rcx, rax
+    mov r11, 367465021388636487
+    mul r11
+    mov rax, rcx
+    sub rax, rdx
+    shr rax, 1
+    add rax, rdx
+    shr rax, 7
+    imul rax, 251
+    zext.i32 rdx, rcx
+    sub.u32 rdx, rax
+    zext.i32 rax, rdx
+    ret rax

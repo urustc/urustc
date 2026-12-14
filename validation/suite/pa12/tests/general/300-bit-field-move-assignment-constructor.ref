@@ -1,0 +1,80 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $source : obj<4x4>
+  slot $target : obj<4x4>
+  slot $lor__1 : i64
+
+  block ^entry:
+    %t1 = addr $source
+    call void @Bits__Bits(%t1)
+    %t2 = addr $target
+    call void @Bits__Bits(%t2)
+    %t3 = addr $source
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    %t5 = binary and u8 0, 1
+    %t6 = convert zext u32 u8 %t5
+    %t7 = load u8 %t4
+    %t8 = binary and u8 %t7, 254
+    %t9 = binary or u8 %t8, %t5
+    store u8 %t9, %t4
+    %t10 = addr $source
+    %t11 = index inbounds i8 [projection=field] %t10, 0
+    %t12 = binary and u8 3, 3
+    %t13 = convert zext u32 u8 %t12
+    %t14 = binary shl u8 %t12, 1
+    %t15 = load u8 %t11
+    %t16 = binary and u8 %t15, 249
+    %t17 = binary or u8 %t16, %t14
+    store u8 %t17, %t11
+    %t18 = addr $target
+    %t19 = addr $source
+    copyobj 1x4 %t19, %t18
+    %t20 = addr $target
+    %t21 = index inbounds i8 [projection=field] %t20, 0
+    %t22 = load u8 %t21
+    %t23 = binary and u8 %t22, 1
+    %t24 = convert zext u32 u8 %t23
+    %t25 = copy i32 %t24
+    %t26 = cmp ne i32 %t25, 0
+    branch %t26, ^lor_short_2, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t27 = addr $target
+    %t28 = index inbounds i8 [projection=field] %t27, 0
+    %t29 = load u8 %t28
+    %t30 = binary ushr u8 %t29, 1
+    %t31 = binary and u8 %t30, 3
+    %t32 = convert zext u32 u8 %t31
+    %t33 = copy i32 %t32
+    %t34 = cmp ne i32 %t33, 3
+    store typed i64 %t34, $lor__1
+    jump ^lor_end_3
+
+  block ^lor_short_2:
+    store typed i64 1, $lor__1
+    jump ^lor_end_3
+
+  block ^lor_end_3:
+    %t35 = load typed i64 $lor__1
+    %t36 = convert trunc i32 i64 %t35
+    return i32 %t36
+}
+function @Bits__Bits(%this : ptr [object_bytes=4]) -> void [binding=weak, object=_ZN4BitsC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = binary and u8 1, 1
+    store u8 %t3, %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    %t6 = binary and u8 3, 2
+    %t7 = binary shl u8 %t6, 1
+    %t8 = load u8 %t5
+    %t9 = binary and u8 %t8, 249
+    %t10 = binary or u8 %t9, %t7
+    store u8 %t10, %t5
+    return void
+}
+alias object _ZN4BitsC2Ev = @Bits__Bits

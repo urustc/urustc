@@ -1,0 +1,1176 @@
+{
+  "llvm-project/clang/test/CXX/temp/temp.decls/temp.variadic/deduction.cpp": {
+    "status": "standards-review",
+    "reason": "The char_values<int C1, char C3> acceptance assertion is the exact unresolved example in CWG1647, still drafting in official active-list revision121 (2026-10-10). The issue states that the standard is silent about the type-agreement/conversion question. Adopted1770/2091 do not resolve1647. GCC15 and cppgm reject; Clang21 accepts. Host agreement is not a required C++11 oracle here. Independent DeductionForInstantiation lines1-27 are retained as required PA17:300 control300-clang-pack-instantiation-valid-slice.t; this whole-file disposition does not claim the conversion namespace passed.",
+    "issue": "CXX11-050",
+    "sha256": "25e49e3f90b14806069b280b2a671aebd0d8fb7ca5d7a5db420846575524a22d"
+  },
+  "llvm-project/clang/test/SemaCXX/pr30559.cpp": {
+    "status": "not-required",
+    "reason": "The unused second f template returns decltype(f<T,1>). Its own declarator has not yet declared that overload (N3485 3.3.2p1), so lookup denotes the first template's specialization, whose function type is void(). Unparenthesized decltype preserves that type (7.1.6.2p4); functions cannot return function types (8.3.5p8). No specialization of this unused template can be valid, so 14.6p8 makes it ill-formed, no diagnostic required. GCC/Clang acceptance is not mandatory. The independent valid trailing-return foo case needs separate coverage; this whole-file disposition does not claim it passed.",
+    "issue": "CXX11-CI-IFNDR-pr30559",
+    "sha256": "ee593fac401e87191e6ec974b5790aed894154a10b8cfe30d2564ca1e83b8412"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wnarrowing13.C": {
+    "status": "not-required",
+    "reason": "N3485 14.6p8: an uninstantiated template with no valid specialization is ill-formed, no diagnostic required. This is diagnostic timing/quality compatibility, not a missing required original-C++11 diagnostic or a later CWG decision.",
+    "issue": "CXX11-017",
+    "sha256": "c92c76cb75f1be40943e9ccc97665f3bc35892e158664d2633b419a38044086c"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wliteral-suffix.C": {
+    "status": "not-required",
+    "reason": "N3485 2.14.8p10 and 17.6.4.3.5p1 make use of these non-underscore literal suffixes ill-formed, no diagnostic required. GCC recovery/default-warning compatibility is separate from required original-C++11 semantics and later CWG decisions.",
+    "issue": "CXX11-018",
+    "sha256": "e65db171b1c7e80bee7bdcf8777b052029106e699171afdd2c754140e7ad5ec7"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-static4.C": {
+    "status": "standards-review",
+    "reason": "GCC exits zero; Clang and cppgm abort. The permitted partial static-initialization behavior is unresolved; retain the runtime difference without treating GCC behavior as normative.",
+    "issue": "CXX11-002",
+    "sha256": "3362d483f36b6d1416d78ee61a4bbfb644254a446925de249b54fc16e0259d1d"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wnarrowing15.C": {
+    "status": "not-required",
+    "reason": "N3485 14.6p8: the unused function-template definitions have nondependent narrowing in their trailing return types, so no valid specialization can be generated. None is instantiated. The program is ill-formed, no diagnostic required; eager GCC diagnostics are not a required language outcome.",
+    "issue": "CXX11-017",
+    "sha256": "7a8a52f6e106cac5ab19fc2ba5f901f83e090a09f2b2354a56a45a0a480fb7f3"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wnarrowing16.C": {
+    "status": "not-required",
+    "reason": "N3485 14.6p8: the unused function-template definitions have nondependent narrowing in their trailing return types, so no valid specialization can be generated. None is instantiated. The program is ill-formed, no diagnostic required; eager GCC diagnostics are not a required language outcome.",
+    "issue": "CXX11-017",
+    "sha256": "05dfbc14adb7fcbe5d54a08d40df6e662fde891bb8b7a08d1e9c316070e5f8d0"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wnarrowing20.C": {
+    "status": "not-required",
+    "reason": "N3485 14.6p8: the unused function-template definitions have nondependent narrowing in their trailing return types, so no valid specialization can be generated. None is instantiated. The program is ill-formed, no diagnostic required; eager GCC diagnostics are not a required language outcome.",
+    "issue": "CXX11-017",
+    "sha256": "787741e3ed409b43b831730f8426bb8483aebb493d8345cccf58686028ad6a9f"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-0.C": {
+    "status": "standards-review",
+    "reason": "The GCC positive expectation relies on alias-template identity equivalence proposed by CWG1286, still drafting in the official2026-10-10 active list. N3485 14.4p1 requires the same template identity;14.5.7p2 equates alias specializations with substituted types,not the alias templates themselves. Preserve as standards/oracle review pending isolated required-diagnostic and valid-neighbor replay; do not infer an original acceptance defect or adopted later-DR requirement from the GCC result.",
+    "issue": "CXX11-037",
+    "sha256": "c35e1cbc6e6747bdb18240371ab97b4befae82ba2c0d2ba5df745211b94b59d4"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/std_fno-ext-numeric-literals.C": {
+    "status": "not-required",
+    "reason": "N3485 2.14.8p10 and 17.6.4.3.5p1 reserve non-underscore literal suffixes to the implementation. This test defines and uses such suffixes, including GCC's imaginary suffixes; it is ill-formed, no diagnostic required. Acceptance or rejection is not a required C++11 outcome.",
+    "issue": "CXX11-018",
+    "sha256": "9d0ee1e674bdf086d0e24b046f2c6022aca1f37b77afae39d88e7e7a18ec57fe"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-dr1286a.C": {
+    "status": "standards-review",
+    "reason": "The GCC positive expectation relies on alias-template identity equivalence proposed by CWG1286, still drafting in the official2026-10-10 active list. N3485 14.4p1 requires the same template identity;14.5.7p2 equates alias specializations with substituted types,not the alias templates themselves. Preserve as standards/oracle review pending isolated required-diagnostic and valid-neighbor replay; do not infer an original acceptance defect or adopted later-DR requirement from the GCC result.",
+    "issue": "CXX11-037",
+    "sha256": "de453ffa2edd414b1ddb3507db881d8238d1371f6f1a75f42422a67374329db1"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/gen-attrs-66.C": {
+    "status": "required-diagnostic",
+    "reason": "N3485 7.6.1 attribute grammar has no using-prefix. The using gnu: syntax is a C++17 extension and requires a diagnostic in both C++11 dialects. GCC warning plus acceptance and cppgm diagnostic plus rejection both satisfy that obligation. Optional dg-warning metadata does not establish positive C++11 validity; preserve all configurations and check the required diagnostic, without severity parity. Existing CXX11-041 PA29 controls cover the version boundary.",
+    "issue": "CXX11-041",
+    "sha256": "98b004db13e0eadf6b0763900102adddfbf73874e10cd45ad911442104b52830"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/enum_base_warn.C": {
+    "status": "ifndr",
+    "sha256": "730900fc9b15c388aeb5024188b9ab986e4ac9687dcd007d8d953795fce11602",
+    "issue": "CXX11-055",
+    "reason": "N3485 3.2p2-p4: link_error is odr-used by calls in potentially evaluated expressions and has no definition. A provably false ordinary if condition does not make its body an unevaluated operand. The missing definition makes this whole program ill-formed, no diagnostic required; upstream linking depends on optimization deleting dead calls, not required C++11 acceptance. Retain defined-helper range behavior as required PA10:200 control200-fixed-enum-negative-range.t. Exclusion is not a pass."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alignas7.C": {
+    "status": "required-diagnostic",
+    "sha256": "b843c92b7ebdcb2979581110091729cdc39ef470de7b392b90ddc49f7804a40f",
+    "issue": "CXX11-056",
+    "reason": "CWG2354, accepted as a DR in February2019, removes permission for alignas on enumeration declarations. Original N3485 7.6.2p1 allowed it. This source uses enum alignas(N) in an instantiated template, so current corrected C++11 requires a diagnostic; GCC warning plus acceptance and cppgm rejection both satisfy it. The source alignment static_assert is not a required positive C++11 oracle after this DR. Seven forbidden forms and valid class/variable/plain-enum neighbors are retained in required PA6:200 tests. Official source: https://www.open-std.org/jtc1/sc22/wg21/docs/cwg_defects.html#2354"
+  },
+  "llvm-project/clang/test/CXX/basic/basic.lookup/basic.lookup.classref/p1-cxx11.cpp": {
+    "status": "not-required-ifndr",
+    "sha256": "23e81981ce7ca21444fa4089e801b1319383d5ae22f6feab9de544befcf184b2",
+    "reason": "The sole active expected-error is the nondependent x->end access on fixed class X, which has no member end, inside unused Foo2<T>. No specialization can make that definition valid; Foo2 is not instantiated. Ordinary Value::set member-template calls find the member first under 3.4.5p1 and introduce no mandatory diagnostic. Later adopted CWG 1835 changes dependent lookup but does not change the fixed invalid X access or require instantiation. The independent valid Value::set prefix is retained as required PA17:300 control300-member-template-lookup-before-postfix-context.t; whole-source exclusion is not a pass.",
+    "issue": "CXX11-059"
+  },
+  "llvm-project/clang/test/SemaCXX/attr-lto-visibility-public.cpp": {
+    "status": "not-required-vendor-attribute-semantics",
+    "sha256": "1796a534372777bb88300581af75ba3a381f324d662f794930d07f864bc39591",
+    "reason": "All active expected errors constrain Clang-specific lto_visibility_public argument and appertainment semantics. Those attribute tokens are not standard C++11 attributes; their behavior is implementation-defined. No mandatory standard C++ diagnostic follows from not implementing these vendor semantic rules.",
+    "issue": "CXX11-059"
+  },
+  "llvm-project/clang/test/SemaCXX/attr-suppress.cpp": {
+    "status": "not-required-vendor-attribute-semantics",
+    "sha256": "806811685653b89bd2d8cb368c9e75145741ee3e0fa3a1595b636fd645ed9e90",
+    "reason": "Active expected errors constrain nonstandard gsl::suppress/clang::suppress argument and appertainment rules. Nonstandard attribute behavior is implementation-defined; current wording specifically permits unrecognized attributes to be ignored. No independent standard C++ syntax violation was identified in the file.",
+    "issue": "CXX11-059"
+  },
+  "llvm-project/clang/test/CXX/temp/temp.fct.spec/temp.deduct/temp.deduct.partial/p3.cpp": {
+    "status": "later-standard-positive-unmapped",
+    "sha256": "bc203ccf29a1a844fbd02cd07fcdaf280358459dcce859372749e0a3bd92c87b",
+    "reason": "Native defaultGNU17 source uses message-less static_assert (N3485 7 grammar requires a string) and its final DeducedArgs assertion fails under native11 overload identity. This whole-source default17 positive is not a valid11 acceptance oracle. Required PA18:100 100-clang-explicit-argument-overload-slice.t retains four independently valid primary-overload assertions with11messages. Disputed explicit specialization prefix remains065review, not silently accepted or declared a compiler defect.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/SemaCXX/GH41441.cpp": {
+    "status": "mixed-later-standard-positive-unmapped",
+    "sha256": "5434f9212ff39e505075c3dc58965d48e85dfb7d3a6893b4bed0fe33d8084712",
+    "reason": "The original boro function deduces an auto return type without trailing-return-type, a C++14 feature (N3638); N3485 7.1.6.4p1,p2,p5 does not permit it. Whole-source default17 positive is not11valid. Required PA17:300 300-clang-array-value-initialization-slice.t retains independent11prefix with defined placement allocation and runtimezero checks; original LLVM-output obligations remain historical, not claimed satisfied by syntax projection.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/SemaCXX/local-class-template-param-crash.cpp": {
+    "status": "later-standard-positive-unmapped",
+    "sha256": "a868bb0ec5e7ab76a57f8d3a5db856bff05af4ab8cc030e52d2532a0e159ded2",
+    "reason": "The instantiated lambda has an auto parameter, generic-lambda syntax introduced by N3649 for14, not a backported CWG decision. N3485 7.1.6.4p5 disallows auto in that parameter context. Whole-source default17 crash/positive test has no independent standalone11positive prefix; retain as unmapped later-feature coverage, not a cppgm language failure.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/SemaCXX/indirect-goto.cpp": {
+    "status": "unmapped-gnu-extension",
+    "sha256": "ddbc4840deab6ddf3ee7c27fe5773fd7578fc3c17a819161da3f701caed86289",
+    "reason": "Original defaultGNU17 test exercises GNU computed goto and label addresses, documented in GCC Labels-as-Values. N3485 6.6.4 specifies identifier targets, not computed expressions. No supported handout policy found for this extension. Positive GNU semantics remain unmapped; not counted as mandatory ISO11acceptance or converted to requirednegative solely because pedantic rejects.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/SemaCXX/PR22637.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "sha256": "46d013d7c4a56cb9dd65d9194f6d40ea03edef94931ba3cedb79e16552976a8c",
+    "reason": "Original no-standard native cc1 RUN uses defaultGNU17; no inherited localcfg. Anonymous structs with injected member lookup are GNU extension semantics, explicitly supported by PA11 README370 and PA29 README41. Source contains no independent later-standard feature requirement. Project into GNU++11 and retain positive acceptance with ordinary nativeGNU11qualification; strictISO failure is retained externally, not interpreted as universal invalidity or required diagnostic severity. N3485 9.2p1/9.5p5 distinguish standard anonymous unions; no claim this whole source is ISO11valid.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/SemaCXX/PR35832.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "sha256": "4e636ff5385d9778148bdeecfa385744b8a45f545c781f4d60d9808dddcfb035",
+    "reason": "Original no-standard native cc1 RUN uses defaultGNU17; no inherited localcfg. Anonymous structs with injected member lookup are GNU extension semantics, explicitly supported by PA11 README370 and PA29 README41. Source contains no independent later-standard feature requirement. Project into GNU++11 and retain positive acceptance with ordinary nativeGNU11qualification; strictISO failure is retained externally, not interpreted as universal invalidity or required diagnostic severity. N3485 9.2p1/9.5p5 distinguish standard anonymous unions; no claim this whole source is ISO11valid.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/SemaTemplate/instantiate-anonymous-union.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "sha256": "afb71e0a7350673204ca6c089b091eda8b9f438940e3276128bf0128c0a32067",
+    "reason": "Original no-standard native cc1 RUN uses defaultGNU17; no inherited localcfg. Anonymous structs with injected member lookup are GNU extension semantics, explicitly supported by PA11 README370 and PA29 README41. Source contains no independent later-standard feature requirement. Project into GNU++11 and retain positive acceptance with ordinary nativeGNU11qualification; strictISO failure is retained externally, not interpreted as universal invalidity or required diagnostic severity. N3485 9.2p1/9.5p5 distinguish standard anonymous unions; no claim this whole source is ISO11valid.",
+    "issue": "CXX11-065"
+  },
+  "llvm-project/clang/test/CodeGen/lifetime3.cpp": {
+    "status": "later-standard-positive-unmapped",
+    "reason": "Both candidate positive projections use switch(init;condition), introduced for C++17 by P0305, absent from N3485 6.4 grammar. Whole-source default17 lifetime tests are not ISO11acceptance oracles. Original lifetime/FileCheck obligations and independent lifetime behavior remain explicitly unmet; exclusion is not a pass. No severity-based expectation flip.",
+    "sha256": "56d309ef68fd23a310b93cb107173626f00b6c34377dcd6d73459214cf06132b",
+    "issue": "CXX11-067"
+  },
+  "llvm-project/clang/test/CodeGenCXX/dereferenceable.cpp": {
+    "status": "later-standard-positive-unmapped",
+    "reason": "Two static_assert declarations omit the string literal required by N3485 7 grammar; omission is the C++17 N3928 feature. Whole-source default17 acceptance is not an ISO11positive oracle. The independent reference/class-layout and LLVM dereferenceability obligations remain unmapped, not passed.",
+    "sha256": "3ba33528d78354921044521cc1d26c2b98d5e0e8c044eaa497691598f7adacbd",
+    "issue": "CXX11-067"
+  },
+  "llvm-project/clang/test/CodeGen/pr19841.cpp": {
+    "status": "unmapped-gnu-extension",
+    "reason": "A nonstatic unknown-bound array member is a GNU/C99 flexible-array extension, not ISO11complete member type (N3485 8.3.4p1,9.2p10). No explicit course policy found for flexible-array semantics. Retain as unmapped GNU compatibility and original LLVM PHI obligation, not a required ISO11positive or a negative inferred from pedantic severity.",
+    "sha256": "57a64a44649abd5ddea379f8a57c7604bec007ebfe6874f7632b6e2de9b04e0a",
+    "issue": "CXX11-067"
+  },
+  "llvm-project/clang/test/CodeGenCXX/empty-struct-init-list.cpp": {
+    "status": "unmapped-gnu-extension",
+    "reason": "The sole member is an unknown-bound flexible array; initializing the enclosing otherwise empty class relies on GNU flexible/zero-array semantics. N3485 9.2p10 prohibits incomplete nonstatic member types; no documented course extension policy found for this combination. Whole positive remains unmapped compatibility, not a pass or automatic required-negative reclassification.",
+    "sha256": "8d4c91773e123193f077378cb6c319cd610781f48b22d1a26a8fa9179ab17a94",
+    "issue": "CXX11-067"
+  },
+  "llvm-project/clang/test/CodeGenCXX/vlt_to_reference.cpp": {
+    "status": "unmapped-gnu-extension",
+    "reason": "The nonstatic int data[] member relies on GNU/C99 flexible arrays, outside ISO11complete-member rules (N3485 9.2p10) and without explicit course policy. Native pointer/reference IR assertions remain unmet. Preserve compatibility observation; do not interpret source-specific pedantic rejection as universal C++ invalidity.",
+    "sha256": "9a3f0b6ae02633016f2bcb78bf0df92b096f17335230dffaa68c82bdd6c71d2b",
+    "issue": "CXX11-067"
+  },
+  "llvm-project/clang/test/CodeGenCXX/designated-init.cpp": {
+    "status": "unmapped-gnu-extension",
+    "reason": "Whole source relies on C99/GNU compound literals, array/nested designators, mixed positional/designated initialization and overlapping writes. These are not ordinary ISO11aggregate initialization and several exceed even standard20designators; no explicit handout policy found. Retain unsupported GNU initializer coverage and all original LLVM obligations, without candidate-based selection or automatic diagnostic expectation.",
+    "sha256": "cca1e29eb2b1616970b7e569d6d50c5c7e8554d0cb653db6c8497bf9b2d1bbeb",
+    "issue": "CXX11-067"
+  },
+  "llvm-project/clang/test/CodeGen/long_double_fp128.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "reason": "GNU _Complex scalar types are documented GCC C++extensions. PA29 specifies complex category/representations and GNU complex component operations. Only the supported x86_64Linux target RUN is projected; original other-target/mangling/FileCheck obligations remain unmet. Source has no independent later-standard feature. Qualify ordinary GNU++11 acceptance; retained strictISO rejection does not mean invalid GNUsemantics.",
+    "sha256": "c64a98aaa247cd1ecfc5b917d024945f95b0fa9bc29bc0a3c1d6c1635d6f6c48",
+    "issue": "CXX11-067",
+    "coverage": "GNU++11 object acceptance covers source-pinned documented GNU complex/anonymous-member semantics; original native IR obligations remain unmet"
+  },
+  "llvm-project/clang/test/CodeGenCXX/copy-assign-volatile-synthesis.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "reason": "Anonymous struct fields/injected lookup match PA11 README370 and PA29 README41. Source otherwise exercises C++11member/array/bit-field/volatile assignment rules without later syntax. Keep ordinary GNU++11object acceptance; volatile-copy LLVM memcpy assertions remain unmet, not claimed validated.",
+    "sha256": "32a5811efe0003fe6ccb5ef2291da954d3183fa38f73b8388e6a0ad64864754f",
+    "issue": "CXX11-067",
+    "coverage": "GNU++11 object acceptance covers source-pinned documented GNU complex/anonymous-member semantics; original native IR obligations remain unmet"
+  },
+  "llvm-project/clang/test/CodeGenCXX/member-init-anon-union.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "reason": "GNU anonymous struct injection and enclosing union member initialization are documented PA11/PA29 concessions; other anonymous-union/default-member forms are C++11. Source has no independent later syntax. Retain as ordinary GNU++11object coverage; original constructor-call/store FileCheck effects remain unmet.",
+    "sha256": "b885d14fb71f8be5108ae93ff86dbb04c8c98098f48e45438c0270c62e8ddf00",
+    "issue": "CXX11-067",
+    "coverage": "GNU++11 object acceptance covers source-pinned documented GNU complex/anonymous-member semantics; original native IR obligations remain unmet"
+  },
+  "llvm-project/clang/test/CodeGenCXX/attr-annotate2.cpp": {
+    "status": "vendor-attribute-positive",
+    "reason": "Native token-kind proof finds one _Generic token, entirely inside a balanced clang::annotate argument sequence, with no _Generic use outside attributes. N3485 7.6.1 balanced-token grammar does not require these tokens to be C++expressions; p5 gives vendor attribute behavior implementation-defined. The strict failure is Clang-specific C11processing inside its recognized attribute, not independent core invalidity. Qualify ordinary C++11object acceptance only; all original annotation metadata/FileCheck effects remain unmet.",
+    "sha256": "443e3dab6c5943d95e359921e872abace5a69106c33a96bf288459f060f174ce",
+    "issue": "CXX11-067"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wnarrowing12.C": {
+    "status": "required-diagnostic",
+    "issue": "CXX11-070",
+    "sha256": "5948f29382267bce06e8719e8e675110eca7300bcf357ec1187c4ee459086b26",
+    "reason": "N3485 8.5.4p3/p7: list-initializing bool/char/char16_t/char32_t constructor arguments from nonconstant double requires forbidden narrowing. GCC dg-warning severity does not make the translation unit a valid-positive oracle. Any ordinary compiler diagnostic satisfies the required obligation;cppgm already diagnoses it."
+  },
+  "llvm-project/clang/test/CXX/lex/lex.literal/lex.ext/p11.cpp": {
+    "status": "unmapped-gnu-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "7ecd9c1c1264353551c63450ad2745a6ffc8e492309e3683883fe7bc33a0c9d7",
+    "reason": "The CharT,type-dependent character pack string literal operator template is a GNU extension, outside N3485 13.5.8p5 single non-type char-pack literal-operator-template form. No explicit course policy found for the GNU string-template form. Preserve original explicit11 warning/acceptance as extension compatibility, not mandatory ISO11 acceptance or a negative inferred from pedantic severity."
+  },
+  "llvm-project/clang/test/CXX/temp/temp.res/temp.dep/temp.dep.type/p1.cpp": {
+    "status": "mixed-later-standard-positive-unmapped",
+    "issue": "CXX11-079",
+    "sha256": "28b89b261a2f208de534bfd015114beae15e642e8bb8a9807dc4fc7ebbb5b672",
+    "reason": "Whole source combines valid CWG1056 current-instantiation examples with a missing typename for a type outside current instantiation (N3485 14.6p2) and a declarative nested-name-specifier naming an alias template. Its own expected warnings acknowledge those extension cases. No whole-source ISO11 acceptance claim; independent valid prefix remains available for later slice coverage. This is not proof that the valid prefix passed."
+  },
+  "llvm-project/clang/test/Preprocessor/macro-reserved-cxx11.cpp": {
+    "status": "not-required",
+    "issue": "CXX11-079",
+    "sha256": "7cac27b8bb165726a981346d7df3fa13563aee74c1ad553d31b18010aa1066ad",
+    "reason": "Defines macros lexically identical to for, final and override. N3485 17.6.4.3.1p2 forbids keyword/Table3 identifier macro definitions and 17.6.4.3p2 makes defining names in their reserved context undefined behavior. Neither silent positive acceptance nor a mandatory diagnostic is a portable correctness oracle; retain raw warning/strict-error observations."
+  },
+  "llvm-project/clang/test/Sema/integer-overflow.cpp": {
+    "status": "unmapped-gnu-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "7d8457b83b6a38eb7c56d768ea9018d74d36a14c64cb0156bcb27de98236acbd",
+    "reason": "Line16 uses a C99 compound literal (long long){...}, outside ISO11 expression grammar (N3485 5.2). No explicit compound-literal course policy found. Keep original native warning/acceptance and raw qualification failure as unmapped extension coverage, not automatic mandatory-negative reclassification."
+  },
+  "llvm-project/clang/test/Sema/nullability-and-template-deduction.cpp": {
+    "status": "unmapped-vendor-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "1173d95e5c5b82d4ea949e35a58423857599d391dae167ef3040308f8baf4d75",
+    "reason": "The _Nonnull type nullability specifier is a Clang extension outside the ISO11 declarator/type qualifier grammar (N3485 7.1.6 and8.3). No mapped course contract found. Preserve the vendor-positive projection as unmapped, not required ISO11 acceptance."
+  },
+  "llvm-project/clang/test/SemaCXX/return-stack-addr.cpp": {
+    "status": "mixed-later-standard-positive-unmapped",
+    "issue": "CXX11-079",
+    "sha256": "eb0e376512e40aa324aab3eb62320f3ff0ba52da4df707d68320ee0607877fe4",
+    "reason": "Whole default-mode source includes initialized lambda captures on lines188/193, introduced by N3648 for C++14; N3485 5.1.2 capture grammar has no initializer. Preserve the warning/lifetime obligations and potential valid prefix as unexecuted rather than claiming whole-source ISO11 positive acceptance."
+  },
+  "llvm-project/clang/test/SemaCXX/warn-memset-bad-sizeof.cpp": {
+    "status": "unmapped-gnu-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "fe3e49e5ebd88b17c20b421e15608036658f662f22bc5caa68dabd8d060c4de7",
+    "reason": "Whole source uses GNU typeof and statement expressions, outside ISO11 primary/type grammar (N3485 5.1 and7.1.6). Original no-standard native RUN uses GNU default mode; projecting to strict ISO11 creates native errors too. No explicit course policy found for these forms. Preserve raw normal/strict results and optional memset warning obligations as unmapped GNU coverage."
+  },
+  "llvm-project/clang/test/SemaCXX/warn-variable-not-needed.cpp": {
+    "status": "later-standard-positive-unmapped",
+    "issue": "CXX11-079",
+    "sha256": "4da83b6af72c401377dce33ce39ee15084dde66588e5d221097c65852f1a3de3",
+    "reason": "Line7 declares a variable template, a C++14 feature introduced by N3651; N3485 14p1 permits templates of functions/classes/aliases, not variables. Preserve original default-mode acceptance as later-language coverage, not an ISO11-positive obligation."
+  },
+  "llvm-project/clang/test/SemaTemplate/instantiate-pure-virtual-function.cpp": {
+    "status": "mixed-later-standard-positive-unmapped",
+    "issue": "CXX11-079",
+    "sha256": "9bd6d628ab033a82c41237ffb06f719f06c03e71ec8e4d0eefeb8cc28ba3b5ff",
+    "reason": "The whole source uses constexpr void functions (C++14 relaxation) and constexpr virtual functions (C++20 P1064). N3485 7.1.5p3 requires literal return type and disallows virtual constexpr functions. Both native11 and cppgm reject; do not count the default-mode whole source as ISO11-positive or silently discard its independently valid later-function-template slice."
+  },
+  "llvm-project/clang/test/SemaCXX/warn-vla.cpp": {
+    "status": "unmapped-gnu-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "44dfd0d6d3238a265498ca7a4634c62f298ae276ebd30cc17ab5f8b8e308e673",
+    "reason": "The original no-standard native RUN enables -Wvla and exercises GNU variable-length arrays, including dependent templates. N3485 8.3.4p1 requires a converted constant expression bound. No documented course VLA policy found. The explicit -Wvla keeps this warning nonfatal even under pedantic-errors, so strict success is not an ISO11-validity proof; retain as unmapped extension coverage, independent of cppgm rejection."
+  },
+  "llvm-project/clang/test/Sema/attr-nomerge.cpp": {
+    "status": "not-required-vendor-attribute-semantics",
+    "issue": "CXX11-079",
+    "sha256": "54b49080f7df31182dc914048065f197542c42ee7da33a429d980da291f52723",
+    "reason": "All active expected errors constrain clang::nomerge argument/appertainment processing. N3485 7.6.1p5 makes nonstandard attribute behavior implementation-defined; balanced attribute-token sequences do not create a mandatory core diagnostic for these vendor rules. Preserve original expected errors as unmet vendor semantics, not required ISO11 diagnostics."
+  },
+  "llvm-project/clang/test/Parser/extra-semi-resulting-in-nullstmt.cpp": {
+    "status": "vendor-attribute-positive",
+    "issue": "CXX11-079",
+    "sha256": "78fc1c23d17fbb4003a95b50ffda1f30c5add84c4276a0bcb58f9995ff3cd38a",
+    "reason": "The fallthrough and clang::fallthrough tokens appear in balanced attribute-specifiers on null statements. N3485 7.6.1p5 makes otherwise unspecified attribute behavior implementation-defined; this syntax is valid in11 even though standardized fallthrough semantics arrive in17. Native pedantic extension warning is not a mandatory language error. Ordinary native11 qualification retains language object acceptance only; no fallthrough warning/effect parity."
+  },
+  "llvm-project/clang/test/SemaCXX/switch-implicit-fallthrough-per-method.cpp": {
+    "status": "vendor-attribute-positive",
+    "issue": "CXX11-079",
+    "sha256": "45dcc185fe3acfe098401be3edddade0f4e08771dae9bc87e84b3b4cbdd22c90",
+    "reason": "The fallthrough and clang::fallthrough tokens appear in balanced attribute-specifiers on null statements. N3485 7.6.1p5 makes otherwise unspecified attribute behavior implementation-defined; this syntax is valid in11 even though standardized fallthrough semantics arrive in17. Native pedantic extension warning is not a mandatory language error. Ordinary native11 qualification retains language object acceptance only; no fallthrough warning/effect parity."
+  },
+  "llvm-project/clang/test/SemaCXX/complex-init-list.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "dc5fd5ad3a01cad2633d30b7c7f486a3881d6b55fd504789404307cf64836585",
+    "reason": "Source uses GNU _Complex float initialized by two scalar components. GNU complex category/component support is documented by PA29 README64-72/384-390; retain visibly as GNU11 extension acceptance, not ISO11 positive validity. The raw strictISO extension rejection remains historical.",
+    "coverage": "Documented GNU complex object initialization coverage; not an ISO11-positive claim"
+  },
+  "llvm-project/clang/test/SemaCXX/warn-reorder-ctor-initialization.cpp": {
+    "status": "documented-gnu-extension-positive",
+    "issue": "CXX11-079",
+    "sha256": "1dd1f3adca738f2c0c87ad36767c3ccab96169f59a8d8e4e763685a337448b5d",
+    "reason": "Anonymous structs/unions on lines116/135 use injected member names, explicitly documented by PA11 README370 and PA29 README41. Keep GNU11 object acceptance with ordinary nativeGNU qualification, distinct from retained failed strictISO observations; original reorder warnings remain ungraded.",
+    "coverage": "Documented GNU anonymous struct/union member initialization; no warning parity"
+  },
+  "llvm-project/clang/test/SemaCXX/unreachable-catch-clauses.cpp": {
+    "status": "reviewed-iso-cxx11-positive",
+    "issue": "CXX11-079",
+    "sha256": "cda1fda2399438d53c8ba2ac6406d29d45cbf2b709ff27b495ecb1a07db86703",
+    "reason": "Backslash-newline splicing extends a // comment, as required by N3485 2.2p2 before comment removal (2.2p3). No language violation follows. Native -pedantic-errors escalates optional -Wcomment; suppress only that optional warning for separate strict qualification, preserving all original normal-run flags.",
+    "qualification_flags": [
+      "-pedantic-errors",
+      "-Wno-comment"
+    ]
+  },
+  "llvm-project/clang/test/SemaCXX/warn-self-move.cpp": {
+    "status": "reviewed-iso-cxx11-positive",
+    "issue": "CXX11-079",
+    "sha256": "00e16f1b296d9f101250d01f0a661ad3095e3d73cc48c578d8e0cc85ed872cff",
+    "reason": "Backslash-newline splicing extends a // comment, as required by N3485 2.2p2 before comment removal (2.2p3). No language violation follows. Native -pedantic-errors escalates optional -Wcomment; suppress only that optional warning for separate strict qualification, preserving all original normal-run flags.",
+    "qualification_flags": [
+      "-pedantic-errors",
+      "-Wno-comment"
+    ]
+  },
+  "llvm-project/clang/test/CXX/lex/lex.literal/lex.ext/p4.cpp": {
+    "status": "required-diagnostic",
+    "issue": "CXX11-079",
+    "sha256": "c5f5707507d29694773cefcd7c49e4d0471755cd6c823ef5d0514c2c9f5385bc",
+    "reason": "The cooked long-double literal operator call for 1e1000000_x1 forms 1e1000000L under N3485 2.14.8p4. Its scaled value is outside representable long-double range, so 2.14.4p1 makes the program ill-formed. Raw/template literal forms elsewhere need no numeric conversion, but do not erase this mandatory whole-TU diagnostic. Clang normal warning and cppgm normal error both satisfy it; positive acceptance is not mandatory."
+  },
+  "llvm-project/clang/test/SemaCXX/storage-class.cpp": {
+    "status": "required-diagnostic",
+    "issue": "CXX11-079",
+    "sha256": "0ae62e0b3313c710ec63a68745a68e89f4463380b805b6820762e45e3c8a5976",
+    "reason": "extern struct Test1 {}; has an empty init-declarator-list. N3485 7.1.1p1 requires a nonempty list when a storage-class-specifier appears, except the specified static anonymous-union case. The declared Test1 class is not that exception. Any ordinary diagnostic satisfies the rule; native expected-warning severity does not make whole-source acceptance valid."
+  },
+  "llvm-project/clang/test/Parser/cxx2c-variadic-friends-ext-diags.cpp": {
+    "status": "required-diagnostic",
+    "issue": "CXX11-079",
+    "sha256": "a3ff94e342437131eb3488537105c94a308ffafd1e2f475edfcd47bd57081274",
+    "reason": "The explicit C++11 RUN exercises comma-separated/pack friend type declarations introduced by C++26 P2893R3. N3485 11.3p3 only permits one elaborated/simple/typename type specifier for a nonfunction friend. This is a later feature, not a retroactive DR. The required ISO11 diagnosis may be a normal warning or error; active pre2c-warning annotations are not a positive acceptance oracle."
+  },
+  "llvm-project/clang/test/CXX/temp/temp.decls/temp.friend/p5.cpp": {
+    "status": "required-diagnostic",
+    "issue": "CXX11-079",
+    "sha256": "c8992ea5dfe8e198844fe13ee9557f73fbe0e70021f592d44c89c1abd5e213b3",
+    "reason": "test2 defines ordinary member A<char>::f inside an explicit class specialization, and its body calls private C::foo. C befriends A<T>::g, not f. N3485 14.5.4p5 requires matching member name/kind/signature for friendship in explicit specializations; 11.3p1 grants private access only to nominated friends. Under14.7.3p5, members of the explicit class specialization are defined as normal class members, so this non-template f body needs diagnosis even if unused. Clang warns that dependent member friendship is unsupported; that normal diagnostic satisfies the whole-TU obligation. Independent valid dependent friend declarations remain unproven by this negative projection."
+  },
+  "llvm-project/clang/test/CXX/temp/temp.decls/temp.class.spec/p9.cpp": {
+    "status": "standards-review",
+    "issue": "CXX11-050",
+    "sha256": "0b0d72e5ad0a07db1a7a647b28fa76d75eb238e5c2e42a0a90593539a2a11abc",
+    "reason": "The required acceptance of X<1,1> depends on deduction between primary char parameters and an int parameter of X<C1,C1>; int_values has the inverse int/unsigned-char mismatch. CWG1647 explicitly says partial-specialization non-type argument type agreement/conversion is unspecified and remains drafting in primary revision121a(2026-10-10). N3485 14.5.5.1p2 delegates matching to deduction, without resolving this exact type-agreement issue; no adopted1770/2091 rule resolves1647. GCC15 and cppgm reject the original negative-array assertion; Clang21 accepts. Preserve raw outcomes as standards review rather than require conversion behavior. A separate matching-type PA17:100 neighbor tests unambiguous partial selection and explicitly does not resolve1647."
+  },
+  "llvm-project/clang/test/CXX/dcl.dcl/basic.namespace/namespace.udecl/p10.cpp": {
+    "status": "not-required",
+    "issue": "CXX11-CI-IFNDR-namespace-udecl-p10",
+    "sha256": "3d89bf598aff69d22d6ab475ad3f0ae142d9157471db5aa1541cdd7f07c1247f",
+    "reason": "Unused PR14768::Col<eT> contains using Col<eT>::operator(), whose qualifier is the current class itself. N3485 7.3.3p3 requires a base class, and no generated specialization can make a class its own base; the template is never instantiated, so14.6p8 makes this IFNDR. Adopted CWG852/P1787R6 permits dependent-base deferral but retains the base-class requirement(currentnamespace.udecl3); it does not permit a self-qualified member using. Faithful unused reduction preserves Clang acceptance, and explicit Col<int> instantiation makes Clang reject the self-using; GCC15/cppgm reject both. Native acceptance of this wholeTU is not mandatory. Its independent namespace prefix is retained verbatim as required PA6:200 metadata fixture; no whole-file pass is claimed."
+  },
+  "llvm-project/clang/test/SemaTemplate/non-integral-switch-cond.cpp": {
+    "status": "not-required",
+    "sha256": "dc214e458ebf0c95b45fa46a566e095e9d9853780abe5a6628807ca609d67053",
+    "reason": "foo<T>::run contains switch(Bad) with a complete fixed nondependent class NOT_AN_INTEGRAL_TYPE that has no conversion functions. No instantiation or useof foo/run occurs. Every generated run specialization is invalid, and original14.6p8 permits IFNDR; its own accompanying classX example says fixednondependent memberbodyerrors maybediagnosedbeforeinstantiation. Adopted1850(Nov2014) adds hypotheticalnondependent illformedinstantiation IFNDR; currenttemp.res6.1/6.7 andtemp.pre8.4 explicitlycovertemplatedmembers. Neither originalnorlatestcontractrequiresdiagnostic timing for this uninstantiatedalwaysinvalidbody. No host-consensus premise."
+  },
+  "llvm-project/clang/test/SemaCXX/address-space-placement.cpp": {
+    "status": "not-required",
+    "sha256": "374230f74bfa3965a9a8ec12f42adee501ddbad9369bd5b996c852fcbf7b0fe3",
+    "reason": "Allactive expected-errors attachto clang::address_space-specific appertainment/automaticaddressspace rules. N34857.6.1p3/p5 makes scopedvendorattribute behavior implementationdefined/conditionallysupported; no ISOdefinition of clang::address_space mandatesClangsemantics. Attributeclauses arebalancedliteral tokens andgeneric placements havegrammarproductions, includingusing-directive attributes. Thetwo variabletemplates are C++14syntax explicitlyacceptedincourseC++11byPA17README220ff, so they cannot independently supply mandatorycourseC++11negative. Vendorwarning/errorseverity isnotlanguageparity. This wholefilehasno establishedsharedrequirednegativeoracle; originalvendorobligationsremainunmet ratherthanpassed."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alignas1.C": {
+    "status": "required-diagnostic",
+    "sha256": "e34d9cb61e6cc0ee064e08194b50454e7449e2f57b78a7fe9122d6341a6452da",
+    "reason": "The two alignas-specifiers appertain to typedef array types, not variables, data members or enum/class heads. N3485 7.6.2p1 and adoptedCWG1437 restrict the permitted declarations. ISO11 requires a diagnostic; normal GCC warnings and cppgm rejection both satisfy it. This is not a required acceptance oracle for the GNU aligned-typedef extension."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alignas2.C": {
+    "status": "not-required",
+    "sha256": "fa3112817e182eaa45051e5fddaf9a65871527416ede93e9b0e09abb36977444",
+    "reason": "The fixed typedef appertainment of alignas(16) is forbidden under adoptedCWG1437 regardless of T<float>. Under adoptedCWG1850 the hypothetical-instantiation/nondependent-construct IFNDR rule has no uninstantiated-template proviso, so later BV2<BVector> instantiation does not establish a mandatory diagnostic obligation. GCC extension layout assertions are not required ISO11 acceptance. Preserve original normal warning/acceptance and cppgm rejection; exclude the invalid positive oracle without counting a compiler pass."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alignof3.C": {
+    "status": "required-diagnostic",
+    "sha256": "01c8f42d4c3232cf5a2a1d86077ec31e58e8410ef15b91746d0954315667875f",
+    "reason": "N3485 5.3.6p1 requires alignof operand to denote a complete object type, array thereof or reference to one. void(void) is a function type, so this expression requires a diagnostic. The original dg-warning is a diagnosed GCC extension; normal warning or rejection both satisfy the ISO11 negative."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/elab-enum-base.C": {
+    "status": "required-diagnostic",
+    "sha256": "e4755d1de35315c134c351e7a7036398a500e75fc24c9bc04cf708c5e7250ae4",
+    "reason": "The typedef declaration combines a fixed-underlying enum head without enumerators with a following typedef declarator. N3485 7.2p1 opaque-enum grammar requires a standalone semicolon after enum-base, while 7.1.6.3 elaborated enum grammar contains no enum-base. No matching11form permits this combined declaration. Require any normal diagnostic; GCC extension warning and cppgm rejection both satisfy it."
+  },
+  "llvm-project/clang/test/SemaTemplate/function-pointer-qualifier.cpp": {
+    "status": "standards-review",
+    "issue": "CXX11-092",
+    "sha256": "4a6fc8ac147b415c62117f9d642c8574fb5db5f073f552ef3bb16b00505d401b",
+    "reason": "The coupled overloads deduce a function type through const T**. CWG1584 remains drafting in primary revision 121a (2026-10-10); its May 2015 consensus note has no adopted resolution. Adopted CWG295 ignores cv-qualification added to an already known function type, but does not resolve deduction from this cv-qualified pattern. cppgm permits the const-function deduction and finds the original call ambiguous; GCC15/Clang21 reject the single const-pattern deduction and select the unqualified overload. Shared required C++11 acceptance of the original whole file is therefore not established. Preserve its original failure as standards review, with no compiler pass claimed. Required PA6/PA14 controls independently preserve adopted295 known-function aliases/explicit substitution and ordinary object qualification rejection."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-ctor11.C": {
+    "status": "required-diagnostic",
+    "reason": "The instantiated B<A&&> member-template constructor binds a converted A temporary to its reference member. Adopted CWG1696 (November 2014), also resolving1815, makes that binding ill-formed. The old GCC acceptance oracle predates or fails to apply the DR. GCC15 still permits the extension but emits the relevant normal diagnostic with -Wextra. Both compilers therefore receive the same reviewed warning flag and must diagnose; severity, wording, count and recovery are not parity obligations. Original fixed-manifest results remain retained, and required course regressions cover the invalid binding and valid reference neighbors.",
+    "issue": "CXX11-102",
+    "sha256": "df5886e2caed07ba83ef4606c5a9205effdeef8132efcc0d9b611e7e20060e41",
+    "diagnostic_options": [
+      "-Wextra"
+    ]
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-ice18.C": {
+    "status": "required-diagnostic",
+    "reason": "The ordinary Task constructor definition binds a TaskStaticData prvalue to its const-reference member. Adopted CWG1696 (November 2014), also resolving1815, makes that binding ill-formed. The old GCC acceptance oracle predates or fails to apply the DR. GCC15 still permits the extension but emits the relevant normal diagnostic with -Wextra. Both compilers therefore receive the same reviewed warning flag and must diagnose; severity, wording, count and recovery are not parity obligations. Original fixed-manifest results remain retained, and required course regressions cover the invalid binding and valid reference neighbors.",
+    "issue": "CXX11-102",
+    "sha256": "cb52a770a42bd05b4181e26bf09f6a2f30fa7027a1c08c215d538037f0267773",
+    "diagnostic_options": [
+      "-Wextra"
+    ]
+  },
+  "llvm-project/clang/test/CXX/except/except.spec/p13-friend.cpp": {
+    "status": "valid-baseline-limitation",
+    "sha256": "1652adbdb3a7737f05e12ce2c2d0b652d48cf01f467553d932ebcba1b9a6938e",
+    "issue": "CXX11-105",
+    "reason": "Valid under adopted CWG1330 (doc/cwg/cwg-1330.txt): exception specifications are complete-class contexts, including later constexpr static members. Both friend exception specifications agree with the preceding namespace declarations. Pinned Clang21 rejects because its member mapping has not instantiated x; GCC15 also rejects the ordinary late-member case. Preserve the complete original as required PA17:300 control300-friend-noexcept-original-complete-class-context.t, plus ordinary and templated runtime controls in PA16/PA17. This source is excluded from BOTH paired timing roles because the upstream compiler cannot qualify its valid-program acceptance; it is an upstream baseline limitation, not a cppgm failure or a language pass in the paired suite. Original 802-case observations and native rejection are retained in the evidence root."
+  },
+  "llvm-project/clang/test/SemaTemplate/qualified-id.cpp": {
+    "status": "not-required",
+    "sha256": "f4a45ddbba2e574fd85ea10f1af3cdfee68b1ea52703f4297d78924052b0052e",
+    "issue": "CXX11-106",
+    "reason": "N3485 7.1.6.3p1 forbids the standalone qualified class Outer2<V>::Inner elaborated-type declaration in the unused PR12291 template for every specialization. No valid specialization can be generated and none is instantiated; 14.6p8 makes it ill-formed, no diagnostic required. A mandatory whole-TU diagnostic is unjustified. Preserve the exact independent valid prefix as required PA14:100 control100-qualified-id-original-valid-prefix.t, with defined runtime helpers. This exact-source IFNDR exclusion applies to BOTH paired roles; the excluded original is not reported as a pass."
+  },
+  "llvm-project/clang/test/CXX/class.derived/class.member.lookup/p9.cpp": {
+    "status": "valid-baseline-limitation",
+    "sha256": "cf378ba68a57a57f4c280be3f8a32e1a5ad5152acc623cfbda54a8f0f2a41db6",
+    "issue": "CXX11-109",
+    "reason": "N3485 10.2p3/p6 merges the same designated ClsA::g declaration found through the two public using declarations; 10.2p9 and 10.1 provide ONE shared virtual ClsA subobject. There is no ambiguous base under 5.2.5p5, and 5.2.2p4 does not perform a second access/ambiguity check on the this conversion. CWG39 and the complete adopted N1626 resolution are offline in doc/cwg/. Pinned Clang21 rejects this valid original due to stale lookup ambiguity handling; GCC15 also rejects related valid static forms. Preserve the ENTIRE original translation in required PA23:100 control100-member-using-shared-virtual-original.t, shared-state/address runtime proof, and PA22 static-positive/nonvirtual-required-negative controls. Exclude this exact source from BOTH paired timing roles because upstream cannot qualify valid acceptance. Original native failures and prior800-case observations remain recorded; the excluded case is not a paired-suite pass."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alignas15.C": {
+    "status": "not-required",
+    "sha256": "f8c231b78bdbec2967dbf121de8a3b315881c7f728a23f83f1ed78c93d8211cb",
+    "issue": "CXX11-113",
+    "reason": "After adopted CWG2354, enum alignas(alignof(T)...) is invalid for every nonempty type pack; alignof(T) cannot yield a zero no-effect alignment. Only an empty expansion can remove the forbidden enumeration alignment. The original instantiates A<>. N3485 14.6p8 unconditionally makes a variadic template ill-formed, no diagnostic required when every valid specialization requires an empty pack; unlike the preceding sentence, this rule is not limited to unused templates. N3485 1.4p2 places no requirements on an implementation for such a program. Native acceptance/recovery or rejection is not a mandatory C++11 outcome. Exclude this exact source from BOTH paired roles, not as a pass; preserve earlier4110-case observations and fresh parent/candidate/GCC/Clang outcomes. Independent valid empty/nonempty alignment packs and required invalid constraints remain in110 PA15/PA17 controls; ordinary enum-alignas negatives remain PA6:200, and ordinary fundamental-type misapplication is required PA11:300 control300-alignment-specifier-on-fundamental-type-bad.t."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alignas16.C": {
+    "status": "not-required",
+    "sha256": "90cc63612358657a10f9ca19d2ad88950abf174381bd049a11d45a4d558aa819",
+    "issue": "CXX11-113",
+    "reason": "The post-int alignas(T...) appertains to the fundamental type under N3485 7.1p1/7.6.1p5, which is not a permitted subject in 7.6.2p1. Every nonempty expansion is invalid; only the empty expansion removes that specifier. N3485 14.6p8 unconditionally makes a variadic template ill-formed, no diagnostic required when every valid specialization requires an empty pack. The original A<int> instantiation does not remove that separate NDR violation. N3485 1.4p2 places no requirements on an implementation for such a program. Native acceptance/recovery or rejection is not a mandatory C++11 outcome. Exclude this exact source from BOTH paired roles, not as a pass; preserve earlier4110-case observations and fresh parent/candidate/GCC/Clang outcomes. Independent valid empty/nonempty alignment packs and required invalid constraints remain in110 PA15/PA17 controls; ordinary enum-alignas negatives remain PA6:200, and ordinary fundamental-type misapplication is required PA11:300 control300-alignment-specifier-on-fundamental-type-bad.t."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/Wnarrowing19.C": {
+    "status": "not-required",
+    "reason": "The sole f template is never instantiated. Its result expression directly list-initializes S(int) from the fixed double return type of id(double). Floating-to-integer conversion is always narrowing (N3485 8.5.4p7), independent of the unused template parameter, so no valid specialization exists. N3485 14.6p8 makes this unused template IFNDR; 1.4p2 imposes no implementation requirements. Eager diagnostic timing is not required. Ordinary non-template narrowing and a valid exact-type neighbor remain required in PA12:100.",
+    "issue": "CXX11-118",
+    "sha256": "16fa49c8d410bc54beee654fd149b7ddeae0d21de361e5a8b9855ac141525e66"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-61.C": {
+    "status": "not-required",
+    "reason": "The sole f template is never instantiated and its body is independent of T. e denotes class c, while e::d denotes unrelated class a; return copy-initialization cannot convert a to c (N3485 6.6.3p2/8.5). c has no converting constructor; a private conversion to int cannot produce c. No specialization is valid, so N3485 14.6p8 makes the unused template IFNDR and1.4p2 imposes no implementation requirements. Preserve independent valid member aliases in PA12:400 and a mandatory ordinary return-conversion rejection in PA12:400.",
+    "issue": "CXX11-118",
+    "sha256": "cdc6b36e31f79e1b5444271e5eb81fc8629314d9b3896c631248fa8a1a9c5d0a"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-33.C": {
+    "status": "valid-baseline-limitation",
+    "sha256": "95ae8b8077420fdfab654fec99fa6cf8e1e891c0c2e4da8fc389994691f64a35",
+    "issue": "CXX11-126",
+    "reason": "N3485 14.3p8 and 14.5.3p4-p6 permit the argument pack expansion;14.5.7p2 and adopted CWG1558 retain the dependent alias template-id until substitution. The concrete call f<int,int> has parameter tail<int,int>, which is list<int>. The old dg-error tests the unadopted prohibition discussed by open CWG1430, not a required C++11 diagnostic. This is compile-only; a definition of f may be supplied in another translation unit. Preserve the ENTIRE original as PA17:200 general200-gcc-erased-alias-original.t and a defined runtime call control200-alias-erased-first-argument-defined-call.t. GCC15 and Clang21 reject this valid source; exclude its exact hash from BOTH paired roles as an upstream baseline limitation, never as a language pass. Original fixed4102-manifest observations and native rejection remain retained."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-37.C": {
+    "status": "valid-baseline-limitation",
+    "sha256": "01f4fe9be2415c7d45182a4bca42f9eb809e90d7868876e845811bed55e9ea35",
+    "issue": "CXX11-126",
+    "reason": "N3485 14.3.3p1 explicitly permits an alias template as a template-template argument, and p3 lets the variadic template-template head match C fixed parameters. D<C> binds C without requiring C to be identical to another template; unresolved CWG1286 alias-template identity is not exercised. N3485 14.5.3/14.5.7 and adopted1558 permit the deferred member alias; D<C>::type<int,char> is C<int,char>, then B<int,char>::type, then A<char>. Open CWG1430 supplies no adopted rejection rule. Preserve the ENTIRE original as PA17:300 general300-gcc-template-template-alias-original.t and instantiated runtime control300-alias-fixed-template-template-argument-defined-use.t. GCC15 and Clang21 reject this valid source, so exclude its exact hash from BOTH paired roles as a baseline limitation, not a compiler failure or paired-suite pass. Preserve raw4102 outcomes."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic178.C": {
+    "status": "not-required",
+    "sha256": "a0ce9b8c0c0c2c226b84adcf4255bf82408de34375b3a61e36a065c42beb137d",
+    "issue": "CXX11-126",
+    "reason": "The primary a has exactly two parameters. Any well-formed argument list of the partial a<b,c,d...> therefore requires d to be empty. N3485 14.6p8 makes an empty-only-valid variadic template ill-formed, no diagnostic required, even if instantiated; if no valid specialization exists at all, its unused no-valid-specialization rule also applies. Do not infer a required diagnostic from the old dg-error or require acceptance of the bad partial. Exclude this exact source from BOTH paired roles, not as a pass, retaining raw4102 observations. Required PA17:100 control100-partial-specialization-nonempty-pack-defined-use.t exercises a genuine variadic primary with nonempty d; PA14:100 control100-fixed-template-concrete-excess-arguments-reject.t requires diagnosis of an ordinary concrete fixed-head overflow outside an invalid unused template."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/vt-57626.C": {
+    "status": "not-required",
+    "sha256": "5e466b40e5747dd86b62026b717928ed835b54de39e96627522a4a93881b5623",
+    "issue": "CXX11-126",
+    "reason": "The unused constructor default template argument decltype(bar<Term,Args...>(&Term::multiply)) has no valid specialization: empty Args omits the required template-template slot, while every nonempty typename pack element is a type argument (N3485 14.3.1p1), not a class/alias template name (14.3.3p1). Adopted CWG2746 (March2024; full text doc/cwg/cwg-2746.txt) explicitly makes an unused default template argument with no valid specialization ill-formed, no diagnostic required. No constructor/default is used in this source. This reason does not assume that a permanently invalid default rules out every conceivable function specialization. Exclude this exact source from BOTH paired roles without counting it as a pass; retain raw4102 outcomes. PA22:300 controls300-alias-concrete-template-argument-kind-reject.t and300-alias-concrete-member-pointer-template-argument.t retain required concrete wrong-kind diagnosis and valid member-pointer runtime behavior."
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-63.C": {
+    "status": "not-required",
+    "reason": "Under adopted P1787R6 [basic.lookup.qual], type-only lookup applies to an identifier immediately followed by ::. The first B in B<B>::type is followed by < and ordinary lookup finds the bool template parameter; [temp.names] expressly excludes nested-name-specifiers from its forced template parsing in type-only contexts. typename does not recover outer ::B. No substitution can make enable_if_t produce the required type. The unused variant constructor has a mandatory unnamed non-type template parameter whose TYPE uses this alias, not merely an invalid default, so no specialization can be valid. main uses only the ordinary default constructor; N3485 14.6p8 therefore makes the source ill-formed, no diagnostic required. This adopted-rule conclusion is distinct from the historical N3485 3.4.3p1 broad 'name preceding ::' type-only-lookup question; incomplete forward declarations alone and assumptions that dependent alias uses never substitute are not relied on. Exclude this exact source hash from BOTH timed roles without counting it as a pass; retain all raw original/native observations. Required PA17:200 controls200-alias-hidden-template-renamed-parameter.t,200-alias-hidden-template-global-qualification.t,200-alias-hidden-template-instantiated-member-bad.t preserve valid lookup/substitution and concrete missing-member diagnosis. Full P1787R6 and CWG1839 adoption evidence are already shipped under doc/cwg/.",
+    "issue": "CXX11-125",
+    "sha256": "20599d63c46efcda86e43101cf124db441a2254f40ffd551c6c7a5399135e71e"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/attr-fallthrough2.C": {
+    "status": "later-attribute-diagnostics",
+    "reason": "This is explicitly the C++26 P2552R3 fallthrough rule, applied by a vendor in11 mode. In original11 an unknown standard attribute may be ignored; mandatory later attribute-placement diagnostics are not an original11 obligation. Core switch control-flow remains ordinary required coverage.",
+    "issue": "CXX11-FINAL-attr-fallthrough2",
+    "sha256": "1f779e10ddf9ff61d197f65e1b15770ff37035a10ebb5a2932e7155bf5147eff",
+    "primary_basis": [
+      "N3485 7.6.1; original source P2552R3 note"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-arith-overflow2.C": {
+    "status": "course-constexpr-superset",
+    "reason": "The expected negative is assignment during constexpr evaluation through GNU overflow builtins. PA16 expressly permits local variables, assignments and loops as a strict evaluation superset. Reintroducing an old body restriction is not a course correctness repair. Actual invalid/overflow constant uses remain checked.",
+    "issue": "CXX11-FINAL-constexpr-arith-overflow2",
+    "sha256": "a092bf40f30214df60fdd8516b6378c3fc032b6c19863f14433d305754b258d4",
+    "primary_basis": [
+      "PA16 README evaluation-superset paragraph; N3485 7.1.5 original body restriction"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-builtin2.C": {
+    "status": "unmapped-vendor-constexpr-query",
+    "reason": "The GCC constant_p query folds differently when its caller is known during nested constexpr invocation. PA7 promises queries over propagated integral expressions, not every GCC context-sensitive interprocedural query behavior. This source tests a GNU intrinsic extension, not an ISO constexpr identity obligation. Its ordinary identity arithmetic is separately required.",
+    "issue": "CXX11-FINAL-constexpr-builtin2",
+    "sha256": "b76ceeed7d2c0f3cd404ca818a29e2f9bc8ac3350c00537573aaa6876f6d83ae",
+    "primary_basis": [
+      "PA7 README GNU constant_p query boundary; PA29 selected hosted concessions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-ctor19.C": {
+    "status": "course-constexpr-superset",
+    "reason": "The only demanded errors forbid local enum/class typedef declarations in unused constexpr constructor bodies. PA16 permits nonempty evaluation bodies. The decision does not rely merely on these templates being unused, and does not waive any actual invalid constant object.",
+    "issue": "CXX11-FINAL-constexpr-ctor19",
+    "sha256": "b515646df682e2d56bf837c6b5dae91a0a09efa4f5662cd0bd2bef82ba400358",
+    "primary_basis": [
+      "PA16 README evaluation-superset paragraph"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-data1.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "The sole old negative bans merely declaring a constexpr member in a nonliteral enclosing class. Adopted CWG1684 removes that enclosing-class constraint. This compiler follows the adopted correction; GCC15 in11 retains the earlier restriction. The ordinary literal pixel/Length examples remain covered; no nonliteral constexpr object is made valid.",
+    "issue": "CXX11-FINAL-constexpr-data1",
+    "sha256": "f22ea1c0f434a837aaf5a21472ef2b3ec63bee63b09454721bdb79f8bc7b0df2",
+    "primary_basis": [
+      "N3485 7.1.5p8; full doc/cwg/cwg-1684.txt, applied WP February2014 (statusC++14, not mislabeled a DR)"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-diag5.C": {
+    "status": "course-constexpr-superset",
+    "reason": "The marked errors demand that constexpr constructor bodies be empty and reject a bare return. PA16 explicitly supports a wider body model. The nonliteral subobjects do not create an actual constexpr object in this source; invalid actual objects still diagnose.",
+    "issue": "CXX11-FINAL-constexpr-diag5",
+    "sha256": "02b0f0ea2200fb8810bff6af1db9199ad74dce895ca4252c8aa4412632e7476e",
+    "primary_basis": [
+      "PA16 README evaluation-superset paragraph"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-memchr.C": {
+    "status": "unmapped-vendor-constexpr-search",
+    "reason": "This source requires GNU builtin memchr to be a constexpr byte-search operation. ISO11 neither defines the intrinsic nor makes the ordinary library function constexpr; PA29 does not promise this entire vendor constexpr builtin set. Pointer arithmetic and array identity remain independent ordinary required controls.",
+    "issue": "CXX11-FINAL-constexpr-memchr",
+    "sha256": "8cf33c37e74ca98a7ddc7b5b3579a3415b8a99eb8da27742c73fcdd3e4147696",
+    "primary_basis": [
+      "PA29 selected hosted concessions; N3485 5.19 and library search functions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-stmtexpr2.C": {
+    "status": "unmapped-vendor-constexpr-statement-expression",
+    "reason": "GNU braced statement-expression inside a constexpr function is a vendor combination, absent from ISO11 expression grammar. Parsing/executing selected GNU statement-expressions does not promise GNU constant evaluation for this form. This is an explicit unsupported capability boundary, not a claim that the original passed.",
+    "issue": "CXX11-FINAL-constexpr-stmtexpr2",
+    "sha256": "a62e75120bf71f9884f5cd043219d25e9ecb05730dac824d7c6ac4e78749fe31",
+    "primary_basis": [
+      "N3485 5 primary/expression grammar; PA29 selected concessions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-strchr.C": {
+    "status": "unmapped-vendor-constexpr-search",
+    "reason": "The demanded constant string search uses GNU constexpr strchr intrinsic semantics; this is not an ISO11 constexpr library requirement or a declared complete hosted intrinsic promise. Independent string/array storage and pointer comparisons remain covered.",
+    "issue": "CXX11-FINAL-constexpr-strchr",
+    "sha256": "4e987f80625b93773edd14fbe5d862f2ee9aae3960f8db545c788618e1980518",
+    "primary_basis": [
+      "PA29 selected hosted concessions; N3485 5.19"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-strstr.C": {
+    "status": "unmapped-vendor-constexpr-search",
+    "reason": "The demanded constant substring search uses GNU constexpr strstr intrinsic semantics; this is not an ISO11 constexpr library requirement or a declared complete hosted intrinsic promise. Independent string/array storage and pointer comparisons remain covered.",
+    "issue": "CXX11-FINAL-constexpr-strstr",
+    "sha256": "54ec7f8fc4a381cddbd3fa9d0e62e4ecbf0fa458314408644cf30654157bcad5",
+    "primary_basis": [
+      "PA29 selected hosted concessions; N3485 5.19"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-trivial2.C": {
+    "status": "course-constexpr-superset",
+    "reason": "The source assigns a temporary during constexpr evaluation. PA16 explicitly permits assignment in its evaluation superset; the initialized object values are valid under that course contract. Requiring the C++11 body restriction would conflict with the handout.",
+    "issue": "CXX11-FINAL-constexpr-trivial2",
+    "sha256": "1d262980714520002cfea26c32e733977dfa12db1b1db400c87d8f6baae9c638",
+    "primary_basis": [
+      "PA16 README evaluation-superset paragraph"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/depr-copy2.C": {
+    "status": "standard-line-projection",
+    "reason": "The ordinary copy/destructor program is valid. GNU numeric line-marker flags supply system-header/warning metadata, not a required core copy operation. Project exact reviewed numeric directives into standard #line directives, preserving file/line and dropping optional include/system-header flags, for BOTH compiler roles before timing. Pin original and projected bytes; do not discard its core acceptance check.",
+    "issue": "CXX11-FINAL-depr-copy2",
+    "sha256": "95d393cea489c53a3930c411cebee0f63e3c23cc525f614ba1897c4d90836ff2",
+    "primary_basis": [
+      "N3485 16.4 line control; original source numeric line markers; optional deprecated-copy warning"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/desig2.C": {
+    "status": "unmapped-vendor-indexed-designator",
+    "reason": "GNU [INDEX] array designators combined with .member constructors are not C++11 initialization grammar, nor merely the later standard member-designator feature. Course selected hosted extensions do not promise all indexed-array designator combinations. This is a vendor syntax boundary, not an ISO compiler repair.",
+    "issue": "CXX11-FINAL-desig2",
+    "sha256": "4ce5eee7677bf938f5c2f6fa44a2a4d2009d6867e7d7246cf99e3d458c72f3b3",
+    "primary_basis": [
+      "N3485 8.5 initializer grammar; PA29 selected concessions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/desig3.C": {
+    "status": "unmapped-vendor-indexed-designator",
+    "reason": "Same GNU indexed array/member designator combination as desig2, here with constant index names. Neither ISO11 nor the declared selected hosted concessions requires this syntax. Keep ordinary aggregate/array initialization controls.",
+    "issue": "CXX11-FINAL-desig3",
+    "sha256": "7faca389d64dee94b96962439c04b4e9a93386ec12e0f74cb60db34c36edf84d",
+    "primary_basis": [
+      "N3485 8.5 initializer grammar; PA29 selected concessions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/fallthrough1.C": {
+    "status": "optional-vendor-attribute-oracle",
+    "reason": "The file demands placement diagnostics for the GNU fallthrough attribute, which ISO11 does not define. Optional unknown attributes may be ignored. These vendor diagnostic-effect tests do not establish a mandatory ISO11 diagnostic, while the core control-flow semantics remain required.",
+    "issue": "CXX11-FINAL-fallthrough1",
+    "sha256": "024b7673e27031715977bdc93d1b7ba2270c92a8abc8d68c1aefa5a17bad8940",
+    "primary_basis": [
+      "N3485 7.6.1 unknown attributes; original gnu::fallthrough annotations"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/initlist93.C": {
+    "status": "incompatible-bootstrap-library-interface",
+    "reason": "This defines an artificial std::initializer_list with public int pointer/int-size fields and demands GCC internal library-bootstrap layout validation despite no actual list use. Namespace std extension is reserved, and ISO does not require eager GCC carrier-layout diagnosis. This does not waive real list-initialization or backing-array semantics, covered by proper nonaggregate carrier guards.",
+    "issue": "CXX11-FINAL-initlist93",
+    "sha256": "909f83fc283ddfdfe34f24fe8f4ce0507f5afccccc6c7f221e54867fc9677c05",
+    "primary_basis": [
+      "N3485 17.6.4.2.1 namespace std restrictions; 18.9 initializer_list implementation contract"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/udlit-macros.C": {
+    "status": "vendor-tokenization-recovery",
+    "reason": "The expected successful object relies on GCC recovery for a string token immediately followed by macro spellings with no whitespace. Translation-phase tokenization forms UDL suffix tokens before macro expansion. cppgm/Clang diagnosis is compliant; valid spaced macro/UDL forms are separate required controls. No literal suffix wording/count parity.",
+    "issue": "CXX11-FINAL-udlit-macros",
+    "sha256": "c96ae8e048a9dae274c5139290673c967c4b3c6ebe41ce7f167d1aa925f12374",
+    "primary_basis": [
+      "N3485 2.2,2.14.8,16.3; original GCC recovery warnings"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/warn_cxx0x4.C": {
+    "status": "vendor-tokenization-recovery",
+    "reason": "The adjacent string and FOO spelling forms a UDL token before FOO macro expansion. GCC accepts through warned recovery, while cppgm diagnoses it. Matching GCC warning recovery is not mandatory core C++ acceptance.",
+    "issue": "CXX11-FINAL-warn_cxx0x4",
+    "sha256": "6b36f8ad80863a23aec1175f1bd16862c93d3c81d131fd6f6a523c0eaa0bc37c",
+    "primary_basis": [
+      "N3485 2.2,2.14.8,16.3"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/initlist-explicit3.C": {
+    "status": "standards-review",
+    "reason": "Exact CWG2735 example: copy-list initialization with competing explicit/nonexplicit constructor candidates depends on a proposed, unadopted ranking tie-breaker. The desired GCC acceptance must not become a compiler requirement solely from this test. Current source remains visible; resolve the published ranking independently from any proposal before changing its oracle.",
+    "issue": "CXX11-FINAL-initlist-explicit3",
+    "sha256": "cef6c3d047f6d0b8b881545bc4ce8f94a3fc36933ec3134e4347e9b53915f454",
+    "primary_basis": [
+      "N3485 8.5.4p3 / 13.3.1.7 / 13.3.3",
+      "CWG2735 is OPEN; its proposed extra preference is not adopted"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/alias-decl-22.C": {
+    "status": "standards-review",
+    "reason": "This is the exact private typedef access example in CWG1554. The alias-associated-type substitution can be viewed in the alias definition context or the use in B; the issue records agreement but no adopted resolution. This audit does not turn consensus notes into an adopted access rule. Unlike an unused bad template, the alias is actually used in B, so do not justify an exclusion by IFNDR/no instantiation.",
+    "issue": "CXX11-FINAL-alias-decl-22",
+    "sha256": "0a4497cdeed3df0bd2ffefd5065921c8b63a25aa34db37da45e1718e7787e548",
+    "primary_basis": [
+      "N3485 11p1 / 14.5.7p2 alias associated type and substitution",
+      "CWG1554 status drafting; definition-context consensus is not approved wording"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-initlist7.C": {
+    "status": "not-required",
+    "reason": "Unused foo<typename>(int i) initializes a constexpr int array from an ordinary int parameter. No template argument can make that parameter a constant expression in its function definition. Passing a literal at a later call does not make a function parameter constexpr. This proves no valid specialization for the unused body, rather than merely noticing it is unused.",
+    "issue": "CXX11-FINAL-constexpr-initlist7",
+    "sha256": "3c27eab13425df7751de3b37ea5cd5ac37864e95def90c8279a5c823dfdd14f1",
+    "primary_basis": [
+      "N3485 7.1.5p9 / 5.19 / 14.6p8",
+      "P2280 unknown-reference allowance does not permit reading an unknown int parameter"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/conv-tmpl1.C": {
+    "status": "standards-review",
+    "reason": "Exact CWG2189 surrogate-call-template example. N3485 describes concrete surrogate functions for conversion functions to function pointers, but provides no generic surrogate-template formation/deduction rule for this conversion function template. The active issue identifies that missing rule and has no approved resolution. Thus GCC acceptance is not established as a required rule by the open proposal; do not invent surrogate templates just to satisfy the file.",
+    "issue": "CXX11-FINAL-conv-tmpl1",
+    "sha256": "0b9739760bee3830855e4160430c5b5c7e69039e13f1e6e5af6919f08b927781",
+    "primary_basis": [
+      "N3485 13.3.1.1.2p2 / 14.8.2.3",
+      "CWG2189 OPEN, describes absence of conversion-function-template surrogate rule"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/decltype76.C": {
+    "status": "not-required",
+    "reason": "The bad decltype(a(0)) is an UNUSED default template argument. a has no viable constructor from int; no substitution can repair the nondependent expression. Explicitly supplying T may produce valid f specializations, so the older no-valid-function-specialization argument is insufficient. Adopted CWG2746 explicitly covers never-used default template arguments with no valid specialization.",
+    "issue": "CXX11-FINAL-decltype76",
+    "sha256": "95de44d02ddfc8e4109e5c857bbfcd89c2d86334ba7bb6da2ec9cd0365b76635",
+    "primary_basis": [
+      "N3485 14.6p8 as corrected by adopted CWG2746",
+      "N3485 5.2.3 / 12.1"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/defaulted19.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "Ordinary new A[5] names an element type with deleted destructor. Array new potentially invokes the element destructor even when construction/deallocation-cookie choices seem trivial; deletion/access is checked. The difference between trivial and nontrivial B does not remove this obligation. The run/cookie expectation cannot override the ordinary ill-formed declaration. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-defaulted19",
+    "sha256": "009a766f3f49646ceabdee584663a869c747c0af6d56bf998c710f6539963c71",
+    "primary_basis": [
+      "N3485 5.3.4p17 / 12.4",
+      "CWG1424 DR September 2013; CWG2102 DR November 2023 explicitly retain array-new potentially-invoked destructor"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/defaulted19a.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "Ordinary new A[5] names an element type with deleted destructor. Array new potentially invokes the element destructor even when construction/deallocation-cookie choices seem trivial; deletion/access is checked. The difference between trivial and nontrivial B does not remove this obligation. The run/cookie expectation cannot override the ordinary ill-formed declaration. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-defaulted19a",
+    "sha256": "3a5966031df0d7caf42820c25e3649898a4854e0654f43654e887acff540f0b7",
+    "primary_basis": [
+      "N3485 5.3.4p17 / 12.4",
+      "CWG1424 DR September 2013; CWG2102 DR November 2023 explicitly retain array-new potentially-invoked destructor"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/deleted3.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "The explicit specialization writes A::A<int>(int). Adopted CWG581 expressly forbids specifying template arguments when referring to a constructor-template specialization, including declarative contexts. The primary being deleted is not itself the reason to reject: CWG941 allows specializing deleted function templates. A deduced A::A(int) specialization is the meaningful valid neighbor. Do not confuse this with CWG2237, which explicitly changes only C++20 in-class constructor spelling. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-deleted3",
+    "sha256": "4a8b645c8b2cf1714f77f5c30b680975be6f21c4a6c6cebe2eb03143299179e8",
+    "primary_basis": [
+      "N3485 12.1 / 14.7.3 / 14.8.1, corrected by CWG581",
+      "CWG581 DR February 2019 explicitly prohibits constructor template arguments",
+      "CWG941 C++11 permits specialization of a deleted function template; CWG2237 is C++20-only"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/error2.C": {
+    "status": "not-required",
+    "reason": "Unused bar contains (foo<N>()=0)... although no parameter pack occurs in that pattern; foo<N>() is also an int prvalue, not a modifiable lvalue. Neither F nor N substitution repairs these fixed errors. A silent empty template object is not evidence that an active invalid expression was checked.",
+    "issue": "CXX11-FINAL-error2",
+    "sha256": "8135c369ed62c91fccc9d25295da6803f1541b5641588ae6acda9c512e0a3f4d",
+    "primary_basis": [
+      "N3485 14.5.3 pack-expansion pattern / 5.17p1 / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/forw_enum4.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "The valid opaque enum declarations and object declarations are followed by qualified enum DEFINITIONS inside the enclosing class S1. N3485 requires such a definition in an enclosing namespace; adopted P1787 makes the boundary explicit: a qualified enum definition shall not inhabit a class scope. Explicit instantiation of S1<int> exposes the invalid definitions, so no unused-template waiver is needed. Any normal diagnostic satisfies the whole TU; its exact enum-redefinition wording is irrelevant. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-forw_enum4",
+    "sha256": "d8fe2fd5f08ea7fbe1a363e6a14238fac5f73ead63458765cc988cf1acda6175",
+    "primary_basis": [
+      "N3485 7.2p4",
+      "Adopted P1787R6 [dcl.enum]p4: qualified enum definition shall not inhabit a class scope"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/forw_enum9.C": {
+    "status": "not-required",
+    "reason": "Generic unscoped S1<T>::E1 is defined before an explicit S1<int>::E1 specialization. Referring to S1<int> instantiates its unscoped member-enum definition (CWG1206/N3485 14.7.1p1), so the later E1 specialization is after instantiation. CWG1792 NAD specifically affirms the example underlying that rule. 14.7.3p6 states the specialization-before-instantiation requirement with no diagnostic required. Scoped E2 is a separate valid prefix and must not be discarded as if every enum definition were invalid.",
+    "issue": "CXX11-FINAL-forw_enum9",
+    "sha256": "7f11a7a41b7a2de0b48b2300cdf69018b532bd678a78f78b6487a2186f0054ef",
+    "primary_basis": [
+      "N3485 14.7.1p1 / 14.7.3p6",
+      "CWG1206 C++11; CWG1792 NAD rationale affirms unscoped-enum example"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/friend3.C": {
+    "status": "not-required",
+    "reason": "Unused a<T> has a lambda closure as an unsigned NSDMI, without invoking that lambda. It cannot initialize unsigned. The nondependent local anonymous-union body also defines a friend function in forbidden local-class context. No T changes either construct. This supplies specific no-valid-specialization / hypothetical nondependent-construct reasoning, not an unused-template blanket waiver.",
+    "issue": "CXX11-FINAL-friend3",
+    "sha256": "0e20c7f82df0c78468c17ba6d3d34fd2c5b8ee6402e34cb50eff9df83e55b194",
+    "primary_basis": [
+      "N3485 14.6p8 / 5.1.2 / 11.3p2 / 9.5 anonymous unions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/gen-attrs-9.C": {
+    "status": "required-diagnostic",
+    "reason": "One ordinary declaration is enum [[gnu::unused]] e; after unscoped nonfixed enum e was defined. In C++11 an opaque unscoped enum requires an enum-base; a nonfixed definition cannot be redeclared fixed. This is an independent core error regardless of GNU unused processing. GCC already emits ordinary diagnostics in the frozen run; requiring acceptance was the wrong whole-TU grade. Optional attribute warnings are not used as the normative basis.",
+    "issue": "CXX11-FINAL-gen-attrs-9",
+    "sha256": "908e220b5a1d7bbfc4c18561f71c8d82d9b501c8998e925e52db0bce62951d61",
+    "primary_basis": [
+      "N3485 7.2p2 and enum redeclaration rules; vendor attribute effects do not override enum grammar"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/initlist-ref1.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "Braced initialization of the int& member from ConvToRef is the exact non-const reference conversion gap in drafting CWG1996. Published list-reference initialization does not simply perform parenthesized direct reference initialization; the source cannot rely on the unadopted repair to bind the existing int lvalue. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-initlist-ref1",
+    "sha256": "39f4375ac14a1a2d77d88579c834daf3c178e56be65de1a49464bac194358fc7",
+    "primary_basis": [
+      "N3485 8.5.4p3 reference list-initialization bullets / 8.5.3",
+      "CWG1996 status drafting explicitly says reference list-initialization ignores conversion functions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/initlist-ref3.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "Parenthesized dr1 can bind via the conversion function. Under the published list-reference rule dr2{s} does not inherit that direct-binding guarantee; the class-reference list path creates a separate D temporary where allowed. The final identity assertion &dr2==&d therefore is not a required true assertion. Drafting CWG1996 describes this ignored-conversion-function defect, but supplies no adopted new direct-binding rule. A normal diagnosis of this complete TU is compliant; no body or message parity is needed. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-initlist-ref3",
+    "sha256": "f912d44ff8dfe148fefb213abb9e9bfaebd90f37a06d7172919508c5d1517ff3",
+    "primary_basis": [
+      "N3485 8.5.4p3 reference list-initialization bullets / 8.5.3",
+      "CWG1996 status drafting explicitly says reference list-initialization ignores conversion functions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/initlist-value4.C": {
+    "status": "not-required",
+    "reason": "Unused bar<int N> calls the nondependent foo({}) with a missing required second argument. N does not occur in the expression; no specialization can repair its arity. This is not an initializer-list runtime problem and does not warrant eager instantiation of all template bodies.",
+    "issue": "CXX11-FINAL-initlist-value4",
+    "sha256": "d86bb07c048d31ccab0560bf47660b89a76cdf11bca32ca9b21d56418fe7d0ed",
+    "primary_basis": [
+      "N3485 13.3.2 viable function arity / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/new4.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "The whole TU mixes valid scalar new of objects with private/deleted destructors and forbidden ARRAY new of the same types. Array allocation potentially invokes the element destructor; access/deletion must be checked even if no explicit delete appears. Scalar allocation does not potentially invoke the allocated object destructor merely for returning its pointer. Preserve that distinction instead of requiring this mixed TU to compile. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-new4",
+    "sha256": "ffb7824e866bdc0278de3caf9aaf0d4cd1bad8548d582a14a4ec541e484869a7",
+    "primary_basis": [
+      "N3485 5.3.4p17 / 12.4; CWG1424 and CWG2102"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/noexcept81.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "The old assertion noexcept(yesthrow_t()) assumes trivial value-initialization never invokes a defaulted noexcept(false) constructor. Adopted CWG2820 invokes the selected default constructor during value-initialization even in this trivial case, and the explicit throwing specification remains effective. Thus that ordinary static_assert is false. CWG1360/P2448 constexpr suitability does not erase noexcept(false). The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-noexcept81",
+    "sha256": "304585f0ea1e11d1f8ea258285747a2fc93242b38d3d752f0c21aaffd8daadc9",
+    "primary_basis": [
+      "N3485 5.3.7 / 8.5 value-initialization as corrected by CWG2820",
+      "CWG2820 DR March 2024; constexpr suitability and exception specification are distinct"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/noexcept89.C": {
+    "status": "upstream-baseline-limitation",
+    "reason": "The member-template exception operand uses an already declared int field, and the trailing return type asks the type of a call, not a constant evaluation of an unfinished function body. CWG1330 makes exception specifications complete-class contexts and instantiates them as needed. There is no recursive default initializer or unknown constexpr body here. Native timing rejection until the end of A is an implementation limitation, not a reason to force cppgm rejection. The source is required valid behavior, but the pinned GCC15.2 source metadata/native result does not provide that positive oracle. Both roles exclude it from this matching-baseline job; existing compiler acceptance is retained, not counted as an unexplained compiler failure. Independent scoped controls preserve its valid core behavior.",
+    "issue": "CXX11-FINAL-noexcept89",
+    "sha256": "ccd8f7d60b74b97c80444da6699c48f7aeadeb062bf2009e398325f4d86d60d4",
+    "primary_basis": [
+      "N3485 9.2p2 / 5.1.1 this in trailing return; adopted CWG1330 complete-class exception context"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/noexcept90.C": {
+    "status": "upstream-baseline-limitation",
+    "reason": "Nested S5<int> is complete before s5.f1() is queried. Its f1 exception operand may see the later int i in its complete-class context; noexcept(i) does not read an object and is true. Querying s5.f1() is unevaluated and does not require the outer S to be complete merely because s5 is a nonstatic member. No recursive body evaluation is involved. The source is required valid behavior, but the pinned GCC15.2 source metadata/native result does not provide that positive oracle. Both roles exclude it from this matching-baseline job; existing compiler acceptance is retained, not counted as an unexplained compiler failure. Independent scoped controls preserve its valid core behavior.",
+    "issue": "CXX11-FINAL-noexcept90",
+    "sha256": "9f2c4bfcee41e8b74c7dee862aa0581a84f52273aaf38399c4644e91b9f6735d",
+    "primary_basis": [
+      "N3485 5.3.7 / 9.2p2; CWG613 unevaluated member naming; CWG1330"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/nsdmi10.C": {
+    "status": "upstream-baseline-limitation",
+    "reason": "B1 and B2 are completed nested classes when their default constructors occur in the enclosing constructor default argument. Literal NSDMIs 1 do not recursively require their OWN default constructor or exception specification. CWG1397 prohibits such cycles, not every nested-class default construction before the outer closing brace. B2 value-initialization zeroes omitted x2 before using its ordinary defaulted constructor. Rejecting these nonrecursive defaults until the outer class ends is a timing limitation. The source is required valid behavior, but the pinned GCC15.2 source metadata/native result does not provide that positive oracle. Both roles exclude it from this matching-baseline job; existing compiler acceptance is retained, not counted as an unexplained compiler failure. Independent scoped controls preserve its valid core behavior.",
+    "issue": "CXX11-FINAL-nsdmi10",
+    "sha256": "862e4eeb10ec97dc5031bdfad516697f8c4512cf7a209f6c81f0b896549456fa",
+    "primary_basis": [
+      "N3485 9.2p2 / 12.1 / 8.5 value-initialization",
+      "CWG1397 bans NSDMI requiring own ctor definition; CWG1330 complete-class contexts"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr34061.C": {
+    "status": "not-required",
+    "reason": "Unused A<template<class...> class...T> derives from T<0> without expanding T. The syntactic unexpanded pack is not repaired by substituting one element or an empty pack. No specialization of that declaration is valid under the required expansion grammar.",
+    "issue": "CXX11-FINAL-pr34061",
+    "sha256": "7b0f18b4030dcdc4719778fdc3e3342834ff4eac59a817d4004f28c94a3b672b",
+    "primary_basis": [
+      "N3485 14.5.3 / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr58563.C": {
+    "status": "not-required",
+    "reason": "Unused foo<int N> has a nondependent pseudo-destructor expression E().E::~T() with no declaration of T and invalid enum qualifier structure. N does not participate. A no-valid-specialization/hypothetical nondependent construct argument is available; do not infer a missing active enum destructor check from the empty template object.",
+    "issue": "CXX11-FINAL-pr58563",
+    "sha256": "7994114081d3c68bde74677e373d4ad81ecb6f451fe3e711d1b947a964660ffe",
+    "primary_basis": [
+      "N3485 5.2.4 / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr70538.C": {
+    "status": "removed-syntax-extension",
+    "reason": "base_type::base_type; is an old access-declaration, removed from C++11 grammar. It is not the supported using base_type::base_type inherited-constructor syntax. GCC accepts it as an extension with a warning; cppgm and Clang syntax diagnosis is consistent with standard C++11. Do not count the unused C<T> member body/private base constructor as the decisive error, since that member need not be instantiated.",
+    "issue": "CXX11-FINAL-pr70538",
+    "sha256": "44900efa9ea0abd7cad40b40b1449fe24d05a4c83aa39bc7e3ed4be7218afcd5",
+    "primary_basis": [
+      "N3485 9.2 member-declaration grammar / 7.3.3 using-declaration; removed C++03 access-declaration",
+      "No handout policy found authorizing the removed access-declaration spelling"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr71737.C": {
+    "status": "upstream-baseline-limitation",
+    "reason": "quote<to_int_t> binds a fixed one-parameter alias template to a variadic template-template parameter, and the later apply<int> has a valid concrete one-argument specialization. Its written TT<Ts...> expansion must be retained until concrete arity is known; rejecting it by the old expansion-into-fixed-head restriction is the same ordinary alias SPECIALIZATION issue already adjudicated in CXX11-121. This does not require unadopted alias TEMPLATE identity equivalence from CWG1286. The result is int, and no erased argument has an independently invalid substitution. The source is required valid behavior, but the pinned GCC15.2 source metadata/native result does not provide that positive oracle. Both roles exclude it from this matching-baseline job; existing compiler acceptance is retained, not counted as an unexplained compiler failure. Independent scoped controls preserve its valid core behavior.",
+    "issue": "CXX11-FINAL-pr71737",
+    "sha256": "fed725b01b1a045d827d28c0cbf59a78a568ebb699ad4ca47125b7d2d20d0488",
+    "primary_basis": [
+      "N3485 14.3.3p3 template-template matching / 14.5.7p2 alias associated type / 14.5.3",
+      "Adopted CWG1558; CXX11-121 ordinary specialization deferral; CWG1430/1286 background is not a blanket ban"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr85437-3.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "An original B member pointer is converted through C (derived from A and B) to A::*. N3485 5.2.9p12 makes the conversion result itself undefined when A neither contains that original B member nor is appropriately related to B; this is not only an eventual dereference issue. A constexpr initializer cannot contain that undefined cast. Ordinary namespace constexpr declarations provide the required diagnostic obligation. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-pr85437-3",
+    "sha256": "2ce13965f20a283e2fab0c93aa5af295157db3cb02392990c73b56894e39be90",
+    "primary_basis": [
+      "N3485 5.2.9p12 member-pointer inverse conversion / 5.19p2 undefined behavior in core constant expression"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr85437-4.C": {
+    "status": "upstream-epoch-limitation",
+    "reason": "An original B member pointer is converted through C (derived from A and B) to A::*. N3485 5.2.9p12 makes the conversion result itself undefined when A neither contains that original B member nor is appropriately related to B; this is not only an eventual dereference issue. A constexpr initializer cannot contain that undefined cast. Ordinary namespace constexpr declarations provide the required diagnostic obligation. The pinned GCC15.2 in11 produces no ordinary diagnostic in either frozen configuration, so it cannot be the matching required-diagnostic baseline for this exact TU. Both roles exclude this source; cppgm actual rejection and all original raw outputs remain recorded. This exclusion does not change the required rule or label the program well-formed.",
+    "issue": "CXX11-FINAL-pr85437-4",
+    "sha256": "8532c81f05a1ec9175441a0e9f6979a88593a77247275e83fba2a728f6987002",
+    "primary_basis": [
+      "N3485 5.2.9p12 member-pointer inverse conversion / 5.19p2 undefined behavior in core constant expression"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/range-for26.C": {
+    "status": "not-required",
+    "reason": "Unused foo<int N> ranges over the fixed integer literal 0. No N changes its type into an array or a range with begin/end; no valid specialization can be generated for the body. Source-specific IFNDR is not a general license to ignore an instantiated bad range-for.",
+    "issue": "CXX11-FINAL-range-for26",
+    "sha256": "a76de22b22004d3718f0abecff1a2ec37a4aa80bf30e2ccb23b6c5359589bf2c",
+    "primary_basis": [
+      "N3485 6.5.4 / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/static_assert10.C": {
+    "status": "not-required",
+    "reason": "The source has no actual instantiation demanding the bad body; ordinary local int i is passed to a non-constexpr foo. These are nonconstant assertions, not simply literal static_assert(false) templates. The required constant-expression constraint cannot be repaired by a template argument, and the general unused-templated-entity no-valid-specialization/hypothetical nondependent rule applies. Adopted CWG2518 also removes eager failed-assertion requirements in template definitions; this audit does not use it to make a nonconstant expression a constant. Either deferred assertion checking or IFNDR prevents requiring an eager diagnostic from this unused TU.",
+    "issue": "CXX11-FINAL-static_assert10",
+    "sha256": "c10d5f505614f885f37baa42a30fa78435e788aa42675d7c54c763ad753d33b8",
+    "primary_basis": [
+      "N3485 7p4 static assertion / 5.19 / 14.6p8",
+      "CWG2518 DR February 2023: template-definition failed assertions are not an eager rejection oracle; constant-expression constraint remains"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/static_assert11.C": {
+    "status": "not-required",
+    "reason": "The source has no actual instantiation demanding the bad body; member-template foo(0) is non-constexpr and requires an unknown this. These are nonconstant assertions, not simply literal static_assert(false) templates. The required constant-expression constraint cannot be repaired by a template argument, and the general unused-templated-entity no-valid-specialization/hypothetical nondependent rule applies. Adopted CWG2518 also removes eager failed-assertion requirements in template definitions; this audit does not use it to make a nonconstant expression a constant. Either deferred assertion checking or IFNDR prevents requiring an eager diagnostic from this unused TU.",
+    "issue": "CXX11-FINAL-static_assert11",
+    "sha256": "5142d9c6785cbc559501c2b48e09420695a3ce80f33fbca5d6f684cb651d0637",
+    "primary_basis": [
+      "N3485 7p4 static assertion / 5.19 / 14.6p8",
+      "CWG2518 DR February 2023: template-definition failed assertions are not an eager rejection oracle; constant-expression constraint remains"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/static_assert14.C": {
+    "status": "not-required",
+    "reason": "The source has no actual instantiation demanding the bad body; ordinary int function parameter c is not a constant expression. These are nonconstant assertions, not simply literal static_assert(false) templates. The required constant-expression constraint cannot be repaired by a template argument, and the general unused-templated-entity no-valid-specialization/hypothetical nondependent rule applies. Adopted CWG2518 also removes eager failed-assertion requirements in template definitions; this audit does not use it to make a nonconstant expression a constant. Either deferred assertion checking or IFNDR prevents requiring an eager diagnostic from this unused TU.",
+    "issue": "CXX11-FINAL-static_assert14",
+    "sha256": "3358d72cabe50fb00ab3c8c31dacef01ffdc312bbaaea5c1f3f649c6300b9a51",
+    "primary_basis": [
+      "N3485 7p4 static assertion / 5.19 / 14.6p8",
+      "CWG2518 DR February 2023: template-definition failed assertions are not an eager rejection oracle; constant-expression constraint remains"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/static_assert15.C": {
+    "status": "not-required",
+    "reason": "The source has no actual instantiation demanding the bad body; c %= 1 reads an uninitialized ordinary local and cannot satisfy the constant-expression requirement. These are nonconstant assertions, not simply literal static_assert(false) templates. The required constant-expression constraint cannot be repaired by a template argument, and the general unused-templated-entity no-valid-specialization/hypothetical nondependent rule applies. Adopted CWG2518 also removes eager failed-assertion requirements in template definitions; this audit does not use it to make a nonconstant expression a constant. Either deferred assertion checking or IFNDR prevents requiring an eager diagnostic from this unused TU.",
+    "issue": "CXX11-FINAL-static_assert15",
+    "sha256": "3c0397363ec91f91885d9fb288c9b469595c8f8b33555c4a9b3021f47f7068cd",
+    "primary_basis": [
+      "N3485 7p4 static assertion / 5.19 / 14.6p8",
+      "CWG2518 DR February 2023: template-definition failed assertions are not an eager rejection oracle; constant-expression constraint remains"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/udlit-operator-neg.C": {
+    "status": "upstream-baseline-limitation",
+    "reason": "The TU only DECLARES/DEFINES raw and character-pack literal operator templates with the same suffix; it does not contain a numeric literal lookup using that suffix. N3485 2.14.8 disallows finding BOTH raw and literal-template forms in the lookup set for an actual literal conversion, not declaring those namespace overloads in isolation. 13.5.8 permits the declarations. Rejecting this complete TU solely for future potential lookup ambiguity is unjustified. The source is required valid behavior, but the pinned GCC15.2 source metadata/native result does not provide that positive oracle. Both roles exclude it from this matching-baseline job; existing compiler acceptance is retained, not counted as an unexplained compiler failure. Independent scoped controls preserve its valid core behavior.",
+    "issue": "CXX11-FINAL-udlit-operator-neg",
+    "sha256": "148177c66bc97373ac29a84f35a9292b164600d0e26f1dc93918182af4fdbd27",
+    "primary_basis": [
+      "N3485 2.14.8p3-p4 actual user-defined literal lookup / 13.5.8p6-p7 permitted operators"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/udlit-overflow-neg.C": {
+    "status": "required-diagnostic",
+    "reason": "The TU has an enormous integer numeric UDL but only a cooked unsigned-long-long literal operator, so 2.14.8 forms the required integer literal argument before calling it. The value exceeds both unsigned long long and the course maximum supported extended integer, requiring a normal diagnostic. Native overflow warnings already provide it. Floating overflow/underflow alone need not be decided to establish this whole-TU diagnostic obligation.",
+    "issue": "CXX11-FINAL-udlit-overflow-neg",
+    "sha256": "661adfd01d9c8c4a217a30b6e4c4027a05c451c0eb0a9d59622123a3d0ae0207",
+    "primary_basis": [
+      "N3485 2.14.8p3 cooked integer UDL / 2.14.2p3 unrepresentable integer literal"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic-nested1.C": {
+    "status": "standards-review",
+    "reason": "N3485 14.1p11 expressly requires a primary class-template parameter pack last. 14.1p15 calls these outer-dependent forms template parameter packs even when they are also pack expansions. No adopted exception for a following member-class template parameter was found.2395 records the fixed-length parameter-allocation ambiguity;2994 proposes an explicit exception for function templates and is OPEN, not a general adopted class-template permission. Thus the exact following-parameter source cannot impose a GCC/Clang-extension acceptance requirement under the current course contract. This does not justify rejecting a trailing expanded head: the valid trailing TT-head slice exposes a real f107 bug and is being repaired independently.",
+    "issue": "CXX11-FINAL-variadic-nested1",
+    "sha256": "b15709ba774e739f83b4891bf198f1ed2c68adb3405f83fe4c0ab484ef064f68",
+    "primary_basis": [
+      "N3485 14.1p11,p15 /14.5.3p4",
+      "CWG2395 drafting fixed-length allocation;2994 OPEN proposed function-template exception"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic127.C": {
+    "status": "not-required",
+    "reason": "Unused T<Types...> grants friend S<Types> without expanding Types. No specialization repairs the written unexpanded pack. Empty substitution does not transform an unexpanded use into a legal expansion; no valid declaration instance exists.",
+    "issue": "CXX11-FINAL-variadic127",
+    "sha256": "3100c1d89684451804c2eb73ed1cf5f4b14541606ac2c0c31906be2cbf809298",
+    "primary_basis": [
+      "N3485 14.5.3 / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic151.C": {
+    "status": "standards-review",
+    "reason": "N3485 14.1p11 expressly requires a primary class-template parameter pack last. 14.1p15 calls these outer-dependent forms template parameter packs even when they are also pack expansions. No adopted exception for a following member-class template parameter was found.2395 records the fixed-length parameter-allocation ambiguity;2994 proposes an explicit exception for function templates and is OPEN, not a general adopted class-template permission. Thus the exact following-parameter source cannot impose a GCC/Clang-extension acceptance requirement under the current course contract. This does not justify rejecting a trailing expanded head: the valid trailing TT-head slice exposes a real f107 bug and is being repaired independently.",
+    "issue": "CXX11-FINAL-variadic151",
+    "sha256": "f3008d64b98edc335f5647886efbcc197a176a6138bffb2862a545bff8c485b0",
+    "primary_basis": [
+      "N3485 14.1p11,p15 /14.5.3p4",
+      "CWG2395 drafting fixed-length allocation;2994 OPEN proposed function-template exception"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic152.C": {
+    "status": "standards-review",
+    "reason": "N3485 14.1p11 expressly requires a primary class-template parameter pack last. 14.1p15 calls these outer-dependent forms template parameter packs even when they are also pack expansions. No adopted exception for a following member-class template parameter was found.2395 records the fixed-length parameter-allocation ambiguity;2994 proposes an explicit exception for function templates and is OPEN, not a general adopted class-template permission. Thus the exact following-parameter source cannot impose a GCC/Clang-extension acceptance requirement under the current course contract. This does not justify rejecting a trailing expanded head: the valid trailing TT-head slice exposes a real f107 bug and is being repaired independently.",
+    "issue": "CXX11-FINAL-variadic152",
+    "sha256": "e72605ce42332d57b1589fc1264a25979ada12f9819f8795273d52366ceadd0d",
+    "primary_basis": [
+      "N3485 14.1p11,p15 /14.5.3p4",
+      "CWG2395 drafting fixed-length allocation;2994 OPEN proposed function-template exception"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic168.C": {
+    "status": "not-required",
+    "reason": "This mixed TU contains B1 and insert1 UNUSED default TEMPLATE arguments sizeof(Args) with an unexpanded pack, explicitly within adopted CWG2746 no-valid-default rule. That is enough to remove whole-program mandatory requirements. Do not incorrectly extend this argument to B2/insert2 DEFAULT FUNCTION arguments: those can be bypassed by supplying the second argument, and their instantiation is demand-driven. Retain separate active-default and bypassed-default witnesses rather than claiming every function specialization is invalid.",
+    "issue": "CXX11-FINAL-variadic168",
+    "sha256": "17ea96da0b539db0576707378f59b49579fd1afb8c89f78c186fcdf9528179c8",
+    "primary_basis": [
+      "N3485 14.5.3 / 14.6p8 as corrected by CWG2746 / 14.7.1p12-p13 default function arguments"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/vt-34102.C": {
+    "status": "not-required",
+    "reason": "Unused C<T...> derives from B<T> without expansion. No substitution makes a written unexpanded type-pack use valid. Distinguish this from actual singleton instantiation accidentally losing pack metadata; the source has no such use.",
+    "issue": "CXX11-FINAL-vt-34102",
+    "sha256": "e71362071e9fb1b5fd87c1243131687d71c6ca5e920edd507fd605f59f69b611",
+    "primary_basis": [
+      "N3485 14.5.3 / 14.6p8"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/constexpr-template12.C": {
+    "status": "incompatible-bootstrap-library-interface",
+    "reason": "This self-defined std::initializer_list is a public aggregate. N3485 8.5.4p3 selects aggregate initialization before the std-list-specialization branch; gnum{2} attempts to initialize its pointer field from2, and Foo tries incompatible pointer/list fields. It is not the declared private nonaggregate bootstrap carrier. Namespace std additions are reserved (17.6.4.2.1). Do not reorder general aggregate rules to emulate GCC special carrier privilege. Proper nonaggregate constexpr initializer_list backing storage and values are required PA21:200 regressions from batch5. Both compiler roles exclude only this source SHA; its frozen original remains a failure, never a pass.",
+    "issue": "CXX11-FINAL-constexpr-template12",
+    "sha256": "e35fea8ca274860ccf3420b90b9045ccffef213f49fa1d60cd6dc7f949b804e8",
+    "primary_basis": [
+      "N3485 8.5.4p3,17.6.4.2.1,18.9",
+      "pa21/tests/controls/200-constexpr-initializer-list-template-storage.t",
+      "pa21/tests/controls/200-constexpr-initializer-list-nsdmi-array.t"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/linkage2.C": {
+    "status": "not-required",
+    "reason": "CWG2059 accepted as a DR March2018 deletes the same-TU definition diagnostic obligation in basic.link. The ODR still requires definitions, so the program is not made well-formed; its missing definition does not require a compile-time diagnostic. Both compiler roles exclude this exact obsolete negative oracle. Valid late definitions, pure virtual dispatch and ordinary active constraints remain required.",
+    "issue": "CXX11-FINAL-2059-linkage2.C",
+    "sha256": "b1f0195ba75eedaf6685a758755287092f11edf4e6e59eeb470fdb7c8d4efdc8",
+    "primary_basis": [
+      "doc/cwg/cwg-2059.txt",
+      "N3485 3.2 ODR"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/pr61924.C": {
+    "status": "not-required",
+    "reason": "CWG2059 accepted as a DR March2018 deletes the same-TU definition diagnostic obligation in basic.link. The ODR still requires definitions, so the program is not made well-formed; its missing definition does not require a compile-time diagnostic. Both compiler roles exclude this exact obsolete negative oracle. Valid late definitions, pure virtual dispatch and ordinary active constraints remain required.",
+    "issue": "CXX11-FINAL-2059-pr61924.C",
+    "sha256": "2f97cf9c49a335a4845a6925499a09df2af2eabbe3df1612895653a347a241e7",
+    "primary_basis": [
+      "doc/cwg/cwg-2059.txt",
+      "N3485 3.2 ODR"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic-nondeduce2.C": {
+    "status": "no-required-acceptance",
+    "reason": "The nontrailing Head... in Tuple<Head...,T> makes that template-argument-list a nondeduced context under 14.8.2.5p9. Head has no occurrence outside it, violating the explicit adopted1315 declaration constraint. The original constructs primary is_last specializations, not a usable instance of this member partial. One cannot rescue the written declaration by assuming an empty deduced Head; the declaration constraint requires the parameter to occur outside a nondeduced context. CWG549 status is not a waiver: its 2021 note says the original issue was resolved by1315/P0127R2. The invalid never-selected partial supplies a no-valid-specialization/NDR argument, but the paired disposition need claim only that whole-TU acceptance is not required.",
+    "issue": "CXX11-FINAL-variadic-nondeduce2",
+    "sha256": "25e5286dc2cdde9fdca51bbb6ed609b4e8fce28cd6468071463770764630c387",
+    "primary_basis": [
+      "N3485 14.8.2.5p9",
+      "adopted CWG1315 replaces14.5.5p8 first restriction",
+      "N3485 14.6p8 for never-instantiated unusable partial"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/variadic188.C": {
+    "status": "no-required-acceptance",
+    "reason": "At the member-partial declaration, Vals occurs only in the dependent typename-specifier ValListWithTypes<ValTypes...>::WithVals<Vals...>. The nested-name-specifier is a nondeduced context, and14.8.2.5p6 makes the enclosing specified type nondeduced. Vals has no independently deducible occurrence, contrary to adopted1315. Instantiating the enclosing class creates the partial declaration; it does not add a new written deducible occurrence to its parameter pattern. The original only uses Impl<> and never demonstrates selecting the partial. A bounded actual-selection attempt also fails on GCC (selected member absent); that observation supports the distinction but is not the normative proof. A concrete nondependent Owner::List<N...> partial is a different declaration and passes all three, so retain it as an independent valid control. Drafting1755 addresses instantiation timing, not an adopted exception to1315.",
+    "issue": "CXX11-FINAL-variadic188",
+    "sha256": "12fe17bdb2299b6eecc7dac4d943ad5ef7b74bf147be39d5488a213bb6f9d8a2",
+    "primary_basis": [
+      "N3485 14.8.2.5p5-p6",
+      "adopted CWG1315 each partial parameter outside nondeduced context",
+      "N3485 14.5.5.3p2 member partial declaration instantiation",
+      "CWG1755 drafting background, not adopted exception"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/friend2.C": {
+    "status": "standards-review",
+    "reason": "The Q<B>/friend W type-parameter prefix is valid. The later template<class T> friend class W declaration finds the outer template-template parameter through type-only elaborated-type lookup. P1787 removes a name-binding shadow ban but does not transfer the friend-FUNCTION no-lookup rule to this CLASS specifier, nor establish a fresh namespace W when lookup already succeeds. Whether this form can designate the actual template argument, or instead fails the class-declaration/kind rules, is not settled by the proposed namespace-owner argument. CWG585 NAD gives historical suggested syntax, not adopted wording resolving this exact form. GCC15 accepts with argument-A friendship, Clang21 rejects, and neither consensus nor the old shadowing message establishes a required course oracle. Both roles exclude only this exact source SHA as bounded standards review; ordinary type-parameter friendship, explicit namespace friend templates and actual unrelated private-access constraints remain required.",
+    "issue": "CXX11-FINAL-friend2",
+    "sha256": "cd173f355b4f71d1c8386fdcbb40698e83998333aa58006402d94ef50a37896b",
+    "primary_basis": [
+      "N3485 7.1.6.3,11.3,14.5.4",
+      "doc/cwg/paper-p1787r6.txt basic.lookup.elab, dcl.type.elab, temp.local6",
+      "doc/cwg/cwg-0585.txt NAD historical background"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  },
+  "gcc/gcc/testsuite/g++.dg/cpp0x/nondeduced7.C": {
+    "status": "standards-review",
+    "reason": "The primary NTTP type is fixed int, so14.5.5p8 second restriction does NOT reject it merely because the argument expression has dependent type T. Adopted1315 removes the old simple-identifier ban and T occurs deducibly in the first argument. The remaining precise question is the1495 transformed-template ordering trace for A<T,T{}>, including conversion of a dependent argument typed T to fixed int. Primary2173 explicitly identifies a currently ill-formed B<I,I*2> example because deduction succeeds in both directions; that means semantic subset intuition or1315 alone is insufficient to prove strict specialization. Drafting1647 covers whether NTTP type agreement/conversions affect that transformed deduction; no approved blanket dependent-type ban was found. Fixed int(T{}) and int(sizeof(T)-sizeof(T)) witnesses pass all3; GCC only warns on the exact original and Clang rejects. Those observations do not settle the exact transformed deduction. This is a specific published-rule interaction, not an unbounded TODO or an outcome-based exclusion.",
+    "issue": "CXX11-FINAL-nondeduced7",
+    "sha256": "4da5a791627b2c516f48b0476074a0dd8b264e103553e947493ccd548f20fa3d",
+    "primary_basis": [
+      "N3485 14.5.5p8 as corrected by1315 and1495",
+      "N3485 14.5.5.2 /14.5.6.2 transformed partial ordering",
+      "CWG2173 OPEN exact dependent-expression ordering defect; CWG1647 drafting type agreement/conversions"
+    ],
+    "review": "reports/cxx11-final-source-review.txt"
+  }
+}

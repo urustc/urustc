@@ -1,0 +1,44 @@
+1 translation units
+start translation unit 1
+translation-unit
+  class-specifier Record
+    class-key KW_STRUCT:struct
+    simple-declaration
+      decl-specifier-seq
+        decl-specifier KW_INT:int
+      init-declarator-list
+        init-declarator
+          declarator
+            identifier value
+  function-definition
+    decl-specifier-seq
+      decl-specifier KW_INT:int
+    declarator
+      identifier get
+      parameter-clause
+        parameter-declaration
+          decl-specifier-seq
+            decl-specifier KW_VOID:void
+    compound-statement
+      return-statement
+        binary-expression OP_PLUS:+
+          binary-expression OP_PLUS:+
+            member-expression OP_DOT:.
+              parenthesized-expression
+                call-expression
+                  id-expression struct Record
+                  braced-init-list
+                    literal 5
+              identifier value
+            member-expression OP_DOT:.
+              parenthesized-expression
+                call-expression
+                  id-expression struct {intvalue;}
+                  braced-init-list
+                    literal 7
+              identifier value
+          call-expression
+            id-expression enum Code{ready=11}
+            braced-init-list
+              id-expression ready
+end translation unit

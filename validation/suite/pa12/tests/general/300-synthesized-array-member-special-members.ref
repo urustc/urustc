@@ -1,0 +1,302 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $source : obj<4x4>
+  slot $copied : obj<4x4>
+  slot $moved : obj<4x4>
+  slot $copy_assigned : obj<4x4>
+  slot $move_assigned : obj<4x4>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+  slot $land__4 : i64
+  slot $land__5 : i64
+
+  block ^entry:
+    %t1 = addr $source
+    call void @Owner__Owner(%t1)
+    %t2 = addr $copied
+    %t3 = addr $source
+    call void @Owner__Owner__2(%t2, %t3)
+    %t4 = addr $moved
+    %t5 = addr $source
+    call void @Owner__Owner__3(%t4, %t5)
+    %t6 = addr $copy_assigned
+    call void @Owner__Owner(%t6)
+    %t7 = addr $copy_assigned
+    %t8 = addr $copied
+    %t9 = call ptr @Owner__operator_(%t7, %t8)
+    %t10 = addr $move_assigned
+    call void @Owner__Owner(%t10)
+    %t11 = addr $move_assigned
+    %t12 = addr $copied
+    %t13 = call ptr @Owner__operator___ov2(%t11, %t12)
+    %t14 = addr $source
+    %t15 = index inbounds i8 [projection=field] %t14, 0
+    %t16 = binary mul i64 0, 4
+    %t17 = index inbounds i8 [projection=array_element] %t15, %t16
+    %t18 = index inbounds i8 [projection=field] %t17, 0
+    %t19 = load typed i32 %t18
+    %t20 = cmp eq i32 %t19, 0
+    branch %t20, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t21 = addr $moved
+    %t22 = index inbounds i8 [projection=field] %t21, 0
+    %t23 = binary mul i64 0, 4
+    %t24 = index inbounds i8 [projection=array_element] %t22, %t23
+    %t25 = index inbounds i8 [projection=field] %t24, 0
+    %t26 = load typed i32 %t25
+    %t27 = cmp eq i32 %t26, 3
+    store typed i64 %t27, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t28 = load typed i64 $land__2
+    branch %t28, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t29 = addr $copied
+    %t30 = index inbounds i8 [projection=field] %t29, 0
+    %t31 = binary mul i64 0, 4
+    %t32 = index inbounds i8 [projection=array_element] %t30, %t31
+    %t33 = index inbounds i8 [projection=field] %t32, 0
+    %t34 = load typed i32 %t33
+    %t35 = cmp eq i32 %t34, 0
+    store typed i64 %t35, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t36 = load typed i64 $land__3
+    branch %t36, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t37 = addr $copy_assigned
+    %t38 = index inbounds i8 [projection=field] %t37, 0
+    %t39 = binary mul i64 0, 4
+    %t40 = index inbounds i8 [projection=array_element] %t38, %t39
+    %t41 = index inbounds i8 [projection=field] %t40, 0
+    %t42 = load typed i32 %t41
+    %t43 = cmp eq i32 %t42, 5
+    store typed i64 %t43, $land__4
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__4
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t44 = load typed i64 $land__4
+    branch %t44, ^land_rhs_13, ^land_short_14
+
+  block ^land_rhs_13:
+    %t45 = addr $move_assigned
+    %t46 = index inbounds i8 [projection=field] %t45, 0
+    %t47 = binary mul i64 0, 4
+    %t48 = index inbounds i8 [projection=array_element] %t46, %t47
+    %t49 = index inbounds i8 [projection=field] %t48, 0
+    %t50 = load typed i32 %t49
+    %t51 = cmp eq i32 %t50, 6
+    store typed i64 %t51, $land__5
+    jump ^land_end_15
+
+  block ^land_short_14:
+    store typed i64 0, $land__5
+    jump ^land_end_15
+
+  block ^land_end_15:
+    %t52 = load typed i64 $land__5
+    branch %t52, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t53 = load typed i32 $cond__1
+    return i32 %t53
+}
+function @Owner__Owner(%this : ptr [object_bytes=4]) -> void [binding=weak, object=_ZN5OwnerC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = binary mul i64 0, 4
+    %t4 = index i8 [projection=array_element] %t2, %t3
+    call void @Value__Value(%t4)
+    return void
+}
+function @Owner__Owner__2(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN5OwnerC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = binary mul i64 0, 4
+    %t4 = index i8 [projection=array_element] %t2, %t3
+    %t5 = load typed ptr $other
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    %t7 = binary mul i64 0, 4
+    %t8 = index i8 [projection=array_element] %t6, %t7
+    call void @Value__Value__ov2(%t4, %t8)
+    return void
+}
+function @Owner__Owner__3(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN5OwnerC1EOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = binary mul i64 0, 4
+    %t4 = index i8 [projection=array_element] %t2, %t3
+    %t5 = load typed ptr $other
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    %t7 = binary mul i64 0, 4
+    %t8 = index i8 [projection=array_element] %t6, %t7
+    call void @Value__Value__ov3(%t4, %t8)
+    return void
+}
+function @Owner__operator_(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [binding=weak, object=_ZN5OwneraSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = binary mul i64 0, 4
+    %t4 = index i8 [projection=array_element] %t2, %t3
+    %t5 = load typed ptr $other
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    %t7 = binary mul i64 0, 4
+    %t8 = index i8 [projection=array_element] %t6, %t7
+    %t9 = call ptr @Value__operator_(%t4, %t8)
+    %t10 = load typed ptr $this
+    return ptr %t10
+}
+function @Owner__operator___ov2(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [binding=weak, object=_ZN5OwneraSEOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = binary mul i64 0, 4
+    %t4 = index i8 [projection=array_element] %t2, %t3
+    %t5 = load typed ptr $other
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    %t7 = binary mul i64 0, 4
+    %t8 = index i8 [projection=array_element] %t6, %t7
+    %t9 = call ptr @Value__operator___ov2(%t4, %t8)
+    %t10 = load typed ptr $this
+    return ptr %t10
+}
+function @Value__Value(%this : ptr [object_bytes=4]) -> void [binding=weak, object=_ZN5ValueC1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    store typed i32 1, %t2
+    return void
+}
+function @Value__Value__ov2(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN5ValueC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = binary add nowrap i32 %t3, 1
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store typed i32 %t4, %t6
+    return void
+}
+function @Value__Value__ov3(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN5ValueC1EOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = binary add nowrap i32 %t3, 2
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store typed i32 %t4, %t6
+    %t7 = load typed ptr $other
+    %t8 = index inbounds i8 [projection=field] %t7, 0
+    store typed i32 0, %t8
+    return void
+}
+function @Value__operator_(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [binding=weak, object=_ZN5ValueaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = binary add nowrap i32 %t3, 3
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store typed i32 %t4, %t6
+    %t7 = load typed ptr $this
+    return ptr %t7
+}
+function @Value__operator___ov2(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [binding=weak, object=_ZN5ValueaSEOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = binary add nowrap i32 %t3, 4
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store typed i32 %t4, %t6
+    %t7 = load typed ptr $other
+    %t8 = index inbounds i8 [projection=field] %t7, 0
+    store typed i32 0, %t8
+    %t9 = load typed ptr $this
+    return ptr %t9
+}
+alias object _ZN5OwnerC2Ev = @Owner__Owner
+alias object _ZN5OwnerC2ERKS_ = @Owner__Owner__2
+alias object _ZN5OwnerC2EOS_ = @Owner__Owner__3
+alias object _ZN5ValueC2Ev = @Value__Value
+alias object _ZN5ValueC2ERKS_ = @Value__Value__ov2
+alias object _ZN5ValueC2EOS_ = @Value__Value__ov3

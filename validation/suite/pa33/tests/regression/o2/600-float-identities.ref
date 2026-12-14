@@ -1,0 +1,19 @@
+function @kept(%x : f32, %y : f64) -> f64 [binding=strong, no_inline=yes] {
+  block ^entry:
+    %g = convert fpext f64 f32 %x
+    %l = binary add f64 %y, %g
+    return f64 %l
+}
+function @not_kept(%x : f32) -> f32 [binding=strong, no_inline=yes] {
+  block ^entry:
+    %a = binary add f32 %x, 0f
+    %b = binary sub f32 %a, -0f
+    %c = binary sub f32 0f, %b
+    %d = binary div f32 1f, %c
+    %e = binary add f32 %d, %d
+    return f32 %e
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    return i32 0
+}

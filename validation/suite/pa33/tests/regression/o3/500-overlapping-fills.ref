@@ -1,0 +1,268 @@
+global @table : obj<320x8> = {
+  zero 320
+}
+global @other : obj<320x8> = {
+  zero 320
+}
+global @__vector_literal_00000000000000010000000000000001 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 1
+  i64 1
+}
+global @__vector_literal_00000000000000020000000000000002 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 2
+  i64 2
+}
+
+function @same_object() -> void [no_inline=yes] {
+  block ^entry:
+    %second = index i64 @table, 1
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t2 = phi i64 [^unrolled_1: %t11, ^entry: 0]
+    %t3 = index i64 @table, %t2
+    store i64 1, %t3
+    %t4 = index i64 %second, %t2
+    store i64 2, %t4
+    %t5 = index i64 %t3, 1
+    store i64 1, %t5
+    %t6 = index i64 %t4, 1
+    store i64 2, %t6
+    %t7 = index i64 %t3, 2
+    store i64 1, %t7
+    %t8 = index i64 %t4, 2
+    store i64 2, %t8
+    %t9 = index i64 %t3, 3
+    store i64 1, %t9
+    %t10 = index i64 %t4, 3
+    store i64 2, %t10
+    %t11 = binary add nowrap i64 %t2, 4
+    %t12 = cmp ne i64 %t11, 28
+    branch %t12, ^unrolled_1, ^body
+
+  block ^body:
+    %t13 = phi i64 [^body: %next, ^unrolled_1: %t11]
+    %p = index i64 @table, %t13
+    store i64 1, %p
+    %q = index i64 %second, %t13
+    store i64 2, %q
+    %next = binary add nowrap i64 %t13, 1
+    %t17 = cmp lt i64 %next, 30
+    branch %t17, ^body, ^done
+
+  block ^done:
+    return void
+}
+function @two_pointers(%a : ptr, %b : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %a, 240
+    %t2 = index i8 %b, 240
+    %t3 = cmp ule ptr %t1, %b
+    %t4 = cmp ule ptr %t2, %a
+    %t5 = binary or i64 %t3, %t4
+    branch %t5, ^loop_preheader_1, ^unrolled_4
+
+  block ^loop_preheader_1:
+    %t6 = addr @__vector_literal_00000000000000010000000000000001
+    %t7 = load v128 %t6
+    %t8 = addr @__vector_literal_00000000000000020000000000000002
+    %t9 = load v128 %t8
+    jump ^unrolled_2
+
+  block ^unrolled_2:
+    %t10 = phi i64 [^unrolled_2: %t19, ^loop_preheader_1: 0]
+    %t11 = index i64 %a, %t10
+    store v128 %t7, %t11
+    %t12 = index i64 %b, %t10
+    store v128 %t9, %t12
+    %t13 = index i64 %t11, 2
+    store v128 %t7, %t13
+    %t14 = index i64 %t12, 2
+    store v128 %t9, %t14
+    %t15 = index i64 %t11, 4
+    store v128 %t7, %t15
+    %t16 = index i64 %t12, 4
+    store v128 %t9, %t16
+    %t17 = index i64 %t11, 6
+    store v128 %t7, %t17
+    %t18 = index i64 %t12, 6
+    store v128 %t9, %t18
+    %t19 = binary add nowrap i64 %t10, 8
+    %t20 = cmp ne i64 %t19, 24
+    branch %t20, ^unrolled_2, ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t21 = phi i64 [^wide_loop_3: %t24, ^unrolled_2: %t19]
+    %t22 = index i64 %a, %t21
+    store v128 %t7, %t22
+    %t23 = index i64 %b, %t21
+    store v128 %t9, %t23
+    %t24 = binary add nowrap i64 %t21, 2
+    %t25 = cmp le i64 %t24, 28
+    branch %t25, ^wide_loop_3, ^done
+
+  block ^unrolled_4:
+    %t26 = phi i64 [^unrolled_4: %t35, ^entry: 0]
+    %t27 = index i64 %a, %t26
+    store i64 1, %t27
+    %t28 = index i64 %b, %t26
+    store i64 2, %t28
+    %t29 = index i64 %t27, 1
+    store i64 1, %t29
+    %t30 = index i64 %t28, 1
+    store i64 2, %t30
+    %t31 = index i64 %t27, 2
+    store i64 1, %t31
+    %t32 = index i64 %t28, 2
+    store i64 2, %t32
+    %t33 = index i64 %t27, 3
+    store i64 1, %t33
+    %t34 = index i64 %t28, 3
+    store i64 2, %t34
+    %t35 = binary add nowrap i64 %t26, 4
+    %t36 = cmp ne i64 %t35, 28
+    branch %t36, ^unrolled_4, ^wide_tail_5
+
+  block ^wide_tail_5:
+    %t37 = phi i64 [^unrolled_4: %t35]
+    jump ^body
+
+  block ^body:
+    %t38 = phi i64 [^body: %next, ^wide_tail_5: %t37]
+    %p = index i64 %a, %t38
+    store i64 1, %p
+    %q = index i64 %b, %t38
+    store i64 2, %q
+    %next = binary add nowrap i64 %t38, 1
+    %t42 = cmp lt i64 %next, 30
+    branch %t42, ^body, ^done
+
+  block ^done:
+    return void
+}
+function @two_objects() -> void [no_inline=yes] {
+  block ^entry:
+    store i64 1, @table
+    %t1 = index i8 @table, 8
+    store i64 1, %t1
+    %t2 = index i8 @table, 16
+    store i64 1, %t2
+    %t3 = index i8 @table, 24
+    store i64 1, %t3
+    %t4 = index i8 @table, 32
+    store i64 1, %t4
+    %t5 = index i8 @table, 40
+    store i64 1, %t5
+    %t6 = index i8 @table, 48
+    store i64 1, %t6
+    %t7 = index i8 @table, 56
+    store i64 1, %t7
+    %t8 = index i8 @table, 64
+    store i64 1, %t8
+    %t9 = index i8 @table, 72
+    store i64 1, %t9
+    %t10 = index i8 @table, 80
+    store i64 1, %t10
+    %t11 = index i8 @table, 88
+    store i64 1, %t11
+    %t12 = index i8 @table, 96
+    store i64 1, %t12
+    %t13 = index i8 @table, 104
+    store i64 1, %t13
+    %t14 = index i8 @table, 112
+    store i64 1, %t14
+    %t15 = index i8 @table, 120
+    store i64 1, %t15
+    %t16 = index i8 @table, 128
+    store i64 1, %t16
+    %t17 = index i8 @table, 136
+    store i64 1, %t17
+    %t18 = index i8 @table, 144
+    store i64 1, %t18
+    %t19 = index i8 @table, 152
+    store i64 1, %t19
+    %t20 = index i8 @table, 160
+    store i64 1, %t20
+    %t21 = index i8 @table, 168
+    store i64 1, %t21
+    %t22 = index i8 @table, 176
+    store i64 1, %t22
+    %t23 = index i8 @table, 184
+    store i64 1, %t23
+    %t24 = index i8 @table, 192
+    store i64 1, %t24
+    %t25 = index i8 @table, 200
+    store i64 1, %t25
+    %t26 = index i8 @table, 208
+    store i64 1, %t26
+    %t27 = index i8 @table, 216
+    store i64 1, %t27
+    %t28 = index i8 @table, 224
+    store i64 1, %t28
+    %t29 = index i8 @table, 232
+    store i64 1, %t29
+    store i64 2, @other
+    %t30 = index i8 @other, 8
+    store i64 2, %t30
+    %t31 = index i8 @other, 16
+    store i64 2, %t31
+    %t32 = index i8 @other, 24
+    store i64 2, %t32
+    %t33 = index i8 @other, 32
+    store i64 2, %t33
+    %t34 = index i8 @other, 40
+    store i64 2, %t34
+    %t35 = index i8 @other, 48
+    store i64 2, %t35
+    %t36 = index i8 @other, 56
+    store i64 2, %t36
+    %t37 = index i8 @other, 64
+    store i64 2, %t37
+    %t38 = index i8 @other, 72
+    store i64 2, %t38
+    %t39 = index i8 @other, 80
+    store i64 2, %t39
+    %t40 = index i8 @other, 88
+    store i64 2, %t40
+    %t41 = index i8 @other, 96
+    store i64 2, %t41
+    %t42 = index i8 @other, 104
+    store i64 2, %t42
+    %t43 = index i8 @other, 112
+    store i64 2, %t43
+    %t44 = index i8 @other, 120
+    store i64 2, %t44
+    %t45 = index i8 @other, 128
+    store i64 2, %t45
+    %t46 = index i8 @other, 136
+    store i64 2, %t46
+    %t47 = index i8 @other, 144
+    store i64 2, %t47
+    %t48 = index i8 @other, 152
+    store i64 2, %t48
+    %t49 = index i8 @other, 160
+    store i64 2, %t49
+    %t50 = index i8 @other, 168
+    store i64 2, %t50
+    %t51 = index i8 @other, 176
+    store i64 2, %t51
+    %t52 = index i8 @other, 184
+    store i64 2, %t52
+    %t53 = index i8 @other, 192
+    store i64 2, %t53
+    %t54 = index i8 @other, 200
+    store i64 2, %t54
+    %t55 = index i8 @other, 208
+    store i64 2, %t55
+    %t56 = index i8 @other, 216
+    store i64 2, %t56
+    %t57 = index i8 @other, 224
+    store i64 2, %t57
+    %t58 = index i8 @other, 232
+    store i64 2, %t58
+    return void
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    return i32 0
+}

@@ -1,0 +1,47 @@
+{
+  "20040423-1-O0": {
+    "status": "compile-failed",
+    "diagnostic": "a variably modified type requires block or function prototype scope",
+    "reason": "GNU C accepts a variable-length member in a block-scope structure."
+  },
+  "20040423-1-O2": {
+    "status": "compile-failed",
+    "diagnostic": "a variably modified type requires block or function prototype scope",
+    "reason": "GNU C accepts a variable-length member in a block-scope structure."
+  },
+  "pr22061-4-O0": {
+    "status": "compile-failed",
+    "diagnostic": "a local function definition",
+    "reason": "GNU C permits the VLA parameter in a nested function definition."
+  },
+  "pr22061-4-O2": {
+    "status": "compile-failed",
+    "diagnostic": "a local function definition",
+    "reason": "GNU C permits the VLA parameter in a nested function definition."
+  },
+  "pr56866-O0": {
+    "status": "compile-failed",
+    "diagnostic": "assembly symbol requires a link-time address",
+    "reason": "The test passes local array addresses through the general GNU assembly constraint."
+  },
+  "pr56866-O2": {
+    "status": "compile-failed",
+    "diagnostic": "assembly symbol requires a link-time address",
+    "reason": "The test passes local array addresses through the general GNU assembly constraint."
+  },
+  "stdarg-4-O0": {
+    "status": "compile-failed",
+    "diagnostic": "an always_inline call of f1i.always_inline whose body cannot be substituted",
+    "reason": "Substitution of an always-inline variadic forwarder is pending."
+  },
+  "stdarg-4-O2": {
+    "status": "compile-failed",
+    "diagnostic": "an always_inline call of f1i.always_inline whose body cannot be substituted",
+    "reason": "Substitution of an always-inline variadic forwarder is pending."
+  },
+  "shiftopt-1-O2": {
+    "status": "link-failed",
+    "diagnostic": "undefined reference to `link_error'",
+    "reason": "The optimized object retains a reference in the shift optimization check."
+  }
+}

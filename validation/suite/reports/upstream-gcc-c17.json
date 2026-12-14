@@ -1,0 +1,416 @@
+{
+  "schema": 1,
+  "suite": "gcc",
+  "language": "c",
+  "edition": 17,
+  "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+  "coverage": "Reviewed gcc C17 language configurations on Linux x86-64.",
+  "limitations": [
+    "Checks the listed compile, diagnostic or execution outcomes.",
+    "Compiler-specific intermediate forms are ungraded. A diagnostic substring is required only when a case supplies role-specific text to identify the constraint."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "free-labels-pedantic",
+      "path": "gcc/testsuite/gcc.dg/c23-labels-1.c",
+      "sha256": "811d1ee95c60a79f53eb0295bdb41b67e070f76d54d95a1589649b40cd155e4e",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Diagnose free labels under C17 pedantic mode"
+    },
+    {
+      "id": "bitint-33",
+      "path": "gcc/testsuite/gcc.dg/bitint-33.c",
+      "sha256": "450b2dcda86f94a3ffaa16a97c64b0d1fbae99cb2af721d2014f62ab8de0d6d5",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C17 limits.h omits the C23 BITINT_MAXWIDTH macro"
+    },
+    {
+      "id": "c17-nullptr-1",
+      "path": "gcc/testsuite/gcc.dg/c17-nullptr-1.c",
+      "sha256": "cbe1fc97139f01493673b20792e4233126bbab8d9c96936e780ae8403f55f0ec",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Use nullptr as a source identifier in ISO C17"
+    },
+    {
+      "id": "c17-ucn-low-values",
+      "path": "gcc/testsuite/gcc.dg/cpp/c17-ucn-1.c",
+      "sha256": "7a8878343ad52c230da80edec9ada3add80bbf9a6e426955bba269f93d0aa63c",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "diagnostic_contains": {
+        "cppgm": "a universal character name for a basic or control character",
+        "upstream": "is not a valid universal character name before C23"
+      },
+      "obligation": "C17 6.4.3 diagnostic for a low universal character name before reaching a surrogate case"
+    },
+    {
+      "id": "c17-ucn-surrogates",
+      "path": "gcc/testsuite/gcc.dg/cpp/c17-ucn-3.c",
+      "sha256": "293c1531135786a7d2e311f053bd680453f034f9a0579110bdcba9b2926fd86b",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "diagnostic_contains": {
+        "cppgm": "invalid universal character value",
+        "upstream": "\\ud800 is not a valid universal character"
+      },
+      "obligation": "C17 6.4.3 diagnostic for a surrogate universal character name with pedantic diagnostics disabled"
+    },
+    {
+      "id": "c11-generic-1",
+      "path": "gcc/testsuite/gcc.dg/c11-generic-1.c",
+      "sha256": "12c7397c91027e2d885830bee32694ba75f96a2914840433b9b720f79216a27a",
+      "dialect": "c17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Generic selection inherited from C11"
+    },
+    {
+      "id": "c11-align-1",
+      "path": "gcc/testsuite/gcc.dg/c11-align-1.c",
+      "sha256": "5692de0c8739383bed9fe5793b1cc80fc4f0d7611124fc98b490361ddaa08da6",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Alignment specifiers inherited from C11"
+    },
+    {
+      "id": "c11-static-assert-1",
+      "path": "gcc/testsuite/gcc.dg/c11-static-assert-1.c",
+      "sha256": "7aaffd244f12511f17d3e16c76f9d283f39eb313a2851071b27bbf4c7bcae4c9",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Static assertions inherited from C11"
+    },
+    {
+      "id": "redecl-9",
+      "path": "gcc/testsuite/gcc.dg/redecl-9.c",
+      "sha256": "419aad723d376a42dcabc7a33eaac0da28c112dc9c747e4443c1ae5bebe11ccc",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Composite array type survives an inner scope with a shadowed object",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "redecl-12",
+      "path": "gcc/testsuite/gcc.dg/redecl-12.c",
+      "sha256": "cb50ab9c193d0dddc2bc43fbd090b72b2dd08ac5a8f9520e7ff3f8b800274141",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Repeated block declarations keep the bound for linkage compatibility",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "redecl-13",
+      "path": "gcc/testsuite/gcc.dg/redecl-13.c",
+      "sha256": "2fe2524425f00f9043115794e2e4f86e4c28dc2a391d897ed47c68e4b9d5746a",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A bound in an exited block constrains subsequent declarations of the linked object",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "redecl-11",
+      "path": "gcc/testsuite/gcc.dg/redecl-11.c",
+      "sha256": "29f80d56774f6c6dd7997a5a09d06a93031bfd57241c4f7af7c670b9a7b608ca",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A file-scope declaration must be compatible with earlier block declarations of the same function",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "redecl-14",
+      "path": "gcc/testsuite/gcc.dg/redecl-14.c",
+      "sha256": "44586e286f2c2b9110024cc7c0617e877d674c68f79bd7b52ca319b95462572b",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Bound refinement in an inner scope does not complete a type used for sizeof in an enclosing scope",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "redecl-16",
+      "path": "gcc/testsuite/gcc.dg/redecl-16.c",
+      "sha256": "9b520ec0c3f350f47d9e54d243c4b44bda9c79eed791b2eb3832835b5ce3c883",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Later incompatible nested array bounds after a block declaration and initializer",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "redecl-18",
+      "path": "gcc/testsuite/gcc.dg/redecl-18.c",
+      "sha256": "da1b9e24f676a7e07eba06adf50aebbfb3b31088c428c7b3a8f214d0feaa152e",
+      "dialect": "c17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A hidden linked declaration does not provide a visible array bound",
+      "adaptations": [
+        "Selects C17 for the declaration rule. Checks acceptance or rejection without matching GCC wording."
+      ]
+    },
+    {
+      "id": "auto-type-1-O0",
+      "path": "gcc/testsuite/gcc.dg/auto-type-1.c",
+      "sha256": "960eb93259449a9c2a4d3c8947b1e1be74e6fb88dd1a009da3ff9fa012b76190",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0"],
+      "upstream_flags": ["-O0"],
+      "obligation": "GNU inferred object types and one evaluation of a variably modified initializer"
+    },
+    {
+      "id": "auto-type-1-O2",
+      "path": "gcc/testsuite/gcc.dg/auto-type-1.c",
+      "sha256": "960eb93259449a9c2a4d3c8947b1e1be74e6fb88dd1a009da3ff9fa012b76190",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "GNU inferred object types and one evaluation of a variably modified initializer"
+    },
+    {
+      "id": "auto-type-2",
+      "path": "gcc/testsuite/gcc.dg/auto-type-2.c",
+      "sha256": "ece85f9f7f0445b34ee9a534d655560f24b79bcb06c77358392c2babd842ed3d",
+      "dialect": "gnu17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Reject invalid GNU inferred object declarations"
+    },
+    {
+      "id": "builtin-tgmath-1-O0",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-1.c",
+      "sha256": "129eac4833a56458a3424cc30e2f6d767e7b671a33cb8e8879312bdfd4dbf3dc",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0"],
+      "upstream_flags": ["-O0"],
+      "obligation": "GNU type-generic math with standard real and complex floating types",
+      "adaptations": [
+        "Runs the unchanged input in GNU17 at the selected optimization level."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-1-O2",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-1.c",
+      "sha256": "129eac4833a56458a3424cc30e2f6d767e7b671a33cb8e8879312bdfd4dbf3dc",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "GNU type-generic math with standard real and complex floating types",
+      "adaptations": [
+        "Runs the unchanged input in GNU17 at the selected optimization level."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-2-O0",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-2.c",
+      "sha256": "516f3691964ce55cbdc3aa81a68fdb31ff454dae036cb02ac7bc1dc271b05739",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0"],
+      "upstream_flags": ["-O0"],
+      "obligation": "GNU type-generic math with interchange floating types",
+      "adaptations": [
+        "Runs the unchanged input on the reviewed Linux x86-64 configuration, which supplies the required extended floating types."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-2-O2",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-2.c",
+      "sha256": "516f3691964ce55cbdc3aa81a68fdb31ff454dae036cb02ac7bc1dc271b05739",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "GNU type-generic math with interchange floating types",
+      "adaptations": [
+        "Runs the unchanged input on the reviewed Linux x86-64 configuration, which supplies the required extended floating types."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-3-O0",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-3.c",
+      "sha256": "98abad0d163934938d9cb89c718c14ce3178a0d7c45e043d4a2f966a960f208b",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0"],
+      "upstream_flags": ["-O0"],
+      "obligation": "Integer argument promotion with interchange and extended floating types",
+      "adaptations": [
+        "Runs the unchanged input on the reviewed Linux x86-64 configuration, which supplies the required extended floating types."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-3-O2",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-3.c",
+      "sha256": "98abad0d163934938d9cb89c718c14ce3178a0d7c45e043d4a2f966a960f208b",
+      "dialect": "gnu17",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "Integer argument promotion with interchange and extended floating types",
+      "adaptations": [
+        "Runs the unchanged input on the reviewed Linux x86-64 configuration, which supplies the required extended floating types."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-err-1",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-err-1.c",
+      "sha256": "ab1808b5d9823b2fcdabf21245e8a69c1653217ff93601bbdeeb055b7efe9aa6",
+      "dialect": "gnu17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Reject invalid GNU type-generic candidate lists",
+      "adaptations": [
+        "Checks failure of the complete input. Individual dg-error expectations are ungraded."
+      ]
+    },
+    {
+      "id": "builtin-tgmath-err-2",
+      "path": "gcc/testsuite/gcc.dg/builtin-tgmath-err-2.c",
+      "sha256": "0d372f7d3d937d278f48882a4eca53952536debbb848b3f240ce29d12f0b7b16",
+      "dialect": "gnu17",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Reject invalid arguments to a GNU type-generic math family",
+      "adaptations": [
+        "Checks failure of the complete input. Individual dg-error expectations are ungraded."
+      ]
+    },
+    {
+      "id": "builtin-classify-type-1",
+      "path": "gcc/testsuite/gcc.dg/builtin-classify-type-1.c",
+      "sha256": "ed8b2afd8fb7e60ed602a364fbb297cde55a1eb63b1cddaa042cc44e315e3c3d",
+      "dialect": "c17",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "GNU type classification of tag definitions and variable array type-names",
+      "adaptations": [
+        "Selects C17 with pedantic diagnostics for the unchanged source."
+      ]
+    }
+  ]
+}

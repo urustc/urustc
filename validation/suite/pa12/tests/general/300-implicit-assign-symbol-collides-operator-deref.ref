@@ -1,0 +1,44 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $a : obj<4x4>
+  slot $b : obj<4x4>
+  slot $cond__1 : i32
+
+  block ^entry:
+    %t1 = addr $a
+    %t2 = addr $b
+    %t3 = addr $a
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    store typed i32 7, %t4
+    %t5 = addr $b
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store typed i32 1, %t6
+    %t7 = addr $b
+    %t8 = addr $a
+    copyobj 4x4 %t8, %t7
+    %t9 = addr $b
+    %t10 = call ptr @Iter__operator_(%t9)
+    %t11 = index inbounds i8 [projection=field] %t10, 0
+    %t12 = load typed i32 %t11
+    %t13 = cmp eq i32 %t12, 7
+    branch %t13, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t14 = load typed i32 $cond__1
+    return i32 %t14
+}
+function @Iter__operator_(%this : ptr [object_bytes=4]) -> ptr [binding=weak, object=_ZN4IterdeEv, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed ptr $this
+    return ptr %t1
+}

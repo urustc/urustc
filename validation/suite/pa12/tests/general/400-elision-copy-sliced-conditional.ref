@@ -1,0 +1,164 @@
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $c : u8
+  slot $same : obj<4x4>
+  slot $sliced : obj<4x4>
+  slot $arg__1 : obj<8x4>
+  slot $cond__2 : i32
+
+  block ^entry:
+    store typed u8 1, $c
+    %t1 = addr $same
+    %t2 = load typed u8 $c
+    branch %t2, ^condobj_then_1, ^condobj_else_2
+
+  block ^condobj_then_1:
+    call void @Base__Base(%t1, 1)
+    jump ^condobj_end_3
+
+  block ^condobj_else_2:
+    call void @Base__Base(%t1, 2)
+    jump ^condobj_end_3
+
+  block ^condobj_end_3:
+    eh_try ^cleanup_resume_4
+    %t3 = addr $sliced
+    %t4 = addr $arg__1
+    %t5 = load typed u8 $c
+    eh_end
+    jump ^call_unwind_end_8
+
+  block ^cleanup_resume_4:
+    resume
+
+  block ^call_unwind_end_8:
+    branch %t5, ^condobj_then_5, ^condobj_else_6
+
+  block ^condobj_then_5:
+    call void @Derived__Derived(%t4, 3)
+    jump ^condobj_end_7
+
+  block ^condobj_else_6:
+    call void @Derived__Derived(%t4, 4)
+    jump ^condobj_end_7
+
+  block ^condobj_end_7:
+    %t6 = index i8 %t4, 0
+    eh_try ^cleanup_action_9
+    call void @Base__Base__ov2(%t3, %t6)
+    call void @Derived___Derived(%t4)
+    eh_end
+    jump ^call_unwind_end_10
+
+  block ^cleanup_action_9:
+    call void @Derived___Derived(%t4)
+    jump ^cleanup_resume_4
+
+  block ^call_unwind_end_10:
+    %t7 = addr $same
+    %t8 = index inbounds i8 [projection=field] %t7, 0
+    %t9 = load typed i32 %t8
+    %t10 = addr $sliced
+    %t11 = index inbounds i8 [projection=field] %t10, 0
+    %t12 = load typed i32 %t11
+    %t13 = binary add nowrap i32 %t9, %t12
+    %t14 = cmp eq i32 %t13, 4
+    branch %t14, ^cond_then_11, ^cond_else_12
+
+  block ^cond_then_11:
+    store typed i32 0, $cond__2
+    jump ^cond_end_13
+
+  block ^cond_else_12:
+    store typed i32 1, $cond__2
+    jump ^cond_end_13
+
+  block ^cond_end_13:
+    %t15 = load typed i32 $cond__2
+    return i32 %t15
+}
+function @Base__Base__base_entry(%this : ptr [object_bytes=4], %x : i32) -> void [binding=weak, object=_ZN4BaseC2Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $x : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %x, $x
+    %t1 = load typed i32 $x
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    return void
+}
+function @Derived__Derived(%this : ptr [object_bytes=8], %x : i32) -> void [binding=weak, object=_ZN7DerivedC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $x : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %x, $x
+    %t1 = load typed ptr $this
+    %t2 = index i8 %t1, 0
+    %t3 = load typed i32 $x
+    call void @Base__Base__base_entry(%t2, %t3)
+    eh_cleanup ^constructor_cleanup_1
+    %t4 = load typed i32 $x
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 4
+    store typed i32 %t4, %t6
+    eh_end
+    return void
+
+  block ^constructor_cleanup_1:
+    %t7 = load typed ptr $this
+    %t8 = index i8 %t7, 0
+    call void @Base___Base(%t8)
+    eh_end
+    resume
+}
+function @Base__Base__ov2(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [binding=weak, object=_ZN4BaseC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed i32 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store typed i32 %t3, %t5
+    return void
+}
+function @Base__Base(%this : ptr [object_bytes=4], %x : i32) -> void [binding=weak, object=_ZN4BaseC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $x : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %x, $x
+    %t1 = load typed i32 $x
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed i32 %t1, %t3
+    return void
+}
+function @Base___Base(%this : ptr [object_bytes=4]) -> void [unwind=no, binding=weak, object=_ZN4BaseD1Ev, object_root=yes, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    return void
+}
+function @Derived___Derived(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN7DerivedD1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    return void
+}
+alias object _ZN4BaseD2Ev = @Base___Base
+alias object _ZN7DerivedC2Ei = @Derived__Derived
+alias object _ZN4BaseC2ERKS_ = @Base__Base__ov2
+alias object _ZN7DerivedD2Ev = @Derived___Derived
+equivalent_entry @Base__Base = @Base__Base__base_entry

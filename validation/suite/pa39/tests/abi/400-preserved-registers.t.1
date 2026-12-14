@@ -1,0 +1,45 @@
+using U = unsigned long;
+extern "C" U kernel(U);
+extern "C" int check_registers(U, U (*)(U), U);
+extern "C" U sample(U x) {
+    x = (x ^ (x >> 31)) * 0x9e3779b97f4a7c15ul;
+    return x & 1 ? x ^ (x << 17) : x + (x >> 23);
+}
+using Combiner = U (*)(U, U, double, double);
+extern "C" __attribute__((noinline)) U combine(U a, U b, double c, double d) {
+    return 3 * a + b + static_cast<U>(4 * c + d);
+}
+extern "C" __attribute__((noinline)) U forward(U a, U b, double c, double d, Combiner fn) {
+    return fn(b, a, d, c) + fn(a, a, c, c);
+}
+extern "C" U fp_kernel(U);
+extern "C" U cold_fp_kernel(const volatile double*, U, bool);
+extern "C" double sample_fp(U x) { return double(x & 255) + 0.25; }
+extern "C" U shuffle_args(U,U,U,U,U,U,U,U);
+extern "C" U fold_args(U a,U b,U c,U d,U e,U f,U g,U h) {
+    return a + 3*b + 5*c + 7*d + 11*e + 13*f + 17*g + 19*h;
+}
+int main() {
+    U seed = 0x243f6a8885a308d3ul;
+    for (int n = 0; n < 64; ++n) {
+        const U a=seed+5, b=seed^213, c=seed*3, d=seed-18, e=seed^91, f=seed/5, g=seed+119, h=seed>>5;
+        if (shuffle_args(a,b,c,d,e,f,g,h) != (fold_args(h,g,f,e,d,c,b,a) ^ fold_args(b,a,d,c,3,g,h,f))) return 4;
+        U expected = 0;
+        for (U i = 0; i < 12; i += 2) expected ^= sample(seed+i) + sample(seed+i+1);
+        if (forward(seed, n, 3.0, 5.0, combine) != 5 * seed + 3 * n + 38) return 2;
+        if (!check_registers(seed, kernel, expected)) return 1;
+        U sum = 2;
+        for (U i = 0; i < 8; ++i) sum += (seed + i) & 255;
+        if (!check_registers(seed, fp_kernel, sum ^ sample(seed))) return 3;
+        double values[12];
+        for (U i = 0; i < 12; ++i) values[i] = double((seed >> (2*i)) & 31);
+        for (int call = 0; call < 2; ++call) {
+            double x = double((seed + 3 * call) & 31) + 0.5;
+            double pairs = 0;
+            for (int i = 0; i < 12; i += 2) pairs += (values[i]+x)*(values[i+1]+x);
+            if (cold_fp_kernel(values, seed, call) != U(pairs)) return 5;
+        }
+        seed = seed * 6364136223846793005ul + 1442695040888963407ul;
+    }
+    return 39;
+}

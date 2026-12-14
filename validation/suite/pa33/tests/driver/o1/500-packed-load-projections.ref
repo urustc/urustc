@@ -1,0 +1,122 @@
+declare function @__builtin_memcpy(%arg0 : ptr [alias=noalias], %arg1 : ptr [alias=noalias], %arg2 : i64) -> ptr [unwind=no, binding=strong, object=cppgm_builtin_memcpy]
+
+global @__constexpr_template__1 [storage=readonly, binding=internal] = {
+  u32 0
+  u32 2147483648
+  u32 1065353216
+  u32 2143363909
+  u32 1
+  u32 4290917462
+}
+
+function @count_samples(%bound : f32, %samples : ptr, %size : u32) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    jump ^for_cond_1
+
+  block ^for_cond_1:
+    %t1 = phi u32 [^entry: 0, ^for_body_2: %t12]
+    %t2 = phi u32 [^entry: 0, ^for_body_2: %t13]
+    %t3 = cmp ult u32 %t2, %size
+    branch %t3, ^for_body_2, ^for_end_3
+
+  block ^for_body_2:
+    %t4 = convert zext i64 u32 %t2
+    %t5 = binary mul i64 %t4, 8
+    %t6 = index inbounds i8 [projection=array_element] %samples, %t5
+    %t7 = index i8 %t6, 4
+    %t8 = load f32 %t7
+    %t9 = cmp ge f32 %bound, %t8
+    %t10 = convert trunc u8 i64 %t9
+    %t11 = convert zext u32 u8 %t10
+    %t12 = binary add u32 %t11, %t1
+    %t13 = binary add u32 %t2, 1
+    jump ^for_cond_1
+
+  block ^for_end_3:
+    return u32 %t1
+}
+function @float_field(%sample : ptr) -> u32 [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = index i8 %sample, 4
+    %t2 = load u32 %t1
+    return u32 %t2
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $samples : obj<56x4>
+  slot $patterns : obj<24x4>
+  slot $sample : obj<8x4>
+
+  block ^entry:
+    %t1 = addr $samples
+    store u8 1, %t1
+    %t2 = index inbounds i8 [projection=field] %t1, 4
+    store typed f32 -3f, %t2
+    %t3 = index i8 %t1, 8
+    store u8 2, %t3
+    %t4 = index i8 [projection=field] %t1, 12
+    store typed f32 0f, %t4
+    %t5 = index i8 %t1, 16
+    store u8 3, %t5
+    %t6 = index i8 [projection=field] %t1, 20
+    store typed f32 -0f, %t6
+    %t7 = index i8 %t1, 24
+    store u8 4, %t7
+    %t8 = index i8 [projection=field] %t1, 28
+    store typed f32 1f, %t8
+    %t9 = index i8 %t1, 32
+    store u8 5, %t9
+    %t10 = index i8 [projection=field] %t1, 36
+    store typed f32 3f, %t10
+    %t11 = index i8 %t1, 40
+    store u8 6, %t11
+    %t12 = index i8 [projection=field] %t1, 44
+    store typed f32 5f, %t12
+    %t13 = index i8 %t1, 48
+    store u8 7, %t13
+    %t14 = index i8 [projection=field] %t1, 52
+    store typed f32 7f, %t14
+    %t15 = call u32 @count_samples(3f, %t1, 7)
+    %t16 = cmp ne u32 %t15, 5
+    branch %t16, ^if_then_2, ^lor_rhs_1
+
+  block ^lor_rhs_1:
+    %t17 = call u32 @count_samples(-1f, %t1, 7)
+    %t18 = cmp ne u32 %t17, 1
+    branch %t18, ^if_then_2, ^if_end_3
+
+  block ^if_then_2:
+    return i32 1
+
+  block ^if_end_3:
+    %t19 = addr $patterns
+    copyobj 24x4 @__constexpr_template__1, %t19
+    jump ^for_cond_4
+
+  block ^for_cond_4:
+    %t20 = phi u32 [^if_end_3: 0, ^if_end_7: %t29]
+    %t21 = cmp ult u32 %t20, 6
+    branch %t21, ^for_body_5, ^for_end_8
+
+  block ^for_body_5:
+    %t22 = addr $sample
+    %t23 = convert trunc u8 u32 %t20
+    store u8 %t23, %t22
+    %t24 = index inbounds i8 [projection=field] %t22, 4
+    store typed f32 0f, %t24
+    %t25 = index inbounds u32 [projection=array_element] %t19, %t20
+    copyobj 4x1 %t25, %t24
+    %t26 = call u32 @float_field(%t22)
+    %t27 = load typed u32 %t25
+    %t28 = cmp ne u32 %t26, %t27
+    branch %t28, ^if_then_6, ^if_end_7
+
+  block ^if_then_6:
+    return i32 2
+
+  block ^if_end_7:
+    %t29 = binary add u32 %t20, 1
+    jump ^for_cond_4
+
+  block ^for_end_8:
+    return i32 0
+}

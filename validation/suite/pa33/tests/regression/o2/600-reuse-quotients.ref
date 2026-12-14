@@ -1,0 +1,43 @@
+function @after(%x : i64, %out : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %q = binary udiv i64 %x, 1000
+    %t2 = binary mul i64 %q, 1000
+    %r = binary sub i64 %x, %t2
+    store typed i64 %r, %out
+    return i64 %q
+}
+function @before(%x : i32, %y : i32, %out : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary div i32 %x, %y
+    %t2 = binary mul i32 %y, %t1
+    %r = binary sub i32 %x, %t2
+    store typed i32 %t1, %out
+    return i32 %r
+}
+function @other(%x : i32, %y : i32, %z : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %q = binary div i32 %x, %y
+    %r = binary mod i32 %x, %z
+    %s = binary add i32 %q, %r
+    return i32 %s
+}
+function @main() -> i32 [role=entry] {
+  slot $a : obj<8x8>
+
+  block ^entry:
+    %p = addr $a
+    %q = call i64 @after(12345, %p)
+    %t3 = load i32 %p
+    %n = convert trunc i32 i64 %q
+    %s = call i32 @before(-17, 5, %p)
+    %t = load typed i32 %p
+    %u = call i32 @other(30, 7, 4)
+    %a1 = binary add i32 %n, %t3
+    %a2 = binary mul i32 %s, 10
+    %a3 = binary add i32 %a1, %a2
+    %a4 = binary add i32 %t, %a3
+    %a5 = binary sub i32 %a4, %u
+    %t13 = cmp ne i32 %a5, 328
+    %t14 = convert trunc i32 i64 %t13
+    return i32 %t14
+}

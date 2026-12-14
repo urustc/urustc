@@ -1,0 +1,318 @@
+declare function @fabs(%x : f64) -> f64 [linkage=c, binding=strong, object=fabs]
+declare function @fabsf(%x : f32) -> f32 [linkage=c, binding=strong, object=fabsf]
+declare function @abs(%x : i32) -> i32 [linkage=c, binding=strong, object=abs]
+declare function @labs(%x : i64) -> i64 [linkage=c, binding=strong, object=labs]
+declare function @llabs(%x : i64) -> i64 [linkage=c, binding=strong, object=llabs]
+declare function @pow(%x : f64, %y : f64) -> f64 [linkage=c, binding=strong, object=pow]
+declare function @powf(%x : f32, %y : f32) -> f32 [linkage=c, binding=strong, object=powf]
+declare function @sqrt(%x : f64) -> f64 [linkage=c, binding=strong, object=sqrt]
+declare function @sqrtf(%x : f32) -> f32 [linkage=c, binding=strong, object=sqrtf]
+declare function @cbrt(%x : f64) -> f64 [linkage=c, binding=strong, object=cbrt]
+declare function @pow_cxx(%x : f64, %y : f64) -> f64 [binding=strong, object=pow]
+
+function @of_fabs(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy i64 %x
+    %t2 = binary and i64 %t1, 9223372036854775807
+    %r = copy f64 %t2
+    return f64 %r
+}
+function @of_fabsf(%x : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy i32 %x
+    %t2 = binary and i32 %t1, 2147483647
+    %r = copy f32 %t2
+    return f32 %r
+}
+function @of_abs(%x : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %t1 = unary neg i32 %x
+    %t2 = cmp lt i32 %x, 0
+    %r = select i32 %t2, %t1, %x
+    return i32 %r
+}
+function @of_labs(%x : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = unary neg i64 %x
+    %t2 = cmp lt i64 %x, 0
+    %r = select i64 %t2, %t1, %x
+    return i64 %r
+}
+function @of_llabs(%x : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = unary neg i64 %x
+    %t2 = cmp lt i64 %x, 0
+    %r = select i64 %t2, %t1, %x
+    return i64 %r
+}
+function @pow_two(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy i64 %x
+    %t2 = binary and i64 %t1, 9223372036854775807
+    %t3 = binary sub i64 %t2, 2305843009213693952
+    %t4 = cmp uge i64 %t3, 4607182418800017408
+    branch %t4, ^split_3, ^split_1
+
+  block ^split_1:
+    %t5 = binary mul f64 %x, %x
+    jump ^split_2
+
+  block ^split_2:
+    %r = phi f64 [^split_1: %t5, ^split_3: %t7]
+    return f64 %r
+
+  block ^split_3:
+    %t7 = call f64 @pow(%x, 2.0)
+    jump ^split_2
+}
+function @pow_one(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    return f64 %x
+}
+function @pow_zero(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    return f64 1
+}
+function @pow_inverse(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy i64 %x
+    %t2 = binary and i64 %t1, 9223372036854775807
+    %t3 = binary sub i64 %t2, 2251799813685248
+    %t4 = cmp uge i64 %t3, 9207609438158979072
+    branch %t4, ^split_3, ^split_1
+
+  block ^split_1:
+    %t5 = binary div f64 1, %x
+    jump ^split_2
+
+  block ^split_2:
+    %r = phi f64 [^split_1: %t5, ^split_3: %t7]
+    return f64 %r
+
+  block ^split_3:
+    %t7 = call f64 @pow(%x, -1.0)
+    jump ^split_2
+}
+function @pow_half(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %r = call f64 @pow(%x, 0.5)
+    return f64 %r
+}
+function @pow_three(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %r = call f64 @pow(%x, 3.0)
+    return f64 %r
+}
+function @pow_any(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %r = call f64 @pow(%x, %y)
+    return f64 %r
+}
+function @powf_two(%x : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy u32 %x
+    %t2 = binary and u32 %t1, 2147483647
+    %t3 = binary sub u32 %t2, 536870912
+    %t4 = cmp uge u32 %t3, 1065353216
+    branch %t4, ^split_3, ^split_1
+
+  block ^split_1:
+    %t5 = binary mul f32 %x, %x
+    jump ^split_2
+
+  block ^split_2:
+    %r = phi f32 [^split_1: %t5, ^split_3: %t7]
+    return f32 %r
+
+  block ^split_3:
+    %t7 = call f32 @powf(%x, 2f)
+    jump ^split_2
+}
+function @powf_inverse(%x : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = copy u32 %x
+    %t2 = binary and u32 %t1, 2147483647
+    %t3 = binary sub u32 %t2, 4194304
+    %t4 = cmp uge u32 %t3, 2118123520
+    branch %t4, ^split_3, ^split_1
+
+  block ^split_1:
+    %t5 = binary div f32 1f, %x
+    jump ^split_2
+
+  block ^split_2:
+    %r = phi f32 [^split_1: %t5, ^split_3: %t7]
+    return f32 %r
+
+  block ^split_3:
+    %t7 = call f32 @powf(%x, -1f)
+    jump ^split_2
+}
+function @pow_of_float(%x : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %r = call f32 @powf(%x, 0.5f)
+    return f32 %r
+}
+function @other_pow(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %r = call f64 @pow_cxx(%x, 2.0)
+    return f64 %r
+}
+function @other_name(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %r = call f64 @cbrt(%x)
+    return f64 %r
+}
+function @sqrt_of_square(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %m = binary mul f64 %x, %x
+    %r = unary sqrt f64 %m
+    return f64 %r
+}
+function @sqrt_of_sum(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %b = binary mul f64 %y, %y
+    %s = binary add f64 %a, %b
+    %r = unary sqrt f64 %s
+    return f64 %r
+}
+function @sqrt_of_literal_sum(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %s = binary add f64 %a, 1
+    %r = unary sqrt f64 %s
+    return f64 %r
+}
+function @sqrt_of_ratio(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %b = binary mul f64 %y, %y
+    %q = binary div f64 %a, %b
+    %r = unary sqrt f64 %q
+    return f64 %r
+}
+function @sqrt_of_product(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %b = binary mul f64 %y, %y
+    %q = binary mul f64 %a, %b
+    %r = unary sqrt f64 %q
+    return f64 %r
+}
+function @sqrt_of_sqrt(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %b = unary sqrt f64 %a
+    %r = unary sqrt f64 %b
+    return f64 %r
+}
+function @sqrtf_of_square(%x : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %m = binary mul f32 %x, %x
+    %r = unary sqrt f32 %m
+    return f32 %r
+}
+function @sqrt_of_any(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %t1 = unary sqrt f64 %x
+    %t2 = cmp lt f64 %x, 0
+    branch %t2, ^split_2, ^split_1
+
+  block ^split_1:
+    %r = phi f64 [^entry: %t1, ^split_2: %t4]
+    return f64 %r
+
+  block ^split_2:
+    %t4 = call f64 @sqrt(%x)
+    jump ^split_1
+}
+function @sqrt_of_difference(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %s = binary sub f64 %a, %y
+    %t3 = unary sqrt f64 %s
+    %t4 = cmp lt f64 %s, 0
+    branch %t4, ^split_2, ^split_1
+
+  block ^split_1:
+    %r = phi f64 [^entry: %t3, ^split_2: %t6]
+    return f64 %r
+
+  block ^split_2:
+    %t6 = call f64 @sqrt(%s)
+    jump ^split_1
+}
+function @sqrt_of_mixed(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %s = binary mul f64 %y, %a
+    %t3 = unary sqrt f64 %s
+    %t4 = cmp lt f64 %s, 0
+    branch %t4, ^split_2, ^split_1
+
+  block ^split_1:
+    %r = phi f64 [^entry: %t3, ^split_2: %t6]
+    return f64 %r
+
+  block ^split_2:
+    %t6 = call f64 @sqrt(%s)
+    jump ^split_1
+}
+function @pow_of_literal() -> f64 [no_inline=yes] {
+  block ^entry:
+    return f64 2.25
+}
+function @sqrt_of_negative_literal(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %s = binary add f64 %a, -1
+    %t3 = unary sqrt f64 %s
+    %t4 = cmp lt f64 %s, 0
+    branch %t4, ^split_2, ^split_1
+
+  block ^split_1:
+    %r = phi f64 [^entry: %t3, ^split_2: %t6]
+    return f64 %r
+
+  block ^split_2:
+    %t6 = call f64 @sqrt(%s)
+    jump ^split_1
+}
+function @sqrt_of_squares_difference(%x : f64, %y : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %b = binary mul f64 %y, %y
+    %s = binary sub f64 %a, %b
+    %t4 = unary sqrt f64 %s
+    %t5 = cmp lt f64 %s, 0
+    branch %t5, ^split_2, ^split_1
+
+  block ^split_1:
+    %r = phi f64 [^entry: %t4, ^split_2: %t7]
+    return f64 %r
+
+  block ^split_2:
+    %t7 = call f64 @sqrt(%s)
+    jump ^split_1
+}
+function @sqrt_of_negated(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %a = binary mul f64 %x, %x
+    %s = unary neg f64 %a
+    %t3 = unary sqrt f64 %s
+    %t4 = cmp lt f64 %s, 0
+    branch %t4, ^split_2, ^split_1
+
+  block ^split_1:
+    %r = phi f64 [^entry: %t3, ^split_2: %t6]
+    return f64 %r
+
+  block ^split_2:
+    %t6 = call f64 @sqrt(%s)
+    jump ^split_1
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    return i32 0
+}

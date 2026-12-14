@@ -1,0 +1,3 @@
+# Four steps cost seventeen instructions as written at best; the closed form
+# fits in sixteen with one table or two.
+instructions <= 16 in @fold_widened

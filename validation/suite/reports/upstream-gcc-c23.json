@@ -1,0 +1,1065 @@
+{
+  "schema": 1,
+  "suite": "gcc",
+  "language": "c",
+  "edition": 23,
+  "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+  "coverage": "Reviewed GCC C23 preprocessing, syntax, type, initialization, and runtime cases on Linux x86-64.",
+  "limitations": [
+    "Checks the listed acceptance, rejection, or execution outcomes.",
+    "Compiler-specific intermediate forms and diagnostic wording are ungraded."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "checked-integer-header-runtime",
+      "path": "gcc/testsuite/gcc.dg/stdckdint-1.c",
+      "sha256": "461caf9993ccdbf38fee5dba35ddccab21e4ca795c3c36b1845723b09b2ddf57",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O0"],
+      "upstream_flags": ["-O0"],
+      "obligation": "Exercise the standard checked arithmetic macros and results through the installed compiler header"
+    },
+    {
+      "id": "n3037-cross-scope-tag-aliasing",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-alias-1.c",
+      "sha256": "edd988da4030c019f97f854e8100aa5b4536d2dd131240eb45978059859fe64a",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "Observe writes through compatible record and enumeration types from another scope"
+    },
+    {
+      "id": "n3037-cross-scope-flexible-member-aliasing",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-alias-4.c",
+      "sha256": "409b3052c60e33faae1db30d7a72451e73af597facbd9af560e0156296235b3b",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "Keep struct types with matching flexible members compatible and observe aliasing accesses"
+    },
+    {
+      "id": "n3037-record-composite-aliasing",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-alias-6.c",
+      "sha256": "c480f1ed240983d8bf8ce19ca1525eab4a900b26e0055e270689f2aa8b26f17e",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "Preserve aliasing through a composite record with a refined member bound"
+    },
+    {
+      "id": "n3037-record-composite-bitfield-aliasing",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-alias-7.c",
+      "sha256": "4d60df32f4ba3aa8352cdba680fc16845571b1203d50d88bc24f141ab19b2107",
+      "dialect": "gnu23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-O2"],
+      "upstream_flags": ["-O2"],
+      "obligation": "Retain bit-field storage and observe writes through a composite record type"
+    },
+    {
+      "id": "n3037-cross-scope-record-assignment",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-2.c",
+      "sha256": "5f4db859ebe66fd6ed2b382ea08b857a3b6bafade14cb6e008c8aa716fc3ed27",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Accept assignment and argument conversions between compatible tags from different scopes"
+    },
+    {
+      "id": "n3037-record-composite-prototypes",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-composite-2.c",
+      "sha256": "b130f9fce68cd3757958f35916b4b0ee2eb306f30c65bbb92ef98af0c9238a83",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Keep a complete array bound through a composite record member's function return type"
+    },
+    {
+      "id": "n3037-record-composite-conditional",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-composite-4.c",
+      "sha256": "e4b887fb3aebb139f0af745f6b1fdf39cade5b0d9a837eaaf74897b323fdf4ec",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Form the type of a conditional expression with compatible record operands"
+    },
+    {
+      "id": "n3037-record-composite-anonymous-members",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-composite-5.c",
+      "sha256": "20aeeee1342a2006c1fd849a100b3f92e47da4f42f0db7b1e8ff3affea520378",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "incompatible record redefinition",
+        "upstream": "redefinition of struct or union"
+      },
+      "obligation": "Allow anonymous selectors on earlier valid composites and diagnose a later change of member kind"
+    },
+    {
+      "id": "n3037-cross-scope-enum-bases",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-enum-4.c",
+      "sha256": "6c6db5fd4d32d9b2515659005c27f8e9bf6cdded9467b7bbf7ad1857d54ef506",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "invalid implicit conversion",
+        "upstream": "incompatible pointer type"
+      },
+      "obligation": "Accept value conversions and matching fixed-base tags, then diagnose different bases through pointers"
+    },
+    {
+      "id": "n3037-record-redefinition-nested",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-7.c",
+      "sha256": "f6ce909e494d341557287e77a808574bc5ebf9cbbdf738ff29027233166ae30f",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "nested record redefinition",
+        "upstream": "nested redefinition"
+      },
+      "obligation": "Accept the earlier repeated self-referential record and diagnose a nested definition of its own tag"
+    },
+    {
+      "id": "n3037-record-redefinition-nested-repeat",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-8.c",
+      "sha256": "05712e8c10fd1dd8cc52c16659ced8faeaff7a2cca2aa3b6b1525377c9514177",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "nested record redefinition",
+        "upstream": "nested redefinition"
+      },
+      "obligation": "Reject an inner definition within the repeated definition of a complete block-scope record"
+    },
+    {
+      "id": "n3037-record-redefinition-alignment",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-9.c",
+      "sha256": "18337728f383f041f5a0b07eec5b58dd304c0a57faa65a3c1e7e905b9fd0e991",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "diagnostic_contains": {
+        "cppgm": "incompatible record redefinition",
+        "upstream": "redefinition of struct or union"
+      },
+      "obligation": "Reject a repeated definition that changes a member's required alignment"
+    },
+    {
+      "id": "n3037-enumeration-redefinition",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-enum-2.c",
+      "sha256": "70329803b6ebfb75b47d0dd64d02987f8c50baed963a2cb1c14d470ca87844ed",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Allow reordered enumerators with equivalent values and retain the first definition's tag identity"
+    },
+    {
+      "id": "n3037-enumeration-redefinition-nested",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-enum-3.c",
+      "sha256": "08186ca57aa15a1cfbdc7f0d650621e44eac4dd4c419aaecfe90ef37ddc14a9d",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "nested enumeration redefinition",
+        "upstream": "nested redefinition"
+      },
+      "obligation": "Diagnose a definition of the tag inside its own enumerator list"
+    },
+    {
+      "id": "n3037-enumeration-redefinition-member-type",
+      "path": "gcc/testsuite/gcc.dg/c23-tag-enum-7.c",
+      "sha256": "26f7558c69e0951ac6e01c2fe1c0bc5da78e8e79c70df68f50174377b0128155",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors", "-fno-short-enums"],
+      "obligation": "Keep the completed definition's types visible to repeated enumerator initializers"
+    },
+    {
+      "id": "n3029-enumeration-members",
+      "path": "gcc/testsuite/gcc.dg/c23-enum-1.c",
+      "sha256": "cc7f805d008e2892b9e650d5a7a83aa55e798f024e48a10470b937d4a9a1321c",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Use the member types prescribed inside and after an enum definition and widen implicit increments without changing signedness"
+    },
+    {
+      "id": "n3029-enumeration-range",
+      "path": "gcc/testsuite/gcc.dg/c23-enum-2.c",
+      "sha256": "56b0fe293f4fb50e433943fd0c1857190b79b2489367e731411f29cf9af41699",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "enumerator value overflows the largest integer type",
+        "upstream": "enumerator value outside the range"
+      },
+      "obligation": "Diagnose enumerator increments outside the eligible integer ranges"
+    },
+    {
+      "id": "n3030-fixed-enumeration-runtime",
+      "path": "gcc/testsuite/gcc.dg/c23-enum-6.c",
+      "sha256": "c7cecc44c026395c988b52c6d8b7de5e5d2b3993be59383ff69ebff84d4b4ef9",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors", "-O2"],
+      "upstream_flags": ["-pedantic-errors", "-O2"],
+      "obligation": "Preserve fixed enum bases across forward declarations, promotions, arithmetic, and scalar conversions, including bool"
+    },
+    {
+      "id": "compound-literal-storage-runtime",
+      "path": "gcc/testsuite/gcc.dg/c23-complit-2.c",
+      "sha256": "ecf9f4bf2203d9ec0d545a1acfc191525eb1237cc01634872696f47231b69260",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors", "-O2"],
+      "upstream_flags": ["-pedantic-errors", "-O2"],
+      "obligation": "Static compound literals retain modifications across evaluations, while automatic literals reinitialize"
+    },
+    {
+      "id": "compound-literal-thread-storage",
+      "path": "gcc/testsuite/gcc.dg/c23-complit-3.c",
+      "sha256": "e2bcb79b90aa7c23b744404e7709d9979b9767801081b3439d9a7be176f21e82",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Accept file-scope thread storage and either spelling order of static and thread_local at block scope"
+    },
+    {
+      "id": "compound-literal-per-thread-runtime",
+      "path": "gcc/testsuite/gcc.dg/c23-complit-4.c",
+      "sha256": "c9a0f4a6ad93711535f45d4baa3a6b9c253dafba395cedef26483d02b43e7518",
+      "dialect": "gnu23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pthread", "-pedantic-errors", "-O2"],
+      "upstream_flags": ["-pthread", "-pedantic-errors", "-O2"],
+      "link_flags": ["-lpthread"],
+      "obligation": "Each thread obtains its own initialized instance of a thread-local compound literal"
+    },
+    {
+      "id": "compound-literal-invalid-storage",
+      "path": "gcc/testsuite/gcc.dg/c23-complit-5.c",
+      "sha256": "74e613601b8912d24c57a543bcc636eedc23e7825e796955b18e4dce9c67ebe8",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Reject invalid storage, duplicate specifiers, and storage-class specifiers used as part of a cast"
+    },
+    {
+      "id": "compound-literal-inline-storage",
+      "path": "gcc/testsuite/gcc.dg/c23-complit-8.c",
+      "sha256": "5ebd0f0132baaac93b337f12525e9ef1b4a9bbd0747ae084f4b1eb3e84910692",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "an external C inline definition defines a modifiable object",
+        "upstream": "declared in inline function"
+      },
+      "obligation": "Apply the restriction on modifiable static or thread-local objects in external inline definitions"
+    },
+    {
+      "id": "constexpr-objects-and-compound-literals",
+      "path": "gcc/testsuite/gcc.dg/c23-constexpr-1.c",
+      "sha256": "a2ecee777ef73c7b10fc93601d0aa56f9e4e51562315283181c895b53e9fb7c9",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "C23 constexpr declarations, inference, literals, aggregate copies, and constant operands"
+    },
+    {
+      "id": "free-labels-execution",
+      "path": "gcc/testsuite/gcc.dg/c23-labels-1.c",
+      "sha256": "811d1ee95c60a79f53eb0295bdb41b67e070f76d54d95a1589649b40cd155e4e",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Preserve goto targets directly before declarations and at the ends of compound statements"
+    },
+    {
+      "id": "empty-initialization-execution",
+      "path": "gcc/testsuite/gcc.dg/c23-empty-init-1.c",
+      "sha256": "828f824ba8541ca828ca9c2a68b4ebfa49706e3d8e8de6e179c5590632d8d799",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors", "-O2"],
+      "upstream_flags": ["-pedantic-errors", "-O2"],
+      "obligation": "Default initialization of scalar, record, union, array, VLA and compound literal objects"
+    },
+    {
+      "id": "empty-unknown-array-bound",
+      "path": "gcc/testsuite/gcc.dg/c23-empty-init-2.c",
+      "sha256": "2005f598c5159f88cece26fd9c6ca92652fdae1e99883d3a958bdf6c401e6737",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Reject an empty initializer that cannot determine an unknown array bound"
+    },
+    {
+      "id": "auto-object-types",
+      "path": "gcc/testsuite/gcc.dg/c23-auto-1.c",
+      "sha256": "fe845d8cd410b695645b603bc1b4d073525157ad6e33605cebeaa4cbfcc77617",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Infer object types after decay and qualification in block, file, and loop declarations"
+    },
+    {
+      "id": "auto-vla-side-effects",
+      "path": "gcc/testsuite/gcc.dg/c23-auto-2.c",
+      "sha256": "310c5a4186732cabf9db01422c273afca75c34e2a5776f6c2516313b4747b960",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors", "-O2"],
+      "upstream_flags": ["-pedantic-errors", "-O2"],
+      "obligation": "Evaluate an inferred variably modified pointer initializer once and preserve its captured array extent"
+    },
+    {
+      "id": "auto-declaration-constraints",
+      "path": "gcc/testsuite/gcc.dg/c23-auto-3.c",
+      "sha256": "41161aec8281fc6c11f8a51fcd3b31a167501bf2059b789c94cf0789884150bf",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Diagnose an empty declaration using C23 auto"
+    },
+    {
+      "id": "constexpr-integer-initializers",
+      "path": "gcc/testsuite/gcc.dg/c23-constexpr-10.c",
+      "sha256": "bc8817d2665fa10e96bf027ca027375074e53f0014502b49780cb168bb6b6eb7",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Reject floating expressions as implicit initializers of constexpr integer objects"
+    },
+    {
+      "id": "bitint-3",
+      "path": "gcc/testsuite/gcc.dg/bitint-3.c",
+      "sha256": "affc1b37ec00eb889fe022cc74841894fa17ff4e502ec1d56c0d28178134f1b3",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Division and remainder on bit-precise integers on both sides of a word boundary"
+    },
+    {
+      "id": "bitint-4",
+      "path": "gcc/testsuite/gcc.dg/bitint-4.c",
+      "sha256": "9687dbdc6b935f39dda710cbd6a8e12020b23902224bdbe7d57104e218c57f3c",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Shifts with separately typed bit-precise operands"
+    },
+    {
+      "id": "bitint-5",
+      "path": "gcc/testsuite/gcc.dg/bitint-5.c",
+      "sha256": "d1d190606dc4e0570e7438b38220cc3022b2673bebc82d4910316ce0bae9990e",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Width-dependent arithmetic and integer conversions"
+    },
+    {
+      "id": "bitint-6",
+      "path": "gcc/testsuite/gcc.dg/bitint-6.c",
+      "sha256": "e0422e103f12bff03c786c39ce0e532c49816163d5659c04d2350845f47dd73f",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A bit-precise intermediate in a single-word arithmetic expression"
+    },
+    {
+      "id": "bitint-11",
+      "path": "gcc/testsuite/gcc.dg/bitint-11.c",
+      "sha256": "1ea789b5809988f50f931890e6eaeafec699b2b64d2f1571419d8478d31d14ef",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-O2",
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-O2",
+        "-pedantic-errors"
+      ],
+      "obligation": "Relational comparison of signed 127-bit arguments"
+    },
+    {
+      "id": "bitint-17",
+      "path": "gcc/testsuite/gcc.dg/bitint-17.c",
+      "sha256": "455db40ee8d59c42181d2280c60cb86c697514090ca8d392a82f6b1f056b842c",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-O2",
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-O2",
+        "-pedantic-errors"
+      ],
+      "obligation": "Declared bit-field type controls integer promotion"
+    },
+    {
+      "id": "bitint-22",
+      "path": "gcc/testsuite/gcc.dg/bitint-22.c",
+      "sha256": "caf58b4f4f7eaa06ea2f7baa8b800e5afe73baebb6a74b339bdee9ee6796db44",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Signed and unsigned type specifiers and small literal suffixes"
+    },
+    {
+      "id": "c23-nullptr-1",
+      "path": "gcc/testsuite/gcc.dg/c23-nullptr-1.c",
+      "sha256": "54f44a40b66f789e629dbdd240ead75ac03154527529209b56044d5a1f85a94c",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Nullptr conversions, comparisons, atomic qualifiers, and variadic sentinel reads"
+    },
+    {
+      "id": "c23-nullptr-2",
+      "path": "gcc/testsuite/gcc.dg/c23-nullptr-2.c",
+      "sha256": "a13ad4e49f58180ed749396f979f10cb2c980f1cfc5cc8b5a08f762aa4895933",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Hosted stddef.h declaration and pointer-compatible size and alignment"
+    },
+    {
+      "id": "c23-nullptr-3",
+      "path": "gcc/testsuite/gcc.dg/c23-nullptr-3.c",
+      "sha256": "91c2e630644ad7dead38e9255fb918be11ff4e0ef575054287e127f54b1bd751",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "diagnostic_contains": {
+        "cppgm": "invalid operands to a comparison",
+        "upstream": "ordered comparison"
+      },
+      "obligation": "Reject ordered comparisons and invalid nullptr_t operands"
+    },
+    {
+      "id": "c23-nullptr-5",
+      "path": "gcc/testsuite/gcc.dg/c23-nullptr-5.c",
+      "sha256": "ae26e9452dfe14abd1e6549873adb0d681f3fff550df2b97b72a4ede9519a63f",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Preserve an operand call when converting its nullptr_t result"
+    },
+    {
+      "id": "c23-nullptr-7",
+      "path": "gcc/testsuite/gcc.dg/c23-nullptr-7.c",
+      "sha256": "6b5b36c278f3e626d8970cccff362584f310dd2fd00d1eb64761acab757c2124",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Treat nullptr_t as a normal identifier before including stddef.h"
+    },
+    {
+      "id": "c23-stdarg-1",
+      "path": "gcc/testsuite/gcc.dg/c23-stdarg-1.c",
+      "sha256": "d82cecddfbb24fc96c70a0339cdc3392a7c2b0fad1fe73bf23f9bff1de4aa33d",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Ellipsis-only declarations, definitions, and function-pointer types"
+    },
+    {
+      "id": "c23-stdarg-3",
+      "path": "gcc/testsuite/gcc.dg/c23-stdarg-3.c",
+      "sha256": "9bd3be2f26d348dde17788e54f7bad6a618bb954d9e855cd6003dcb9aaba7f5a",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "diagnostic_contains": {
+        "cppgm": "conflicting C function declarations",
+        "upstream": "conflicting types"
+      },
+      "obligation": "Diagnose incompatible C variadic redeclarations"
+    },
+    {
+      "id": "c23-stdarg-4",
+      "path": "gcc/testsuite/gcc.dg/c23-stdarg-4.c",
+      "sha256": "33b60989f1b74a0470ef02d768a0beb7fd1d9f0d8c418ebeb57cad4da55d5509",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Start varargs without an anchor and skip ignored argument tokens"
+    },
+    {
+      "id": "c23-stdarg-6",
+      "path": "gcc/testsuite/gcc.dg/c23-stdarg-6.c",
+      "sha256": "c7026e67e67b1aef948f213c2c71d44a3f64ed15be4bb8cddff80c26178d6b13",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Varargs type and value handling for named and ellipsis-only functions"
+    },
+    {
+      "id": "c23-stdarg-9",
+      "path": "gcc/testsuite/gcc.dg/c23-stdarg-9.c",
+      "sha256": "d718d5356e4b69eeb4abad86148027b3914e95658586208e91de8b9df8eebfc2",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Variadic arguments that span ABI register and stack locations"
+    },
+    {
+      "id": "c23-stdarg-11",
+      "path": "gcc/testsuite/gcc.dg/c23-stdarg-11.c",
+      "sha256": "0527fd9f14a255209c364e5ac82c71f7a394f7658c7c14101d95e81e3fcb1e43",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Diagnose va_start without a list argument"
+    },
+    {
+      "id": "c23-typeof-1",
+      "path": "gcc/testsuite/gcc.dg/c23-typeof-1.c",
+      "sha256": "c31ad45531565289719faef44198b7b6b6fbdc9d382ac81061c1cc81b28b19b1",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Type and expression operands, qualification, redeclarations, and variably modified effects"
+    },
+    {
+      "id": "c23-typeof-2",
+      "path": "gcc/testsuite/gcc.dg/c23-typeof-2.c",
+      "sha256": "d79973c0f6b20543644c06ac52d1236856aff859239f46645aaba3997244bb35",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "diagnostic_contains": {
+        "cppgm": "applied to a bit-field",
+        "upstream": "applied to a bit-field"
+      },
+      "obligation": "Diagnose the bit-field constraint on typeof operands"
+    },
+    {
+      "id": "c23-typeof-4",
+      "path": "gcc/testsuite/gcc.dg/c23-typeof-4.c",
+      "sha256": "7d9c046a8cd3908f029ecb331694b91be788e00083dfb9b6f43040776184d8a9",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Qualified array types and compatible redeclarations"
+    },
+    {
+      "id": "c23-typeof-5",
+      "path": "gcc/testsuite/gcc.dg/c23-typeof-5.c",
+      "sha256": "177948c75ccf8bf61e7f53d75b285bac236b0803fd254e6294182433f7b4eeb3",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Preserve atomic qualification of elements of multidimensional arrays"
+    },
+    {
+      "id": "c23-attr-noreturn-1",
+      "path": "gcc/testsuite/gcc.dg/c23-attr-noreturn-1.c",
+      "sha256": "4eed02b8886e4c8c26117fe9cf68fc2cd0d78ed487914e3ad3913c7b341997a6",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Noreturn spellings, redeclarations and function pointer compatibility"
+    },
+    {
+      "id": "c23-attr-noreturn-2",
+      "path": "gcc/testsuite/gcc.dg/c23-attr-noreturn-2.c",
+      "sha256": "41b9fe6956fd16ed73946c33f82f19dd697fe0839e8307edb20ebd8fb84009c6",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Reject noreturn on declarations that do not declare a function"
+    },
+    {
+      "id": "c23-attr-noreturn-3",
+      "path": "gcc/testsuite/gcc.dg/c23-attr-noreturn-3.c",
+      "sha256": "c32410e6139abe571dd0f55b706ea9f19e28ef4e1568696cddd36a677a5df60f",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Reject argument clauses on noreturn"
+    },
+    {
+      "id": "c23-has-c-attribute-1",
+      "path": "gcc/testsuite/gcc.dg/c23-has-c-attribute-1.c",
+      "sha256": "60be5b53ebd32f9397e27e39041762d1fd0a4280937e782fe40b1005efe586c0",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Attribute inquiry definedness and unsupported attribute results"
+    },
+    {
+      "id": "c23-has-c-attribute-3",
+      "path": "gcc/testsuite/gcc.dg/c23-has-c-attribute-3.c",
+      "sha256": "e9b6c14b0e7c725c1c5910387ce5d71606e56a1d7abd7c99d4778919b9a20b24",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "GNU attribute namespaces and their reserved spellings"
+    },
+    {
+      "id": "c23-has-c-attribute-4",
+      "path": "gcc/testsuite/gcc.dg/c23-has-c-attribute-4.c",
+      "sha256": "5b5f88f1f4b57927b513748cfd0e4af4f8214931ba2b9e78349aa46b7089f0c5",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Diagnose malformed attribute inquiry operands"
+    },
+    {
+      "id": "c23-elifdef-1",
+      "path": "gcc/testsuite/gcc.dg/cpp/c23-elifdef-1.c",
+      "sha256": "c480f9e891ada56626a27c2b0e1030fb70eec6465f9dd82f1603670236903f8f",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Conditional definedness, branch selection and skipped nested groups"
+    },
+    {
+      "id": "c23-elifdef-2",
+      "path": "gcc/testsuite/gcc.dg/cpp/c23-elifdef-2.c",
+      "sha256": "7f389810e0f4583d18257f3cc14103ba2ce44f31d1e5622567646d96a6694a53",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Malformed or misplaced conditional preprocessing directives"
+    },
+    {
+      "id": "c23-trigraphs-1",
+      "path": "gcc/testsuite/gcc.dg/cpp/c23-trigraphs-1.c",
+      "sha256": "f5b1434d447170eb593751c57ab837fe979d1d564c2617ca11079905881f58dc",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C23 leaves trigraph spellings unchanged in literals"
+    },
+    {
+      "id": "c23-trigraphs-2",
+      "path": "gcc/testsuite/gcc.dg/cpp/c23-trigraphs-2.c",
+      "sha256": "932d60f9807cc471b9fdf807096171dcc99383beba89e208bce188576734baa7",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors",
+        "-trigraphs"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors",
+        "-trigraphs"
+      ],
+      "obligation": "The explicit trigraph option still enables the older conversion",
+      "input_files": [
+        {
+          "path": "gcc/testsuite/gcc.dg/cpp/trigraphs.c",
+          "sha256": "2122e526d79ccd1cf156d20eaf5dd8464328ecf816c08a18a1b648649a28cf5b"
+        }
+      ]
+    },
+    {
+      "id": "c23-binary-constants-1",
+      "path": "gcc/testsuite/gcc.dg/c23-binary-constants-1.c",
+      "sha256": "af448cefe912752bb7b65b8906de0cd7d4f6324d21e9a288fedb31eac51a8878",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Binary integer value, width and suffix type",
+      "input_files": [
+        {
+          "path": "gcc/testsuite/gcc.dg/binary-constants-1.c",
+          "sha256": "656039bc094e32de79a967bda9b68acec403fe9c1a0d86b091cd853ccdae413d"
+        }
+      ]
+    },
+    {
+      "id": "c23-binary-constants-2",
+      "path": "gcc/testsuite/gcc.dg/c23-binary-constants-2.c",
+      "sha256": "d19bf6d7581ef97478b32fe6e84a467720a9f4294f42b6fa5301ab14d2068080",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Binary integer operands in preprocessing expressions"
+    },
+    {
+      "id": "c23-binary-constants-3",
+      "path": "gcc/testsuite/gcc.dg/c23-binary-constants-3.c",
+      "sha256": "2859bf58e6e9ba7d17cf5229e0a8edf9d37263014badc9df60d7294ae77b4c4c",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Malformed binary integer constants"
+    },
+    {
+      "id": "c23-digit-separators-1",
+      "path": "gcc/testsuite/gcc.dg/c23-digit-separators-1.c",
+      "sha256": "2a239522208f52dfafccaf00ed74039388d6a7862520ca138d1a21344379daf4",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Digit separators in integers, exponents, preprocessing numbers and line control"
+    },
+    {
+      "id": "c23-digit-separators-2",
+      "path": "gcc/testsuite/gcc.dg/c23-digit-separators-2.c",
+      "sha256": "13889cf9e84c3d8b13228d6238c67240d39c81f285bfb8dbe0d3ef3695138b54",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Malformed separators in constants"
+    },
+    {
+      "id": "c23-digit-separators-3",
+      "path": "gcc/testsuite/gcc.dg/c23-digit-separators-3.c",
+      "sha256": "3eaa929e7e42221a2b4b197ec16cc2643c931520b548d881e60590c06fc9fd9b",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Malformed separators in floating parameters"
+    },
+    {
+      "id": "c23-va-opt-1",
+      "path": "gcc/testsuite/gcc.dg/cpp/c23-va-opt-1.c",
+      "sha256": "c97a000dbb10221c853bfe689fa8d7bc158b523b13c66cb05d4abfefdb373ee7",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Variable argument omission and the standard __VA_OPT__ spelling"
+    },
+    {
+      "id": "embed-8",
+      "path": "gcc/testsuite/gcc.dg/cpp/embed-8.c",
+      "sha256": "97c45435a07189259e6c634141c7a4d6e00b02586c5446e164de89b2db187018",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Computed __FILE__ resource, byte equality, limited slices, designated initializer affixes"
+    },
+    {
+      "id": "embed-9",
+      "path": "gcc/testsuite/gcc.dg/cpp/embed-9.c",
+      "sha256": "763a16ca26b9af44f756ecdb9ef5f6cb55f650ec852bab41561dc4b1960bf00f",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Limited and full resources adjacent to array designators"
+    },
+    {
+      "id": "embed-12",
+      "path": "gcc/testsuite/gcc.dg/cpp/embed-12.c",
+      "sha256": "7aed9879ed8740b05d0fee9b360a69e0f1400766789d30b4928e04d2cbc2a741",
+      "dialect": "c23",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Full resource in an initializer with overwrites and evaluation of surviving elements"
+    },
+    {
+      "id": "c23-ucn-1",
+      "path": "gcc/testsuite/gcc.dg/cpp/c23-ucn-1.c",
+      "sha256": "4edfb7e495a4bb3bd52047bfeee1e246902f7183b335f01dc217b9ecc687f82f",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Surrogate and out-of-range universal character names remain invalid in C23 literals"
+    },
+    {
+      "id": "ucnid-3",
+      "path": "gcc/testsuite/gcc.dg/cpp/ucnid-3.c",
+      "sha256": "cb454845ff0362008121f391e3b556876c310e0e214dd8dd0f26d4fcff5fc152",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Paste two valid escaped identifier spellings in C23"
+    },
+    {
+      "id": "warn-normalized-4-unicode",
+      "path": "gcc/testsuite/gcc.dg/cpp/warn-normalized-4-unicode.c",
+      "sha256": "06479ea8ba799baae96890a4fc2ae8162fd8ad776659da7c79150c16e32d46eb",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Non-NFC Tibetan letter inside raw and escaped identifiers"
+    }
+  ]
+}

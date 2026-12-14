@@ -1,0 +1,5 @@
+{
+  "00144.c": {
+    "exclude": "The first conditional reads an uninitialized automatic int. The assignment of a const void pointer to void* also has a C constraint violation. PA38 covers the null pointer combinations with defined inputs."
+  }
+}

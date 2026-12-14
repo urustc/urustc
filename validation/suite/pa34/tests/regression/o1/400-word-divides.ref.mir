@@ -1,0 +1,150 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @by_seven
+  abi
+    param %x -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov r11, 2454267027
+    mov rax, rdi
+    imul rax, r11
+    sar rax, 34
+    mov rdx, rdi
+    sar rdx, 63
+    sub.u32 rax, rdx
+    ret rax
+
+function @by_minus_seven
+  abi
+    param %x -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov r11, 2454267027
+    mov rax, rdi
+    imul rax, r11
+    sar rax, 34
+    mov rdx, rdi
+    sar rdx, 63
+    sub.u32 rdx, rax
+    zext.i32 rax, rdx
+    ret rax
+
+function @rest_of
+  abi
+    param %x -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    imul rax, rdi, 502748801
+    sar rax, 46
+    mov rdx, rdi
+    sar rdx, 63
+    sub.u32 rax, rdx
+    imul rax, 139968
+    zext.i32 rdx, rdi
+    sub.u32 rdx, rax
+    zext.i32 rax, rdx
+    ret rax
+
+function @unsigned_by_ten
+  abi
+    param %x -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i32 r10, rdi
+    mov r11, 3435973837
+    mov rax, r10
+    imul rax, r11
+    shr rax, 35
+    ret rax
+
+function @unsigned_by_seven
+  abi
+    param %x -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i32 r10, rdi
+    mov rax, r10
+    mov r11, 2635249153387078803
+    mul r11
+    mov rax, r10
+    sub rax, rdx
+    shr rax, 1
+    add rax, rdx
+    shr rax, 2
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 32
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r13 r14 r15
+
+  block ^entry
+    mov rdi, -50
+    call @by_seven [args=(rdi)]
+    zext.i32 rbx, rax
+    mov rdi, 50
+    call @by_minus_seven [args=(rdi)]
+    zext.i32 r14, rax
+    mov rdi, 200000
+    call @rest_of [args=(rdi)]
+    zext.i32 r15, rax
+    mov rdi, -1
+    call @unsigned_by_ten [args=(rdi)]
+    zext.i32 r13, rax
+    mov rdi, -1
+    call @unsigned_by_seven [args=(rdi)]
+    add.i32 rbx, r14
+    add.i32 rbx, r15
+    add.i32 rbx, r13
+    add.u32 rbx, rax
+    sext.i32 rbx
+    imul rax, rbx, 1374389535
+    sar rax, 37
+    mov rdx, rbx
+    sar rdx, 63
+    sub.u32 rax, rdx
+    imul rax, 100
+    zext.i32 rdx, rbx
+    sub.u32 rdx, rax
+    zext.i32 rax, rdx
+    ret rax

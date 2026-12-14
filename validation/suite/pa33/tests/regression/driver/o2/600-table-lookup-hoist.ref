@@ -1,0 +1,245 @@
+declare global @stderr : ptr [linkage=c, binding=strong]
+
+declare function @malloc(%arg0 : i64) -> ptr [unwind=no, noalias_result=yes, linkage=c, binding=strong]
+declare function @fputs(%arg0 : ptr, %arg1 : ptr) -> i32 [linkage=c, binding=strong]
+declare function @exit(%arg0 : i32) -> void [unwind=no, return=noreturn, linkage=c, binding=strong]
+declare function @free(%arg0 : ptr) -> void [unwind=no, linkage=c, binding=strong]
+declare function @printf(%arg0 : ptr) -> i32 [arity=variadic, linkage=c, binding=strong]
+
+global @__strlit__1 [storage=readonly, binding=internal] = {
+  i8 110
+  i8 111
+  i8 32
+  i8 99
+  i8 111
+  i8 109
+  i8 112
+  i8 114
+  i8 101
+  i8 115
+  i8 115
+  i8 105
+  i8 111
+  i8 110
+  i8 10
+  i8 0
+}
+global @__constexpr_template__1 [storage=readonly, binding=internal] = {
+  u8 97
+  u8 98
+  u8 114
+  u8 97
+  u8 99
+  u8 97
+  u8 100
+  u8 97
+  u8 98
+  u8 114
+  u8 97
+  u8 0
+}
+global @__strlit__2 [storage=readonly, binding=internal] = {
+  i8 37
+  i8 108
+  i8 117
+  i8 10
+  i8 0
+}
+
+function @encode(%data : ptr, %n : i64) -> i64 [binding=strong, object=_Z6encodePKhm] {
+  slot $code : obj<2048x8>
+  slot $length : obj<256x1>
+
+  block ^entry:
+    %t1 = call ptr @malloc(%n)
+    %t2 = addr $code
+    %t3 = addr $length
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t4 = phi i64 [^unrolled_1: %t24, ^entry: 0]
+    %t5 = convert trunc exact i32 i64 %t4
+    %t6 = copy i64 %t4
+    %t7 = binary mul i64 %t6, 5
+    %t8 = index inbounds i64 [projection=array_element] %t2, %t4
+    store typed i64 %t7, %t8
+    %t9 = binary mod i32 %t5, 7
+    %t10 = binary add nowrap i32 %t9, 1
+    %t11 = convert trunc u8 i32 %t10
+    %t12 = index inbounds u8 [projection=array_element] %t3, %t4
+    store u8 %t11, %t12
+    %t13 = binary add nowrap i32 %t5, 1
+    %t14 = binary add i64 %t4, 1
+    %t15 = copy i64 %t14
+    %t16 = binary mul i64 %t15, 5
+    %t17 = index inbounds i64 [projection=array_element] %t2, %t4
+    %t18 = index inbounds i64 [projection=array_element] %t17, 1
+    store typed i64 %t16, %t18
+    %t19 = binary mod i32 %t13, 7
+    %t20 = binary add nowrap i32 %t19, 1
+    %t21 = convert trunc u8 i32 %t20
+    %t22 = index inbounds u8 [projection=array_element] %t3, %t4
+    %t23 = index inbounds u8 [projection=array_element] %t22, 1
+    store u8 %t21, %t23
+    %t24 = binary add nowrap i64 %t4, 2
+    %t25 = convert trunc exact i32 i64 %t24
+    %t26 = cmp ne i32 %t25, 256
+    branch %t26, ^unrolled_1, ^wide_tail_2
+
+  block ^wide_tail_2:
+    %t27 = phi i32 [^unrolled_1: %t25]
+    %t28 = convert sext i64 i32 %t27
+    jump ^for_cond_3
+
+  block ^for_cond_3:
+    %t29 = phi i64 [^wide_tail_2: %t28, ^for_body_4: %t39]
+    %t30 = convert trunc exact i32 i64 %t29
+    %t31 = cmp lt i32 %t30, 256
+    branch %t31, ^for_body_4, ^for_cond_5
+
+  block ^for_body_4:
+    %t32 = copy i64 %t29
+    %t33 = binary mul i64 %t32, 5
+    %t34 = index inbounds i64 [projection=array_element] %t2, %t29
+    store typed i64 %t33, %t34
+    %t35 = binary mod i32 %t30, 7
+    %t36 = binary add nowrap i32 %t35, 1
+    %t37 = convert trunc u8 i32 %t36
+    %t38 = index inbounds u8 [projection=array_element] %t3, %t29
+    store u8 %t37, %t38
+    %t39 = binary add nowrap i64 %t29, 1
+    jump ^for_cond_3
+
+  block ^for_cond_5:
+    %t40 = phi i32 [^for_end_13: %t56, ^for_cond_3: -1]
+    %t41 = phi u8 [^for_end_13: %t57, ^for_cond_3: 0]
+    %t42 = phi i64 [^for_end_13: %t58, ^for_cond_3: 0]
+    %t43 = phi ptr [^for_end_13: %t78, ^for_cond_3: %data]
+    %t44 = phi i64 [^for_end_13: %t79, ^for_cond_3: 0]
+    %t45 = cmp ult i64 %t44, %n
+    branch %t45, ^for_body_6, ^loop_preheader_14
+
+  block ^for_body_6:
+    %t46 = load u8 %t43
+    %t47 = index inbounds u8 [projection=array_element] %t3, %t46
+    %t48 = load u8 %t47
+    %t49 = convert zext i32 u8 %t48
+    %t50 = binary sub nowrap i32 %t49, 1
+    %t51 = convert sext i64 i32 %t50
+    %t52 = binary shl i64 1, %t51
+    %t53 = index i64 [projection=array_element] %t2, %t46
+    %t54 = load i64 %t53
+    jump ^for_cond_7
+
+  block ^for_cond_7:
+    %t55 = phi i64 [^for_body_6: %t52, ^if_end_12: %t76]
+    %t56 = phi i32 [^for_body_6: %t40, ^if_end_12: %t70]
+    %t57 = phi u8 [^for_body_6: %t41, ^if_end_12: %t75]
+    %t58 = phi i64 [^for_body_6: %t42, ^if_end_12: %t72]
+    %t59 = phi i32 [^for_body_6: 0, ^if_end_12: %t77]
+    %t60 = cmp lt i32 %t59, %t49
+    branch %t60, ^for_body_8, ^for_end_13
+
+  block ^for_body_8:
+    %t61 = cmp eq i32 %t56, 7
+    branch %t61, ^if_then_9, ^if_else_11
+
+  block ^if_then_9:
+    %t62 = index inbounds u8 [projection=array_element] %t1, %t58
+    store u8 %t57, %t62
+    %t63 = binary add i64 %t58, 1
+    %t64 = cmp eq i64 %n, %t63
+    branch %t64, ^if_then_10, ^if_end_12
+
+  block ^if_then_10:
+    %t65 = addr @__strlit__1
+    %t66 = load typed ptr @stderr
+    %t67 = call i32 @fputs(%t65, %t66)
+    call void @exit(1)
+    unreachable
+
+  block ^if_else_11:
+    %t68 = binary add nowrap i32 %t56, 1
+    %t69 = binary shl u8 %t57, 1
+    jump ^if_end_12
+
+  block ^if_end_12:
+    %t70 = phi i32 [^if_else_11: %t68, ^if_then_9: 0]
+    %t71 = phi u8 [^if_else_11: %t69, ^if_then_9: 0]
+    %t72 = phi i64 [^if_else_11: %t58, ^if_then_9: %t63]
+    %t73 = binary and i64 %t55, %t54
+    %t74 = binary or u8 %t71, 1
+    %t75 = select u8 %t73, %t74, %t71
+    %t76 = binary ushr i64 %t55, 1
+    %t77 = binary add nowrap i32 %t59, 1
+    jump ^for_cond_7
+
+  block ^for_end_13:
+    %t78 = index inbounds i8 %t43, 1
+    %t79 = binary add i64 %t44, 1
+    jump ^for_cond_5
+
+  block ^loop_preheader_14:
+    %t80 = binary and i64 %t42, -4
+    branch %t80, ^unrolled_15, ^wide_tail_16
+
+  block ^unrolled_15:
+    %t81 = phi i64 [^unrolled_15: %t98, ^loop_preheader_14: 0]
+    %t82 = phi i64 [^unrolled_15: %t99, ^loop_preheader_14: 0]
+    %t83 = index inbounds u8 [projection=array_element] %t1, %t82
+    %t84 = load u8 %t83
+    %t85 = convert zext i64 u8 %t84
+    %t86 = binary add i64 %t81, %t85
+    %t87 = index inbounds u8 [projection=array_element] %t83, 1
+    %t88 = load u8 %t87
+    %t89 = convert zext i64 u8 %t88
+    %t90 = binary add i64 %t86, %t89
+    %t91 = index inbounds u8 [projection=array_element] %t83, 2
+    %t92 = load u8 %t91
+    %t93 = convert zext i64 u8 %t92
+    %t94 = binary add i64 %t90, %t93
+    %t95 = index inbounds u8 [projection=array_element] %t83, 3
+    %t96 = load u8 %t95
+    %t97 = convert zext i64 u8 %t96
+    %t98 = binary add i64 %t94, %t97
+    %t99 = binary add i64 %t82, 4
+    %t100 = cmp ne i64 %t80, %t99
+    branch %t100, ^unrolled_15, ^wide_tail_16
+
+  block ^wide_tail_16:
+    %t101 = phi i64 [^loop_preheader_14: 0, ^unrolled_15: %t98]
+    %t102 = phi i64 [^loop_preheader_14: 0, ^unrolled_15: %t99]
+    jump ^for_cond_17
+
+  block ^for_cond_17:
+    %t103 = phi i64 [^for_body_18: %t109, ^wide_tail_16: %t101]
+    %t104 = phi i64 [^for_body_18: %t110, ^wide_tail_16: %t102]
+    %t105 = cmp ult i64 %t104, %t42
+    branch %t105, ^for_body_18, ^for_end_19
+
+  block ^for_body_18:
+    %t106 = index inbounds u8 [projection=array_element] %t1, %t104
+    %t107 = load u8 %t106
+    %t108 = convert zext i64 u8 %t107
+    %t109 = binary add i64 %t103, %t108
+    %t110 = binary add i64 %t104, 1
+    jump ^for_cond_17
+
+  block ^for_end_19:
+    call void @free(%t1)
+    %t111 = binary mul i64 %t42, 1000
+    %t112 = binary umod i64 %t103, 1000
+    %t113 = binary add i64 %t111, %t112
+    return i64 %t113
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $text : obj<12x1>
+
+  block ^entry:
+    %t1 = addr $text
+    copyobj 12x1 @__constexpr_template__1, %t1
+    %t2 = addr @__strlit__2
+    %t3 = call i64 @encode(%t1, 11)
+    %t4 = call i32 @printf(%t2, %t3)
+    return i32 0
+}

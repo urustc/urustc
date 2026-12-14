@@ -1,0 +1,1049 @@
+function @scalar_copy(%s : ptr [pass=by_address, object_bytes=4]) -> obj<4x4> [binding=strong, object=_Z11scalar_copyRK6Scalar] {
+  slot $s : ptr
+  slot $retobj__1 : obj<4x4>
+
+  block ^entry:
+    store typed ptr %s, $s
+    %t1 = addr $retobj__1
+    %t2 = load typed ptr $s
+    call void @Scalar__Scalar(%t1, %t2)
+    return obj<4x4> $retobj__1
+}
+function @scalar_move(%s : ptr [pass=by_address, object_bytes=4]) -> obj<4x4> [binding=strong, object=_Z11scalar_moveR6Scalar] {
+  slot $s : ptr
+  slot $retobj__1 : obj<4x4>
+
+  block ^entry:
+    store typed ptr %s, $s
+    %t1 = addr $retobj__1
+    %t2 = load typed ptr $s
+    call void @Scalar__Scalar__2(%t1, %t2)
+    return obj<4x4> $retobj__1
+}
+function @scalar_assign(%d : ptr [pass=by_address, object_bytes=4], %s : ptr [pass=by_address, object_bytes=4]) -> void [binding=strong, object=_Z13scalar_assignR6ScalarRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Scalar__operator_(%t1, %t2)
+    return void
+}
+function @scalar_move_assign(%d : ptr [pass=by_address, object_bytes=4], %s : ptr [pass=by_address, object_bytes=4]) -> void [binding=strong, object=_Z18scalar_move_assignR6ScalarS0_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Scalar__operator___ov2(%t1, %t2)
+    return void
+}
+function @array_assign(%d : ptr [pass=by_address, object_bytes=40], %s : ptr [pass=by_address, object_bytes=40]) -> void [binding=strong, object=_Z12array_assignR5ArrayRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Array__operator_(%t1, %t2)
+    return void
+}
+function @nested_assign(%d : ptr [pass=by_address, object_bytes=12], %s : ptr [pass=by_address, object_bytes=12]) -> void [binding=strong, object=_Z13nested_assignR6NestedRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Nested__operator_(%t1, %t2)
+    return void
+}
+function @mixed_assign(%d : ptr [pass=by_address, object_bytes=12], %s : ptr [pass=by_address, object_bytes=12]) -> void [binding=strong, object=_Z12mixed_assignR5MixedRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Mixed__operator_(%t1, %t2)
+    return void
+}
+function @union_assign(%d : ptr [pass=by_address, object_bytes=8], %s : ptr [pass=by_address, object_bytes=8]) -> void [binding=strong, object=_Z12union_assignR5UnionRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Union__operator_(%t1, %t2)
+    return void
+}
+function @wrapped_assign(%d : ptr [pass=by_address, object_bytes=16], %s : ptr [pass=by_address, object_bytes=16]) -> void [binding=strong, object=_Z14wrapped_assignR7WrappedRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Wrapped__operator_(%t1, %t2)
+    return void
+}
+function @pointer_assign(%d : ptr [pass=by_address, object_bytes=8], %s : ptr [pass=by_address, object_bytes=8]) -> void [binding=strong, object=_Z14pointer_assignR7PointerRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    copyobj 8x8 %t2, %t1
+    return void
+}
+function @volatile_pointer_assign(%d : ptr [pass=by_address, object_bytes=8], %s : ptr [pass=by_address, object_bytes=8]) -> void [binding=strong, object=_Z23volatile_pointer_assignR15VolatilePointerRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @VolatilePointer__operator_(%t1, %t2)
+    return void
+}
+function @bits_assign(%d : ptr [pass=by_address, object_bytes=4], %s : ptr [pass=by_address, object_bytes=4]) -> void [binding=strong, object=_Z11bits_assignR4BitsRKS_] {
+  slot $d : ptr
+  slot $s : ptr
+
+  block ^entry:
+    store typed ptr %d, $d
+    store typed ptr %s, $s
+    %t1 = load typed ptr $d
+    %t2 = load typed ptr $s
+    %t3 = call ptr @Bits__operator_(%t1, %t2)
+    return void
+}
+function @run() -> i32 [binding=strong, object=_Z3runv] {
+  slot $a : obj<4x4>
+  slot $b : obj<4x4>
+  slot $c : obj<4x4>
+  slot $d : obj<4x4>
+  slot $bad : i32
+  slot $first : obj<40x4>
+  slot $second : obj<40x4>
+  slot $constructor_array_index__1 : i64
+  slot $copied : obj<40x4>
+  slot $i : i32
+  slot $n : obj<12x4>
+  slot $m : obj<12x4>
+  slot $lor__2 : i64
+  slot $lor__3 : i64
+  slot $x : obj<12x4>
+  slot $y : obj<12x4>
+  slot $lor__4 : i64
+  slot $derived : obj<8x4>
+  slot $source : obj<8x4>
+  slot $lor__5 : i64
+  slot $lor__6 : i64
+  slot $u : obj<8x8>
+  slot $v : obj<8x8>
+  slot $union_copy : obj<8x8>
+  slot $w : obj<16x8>
+  slot $z : obj<16x8>
+  slot $lor__7 : i64
+  slot $value : i32
+  slot $p : obj<8x8>
+  slot $q : obj<8x8>
+  slot $vp : obj<8x8>
+  slot $vq : obj<8x8>
+  slot $lor__8 : i64
+  slot $bits : obj<4x4>
+  slot $bits_copy : obj<4x4>
+  slot $lor__9 : i64
+
+  block ^entry:
+    %t1 = addr $a
+    %t2 = addr $a
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store volatile i32 17, %t3
+    %t4 = addr $b
+    %t5 = addr $b
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    store volatile i32 0, %t6
+    %t7 = addr $b
+    %t8 = addr $a
+    call void @scalar_assign(%t7, %t8)
+    %t9 = addr $c
+    %t10 = addr $b
+    %t11 = call obj<4x4> @scalar_copy(%t10)
+    copyobj 4x4 %t11, %t9
+    %t12 = addr $d
+    %t13 = addr $c
+    %t14 = call obj<4x4> @scalar_move(%t13)
+    copyobj 4x4 %t14, %t12
+    %t15 = addr $b
+    %t16 = addr $d
+    call void @scalar_move_assign(%t15, %t16)
+    %t17 = addr $b
+    %t18 = index inbounds i8 [projection=field] %t17, 0
+    %t19 = load volatile i32 %t18
+    %t20 = cmp ne i32 %t19, 17
+    %t21 = convert trunc i32 i64 %t20
+    store typed i32 %t21, $bad
+    %t22 = addr $first
+    %t23 = addr $first
+    %t24 = index inbounds i8 [projection=field] %t23, 0
+    %t25 = index i32 [projection=array_element] %t24, 0
+    store volatile i32 1, %t25
+    %t26 = addr $first
+    %t27 = index inbounds i8 [projection=field] %t26, 0
+    %t28 = index i32 [projection=array_element] %t27, 1
+    store volatile i32 2, %t28
+    %t29 = addr $first
+    %t30 = index inbounds i8 [projection=field] %t29, 0
+    %t31 = index i32 [projection=array_element] %t30, 2
+    store volatile i32 3, %t31
+    %t32 = addr $first
+    %t33 = index inbounds i8 [projection=field] %t32, 0
+    %t34 = index i32 [projection=array_element] %t33, 3
+    store volatile i32 4, %t34
+    %t35 = addr $first
+    %t36 = index inbounds i8 [projection=field] %t35, 0
+    %t37 = index i32 [projection=array_element] %t36, 4
+    store volatile i32 5, %t37
+    %t38 = addr $first
+    %t39 = index inbounds i8 [projection=field] %t38, 0
+    %t40 = index i32 [projection=array_element] %t39, 5
+    store volatile i32 6, %t40
+    %t41 = addr $first
+    %t42 = index inbounds i8 [projection=field] %t41, 0
+    %t43 = index i32 [projection=array_element] %t42, 6
+    store volatile i32 7, %t43
+    %t44 = addr $first
+    %t45 = index inbounds i8 [projection=field] %t44, 0
+    %t46 = index i32 [projection=array_element] %t45, 7
+    store volatile i32 8, %t46
+    %t47 = addr $first
+    %t48 = index inbounds i8 [projection=field] %t47, 0
+    %t49 = index i32 [projection=array_element] %t48, 8
+    store volatile i32 9, %t49
+    %t50 = addr $first
+    %t51 = index inbounds i8 [projection=field] %t50, 0
+    %t52 = index i32 [projection=array_element] %t51, 9
+    store volatile i32 10, %t52
+    %t53 = addr $second
+    %t54 = addr $second
+    %t55 = index inbounds i8 [projection=field] %t54, 0
+    store typed i64 0, $constructor_array_index__1
+    jump ^constructor_array_cond_1
+
+  block ^constructor_array_cond_1:
+    %t56 = load typed i64 $constructor_array_index__1
+    %t57 = cmp ult i64 %t56, 10
+    branch %t57, ^constructor_array_body_2, ^constructor_array_end_3
+
+  block ^constructor_array_body_2:
+    %t58 = binary mul i64 %t56, 4
+    %t59 = index i8 [projection=array_element] %t55, %t58
+    store volatile i32 0, %t59
+    %t60 = binary add i64 %t56, 1
+    store typed i64 %t60, $constructor_array_index__1
+    jump ^constructor_array_cond_1
+
+  block ^constructor_array_end_3:
+    %t61 = addr $copied
+    %t62 = addr $first
+    call void @Array__Array(%t61, %t62)
+    %t63 = addr $second
+    %t64 = addr $copied
+    call void @array_assign(%t63, %t64)
+    store typed i32 0, $i
+    jump ^for_cond_4
+
+  block ^for_cond_4:
+    %t65 = load typed i32 $i
+    %t66 = cmp ne i32 %t65, 10
+    branch %t66, ^for_body_5, ^for_end_7
+
+  block ^for_body_5:
+    %t67 = addr $second
+    %t68 = index inbounds i8 [projection=field] %t67, 0
+    %t69 = load typed i32 $i
+    %t70 = index inbounds i32 [projection=array_element] %t68, %t69
+    %t71 = load volatile i32 %t70
+    %t72 = load typed i32 $i
+    %t73 = binary add nowrap i32 %t72, 1
+    %t74 = cmp ne i32 %t71, %t73
+    %t75 = convert trunc i32 i64 %t74
+    %t76 = load typed i32 $bad
+    %t77 = binary add nowrap i32 %t76, %t75
+    store typed i32 %t77, $bad
+    jump ^for_iter_6
+
+  block ^for_iter_6:
+    %t78 = load typed i32 $i
+    %t79 = binary add nowrap i32 %t78, 1
+    store typed i32 %t79, $i
+    jump ^for_cond_4
+
+  block ^for_end_7:
+    %t80 = addr $n
+    %t81 = addr $n
+    %t82 = index inbounds i8 [projection=field] %t81, 0
+    %t83 = index inbounds i8 [projection=field] %t82, 0
+    store volatile i32 23, %t83
+    %t84 = addr $n
+    %t85 = index inbounds i8 [projection=field] %t84, 4
+    %t86 = index inbounds i8 [projection=field] %t85, 0
+    store volatile i32 29, %t86
+    %t87 = index i8 %t85, 4
+    %t88 = index inbounds i8 [projection=field] %t87, 0
+    store volatile i32 31, %t88
+    %t89 = addr $m
+    %t90 = addr $m
+    %t91 = index inbounds i8 [projection=field] %t90, 0
+    %t92 = index inbounds i8 [projection=field] %t91, 0
+    store volatile i32 0, %t92
+    %t93 = addr $m
+    %t94 = index inbounds i8 [projection=field] %t93, 4
+    %t95 = index inbounds i8 [projection=field] %t94, 0
+    store volatile i32 0, %t95
+    %t96 = index i8 %t94, 4
+    %t97 = index inbounds i8 [projection=field] %t96, 0
+    store volatile i32 0, %t97
+    %t98 = addr $m
+    %t99 = addr $n
+    call void @nested_assign(%t98, %t99)
+    %t100 = addr $m
+    %t101 = index inbounds i8 [projection=field] %t100, 0
+    %t102 = index inbounds i8 [projection=field] %t101, 0
+    %t103 = load volatile i32 %t102
+    %t104 = cmp ne i32 %t103, 23
+    branch %t104, ^lor_short_9, ^lor_rhs_8
+
+  block ^lor_rhs_8:
+    %t105 = addr $m
+    %t106 = index inbounds i8 [projection=field] %t105, 4
+    %t107 = binary mul i64 0, 4
+    %t108 = index inbounds i8 [projection=array_element] %t106, %t107
+    %t109 = index inbounds i8 [projection=field] %t108, 0
+    %t110 = load volatile i32 %t109
+    %t111 = cmp ne i32 %t110, 29
+    store typed i64 %t111, $lor__2
+    jump ^lor_end_10
+
+  block ^lor_short_9:
+    store typed i64 1, $lor__2
+    jump ^lor_end_10
+
+  block ^lor_end_10:
+    %t112 = load typed i64 $lor__2
+    branch %t112, ^lor_short_12, ^lor_rhs_11
+
+  block ^lor_rhs_11:
+    %t113 = addr $m
+    %t114 = index inbounds i8 [projection=field] %t113, 4
+    %t115 = binary mul i64 1, 4
+    %t116 = index inbounds i8 [projection=array_element] %t114, %t115
+    %t117 = index inbounds i8 [projection=field] %t116, 0
+    %t118 = load volatile i32 %t117
+    %t119 = cmp ne i32 %t118, 31
+    store typed i64 %t119, $lor__3
+    jump ^lor_end_13
+
+  block ^lor_short_12:
+    store typed i64 1, $lor__3
+    jump ^lor_end_13
+
+  block ^lor_end_13:
+    %t120 = load typed i64 $lor__3
+    %t121 = convert trunc i32 i64 %t120
+    %t122 = load typed i32 $bad
+    %t123 = binary add nowrap i32 %t122, %t121
+    store typed i32 %t123, $bad
+    %t124 = addr $x
+    %t125 = addr $x
+    %t126 = index inbounds i8 [projection=field] %t125, 0
+    store typed i32 5, %t126
+    %t127 = addr $x
+    %t128 = index inbounds i8 [projection=field] %t127, 8
+    store volatile i32 37, %t128
+    %t129 = addr $y
+    %t130 = addr $y
+    %t131 = index inbounds i8 [projection=field] %t130, 0
+    store typed i32 0, %t131
+    %t132 = addr $y
+    %t133 = index inbounds i8 [projection=field] %t132, 8
+    store volatile i32 0, %t133
+    %t134 = addr $y
+    %t135 = addr $x
+    call void @mixed_assign(%t134, %t135)
+    %t136 = addr $y
+    %t137 = index inbounds i8 [projection=field] %t136, 0
+    %t138 = load typed i32 %t137
+    %t139 = cmp ne i32 %t138, 5
+    branch %t139, ^lor_short_15, ^lor_rhs_14
+
+  block ^lor_rhs_14:
+    %t140 = addr $y
+    %t141 = index inbounds i8 [projection=field] %t140, 8
+    %t142 = load volatile i32 %t141
+    %t143 = cmp ne i32 %t142, 37
+    store typed i64 %t143, $lor__4
+    jump ^lor_end_16
+
+  block ^lor_short_15:
+    store typed i64 1, $lor__4
+    jump ^lor_end_16
+
+  block ^lor_end_16:
+    %t144 = load typed i64 $lor__4
+    %t145 = convert trunc i32 i64 %t144
+    %t146 = load typed i32 $bad
+    %t147 = binary add nowrap i32 %t146, %t145
+    store typed i32 %t147, $bad
+    %t148 = addr $derived
+    %t149 = addr $derived
+    %t150 = index i8 %t149, 0
+    %t151 = index inbounds i8 [projection=field] %t150, 0
+    store volatile i32 41, %t151
+    %t152 = addr $derived
+    %t153 = index i8 %t152, 0
+    %t154 = index inbounds i8 [projection=field] %t153, 4
+    store i8 7, %t154
+    %t155 = addr $derived
+    %t156 = index inbounds i8 [projection=field] %t155, 5
+    store i8 99, %t156
+    %t157 = addr $source
+    %t158 = addr $source
+    %t159 = index inbounds i8 [projection=field] %t158, 0
+    store volatile i32 43, %t159
+    %t160 = addr $source
+    %t161 = index inbounds i8 [projection=field] %t160, 4
+    store i8 11, %t161
+    %t162 = addr $derived
+    %t163 = index i8 %t162, 0
+    %t164 = addr $source
+    %t165 = call ptr @Base__operator_(%t163, %t164)
+    %t166 = addr $derived
+    %t167 = index i8 %t166, 0
+    %t168 = index inbounds i8 [projection=field] %t167, 0
+    %t169 = load volatile i32 %t168
+    %t170 = cmp ne i32 %t169, 43
+    branch %t170, ^lor_short_18, ^lor_rhs_17
+
+  block ^lor_rhs_17:
+    %t171 = addr $derived
+    %t172 = index i8 %t171, 0
+    %t173 = index inbounds i8 [projection=field] %t172, 4
+    %t174 = load i8 %t173
+    %t175 = convert sext i32 i8 %t174
+    %t176 = cmp ne i32 %t175, 11
+    store typed i64 %t176, $lor__5
+    jump ^lor_end_19
+
+  block ^lor_short_18:
+    store typed i64 1, $lor__5
+    jump ^lor_end_19
+
+  block ^lor_end_19:
+    %t177 = load typed i64 $lor__5
+    branch %t177, ^lor_short_21, ^lor_rhs_20
+
+  block ^lor_rhs_20:
+    %t178 = addr $derived
+    %t179 = index inbounds i8 [projection=field] %t178, 5
+    %t180 = load i8 %t179
+    %t181 = convert sext i32 i8 %t180
+    %t182 = cmp ne i32 %t181, 99
+    store typed i64 %t182, $lor__6
+    jump ^lor_end_22
+
+  block ^lor_short_21:
+    store typed i64 1, $lor__6
+    jump ^lor_end_22
+
+  block ^lor_end_22:
+    %t183 = load typed i64 $lor__6
+    %t184 = convert trunc i32 i64 %t183
+    %t185 = load typed i32 $bad
+    %t186 = binary add nowrap i32 %t185, %t184
+    store typed i32 %t186, $bad
+    %t187 = addr $u
+    %t188 = addr $u
+    %t189 = index inbounds i8 [projection=field] %t188, 0
+    store volatile i32 47, %t189
+    %t190 = addr $v
+    %t191 = addr $v
+    %t192 = index inbounds i8 [projection=field] %t191, 0
+    store volatile i32 0, %t192
+    %t193 = addr $union_copy
+    %t194 = addr $u
+    call void @Union__Union(%t193, %t194)
+    %t195 = addr $v
+    %t196 = addr $union_copy
+    call void @union_assign(%t195, %t196)
+    %t197 = addr $v
+    %t198 = index inbounds i8 [projection=field] %t197, 0
+    %t199 = load volatile i32 %t198
+    %t200 = cmp ne i32 %t199, 47
+    %t201 = convert trunc i32 i64 %t200
+    %t202 = load typed i32 $bad
+    %t203 = binary add nowrap i32 %t202, %t201
+    store typed i32 %t203, $bad
+    %t204 = addr $w
+    %t205 = addr $w
+    %t206 = index inbounds i8 [projection=field] %t205, 0
+    store typed i32 13, %t206
+    %t207 = addr $w
+    %t208 = index inbounds i8 [projection=field] %t207, 8
+    %t209 = index inbounds i8 [projection=field] %t208, 0
+    store volatile i32 53, %t209
+    %t210 = addr $z
+    %t211 = addr $z
+    %t212 = index inbounds i8 [projection=field] %t211, 0
+    store typed i32 0, %t212
+    %t213 = addr $z
+    %t214 = index inbounds i8 [projection=field] %t213, 8
+    %t215 = index inbounds i8 [projection=field] %t214, 0
+    store volatile i32 0, %t215
+    %t216 = addr $z
+    %t217 = addr $w
+    call void @wrapped_assign(%t216, %t217)
+    %t218 = addr $z
+    %t219 = index inbounds i8 [projection=field] %t218, 0
+    %t220 = load typed i32 %t219
+    %t221 = cmp ne i32 %t220, 13
+    branch %t221, ^lor_short_24, ^lor_rhs_23
+
+  block ^lor_rhs_23:
+    %t222 = addr $z
+    %t223 = index inbounds i8 [projection=field] %t222, 8
+    %t224 = index inbounds i8 [projection=field] %t223, 0
+    %t225 = load volatile i32 %t224
+    %t226 = cmp ne i32 %t225, 53
+    store typed i64 %t226, $lor__7
+    jump ^lor_end_25
+
+  block ^lor_short_24:
+    store typed i64 1, $lor__7
+    jump ^lor_end_25
+
+  block ^lor_end_25:
+    %t227 = load typed i64 $lor__7
+    %t228 = convert trunc i32 i64 %t227
+    %t229 = load typed i32 $bad
+    %t230 = binary add nowrap i32 %t229, %t228
+    store typed i32 %t230, $bad
+    store typed i32 59, $value
+    %t231 = addr $p
+    %t232 = addr $value
+    %t233 = addr $p
+    %t234 = index inbounds i8 [projection=field] %t233, 0
+    store typed ptr %t232, %t234
+    %t235 = addr $q
+    %t236 = addr $q
+    %t237 = index inbounds i8 [projection=field] %t236, 0
+    store typed ptr 0, %t237
+    %t238 = addr $q
+    %t239 = addr $p
+    call void @pointer_assign(%t238, %t239)
+    %t240 = addr $vp
+    %t241 = addr $value
+    %t242 = addr $vp
+    %t243 = index inbounds i8 [projection=field] %t242, 0
+    store volatile ptr %t241, %t243
+    %t244 = addr $vq
+    %t245 = addr $vq
+    %t246 = index inbounds i8 [projection=field] %t245, 0
+    store volatile ptr 0, %t246
+    %t247 = addr $vq
+    %t248 = addr $vp
+    call void @volatile_pointer_assign(%t247, %t248)
+    %t249 = addr $q
+    %t250 = index inbounds i8 [projection=field] %t249, 0
+    %t251 = load typed ptr %t250
+    %t252 = addr $value
+    %t253 = cmp ne ptr %t251, %t252
+    branch %t253, ^lor_short_27, ^lor_rhs_26
+
+  block ^lor_rhs_26:
+    %t254 = addr $vq
+    %t255 = index inbounds i8 [projection=field] %t254, 0
+    %t256 = load volatile ptr %t255
+    %t257 = addr $value
+    %t258 = cmp ne ptr %t256, %t257
+    store typed i64 %t258, $lor__8
+    jump ^lor_end_28
+
+  block ^lor_short_27:
+    store typed i64 1, $lor__8
+    jump ^lor_end_28
+
+  block ^lor_end_28:
+    %t259 = load typed i64 $lor__8
+    %t260 = convert trunc i32 i64 %t259
+    %t261 = load typed i32 $bad
+    %t262 = binary add nowrap i32 %t261, %t260
+    store typed i32 %t262, $bad
+    %t263 = addr $bits
+    %t264 = addr $bits
+    %t265 = index inbounds i8 [projection=field] %t264, 0
+    %t266 = binary and u32 7, 6
+    store volatile u32 %t266, %t265
+    %t267 = addr $bits
+    %t268 = index inbounds i8 [projection=field] %t267, 0
+    %t269 = binary and u32 31, 19
+    %t270 = binary shl u32 %t269, 3
+    %t271 = load u32 %t268
+    %t272 = binary and u32 %t271, 4294967047
+    %t273 = binary or u32 %t272, %t270
+    store u32 %t273, %t268
+    %t274 = addr $bits_copy
+    %t275 = addr $bits_copy
+    %t276 = index inbounds i8 [projection=field] %t275, 0
+    %t277 = binary and u32 7, 0
+    store volatile u32 %t277, %t276
+    %t278 = addr $bits_copy
+    %t279 = index inbounds i8 [projection=field] %t278, 0
+    %t280 = binary and u32 31, 0
+    %t281 = binary shl u32 %t280, 3
+    %t282 = load u32 %t279
+    %t283 = binary and u32 %t282, 4294967047
+    %t284 = binary or u32 %t283, %t281
+    store u32 %t284, %t279
+    %t285 = addr $bits_copy
+    %t286 = addr $bits
+    call void @bits_assign(%t285, %t286)
+    %t287 = addr $bits_copy
+    %t288 = index inbounds i8 [projection=field] %t287, 0
+    %t289 = load volatile i32 %t288
+    %t290 = binary and i32 %t289, 7
+    %t291 = copy u32 %t290
+    %t292 = copy i32 %t291
+    %t293 = cmp ne i32 %t292, 6
+    branch %t293, ^lor_short_30, ^lor_rhs_29
+
+  block ^lor_rhs_29:
+    %t294 = addr $bits_copy
+    %t295 = index inbounds i8 [projection=field] %t294, 0
+    %t296 = load i32 %t295
+    %t297 = binary shr i32 %t296, 3
+    %t298 = binary and i32 %t297, 31
+    %t299 = copy u32 %t298
+    %t300 = copy i32 %t299
+    %t301 = cmp ne i32 %t300, 19
+    store typed i64 %t301, $lor__9
+    jump ^lor_end_31
+
+  block ^lor_short_30:
+    store typed i64 1, $lor__9
+    jump ^lor_end_31
+
+  block ^lor_end_31:
+    %t302 = load typed i64 $lor__9
+    %t303 = convert trunc i32 i64 %t302
+    %t304 = load typed i32 $bad
+    %t305 = binary add nowrap i32 %t304, %t303
+    store typed i32 %t305, $bad
+    %t306 = load typed i32 $bad
+    %t307 = cmp ne i32 %t306, 0
+    %t308 = convert trunc i32 i64 %t307
+    return i32 %t308
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  block ^entry:
+    %t1 = call i32 @run()
+    return i32 %t1
+}
+function @Scalar__Scalar(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [unwind=no, binding=weak, object=_ZN6ScalarC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed ptr $other
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    %t5 = load volatile i32 %t4
+    store volatile i32 %t5, %t2
+    return void
+}
+function @Scalar__Scalar__2(%this : ptr [alias=noalias, object_bytes=4], %other : ptr [pass=by_address, alias=noalias, object_bytes=4]) -> void [unwind=no, binding=weak, object=_ZN6ScalarC1EOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed ptr $other
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    %t5 = load volatile i32 %t4
+    store volatile i32 %t5, %t2
+    return void
+}
+function @Scalar__operator_(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [unwind=no, binding=weak, object=_ZN6ScalaraSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load volatile i32 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store volatile i32 %t3, %t5
+    %t6 = load typed ptr $this
+    return ptr %t6
+}
+function @Scalar__operator___ov2(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [unwind=no, binding=weak, object=_ZN6ScalaraSEOS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load volatile i32 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store volatile i32 %t3, %t5
+    %t6 = load typed ptr $this
+    return ptr %t6
+}
+function @Array__operator_(%this : ptr [object_bytes=40], %other : ptr [pass=by_address, object_bytes=40]) -> ptr [unwind=no, binding=weak, object=_ZN5ArrayaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+  slot $copy_array_index__1 : i64
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed ptr $this
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    store typed i64 0, $copy_array_index__1
+    jump ^copy_array_cond_1
+
+  block ^copy_array_cond_1:
+    %t5 = load typed i64 $copy_array_index__1
+    %t6 = cmp ult i64 %t5, 10
+    branch %t6, ^copy_array_body_2, ^copy_array_end_3
+
+  block ^copy_array_body_2:
+    %t7 = binary mul i64 %t5, 4
+    %t8 = index i8 [projection=array_element] %t2, %t7
+    %t9 = index i8 [projection=array_element] %t4, %t7
+    %t10 = load volatile i32 %t8
+    store volatile i32 %t10, %t9
+    %t11 = binary add i64 %t5, 1
+    store typed i64 %t11, $copy_array_index__1
+    jump ^copy_array_cond_1
+
+  block ^copy_array_end_3:
+    %t12 = load typed ptr $this
+    return ptr %t12
+}
+function @Nested__operator_(%this : ptr [object_bytes=12], %other : ptr [pass=by_address, object_bytes=12]) -> ptr [unwind=no, binding=weak, object=_ZN6NestedaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed ptr $other
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    %t5 = call ptr @Scalar__operator_(%t2, %t4)
+    %t6 = load typed ptr $this
+    %t7 = index inbounds i8 [projection=field] %t6, 4
+    %t8 = binary mul i64 0, 4
+    %t9 = index i8 [projection=array_element] %t7, %t8
+    %t10 = load typed ptr $other
+    %t11 = index inbounds i8 [projection=field] %t10, 4
+    %t12 = binary mul i64 0, 4
+    %t13 = index i8 [projection=array_element] %t11, %t12
+    %t14 = call ptr @Scalar__operator_(%t9, %t13)
+    %t15 = binary mul i64 1, 4
+    %t16 = index i8 [projection=array_element] %t7, %t15
+    %t17 = binary mul i64 1, 4
+    %t18 = index i8 [projection=array_element] %t11, %t17
+    %t19 = call ptr @Scalar__operator_(%t16, %t18)
+    %t20 = load typed ptr $this
+    return ptr %t20
+}
+function @Mixed__operator_(%this : ptr [object_bytes=12], %other : ptr [pass=by_address, object_bytes=12]) -> ptr [unwind=no, binding=weak, object=_ZN5MixedaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = load typed ptr $other
+    copyobj 8x4 %t2, %t1
+    %t3 = load typed ptr $other
+    %t4 = index inbounds i8 [projection=field] %t3, 8
+    %t5 = load volatile i32 %t4
+    %t6 = load typed ptr $this
+    %t7 = index inbounds i8 [projection=field] %t6, 8
+    store volatile i32 %t5, %t7
+    %t8 = load typed ptr $this
+    return ptr %t8
+}
+function @Union__operator_(%this : ptr [object_bytes=8], %other : ptr [pass=by_address, object_bytes=8]) -> ptr [unwind=no, binding=weak, object=_ZN5UnionaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = load typed ptr $other
+    %t3 = index i8 [projection=array_element] %t2, 0
+    %t4 = index i8 [projection=array_element] %t1, 0
+    %t5 = load volatile u8 %t3
+    store volatile u8 %t5, %t4
+    %t6 = index i8 [projection=array_element] %t2, 1
+    %t7 = index i8 [projection=array_element] %t1, 1
+    %t8 = load volatile u8 %t6
+    store volatile u8 %t8, %t7
+    %t9 = index i8 [projection=array_element] %t2, 2
+    %t10 = index i8 [projection=array_element] %t1, 2
+    %t11 = load volatile u8 %t9
+    store volatile u8 %t11, %t10
+    %t12 = index i8 [projection=array_element] %t2, 3
+    %t13 = index i8 [projection=array_element] %t1, 3
+    %t14 = load volatile u8 %t12
+    store volatile u8 %t14, %t13
+    %t15 = index i8 [projection=array_element] %t2, 4
+    %t16 = index i8 [projection=array_element] %t1, 4
+    %t17 = load volatile u8 %t15
+    store volatile u8 %t17, %t16
+    %t18 = index i8 [projection=array_element] %t2, 5
+    %t19 = index i8 [projection=array_element] %t1, 5
+    %t20 = load volatile u8 %t18
+    store volatile u8 %t20, %t19
+    %t21 = index i8 [projection=array_element] %t2, 6
+    %t22 = index i8 [projection=array_element] %t1, 6
+    %t23 = load volatile u8 %t21
+    store volatile u8 %t23, %t22
+    %t24 = index i8 [projection=array_element] %t2, 7
+    %t25 = index i8 [projection=array_element] %t1, 7
+    %t26 = load volatile u8 %t24
+    store volatile u8 %t26, %t25
+    %t27 = load typed ptr $this
+    return ptr %t27
+}
+function @Wrapped__operator_(%this : ptr [object_bytes=16], %other : ptr [pass=by_address, object_bytes=16]) -> ptr [unwind=no, binding=weak, object=_ZN7WrappedaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = load typed ptr $other
+    copyobj 8x8 %t2, %t1
+    %t3 = load typed ptr $this
+    %t4 = index inbounds i8 [projection=field] %t3, 8
+    %t5 = load typed ptr $other
+    %t6 = index inbounds i8 [projection=field] %t5, 8
+    %t7 = call ptr @Union__operator_(%t4, %t6)
+    %t8 = load typed ptr $this
+    return ptr %t8
+}
+function @VolatilePointer__operator_(%this : ptr [object_bytes=8], %other : ptr [pass=by_address, object_bytes=8]) -> ptr [unwind=no, binding=weak, object=_ZN15VolatilePointeraSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load volatile ptr %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store volatile ptr %t3, %t5
+    %t6 = load typed ptr $this
+    return ptr %t6
+}
+function @Bits__operator_(%this : ptr [object_bytes=4], %other : ptr [pass=by_address, object_bytes=4]) -> ptr [unwind=no, binding=weak, object=_ZN4BitsaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load volatile i32 %t2
+    %t4 = binary and i32 %t3, 7
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 0
+    %t7 = binary and i32 %t4, 7
+    %t8 = load volatile i32 %t6
+    %t9 = binary and i32 %t8, -8
+    %t10 = binary or i32 %t9, %t7
+    store volatile i32 %t10, %t6
+    %t11 = load typed ptr $other
+    %t12 = index inbounds i8 [projection=field] %t11, 0
+    %t13 = load i32 %t12
+    %t14 = binary shr i32 %t13, 3
+    %t15 = binary and i32 %t14, 31
+    %t16 = load typed ptr $this
+    %t17 = index inbounds i8 [projection=field] %t16, 0
+    %t18 = binary and i32 %t15, 31
+    %t19 = binary shl i32 %t18, 3
+    %t20 = load i32 %t17
+    %t21 = binary and i32 %t20, -249
+    %t22 = binary or i32 %t21, %t19
+    store i32 %t22, %t17
+    %t23 = load typed ptr $this
+    return ptr %t23
+}
+function @Array__Array(%this : ptr [alias=noalias, object_bytes=40], %other : ptr [pass=by_address, alias=noalias, object_bytes=40]) -> void [unwind=no, binding=weak, object=_ZN5ArrayC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+  slot $copy_array_index__1 : i64
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load typed ptr $other
+    %t4 = index inbounds i8 [projection=field] %t3, 0
+    store typed i64 0, $copy_array_index__1
+    jump ^copy_array_cond_1
+
+  block ^copy_array_cond_1:
+    %t5 = load typed i64 $copy_array_index__1
+    %t6 = cmp ult i64 %t5, 10
+    branch %t6, ^copy_array_body_2, ^copy_array_end_3
+
+  block ^copy_array_body_2:
+    %t7 = binary mul i64 %t5, 4
+    %t8 = index i8 [projection=array_element] %t4, %t7
+    %t9 = index i8 [projection=array_element] %t2, %t7
+    %t10 = load volatile i32 %t8
+    store volatile i32 %t10, %t9
+    %t11 = binary add i64 %t5, 1
+    store typed i64 %t11, $copy_array_index__1
+    jump ^copy_array_cond_1
+
+  block ^copy_array_end_3:
+    return void
+}
+function @Base__operator_(%this : ptr [object_bytes=8], %other : ptr [pass=by_address, object_bytes=8]) -> ptr [unwind=no, binding=weak, object=_ZN4BaseaSERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $other
+    %t2 = index inbounds i8 [projection=field] %t1, 0
+    %t3 = load volatile i32 %t2
+    %t4 = load typed ptr $this
+    %t5 = index inbounds i8 [projection=field] %t4, 0
+    store volatile i32 %t3, %t5
+    %t6 = load typed ptr $other
+    %t7 = index inbounds i8 [projection=field] %t6, 4
+    %t8 = load i8 %t7
+    %t9 = load typed ptr $this
+    %t10 = index inbounds i8 [projection=field] %t9, 4
+    store i8 %t8, %t10
+    %t11 = load typed ptr $this
+    return ptr %t11
+}
+function @Union__Union(%this : ptr [alias=noalias, object_bytes=8], %other : ptr [pass=by_address, alias=noalias, object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN5UnionC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $other : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %other, $other
+    %t1 = load typed ptr $this
+    %t2 = load typed ptr $other
+    %t3 = index i8 [projection=array_element] %t2, 0
+    %t4 = index i8 [projection=array_element] %t1, 0
+    %t5 = load volatile u8 %t3
+    store volatile u8 %t5, %t4
+    %t6 = index i8 [projection=array_element] %t2, 1
+    %t7 = index i8 [projection=array_element] %t1, 1
+    %t8 = load volatile u8 %t6
+    store volatile u8 %t8, %t7
+    %t9 = index i8 [projection=array_element] %t2, 2
+    %t10 = index i8 [projection=array_element] %t1, 2
+    %t11 = load volatile u8 %t9
+    store volatile u8 %t11, %t10
+    %t12 = index i8 [projection=array_element] %t2, 3
+    %t13 = index i8 [projection=array_element] %t1, 3
+    %t14 = load volatile u8 %t12
+    store volatile u8 %t14, %t13
+    %t15 = index i8 [projection=array_element] %t2, 4
+    %t16 = index i8 [projection=array_element] %t1, 4
+    %t17 = load volatile u8 %t15
+    store volatile u8 %t17, %t16
+    %t18 = index i8 [projection=array_element] %t2, 5
+    %t19 = index i8 [projection=array_element] %t1, 5
+    %t20 = load volatile u8 %t18
+    store volatile u8 %t20, %t19
+    %t21 = index i8 [projection=array_element] %t2, 6
+    %t22 = index i8 [projection=array_element] %t1, 6
+    %t23 = load volatile u8 %t21
+    store volatile u8 %t23, %t22
+    %t24 = index i8 [projection=array_element] %t2, 7
+    %t25 = index i8 [projection=array_element] %t1, 7
+    %t26 = load volatile u8 %t24
+    store volatile u8 %t26, %t25
+    return void
+}
+function @Derived___Derived(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN7DerivedD1Ev, object_root=yes, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    return void
+}
+function @Base___Base(%this : ptr [object_bytes=8]) -> void [unwind=no, binding=weak, object=_ZN4BaseD1Ev, object_root=yes, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    return void
+}
+alias object _ZN6ScalarC2ERKS_ = @Scalar__Scalar
+alias object _ZN6ScalarC2EOS_ = @Scalar__Scalar__2
+alias object _ZN5ArrayC2ERKS_ = @Array__Array
+alias object _ZN7DerivedD2Ev = @Derived___Derived
+alias object _ZN4BaseD2Ev = @Base___Base
+alias object _ZN5UnionC2ERKS_ = @Union__Union

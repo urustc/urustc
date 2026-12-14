@@ -1,0 +1,24 @@
+global @x : f64 [binding=internal] = zero
+global @at : ptr [binding=internal] = addr @x
+
+function @poke(%v : f64) -> void [no_inline=yes] {
+  block ^entry:
+    %p = addr @x
+    store f64 %v, %p
+    return void
+}
+function @__cppgm_init() -> void [role=init, binding=internal] {
+  block ^entry:
+    store f64 1.5, @x
+    return void
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %before = load f64 @x
+    call void @poke(5.0)
+    %after = load f64 @x
+    %s = binary add f64 %before, %after
+    %bad = cmp ne f64 %s, 6.5
+    %r = convert zext i32 i1 %bad
+    return i32 %r
+}

@@ -1,0 +1,19 @@
+# budget from 500-vector-slot-promotion.ref: the course solution's count, widened by 10% and rounded up, plus one, and at least three more than the count
+instructions <= 56
+blocks <= 14
+count(call) <= 3
+count(load) <= 5
+count(store) <= 3
+count(phi) <= 10
+instructions <= 7 in @pick
+instructions <= 38 in @sum_of_lanes
+instructions <= 20 in @main
+
+# outcomes from 500-vector-slot-promotion.ref: what the course solution removed stays removed (a call inlined, memory promoted, a definition pruned)
+none(call @pick)
+none(call @sum_of_lanes)
+none(store)
+
+# The promoted slot leaves no load in @pick. (A vector of literal lanes may be
+# read from read-only data elsewhere.)
+none(load) in @pick

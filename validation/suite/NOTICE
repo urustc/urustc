@@ -1,0 +1,75 @@
+cppgm
+
+Copyright 2026 The cppgm Authors.
+
+Portions of the original CPPGM assignment descriptions, tests and starter code
+are copyright 2013 CPPGM Foundation. Original copyright notices are retained
+with inherited material.
+
+cppgm is an independently maintained adaptation. Its authors have
+substantially edited, consolidated, renumbered and extended the original
+course into 37 assignments. The compiler implementation, reference tools,
+regenerated outputs and current teaching sequence are maintained by this
+project. Current PA numbers do not correspond to original CPPGM numbering.
+
+Questions about inherited material should be directed to the repository
+maintainers.
+
+The WebAssembly reference material under doc/wasm/ retains its upstream
+authorship and license notices. The tool conventions use the Artistic
+License 2.0; the core specification documents use the W3C Software and
+Document Notice and License. Source revisions and hashes are recorded in
+doc/wasm/manifest.json.
+
+The bare WebAssembly C library supplement incorporates musl string objects
+from WASI SDK 34.0 (wasi-libc revision 2e6fb9d8ee0c) at build time. The
+upstream wasi-libc license texts and musl copyright notice are retained in
+dev/runtime/wasm-freestanding/licenses and installed beside the archive.
+The hosted WASI C23 stdio supplement adapts the formatting engines and
+stream adapters from the same wasi-libc revision. Its build installs the
+same license texts and copyright notice.
+The hosted WASI C23 math supplement also incorporates CORE-MATH sources
+under the MIT license. The individual copyright notices and license text
+are retained in third_party/core-math and installed with the runtime archive.
+The WASI binary128 logarithms and compensated exponentials adapt FreeBSD's
+msun under the BSD 2-Clause License. Its copyright and license notices
+are retained in dev/runtime/wasi-c23/licenses and installed with the archive.
+The WASI trigonometric supplement adapts the FreeBSD msun and musl
+implementations in the same wasi-libc revision. Its source files retain
+Sun Microsystems' copyright and redistribution permission, including
+work developed at SunPro and SunSoft.
+The scaled binary64 and binary128 hypotenuse reductions also adapt musl.
+The installed wasi-libc and musl notices cover those reductions.
+The scalar WASI power functions adapt the Arm Limited implementations
+from the same wasi-libc source under the MIT License. The source and
+installed notices retain the original attribution.
+The binary128 gamma routines adapt Arm's Optimized Routines true-gamma
+implementation under the MIT License and FreeBSD msun's SunSoft
+log-gamma implementation. Their original notices are retained in the
+source and installed beside the runtime archive.
+The WASI C23 narrowing operations incorporate Berkeley SoftFloat under the
+BSD 3-Clause License. Its notices are retained in third_party/softfloat and
+installed with the runtime archive.
+
+The plain-text CWG issue references and WG21 papers under doc/cwg/ retain
+their source, contributor, revision and adoption information. They are
+attributed to their original WG21 contributors; the project does not claim
+authorship of that reference material. See doc/cwg/INDEX.txt and manifest.json.
+
+Selected compiler regression fixtures preserve material from the LLVM Project,
+revision 2078da43e25a4623cab2d0d60decddf709aaea28, including
+clang/test/CXX/except/except.spec/p13-friend.cpp and
+clang/test/SemaTemplate/qualified-id.cpp, and
+clang/test/CXX/class.derived/class.member.lookup/p9.cpp. Copyright belongs to
+the LLVM Project
+contributors. These portions are licensed under Apache-2.0 WITH LLVM-exception;
+the complete upstream license is retained in doc/llvm-license.txt.
+
+The offline C++ drafts under doc/ retain their original ISO/IEC and WG21
+attribution. N4140 is reproduced from Tim Song’s public source rendering;
+N4659 is the WG21-hosted working draft. Source revisions and checksums are
+recorded in doc/language-drafts.json; see doc/REFERENCES.md.
+
+The generated identifier tables under dev/src/support/unicode/ use data from
+the Unicode Character Database 15.1.0. Copyright belongs to Unicode, Inc.
+The Unicode License V3 is retained in dev/src/support/unicode/LICENSE-UNICODE.txt.

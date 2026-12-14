@@ -1,0 +1,605 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @ticks
+  storage data
+  item i32 0
+
+function @tick
+  abi
+    return void -> void
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues shared
+
+  block ^entry
+    load.i32 r8, @ticks
+    add.i32 r8, 1
+    store.i32 @ticks, r8
+    ret
+
+function @rotate
+  abi
+    param %rounds -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size 544
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues shared
+    preserve rbx r12
+    temp %low14 -> [rbp-16] : v128
+    temp %start14 -> [rbp-32] : v128
+    temp %low15 -> [rbp-48] : v128
+    temp %start15 -> [rbp-64] : v128
+    temp %low16 -> [rbp-80] : v128
+    temp %start16 -> [rbp-96] : v128
+    temp %low17 -> [rbp-112] : v128
+    temp %start17 -> [rbp-128] : v128
+    temp %low18 -> [rbp-144] : v128
+    temp %start18 -> [rbp-160] : v128
+    temp %low19 -> [rbp-176] : v128
+    temp %start19 -> [rbp-192] : v128
+    temp %v0 -> [rbp-208] : v128
+    temp %v1 -> [rbp-224] : v128
+    temp %v2 -> [rbp-240] : v128
+    temp %v3 -> [rbp-256] : v128
+    temp %v4 -> [rbp-272] : v128
+    temp %v5 -> [rbp-288] : v128
+    temp %v6 -> [rbp-304] : v128
+    temp %v7 -> [rbp-320] : v128
+    temp %v8 -> [rbp-336] : v128
+    temp %v9 -> [rbp-352] : v128
+    temp %v10 -> [rbp-368] : v128
+    temp %v11 -> [rbp-384] : v128
+    temp %v12 -> [rbp-400] : v128
+    temp %v13 -> [rbp-416] : v128
+    temp %v14 -> [rbp-432] : v128
+    temp %v15 -> [rbp-448] : v128
+    temp %v16 -> [rbp-464] : v128
+    temp %v17 -> [rbp-480] : v128
+    temp %v18 -> [rbp-496] : v128
+    temp %v19 -> [rbp-512] : v128
+    temp %zero -> [rbp-528] : v128
+
+  block ^entry
+    mov r10, 1
+    vector.fromi32 xmm0, r10
+    vector.pshufd xmm0, xmm0, 0
+    mov r10, 2
+    vector.fromi32 xmm1, r10
+    vector.pshufd xmm1, xmm1, 0
+    mov r10, 3
+    vector.fromi32 xmm2, r10
+    vector.pshufd xmm2, xmm2, 0
+    mov r10, 4
+    vector.fromi32 xmm3, r10
+    vector.pshufd xmm3, xmm3, 0
+    mov r10, 5
+    vector.fromi32 xmm4, r10
+    vector.pshufd xmm4, xmm4, 0
+    mov r10, 6
+    vector.fromi32 xmm5, r10
+    vector.pshufd xmm5, xmm5, 0
+    mov r10, 7
+    vector.fromi32 xmm6, r10
+    vector.pshufd xmm6, xmm6, 0
+    mov r10, 8
+    vector.fromi32 xmm7, r10
+    vector.pshufd xmm7, xmm7, 0
+    mov r10, 9
+    vector.fromi32 xmm8, r10
+    vector.pshufd xmm8, xmm8, 0
+    mov r10, 10
+    vector.fromi32 xmm9, r10
+    vector.pshufd xmm9, xmm9, 0
+    mov r10, 11
+    vector.fromi32 xmm10, r10
+    vector.pshufd xmm10, xmm10, 0
+    mov r10, 12
+    vector.fromi32 xmm11, r10
+    vector.pshufd xmm11, xmm11, 0
+    mov r10, 13
+    vector.fromi32 xmm12, r10
+    vector.pshufd xmm12, xmm12, 0
+    mov r10, 14
+    vector.fromi32 xmm13, r10
+    vector.pshufd xmm13, xmm13, 0
+    mov r10, 15
+    vector.fromi32 xmm14, r10
+    fmov.v128 [rbp-16], xmm14
+    fmov.v128 xmm15, [rbp-16]
+    vector.pshufd xmm14, xmm15, 0
+    fmov.v128 [rbp-32], xmm14
+    mov r10, 16
+    vector.fromi32 xmm14, r10
+    fmov.v128 [rbp-48], xmm14
+    fmov.v128 xmm15, [rbp-48]
+    vector.pshufd xmm14, xmm15, 0
+    fmov.v128 [rbp-64], xmm14
+    mov r10, 17
+    vector.fromi32 xmm14, r10
+    fmov.v128 [rbp-80], xmm14
+    fmov.v128 xmm15, [rbp-80]
+    vector.pshufd xmm14, xmm15, 0
+    fmov.v128 [rbp-96], xmm14
+    mov r10, 18
+    vector.fromi32 xmm14, r10
+    fmov.v128 [rbp-112], xmm14
+    fmov.v128 xmm15, [rbp-112]
+    vector.pshufd xmm14, xmm15, 0
+    fmov.v128 [rbp-128], xmm14
+    mov r10, 19
+    vector.fromi32 xmm14, r10
+    fmov.v128 [rbp-144], xmm14
+    fmov.v128 xmm15, [rbp-144]
+    vector.pshufd xmm14, xmm15, 0
+    fmov.v128 [rbp-160], xmm14
+    mov r10, 20
+    vector.fromi32 xmm14, r10
+    fmov.v128 [rbp-176], xmm14
+    fmov.v128 xmm15, [rbp-176]
+    vector.pshufd xmm14, xmm15, 0
+    fmov.v128 [rbp-192], xmm14
+    mov rbx, 0
+    mov r12, rdi
+    fmov.v128 [rbp-208], xmm0
+    fmov.v128 [rbp-224], xmm1
+    fmov.v128 [rbp-240], xmm2
+    fmov.v128 [rbp-256], xmm3
+    fmov.v128 [rbp-272], xmm4
+    fmov.v128 [rbp-288], xmm5
+    fmov.v128 [rbp-304], xmm6
+    fmov.v128 [rbp-320], xmm7
+    fmov.v128 [rbp-336], xmm8
+    fmov.v128 [rbp-352], xmm9
+    fmov.v128 [rbp-368], xmm10
+    fmov.v128 [rbp-384], xmm11
+    fmov.v128 [rbp-400], xmm12
+    fmov.v128 [rbp-416], xmm13
+    fmov.v128 xmm15, [rbp-32]
+    fmov.v128 [rbp-432], xmm15
+    fmov.v128 xmm15, [rbp-64]
+    fmov.v128 [rbp-448], xmm15
+    fmov.v128 xmm15, [rbp-96]
+    fmov.v128 [rbp-464], xmm15
+    fmov.v128 xmm15, [rbp-128]
+    fmov.v128 [rbp-480], xmm15
+    fmov.v128 xmm15, [rbp-160]
+    fmov.v128 [rbp-496], xmm15
+    fmov.v128 xmm15, [rbp-192]
+    fmov.v128 [rbp-512], xmm15
+    vector.pzero xmm15
+    fmov.v128 [rbp-528], xmm15
+    jmp ^loop
+
+  block ^loop
+    cmp.i32 rbx, r12
+    jl ^body
+    jmp ^done
+
+  block ^body
+    call @tick [args=()]
+    mov r8, rbx
+    add.i32 r8, 1
+    sext.i32 r8
+    mov rbx, r8
+    fmov.v128 xmm15, [rbp-256]
+    fmov.v128 [rbp-528], xmm15
+    fmov.v128 xmm14, [rbp-208]
+    fmov.v128 xmm15, [rbp-224]
+    fmov.v128 [rbp-208], xmm15
+    fmov.v128 xmm15, [rbp-240]
+    fmov.v128 [rbp-224], xmm15
+    fmov.v128 xmm15, [rbp-256]
+    fmov.v128 [rbp-240], xmm15
+    fmov.v128 xmm15, [rbp-272]
+    fmov.v128 [rbp-256], xmm15
+    fmov.v128 xmm15, [rbp-288]
+    fmov.v128 [rbp-272], xmm15
+    fmov.v128 xmm15, [rbp-304]
+    fmov.v128 [rbp-288], xmm15
+    fmov.v128 xmm15, [rbp-320]
+    fmov.v128 [rbp-304], xmm15
+    fmov.v128 xmm15, [rbp-336]
+    fmov.v128 [rbp-320], xmm15
+    fmov.v128 xmm15, [rbp-352]
+    fmov.v128 [rbp-336], xmm15
+    fmov.v128 xmm15, [rbp-368]
+    fmov.v128 [rbp-352], xmm15
+    fmov.v128 xmm15, [rbp-384]
+    fmov.v128 [rbp-368], xmm15
+    fmov.v128 xmm15, [rbp-400]
+    fmov.v128 [rbp-384], xmm15
+    fmov.v128 xmm15, [rbp-416]
+    fmov.v128 [rbp-400], xmm15
+    fmov.v128 xmm15, [rbp-432]
+    fmov.v128 [rbp-416], xmm15
+    fmov.v128 xmm15, [rbp-448]
+    fmov.v128 [rbp-432], xmm15
+    fmov.v128 xmm15, [rbp-464]
+    fmov.v128 [rbp-448], xmm15
+    fmov.v128 xmm15, [rbp-480]
+    fmov.v128 [rbp-464], xmm15
+    fmov.v128 xmm15, [rbp-496]
+    fmov.v128 [rbp-480], xmm15
+    fmov.v128 xmm15, [rbp-512]
+    fmov.v128 [rbp-496], xmm15
+    fmov.v128 [rbp-512], xmm14
+    jmp ^loop
+
+  block ^done
+    call @tick [args=()]
+    cmp.i32 r12, 0
+    jne ^again
+    jmp ^check
+
+  block ^again
+    call @tick [args=()]
+    mov rbx, 0
+    mov r12, 0
+    vector.pzero xmm15
+    fmov.v128 [rbp-528], xmm15
+    jmp ^loop
+
+  block ^check
+    fmov.v128 xmm15, [rbp-528]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r8, xmm0
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-528]
+    vector.toi32 r9, xmm15
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-208]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-208]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 1
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-224]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-224]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 2
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-240]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-240]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 3
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-256]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-256]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 4
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-272]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-272]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 5
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-288]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-288]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 6
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-304]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-304]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 7
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-320]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-320]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 8
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-336]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-336]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 9
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-352]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-352]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 10
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-368]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-368]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 11
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-384]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-384]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 12
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-400]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-400]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 13
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-416]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-416]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 14
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-432]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-432]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 15
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-448]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-448]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 16
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-464]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-464]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 17
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-480]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-480]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 18
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-496]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-496]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 19
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    sext.i32 r8
+    fmov.v128 xmm15, [rbp-512]
+    vector.pshufd xmm0, xmm15, 3
+    vector.toi32 r9, xmm0
+    sext.i32 r9
+    fmov.v128 xmm15, [rbp-512]
+    vector.toi32 rdi, xmm15
+    sext.i32 rdi
+    mov rsi, r9
+    sub.i32 rsi, rdi
+    sext.i32 rsi
+    imul.i32 r9, 20
+    sext.i32 r9
+    add.i32 r8, r9
+    sext.i32 r8
+    add.i32 r8, rsi
+    ret r8
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues shared
+
+  block ^entry
+    mov rdi, 7
+    call @rotate [args=(rdi)]
+    sext.i32 rax
+    cmp.i32 rax, 1960
+    je ^pass
+    jmp ^fail
+
+  block ^pass
+    mov rax, 0
+    ret rax
+
+  block ^fail
+    mov rax, 1
+    ret rax

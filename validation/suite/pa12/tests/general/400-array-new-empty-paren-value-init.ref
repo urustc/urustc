@@ -1,0 +1,33 @@
+declare function @__external_runtime____cxa_throw_bad_array_new_length() -> void [return=noreturn, role=bad_array_new_length, linkage=c, binding=strong, object=__cxa_throw_bad_array_new_length]
+declare function @__cppgm_builtin_memset(%arg0 : ptr, %arg1 : i32, %arg2 : i64) -> ptr [unwind=no, binding=strong, object=cppgm_builtin_memset]
+declare function @operatornew__(%arg0 : i64) -> ptr [role=allocate_memory, binding=strong, object=cppgm_builtin_operator_new_array]
+declare function @operatordelete__(%arg0 : ptr) -> void [unwind=no, role=free_memory, binding=strong, object=cppgm_builtin_operator_delete_array]
+
+function @count() -> i64 [binding=strong, object=_Z5countv] {
+  block ^entry:
+    %t1 = convert sext i64 i32 4
+    return i64 %t1
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $p : ptr
+  slot $array_new_size__1 : i64
+
+  block ^entry:
+    %t1 = call i64 @count()
+    %t2 = cmp ugt i64 %t1, 9223372036854775807
+    branch %t2, ^array_new_length_invalid_1, ^array_new_length_valid_2
+
+  block ^array_new_length_invalid_1:
+    call void @__external_runtime____cxa_throw_bad_array_new_length()
+    unreachable
+
+  block ^array_new_length_valid_2:
+    store typed i64 %t1, $array_new_size__1
+    %t3 = call ptr @operatornew__(%t1)
+    %t4 = load typed i64 $array_new_size__1
+    %t5 = call ptr @__cppgm_builtin_memset(%t3, 0, %t4)
+    store typed ptr %t3, $p
+    %t6 = load typed ptr $p
+    call void @operatordelete__(%t6)
+    return i32 0
+}

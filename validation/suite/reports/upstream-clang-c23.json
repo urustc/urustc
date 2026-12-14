@@ -1,0 +1,354 @@
+{
+  "schema": 1,
+  "suite": "clang",
+  "language": "c",
+  "edition": 23,
+  "revision": "2078da43e25a4623cab2d0d60decddf709aaea28",
+  "coverage": "Reviewed Clang C23 preprocessing, syntax, type, initialization, and object-emission cases on Linux x86-64.",
+  "limitations": [
+    "Checks the listed acceptance, rejection, or execution outcomes.",
+    "Compiler-specific intermediate forms and diagnostic wording are ungraded."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "freestanding-stdint-widths",
+      "path": "clang/test/Headers/stdint.c",
+      "sha256": "0322afbe53a2f256e4724a4515753ed48609daa4700b5c6b5e2f249f067b56c5",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-ffreestanding"],
+      "upstream_flags": ["-ffreestanding"],
+      "obligation": "Check width macros for integer typedefs in the selected freestanding header"
+    },
+    {
+      "id": "checked-integer-header-compile",
+      "path": "clang/test/Headers/stdckdint.c",
+      "sha256": "3ad69a353f5f1adf893231f0155415b5a236f46cb1d958790537f3ed0f00c3a4",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Compile C23 checked arithmetic invocations through the installed resource header"
+    },
+    {
+      "id": "auto-incompatible-record-redefinition",
+      "path": "clang/test/C/C23/n3006.c",
+      "sha256": "65d0ff55cd474af4bc2303b21b9192a6a8691f60d4cc0234b8f8e6cae784b331",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "diagnostic_contains": {
+        "cppgm": "incompatible record redefinition",
+        "upstream": "type 'struct S1' has incompatible definitions"
+      },
+      "obligation": "Detect the first incompatible record definition in an inferred object's compound-literal initializer"
+    },
+    {
+      "id": "n3029-wide-enumeration-members",
+      "path": "clang/test/C/C23/n3029.c",
+      "sha256": "d5cea222dd4cd5758b18e7c71241091bedd31bba34c67b4e82e86a4d7487651b",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Type wide enum members during the enumerator list and give the completed members a common enumeration type"
+    },
+    {
+      "id": "n3030-qualified-enumeration-bases",
+      "path": "clang/test/C/C23/n3030_1.c",
+      "sha256": "80a686246f676ce5e563da41984a44cd0302e6fe9ba2c71fdaf1f9c126aa8fb9",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors", "-Wno-underlying-atomic-qualifier-ignored"],
+      "obligation": "Accept qualified integer bases and use their unqualified non-atomic types"
+    },
+    {
+      "id": "n2508-free-labels",
+      "path": "clang/test/C/C23/n2508.c",
+      "sha256": "d19c01a925da6692fe64e76b5da5cf633efa4fe5f80a7371ad260daade34e4f8",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Accept named, case, and default labels directly before declarations and at block ends"
+    },
+    {
+      "id": "block-end-label-chains",
+      "path": "clang/test/Parser/c2x-label.c",
+      "sha256": "33327ea8dc9ae62916d5f19babff261cd22bfbdee577d0d5921c0fe158bab941",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors", "-Wno-comment"],
+      "obligation": "Accept consecutive named labels and consecutive case labels at a block end"
+    },
+    {
+      "id": "empty-unknown-array-bound",
+      "path": "clang/test/C/C23/n2900_n3011.c",
+      "sha256": "305abdc941f9c5b5b564ee8db263a2257651469e75085951d189d638e8972e77",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors", "-Wno-comment"],
+      "diagnostic_contains": {
+        "cppgm": "deducing a zero-length array from an empty initializer",
+        "upstream": "zero size arrays are an extension"
+      },
+      "obligation": "Diagnose empty initialization of an array whose bound is omitted"
+    },
+    {
+      "id": "auto-record-member-diagnostic",
+      "path": "clang/test/Parser/c2x-auto.c",
+      "sha256": "06d5b6ce8434c0d09137e1f2849f21f47f60e58ba98e6d8d25b2108e22e0b3ca",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors", "-Wno-comment"],
+      "diagnostic_contains": {
+        "cppgm": "an inferred C type requires an initialized object declaration",
+        "upstream": "'auto' not allowed in struct member"
+      },
+      "obligation": "Diagnose an attempt to infer the type of a C23 record member"
+    },
+    {
+      "id": "constexpr-file-scope-objects",
+      "path": "clang/test/CodeGen/constexpr-c23-internal-linkage.c",
+      "sha256": "34101cabd9bf8bce3d4b9ee0d286157cfc820e77f38f837c007b73739589a85a",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Emit file-scope constexpr integer, character, and floating objects whose addresses are used"
+    },
+    {
+      "id": "bitint-suffix",
+      "path": "clang/test/AST/bitint-suffix.c",
+      "sha256": "9ef171a0fdfe4952ed98bbbc89abe6e30c284c2b67162884da811c3f1f9a23cf",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [
+        "-Wno-unused"
+      ],
+      "upstream_flags": [
+        "-Wno-unused"
+      ],
+      "obligation": "Parsing signed and unsigned bit-precise constants and querying their types"
+    },
+    {
+      "id": "nullptr-conversion-codegen",
+      "path": "clang/test/CodeGen/nullptr.c",
+      "sha256": "b4e405cc20fdcbf86acdf103b11311ee84108c68310b6346b6052a0b06111e70",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Object generation for C23 null initialization, assignment, and parameter conversions"
+    },
+    {
+      "id": "n2927-typeof",
+      "path": "clang/test/C/C23/n2927.c",
+      "sha256": "07b2b88c1cb9d609c8ab035eda7a5c1e73c15c6dbbae875e1e754f51a5c50450",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors", "-Wno-invalid-utf8"],
+      "obligation": "N2927 function and array types, parameter adjustment, and incomplete array completion"
+    },
+    {
+      "id": "n2927-vla-size",
+      "path": "clang/test/C/C23/n2927_2.c",
+      "sha256": "2e53ab58eb56c295f0c62505f38b171cf9d05b69d324e15b5e5cd20270be551c",
+      "dialect": "c23",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": ["-pedantic-errors"],
+      "upstream_flags": ["-pedantic-errors"],
+      "obligation": "Generate an object for sizeof of a typeof_unqual variable-length array"
+    },
+    {
+      "id": "n2549",
+      "path": "clang/test/C/C23/n2549.c",
+      "sha256": "be1b4471f9ab1d69d4ac60b56f5369b2745a56c34c24b8eb777119b3982854e6",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "N2549 binary integer constants"
+    },
+    {
+      "id": "n2940-no-trigraph",
+      "path": "clang/test/C/C23/n2940.c",
+      "sha256": "14ffba82fcf9c02a874a3b57e6b309bae11fdfd616f1f3fbd75c710b689320cd",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "N2940 removes default trigraph conversion"
+    },
+    {
+      "id": "n2940-explicit-trigraph",
+      "path": "clang/test/C/C23/n2940.c",
+      "sha256": "14ffba82fcf9c02a874a3b57e6b309bae11fdfd616f1f3fbd75c710b689320cd",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors",
+        "-ftrigraphs"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors",
+        "-ftrigraphs",
+        "-Wno-comment",
+        "-Wno-empty-translation-unit"
+      ],
+      "obligation": "Explicit trigraph conversion control"
+    },
+    {
+      "id": "n3033",
+      "path": "clang/test/C/C23/n3033.c",
+      "sha256": "f31f1c6dc01f5de814efa97fee2ac93b346198482b92f1a378f9d776f95acd45",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "N3033 variable argument omission and __VA_OPT__"
+    },
+    {
+      "id": "embed_search_paths",
+      "path": "clang/test/Preprocessor/embed_search_paths.c",
+      "sha256": "74cf30c1bb4d2c3bee5bd34c274f4594f9e2830715f088875aab404ca1b2bbc1",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-cc1"
+      ],
+      "obligation": "Angle lookup continues to the next resource directory",
+      "input_files": [
+        {
+          "path": "clang/test/Preprocessor/Inputs/jk.txt",
+          "sha256": "31b25869b39f1baa9e7fc279255901b696c36629e57294d4455f479534139852"
+        }
+      ],
+      "embed_directories": [
+        "clang/test/Preprocessor/.",
+        "clang/test/Preprocessor/Inputs"
+      ]
+    },
+    {
+      "id": "embed_file_not_found_quote",
+      "path": "clang/test/Preprocessor/embed_file_not_found_quote.c",
+      "sha256": "b590a1351fcf51120e11cf357ce9221d9b25c1aae4f756577d44e390cedfb82a",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-cc1"
+      ],
+      "obligation": "A required quoted resource must exist"
+    },
+    {
+      "id": "embed_file_not_found_chevron",
+      "path": "clang/test/Preprocessor/embed_file_not_found_chevron.c",
+      "sha256": "6de018d697eec77bd79740418cba66518678f59c3ac1d9ace3004ac3640c0418",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-cc1"
+      ],
+      "obligation": "A required angle resource must exist"
+    },
+    {
+      "id": "embed_parameter_unrecognized",
+      "path": "clang/test/Preprocessor/embed_parameter_unrecognized.c",
+      "sha256": "020865b58a7a5e46f94864cd3087d1b23106dfeb9c26f104db18001cb5e30523",
+      "dialect": "c23",
+      "action": "preprocess",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-cc1"
+      ],
+      "obligation": "Unknown parameters are diagnosed in a resource directive"
+    },
+    {
+      "id": "embed-reject-device-files-lin",
+      "path": "clang/test/Preprocessor/embed-reject-device-files-lin.c",
+      "sha256": "5c638d9bfbe1f19346f92cf03cc3146490b6df8ffe56041e04756598cefb1c48",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-cc1"
+      ],
+      "obligation": "Linux device files are outside the regular-file resource policy"
+    },
+    {
+      "id": "escape_newline_unicode",
+      "path": "clang/test/Lexer/escape_newline_unicode.c",
+      "sha256": "7b3be099a681b5b232d101d79c5e96a3cf9e1736fd57cdb7295c4c1c61cf5cba",
+      "dialect": "c23",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-cc1",
+        "-pedantic-errors"
+      ],
+      "obligation": "Unicode characters which cannot start or continue a C23 identifier after a splice"
+    }
+  ]
+}

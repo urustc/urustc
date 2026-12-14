@@ -1,0 +1,152 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @masked_alias
+  abi
+    param %p -> rdi : ptr
+    param %yes -> rsi : i64
+    param %no -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    test.u8 [rdi], 127
+    mov rax, rdx
+    cmovne rax, rsi
+    ret rax
+
+function @stored_after_mask
+  abi
+    param %p -> rdi : ptr
+    param %yes -> rsi : i64
+    param %no -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    load.u32 rax, [rdi]
+    and.i32 rax, 127
+    store.i32 [rdi], 0
+    mov rax, rdx
+    cmovne rax, rsi
+    ret rax
+
+function @shared_load
+  abi
+    param %p -> rdi : ptr
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    load.u32 rdi, [rdi]
+    test.u8 rdi, 127
+    mov r11, 11
+    mov rax, 29
+    cmovne rax, r11
+    add.i32 rax, rdi
+    sext.i32 rax
+    ret rax
+
+function @volatile_mask
+  abi
+    param %p -> rdi : ptr
+    param %yes -> rsi : i64
+    param %no -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    load.u32 rdi, [rdi]
+    test.u8 rdi, 127
+    mov rax, rdx
+    cmovne rax, rsi
+    ret rax
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size 48
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r12 r13 r14 r15
+    slot $data -> [rbp-8] : i32
+
+  block ^entry
+    mov rbx, 0xffffffffffffffff00000000ffffff00
+
+  block ^loop
+    store.i32 [rbp-8], rbx
+    zext.i32 rax, rbx
+    and.i32 rax, 127
+    mov r11, 11
+    mov r14, 29
+    cmovne r14, r11
+    lea rdi, [rbp-8]
+    mov rsi, 11
+    mov rdx, 29
+    call @masked_alias [args=(rdx,rsi,rdi)]
+    mov r15, rax
+    lea rdi, [rbp-8]
+    call @shared_load [args=(rdi)]
+    mov r13, rax
+    lea rdi, [rbp-8]
+    mov rsi, 11
+    mov rdx, 29
+    call @volatile_mask [args=(rdx,rsi,rdi)]
+    mov r12, rax
+    lea rdi, [rbp-8]
+    mov rsi, 11
+    mov rdx, 29
+    call @stored_after_mask [args=(rdx,rsi,rdi)]
+    sext.i32 rcx, rbx
+    add rcx, r14
+    cmp.i64 r15, r14
+    setne r15
+    cmp.i64 r13, rcx
+    setne r13
+    cmp.i64 r12, r14
+    setne r12
+    cmp.i64 rax, r14
+    setne rax
+    cmp.i32 [rbp-8], 0
+    setne rcx
+    or.u8 r15, r13
+    or.u8 r12, rax
+    or.u8 r15, r12
+    or.u8 r15, rcx
+    jne ^failed
+
+  block ^next
+    add.i32 rbx, 1
+    cmp.i32 rbx, 256
+    jl ^loop
+
+  block ^done
+    mov rax, 0
+    ret rax
+
+  block ^failed
+    mov rax, 1
+    ret rax

@@ -1,0 +1,77 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @out
+  storage scalar i64
+  init i64 7
+
+function @low
+  abi
+    param %n -> rdi : i32
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i32 rax, rdi
+
+  block ^head
+    sub.i32 rax, 1
+    je ^done
+
+  block ^head~head
+    sub.i32 rax, 1
+    jne ^head~head
+    ret rax
+
+  block ^done
+    ret rax
+
+function @full
+  abi
+    param %n -> rdi : i32
+    param %p -> rsi : ptr
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+
+  block ^head
+    sub rdi, 1
+    store.i64 [rsi], rdi
+    jne ^head
+
+  block ^done
+    load.i64 rax, [rsi]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0>
+
+  block ^entry
+    mov rdi, 3
+    call @low [args=(rdi)]
+    zext.i32 <gpr0>, rax
+    mov rdi, 3
+    mov rsi, @out
+    call @full [args=(rsi,rdi)]
+    add.i32 rax, <gpr0>
+    ret rax

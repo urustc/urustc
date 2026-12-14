@@ -1,0 +1,300 @@
+global @__strlit__1 [storage=readonly, binding=internal] = {
+  i8 116
+  i8 101
+  i8 120
+  i8 116
+  i8 0
+}
+
+function @identity(%value : i32) -> i32 [binding=strong, object=_Z8identityi] {
+  slot $value : i32
+
+  block ^entry:
+    store typed i32 %value, $value
+    %t1 = load typed i32 $value
+    return i32 %t1
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $ordinary : obj<9x1>
+  slot $fixed : obj<9x1>
+  slot $changing : obj<9x1>
+  slot $constructor_array_index__1 : i64
+  slot $qualified : obj<9x1>
+  slot $constructor_array_index__2 : i64
+  slot $lor__3 : i64
+  slot $lor__4 : i64
+  slot $lor__5 : i64
+  slot $lor__6 : i64
+  slot $lor__7 : i64
+  slot $lor__8 : i64
+  slot $lor__9 : i64
+  slot $lor__10 : i64
+  slot $lor__11 : i64
+  slot $lor__12 : i64
+
+  block ^entry:
+    %t1 = addr $ordinary
+    zeroinit 9x1 %t1
+    %t2 = addr $fixed
+    zeroinit 9x1 %t2
+    %t3 = addr $changing
+    store typed i64 0, $constructor_array_index__1
+    jump ^constructor_array_cond_1
+
+  block ^constructor_array_cond_1:
+    %t4 = load typed i64 $constructor_array_index__1
+    %t5 = cmp ult i64 %t4, 9
+    branch %t5, ^constructor_array_body_2, ^constructor_array_end_3
+
+  block ^constructor_array_body_2:
+    %t6 = binary mul i64 %t4, 1
+    %t7 = index i8 [projection=array_element] %t3, %t6
+    store volatile i8 0, %t7
+    %t8 = binary add i64 %t4, 1
+    store typed i64 %t8, $constructor_array_index__1
+    jump ^constructor_array_cond_1
+
+  block ^constructor_array_end_3:
+    %t9 = addr $qualified
+    store typed i64 0, $constructor_array_index__2
+    jump ^constructor_array_cond_4
+
+  block ^constructor_array_cond_4:
+    %t10 = load typed i64 $constructor_array_index__2
+    %t11 = cmp ult i64 %t10, 9
+    branch %t11, ^constructor_array_body_5, ^constructor_array_end_6
+
+  block ^constructor_array_body_5:
+    %t12 = binary mul i64 %t10, 1
+    %t13 = index i8 [projection=array_element] %t9, %t12
+    store volatile i8 0, %t13
+    %t14 = binary add i64 %t10, 1
+    store typed i64 %t14, $constructor_array_index__2
+    jump ^constructor_array_cond_4
+
+  block ^constructor_array_end_6:
+    %t15 = addr $ordinary
+    %t16 = call i32 @choose(%t15)
+    %t17 = cmp ne i32 %t16, 1
+    branch %t17, ^lor_short_8, ^lor_rhs_7
+
+  block ^lor_rhs_7:
+    %t18 = addr $fixed
+    %t19 = call i32 @choose__2(%t18)
+    %t20 = cmp ne i32 %t19, 2
+    store typed i64 %t20, $lor__3
+    jump ^lor_end_9
+
+  block ^lor_short_8:
+    store typed i64 1, $lor__3
+    jump ^lor_end_9
+
+  block ^lor_end_9:
+    %t21 = load typed i64 $lor__3
+    branch %t21, ^lor_short_11, ^lor_rhs_10
+
+  block ^lor_rhs_10:
+    %t22 = addr $changing
+    %t23 = call i32 @choose__3(%t22)
+    %t24 = cmp ne i32 %t23, 1
+    store typed i64 %t24, $lor__4
+    jump ^lor_end_12
+
+  block ^lor_short_11:
+    store typed i64 1, $lor__4
+    jump ^lor_end_12
+
+  block ^lor_end_12:
+    %t25 = load typed i64 $lor__4
+    branch %t25, ^lor_short_14, ^lor_rhs_13
+
+  block ^lor_rhs_13:
+    %t26 = addr $qualified
+    %t27 = call i32 @choose__4(%t26)
+    %t28 = cmp ne i32 %t27, 2
+    store typed i64 %t28, $lor__5
+    jump ^lor_end_15
+
+  block ^lor_short_14:
+    store typed i64 1, $lor__5
+    jump ^lor_end_15
+
+  block ^lor_end_15:
+    %t29 = load typed i64 $lor__5
+    branch %t29, ^lor_short_17, ^lor_rhs_16
+
+  block ^lor_rhs_16:
+    %t30 = addr @__strlit__1
+    %t31 = call i32 @choose__2(%t30)
+    %t32 = cmp ne i32 %t31, 2
+    store typed i64 %t32, $lor__6
+    jump ^lor_end_18
+
+  block ^lor_short_17:
+    store typed i64 1, $lor__6
+    jump ^lor_end_18
+
+  block ^lor_end_18:
+    %t33 = load typed i64 $lor__6
+    branch %t33, ^lor_short_20, ^lor_rhs_19
+
+  block ^lor_rhs_19:
+    %t34 = call i32 @choose__5(9)
+    %t35 = cmp ne i32 %t34, 3
+    store typed i64 %t35, $lor__7
+    jump ^lor_end_21
+
+  block ^lor_short_20:
+    store typed i64 1, $lor__7
+    jump ^lor_end_21
+
+  block ^lor_end_21:
+    %t36 = load typed i64 $lor__7
+    branch %t36, ^lor_short_23, ^lor_rhs_22
+
+  block ^lor_rhs_22:
+    %t37 = addr $ordinary
+    %t38 = call i32 @bounded(%t37)
+    %t39 = cmp ne i32 %t38, 1
+    store typed i64 %t39, $lor__8
+    jump ^lor_end_24
+
+  block ^lor_short_23:
+    store typed i64 1, $lor__8
+    jump ^lor_end_24
+
+  block ^lor_end_24:
+    %t40 = load typed i64 $lor__8
+    branch %t40, ^lor_short_26, ^lor_rhs_25
+
+  block ^lor_rhs_25:
+    %t41 = addr $fixed
+    %t42 = call i32 @bounded__2(%t41)
+    %t43 = cmp ne i32 %t42, 2
+    store typed i64 %t43, $lor__9
+    jump ^lor_end_27
+
+  block ^lor_short_26:
+    store typed i64 1, $lor__9
+    jump ^lor_end_27
+
+  block ^lor_end_27:
+    %t44 = load typed i64 $lor__9
+    branch %t44, ^lor_short_29, ^lor_rhs_28
+
+  block ^lor_rhs_28:
+    %t45 = addr $ordinary
+    %t46 = call i32 @reference(%t45)
+    %t47 = cmp ne i32 %t46, 4
+    store typed i64 %t47, $lor__10
+    jump ^lor_end_30
+
+  block ^lor_short_29:
+    store typed i64 1, $lor__10
+    jump ^lor_end_30
+
+  block ^lor_end_30:
+    %t48 = load typed i64 $lor__10
+    branch %t48, ^lor_short_32, ^lor_rhs_31
+
+  block ^lor_rhs_31:
+    %t49 = addr $fixed
+    %t50 = call i32 @reference__2(%t49)
+    %t51 = cmp ne i32 %t50, 5
+    store typed i64 %t51, $lor__11
+    jump ^lor_end_33
+
+  block ^lor_short_32:
+    store typed i64 1, $lor__11
+    jump ^lor_end_33
+
+  block ^lor_end_33:
+    %t52 = load typed i64 $lor__11
+    branch %t52, ^lor_short_35, ^lor_rhs_34
+
+  block ^lor_rhs_34:
+    %t53 = addr @identity
+    %t54 = call i32 @function(%t53)
+    %t55 = cmp ne i32 %t54, 6
+    store typed i64 %t55, $lor__12
+    jump ^lor_end_36
+
+  block ^lor_short_35:
+    store typed i64 1, $lor__12
+    jump ^lor_end_36
+
+  block ^lor_end_36:
+    %t56 = load typed i64 $lor__12
+    %t57 = convert trunc i32 i64 %t56
+    return i32 %t57
+}
+function @choose(%__param0 : ptr) -> i32 [binding=weak, object=_Z6chooseIcEiPT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 1
+}
+function @choose__2(%__param0 : ptr) -> i32 [binding=weak, object=_Z6chooseIcEiPKT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 2
+}
+function @choose__3(%__param0 : ptr) -> i32 [binding=weak, object=_Z6chooseIVcEiPT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 1
+}
+function @choose__4(%__param0 : ptr) -> i32 [binding=weak, object=_Z6chooseIVcEiPKT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 2
+}
+function @choose__5(%__param0 : i32) -> i32 [binding=weak, object=_Z6chooseIiEiT_] {
+  slot $__param0 : i32
+
+  block ^entry:
+    store typed i32 %__param0, $__param0
+    return i32 3
+}
+function @bounded(%__param0 : ptr) -> i32 [binding=weak, object=_Z7boundedIcEiPT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 1
+}
+function @bounded__2(%__param0 : ptr) -> i32 [binding=weak, object=_Z7boundedIcEiPKT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 2
+}
+function @reference(%__param0 : ptr [pass=by_address, object_bytes=9]) -> i32 [binding=weak, object=_Z9referenceIcLi9EEiRAT0__T_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 4
+}
+function @reference__2(%__param0 : ptr [pass=by_address, object_bytes=9]) -> i32 [binding=weak, object=_Z9referenceIcLi9EEiRAT0__KT_] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 5
+}
+function @function(%__param0 : ptr) -> i32 [binding=weak, object=_Z8functionIiEiPFT_iE] {
+  slot $__param0 : ptr
+
+  block ^entry:
+    store typed ptr %__param0, $__param0
+    return i32 6
+}

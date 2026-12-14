@@ -1,0 +1,579 @@
+{
+  "schema": 1,
+  "suite": "gcc",
+  "language": "c",
+  "edition": 90,
+  "revision": "5115c7e447fc07457443df874bf57840e8316d5f",
+  "coverage": "Reviewed gcc C90 language configurations on Linux x86-64.",
+  "limitations": [
+    "Checks the listed acceptance, rejection, or execution outcomes.",
+    "Compiler-specific intermediate forms and diagnostic wording are ungraded."
+  ],
+  "exclusions": [],
+  "cases": [
+    {
+      "id": "register-var-1",
+      "path": "gcc/testsuite/gcc.dg/register-var-1.c",
+      "sha256": "e5b8defde54575380cb0f9dcf901fafb9e74eca07a499a0204acc136834f6555",
+      "dialect": "c90",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Diagnose an explicit address of an object declared register with a GNU asm label"
+    },
+    {
+      "id": "register-var-2",
+      "path": "gcc/testsuite/gcc.dg/register-var-2.c",
+      "sha256": "d4b8e92e3e36f9e74d763969da06c9b749d93b3fa93ecaea7d197669c8903ce5",
+      "dialect": "c90",
+      "action": "syntax",
+      "expect": "reject",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "Diagnose an explicit address of a register object in C90 with default diagnostics"
+    },
+    {
+      "id": "c90-digraph-1",
+      "path": "gcc/testsuite/gcc.dg/c90-digraph-1.c",
+      "sha256": "b8ebbaadfb705446ef916f1ada4e8baaf7c91d682dc5d32e92c8ed358c4995ee",
+      "dialect": "iso9899:1990",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C90 stringization preserves spellings that the C95 amendment treats as digraphs"
+    },
+    {
+      "id": "c90-fordecl-1",
+      "path": "gcc/testsuite/gcc.dg/c90-fordecl-1.c",
+      "sha256": "a52a81d1b447bcd688bce1686e2809d45f397a7aa4ff5bb2a934e3ad67cdf5c0",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A declaration cannot initialize a C90 for loop"
+    },
+    {
+      "id": "c90-impl-decl-1",
+      "path": "gcc/testsuite/gcc.dg/c90-impl-decl-1.c",
+      "sha256": "d6c1ebc774d01b7528df40556ff4d65aa2a0605110096eae7ec8531aecb7f3ff",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Calling an undeclared function introduces a declaration with external linkage"
+    },
+    {
+      "id": "c90-impl-int-1",
+      "path": "gcc/testsuite/gcc.dg/c90-impl-int-1.c",
+      "sha256": "e8e90291c901c56dde92ffdf9c4b5402482167990e57fd1a5a7b5d55945f3c32",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "An extern declaration or function definition can default its type to int"
+    },
+    {
+      "id": "c90-impl-int-2",
+      "path": "gcc/testsuite/gcc.dg/c90-impl-int-2.c",
+      "sha256": "a7c0c58bd91a10c7ca02e125ef18ab0b11473bad0ee0d1d5af92ba7a2c7b221c",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "An undeclared parameter in an identifier-list definition defaults to int"
+    },
+    {
+      "id": "c90-mixdecl-1",
+      "path": "gcc/testsuite/gcc.dg/c90-mixdecl-1.c",
+      "sha256": "df00f4a0fa4d25709d937ef8a2c3cde7b29157971ce739bbe88c21bcc2308fe9",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Declarations precede statements in a C90 compound statement"
+    },
+    {
+      "id": "c90-restrict-1",
+      "path": "gcc/testsuite/gcc.dg/c90-restrict-1.c",
+      "sha256": "6903861b6ca0ea080fcc7928b41df510cd901b1dc5d9bd5e46d319a477911f38",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "The spelling restrict is an ordinary identifier in ISO C90"
+    },
+    {
+      "id": "c90-scope-1",
+      "path": "gcc/testsuite/gcc.dg/c90-scope-1.c",
+      "sha256": "36a9fe6a3bfd4b9f7c7c31014c977fa24e0fdd1be85441f90a1b16fff4697495",
+      "dialect": "iso9899:1990",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A tag declared in a controlling expression is visible in its enclosing compound statement"
+    },
+    {
+      "id": "c90-hexfloat-1",
+      "path": "gcc/testsuite/gcc.dg/c90-hexfloat-1.c",
+      "sha256": "e0166131a8b955344a2dfbb519480477b876f1f65eac2986baf281eb0bd4143e",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Hexadecimal floating constants require C99 in pedantic ISO mode"
+    },
+    {
+      "id": "c90-hexfloat-2",
+      "path": "gcc/testsuite/gcc.dg/c90-hexfloat-2.c",
+      "sha256": "93329fe412e2d70c5fbbc6d94b8600a8a720c391a8fc9ecb0e3b33027958797d",
+      "dialect": "iso9899:1990",
+      "action": "run",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A sign after p or P terminates a preprocessing number in ISO C before C99"
+    },
+    {
+      "id": "c90-anon-struct-1",
+      "path": "gcc/testsuite/gcc.dg/c90-anon-struct-1.c",
+      "sha256": "5dd72aaca3a3be6d39d28fea380a9e7b1e4dfd000290f49ae3ff4211546964b1",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Anonymous record members require C11 in pedantic ISO mode"
+    },
+    {
+      "id": "c90-arraydecl-1",
+      "path": "gcc/testsuite/gcc.dg/c90-arraydecl-1.c",
+      "sha256": "7feda10d4a8cda184b46e08efe2e8fae870b764f155a955cd5e9b99d7d000970",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Array parameter modifiers and star bounds require C99"
+    },
+    {
+      "id": "c90-complex-1",
+      "path": "gcc/testsuite/gcc.dg/c90-complex-1.c",
+      "sha256": "cdaad651a3af813c0e823f6b2de0ca831bed0e0ab9330627356b8540272a8f1a",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "The _Complex type specifier requires C99"
+    },
+    {
+      "id": "c90-complit-1",
+      "path": "gcc/testsuite/gcc.dg/c90-complit-1.c",
+      "sha256": "94ccb15d898a15e95769ef807019ab6612c350322781eef373726246c1c2f914",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Compound literals require C99"
+    },
+    {
+      "id": "c90-dupqual-1",
+      "path": "gcc/testsuite/gcc.dg/c90-dupqual-1.c",
+      "sha256": "d675c1331fc9042f1f9c047aeafd6e62ee0b24be2a490148523f587800e78e28",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Repeated qualifiers are allowed only starting in C99"
+    },
+    {
+      "id": "c90-enum-comma-1",
+      "path": "gcc/testsuite/gcc.dg/c90-enum-comma-1.c",
+      "sha256": "02b2b81249a2c8a1558fe832cdf3f11adc1c720de0f3b360f6d20e048904c3a7",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A trailing comma in an enumerator list requires C99"
+    },
+    {
+      "id": "c90-flex-array-1",
+      "path": "gcc/testsuite/gcc.dg/c90-flex-array-1.c",
+      "sha256": "4186902f6d0beb07570f69efa0803e2318de9010a07ba80f9c94d4d91c5609c8",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Flexible array members require C99"
+    },
+    {
+      "id": "c90-idem-qual-1",
+      "path": "gcc/testsuite/gcc.dg/c90-idem-qual-1.c",
+      "sha256": "74bbb0c474112545100914f883f6c59021d0057e0a53e169f6030040792dad68",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Repeated qualifiers introduced through typedefs require C99"
+    },
+    {
+      "id": "c90-idem-qual-2",
+      "path": "gcc/testsuite/gcc.dg/c90-idem-qual-2.c",
+      "sha256": "ec44ed99a38445e5ea1f2fa44eba36bb213b6f2ddb5cdce5fd0e1efc0fdefd14",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Directly repeating the const qualifier requires C99"
+    },
+    {
+      "id": "c90-idem-qual-3",
+      "path": "gcc/testsuite/gcc.dg/c90-idem-qual-3.c",
+      "sha256": "47cefbbc943761c40e5c3004e99c3c7f8913834049396468747312e8f80832a6",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Repeating an array typedef qualifier requires C99"
+    },
+    {
+      "id": "c90-longlong-1",
+      "path": "gcc/testsuite/gcc.dg/c90-longlong-1.c",
+      "sha256": "04eda647bfb0971130398ca67b93144a9ac3b2c62995c678d84351ff23cfd703",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "The long long type specifier requires C99"
+    },
+    {
+      "id": "c90-typedef-1",
+      "path": "gcc/testsuite/gcc.dg/c90-typedef-1.c",
+      "sha256": "2324e6837f74151f498f488d0f136b1f2f91703b81ddae3cc6776dceb394990a",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Redefining a typedef name with the same type requires C11"
+    },
+    {
+      "id": "c90-vla-1",
+      "path": "gcc/testsuite/gcc.dg/c90-vla-1.c",
+      "sha256": "6ce218f02b21281b717434eaf9a5057df5db5b3d9a8076c206eec5b79780f006",
+      "dialect": "iso9899:1990",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Variable-length array typedefs require C99"
+    },
+    {
+      "id": "c90-array-lval-1",
+      "path": "gcc/testsuite/gcc.dg/c90-array-lval-1.c",
+      "sha256": "bde9dedb9b687122e14429670379dd15a26f6191d55649af0ac6db0b5292c49c",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A non-lvalue array cannot decay in a C90 pointer expression or be subscripted in pedantic mode"
+    },
+    {
+      "id": "c90-array-lval-2",
+      "path": "gcc/testsuite/gcc.dg/c90-array-lval-2.c",
+      "sha256": "6d761932c33ea13e86fc6e1c39122e321c7f64a7d28f65097bf4eac64ec492ad",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A comma expression preserves the array type of a non-lvalue right operand"
+    },
+    {
+      "id": "c90-array-lval-3",
+      "path": "gcc/testsuite/gcc.dg/c90-array-lval-3.c",
+      "sha256": "4813d4673e14065a01d8fc069086838f327fde267b957cd4785ef23ae5b9f16a",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Array members remain non-lvalues after conditional, comma and assignment expressions on records"
+    },
+    {
+      "id": "c90-array-lval-4",
+      "path": "gcc/testsuite/gcc.dg/c90-array-lval-4.c",
+      "sha256": "42307e1b609667d6f486698f26fc74a1ac99a3c4d313bc2c058f854b84d49f3f",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Size queries preserve the type of a non-lvalue array after comma sequencing"
+    },
+    {
+      "id": "c90-array-lval-6",
+      "path": "gcc/testsuite/gcc.dg/c90-array-lval-6.c",
+      "sha256": "b43c454250ebb1a70f18a234eb0349e64fa0de78a1218ff1cbcde2dd2b55d139",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "A C90 pointer initializer cannot implicitly convert a non-lvalue array"
+    },
+    {
+      "id": "c90-array-lval-7",
+      "path": "gcc/testsuite/gcc.dg/c90-array-lval-7.c",
+      "sha256": "9a57ea7ca527c3a8d32da8e20b0ca5e2de039a8eb343753dd44a3dd0d6c9b0be",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Non-lvalue arrays are invalid as C90 conditional operands"
+    },
+    {
+      "id": "c90-const-expr-1",
+      "path": "gcc/testsuite/gcc.dg/c90-const-expr-1.c",
+      "sha256": "291093df3c5b16afa786c7ac37afa7b2aad08303bfc015e63a54565f1f969f82",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "C90 static initializers reject prohibited operators even when their branch is not evaluated"
+    },
+    {
+      "id": "c90-const-expr-11",
+      "path": "gcc/testsuite/gcc.dg/c90-const-expr-11.c",
+      "sha256": "4be3b7f2b30bdb1bd046afccaa2edcaa29d762c7ec506004864b2c255cf2288b",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors",
+        "-O2",
+        "-fno-trapping-math"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors",
+        "-O2",
+        "-fno-trapping-math"
+      ],
+      "obligation": "C90 requires constant expressions in automatic aggregate initializer lists"
+    },
+    {
+      "id": "c90-const-expr-2",
+      "path": "gcc/testsuite/gcc.dg/c90-const-expr-2.c",
+      "sha256": "f0f6ea774f76b28bd60e0c811739c908c120e8bc812cce42cebcadec173cfccd",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [],
+      "upstream_flags": [],
+      "obligation": "C90 conditional typing distinguishes integer constant zero from an expression that merely folds to zero"
+    },
+    {
+      "id": "c90-func-1",
+      "path": "gcc/testsuite/gcc.dg/c90-func-1.c",
+      "sha256": "cdba676ab9284ae7d7a5db80c654517dac9c9fe0e4a70c84cbc74556905d1dc6",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "The predefined function name requires C99 in pedantic mode"
+    },
+    {
+      "id": "c90-left-shift-1",
+      "path": "gcc/testsuite/gcc.dg/c90-left-shift-1.c",
+      "sha256": "9ddb5b394a8768c41ffbca7cb8649e9b03995dead364fe388467f1c06d1611f4",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Signed C90 left shifts accept negative values in enumerators, initializers and case labels"
+    },
+    {
+      "id": "c90-left-shift-2",
+      "path": "gcc/testsuite/gcc.dg/c90-left-shift-2.c",
+      "sha256": "c9d37a7fb99548149cd83f79c215598fe2ff086824df80ef545e927a68964c5d",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "accept",
+      "candidate_flags": [
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-pedantic-errors"
+      ],
+      "obligation": "Signed C90 left shift truncates to the width of its promoted operand"
+    },
+    {
+      "id": "c90-static-1",
+      "path": "gcc/testsuite/gcc.dg/c90-static-1.c",
+      "sha256": "5b6475a4490c4c8bb5d63e775650a77aa348ee9b826025205f81d91c8b563097",
+      "dialect": "c90",
+      "action": "compile",
+      "expect": "reject",
+      "candidate_flags": [
+        "-O2",
+        "-pedantic-errors"
+      ],
+      "upstream_flags": [
+        "-O2",
+        "-pedantic-errors"
+      ],
+      "obligation": "A used static function requires a definition even when the use is unreachable"
+    }
+  ]
+}

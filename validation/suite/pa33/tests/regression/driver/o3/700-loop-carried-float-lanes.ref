@@ -1,0 +1,417 @@
+global @__vector_literal_3fd00000000000003fd0000000000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 4598175219545276416
+  i64 4598175219545276416
+}
+global @__vector_literal_3fc00000000000003fc0000000000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 4593671619917905920
+  i64 4593671619917905920
+}
+
+function @orbit(%re : ptr, %im : ptr, %steps : u32) -> void [linkage=c, binding=strong, no_inline=yes] {
+  block ^entry:
+    %t1 = load typed f64 %re
+    %t2 = load typed f64 %im
+    %t3 = index inbounds f64 [projection=array_element] %re, 1
+    %t4 = load typed f64 %t3
+    %t5 = index inbounds f64 [projection=array_element] %im, 1
+    %t6 = load typed f64 %t5
+    %t7 = index inbounds f64 [projection=array_element] %re, 2
+    %t8 = load typed f64 %t7
+    %t9 = index inbounds f64 [projection=array_element] %im, 2
+    %t10 = load typed f64 %t9
+    %t11 = index inbounds f64 [projection=array_element] %re, 3
+    %t12 = load typed f64 %t11
+    %t13 = index inbounds f64 [projection=array_element] %im, 3
+    %t14 = load typed f64 %t13
+    %t15 = index inbounds f64 [projection=array_element] %re, 4
+    %t16 = load typed f64 %t15
+    %t17 = index inbounds f64 [projection=array_element] %im, 4
+    %t18 = load typed f64 %t17
+    %t19 = index inbounds f64 [projection=array_element] %re, 5
+    %t20 = load typed f64 %t19
+    %t21 = index inbounds f64 [projection=array_element] %im, 5
+    %t22 = load typed f64 %t21
+    %t23 = index inbounds f64 [projection=array_element] %re, 6
+    %t24 = load typed f64 %t23
+    %t25 = index inbounds f64 [projection=array_element] %im, 6
+    %t26 = load typed f64 %t25
+    %t27 = index inbounds f64 [projection=array_element] %re, 7
+    %t28 = load typed f64 %t27
+    %t29 = index inbounds f64 [projection=array_element] %im, 7
+    %t30 = load typed f64 %t29
+    %t31 = vector fromf64 %t1
+    %t32 = vector fromf64 %t4
+    %t33 = vector unpcklpd %t31, %t32
+    %t34 = addr @__vector_literal_3fd00000000000003fd0000000000000
+    %t35 = load v128 %t34
+    %t36 = vector fromf64 %t8
+    %t37 = vector fromf64 %t12
+    %t38 = vector unpcklpd %t36, %t37
+    %t39 = vector fromf64 %t16
+    %t40 = vector fromf64 %t20
+    %t41 = vector unpcklpd %t39, %t40
+    %t42 = vector fromf64 %t24
+    %t43 = vector fromf64 %t28
+    %t44 = vector unpcklpd %t42, %t43
+    %t45 = vector fromf64 %t2
+    %t46 = vector fromf64 %t6
+    %t47 = vector unpcklpd %t45, %t46
+    %t48 = addr @__vector_literal_3fc00000000000003fc0000000000000
+    %t49 = load v128 %t48
+    %t50 = vector fromf64 %t10
+    %t51 = vector fromf64 %t14
+    %t52 = vector unpcklpd %t50, %t51
+    %t53 = vector fromf64 %t18
+    %t54 = vector fromf64 %t22
+    %t55 = vector unpcklpd %t53, %t54
+    %t56 = vector fromf64 %t26
+    %t57 = vector fromf64 %t30
+    %t58 = vector unpcklpd %t56, %t57
+    jump ^do_body_1
+
+  block ^do_body_1:
+    %t59 = phi u32 [^entry: %steps, ^do_body_1: %t68]
+    %t60 = phi v128 [^do_body_1: %t72, ^entry: %t33]
+    %t61 = phi v128 [^do_body_1: %t76, ^entry: %t38]
+    %t62 = phi v128 [^do_body_1: %t80, ^entry: %t41]
+    %t63 = phi v128 [^do_body_1: %t84, ^entry: %t44]
+    %t64 = phi v128 [^do_body_1: %t87, ^entry: %t47]
+    %t65 = phi v128 [^do_body_1: %t90, ^entry: %t52]
+    %t66 = phi v128 [^do_body_1: %t93, ^entry: %t55]
+    %t67 = phi v128 [^do_body_1: %t96, ^entry: %t58]
+    %t68 = binary sub u32 %t59, 1
+    %t69 = vector mulpd %t60, %t60
+    %t70 = vector mulpd %t64, %t64
+    %t71 = vector subpd %t69, %t70
+    %t72 = vector addpd %t71, %t35
+    %t73 = vector mulpd %t61, %t61
+    %t74 = vector mulpd %t65, %t65
+    %t75 = vector subpd %t73, %t74
+    %t76 = vector addpd %t75, %t35
+    %t77 = vector mulpd %t62, %t62
+    %t78 = vector mulpd %t66, %t66
+    %t79 = vector subpd %t77, %t78
+    %t80 = vector addpd %t79, %t35
+    %t81 = vector mulpd %t63, %t63
+    %t82 = vector mulpd %t67, %t67
+    %t83 = vector subpd %t81, %t82
+    %t84 = vector addpd %t83, %t35
+    %t85 = vector mulpd %t60, %t64
+    %t86 = vector addpd %t85, %t85
+    %t87 = vector subpd %t86, %t49
+    %t88 = vector mulpd %t61, %t65
+    %t89 = vector addpd %t88, %t88
+    %t90 = vector subpd %t89, %t49
+    %t91 = vector mulpd %t62, %t66
+    %t92 = vector addpd %t91, %t91
+    %t93 = vector subpd %t92, %t49
+    %t94 = vector mulpd %t63, %t67
+    %t95 = vector addpd %t94, %t94
+    %t96 = vector subpd %t95, %t49
+    branch %t68, ^do_body_1, ^do_end_2
+
+  block ^do_end_2:
+    %t97 = index inbounds f64 [projection=array_element] %re, 1
+    %t98 = index inbounds f64 [projection=array_element] %re, 2
+    %t99 = index inbounds f64 [projection=array_element] %re, 3
+    %t100 = index inbounds f64 [projection=array_element] %re, 4
+    %t101 = index inbounds f64 [projection=array_element] %re, 5
+    %t102 = index inbounds f64 [projection=array_element] %re, 6
+    %t103 = index inbounds f64 [projection=array_element] %re, 7
+    %t104 = index inbounds f64 [projection=array_element] %im, 1
+    %t105 = index inbounds f64 [projection=array_element] %im, 2
+    %t106 = index inbounds f64 [projection=array_element] %im, 3
+    %t107 = index inbounds f64 [projection=array_element] %im, 4
+    %t108 = index inbounds f64 [projection=array_element] %im, 5
+    %t109 = index inbounds f64 [projection=array_element] %im, 6
+    %t110 = index inbounds f64 [projection=array_element] %im, 7
+    %t111 = vector tof64 %t72
+    %t112 = vector unpckhpd %t72, %t72
+    %t113 = vector tof64 %t112
+    %t114 = vector tof64 %t76
+    %t115 = vector unpckhpd %t76, %t76
+    %t116 = vector tof64 %t115
+    %t117 = vector tof64 %t80
+    %t118 = vector unpckhpd %t80, %t80
+    %t119 = vector tof64 %t118
+    %t120 = vector tof64 %t84
+    %t121 = vector unpckhpd %t84, %t84
+    %t122 = vector tof64 %t121
+    %t123 = vector tof64 %t87
+    %t124 = vector unpckhpd %t87, %t87
+    %t125 = vector tof64 %t124
+    %t126 = vector tof64 %t90
+    %t127 = vector unpckhpd %t90, %t90
+    %t128 = vector tof64 %t127
+    %t129 = vector tof64 %t93
+    %t130 = vector unpckhpd %t93, %t93
+    %t131 = vector tof64 %t130
+    %t132 = vector tof64 %t96
+    %t133 = vector unpckhpd %t96, %t96
+    %t134 = vector tof64 %t133
+    store typed f64 %t111, %re
+    store typed f64 %t113, %t97
+    store typed f64 %t114, %t98
+    store typed f64 %t116, %t99
+    store typed f64 %t117, %t100
+    store typed f64 %t119, %t101
+    store typed f64 %t120, %t102
+    store typed f64 %t122, %t103
+    store typed f64 %t123, %im
+    store typed f64 %t125, %t104
+    store typed f64 %t126, %t105
+    store typed f64 %t128, %t106
+    store typed f64 %t129, %t107
+    store typed f64 %t131, %t108
+    store typed f64 %t132, %t109
+    store typed f64 %t134, %t110
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $sre : obj<64x8>
+  slot $re : obj<64x8>
+  slot $sim : obj<64x8>
+  slot $im : obj<64x8>
+  slot $rr : f64
+  slot $ii : f64
+  slot $ri : f64
+
+  block ^entry:
+    %t1 = addr $sre
+    store typed f64 -0.25, %t1
+    %t2 = addr $re
+    store typed f64 -0.25, %t2
+    %t3 = addr $sim
+    store typed f64 0, %t3
+    %t4 = addr $im
+    store typed f64 0, %t4
+    %t5 = index inbounds f64 [projection=array_element] %t1, 1
+    store typed f64 -0.1875, %t5
+    %t6 = index inbounds f64 [projection=array_element] %t2, 1
+    store typed f64 -0.1875, %t6
+    %t7 = index inbounds f64 [projection=array_element] %t3, 1
+    store typed f64 0.03125, %t7
+    %t8 = index inbounds f64 [projection=array_element] %t4, 1
+    store typed f64 0.03125, %t8
+    %t9 = index inbounds f64 [projection=array_element] %t1, 2
+    store typed f64 -0.125, %t9
+    %t10 = index inbounds f64 [projection=array_element] %t2, 2
+    store typed f64 -0.125, %t10
+    %t11 = index inbounds f64 [projection=array_element] %t3, 2
+    store typed f64 0.0625, %t11
+    %t12 = index inbounds f64 [projection=array_element] %t4, 2
+    store typed f64 0.0625, %t12
+    %t13 = index inbounds f64 [projection=array_element] %t1, 3
+    store typed f64 -0.0625, %t13
+    %t14 = index inbounds f64 [projection=array_element] %t2, 3
+    store typed f64 -0.0625, %t14
+    %t15 = index inbounds f64 [projection=array_element] %t3, 3
+    store typed f64 0.09375, %t15
+    %t16 = index inbounds f64 [projection=array_element] %t4, 3
+    store typed f64 0.09375, %t16
+    %t17 = index inbounds f64 [projection=array_element] %t1, 4
+    store typed f64 0, %t17
+    %t18 = index inbounds f64 [projection=array_element] %t2, 4
+    store typed f64 0, %t18
+    %t19 = index inbounds f64 [projection=array_element] %t3, 4
+    store typed f64 0.125, %t19
+    %t20 = index inbounds f64 [projection=array_element] %t4, 4
+    store typed f64 0.125, %t20
+    %t21 = index inbounds f64 [projection=array_element] %t1, 5
+    store typed f64 0.0625, %t21
+    %t22 = index inbounds f64 [projection=array_element] %t2, 5
+    store typed f64 0.0625, %t22
+    %t23 = index inbounds f64 [projection=array_element] %t3, 5
+    store typed f64 0.15625, %t23
+    %t24 = index inbounds f64 [projection=array_element] %t4, 5
+    store typed f64 0.15625, %t24
+    %t25 = index inbounds f64 [projection=array_element] %t1, 6
+    store typed f64 0.125, %t25
+    %t26 = index inbounds f64 [projection=array_element] %t2, 6
+    store typed f64 0.125, %t26
+    %t27 = index inbounds f64 [projection=array_element] %t3, 6
+    store typed f64 0.1875, %t27
+    %t28 = index inbounds f64 [projection=array_element] %t4, 6
+    store typed f64 0.1875, %t28
+    %t29 = index inbounds f64 [projection=array_element] %t1, 7
+    store typed f64 0.1875, %t29
+    %t30 = index inbounds f64 [projection=array_element] %t2, 7
+    store typed f64 0.1875, %t30
+    %t31 = index inbounds f64 [projection=array_element] %t3, 7
+    store typed f64 0.21875, %t31
+    %t32 = index inbounds f64 [projection=array_element] %t4, 7
+    store typed f64 0.21875, %t32
+    call void @orbit(%t2, %t4, 1)
+    call void @orbit(%t2, %t4, 8)
+    %t33 = copy f64 0.25
+    %t34 = copy f64 0.125
+    jump ^split_1
+
+  block ^split_1:
+    %t35 = phi i32 [^for_iter_3: %t55, ^entry: 0]
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t36 = phi i64 [^for_body_2: %t52, ^split_1: 0]
+    %t37 = index inbounds f64 [projection=array_element] %t1, %t36
+    %t38 = load typed f64 %t37
+    %t39 = binary mul f64 %t38, %t38
+    store volatile f64 %t39, $rr
+    %t40 = index inbounds f64 [projection=array_element] %t3, %t36
+    %t41 = load typed f64 %t40
+    %t42 = binary mul f64 %t41, %t41
+    store volatile f64 %t42, $ii
+    %t43 = binary mul f64 %t38, %t41
+    store volatile f64 %t43, $ri
+    %t44 = load volatile f64 $rr
+    %t45 = load volatile f64 $ii
+    %t46 = binary sub f64 %t44, %t45
+    %t47 = binary add f64 %t46, %t33
+    store typed f64 %t47, %t37
+    %t48 = load volatile f64 $ri
+    %t49 = load volatile f64 $ri
+    %t50 = binary add f64 %t48, %t49
+    %t51 = binary sub f64 %t50, %t34
+    store typed f64 %t51, %t40
+    %t52 = binary add nowrap i64 %t36, 1
+    %t53 = convert trunc exact i32 i64 %t52
+    %t54 = cmp lt i32 %t53, 8
+    branch %t54, ^for_body_2, ^for_iter_3
+
+  block ^for_iter_3:
+    %t55 = binary add nowrap i32 %t35, 1
+    %t56 = cmp lt i32 %t55, 9
+    branch %t56, ^split_1, ^for_cond_4
+
+  block ^for_cond_4:
+    %t57 = load typed f64 %t2
+    %t58 = load typed f64 %t1
+    %t59 = cmp ne f64 %t57, %t58
+    branch %t59, ^if_then_21, ^lor_rhs_5
+
+  block ^lor_rhs_5:
+    %t60 = load typed f64 %t4
+    %t61 = load typed f64 %t3
+    %t62 = cmp ne f64 %t60, %t61
+    branch %t62, ^if_then_21, ^if_end_6
+
+  block ^if_end_6:
+    %t63 = index inbounds f64 [projection=array_element] %t2, 1
+    %t64 = index inbounds f64 [projection=array_element] %t1, 1
+    %t65 = load typed f64 %t63
+    %t66 = load typed f64 %t64
+    %t67 = cmp ne f64 %t65, %t66
+    branch %t67, ^if_then_21, ^lor_rhs_7
+
+  block ^lor_rhs_7:
+    %t68 = index inbounds f64 [projection=array_element] %t4, 1
+    %t69 = index inbounds f64 [projection=array_element] %t3, 1
+    %t70 = load typed f64 %t68
+    %t71 = load typed f64 %t69
+    %t72 = cmp ne f64 %t70, %t71
+    branch %t72, ^if_then_21, ^if_end_8
+
+  block ^if_end_8:
+    %t73 = index inbounds f64 [projection=array_element] %t2, 2
+    %t74 = index inbounds f64 [projection=array_element] %t1, 2
+    %t75 = load typed f64 %t73
+    %t76 = load typed f64 %t74
+    %t77 = cmp ne f64 %t75, %t76
+    branch %t77, ^if_then_21, ^lor_rhs_9
+
+  block ^lor_rhs_9:
+    %t78 = index inbounds f64 [projection=array_element] %t4, 2
+    %t79 = index inbounds f64 [projection=array_element] %t3, 2
+    %t80 = load typed f64 %t78
+    %t81 = load typed f64 %t79
+    %t82 = cmp ne f64 %t80, %t81
+    branch %t82, ^if_then_21, ^if_end_10
+
+  block ^if_end_10:
+    %t83 = index inbounds f64 [projection=array_element] %t2, 3
+    %t84 = index inbounds f64 [projection=array_element] %t1, 3
+    %t85 = load typed f64 %t83
+    %t86 = load typed f64 %t84
+    %t87 = cmp ne f64 %t85, %t86
+    branch %t87, ^if_then_21, ^lor_rhs_11
+
+  block ^lor_rhs_11:
+    %t88 = index inbounds f64 [projection=array_element] %t4, 3
+    %t89 = index inbounds f64 [projection=array_element] %t3, 3
+    %t90 = load typed f64 %t88
+    %t91 = load typed f64 %t89
+    %t92 = cmp ne f64 %t90, %t91
+    branch %t92, ^if_then_21, ^if_end_12
+
+  block ^if_end_12:
+    %t93 = index inbounds f64 [projection=array_element] %t2, 4
+    %t94 = index inbounds f64 [projection=array_element] %t1, 4
+    %t95 = load typed f64 %t93
+    %t96 = load typed f64 %t94
+    %t97 = cmp ne f64 %t95, %t96
+    branch %t97, ^if_then_21, ^lor_rhs_13
+
+  block ^lor_rhs_13:
+    %t98 = index inbounds f64 [projection=array_element] %t4, 4
+    %t99 = index inbounds f64 [projection=array_element] %t3, 4
+    %t100 = load typed f64 %t98
+    %t101 = load typed f64 %t99
+    %t102 = cmp ne f64 %t100, %t101
+    branch %t102, ^if_then_21, ^if_end_14
+
+  block ^if_end_14:
+    %t103 = index inbounds f64 [projection=array_element] %t2, 5
+    %t104 = index inbounds f64 [projection=array_element] %t1, 5
+    %t105 = load typed f64 %t103
+    %t106 = load typed f64 %t104
+    %t107 = cmp ne f64 %t105, %t106
+    branch %t107, ^if_then_21, ^lor_rhs_15
+
+  block ^lor_rhs_15:
+    %t108 = index inbounds f64 [projection=array_element] %t4, 5
+    %t109 = index inbounds f64 [projection=array_element] %t3, 5
+    %t110 = load typed f64 %t108
+    %t111 = load typed f64 %t109
+    %t112 = cmp ne f64 %t110, %t111
+    branch %t112, ^if_then_21, ^if_end_16
+
+  block ^if_end_16:
+    %t113 = index inbounds f64 [projection=array_element] %t2, 6
+    %t114 = index inbounds f64 [projection=array_element] %t1, 6
+    %t115 = load typed f64 %t113
+    %t116 = load typed f64 %t114
+    %t117 = cmp ne f64 %t115, %t116
+    branch %t117, ^if_then_21, ^lor_rhs_17
+
+  block ^lor_rhs_17:
+    %t118 = index inbounds f64 [projection=array_element] %t4, 6
+    %t119 = index inbounds f64 [projection=array_element] %t3, 6
+    %t120 = load typed f64 %t118
+    %t121 = load typed f64 %t119
+    %t122 = cmp ne f64 %t120, %t121
+    branch %t122, ^if_then_21, ^if_end_18
+
+  block ^if_end_18:
+    %t123 = index inbounds f64 [projection=array_element] %t2, 7
+    %t124 = index inbounds f64 [projection=array_element] %t1, 7
+    %t125 = load typed f64 %t123
+    %t126 = load typed f64 %t124
+    %t127 = cmp ne f64 %t125, %t126
+    branch %t127, ^if_then_21, ^lor_rhs_19
+
+  block ^lor_rhs_19:
+    %t128 = index inbounds f64 [projection=array_element] %t4, 7
+    %t129 = index inbounds f64 [projection=array_element] %t3, 7
+    %t130 = load typed f64 %t128
+    %t131 = load typed f64 %t129
+    %t132 = cmp ne f64 %t130, %t131
+    branch %t132, ^if_then_21, ^if_end_20
+
+  block ^if_end_20:
+    return i32 0
+
+  block ^if_then_21:
+    %t133 = phi i32 [^for_cond_4: 0, ^lor_rhs_5: 0, ^if_end_6: 1, ^lor_rhs_7: 1, ^if_end_8: 2, ^lor_rhs_9: 2, ^if_end_10: 3, ^lor_rhs_11: 3, ^if_end_12: 4, ^lor_rhs_13: 4, ^if_end_14: 5, ^lor_rhs_15: 5, ^if_end_16: 6, ^lor_rhs_17: 6, ^if_end_18: 7, ^lor_rhs_19: 7]
+    %t134 = binary add nowrap i32 %t133, 1
+    return i32 %t134
+}

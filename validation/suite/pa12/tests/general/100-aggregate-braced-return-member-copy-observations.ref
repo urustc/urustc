@@ -1,0 +1,218 @@
+global @copies : i32 [binding=strong] = zero
+global @moves : i32 [binding=strong] = zero
+global @returned_copies : i32 [binding=strong] = zero
+global @returned_moves : i32 [binding=strong] = zero
+
+function @make(%ret : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=40], %first : ptr [pass=by_address, object_bytes=16], %second : ptr [pass=by_address, object_bytes=16]) -> void [binding=strong, object=_Z4makeR5ValueS0_] {
+  slot $first : ptr
+  slot $second : ptr
+  slot $monitor : obj<1x1>
+
+  block ^entry:
+    store typed ptr %first, $first
+    store typed ptr %second, $second
+    %t1 = addr $monitor
+    %t2 = index inbounds i8 [projection=field] %ret, 0
+    store typed i32 1, %t2
+    %t3 = index inbounds i8 [projection=field] %ret, 8
+    %t4 = load typed ptr $first
+    call void @Value__Value__ov2(%t3, %t4)
+    %t5 = index inbounds i8 [projection=field] %ret, 24
+    %t6 = load typed ptr $second
+    call void @Value__Value__ov2(%t5, %t6)
+    %t7 = addr $monitor
+    call void @Monitor___Monitor(%t7)
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
+  slot $first : obj<16x8>
+  slot $second : obj<16x8>
+  slot $result : obj<40x8>
+  slot $cond__1 : i32
+  slot $land__2 : i64
+  slot $land__3 : i64
+  slot $land__4 : i64
+  slot $land__5 : i64
+  slot $land__6 : i64
+  slot $land__7 : i64
+
+  block ^entry:
+    %t1 = addr $first
+    call void @Value__Value(%t1, 3)
+    %t2 = addr $second
+    call void @Value__Value(%t2, 4)
+    %t3 = addr $result
+    %t4 = addr $first
+    %t5 = addr $second
+    call void @make(%t3, %t4, %t5)
+    %t6 = load typed i32 @returned_copies
+    %t7 = cmp eq i32 %t6, 2
+    branch %t7, ^land_rhs_4, ^land_short_5
+
+  block ^land_rhs_4:
+    %t8 = load typed i32 @returned_moves
+    %t9 = cmp eq i32 %t8, 0
+    store typed i64 %t9, $land__2
+    jump ^land_end_6
+
+  block ^land_short_5:
+    store typed i64 0, $land__2
+    jump ^land_end_6
+
+  block ^land_end_6:
+    %t10 = load typed i64 $land__2
+    branch %t10, ^land_rhs_7, ^land_short_8
+
+  block ^land_rhs_7:
+    %t11 = addr $result
+    %t12 = index inbounds i8 [projection=field] %t11, 0
+    %t13 = load typed i32 %t12
+    %t14 = cmp eq i32 %t13, 1
+    store typed i64 %t14, $land__3
+    jump ^land_end_9
+
+  block ^land_short_8:
+    store typed i64 0, $land__3
+    jump ^land_end_9
+
+  block ^land_end_9:
+    %t15 = load typed i64 $land__3
+    branch %t15, ^land_rhs_10, ^land_short_11
+
+  block ^land_rhs_10:
+    %t16 = addr $result
+    %t17 = index inbounds i8 [projection=field] %t16, 8
+    %t18 = index inbounds i8 [projection=field] %t17, 8
+    %t19 = load typed i32 %t18
+    %t20 = cmp eq i32 %t19, 3
+    store typed i64 %t20, $land__4
+    jump ^land_end_12
+
+  block ^land_short_11:
+    store typed i64 0, $land__4
+    jump ^land_end_12
+
+  block ^land_end_12:
+    %t21 = load typed i64 $land__4
+    branch %t21, ^land_rhs_13, ^land_short_14
+
+  block ^land_rhs_13:
+    %t22 = addr $result
+    %t23 = index inbounds i8 [projection=field] %t22, 24
+    %t24 = index inbounds i8 [projection=field] %t23, 8
+    %t25 = load typed i32 %t24
+    %t26 = cmp eq i32 %t25, 4
+    store typed i64 %t26, $land__5
+    jump ^land_end_15
+
+  block ^land_short_14:
+    store typed i64 0, $land__5
+    jump ^land_end_15
+
+  block ^land_end_15:
+    %t27 = load typed i64 $land__5
+    branch %t27, ^land_rhs_16, ^land_short_17
+
+  block ^land_rhs_16:
+    %t28 = addr $result
+    %t29 = index inbounds i8 [projection=field] %t28, 8
+    %t30 = index inbounds i8 [projection=field] %t29, 0
+    %t31 = load typed ptr %t30
+    %t32 = addr $result
+    %t33 = index inbounds i8 [projection=field] %t32, 8
+    %t34 = cmp eq ptr %t31, %t33
+    store typed i64 %t34, $land__6
+    jump ^land_end_18
+
+  block ^land_short_17:
+    store typed i64 0, $land__6
+    jump ^land_end_18
+
+  block ^land_end_18:
+    %t35 = load typed i64 $land__6
+    branch %t35, ^land_rhs_19, ^land_short_20
+
+  block ^land_rhs_19:
+    %t36 = addr $result
+    %t37 = index inbounds i8 [projection=field] %t36, 24
+    %t38 = index inbounds i8 [projection=field] %t37, 0
+    %t39 = load typed ptr %t38
+    %t40 = addr $result
+    %t41 = index inbounds i8 [projection=field] %t40, 24
+    %t42 = cmp eq ptr %t39, %t41
+    store typed i64 %t42, $land__7
+    jump ^land_end_21
+
+  block ^land_short_20:
+    store typed i64 0, $land__7
+    jump ^land_end_21
+
+  block ^land_end_21:
+    %t43 = load typed i64 $land__7
+    branch %t43, ^cond_then_1, ^cond_else_2
+
+  block ^cond_then_1:
+    store typed i32 0, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_else_2:
+    store typed i32 1, $cond__1
+    jump ^cond_end_3
+
+  block ^cond_end_3:
+    %t44 = load typed i32 $cond__1
+    return i32 %t44
+}
+function @Value__Value__ov2(%this : ptr [alias=noalias, object_bytes=16], %value : ptr [pass=by_address, alias=noalias, object_bytes=16]) -> void [unwind=no, binding=weak, object=_ZN5ValueC1ERKS_, inline_hint=yes] {
+  slot $this : ptr
+  slot $value : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed ptr %value, $value
+    %t1 = load typed ptr $this
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed ptr %t1, %t3
+    %t4 = load typed ptr $value
+    %t5 = index inbounds i8 [projection=field] %t4, 8
+    %t6 = load typed i32 %t5
+    %t7 = load typed ptr $this
+    %t8 = index inbounds i8 [projection=field] %t7, 8
+    store typed i32 %t6, %t8
+    %t9 = load typed i32 @copies
+    %t10 = binary add nowrap i32 %t9, 1
+    store typed i32 %t10, @copies
+    return void
+}
+function @Monitor___Monitor(%this : ptr [object_bytes=1]) -> void [unwind=no, binding=weak, object=_ZN7MonitorD1Ev, inline_hint=yes] {
+  slot $this : ptr
+
+  block ^entry:
+    store typed ptr %this, $this
+    %t1 = load typed i32 @copies
+    store typed i32 %t1, @returned_copies
+    %t2 = load typed i32 @moves
+    store typed i32 %t2, @returned_moves
+    return void
+}
+function @Value__Value(%this : ptr [object_bytes=16], %number : i32) -> void [unwind=no, binding=weak, object=_ZN5ValueC1Ei, inline_hint=yes] {
+  slot $this : ptr
+  slot $number : i32
+
+  block ^entry:
+    store typed ptr %this, $this
+    store typed i32 %number, $number
+    %t1 = load typed ptr $this
+    %t2 = load typed ptr $this
+    %t3 = index inbounds i8 [projection=field] %t2, 0
+    store typed ptr %t1, %t3
+    %t4 = load typed i32 $number
+    %t5 = load typed ptr $this
+    %t6 = index inbounds i8 [projection=field] %t5, 8
+    store typed i32 %t4, %t6
+    return void
+}
+alias object _ZN5ValueC2ERKS_ = @Value__Value__ov2
+alias object _ZN7MonitorD2Ev = @Monitor___Monitor
+alias object _ZN5ValueC2Ei = @Value__Value

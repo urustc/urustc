@@ -1,0 +1,398 @@
+{
+ "programs": {
+  "Adobe-C++/stepanov_vector": {
+   "cppgm": {
+    "compile_instructions": 590222434,
+    "frontend_instructions": 392489333
+   }
+  },
+  "CoyoteBench/fftbench": {
+   "cppgm": {
+    "run_instructions": 2123761346
+   },
+   "gcc": {
+    "run_instructions": 1442810743
+   }
+  },
+  "DOE/HPCCG": {
+   "cppgm": {
+    "run_instructions": 5039328454
+   },
+   "gcc": {
+    "run_instructions": 4112346345
+   }
+  },
+  "DOE/PENNANT": {
+   "cppgm": {
+    "compile_instructions": 9849122669,
+    "frontend_instructions": 8485981495,
+    "run_instructions": 4092626352
+   },
+   "gcc": {
+    "run_instructions": 2947077064
+   }
+  },
+  "Misc-C++-EH/spirit": {
+   "cppgm": {
+    "compile_instructions": 3068114435,
+    "frontend_instructions": 1545878671
+   }
+  },
+  "Misc-C++/bigfib": {
+   "cppgm": {
+    "run_instructions": 1234835296
+   },
+   "gcc": {
+    "run_instructions": 1003300299
+   }
+  },
+  "Misc-C++/oopack_v1p8": {
+   "cppgm": {
+    "compile_instructions": 208607906,
+    "frontend_instructions": 191031660,
+    "run_instructions": 1258433238
+   },
+   "gcc": {
+    "run_instructions": 611001415
+   }
+  },
+  "PAQ8p": {
+   "cppgm": {
+    "compile_instructions": 1139925750,
+    "frontend_instructions": 275335444,
+    "run_instructions": 800503982
+   },
+   "gcc": {
+    "run_instructions": 300120006
+   }
+  },
+  "Prolangs-C++/ocean": {
+   "cppgm": {
+    "run_instructions": 233503158
+   },
+   "gcc": {
+    "run_instructions": 217402456
+   }
+  },
+  "Prolangs-C++/primes": {
+   "cppgm": {
+    "run_instructions": 797255660
+   },
+   "gcc": {
+    "run_instructions": 704393967
+   }
+  },
+  "Shootout-C++-EH/except": {
+   "cppgm": {
+    "run_instructions": 1019661224
+   },
+   "gcc": {
+    "run_instructions": 1199908786
+   }
+  },
+  "Shootout-C++/ackermann": {
+   "cppgm": {
+    "run_instructions": 5607887291
+   },
+   "gcc": {
+    "run_instructions": 4613887290
+   }
+  },
+  "Shootout-C++/hash": {
+   "cppgm": {
+    "run_instructions": 1913187680
+   },
+   "gcc": {
+    "run_instructions": 1905577690
+   }
+  },
+  "Shootout-C++/heapsort": {
+   "cppgm": {
+    "run_instructions": 3757120356
+   },
+   "gcc": {
+    "run_instructions": 3977446448
+   }
+  },
+  "Shootout-C++/lists1": {
+   "cppgm": {
+    "run_instructions": 1562737607
+   },
+   "gcc": {
+    "run_instructions": 1519738057
+   }
+  },
+  "Shootout-C++/moments": {
+   "cppgm": {
+    "run_instructions": 316927036
+   },
+   "gcc": {
+    "run_instructions": 224423760
+   }
+  },
+  "Shootout-C++/sieve": {
+   "cppgm": {
+    "run_instructions": 4452150713
+   },
+   "gcc": {
+    "run_instructions": 4135919216
+   }
+  },
+  "Stanford/Bubblesort": {
+   "cppgm": {
+    "run_instructions": 151796908
+   },
+   "gcc": {
+    "run_instructions": 126269045
+   }
+  },
+  "Stanford/FloatMM": {
+   "cppgm": {
+    "run_instructions": 4003542037
+   },
+   "gcc": {
+    "run_instructions": 1015757306
+   }
+  },
+  "Stanford/Puzzle": {
+   "cppgm": {
+    "run_instructions": 944979088
+   },
+   "gcc": {
+    "run_instructions": 563854023
+   }
+  },
+  "Stanford/Treesort": {
+   "cppgm": {
+    "run_instructions": 175990344
+   },
+   "gcc": {
+    "run_instructions": 157882848
+   }
+  },
+  "bg/binarytrees/2": {
+   "cppgm": {
+    "run_instructions": 5795555690
+   },
+   "gcc": {
+    "run_instructions": 6002130846
+   }
+  },
+  "bg/fannkuchredux/3": {
+   "cppgm": {
+    "run_instructions": 1050803386
+   },
+   "gcc": {
+    "run_instructions": 1138761694
+   }
+  },
+  "bg/fasta/1": {
+   "cppgm": {
+    "run_instructions": 2551027529
+   },
+   "gcc": {
+    "run_instructions": 1608581443
+   }
+  },
+  "bg/fasta/2": {
+   "cppgm": {
+    "run_instructions": 2551027475
+   },
+   "gcc": {
+    "run_instructions": 1636248115
+   }
+  },
+  "bg/fasta/3": {
+   "cppgm": {
+    "run_instructions": 1053846469
+   },
+   "gcc": {
+    "run_instructions": 986087828
+   }
+  },
+  "bg/fasta/4": {
+   "cppgm": {
+    "run_instructions": 889561739
+   },
+   "gcc": {
+    "run_instructions": 871808999
+   }
+  },
+  "bg/mandelbrot/0": {
+   "cppgm": {
+    "run_instructions": 2140529699
+   },
+   "gcc": {
+    "run_instructions": 1234981604
+   }
+  },
+  "bg/mandelbrot/2": {
+   "cppgm": {
+    "run_instructions": 4455769865
+   },
+   "gcc": {
+    "run_instructions": 1923137745
+   }
+  },
+  "bg/mandelbrot/3": {
+   "cppgm": {
+    "run_instructions": 2753035483
+   },
+   "gcc": {
+    "run_instructions": 1721758285
+   }
+  },
+  "bg/mandelbrot/5": {
+   "cppgm": {
+    "run_instructions": 3737802094
+   },
+   "gcc": {
+    "run_instructions": 1888717415
+   }
+  },
+  "bg/mandelbrot/7": {
+   "cppgm": {
+    "run_instructions": 2981714397
+   },
+   "gcc": {
+    "run_instructions": 1798408418
+   }
+  },
+  "bg/mandelbrot/9": {
+   "cppgm": {
+    "run_instructions": 2959701410
+   },
+   "gcc": {
+    "run_instructions": 1798410166
+   }
+  },
+  "bg/nbody/1": {
+   "cppgm": {
+    "run_instructions": 1586173648
+   },
+   "gcc": {
+    "run_instructions": 1016140964
+   }
+  },
+  "bg/nbody/2": {
+   "cppgm": {
+    "run_instructions": 2926173281
+   },
+   "gcc": {
+    "run_instructions": 1210141362
+   }
+  },
+  "bg/nbody/3": {
+   "cppgm": {
+    "run_instructions": 2140173231
+   },
+   "gcc": {
+    "run_instructions": 1110141150
+   }
+  },
+  "bg/nbody/6": {
+   "cppgm": {
+    "run_instructions": 1606173648
+   },
+   "gcc": {
+    "run_instructions": 1200140961
+   }
+  },
+  "bg/pidigits/4": {
+   "cppgm": {
+    "run_instructions": 924855986
+   },
+   "gcc": {
+    "run_instructions": 930014979
+   }
+  },
+  "bg/pidigits/5": {
+   "cppgm": {
+    "run_instructions": 853932628
+   },
+   "gcc": {
+    "run_instructions": 853348187
+   }
+  },
+  "bg/revcomp/1": {
+   "cppgm": {
+    "run_instructions": 461200985
+   },
+   "gcc": {
+    "run_instructions": 438198491
+   }
+  },
+  "bg/revcomp/5": {
+   "cppgm": {
+    "run_instructions": 2224013522
+   },
+   "gcc": {
+    "run_instructions": 2236247672
+   }
+  },
+  "bg/spectralnorm/1": {
+   "cppgm": {
+    "compile_instructions": 695497664,
+    "frontend_instructions": 671115838,
+    "run_instructions": 882313691
+   },
+   "gcc": {
+    "run_instructions": 377755247
+   }
+  },
+  "box2d": {
+   "cppgm": {
+    "compile_instructions": 9934011925,
+    "frontend_instructions": 8752966343
+   }
+  },
+  "fmt": {
+   "cppgm": {
+    "compile_instructions": 4859824457,
+    "frontend_instructions": 2558297102
+   }
+  },
+  "nlohmann-json": {
+   "cppgm": {
+    "compile_instructions": 3139544230,
+    "frontend_instructions": 1698414513
+   }
+  },
+  "pugixml": {
+   "cppgm": {
+    "compile_instructions": 2919890092,
+    "frontend_instructions": 1234242416,
+    "run_instructions": 4754044832
+   },
+   "gcc": {
+    "run_instructions": 4904372794
+   }
+  },
+  "rapidjson": {
+   "cppgm": {
+    "compile_instructions": 994061605,
+    "frontend_instructions": 550453783
+   }
+  },
+  "re2": {
+   "cppgm": {
+    "compile_instructions": 20355262314,
+    "frontend_instructions": 16566292691,
+    "run_instructions": 2230428803
+   },
+   "gcc": {
+    "run_instructions": 2006173040
+   }
+  },
+  "tramp3d-v4": {
+   "cppgm": {
+    "compile_instructions": 11449094053,
+    "frontend_instructions": 2713398166,
+    "run_instructions": 4156173902
+   },
+   "gcc": {
+    "run_instructions": 668740398
+   }
+  }
+ }
+}

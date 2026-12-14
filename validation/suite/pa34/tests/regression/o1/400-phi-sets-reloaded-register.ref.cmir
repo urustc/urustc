@@ -1,0 +1,210 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @walk
+  abi
+    param %p -> rdi : ptr
+    param %n -> rsi : u32
+    param %first -> rdx : u32
+    return u32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2> <gpr3> <gpr4>
+    param-slot %p -> [rbp-<off0>] : ptr
+    param-slot %first -> [rbp-<off1>] : u32
+    temp %t -> [rbp-<off2>] : i64
+    temp %w1 -> [rbp-<off3>] : u32
+    temp %a1 -> [rbp-<off4>] : i64
+    temp %a2 -> [rbp-<off5>] : i64
+    temp %a3 -> [rbp-<off6>] : i64
+    temp %a4 -> [rbp-<off7>] : i64
+    temp %a5 -> [rbp-<off8>] : i64
+    temp %a6 -> [rbp-<off9>] : i64
+    temp %w -> [rbp-<off10>] : u32
+    temp %b0 -> [rbp-<off11>] : i64
+    temp %b1 -> [rbp-<off12>] : i64
+    temp %b2 -> [rbp-<off13>] : i64
+    temp %b3 -> [rbp-<off14>] : i64
+    temp %b4 -> [rbp-<off15>] : i64
+    temp %b5 -> [rbp-<off16>] : i64
+
+  block ^entry
+    store.ptr [rbp-<off0>], rdi
+    store.u32 [rbp-<off1>], rdx
+    zext.i32 <gpr2>, rsi
+    store.i64 [rbp-<off2>], 0
+
+  block ^head
+    cmp.u32 <gpr2>, rdx
+    ja ^body
+    jmp ^done
+
+  block ^next~head
+    store.i64 [rbp-<off2>], <gpr2>
+    load.u32 <gpr2>, [rbp-<off3>]
+    cmp.u32 <gpr2>, [rbp-<off1>]
+    jbe ^done
+
+  block ^body
+    lea.i32 rax, [<gpr2>-<off0>]
+    store.u32 [rbp-<off3>], rax
+    mov rax, 0
+    mov <gpr4>, 0
+    store.i64 [rbp-<off4>], 1
+    store.i64 [rbp-<off5>], 2
+    store.i64 [rbp-<off6>], 3
+    store.i64 [rbp-<off7>], 4
+    store.i64 [rbp-<off8>], 5
+    store.i64 [rbp-<off9>], 6
+    mov <gpr3>, 7
+    mov <gpr0>, 8
+    mov r9, 9
+    mov r8, 10
+    mov rdi, 11
+    mov rsi, 12
+    mov rdx, 13
+    mov rcx, 14
+    store.u32 [rbp-<off10>], <gpr2>
+
+  block ^inner
+    load.ptr <gpr5>, [rbp-<off0>]
+    load.i64 <gpr2>, [<gpr5>+rax*8]
+    lea <gpr1>, [rax+<off0>]
+    imul <gpr4>, <gpr1>
+    xor <gpr4>, <gpr2>
+    store.i64 [rbp-<off11>], <gpr4>
+    lea <gpr4>, [rax+<off1>]
+    imul <gpr4>, [rbp-<off4>]
+    xor <gpr4>, <gpr2>
+    store.i64 [rbp-<off12>], <gpr4>
+    lea <gpr4>, [rax+<off2>]
+    imul <gpr4>, [rbp-<off5>]
+    xor <gpr4>, <gpr2>
+    store.i64 [rbp-<off13>], <gpr4>
+    lea <gpr4>, [rax+<off3>]
+    imul <gpr4>, [rbp-<off6>]
+    xor <gpr4>, <gpr2>
+    store.i64 [rbp-<off14>], <gpr4>
+    lea <gpr4>, [rax+<off4>]
+    imul <gpr4>, [rbp-<off7>]
+    xor <gpr4>, <gpr2>
+    store.i64 [rbp-<off15>], <gpr4>
+    lea <gpr4>, [rax+<off5>]
+    imul <gpr4>, [rbp-<off8>]
+    xor <gpr4>, <gpr2>
+    store.i64 [rbp-<off16>], <gpr4>
+    lea <gpr4>, [rax+<off6>]
+    imul <gpr4>, [rbp-<off9>]
+    xor <gpr4>, <gpr2>
+    lea <gpr1>, [rax+<off7>]
+    imul <gpr3>, <gpr1>
+    xor <gpr3>, <gpr2>
+    lea <gpr1>, [rax+<off8>]
+    imul <gpr0>, <gpr1>
+    xor <gpr0>, <gpr2>
+    lea <gpr1>, [rax+<off9>]
+    imul r9, <gpr1>
+    xor r9, <gpr2>
+    lea <gpr1>, [rax+<off10>]
+    imul r8, <gpr1>
+    xor r8, <gpr2>
+    lea <gpr1>, [rax+<off11>]
+    imul rdi, <gpr1>
+    xor rdi, <gpr2>
+    lea <gpr1>, [rax+<off12>]
+    imul rsi, <gpr1>
+    xor rsi, <gpr2>
+    lea <gpr1>, [rax+<off13>]
+    imul rdx, <gpr1>
+    xor rdx, <gpr2>
+    lea <gpr1>, [rax+<off14>]
+    imul rcx, <gpr1>
+    xor rcx, <gpr2>
+    add rax, 1
+    cmp.i64 <gpr2>, 99
+    je ^inner~found
+
+  block ^next
+    load.i64 <gpr2>, [rbp-<off11>]
+    add <gpr2>, [rbp-<off12>]
+    add <gpr2>, [rbp-<off13>]
+    add <gpr2>, [rbp-<off14>]
+    add <gpr2>, [rbp-<off15>]
+    add <gpr2>, [rbp-<off16>]
+    add <gpr2>, <gpr4>
+    add <gpr2>, <gpr3>
+    add <gpr2>, <gpr0>
+    add <gpr2>, r9
+    add <gpr2>, r8
+    add <gpr2>, rdi
+    add <gpr2>, rsi
+    add <gpr2>, rdx
+    add <gpr2>, rcx
+    add <gpr2>, [rbp-<off2>]
+    cmp.i64 rax, 4
+    jge ^next~head
+
+  block ^next~inner
+    load.i64 <gpr6>, [rbp-<off12>]
+    store.i64 [rbp-<off4>], <gpr6>
+    load.i64 <gpr6>, [rbp-<off13>]
+    store.i64 [rbp-<off5>], <gpr6>
+    load.i64 <gpr6>, [rbp-<off14>]
+    store.i64 [rbp-<off6>], <gpr6>
+    load.i64 <gpr6>, [rbp-<off15>]
+    store.i64 [rbp-<off7>], <gpr6>
+    load.i64 <gpr6>, [rbp-<off16>]
+    store.i64 [rbp-<off8>], <gpr6>
+    store.i64 [rbp-<off9>], <gpr4>
+    load.i64 <gpr4>, [rbp-<off11>]
+    jmp ^inner
+
+  block ^done
+    load.u32 <gpr5>, [rbp-<off2>]
+    zext.i32 rax, <gpr5>
+    and.u32 rax, 255
+    ret rax
+
+  block ^inner~found
+    load.u32 <gpr2>, [rbp-<off10>]
+
+  block ^found
+    lea.i32 rax, [<gpr2>+<off0>]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0>
+    slot $data -> [rbp-<off14>] : obj<32x8>
+
+  block ^entry
+    store.i64 [rbp-<off14>], 1
+    store.i64 [rbp-<off13>], 2
+    store.i64 [rbp-<off12>], 3
+    store.i64 [rbp-<off11>], 4
+    lea rdi, [rbp-<off14>]
+    mov rsi, 6
+    mov rdx, 0
+    call @walk [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr0>, rax
+    store.i64 [rbp-<off12>], 99
+    lea rdi, [rbp-<off14>]
+    mov rsi, 6
+    mov rdx, 0
+    call @walk [args=(rdx,rsi,rdi)]
+    add.u32 rax, <gpr0>
+    and.i32 rax, 127
+    ret rax

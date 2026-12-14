@@ -1,0 +1,132 @@
+function @not_lt_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp uge f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_le_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp ugt f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_gt_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp ule f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ge_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp ult f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ult_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp ge f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ule_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp gt f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ugt_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp le f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_uge_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp lt f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_eq_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp ne f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ne_f64(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp eq f64 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_lt_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp uge f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_le_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp ugt f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_gt_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp ule f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ge_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp ult f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ult_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp ge f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ule_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp gt f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ugt_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp le f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_uge_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp lt f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_eq_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp ne f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_ne_f32(%a : f32, %b : f32) -> i64 {
+  block ^entry:
+    %t = cmp eq f32 %a, %b
+    %t2 = select i64 %t, 1, 2
+    return i64 %t2
+}
+function @not_one(%a : f64, %b : f64) -> i64 {
+  block ^entry:
+    %t = cmp uge f64 %a, %b
+    %r = select i64 %t, 3, 4
+    return i64 %r
+}
+function @through_truncation(%a : f80, %b : f80) -> i64 {
+  block ^entry:
+    %t = cmp ule f80 %a, %b
+    %r = select i64 %t, 5, 6
+    return i64 %r
+}
