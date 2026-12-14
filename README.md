@@ -10,7 +10,7 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 ## Downloads
 
-The [release guide](doc/releases.md) covers Linux x86-64 and AArch64, Intel and Apple Silicon Macs, WASI, and separate source and source-with-tests archives. This layout starts with the next development release after v0.14.2. See [GitHub Releases](https://github.com/urustc/urustc/releases) for published builds.
+[Download v0.14.3](https://github.com/urustc/urustc/releases/tag/v0.14.3) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -22,6 +22,8 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
+
+**v0.14.3** adds native Linux AArch64 and macOS builds. The active suite uses [175 clean-room replacements](validation/README.md#clean-room-tests). Historical tests and bootstrap checks now use cppgm v0.13.11.
 
 **v0.14.2** separates shared machine analysis from native code generation. The C++ frontend and Wasm backend now build without the native generator. The LowIR C ABI stays at level 5. The [change review](doc/change-review.md) explains which implementations are shared and where the ownership rules differ.
 

@@ -3,8 +3,8 @@
 Choose a host package to run the compiler, or either source archive to build it.
 The [release workflow](https://github.com/urustc/urustc/actions/workflows/release.yml)
 uses the same platform names as cppgm. The seven files are named
-`urustc-<tag>-<variant>.tar.gz`. This layout starts with the next development
-release after v0.14.2.
+`urustc-<tag>-<variant>.tar.gz`. This layout starts with
+[v0.14.3](https://github.com/urustc/urustc/releases/tag/v0.14.3).
 
 | Variant | Contents |
 | --- | --- |
