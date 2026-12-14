@@ -19,7 +19,9 @@ target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
-urustc starts at **v0.14.0**, the next minor version after cppgm v0.13.10. Future urustc releases follow their own schedule. Existing build scripts can keep invoking `cppgm`. Running `--version` with `urc`, `urustc` or `cppgm` prints `urc` followed by the [workspace version](Cargo.toml).
+**v0.14.1** handles long runs of consecutive labels in generated code, including LLVM's WebAssembly instruction encoder. The [regression test](validation/suite/constant-evaluation/tests/controls/100-constexpr-consecutive-labels.t) exercises 8,192 cases during template instantiation and constant evaluation.
+
+urustc releases follow their own schedule, starting at v0.14.0 after cppgm v0.13.10. Existing build scripts can keep invoking `cppgm`. Running `--version` with `urc`, `urustc` or `cppgm` prints `urc` followed by the [workspace version](Cargo.toml).
 
 The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
 
