@@ -1,6 +1,8 @@
 # Feature directories and ordered lessons
 
-**Proposal for review.** Give each active test group a descriptive directory under `validation/suite/`. Keep each standalone lesson under `assignments/<lesson-id>/`. A course author chooses the lessons and their order when exporting a collection. The original [C++ student distribution](../course/) keeps its published paths and instructions.
+**Proposal for review.** Give each active test group a descriptive directory under `validation/suite/`. Keep each standalone lesson under `assignments/<lesson-id>/`. The original [C++ student distribution](../course/) keeps its published paths and instructions.
+
+A **feature** owns tests. A **lesson** defines one implementable contract, the permitted scaffold files and selected cases. A **track** lists lesson IDs in teaching order. Each ID stays the same across tracks. A lesson can use multiple features, and a feature can support several lessons.
 
 For example, the proposed `validation/suite/aarch64/` would own both Linux and Apple Silicon tests. A student could take just the Linux ABI lesson, start an Arm course with it, or skip it and use a supplied ABI implementation in the next lesson.
 
@@ -91,9 +93,36 @@ PA22 even contains a [parameter pack regression](../validation/suite/pa22/tests/
 
 For PA30–32, choose the group by the first operation that fails. A missing builtin belongs in `hosted-extensions`, failure to compile a large standard header in `standard-header-compilation`, and a missing definition at link time in `standard-header-linkage`.
 
-## Ordered exports
+## Lesson dependencies
 
-A **feature** owns tests. A **lesson** defines one implementable contract, the permitted scaffold files and selected cases. A **track** lists lesson IDs in teaching order. Each ID stays the same across tracks. A lesson can use multiple features, and a feature can support several lessons.
+Track the operations a lesson needs in its manifest. Keep suggested prior knowledge in the brief and teaching order in the track. Using a working LowIR writer should never require completing a lesson on how to write one.
+
+Take [template deduction](../validation/suite/pa18/README.md). The current suite runs C++ source through `--emit-lowir -O0`. In a focused exercise we can instead hand the student a function template's parameter patterns and the argument types, then check the deduced bindings or failure directly.
+
+| Lesson | Student implements | Scaffold supplies | Maintainer integration checks |
+| --- | --- | --- | --- |
+| Deduce template arguments | Match patterns, reconcile deductions and apply defaults | Type representation, type queries and a table of deduction cases | Place the implementation in the compiler. Run source cases and compare exit status and exact LowIR. |
+| Lower template calls to LowIR | Lower an already resolved call | Resolved calls, a working LowIR builder, verifier and writer | Compile the original C++ and compare the output with the focused case. |
+| Write LowIR text | Serialize a typed program | LowIR data types, constructed programs and expected text | Run callers, including the template suite, with the new writer. |
+
+For example, the [default argument case](../validation/suite/pa18/tests/general/100-defaulted-nontype-deduction-overrides-default.t) should deduce `A = 1` and `B = 4` even though `B` defaults to `1`. The [conflicting types case](../validation/suite/pa18/tests/general/100-bad-deduction.t) should fail because `T` would be both `int` and `long`. Both decisions can be checked before lowering. The same cases still exercise the complete compiler during integration.
+
+An illustrative entry for the first lesson could look like this.
+
+```toml
+id = "deduce-template-arguments"
+implements = ["template-argument-deduction"]
+supplied = ["type-model", "type-queries", "deduction-test-runner"]
+integration = ["template-deduction"]
+```
+
+* **Student work** gets an interface and an unfinished implementation. Tests must fail when it is missing or deliberately wrong.
+* **Supplied dependencies** get working implementations. Resolve their own dependencies recursively from reviewed support files and record the exact revisions in the export. Reject missing or conflicting providers and any route back to the solved student operation. Build and test the result in isolation. The [current frontend crate](../crates/frontend-cpp/Cargo.toml) pulls in LowIR and native code generation, so a small deduction-only handout would need an isolated interface first.
+* **Integration** names the feature suites to run after installing the student's work in a clean compiler. Their full build dependencies stay in CI.
+
+By default, each lesson works alone. A cumulative track could explicitly substitute a student's earlier implementation for a supplied one with the same interface. Check that the earlier result is available, compatible and passes its contract tests. Reject cycles and missing submissions in that mode. Keep the standalone version available separately. If another handout would reveal a graded solution, use captured data or move the consuming test to integration before distributing the track.
+
+## Ordered exports
 
 Consider the [Arm aggregate passing case](../validation/suite/pa39/tests/abi/400-homogeneous-and-indirect.t). The ABI lesson can extract two small classification problems from it, one for four floats and one for three long integers. The object generation lesson can use the original [two-unit interoperability check](../validation/suite/pa39/tests/abi/400-homogeneous-and-indirect.arm-expect) during integration. Neither lesson needs to ship the full target suite.
 
@@ -117,9 +146,9 @@ arm-linux/
   03-aarch64-linux-objects/
 ```
 
-1. Resolve the whole list first. Reject duplicate or unknown IDs and missing scaffolds before writing anything. Allow a preview to show which lessons still need work.
-2. Use the [single-lesson exporter](../tools/export_assignment.py) for each entry. Supply the services each lesson needs even when an earlier lesson teaches that service. For example, the leaf-function task gets a working ABI service. Keep full compiler integration tests outside the handout.
-3. Generate a linked index with the lesson IDs, titles, prerequisites and test commands. Derive the directory prefixes from the list positions. Reordering a track changes only the exported presentation. Submissions and tests identify a lesson by its ID and revision.
+1. Resolve the whole list first. Reject duplicate or unknown IDs and missing scaffolds before writing anything. A preview should list each lesson's student work, supplied dependencies, integration checks and any missing pieces.
+2. Use the [single-lesson exporter](../tools/export_assignment.py) for each entry. By default supply the services each lesson needs even when an earlier lesson teaches that service. For example, the leaf-function task gets a working ABI service. Keep full compiler integration tests outside the handout.
+3. Generate a linked index with the lesson IDs, titles, prerequisites and test commands. Derive the directory prefixes from the list positions. Independent lessons can appear in any order. For a cumulative track, check that every reused submission comes from an earlier lesson. Submissions and tests identify a lesson by its ID and revision.
 4. Verify each directory works alone, with the same files and checks as a standalone export. For a partial track, select the lessons explicitly. Never silently omit an unavailable lesson.
 
 To reproduce **the old order**, sort the historical groups numerically by PA and generate a reading index linking to the original briefs. Include PA40 as an experimental appendix. A Rust course can follow that sequence by listing the corresponding lessons explicitly. One group such as LowIR may yield several lessons, and whole-compiler checks can remain instructor exercises.

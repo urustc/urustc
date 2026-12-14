@@ -28,7 +28,7 @@ Keep maintainer notes, mappings to production files and the reference integratio
 
 ## How much infrastructure to provide
 
-Start from the input and output contracts. Pull in the smallest *working* set of supporting types and operations needed to exercise them. Include the source of support code so students can inspect and debug it. Review the dependency closure for solved subproblems before making it part of the scaffold.
+Start from the input and output contracts. Pull in the smallest *working* set of supporting types and operations needed to exercise them. Include the source of support code so students can inspect and debug it. Review the dependency closure for solved subproblems before making it part of the scaffold. The [lesson dependency proposal](feature-map.md#lesson-dependencies) shows when to supply LowIR and when to keep it in integration tests.
 
 | Layer | Default treatment | Example for Arm object generation |
 | --- | --- | --- |
