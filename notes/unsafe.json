@@ -2,9 +2,9 @@
   "entries": [
     {
       "file": "crates/c-api/bin/tool_entry.rs",
-      "line": 17,
+      "line": 16,
       "kind": "function_modifiers",
-      "sha256": "cb8796c81b101c850869518b93cb25b3eb5b0c74cb0b717529c88d92dc2bb8bf",
+      "sha256": "3f2ce55725bc995db95a8ee2c8ce3f7825f9a0fc5e92081ceb837739fe9896b7",
       "source": "dev/compat_cabi/bin/tool_entry.rs:16",
       "literal_sha256": "6bc734acfeff15523b765f7b19fda23660b1c6311c797db00458122b69f7add7",
       "reason": "Require a caller contract for TOOL_STARTUP_INITIALIZER.",
@@ -13,9 +13,9 @@
     },
     {
       "file": "crates/c-api/bin/tool_entry.rs",
-      "line": 47,
+      "line": 46,
       "kind": "function_modifiers",
-      "sha256": "7998cd1a1477a64d385936a63960e4bd89490183eef87fbf5c96366b46ec7cf0",
+      "sha256": "f4c2cbd7b0b9e1579c2dc9e65eadf848567ab679f79a8ad57db5689ff547fd28",
       "source": "dev/compat_cabi/bin/tool_entry.rs:43",
       "literal_sha256": "97cf8cf1d78543d201bd73f64c4486e7c23bd7d9554a387ab6d5ccba94ceacba",
       "reason": "Require a caller contract for main.",
@@ -24,9 +24,9 @@
     },
     {
       "file": "crates/c-api/bin/tool_entry.rs",
-      "line": 50,
+      "line": 49,
       "kind": "unsafe_block",
-      "sha256": "fd73d1bfd906f57124e577e8ccec9d3ecbd59789a085c4400b3b18ced97dd009",
+      "sha256": "420cf8e6ce7e30747e5c141edb7781ef237b2b88547ccf5418b27b6cef5f42d6",
       "source": "dev/compat_cabi/bin/tool_entry.rs:46",
       "literal_sha256": "6a70259a604d5c66c44b186c232b088417a5e314315fcee8570eee52676c38af",
       "reason": "Access storage or host state in main.",

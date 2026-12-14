@@ -48,6 +48,11 @@ def check(root, name, cc, cxx):
                               text=True, **kwargs).stdout
 
     (root / 'test.cpp').write_text(SAMPLE)
+    (root / 'sample.t').write_text('type int\n')
+    mangle = (['wasmtime', '--dir', '.', 'bin/abimangle.wasm'] if name == WASI
+              else ['bin/abimangle'])
+    run(*mangle, '-o', 'symbol', 'sample.t')
+    require((root / 'symbol').read_text() == 'i\n', 'ABI vocabulary initialization failed')
     if name == WASI:
         for tool in COMMANDS:
             check_machine(root / 'bin' / (tool + '.wasm'), name)
