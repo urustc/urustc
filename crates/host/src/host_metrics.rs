@@ -32,7 +32,11 @@ pub fn peak_rss() -> i64 {
     // SAFETY: RUSAGE_SELF (0) succeeds on this host. The whole aligned record is
     // writable, exactly matches glibc, and is not retained by the host service.
     unsafe { getrusage(0, &mut usage) };
-    usage.maxrss
+    if cfg!(target_os = "macos") {
+        usage.maxrss / 1024
+    } else {
+        usage.maxrss
+    }
 }
 
 /// `os << value` for a double with default flags in the classic locale:

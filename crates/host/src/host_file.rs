@@ -22,14 +22,19 @@ const EINTR: c_int = 27;
 pub const EIO: c_int = 29;
 #[cfg(not(target_os = "wasi"))]
 const O_RDONLY: c_int = 0;
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_os = "macos")]
+const O_NONBLOCK: c_int = 4;
+#[cfg(target_os = "linux")]
 const O_NONBLOCK: c_int = 0o4000;
 // Pinned Linux x86-64 errno, used by the filebuf's interruption rule.
 #[cfg(not(target_os = "wasi"))]
 const EINTR: c_int = 4;
 #[cfg(not(target_os = "wasi"))]
 pub const EIO: c_int = 5;
-#[cfg(not(miri))]
+#[cfg(all(
+    not(miri),
+    any(target_os = "wasi", all(target_arch = "x86_64", target_os = "linux"))
+))]
 /// The C library `stat`: `None` on failure, otherwise the record.
 pub fn stat_path(path: &CStr) -> Option<HostStat> {
     let mut record = if cfg!(target_os = "wasi") {
@@ -213,7 +218,7 @@ impl Drop for HostMallocBlock {
 /// WASI implements POSIX strerror_r. Storage includes an extra terminator byte.
 /// The result is the committed text length and the next window size.
 /// When a static message does not fit, its contents are not published.
-#[cfg(target_os = "wasi")]
+#[cfg(not(target_os = "linux"))]
 pub fn errno_window(code: c_int, storage: &mut [u8]) -> (usize, usize) {
     let window = storage.len().checked_sub(1).expect("missing terminator");
     // SAFETY: WASI libc writes at most window bytes into the live buffer.
@@ -228,7 +233,7 @@ pub fn errno_window(code: c_int, storage: &mut [u8]) -> (usize, usize) {
 }
 
 /// One GNU strerror_r demand. Storage includes an extra terminator byte.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_os = "linux")]
 pub fn errno_window(code: c_int, storage: &mut [u8]) -> (usize, usize) {
     storage[0] = 0;
     let window = storage.len() - 1;
@@ -264,7 +269,9 @@ pub fn read_link(path: &CStr, target: &mut [u8]) -> isize {
 }
 
 /// `O_WRONLY | O_CREAT | O_TRUNC`, the flags of the C library's "w" mode.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_os = "macos")]
+const CREATE_FLAGS: c_int = 0x601;
+#[cfg(target_os = "linux")]
 const CREATE_FLAGS: c_int = 0x241;
 #[cfg(target_os = "wasi")]
 const CREATE_FLAGS: c_int = 0x10000000 | 0x1000 | 0x8000;
@@ -534,15 +541,18 @@ impl Drop for StdinRedirect {
 // allocation; strerror_r and readlink observe their caller's bounded windows. writev reads its
 // prescribed iovec entries and their live slices while the call runs.
 unsafe extern "C" {
-    #[cfg(not(miri))]
+    #[cfg(all(
+        not(miri),
+        any(target_os = "wasi", all(target_arch = "x86_64", target_os = "linux"))
+    ))]
     fn stat(path: *const c_char, output: *mut HostStat) -> c_int;
-    #[cfg_attr(target_os = "wasi", link_name = "open")]
+    #[cfg_attr(not(target_os = "linux"), link_name = "open")]
     fn open64(path: *const c_char, flags: c_int, ...) -> c_int;
     fn writev(descriptor: c_int, segments: *const Segment, count: c_int) -> isize;
     fn free(block: *mut c_void);
-    #[cfg(target_os = "wasi")]
+    #[cfg(not(target_os = "linux"))]
     fn strerror_r(code: c_int, buffer: *mut c_char, length: usize) -> c_int;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(target_os = "linux")]
     fn strerror_r(code: c_int, buffer: *mut c_char, length: usize) -> *mut c_char;
     fn readlink(path: *const c_char, target: *mut u8, length: usize) -> isize;
 }
@@ -560,11 +570,13 @@ pub fn make_executable(path: &CStr) -> c_int {
     unsafe { chmod(path.as_ptr(), 0o755) }
 }
 
-/// Miri cannot call the C library's `stat`. This `std::fs` twin exists only so
-/// whole-unit tests (a syntax unit's setup and parse) can run under Miri with
-/// isolation disabled; builds other than Miri never compile it. It fills the
-/// fields `SourceFiles` reads, with the same values `stat` reports.
-#[cfg(miri)]
+/// Normalize native metadata on systems with a different stat layout.
+/// Miri uses the same path because it does not model libc stat.
+#[cfg(any(
+    miri,
+    target_os = "macos",
+    all(target_os = "linux", target_arch = "aarch64")
+))]
 pub fn stat_path(path: &CStr) -> Option<HostStat> {
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::MetadataExt;

@@ -5,9 +5,6 @@
 #[cfg(not(target_os = "wasi"))]
 use std::ffi::{CStr, c_char, c_int};
 
-#[cfg(not(any(target_os = "wasi", all(target_arch = "x86_64", target_os = "linux"))))]
-compile_error!("the frozen host scanner requires x86-64 Linux SysV");
-
 // SAFETY: These are the host libc strtof/strtod declarations, with their exact
 // C ABI, alongside ldexp for two copied scalars. strtold is a symbol-only
 // declaration used by assembly, never called
@@ -16,7 +13,10 @@ compile_error!("the frozen host scanner requires x86-64 Linux SysV");
 unsafe extern "C" {
     fn strtof(text: *const c_char, end: *mut *mut c_char) -> f32;
     fn strtod(text: *const c_char, end: *mut *mut c_char) -> f64;
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    fn frexp(value: f64, exponent: *mut c_int) -> f64;
     fn ldexp(value: f64, exponent: c_int) -> f64;
+    #[cfg(target_arch = "x86_64")]
     #[link_name = "strtold"]
     fn strtold_symbol();
 }
@@ -35,7 +35,7 @@ pub fn scan_double(text: &CStr) -> f64 {
     unsafe { strtod(text.as_ptr(), std::ptr::null_mut()) }
 }
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_arch = "x86_64")]
 pub fn scan_long_double(text: &CStr) -> [u8; 10] {
     let mut value = [0u8; 10];
     // SAFETY: SysV x86-64 passes text/end in rdi/rsi and returns long double
@@ -87,6 +87,12 @@ pub fn scan_double_with_end(text: &CStr) -> (f64, usize) {
 pub fn scale_double(value: f64, exponent: c_int) -> f64 {
     // SAFETY: these copied scalars and the result have libc's double/int ABI.
     unsafe { ldexp(value, exponent) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+pub fn split_double(value: f64, exponent: &mut i32) -> f64 {
+    // SAFETY: frexp writes a single C int to the exclusive output and keeps no pointer.
+    unsafe { frexp(value, exponent) }
 }
 
 #[cfg(not(target_os = "wasi"))]
@@ -173,6 +179,8 @@ pub fn scan_double(text: &std::ffi::CStr) -> f64 {
 #[cfg(target_os = "wasi")]
 pub mod wasi {
     use std::ffi::{CStr, c_char, c_int, c_void};
+
+    pub type Quad = WasiF128;
 
     /// The WASI binary128 ABI's two words and aligned output slot.
     #[repr(C, align(16))]

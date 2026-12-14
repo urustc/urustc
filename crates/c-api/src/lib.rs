@@ -21,6 +21,7 @@ pub mod lowir_library_scaffold_cpp;
 // during exit, after the atexit handlers; the entry is a C-ABI function that
 // takes no arguments, never unwinds, and uses only thread-local Cells, the C
 // library and write(2).
+#[cfg(not(target_os = "macos"))]
 #[unsafe(link_section = ".fini_array")]
 static STANDARD_OUTPUT_EXIT_FLUSH: extern "C" fn() =
     urc_driver::compat::standard_streams::flush_standard_output_at_exit;

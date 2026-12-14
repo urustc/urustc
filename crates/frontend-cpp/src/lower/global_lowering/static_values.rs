@@ -1263,7 +1263,7 @@ pub(super) fn FloatingArithmetic<T: FloatingArithmeticScalar>(
 ) -> LongDouble {
     let a = T::from_extended(left);
     let b = T::from_extended(right);
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     {
         LongDouble::from_bits(CalculateIeeeFloat(
             match op {
@@ -1276,7 +1276,7 @@ pub(super) fn FloatingArithmetic<T: FloatingArithmeticScalar>(
             b,
         ))
     }
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     {
         let result = match op {
             TokenKind::OP_PLUS => a.add_scalar(b),
@@ -1681,7 +1681,7 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
                 FloatingArithmetic::<f64>(binary.op, left.floating.value, right.floating.value)
                     .to_double(),
             ),
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
             _ => LongDouble::from_bits(crate::compat::cpp_try!(CalculateExtended80(
                 match binary.op {
                     TokenKind::OP_PLUS => b'+',
@@ -1692,7 +1692,10 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
                 left.floating.value.bits(),
                 right.floating.value.bits(),
             ))),
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             _ => FloatingArithmetic::<LongDouble>(
                 binary.op,
                 left.floating.value,

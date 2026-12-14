@@ -20,7 +20,9 @@ use super::long_double::{self, LongDouble};
 use std::ffi::CStr;
 
 /// The largest finite long double's significand and biased exponent.
+#[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
 const LONG_DOUBLE_MAX_SIGNIFICAND: u64 = u64::MAX;
+#[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
 const LONG_DOUBLE_MAX_EXPONENT: u16 = 0x7ffe;
 
 pub struct FloatInput {
@@ -99,8 +101,15 @@ impl FloatInput {
         Some(if consumed == 0 || consumed != text.len() {
             LongDouble::ZERO
         } else if value.is_infinite() {
-            let sign = u16::from(value.is_sign_negative()) << 15;
-            LongDouble::from_words(LONG_DOUBLE_MAX_SIGNIFICAND, LONG_DOUBLE_MAX_EXPONENT | sign)
+            #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+            {
+                LongDouble::from_double(f64::MAX).copy_sign(value)
+            }
+            #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+            {
+                let sign = u16::from(value.is_sign_negative()) << 15;
+                LongDouble::from_words(LONG_DOUBLE_MAX_SIGNIFICAND, LONG_DOUBLE_MAX_EXPONENT | sign)
+            }
         } else {
             value
         })

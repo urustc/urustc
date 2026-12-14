@@ -4,9 +4,6 @@
 //! implementation is linked; only the original libc scanners/formatter are used.
 use std::ffi::{CStr, c_char, c_int};
 
-#[cfg(not(all(target_arch = "x86_64", target_os = "linux")))]
-compile_error!("the frozen long double ABI requires x86-64 Linux SysV");
-
 #[derive(Clone, Copy, Debug)]
 pub struct LongDouble(pub [u8; 10]);
 

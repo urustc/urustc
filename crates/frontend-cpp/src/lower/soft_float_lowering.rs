@@ -83,7 +83,7 @@ pub(super) fn DecodeSoft(kind: SoftFloat, bits: u64, high: u64) -> Decoded {
     out
 }
 pub(super) fn DecodeExtended(value: LongDouble) -> Result<Decoded, BadAlloc> {
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     let (significand, top) = {
         let mut bytes = [0; 16];
         crate::compat::cpp_try!(super::extended_float_h::StoreExtended80(
@@ -95,7 +95,7 @@ pub(super) fn DecodeExtended(value: LongDouble) -> Result<Decoded, BadAlloc> {
             u16::from_le_bytes(bytes[8..10].try_into().must()),
         )
     };
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     let (significand, top) = value.words();
     let biased = top & 0x7fff;
     let mut out = Decoded {

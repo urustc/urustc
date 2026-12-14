@@ -13,9 +13,13 @@ use std::mem::MaybeUninit;
 // SAFETY: pinned Linux x86-64 glibc ABI. Only the C functions access opaque
 // live FILEs. Borrowers exclude closing, replacement and reconfiguration.
 unsafe extern "C" {
+    #[cfg_attr(target_os = "macos", link_name = "__stdinp")]
     static mut stdin: *mut c_void;
+    #[cfg_attr(target_os = "macos", link_name = "__stdoutp")]
     static mut stdout: *mut c_void;
+    #[cfg_attr(target_os = "macos", link_name = "fseeko")]
     fn fseeko64(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
+    #[cfg_attr(target_os = "macos", link_name = "ftello")]
     fn ftello64(file: *mut c_void) -> i64;
     fn getc(file: *mut c_void) -> c_int;
     fn ungetc(byte: c_int, file: *mut c_void) -> c_int;

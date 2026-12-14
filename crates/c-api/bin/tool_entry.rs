@@ -8,11 +8,12 @@ const STARTUP_COUNT: usize = crate::TOOL_STARTUP.is_some() as usize;
 
 #[cfg(not(any(miri, target_os = "wasi")))]
 #[used]
-// SAFETY: the pinned ELF runtime invokes each pointer in this section once,
+// SAFETY: the native runtime invokes each pointer in this section once,
 // before main, using the native C ABI. The only nonempty payload is
 // abimangle's no-argument vocabulary initializer. It initializes only its own
 // static storage. The empty array cannot contain or invoke the filler.
-#[unsafe(link_section = ".init_array")]
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__mod_init_func"))]
+#[cfg_attr(not(target_os = "macos"), unsafe(link_section = ".init_array"))]
 static TOOL_STARTUP_INITIALIZER: [unsafe extern "C" fn(); STARTUP_COUNT] = [match crate::TOOL_STARTUP
 {
     Some(initializer) => initializer,
@@ -32,6 +33,7 @@ extern "C" fn empty_startup_entry() {}
 // takes no arguments, never unwinds, and uses only thread-local Cells, the C
 // library and write(2).
 #[cfg(not(target_os = "wasi"))]
+#[cfg(not(target_os = "macos"))]
 #[unsafe(link_section = ".fini_array")]
 static STANDARD_OUTPUT_EXIT_FLUSH: extern "C" fn() =
     urc_driver::compat::standard_streams::flush_standard_output_at_exit;
@@ -54,7 +56,7 @@ pub unsafe extern "C" fn main(argc: c_int, argv: *const *const c_char) -> c_int 
         urc_driver::compat::process::run_tool(entry, |args, cin, cout, cerr, clog_state| {
             urc_driver::test_runner::main(args, cin, cout, cerr, clog_state, crate::tool_main)
         });
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macos"))]
     urc_driver::compat::standard_streams::flush_standard_output_at_exit();
     status
 }

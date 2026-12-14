@@ -108,13 +108,10 @@ pub use urc_memory::nullable_owned;
 pub use urc_memory::sequence;
 pub use urc_memory::sort;
 
-#[cfg(not(any(
-    target_os = "wasi",
-    all(target_vendor = "apple", target_arch = "aarch64")
-)))]
+#[cfg(target_arch = "x86_64")]
 pub mod long_double;
-#[cfg(target_os = "wasi")]
-#[path = "long_double_wasi.rs"]
+#[cfg(any(target_os = "wasi", all(target_os = "linux", target_arch = "aarch64")))]
+#[path = "long_double_binary128.rs"]
 pub mod long_double;
 #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
 #[path = "long_double_binary64.rs"]
@@ -124,11 +121,11 @@ pub mod long_double;
 // their original target-specific conversions and allocation errors.
 #[inline]
 pub fn load_extended80(low: u64, high: u16) -> Result<long_double::LongDouble, BadAlloc> {
-    #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
+    #[cfg(target_arch = "x86_64")]
     {
         Ok(long_double::LongDouble::from_words(low, high))
     }
-    #[cfg(not(all(target_arch = "x86_64", target_os = "linux")))]
+    #[cfg(not(target_arch = "x86_64"))]
     {
         long_double::LongDouble::load_extended80(low, high)
     }
@@ -136,11 +133,11 @@ pub fn load_extended80(low: u64, high: u16) -> Result<long_double::LongDouble, B
 
 #[inline]
 pub fn store_extended80(value: long_double::LongDouble) -> Result<(u64, u16), BadAlloc> {
-    #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
+    #[cfg(target_arch = "x86_64")]
     {
         Ok(value.words())
     }
-    #[cfg(not(all(target_arch = "x86_64", target_os = "linux")))]
+    #[cfg(not(target_arch = "x86_64"))]
     {
         value.store_extended80()
     }
@@ -149,7 +146,7 @@ pub fn store_extended80(value: long_double::LongDouble) -> Result<(u64, u16), Ba
 pub use urc_host::static_destructors;
 pub use urc_memory::stable_sort;
 
-#[cfg(all(target_arch = "x86_64", target_os = "linux"))]
+#[cfg(any(target_arch = "x86_64", target_os = "macos"))]
 pub mod scalar_float;
 
 pub mod sort_move;

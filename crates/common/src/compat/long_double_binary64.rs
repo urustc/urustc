@@ -14,6 +14,54 @@ impl LongDouble {
     pub const MIN_POSITIVE: Self = Self(f64::MIN_POSITIVE);
     pub const TWO_TO_64: Self = Self(18446744073709551616.0);
 
+    pub fn raw_words(self) -> (u64, u64) {
+        (self.0.to_bits(), 0)
+    }
+    pub fn from_raw_words(low: u64, _: u64) -> Self {
+        Self(f64::from_bits(low))
+    }
+    pub fn infinity(negative: bool) -> Self {
+        Self(if negative {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        })
+    }
+    pub fn frexp(self, exponent: &mut i32) -> Self {
+        Self(host_float::split_double(self.0, exponent))
+    }
+    pub fn sin(self) -> Self {
+        Self(self.0.sin())
+    }
+    pub fn floor(self) -> Self {
+        Self(self.0.floor())
+    }
+    pub fn trunc(self) -> Self {
+        Self(self.0.trunc())
+    }
+    pub fn nearby_int(self) -> Self {
+        Self(self.0.round_ties_even())
+    }
+    pub fn copy_sign(self, sign: Self) -> Self {
+        Self(self.0.copysign(sign.0))
+    }
+    pub fn minimum(self, rhs: Self) -> Self {
+        Self(self.0.min(rhs.0))
+    }
+    pub fn maximum(self, rhs: Self) -> Self {
+        Self(self.0.max(rhs.0))
+    }
+
+    pub fn from_words(low: u64, high: u16) -> Self {
+        // Infallible callers supply only representable constants, zeros or non-finite values.
+        Self::load_extended80(low, high).expect("binary64 constant")
+    }
+
+    pub fn words(self) -> (u64, u16) {
+        self.store_extended80()
+            .expect("binary64 fits in extended80")
+    }
+
     pub fn load_extended80(low: u64, high: u16) -> Result<Self, BadAlloc> {
         let mut bytes = [0; 16];
         bytes[..8].copy_from_slice(&low.to_ne_bytes());

@@ -44,7 +44,7 @@ pub(super) fn floating_signaling(value: &ConstValueDraft<'_>) -> Result<bool, Ba
     if floating.compare(floating).is_some() {
         return Ok(false);
     }
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     let significand = {
         let mut bytes = [0; 16];
         crate::compat::cpp_try!(super::extended_float_h::StoreExtended80(
@@ -53,7 +53,7 @@ pub(super) fn floating_signaling(value: &ConstValueDraft<'_>) -> Result<bool, Ba
         ));
         u64::from_le_bytes(bytes[..8].try_into().unwrap())
     };
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     let significand = floating.words().0;
     Ok(((significand >> 62) & 1) == 0)
 }
@@ -136,11 +136,14 @@ pub(super) fn constant_sine<'a>(
             FloatingValue(ty, LongDouble::from_double(floating.to_double().sin()))
         }
         FundamentalType::LongDouble => {
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
             let value = LongDouble::from_bits(crate::compat::cpp_try!(
                 super::extended_float_h::RoundExtended80(floating.sin().bits())
             ));
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             let value = floating.sin();
             FloatingValue(ty, value)
         }

@@ -178,7 +178,7 @@ fn SignedPart(part: &Type) -> bool {
 }
 
 fn SignalingNan(value: LongDouble) -> Result<bool, BadAlloc> {
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     let significand = {
         let mut bytes = [0; 16];
         cpp_try!(crate::extended_float_h::StoreExtended80(
@@ -187,7 +187,7 @@ fn SignalingNan(value: LongDouble) -> Result<bool, BadAlloc> {
         ));
         u64::from_le_bytes(bytes[..8].try_into().unwrap())
     };
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     let (significand, _) = value.words();
     Ok(value.compare(value).is_none() && (significand >> 62 & 1) == 0)
 }

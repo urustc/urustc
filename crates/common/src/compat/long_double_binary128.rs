@@ -1,14 +1,18 @@
-//! WASI C long double, carried in Rust as two binary128 words.
+//! WASI and Linux AArch64 C long double, carried in Rust as two binary128 words.
 
 use super::BadAlloc;
 use crate::binary128_h::Bits;
 use crate::extended_float_h::{LoadExtended80, StoreExtended80};
-use std::cmp::Ordering;
-use std::ffi::{CStr, c_int};
-use urc_host::host_float::wasi::{self, WasiF128};
-pub use urc_host::host_float::wasi::{
+use abi::Quad;
+pub use abi::{
     ExtendedFormat, format_double_hex, format_payload, scan_double_value, scan_float_value,
 };
+use std::cmp::Ordering;
+use std::ffi::{CStr, c_int};
+#[cfg(target_os = "linux")]
+use urc_host::binary128 as abi;
+#[cfg(target_os = "wasi")]
+use urc_host::host_float::wasi as abi;
 
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug)]
@@ -19,15 +23,15 @@ pub struct LongDouble {
 
 impl LongDouble {
     #[inline(always)]
-    const fn abi(self) -> WasiF128 {
-        WasiF128 {
+    const fn abi(self) -> Quad {
+        Quad {
             low: self.low,
             high: self.high,
         }
     }
 
     #[inline(always)]
-    const fn from_abi(words: WasiF128) -> Self {
+    const fn from_abi(words: Quad) -> Self {
         Self::from_raw_words(words.low, words.high)
     }
 
@@ -111,12 +115,12 @@ impl LongDouble {
 
     #[inline(always)]
     pub fn from_float(value: f32) -> Self {
-        Self::from_abi(WasiF128::from_float(value))
+        Self::from_abi(Quad::from_float(value))
     }
 
     #[inline(always)]
     pub fn from_double(value: f64) -> Self {
-        Self::from_abi(WasiF128::from_double(value))
+        Self::from_abi(Quad::from_double(value))
     }
 
     #[inline(always)]
@@ -131,17 +135,17 @@ impl LongDouble {
 
     #[inline(always)]
     pub fn from_unsigned(value: u64) -> Self {
-        Self::from_abi(WasiF128::from_unsigned(value))
+        Self::from_abi(Quad::from_unsigned(value))
     }
 
     #[inline(always)]
     pub fn from_signed128(value: i128) -> Self {
-        Self::from_abi(WasiF128::from_signed128(value))
+        Self::from_abi(Quad::from_signed128(value))
     }
 
     #[inline(always)]
     pub fn from_signed(value: i64) -> Self {
-        Self::from_abi(WasiF128::from_signed(value))
+        Self::from_abi(Quad::from_signed(value))
     }
 
     #[inline(always)]
@@ -222,16 +226,16 @@ pub fn scan_double(text: &CStr) -> (LongDouble, usize) {
 
 #[inline(always)]
 pub fn scan_long_double(text: &CStr) -> (LongDouble, usize) {
-    let (value, end) = wasi::scan_long_double(text);
+    let (value, end) = abi::scan_long_double(text);
     (LongDouble::from_abi(value), end)
 }
 
 #[inline(always)]
 pub fn format_extended(buffer: &mut [u8; 64], value: LongDouble, format: ExtendedFormat) -> usize {
-    wasi::format_extended(buffer, value.abi(), format)
+    abi::format_extended(buffer, value.abi(), format)
 }
 
 #[inline(always)]
 pub fn format_extended_precision(buffer: &mut [u8; 64], value: LongDouble, digits: c_int) -> usize {
-    wasi::format_extended_precision(buffer, value.abi(), digits)
+    abi::format_extended_precision(buffer, value.abi(), digits)
 }

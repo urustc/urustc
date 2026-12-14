@@ -7,7 +7,7 @@ use super::lowir_types_h::{
 };
 use super::lowir_types_h::{Opcode, VectorOp, inverted, storage_bytes};
 use super::scalar_fold_h::literal_constant;
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
 use super::{
     binary128_h::Bits,
     extended_float_h::{CalculateExtended80, CalculateIeeeFloat, RoundExtended80},
@@ -80,12 +80,12 @@ fn float_of(c: &Constant, _kind: TypeKind) -> Result<LongDouble, BadAlloc> {
     if c.kind == ValueKind::Float {
         return float_value(c.float_kind, &c.bits);
     }
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     return float_value(
         TypeKind::F80,
         &crate::compat::cpp_try!(integer_as_float(TypeKind::F80, &c.bits, false)),
     );
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     Ok(LongDouble::from_signed128(to_u128(c.bits) as s128))
 }
 fn float_constant(kind: TypeKind, value: LongDouble) -> Result<Constant, BadAlloc> {
@@ -102,7 +102,7 @@ fn round_to(kind: TypeKind, value: LongDouble) -> Result<LongDouble, BadAlloc> {
     if kind == TypeKind::F64 {
         return Ok(LongDouble::from_double(value.to_double()));
     }
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     let value = LongDouble::from_bits(crate::compat::cpp_try!(RoundExtended80(value.bits())));
     Ok(value)
 }
@@ -111,17 +111,17 @@ fn round_to(kind: TypeKind, value: LongDouble) -> Result<LongDouble, BadAlloc> {
 // and volatile store/read in T before conversion to the existing x87 carrier.
 trait FloatPrecision: Copy {
     fn from_extended(value: LongDouble) -> Self;
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     fn calculate_ieee(operation: u8, left: Self, right: Self) -> Bits;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     fn into_extended(self) -> LongDouble;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     fn add(self, rhs: Self) -> Self;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     fn sub(self, rhs: Self) -> Self;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     fn mul(self, rhs: Self) -> Self;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     fn div(self, rhs: Self) -> Self;
 }
 macro_rules! ieee_precision {
@@ -130,27 +130,42 @@ macro_rules! ieee_precision {
             fn from_extended(value: LongDouble) -> Self {
                 value.$to()
             }
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
             fn calculate_ieee(operation: u8, left: Self, right: Self) -> Bits {
                 CalculateIeeeFloat(operation, left, right)
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             fn into_extended(self) -> LongDouble {
                 LongDouble::$from(self)
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             fn add(self, rhs: Self) -> Self {
                 self + rhs
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             fn sub(self, rhs: Self) -> Self {
                 self - rhs
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             fn mul(self, rhs: Self) -> Self {
                 self * rhs
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             fn div(self, rhs: Self) -> Self {
                 self / rhs
             }
@@ -159,7 +174,7 @@ macro_rules! ieee_precision {
 }
 ieee_precision!(f32, to_float, from_float);
 ieee_precision!(f64, to_double, from_double);
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
 impl FloatPrecision for LongDouble {
     fn from_extended(value: LongDouble) -> Self {
         value
@@ -189,7 +204,7 @@ fn fold_float_binary_in_precision<T: FloatPrecision>(
 ) -> Result<bool, BadAlloc> {
     let x = T::from_extended(a);
     let y = T::from_extended(b);
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     {
         let operation = match op {
             BinaryOp::Add => b'+',
@@ -201,7 +216,7 @@ fn fold_float_binary_in_precision<T: FloatPrecision>(
         let value = LongDouble::from_bits(T::calculate_ieee(operation, x, y));
         *out = crate::compat::cpp_try!(float_constant(kind, value));
     }
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     {
         let value = match op {
             BinaryOp::Add => x.add(y),
@@ -230,7 +245,7 @@ fn fold_float_binary(
     if kind == TypeKind::F64 {
         return fold_float_binary_in_precision::<f64>(op, kind, a, b, out);
     }
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     {
         let operation = match op {
             BinaryOp::Add => b'+',
@@ -247,7 +262,7 @@ fn fold_float_binary(
         *out = crate::compat::cpp_try!(float_constant(kind, value));
         Ok(true)
     }
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     fold_float_binary_in_precision::<LongDouble>(op, kind, a, b, out)
 }
 fn byte_swap(value: u128_, width: u32) -> u128_ {

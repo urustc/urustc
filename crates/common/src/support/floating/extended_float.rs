@@ -14,7 +14,7 @@ pub trait IeeeFloat:
     const ZERO: Self;
     const FRACTION_BITS: u32;
     const BIAS: u64;
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     fn from_extended(value: crate::compat::long_double::LongDouble) -> Self;
     fn is_nan(self) -> bool;
     fn bits(self) -> u64;
@@ -55,7 +55,7 @@ macro_rules! ieee_float {
             const FRACTION_BITS: u32 = $fraction;
             const BIAS: u64 = $bias;
 
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
             fn from_extended(value: crate::compat::long_double::LongDouble) -> Self {
                 value.$cast()
             }

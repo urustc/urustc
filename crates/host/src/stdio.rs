@@ -324,6 +324,7 @@ unsafe extern "C" {
 /// Pinned Linux x86-64 glibc struct stat. Only fstat writes this POD record;
 /// mode/size are observed only after success. Times retain their ABI slots.
 #[repr(C)]
+#[derive(Default)]
 pub struct Stat {
     pub device: u64,
     pub inode: u64,
@@ -345,14 +346,57 @@ const _: () = assert!(std::mem::size_of::<Stat>() == 144);
 // opaque FILE; fstat writes a disjoint, aligned, full-size Stat record.
 unsafe extern "C" {
     pub fn fileno(file: *mut c_void) -> c_int;
+    #[cfg(any(target_os = "wasi", all(target_arch = "x86_64", target_os = "linux")))]
     pub fn fstat(fd: c_int, status: *mut Stat) -> c_int;
+    #[cfg(any(target_os = "macos", all(target_arch = "aarch64", target_os = "linux")))]
+    #[cfg_attr(
+        all(target_os = "macos", target_arch = "x86_64"),
+        link_name = "fstat$INODE64"
+    )]
+    #[cfg_attr(target_arch = "aarch64", link_name = "fstat")]
+    fn native_fstat(fd: c_int, status: *mut [u64; 18]) -> c_int;
+}
+
+/// # Safety
+/// The caller provides an exclusive, aligned output Stat and a live descriptor.
+/// Only mode, size, device number and preferred block size are used by stdio.
+#[cfg(any(target_os = "macos", all(target_arch = "aarch64", target_os = "linux")))]
+pub(crate) unsafe fn fstat(fd: c_int, status: *mut Stat) -> c_int {
+    let mut raw = [0u64; 18];
+    // SAFETY: Darwin stat64 (144 bytes) and Linux arm64 stat (128 bytes)
+    // both fit the aligned zeroed storage. fstat retains no pointers.
+    let result = unsafe { native_fstat(fd, &mut raw) };
+    if result != 0 {
+        return result;
+    }
+    // Both supported ABIs are little endian. Normalize only the fields read
+    // by descriptor_status and the regular file size hint.
+    #[cfg(target_os = "macos")]
+    let record = Stat {
+        mode: (raw[0] >> 32) as u16 as u32,
+        rdev: raw[3] as u32 as u64,
+        size: raw[12] as i64,
+        block_size: raw[14] as i32 as i64,
+        ..Stat::default()
+    };
+    #[cfg(target_os = "linux")]
+    let record = Stat {
+        mode: raw[2] as u32,
+        rdev: raw[4],
+        size: raw[6] as i64,
+        block_size: raw[7] as i32 as i64,
+        ..Stat::default()
+    };
+    // SAFETY: the caller lends a writable Stat. No previous bytes are read.
+    unsafe { status.write(record) };
+    0
 }
 
 // SAFETY: pinned glibc ABI; remove reads a terminated live path during the
 // call and retains no pointer. It removes files or empty directories as in C++.
 unsafe extern "C" {
     pub fn remove(path: *const std::ffi::c_char) -> c_int;
-    #[cfg_attr(not(target_os = "wasi"), link_name = "__isoc23_fscanf")]
+    #[cfg_attr(target_os = "linux", link_name = "__isoc23_fscanf")]
     fn fscanf(file: *mut c_void, format: *const c_char, ...) -> c_int;
 }
 

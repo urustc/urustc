@@ -146,7 +146,7 @@ dev/src/compat/host_metrics.rs	crates/common/src/compat/host_metrics.rs
 dev/src/compat/host_time.rs	crates/common/src/compat/host_time.rs
 dev/src/compat/long_double.rs	crates/common/src/compat/long_double.rs
 dev/src/compat/long_double_binary64.rs	crates/common/src/compat/long_double_binary64.rs
-dev/src/compat/long_double_wasi.rs	crates/common/src/compat/long_double_wasi.rs
+dev/src/compat/long_double_wasi.rs	crates/common/src/compat/long_double_binary128.rs
 dev/src/compat/lowering_failure.rs	crates/frontend-cpp/src/lower/failure.rs
 dev/src/compat/mod.rs	crates/common/src/compat/mod.rs
 dev/src/compat/output_stream.rs	crates/common/src/compat/output_stream.rs

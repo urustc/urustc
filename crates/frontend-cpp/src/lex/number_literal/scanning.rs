@@ -14,7 +14,7 @@ use crate::compat::host_float;
 
 // A SysV host can expose x87 instructions while executing them at binary64
 // precision. Check both exponent range and the low significand bit once.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_arch = "x86_64")]
 static EXTENDED_HOST: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
     host_float::scan_long_double(c"0x1.0000000000000002p1024")
         == [1, 0, 0, 0, 0, 0, 0, 0x80, 0xff, 0x43]
@@ -702,7 +702,7 @@ pub fn ScanFloatingValueForTarget(
         }
         FundamentalType::LongDouble => {
             bytes[..16].fill(0);
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(target_arch = "x86_64")]
             if *EXTENDED_HOST {
                 let text =
                     std::ffi::CStr::from_bytes_until_nul(scratch.as_bytes_with_nul()).unwrap();

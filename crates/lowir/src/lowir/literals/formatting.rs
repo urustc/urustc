@@ -1,4 +1,4 @@
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
 use super::extended_float_h::{IntegerExtended80, RoundExtended80};
 use super::interchange_float_h::{RoundInterchangeValue, ScanInterchangeValue, kExtended80};
 use super::lowir_instruction_h::Literal;
@@ -150,7 +150,7 @@ fn reads_back(kind: TypeKind, text: &CStr, value: LongDouble) -> Result<bool, Ba
         return Ok(long_double::scan_double(text).0.to_double() == value.to_double());
     }
     let read = long_double::scan_long_double(text).0;
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     let read = LongDouble::from_bits(crate::compat::cpp_try!(RoundExtended80(read.bits())));
     Ok(read.compare(value) == Some(Ordering::Equal))
 }
@@ -412,13 +412,13 @@ pub fn integer_as_float(
         ));
         return Ok(result);
     }
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
     let mut value = LongDouble::from_bits(crate::compat::cpp_try!(IntegerExtended80(
         magnitude.low,
         magnitude.high,
         false
     )));
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
     let mut value = if LongDouble::PRECISION == 53 {
         let integer = (u128::from(magnitude.high) << 64) | u128::from(magnitude.low);
         if kind == TypeKind::F32 {
@@ -574,7 +574,7 @@ pub fn append_float_literal(
             LongDouble::MIN_POSITIVE
         }) == Some(Ordering::Less)
     {
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
         if kind == TypeKind::F80 {
             use std::io::Write;
 

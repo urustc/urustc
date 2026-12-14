@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Linux x86-64 and WASI Preview 1 host process ABIs. These are host services only; no C++
+//! Linux, macOS and WASI Preview 1 host process ABIs. These are host services only; no C++
 //! compiler implementation is linked. Foreign storage is never a Rust reference.
 use super::tool_boundary::Arguments;
 use std::ffi::{c_char, c_int, c_long, c_void};
@@ -9,16 +9,30 @@ pub struct Dirent {
     pub ino: u64,
     pub off: i64,
     pub reclen: u16,
+    #[cfg(target_os = "macos")]
+    pub namlen: u16,
     pub kind: u8,
+    #[cfg(target_os = "macos")]
+    pub name: [c_char; 1024],
+    #[cfg(not(target_os = "macos"))]
     pub name: [c_char; 256],
 }
 #[repr(C)]
+#[derive(Default)]
 pub struct Sigaction {
     pub handler: usize,
+    #[cfg(not(target_os = "macos"))]
     pub mask: [u64; 16],
+    #[cfg(target_os = "macos")]
+    pub mask: u32,
     pub flags: c_int,
+    #[cfg(not(target_os = "macos"))]
     pub restorer: usize,
 }
+pub const SIGCHLD: c_int = if cfg!(target_os = "macos") { 20 } else { 17 };
+pub const SIGSTOP: c_int = if cfg!(target_os = "macos") { 17 } else { 19 };
+pub const SA_SIGINFO: c_int = if cfg!(target_os = "macos") { 0x40 } else { 4 };
+pub const SA_NOCLDSTOP: c_int = if cfg!(target_os = "macos") { 8 } else { 1 };
 #[repr(C)]
 pub struct Timespec {
     pub sec: i64,
@@ -46,9 +60,13 @@ pub struct Rusage {
 const _: () = assert!(std::mem::size_of::<Rlimit>() == 16);
 const _: () = assert!(std::mem::size_of::<Rusage>() == 144);
 const _: () = assert!(std::mem::offset_of!(Rusage, maxrss) == 32);
+#[cfg(not(target_os = "macos"))]
 const _: () = assert!(std::mem::size_of::<Dirent>() == 280);
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_os = "macos")]
+const _: () = assert!(std::mem::size_of::<Sigaction>() == 16);
+#[cfg(target_os = "linux")]
 const _: () = assert!(std::mem::size_of::<Sigaction>() == 152);
+#[cfg(not(target_os = "macos"))]
 const _: () = assert!(std::mem::offset_of!(Sigaction, flags) == 136);
 
 // SAFETY: libc signatures match glibc x86-64, with WASI-specific names and
@@ -60,6 +78,10 @@ unsafe extern "C" {
     pub fn setenv(name: *const c_char, value: *const c_char, replace: c_int) -> c_int;
     pub fn opendir(path: *const c_char) -> *mut c_void;
     pub fn dirfd(dir: *mut c_void) -> c_int;
+    #[cfg_attr(
+        all(target_os = "macos", target_arch = "x86_64"),
+        link_name = "readdir$INODE64"
+    )]
     pub fn readdir(dir: *mut c_void) -> *mut Dirent;
     pub fn closedir(dir: *mut c_void) -> c_int;
     pub fn fcntl(fd: c_int, command: c_int, ...) -> c_int;
@@ -91,7 +113,7 @@ unsafe extern "C" {
     pub(crate) fn getrusage(who: c_int, usage: *mut Rusage) -> c_int;
     pub fn fopen(path: *const c_char, mode: *const c_char) -> *mut c_void;
     pub fn fclose(file: *mut c_void) -> c_int;
-    #[cfg_attr(not(target_os = "wasi"), link_name = "__isoc23_fscanf")]
+    #[cfg_attr(target_os = "linux", link_name = "__isoc23_fscanf")]
     pub fn fscanf(file: *mut c_void, format: *const c_char, ...) -> c_int;
     pub fn fork() -> c_int;
     pub fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
@@ -101,11 +123,13 @@ unsafe extern "C" {
     static _CLOCK_MONOTONIC: u8;
     #[cfg(target_os = "wasi")]
     fn clock_gettime(clock: *const u8, ts: *mut Timespec) -> c_int;
+    #[cfg(target_os = "linux")]
     pub fn syscall(number: c_long, ...) -> c_long;
     pub fn poll(fds: *mut Pollfd, count: usize, timeout: c_int) -> c_int;
     pub fn execvp(file: *const c_char, argv: *const *const c_char) -> c_int;
     pub fn fflush(file: *mut c_void) -> c_int;
     pub fn fputs(text: *const c_char, file: *mut c_void) -> c_int;
+    #[cfg_attr(target_os = "macos", link_name = "__stderrp")]
     pub static mut stderr: *mut c_void;
 }
 
@@ -128,6 +152,7 @@ mod plain {
     // and result is a plain integer, a never-returning exit or the errno
     // address.
     unsafe extern "C" {
+        #[cfg_attr(target_os = "macos", link_name = "__error")]
         pub fn __errno_location() -> *mut c_int;
         pub fn getpgid(pid: c_int) -> c_int;
         pub fn sysconf(name: c_int) -> c_long;
@@ -154,6 +179,8 @@ pub fn getpgid(pid: c_int) -> c_int {
 
 #[inline(always)]
 pub fn sysconf(name: c_int) -> c_long {
+    #[cfg(target_os = "macos")]
+    let name = if name == 30 { 29 } else { name };
     // SAFETY: plain-value libc call; see the plain module.
     unsafe { plain::sysconf(name) }
 }
@@ -227,8 +254,8 @@ impl<'a> ProcessArguments<'a> {
 // SAFETY: exact glibc x86-64 ABI; callers supply a live terminated input and
 // a distinct writable end-pointer slot, or null for an unused end pointer.
 unsafe extern "C" {
-    #[cfg_attr(not(target_os = "wasi"), link_name = "__isoc23_strtol")]
-    #[cfg_attr(target_os = "wasi", link_name = "strtol")]
+    #[cfg_attr(target_os = "linux", link_name = "__isoc23_strtol")]
+    #[cfg_attr(not(target_os = "linux"), link_name = "strtol")]
     pub fn strtol_c23(value: *const c_char, end: *mut *mut c_char, base: c_int) -> c_long;
 }
 
@@ -400,6 +427,8 @@ pub fn add_signal(mask: &mut [u64; 16], sig: c_int) -> c_int {
 /// memory beyond the two buffers.
 #[inline]
 pub fn signal_mask(how: c_int, mask: Option<&[u64; 16]>, old: Option<&mut [u64; 16]>) -> c_int {
+    #[cfg(target_os = "macos")]
+    let how = how + 1;
     let mask = mask.map_or(std::ptr::null(), std::ptr::from_ref);
     let old = old.map_or(std::ptr::null_mut(), std::ptr::from_mut);
     // SAFETY: mask and old are null or live sigset_t-sized buffers, old
@@ -486,6 +515,8 @@ pub fn strtol_c23_terminated(value: &[u8], base: c_int) -> (c_long, usize) {
 /// clock_gettime(clock, ts).
 #[inline]
 pub fn clock_time(clock: c_int, ts: &mut Timespec) -> c_int {
+    #[cfg(target_os = "macos")]
+    let clock = if clock == 1 { 6 } else { clock };
     // WASI libc uses an opaque clock object, not the Linux integer ID.
     #[cfg(target_os = "wasi")]
     let clock = {
@@ -528,13 +559,23 @@ pub fn new_pipe(fds: &mut [c_int; 2]) -> c_int {
 /// The pidfd_open system call (434 on x86-64 Linux): a new descriptor.
 #[inline]
 pub fn pidfd_open(pid: c_int) -> c_long {
+    #[cfg(target_os = "linux")]
     // SAFETY: integer arguments only; the call creates a new descriptor.
-    unsafe { syscall(434, pid, 0i32) }
+    unsafe {
+        syscall(434, pid, 0i32)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = pid;
+        -1
+    }
 }
 
 /// open(path, flags, mode): a new descriptor.
 #[inline]
 pub fn open_path(path_with_nul: &[u8], flags: c_int, mode: u32) -> c_int {
+    #[cfg(target_os = "macos")]
+    let flags = (flags & !(64 | 512)) | ((flags & 64) << 4) | (flags & 512);
     assert!(path_with_nul.last() == Some(&0));
     // SAFETY: the slice is live and ends in NUL, so open's read of the path
     // stays inside it; mode is passed as the promoted variadic argument.
@@ -563,17 +604,21 @@ pub fn query_signal_action(sig: c_int, current: &mut Sigaction) -> c_int {
     unsafe { sigaction(sig, std::ptr::null(), current) }
 }
 
+fn initialize_mask(action: &mut Sigaction) {
+    #[cfg(target_os = "macos")]
+    {
+        action.mask = 0;
+    }
+    #[cfg(not(target_os = "macos"))]
+    empty_signal_set(&mut action.mask);
+}
+
 /// Reset sig to SIG_DFL with an empty mask and no flags, as the C++ does
 /// with a zeroed sigaction record, sigemptyset and sigaction.
 #[inline]
 pub fn default_signal_action(sig: c_int) -> c_int {
-    let mut reset = Sigaction {
-        handler: 0,
-        mask: [0; 16],
-        flags: 0,
-        restorer: 0,
-    };
-    empty_signal_set(&mut reset.mask);
+    let mut reset = Sigaction::default();
+    initialize_mask(&mut reset);
     // SAFETY: SIG_DFL (handler 0) installs no code address; reset is a live
     // initialized record.
     unsafe { sigaction(sig, &reset, std::ptr::null_mut()) }
@@ -788,11 +833,12 @@ extern "C" fn reserve_emergency_pool() {
 
 #[cfg(not(miri))]
 #[used]
-// SAFETY: .init_array holds pointers to functions the C runtime calls once at
+// SAFETY: the ELF or Mach-O initialization section holds pointers to functions the C runtime calls once at
 // start-up with (argc, argv, envp); the entry is a C-ABI function that takes
 // no arguments, which the x86-64 calling convention permits, and it neither
 // unwinds nor relies on Rust runtime initialization.
-#[unsafe(link_section = ".init_array")]
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__mod_init_func"))]
+#[cfg_attr(not(target_os = "macos"), unsafe(link_section = ".init_array"))]
 static EMERGENCY_POOL_INITIALIZER: extern "C" fn() = reserve_emergency_pool;
 
 /// Anchor the emergency-pool codegen unit in tool binaries so `.init_array`
@@ -824,6 +870,8 @@ pub fn fcntl_setfd(fd: c_int, flags: c_int) -> c_int {
 /// Safe file status flags update `fcntl(fd, F_SETFL, flags)` (command 4).
 #[inline]
 pub fn fcntl_setfl(fd: c_int, flags: c_int) -> c_int {
+    #[cfg(target_os = "macos")]
+    let flags = if flags == 2048 { 4 } else { flags };
     // SAFETY: F_SETFL (4) takes one promoted `c_int` flags argument.
     unsafe { fcntl(fd, 4, flags) }
 }
@@ -867,11 +915,10 @@ pub fn install_signal_handler(
 ) -> c_int {
     let mut action = Sigaction {
         handler: handler as usize,
-        mask: [0; 16],
         flags,
-        restorer: 0,
+        ..Default::default()
     };
-    empty_signal_set(&mut action.mask);
+    initialize_mask(&mut action);
     let old_ptr = match old {
         Some(slot) => slot as *mut Sigaction,
         None => std::ptr::null_mut(),

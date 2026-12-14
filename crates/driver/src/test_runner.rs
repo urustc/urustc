@@ -204,21 +204,16 @@ pub fn close_cloexec_descriptors() -> Result<(), StringError> {
 }
 
 pub fn reset_caught_signal_dispositions() {
-    let signal_limit = 65;
+    let signal_limit = if cfg!(target_os = "macos") { 32 } else { 65 };
     for sig in 1..signal_limit {
-        if sig == 9 || sig == 19 {
+        if sig == 9 || sig == host::SIGSTOP {
             continue;
         }
-        let mut current = host::Sigaction {
-            handler: 0,
-            mask: [0; 16],
-            flags: 0,
-            restorer: 0,
-        };
+        let mut current = host::Sigaction::default();
         if host::query_signal_action(sig, &mut current) != 0 {
             continue;
         }
-        if current.flags & 4 == 0 && (current.handler == 0 || current.handler == 1) {
+        if current.flags & host::SA_SIGINFO == 0 && (current.handler == 0 || current.handler == 1) {
             continue;
         }
         host::default_signal_action(sig);
@@ -757,25 +752,20 @@ impl Default for ExecChildWake {
 impl ExecChildWake {
     pub fn new() -> Self {
         let mut result = Self {
-            previous_action: host::Sigaction {
-                handler: 0,
-                mask: [0; 16],
-                flags: 0,
-                restorer: 0,
-            },
+            previous_action: host::Sigaction::default(),
             previous_mask: [0; 16],
             ready: false,
         };
         let mut blocked = [0; 16];
         host::empty_signal_set(&mut blocked);
-        host::add_signal(&mut blocked, 17);
+        host::add_signal(&mut blocked, host::SIGCHLD);
         if host::signal_mask(0, Some(&blocked), Some(&mut result.previous_mask)) != 0 {
             return result;
         }
         if host::install_signal_handler(
-            17,
+            host::SIGCHLD,
             exec_child_finished,
-            1,
+            host::SA_NOCLDSTOP,
             Some(&mut result.previous_action),
         ) == 0
         {
@@ -796,7 +786,7 @@ impl ExecChildWake {
 impl Drop for ExecChildWake {
     fn drop(&mut self) {
         if self.ready {
-            host::restore_signal_action(17, &self.previous_action);
+            host::restore_signal_action(host::SIGCHLD, &self.previous_action);
             host::signal_mask(2, Some(&self.previous_mask), None);
         }
     }

@@ -13,7 +13,7 @@ use super::entity_records_h::{ClassEntity, ConstantState, Entity, VariableEntity
 use super::expression_facts_h::{
     ValueConversion, kFlexibleElements, kLiteralCallRaw, kUserLiteral,
 };
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
 use super::extended_float_h::{
     CalculateExtended80, CalculateIeeeFloat, IeeeFloat as FloatingArithmeticScalar,
 };
@@ -46,7 +46,7 @@ use crate::ast_expressions_h::WithoutParentheses;
 use crate::compat::derived::GraphRef;
 use crate::compat::long_double::LongDouble;
 use crate::compat::node::{Must as _, Node, RefNode};
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
 use crate::compat::scalar_float::FrozenScalar as FloatingArithmeticScalar;
 use crate::compat::{
     BadAlloc,

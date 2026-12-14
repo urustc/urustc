@@ -171,7 +171,7 @@ fn InPrecision(value: LongDouble, r#type: &Type) -> Result<LongDouble, BadAlloc>
             FundamentalType::Float => LongDouble::from_float(value.to_float()),
             FundamentalType::Double => LongDouble::from_double(value.to_double()),
             FundamentalType::BFloat16 => BFloatRounded(value),
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
             FundamentalType::LongDouble => LongDouble::from_bits(cpp_try!(
                 crate::extended_float_h::RoundExtended80(value.bits())
             )),
@@ -308,7 +308,7 @@ macro_rules! scalar_adapter {
 scalar_adapter!(f32, from_float, to_float);
 scalar_adapter!(f64, from_double, to_double);
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux"))))]
 impl FloatingScalar for LongDouble {
     fn from_extended(v: LongDouble) -> Self {
         v
@@ -464,7 +464,7 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                 *out = BFloatRounded(*out);
                 d && !out.is_infinite()
             }
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", all(target_arch = "aarch64", target_os = "linux")))]
             _ => {
                 *out =
                     LongDouble::from_bits(cpp_try!(crate::extended_float_h::CalculateExtended80(
@@ -480,7 +480,10 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                 binary128::finite(out.bits())
                     && (op != TokenKind::OP_DIV || !binary128::zero(right.bits()))
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(
+                target_os = "wasi",
+                all(target_arch = "aarch64", target_os = "linux")
+            )))]
             _ => {
                 if LongDouble::PRECISION == 53 {
                     return Ok(self.fail(
