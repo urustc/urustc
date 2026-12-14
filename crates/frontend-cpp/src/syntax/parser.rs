@@ -165,8 +165,8 @@ impl DeclaratorMode {
     pub(super) const Conversion: Self = Self(4);
 }
 
-/// How the info records below hold their links into the tree (step K,
-/// item C, contract 6.7). The raw grammar uses [`Raw`] (the default: raw
+/// How the info records below hold their links into the tree.
+/// The raw grammar uses [`Raw`] (the default: raw
 /// pointers, as the C++); a staged file uses [`Linked<'s>`], whose links are
 /// handles of brand `'s`, so a record that a region fills cannot keep a node
 /// of that region past it. The two forms have one layout (a handle is a

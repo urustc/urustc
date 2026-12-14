@@ -1,4 +1,4 @@
-//! Original structural key, equivalence, creation and substitution owners.
+//! Structural key, equivalence, creation and substitution owners.
 use super::analysis_records_h::QualifiedNameWords;
 use super::analyzer_h::{AccessPoint, Analyzer, AnalyzerFailure, SubstitutionContext};
 use super::analyzer_keys_h::{DecltypeKey, SubstitutionKey};

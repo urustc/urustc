@@ -1,4 +1,4 @@
-//! Original specification resolution, live queues, allowed sets and matching.
+//! Specification resolution, live queues, allowed sets and matching.
 
 use super::analyzer_exceptions_cpp::exception_set_owner::{
     ExceptionClass, ExceptionFunction, ExceptionType, PublicPath, Query, ThrowWork,

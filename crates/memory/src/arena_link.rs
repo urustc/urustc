@@ -604,7 +604,7 @@ const _: () = assert!(
 );
 
 type LinkBrand<T, K> = PhantomData<(fn(T) -> T, K)>;
-// Added by the types-owners lane: a link inside a record that is copied by
+// A link inside a record that is copied by
 // value (the analyzer's Conversion).
 /// A C++ pointer member of a Copy value record, to a graph record. Unlike
 /// Link it is Copy, so a copy of the holder copies the link, and it has no
@@ -724,7 +724,7 @@ impl<T> ValueLink<T> {
     }
 }
 
-// Added by the forms-2 lane: a link to a graph record of a Derived hierarchy
+// A link to a graph record of a Derived hierarchy
 // (an entity), read as a handle that keeps the record's provenance.
 impl<T> Link<T> {
     /// The target as a graph record handle, or None for a null link. Unlike

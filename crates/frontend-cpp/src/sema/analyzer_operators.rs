@@ -1,4 +1,4 @@
-//! Original operator candidates, builtin competition, ranking and conversions.
+//! Operator candidates, builtin competition, ranking and conversions.
 use super::analysis_records_h::Candidate;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};
 use super::ast_expressions_h::{BinaryExpr, BracedInitList, Expr, ExprKind, UnaryExpr};

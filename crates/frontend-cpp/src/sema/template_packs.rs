@@ -1,5 +1,5 @@
 //! FrameExpander borrows its stationary Analyzer; the pack vector owns only
-//! identifier identities/counts. Implementation bodies stay in the cpp mapping.
+//! identifier identities/counts.
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_clone_h::PackExpander;
 use super::identifier_table_h::Identifier;

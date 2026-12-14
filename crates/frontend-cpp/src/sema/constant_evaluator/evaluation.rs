@@ -1,6 +1,4 @@
-//! Integral expression traversal, first failure, skipped operand typing and
-//! persistent variable-value publication and all original Analyzer entry points.
-//! Expression typing/interpreter/template collaborators keep separate mappings.
+//! Evaluate integral constant expressions, type skipped operands and retain the first failure.
 
 use super::analysis_records_h::BodyContext;
 use super::analyzer_h::{Analyzer, AnalyzerFailure, Message};

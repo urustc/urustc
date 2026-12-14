@@ -269,7 +269,7 @@ pub(super) enum BodyQueue {}
 /// A class body's run scope ([`Staged::run_scope`]) also rewinds the arena,
 /// inside the brand. So the handle records the arena's rewind count when it
 /// is made, and [`Staged::defer_body`] and [`Staged::with_replayed_run`]
-/// stop the program if the arena was rewound since (request S-9; the C++
+/// stop the program if the arena was rewound since (the C++
 /// never queues or replays a run across a rewind).
 pub(super) type BodyRun<'s, 'a> = Run<'s, StoredToken<'a>>;
 
@@ -837,9 +837,8 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
         )
     }
 
-    /// C++ parse_class_body's `runs = runs_.mark()` .. `runs_.rewind(runs)`
-    /// (request S-9): `body` runs with the token-run arena's mark taken
-    /// before it; when it returns `Ok((value, true))` (the outermost class,
+    /// Take the token-run arena mark before running `body`. When it returns
+    /// `Ok((value, true))` (the outermost class,
     /// its deferred bodies parsed, the peak noted) the arena is rewound to
     /// the mark, else nothing is. The rewind stops the program unless the
     /// deferred queue is back at its length at the mark (C++
@@ -880,7 +879,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
     }
 
     /// C++ `lambdas_.size()` as a mark (`auto first = lambdas_.size();` before
-    /// a direct `parse_deferred_lambdas(first)`, which a lane makes through
+    /// a direct `parse_deferred_lambdas(first)`, which the caller makes through
     /// `G::parse_deferred_lambdas(this, mark)`; step K item D). The mark is
     /// the queue's length now, read through the handle: every entry pushed
     /// after it while the handle lives is pushed through it or by a region
@@ -1064,7 +1063,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
     }
 
     /// C++ `attribute->next = pending_attributes_; pending_attributes_ =
-    /// attribute;` (parse_decl_specifiers' `_Noreturn`, request S-5): the
+    /// attribute;` (parse_decl_specifiers' `_Noreturn`): the
     /// attribute is published with the pending list behind it and becomes
     /// its head.
     pub(super) fn prepend_pending<'s>(
@@ -1079,7 +1078,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
 
     /// C++ `*tail = pending_attributes_; pending_attributes_ = list;` for
     /// the chain's `list` and `tail` (parse_class_or_enum_specifier's class
-    /// attributes, request S-5): the pending list goes behind the chain,
+    /// attributes): the pending list goes behind the chain,
     /// whose head (the pending list itself, for an empty chain) becomes the
     /// pending list.
     pub(super) fn prepend_pending_chain<'s>(
@@ -1091,13 +1090,13 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
     }
 
     /// C++ `Attribute** link = &pending_attributes_;` (parse_decl_specifiers'
-    /// `added`, request S-5).
+    /// `added`).
     #[inline(always)]
     pub(super) fn pending_link<'s>(_this: &Ps<'_, 's, 'a, E>) -> AttributeLink<'s> {
         AttributeLink { holder: None }
     }
 
-    /// C++ `attribute->next` (request S-5): the value of the latest deferred
+    /// C++ `attribute->next`: the value of the latest deferred
     /// store into the member ([`Self::tail_chain`]), else the member. Every
     /// walk over a chain that can hold an older holder of a deferred store
     /// reads through it while the region is open; a plain `.next` read sees
@@ -1235,7 +1234,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
 
     /// C++ `while (*link) { a = *link; if (take(a)) *link = a->next; else
     /// link = &a->next; }` from `link` (type_attributes on parse_decl_specifiers'
-    /// `*added`, request S-5): each attribute `take` accepts is unlinked (it
+    /// `*added`): each attribute `take` accepts is unlinked (it
     /// keeps its own `next`), the pending cell being stored when the link
     /// is the cell, and a holder's `next` through the stage core's
     /// `unlink_next` (a deferred store at either attribute stays deferred).
@@ -1277,7 +1276,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
 /// chain of an enclosing brand does not type-check. The C++ makes such
 /// appends (a declaration tried in a `Tentative` extends the caller's
 /// leading attributes; `pending_attributes_` is extended by
-/// parse_decl_specifiers). A lane keeps the region's attributes in a chain
+/// parse_decl_specifiers). The parser keeps the region's attributes in a chain
 /// of the region's brand, lifts it with the region's `Kept` value
 /// (`into_parts` / `from_parts` with `(Option<LiftRefNode<Attribute>>,
 /// Option<LiftLateFill<Attribute>>)`), and appends it to the enclosing chain
@@ -1448,7 +1447,7 @@ impl<'s> AttributeChain<'s> {
 
     /// C++ `for (a = from; a; a = following) { following = a->next; if
     /// (pick(a)) { a->next = nullptr; *link = a; link = &a->next; } }`, with
-    /// `link` this chain's end (request S-13, parse_enum_specifier's filter
+    /// `link` this chain's end (parse_enum_specifier's filter
     /// into `specifier->attributes`): each attribute `pick` accepts is
     /// unlinked from the rest and appended, in order; the others are dropped
     /// (their `next` members keep their targets, as the C++ leaves them).
@@ -1474,7 +1473,7 @@ impl<'s> AttributeChain<'s> {
 
     /// The chain whose list `member` now holds (C++
     /// `collect_attributes(&specifier->attributes)` after the specifier took
-    /// this chain's list, request S-13): appends continue at the chain's
+    /// this chain's list): appends continue at the chain's
     /// tail, or at the member itself while the chain is empty. That is
     /// where the C++ walk from the member ends as long as the member holds
     /// this chain's head (stored before publication) and nothing relinked
@@ -1605,7 +1604,7 @@ impl<'s> FreshAttributes<'s> {
     }
 }
 
-/// C++ `Attribute**` into an attribute list (request S-5): the state's
+/// C++ `Attribute**` into an attribute list: the state's
 /// pending cell ([`Staged::pending_link`]) or the `next` member of an
 /// attribute ([`Staged::link_end_of`], and every step of
 /// [`Staged::link_to_end`]). Reads and stores through it take a handle
@@ -1879,8 +1878,7 @@ impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
             .definition((index as usize).checked_sub(1)?)
     }
 
-    /// C++ `scopes_.push_enum(name, definition)` (parse_enum_specifier,
-    /// request S-8): an enum scope that records `definition`, the specifier
+    /// C++ `scopes_.push_enum(name, definition)` records `definition`, the specifier
     /// being parsed, for [`Staged::enum_definition`]. The specifier is
     /// published before its enumerator-list is read; what the C++ writes
     /// into it afterwards (`enumerators`, `trailing_comma`, the end

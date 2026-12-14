@@ -1,4 +1,4 @@
-// Batch 1 of the lanes' kernel requests: the state and stream forwarders
+// The state and stream forwarders
 // over a real parser; run under Miri in both borrow models.
 use super::super::ast_names_h::Name;
 use super::super::name_scopes_h::{NameCategory, ScopeKind};

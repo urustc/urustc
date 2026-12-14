@@ -1,4 +1,4 @@
-//! Original Itanium table rows.
+//! Itanium table rows.
 
 use super::entity_records_h::{BaseClass, ClassEntity};
 use super::flat_map_h::FlatMapHash;

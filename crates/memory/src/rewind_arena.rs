@@ -128,7 +128,7 @@ impl<T> Liftable for LiftVal<T> {
 
 /// A value type of the user crate whose only dependence on the brand is
 /// through leaf handles of that brand (a parser's info records with their
-/// node links, step K item C): [`LiftRebrand`] lifts it as each handle in
+/// node links): [`LiftRebrand`] lifts it as each handle in
 /// it would be lifted.
 ///
 /// # Safety

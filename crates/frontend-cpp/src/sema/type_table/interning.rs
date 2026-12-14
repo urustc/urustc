@@ -56,7 +56,7 @@ impl<'g> FlatMapHash<InternedTypeKey<'g>> for InternedTypeHash {
     }
 }
 
-// Added by the types-owners lane: a holder's owner member lends the table it
+// A holder's owner member lends the table it
 // addresses as &TypeTable (the analyzer's types_, as `self.types_.pointer(..)`).
 // Every TypeTable method takes &self and lends no reference into a changing
 // member past its call, so shared borrows of the table may overlap freely.

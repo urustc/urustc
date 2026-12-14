@@ -271,8 +271,7 @@ impl<T> CppDefault for Slice<T> {
     }
 }
 
-// A zeroed C++ Slice: no elements. (Leaves lane: the member-wise zero value
-// records build their own from; see compat::zeroed.)
+// A zeroed slice has no elements.
 impl<T> Zeroed for Slice<T> {
     const ZEROED: Self = Self::none();
 }
@@ -283,8 +282,7 @@ impl<T> Zeroed for Slice<T> {
 #[repr(transparent)]
 pub struct StableSliceCell<T>(Cell<Slice<T>>);
 
-// A zeroed cell holds no array (step K, item D: the member-wise zero value
-// of a record with such a member).
+// A zeroed cell holds no array.
 impl<T> Zeroed for StableSliceCell<T> {
     const ZEROED: Self = Self::none();
 }
@@ -379,7 +377,7 @@ impl<T> StableSliceCell<T> {
 }
 
 // ---------------------------------------------------------------------------
-// List members (lane `fields`, risk R1).
+// List members.
 //
 // A `Slice` is a pointer and a count with no lifetime, and it is `Copy`: a
 // copy taken from a record could be kept past the tree and still be read with

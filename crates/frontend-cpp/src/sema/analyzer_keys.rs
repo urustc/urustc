@@ -1,6 +1,5 @@
-//! Keys borrow identities and structural arrays from their original owners.
-//! Comparing/hashing identities never reads the pointed-to graph. Structural
-//! array demands have explicit unsafe contracts in their mapped body files.
+//! Analyzer keys borrow identities and structural arrays. Identity hashing and
+//! equality never dereference the graph.
 use super::entity_records_h::{ClassEntity, Entity};
 use super::function_records_h::FunctionEntity;
 use super::identifier_table_h::Identifier;

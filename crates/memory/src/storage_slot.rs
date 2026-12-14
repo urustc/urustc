@@ -232,7 +232,7 @@ impl<T: Copy> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the preprocessor lane: the C++ `vector::back()` read of a member
+// The C++ `vector::back()` read of a member
 // vector, by copy.
 impl<T: Copy> StorageSlot<Vec<T>> {
     /// The last element, by copy (None for an empty vector, as Vec::last).
@@ -333,7 +333,7 @@ impl StorageSlot<Vec<u64>> {
     }
 }
 
-// Added by the lowering-state and sema-3 lanes alike: the C++
+// The C++
 // `vector::data()` of a member vector, for element identities that are
 // compared or offset, and for code that forms an element address.
 impl<T> StorageSlot<Vec<T>> {
@@ -348,7 +348,7 @@ impl<T> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the lowering-state lane: the C++ `std::swap` of a member vector
+// The C++ `std::swap` of a member vector
 // with a vector the caller owns (a guard's saved buffer, a scratch list).
 impl<T: Copy> StorageSlot<Vec<T>> {
     #[inline(always)]
@@ -431,7 +431,7 @@ impl<T> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the preprocessor lane: a field of the C++ `vector::back()` of a
+// A field of the C++ `vector::back()` of a
 // member vector, read where the code tests for an empty vector.
 impl<T: Copy> StorageSlot<Vec<T>> {
     /// f of the last element (None for an empty vector). The element is
@@ -446,7 +446,7 @@ impl<T: Copy> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the lowering receiver lane: in-place edits of a Copy vector
+// In-place edits of a Copy vector
 // member that the C++ makes through a reference into it.
 impl<T: Copy> StorageSlot<Vec<T>> {
     /// `std::reverse(v.begin() + start, v.end())`; panics past the end, as
@@ -483,7 +483,7 @@ impl<T: Copy> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the lowering receiver lane: the pointer and nullness of a
+// The pointer and nullness of a
 // NullableOwned member, which read the owner's pointer and run no code.
 impl<T> StorageSlot<super::nullable_owned::NullableOwned<T>> {
     #[inline(always)]
@@ -502,7 +502,7 @@ impl<T> StorageSlot<super::nullable_owned::NullableOwned<T>> {
     }
 }
 
-// Added by the lowering receiver lane: compat::vector::insert_copy between a
+// compat::vector::insert_copy between a
 // Copy vector member and a vector or slice the caller owns.
 impl<T: Copy> StorageSlot<Vec<T>> {
     /// compat::vector::insert_copy(self, values): the same request and
@@ -532,7 +532,7 @@ impl<T: Copy> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the lowering receiver lane: compat::vector::assign_copy of a Copy
+// compat::vector::assign_copy of a Copy
 // vector member's tail into a vector the caller owns.
 impl<T: Copy> StorageSlot<Vec<T>> {
     /// compat::vector::assign_copy(out, &self[start..]): the same request
@@ -551,7 +551,7 @@ impl<T: Copy> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the lower-recv lane: an element of a fixed-size array member,
+// An element of a fixed-size array member,
 // read and stored by copy as on a member vector.
 impl<T: Copy, const N: usize> StorageSlot<[T; N]> {
     /// The element at index, by copy; panics past the end, as indexing does.
@@ -588,7 +588,7 @@ impl<T> StorageSlot<Vec<T>> {
     }
 }
 
-// Added by the namelookup lane: the members of NameLookup (sema/lookup_h.rs)
+// The members of NameLookup
 // that the C++ changes through a reference: bit vectors, a vector assigned a
 // fill, the exchange of two member vectors, a reservation and a push of a
 // vector whose elements are not Copy (moved bitwise, as every growth moves

@@ -1,4 +1,4 @@
-// The shared-bodies list of a statement's readings (step K, item B.5):
+// The shared-bodies list of a statement's readings:
 // with_shared_bodies, reading, and the undo of a body that a commit
 // below a speculation boundary shared inside a reading. The lambda hook
 // is the staged form of parse_deferred_lambdas' use of the queue and the

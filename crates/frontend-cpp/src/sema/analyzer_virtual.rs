@@ -1,5 +1,4 @@
-//! Original virtual declaration, override, completion, table and query bodies.
-//! External semantic phases retain their own mapped owners and readiness.
+//! Virtual declaration, override, completion, table and query bodies.
 
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, GroupSubobject, Message, OverrideStep, PendingOverride,

@@ -1,5 +1,4 @@
-//! Validation only. Member setup isolates the frozen header's inline behavior;
-//! it is not an implementation or certification of the pending cpp constructor.
+//! Probe macro expansion with explicit member initialization.
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
 use urc_driver::compat;
 

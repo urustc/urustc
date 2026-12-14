@@ -1,4 +1,4 @@
-// The staged queue forms (step K, item B.2, C 6.4) over a real parser:
+// The staged queue forms over a real parser:
 // marks, takes, truncation, a region's entries, the replayed run's guard
 // and the lambda queue. Run under Miri in both borrow models.
 use super::super::ast_declarations_h::FunctionDecl;

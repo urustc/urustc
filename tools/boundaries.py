@@ -20,7 +20,7 @@ ALLOWED = {
     'runtime': {'common'},
     'asm': {'common'},
     'lowir': {'memory', 'common', 'asm'},
-    'lowir-opt': IR,
+    'lowir-opt': {'common', 'lowir'},
     'machine': {'common', 'lowir', 'lowir-opt'},
     'codegen-native': MACHINE | {'memory'},
     'codegen-wasm': MACHINE,

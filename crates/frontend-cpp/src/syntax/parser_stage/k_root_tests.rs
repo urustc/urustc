@@ -1,4 +1,4 @@
-// The root hook (step K, item B.3): the tables, the undo log and the
+// The root hook: the tables, the undo log and the
 // shared-bodies cell do not outlive a root borrow. A second parser's
 // syntax is recorded in the first parser's tables at a root whose brand
 // unified with the second's (including entries in a kept region); the second parser dies; the first parser's next root
@@ -182,7 +182,7 @@ fn tables_do_not_outlive_their_root_pass_miri() {
     });
 }
 
-/// Batch 3 of the lanes' kernel requests (S-11): the staged read of a
+/// The staged read of a
 /// numbered record: a kept region's arguments, the emptied entry of a
 /// rewound one, and numbers outside the table (0 and past the end),
 /// which stop the program.

@@ -17,5 +17,4 @@ impl<'a> FrameObjectIndex<'a> {
         self.order_.rows()
     }
 }
-// Constructor and find bodies retain the separate frame_layout_cpp mapping.
 // Dropping the index releases only by_offset_, never the referenced objects.

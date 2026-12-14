@@ -2146,7 +2146,7 @@ impl crate::compat::node::DraftCopy for WideBitIntLiteralExpr {
     }
 }
 
-// Member-wise zero values (step K, item D): every member's Zeroed,
+// Member-wise zero values: every member's Zeroed,
 // the value Staged::draft/node writes (C++ make<T>() and its member
 // initializers; members C++ leaves indeterminate are zero too).
 impl crate::compat::zeroed::Zeroed for BitIntLiteralExpr {

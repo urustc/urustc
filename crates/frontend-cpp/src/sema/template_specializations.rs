@@ -1,4 +1,4 @@
-//! Original specialization declarations, deduction, selection and instantiation.
+//! Specialization declarations, deduction, selection and instantiation.
 
 use super::analyzer_h::{
     Analyzer, AnalyzerFailure, DeclaratorUse, NamedInstantiation, SubstitutionContext,

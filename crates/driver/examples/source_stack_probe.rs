@@ -1,4 +1,4 @@
-//! Validation only: frozen source-stack branch/state/lifetime differential driver.
+//! Exercise source-stack branches and frame lifetimes.
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
 #[path = "support/bytes.rs"]
 mod bytes;

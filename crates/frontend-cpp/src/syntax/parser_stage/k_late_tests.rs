@@ -1,4 +1,4 @@
-// Late records (step K, item B.1, C 6.5) over a real parser and the real
+// Late records over a real parser and the real
 // records: a declaration's inline FunctionBody filled after the
 // declaration is linked, and a LambdaExpr kept from a region and filled
 // at the enclosing brand. Run under Miri in both borrow models.

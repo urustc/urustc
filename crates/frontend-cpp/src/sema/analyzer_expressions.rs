@@ -1,4 +1,4 @@
-//! Original expression dispatch, arithmetic, members, casts and semantic demands.
+//! Expression dispatch, arithmetic, members, casts and semantic demands.
 use super::analyzer_h::{Analyzer, AnalyzerFailure, DeferredUse, DeferredUseKind, Message};
 use super::ast_expressions_h::{
     BracedInitList, Expr, ExprKind, KeywordLiteralExpr, MemberExpr, ParenExpr, UnaryExpr,

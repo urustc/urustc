@@ -1,4 +1,4 @@
-//! MIR emission and instruction dispatch keep the frozen source call order.
+//! MIR emission and instruction dispatch.
 use super::allocation_cpp::Error;
 use super::backend_error_h::BackendError;
 use super::call_abi_h::{value_align, value_bytes};

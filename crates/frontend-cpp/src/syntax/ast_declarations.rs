@@ -397,7 +397,7 @@ pub struct EnumSpecifier {
     // enumeration out of its class (7.2p4).
     pub name: OptRef<Name>,
     pub underlying: OptRef<TypeId>,
-    // Cells (contract R8, request S-8): parse_enum_specifier records the
+    // Cells: parse_enum_specifier records the
     // definition in its enum scope before it reads the enumerator-list, and
     // writes these three members after that, through the published record.
     pub enumerators: crate::compat::arena_slice::ListLinkCell<Enumerator>,
@@ -1416,7 +1416,7 @@ impl crate::compat::node::DraftCopy for UsingDecl {
     }
 }
 
-// Member-wise zero values (step K, item D): every member's Zeroed,
+// Member-wise zero values: every member's Zeroed,
 // the value Staged::draft/node writes (C++ make<T>() and its member
 // initializers; members C++ leaves indeterminate are zero too).
 impl crate::compat::zeroed::Zeroed for AccessDecl {

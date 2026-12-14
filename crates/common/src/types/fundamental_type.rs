@@ -45,7 +45,7 @@ pub use super::fundamental_type_cpp::{
     FundamentalTypeSize, FundamentalTypeSizeForTarget, IsFloatingFundamental,
 };
 
-// The member-wise zero value (step K, item D): C++ value-initialization of a
+// The member-wise zero value: C++ value-initialization of a
 // record with such a member (`SignedChar`, any byte is a value).
 impl crate::compat::zeroed::Zeroed for FundamentalType {
     const ZEROED: Self = Self(0);

@@ -1,5 +1,4 @@
-//! All original owner state and inline method boundaries remain here;
-//! out-of-line bodies stay in their separate frozen source mappings.
+//! Shared state for semantic analysis.
 //! Owner references and monotonic arena handles retain `'a`. The represented
 //! fields retain source order except physical reversal for C++ member drop order.
 use super::analysis_records_h::{
@@ -655,7 +654,7 @@ pub struct Analyzer<'a> {
     pub(super) pending_member_scopes_: Slot<Vec<PendingMemberInitializer<'a>>>,
     pub(super) pending_member_initializers_: Slot<PointerMap>,
     pub(super) noexcept_index_: Slot<PointerMap>,
-    // A record of Slots ("constant stacks shared", constant_frames_h.rs).
+    // The interpreter shares these stacks through slots.
     pub(super) constant_stacks_: ConstantStacks<'a>,
     pub(super) constant_scratch_: Slot<RewindPool<ConstValueDraft<'a>>>,
     pub(super) text_literals_: Slot<Vec<Node<'a, LiteralExpr>>>,

@@ -113,7 +113,6 @@ dependencies = [
 name = "urc-lowir-opt"
 version = "0.14.2"
 dependencies = [
- "urc-asm",
  "urc-common",
  "urc-lowir",
 ]

@@ -176,7 +176,7 @@ fn fixed_array_cells_keep_the_words_at_the_same_address() {
 
 // Miri reports the write through `address` below as undefined behavior in
 // both borrow models: `StorageSlot<FlatMap>::find_address` (map_slots.rs)
-// returns the address that `FlatMap`'s probe (flat_map_h.rs) takes with
+// returns the address that `FlatMap`'s probe takes with
 // `addr_of!` through a shared reference to the slot, so it carries no write
 // permission although its doc comment allows a write. The function stays
 // for now because the unit test `flat_map_pool_recycles_across_disjoint_lifetimes`

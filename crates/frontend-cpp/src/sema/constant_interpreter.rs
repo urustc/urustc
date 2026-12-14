@@ -348,8 +348,7 @@ impl Drop for SourceSiteScope<'_, '_, '_> {
     }
 }
 
-// Each implementation stays in its mapped file. Nesting gives those files
-// access to private evaluation state and keeps other modules on the API.
+// Nested modules share private evaluation state. Other callers use the public API.
 #[path = "c_constant_expressions.rs"]
 pub(crate) mod c_constant_expressions_cpp;
 #[path = "c_static_initialization.rs"]

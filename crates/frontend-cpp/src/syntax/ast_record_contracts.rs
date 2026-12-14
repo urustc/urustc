@@ -629,9 +629,8 @@ impl AmbiguousStmt {
     }
 }
 
-// Stationary SyntaxUnit owner boundary. The grammar and exception policies
-// remain in their mapped files. Only publication and projections of the
-// self-referential parser/preprocessor members are admitted here.
+// Publish the stationary SyntaxUnit and project its self-referential
+// parser and preprocessor members.
 use super::arena_h::Arena;
 use super::internal_error_h::InternalError;
 use super::macro_expander_h::ExpansionFailure;

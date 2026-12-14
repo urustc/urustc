@@ -1,4 +1,4 @@
-// The staged SpecifierInfo (step K item C) kept from a region and
+// The staged SpecifierInfo kept from a region and
 // carried into one, and the lambda mark (item D); run under Miri in both
 // borrow models.
 use super::super::ast_names_h::Name;

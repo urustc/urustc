@@ -89,10 +89,11 @@ class Boundaries(TestCase):
             for user, dep in [('memory', 'common'), ('driver', 'c-api'),
                               ('frontend-rust', 'frontend-cpp'), ('lowir', 'codegen-native'),
                               ('frontend-cpp', 'codegen-native'), ('codegen-wasm', 'codegen-native'),
-                              ('machine', 'codegen-native'), ('machine', 'codegen-wasm')]:
+                              ('machine', 'codegen-native'), ('machine', 'codegen-wasm'),
+                              ('lowir-opt', 'asm')]:
                 members['urc-' + user]['dependencies'].append(dict(name='urc-' + dep))
             members['urc-driver']['manifest_path'].write_text('')
-            self.assertEqual(len(list(check(metadata))), 9)
+            self.assertEqual(len(list(check(metadata))), 10)
             members['urc-asm']['manifest_path'] = members['urc-lowir']['manifest_path']
             self.assertIn('urc-asm has moved outside its reviewed directory', list(check(metadata)))
             packages.pop()

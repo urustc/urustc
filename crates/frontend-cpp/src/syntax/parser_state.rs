@@ -206,8 +206,8 @@ pub struct AttributeToken {
     pub const_keyword: bool,
 }
 
-/// [`AttributeToken`] with its identities typed, for staged code (lanes'
-/// request S-1): filled by `ParserState::parse_attribute_token_ref`.
+/// [`AttributeToken`] with its identities typed, for staged code.
+/// Filled by `ParserState::parse_attribute_token_ref`.
 #[derive(Clone, Copy)]
 pub struct AttributeTokenRef<'a> {
     pub name_space: Option<&'a Identifier>,

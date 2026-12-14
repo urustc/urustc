@@ -820,7 +820,7 @@ impl<V> Drop for HeldRecord<'_, '_, V> {
 }
 
 impl<'s, V> RecordFrame<'_, 's, V> {
-    /// The migration seam's staged-to-raw direction (step K, item D): a raw
+    /// The migration seam's staged-to-raw direction: a raw
     /// receiver of a frame passed across a call (C++ `ListFrame<T>& list`)
     /// gets this frame as a [`ListFrame`] over the same records. `body`'s
     /// pushes, pops and writes are this frame's afterwards: its count is the
@@ -859,7 +859,7 @@ impl<'s, V> RecordFrame<'_, 's, V> {
 }
 
 impl<'l, T> ListFrame<'l, T> {
-    /// The migration seam's raw-to-staged direction (step K, item D): a raw
+    /// The migration seam's raw-to-staged direction: a raw
     /// caller's frame (C++ `ListFrame<T> list`, passed to a callee by
     /// reference) as a [`RecordFrame`] of brand `'s` for a staged receiver.
     /// The record frame is not dropped: it does not end the raw frame, which
@@ -1998,7 +1998,7 @@ mod list_frame_tests {
     use super::*;
     use crate::arena_h::MonotonicArenaStorage;
 
-    /// The migration seam's frame bridges (step K, item D): a raw receiver
+    /// The migration seam's frame bridges: a raw receiver
     /// pushes into a staged caller's frame, and a staged receiver into a
     /// raw caller's; the counts follow, and an unwinding receiver leaves a
     /// frame its owner still ends.

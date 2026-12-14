@@ -1,6 +1,6 @@
 //! The safe readers of the AST's array handle `syntax::Slice`: the empty
 //! value, a null-and-zero handle, iteration in both directions, `get` bounds
-//! and `as_slice`. Run under Miri as well (see the slice lane's notes).
+//! and `as_slice`. Run under Miri as well.
 use std::cell::Cell;
 use std::ptr::{self, NonNull};
 use urc_memory::arena_slice::{OptChildListCell, Slice};

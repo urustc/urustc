@@ -433,14 +433,6 @@ impl<'env, 'tu> MacroExpander<'env, 'tu> {
     }
 }
 
-// Rust cannot forward-declare inherent functions. The non-inline constructor
-// and next/read/peek_is_left_paren/pop_context/find_open_context/nesting_of/
-// chain_root/begin_inherited/start_expansion/hidden/disabled_here, invocation
-// collection and completion, push_expansion/push_barrier, substitute/emit,
-// stringize/paste_tokens/remove_placemarkers, builtin/probe replacement and
-// set_number declarations are implemented only in macro_expander_cpp.rs.
-// Those bodies live in that separate mapping; no implementation is duplicated here.
-
 // Explicit exception propagation across the two abstract C++ interfaces.
 // These variants retain the original exception payloads and catch boundaries.
 // Result carries the zero-sized marker; the thrown object is the kind.

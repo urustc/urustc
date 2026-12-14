@@ -2633,7 +2633,6 @@ impl<'env, 'a> MacroExpander<'env, 'a> {
     }
 }
 
-// The source non-inline default virtual body retains its implementation mapping.
 pub fn ExpansionEnvironment_builtin_version(spelling: &[u8], length: u32, _location: u32) -> u32 {
     ProvidedBuiltinVersion(spelling, length, false, false, false, false)
 }

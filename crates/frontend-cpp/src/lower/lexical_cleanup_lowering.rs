@@ -1,4 +1,4 @@
-//! Original lexical chains, whole-body queries and deferred/return consumers.
+//! Lexical chains, whole-body queries and deferred/return consumers.
 
 use super::ast_declarations_h::{Decl, SimpleDecl};
 use super::ast_expressions_h::Expr;

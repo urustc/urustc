@@ -354,7 +354,7 @@ impl PackPosition {
 #[repr(C)]
 pub struct Declarator {
     pub r#abstract: bool,
-    // Cleared after the declarator is linked (a cell: lanes' request S-2).
+    // Cleared after the declarator is linked.
     pub pack: Cell<PackPosition>,
     pub c_prototype_star: bool,
     pub c_nested_type_attributes: bool,
@@ -426,7 +426,7 @@ impl Initializer {
 pub struct ParameterDeclaration {
     // Both written after a C identifier-list parameter is linked (its
     // declaration list fills them): cells with the layout and read API of
-    // `ListLink` / `OptRef` (kernel request E2-5). Staged code stores
+    // `ListLink` / `OptRef`. Staged code stores
     // through the LateRecord token of the parameter's publication.
     pub specifiers: crate::compat::arena_slice::ListLinkCell<DeclSpecifier>,
     pub declarator: crate::compat::node::OptRefCell<Declarator>,

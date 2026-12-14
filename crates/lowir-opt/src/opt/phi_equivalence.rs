@@ -12,7 +12,6 @@ impl Drop for PhiComparison {
         drop(std::mem::take(&mut self.pred_input));
     }
 }
-// C++ declarations are reexports; their bodies retain the implementation mapping.
 pub use super::phi_equivalence_cpp::{
     convert_matching_phis, derive_matching_phis, diamond_at, phi_count, phi_signature,
     retype_copy_phis, same_computation, write_free,

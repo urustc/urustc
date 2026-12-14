@@ -1,4 +1,4 @@
-// Staged::tentative_with_frame (step K, item A) over a real parser: a
+// Staged::tentative_with_frame over a real parser: a
 // kept region's records stay in the caller's frame, after the commit; a
 // rewound, failed or panicking region's go with its storage. Run under
 // Miri in both borrow models.

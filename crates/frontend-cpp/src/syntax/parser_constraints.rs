@@ -11,13 +11,7 @@ use crate::compat::node::{DraftVal, Node, RefNode};
 use crate::compat::stage::{LiftRefNode, Speculated, StageList};
 use crate::compat::zeroed::Zeroed;
 
-/// The grammar functions of other files that this file calls (the callback
-/// parameters of the raw form). Those the name grammar calls too come with
-/// `NameDeps` (`primary_from_name`, `parse_expression`): each callee is
-/// declared once along the chain `CommitDeps` <- `NameDeps` <-
-/// `ConstraintDeps` <- a lane's `…Deps` (step K item D), so a lane's trait
-/// reaches the staged name and constraint functions directly and never
-/// meets two declarations of one callee.
+/// Constraint parsing inherits name and commit operations through NameDeps.
 pub(super) trait ConstraintDeps<'a, E: ParserThrown>: NameDeps<'a, E> {
     /// Parser::parse_name. `info` is the C++ out-parameter: the caller
     /// declares it, parse_name fills it.

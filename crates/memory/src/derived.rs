@@ -18,14 +18,14 @@ pub unsafe trait Derived {
     fn matches(base: &Self::Base) -> bool;
 }
 
-// Added by the forms-2 lane: a handle that keeps a graph record's provenance.
+// A handle that keeps a graph record's provenance.
 //
 // A C++ entity is allocated as its full record (`FunctionEntity`) and handed
 // around as a pointer to its base (`Entity*`); code tests the base's kind and
 // `static_cast`s back. A Rust `&Entity` cannot stand in for that pointer: it
 // covers the base's bytes only, so the record recovered from it may not be
 // read (Stacked Borrows; the syntax tree's `compat::node::Node` solves the
-// same problem for nodes, see `docs/port/pa33.md`, "linked nodes"). A
+// same problem for syntax nodes). A
 // `GraphRef` is the pointer itself, with the provenance of the whole record
 // and a lifetime, so its kind-tested downcast is defined and safe code can
 // neither keep it past the graph nor make one up.

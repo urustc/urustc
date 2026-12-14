@@ -909,7 +909,7 @@ pub use tail_link::{DeferredHead, TailLink};
 /// allocation and rewind methods of this module.
 ///
 /// It also counts the open regions and keeps the innermost one's mark
-/// (request S-5), and the table of deferred links
+/// and the table of deferred links
 /// ([`Spec::tail_link`]), so that what a rewind or a close does to them is
 /// done by the core itself.
 pub struct StageCore<'a> {

@@ -738,7 +738,7 @@ fn owned_csr_sequential_pair_and_transpose_reuse_pass_miri() {
     );
 }
 
-// Soundness hardening (Sweep I, lane t122-harden4). Each check below is
+// Each soundness check below is
 // the only thing between the input and an unchecked index in release
 // builds, so these tests also run under `cargo test --release`.
 

@@ -1,4 +1,4 @@
-//! Original constructor/destructor plans and allocation-expression consumers.
+//! Constructor/destructor plans and allocation-expression consumers.
 
 use super::aggregates_h::{
     InitializesSubaggregate, IsAggregateClass, IsSubaggregate, ListUnionMemberRef,

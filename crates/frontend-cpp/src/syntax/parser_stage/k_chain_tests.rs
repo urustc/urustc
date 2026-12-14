@@ -1,4 +1,4 @@
-// AttributeChain (step K, item 2) over a real parser; run under Miri in
+// AttributeChain over a real parser; run under Miri in
 // both borrow models.
 use super::super::ast_h::Attribute;
 use super::k3_scope_attack_tests::with_parser;
@@ -73,7 +73,7 @@ fn appends_continue_the_chain_pass_miri() {
     });
 }
 
-/// The lane form of the C++ cross-brand append: the region's attributes
+/// Cross-brand append keeps the region's attributes
 /// in their own chain, linked after the region is kept; a rewound
 /// region leaves the enclosing chain as it was.
 #[test]

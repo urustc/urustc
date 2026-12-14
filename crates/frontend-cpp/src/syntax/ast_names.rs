@@ -9,7 +9,6 @@ use crate::compat::node::OptChild;
 use std::cell::Cell;
 use std::mem::MaybeUninit;
 
-// Records whose source bodies remain pending retain opaque declarations here.
 pub mod sema {
     pub use crate::asm_statements_h::AsmProgram;
     pub use crate::entity_records_h::DataMember;
@@ -146,7 +145,7 @@ pub struct Name {
     // ill-formed (14.6p6). A copy of the name keeps the fact.
     pub dependent_qualifier: Cell<bool>,
     // Set by a C++20 type-only context rather than a written keyword.
-    // Set after the name is returned (a cell: lanes' request S-3).
+    // Set after the name is returned.
     pub typename_implied: Cell<bool>,
 }
 
@@ -172,7 +171,7 @@ fn empty_name_components() -> ! {
     panic!("name without components")
 }
 
-// Lane syntax-nodes: the C++ `*name->last()` read through the list member.
+// Read the last component of a name through its list.
 impl Name {
     /// The last component (C++ `*last()`): panics on an empty list, where
     /// the C++ dereference is undefined.

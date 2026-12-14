@@ -1,4 +1,4 @@
-// Batch 3 of the lanes' kernel requests (S-7, second half): the staged
+// The staged
 // record_parameter_base over a real parser, with a template head built
 // in safe code (its parameter list through StageArena::reserve_array):
 // no head, then a head whose type parameter is the name (the base is

@@ -51,8 +51,7 @@ pub struct Stmt {
     // are the selection statement's (see Analyzer::compound).
     pub selection_init: bool,
     // Syntax from this function alone, recorded on its outer compound.
-    // Set after the compound statement is returned (a cell: lanes' request
-    // E2-7; Stmt is no longer Copy).
+    // Set after the compound statement is returned.
     pub function_body_syntax: Cell<u8>,
     pub c_float_settings: u8,
     pub location: u32,
@@ -1156,7 +1155,7 @@ impl crate::compat::node::DraftCopy for ValueStmt {
     }
 }
 
-// Member-wise zero values (step K, item D): every member's Zeroed,
+// Member-wise zero values: every member's Zeroed,
 // the value Staged::draft/node writes (C++ make<T>() and its member
 // initializers; members C++ leaves indeterminate are zero too).
 impl crate::compat::zeroed::Zeroed for AmbiguousStmt {

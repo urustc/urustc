@@ -98,7 +98,7 @@ pub(super) fn declarator_name<'s>(
 }
 
 /// Parser::is_function_declarator.
-#[allow(dead_code)] // for the staged callers (lanes D2, T)
+#[allow(dead_code)]
 pub(super) fn is_function_declarator(declarator: Option<RefNode<'_, Declarator>>) -> bool {
     match declarator {
         Some(part) => declarator_name(Some(part)).is_some() && first_derivation(&part) == 1,
@@ -107,7 +107,7 @@ pub(super) fn is_function_declarator(declarator: Option<RefNode<'_, Declarator>>
 }
 
 /// A C identifier-list clause with the late tokens of its parameters, in the
-/// clause's order (kernel request E2-5): the clause whose parameters a
+/// clause's order: the clause whose parameters a
 /// function definition's declaration list fills (C++
 /// parse_c_parameter_declarations walks the declarator to it and stores each
 /// parameter's `specifiers` and `declarator`), and for each parameter the
@@ -120,7 +120,7 @@ pub(super) type CIdentifierList<'s> = (
 );
 
 /// The lift marker of a [`CIdentifierList`], for a region that returns one.
-#[allow(dead_code)] // lane D2's regions around parse_declarator_c
+#[allow(dead_code)]
 pub(super) type LiftCIdentifierList = (
     LiftRefNode<ParameterClause>,
     LiftVec<LiftLateRecord<ParameterDeclaration>>,
@@ -181,10 +181,7 @@ pub(super) trait DeclaratorDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
         info: &mut SpecifierInfo<'a, Linked<'s>>,
         context: TypeIdContext,
     ) -> Result<bool, ParserFailure<E>>;
-    /// Parser::add_default_c_int: C's implicit `int`. The specifier parser's
-    /// staged form is `Staged::add_default_c_int` (no Deps bound); the
-    /// parameter grammar calls it directly once the lanes merge, and this
-    /// method and its shim go.
+    /// Supply implicit `int` in C parameter declarations.
     fn add_default_c_int<'s>(
         list: &mut RecordFrame<'_, 's, DeclSpecifier>,
         info: &mut SpecifierInfo<'a, Linked<'s>>,
@@ -192,15 +189,14 @@ pub(super) trait DeclaratorDeps<'a, E: ParserThrown>: ConstraintDeps<'a, E> {
     ) -> Result<(), BadAlloc>;
 }
 
-// Queries that call no grammar function of another file: callable as
-// `Self::f` from every lane's `impl` block.
+// These queries need no grammar callbacks.
 impl<'a, E: ParserThrown, G> Staged<'a, E, G> {
     /// generic_parameters' InventFunctionParameters for a staged caller
-    /// (kernel request E2-6; C++ `InventFunctionParameters(arena_,
+    /// (C++ `InventFunctionParameters(arena_,
     /// *identifiers_, parameters, head, site)`): the handle's arena and the
     /// parser's identifier table; the failures map to the parser's as the
     /// raw caller maps them.
-    #[allow(dead_code)] // lane E2's invent_lambda_parameters
+    #[allow(dead_code)]
     #[inline(always)]
     pub(super) fn invent_function_parameters<'s>(
         this: &Ps<'_, 's, 'a, E>,
@@ -840,7 +836,7 @@ impl<'a, E: ParserThrown, G: DeclaratorDeps<'a, E>> Staged<'a, E, G> {
     /// parse_c_parameter_declarations): the declarator with the
     /// [`CIdentifierList`] of each identifier-list clause in it (its own
     /// suffixes and its nested declarators', in the order they were parsed).
-    #[allow(dead_code)] // lane D2's parse_init_declarator
+    #[allow(dead_code)]
     #[inline(always)]
     #[allow(clippy::type_complexity)]
     pub(super) fn parse_declarator_c<'s>(

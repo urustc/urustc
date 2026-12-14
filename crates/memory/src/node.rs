@@ -395,7 +395,6 @@ const _: () = assert!(size_of::<Option<Node<'static, u8>>>() == size_of::<*mut u
 const _: () = assert!(size_of::<Child<u8>>() == size_of::<*mut u8>());
 const _: () = assert!(size_of::<OptChild<u8>>() == size_of::<*mut u8>());
 
-// Added by lane syntax-forms: a node under construction.
 /// A node record under construction: storage its maker has just allocated
 /// and filled with a whole, initialised `T`, which nothing else addresses
 /// until construction ends. It derefs mutably, so the maker reads and writes
@@ -1135,9 +1134,7 @@ impl HeadArms {
 /// plain data through a projection that reaches into a head
 /// (`DraftVal::set` on a head field, `DraftVal::set_sub_kind`,
 /// `DraftVal::sub_mut`, `DraftVal::update_tagged_head` on a tagged pointer
-/// nested in the head): they write there without the head's check. See
-/// "TaggedHead declared arm (AST contracts lane)" in the leaf review
-/// findings.
+/// nested in the head): they write there without the head's check.
 pub trait TaggedHead: Sized {
     /// The members the arm reads and the cases that select each arm.
     const ARMS: HeadArms;

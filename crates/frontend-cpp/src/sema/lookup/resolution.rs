@@ -278,7 +278,7 @@ enum OverloadTarget<'g> {
     Variant(ArenaNode<'g, OverloadVariant<'g>>),
 }
 
-// Added by the namelookup lane: the analyzer's names_ owner lends the lookup
+// The analyzer's names_ owner lends the lookup
 // it addresses as &NameLookup (`self.names_.find(..)`). Every NameLookup
 // method takes &self and lends no reference into a changing member past its
 // call, so shared borrows of the lookup may overlap freely.

@@ -1,5 +1,4 @@
-//! Original owner/nested declarations and inline bodies. Out-of-line bodies
-//! remain in their frozen implementation mappings.
+//! State and scopes used while lowering a function to LowIR.
 
 use super::ast_expressions_h::{BinaryExpr, ConditionalExpr, Expr};
 use super::ast_statements_h::{Stmt, TryStmt};

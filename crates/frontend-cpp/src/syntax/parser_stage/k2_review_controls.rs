@@ -183,7 +183,7 @@ fn kr2_s1_orders_pass() {
     });
 }
 
-// Batch 3 of the lanes' kernel requests: the branded read of an enum
+// The branded read of an enum
 // scope's definition (D2, parse_using's `using enum`).
 #[test]
 fn staged_enum_definition_read_pass_miri() {

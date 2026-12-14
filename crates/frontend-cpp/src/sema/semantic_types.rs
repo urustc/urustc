@@ -114,7 +114,7 @@ impl TypeLayoutFlags {
     }
 }
 
-/// An interned type. The type table (`TypeTable`, type_table_cpp.rs) is the
+/// An interned type. The type table (`TypeTable`) is the
 /// only maker of these records (`Type::new_in_table` is sealed to `super`),
 /// and every published record lives stationary in the table's monotonic arena
 /// for the life of the semantic unit.

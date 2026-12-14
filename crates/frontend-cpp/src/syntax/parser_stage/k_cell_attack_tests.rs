@@ -1,4 +1,4 @@
-// Attacks on the state's pointer cells (step K, item 1), safe code over a
+// Attacks on the state's pointer cells, safe code over a
 // real parser; run under Miri in both borrow models. The pending
 // attributes outlive a handle (and a root borrow), so a stored node must
 // be a node of the syntax arena, and a restore drops one its rewind

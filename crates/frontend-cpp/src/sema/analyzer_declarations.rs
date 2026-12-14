@@ -395,8 +395,6 @@ impl<'a> Analyzer<'a> {
     }
 }
 
-// Original external semantic phase declarations; pending and uncredited.
-
 impl<'a> super::analyzer_h::Analyzer<'a> {
     pub(super) fn check_type_name_conflict(
         &self,
