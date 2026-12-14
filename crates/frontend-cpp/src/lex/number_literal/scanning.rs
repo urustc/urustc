@@ -13,9 +13,14 @@ use super::ud_suffix_h::IsUserDefinedSuffix;
 use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::{BadAlloc, host_float};
 
-// strtof/strtod use Rust's identical IEEE types. x87's ten value bytes are
-// captured by compat::host_float; its six padding bytes are zeroed below.
-const kLongDoubleValueBytes: usize = 10;
+// A SysV host can expose x87 instructions while executing them at binary64
+// precision. Check both exponent range and the low significand bit once.
+#[cfg(not(target_os = "wasi"))]
+static EXTENDED_HOST: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+    host_float::scan_long_double(c"0x1.0000000000000002p1024")
+        == [1, 0, 0, 0, 0, 0, 0, 0x80, 0xff, 0x43]
+});
+
 struct IntegerSuffix {
     is_unsigned: bool,
     longs: u32,
@@ -697,33 +702,28 @@ pub fn ScanFloatingValueForTarget(
             Ok(!value.is_infinite())
         }
         FundamentalType::LongDouble => {
-            #[cfg(target_os = "wasi")]
-            {
-                let mut low = 0;
-                let mut high = 0;
-                let finite = crate::compat::cpp_try!(ScanInterchangeLiteral(
-                    scratch,
-                    &super::interchange_float_h::kExtended80,
-                    &mut low,
-                    &mut high,
-                ));
-                bytes[..16].fill(0);
-                bytes[..8].copy_from_slice(&low.to_ne_bytes());
-                bytes[8..10].copy_from_slice(&high.to_ne_bytes()[..2]);
-                Ok(finite)
-            }
+            bytes[..16].fill(0);
             #[cfg(not(target_os = "wasi"))]
-            let text = std::ffi::CStr::from_bytes_until_nul(scratch.as_bytes_with_nul()).unwrap();
-            #[cfg(not(target_os = "wasi"))]
-            let value = host_float::scan_long_double(text);
-            #[cfg(not(target_os = "wasi"))]
-            {
-                bytes[..16].fill(0);
-                bytes[..kLongDoubleValueBytes].copy_from_slice(&value);
+            if *EXTENDED_HOST {
+                let text =
+                    std::ffi::CStr::from_bytes_until_nul(scratch.as_bytes_with_nul()).unwrap();
+                let value = host_float::scan_long_double(text);
+                bytes[..10].copy_from_slice(&value);
                 let significand = u64::from_ne_bytes(value[..8].try_into().unwrap());
                 let exponent = u16::from_ne_bytes(value[8..10].try_into().unwrap());
-                Ok(!(exponent & 0x7FFF == 0x7FFF && significand == 0x8000000000000000))
+                return Ok(!(exponent & 0x7FFF == 0x7FFF && significand == 0x8000000000000000));
             }
+            let mut low = 0;
+            let mut high = 0;
+            let finite = crate::compat::cpp_try!(ScanInterchangeLiteral(
+                scratch,
+                &super::interchange_float_h::kExtended80,
+                &mut low,
+                &mut high,
+            ));
+            bytes[..8].copy_from_slice(&low.to_ne_bytes());
+            bytes[8..10].copy_from_slice(&high.to_ne_bytes()[..2]);
+            Ok(finite)
         }
         _ => {
             let text = std::ffi::CStr::from_bytes_until_nul(scratch.as_bytes_with_nul()).unwrap();
