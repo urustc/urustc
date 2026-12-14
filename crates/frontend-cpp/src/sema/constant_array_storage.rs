@@ -190,6 +190,35 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         Ok(zero)
     }
 
+    // A member's elements can outlive its constructor frame. Keep them with
+    // their owner when the constructor releases its scratch storage.
+    pub(super) fn allocate_array_prefix(
+        &mut self,
+        ty: &'a Type,
+        target: &ConstPlace<'a>,
+        capacity: usize,
+        location: u32,
+    ) -> Result<Option<TaggedPoolAddr>, AnalyzerFailure> {
+        if self.frames_.len() != self.first_frame_ {
+            let Some(root) = self.root_type(target, location)? else {
+                return Ok(None);
+            };
+            if target.offset != 0 || !ptr::eq(root.unqualified_type(), ty.unqualified_type()) {
+                self.retain_mutable_allocation()?;
+                let storage = self.class_storage()?;
+                return Ok(Some(cpp_try!(
+                    storage
+                        .mutable_arena
+                        .alloc_slice_fill(capacity, ConstValueDraft::zero())
+                )));
+            }
+        }
+        Ok(Some(cpp_try!(
+            self.arena_
+                .alloc_slice_fill(capacity, ConstValueDraft::zero())
+        )))
+    }
+
     #[inline(never)]
     pub(super) fn aggregate_array(
         &mut self,
@@ -220,27 +249,10 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                     Message::new(c"constant evaluation exceeds its storage budget"),
                 ));
             }
-            let mut use_mutable = false;
-            if self.frames_.len() != self.first_frame_ {
-                let Some(root) = cpp_try!(self.root_type(target, location)) else {
-                    return Ok(false);
-                };
-                if target.offset != 0 || !ptr::eq(root.unqualified_type(), ty.unqualified_type()) {
-                    cpp_try!(self.retain_mutable_allocation());
-                    use_mutable = true;
-                }
-            }
-            let elements = if use_mutable {
-                cpp_try!(
-                    self.class_storage()?
-                        .mutable_arena
-                        .alloc_slice_fill(capacity as usize, ConstValueDraft::zero())
-                )
-            } else {
-                cpp_try!(
-                    self.arena_
-                        .alloc_slice_fill(capacity as usize, ConstValueDraft::zero())
-                )
+            let Some(elements) =
+                self.allocate_array_prefix(ty, target, capacity as usize, location)?
+            else {
+                return Ok(false);
             };
             self.pool_with_mut(value_addr, |v| {
                 v.set_pool_elements(elements, 0);

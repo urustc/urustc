@@ -981,10 +981,11 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         }
         if self.pool_get(array).flags & kArrayPrefix != 0 {
             let count = ty.bound.min(u64::from(units.count())) as u32;
-            let elements = cpp_try!(
-                self.arena_
-                    .alloc_slice_fill(count as usize, ConstValueDraft::zero())
-            );
+            let Some(elements) =
+                self.allocate_array_prefix(ty, target, count as usize, location)?
+            else {
+                return Ok(false);
+            };
             self.pool_with_mut(array, |v| {
                 v.set_pool_elements(elements, count);
                 v.flags |= kArrayTailZero;
@@ -1224,27 +1225,10 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                     Message::new(c"constant evaluation exceeds its storage budget"),
                 ));
             }
-            let mut use_mutable = false;
-            if self.frames_.len() != self.first_frame_ {
-                let Some(root) = cpp_try!(self.root_type(target, location)) else {
-                    return Ok(false);
-                };
-                if target.offset != 0 || !ptr::eq(root.unqualified_type(), ty.unqualified_type()) {
-                    cpp_try!(self.retain_mutable_allocation());
-                    use_mutable = true;
-                }
-            }
-            let elements = if use_mutable {
-                cpp_try!(
-                    cpp_try!(self.class_storage())
-                        .mutable_arena
-                        .alloc_slice_fill(capacity as usize, ConstValueDraft::zero())
-                )
-            } else {
-                cpp_try!(
-                    self.arena_
-                        .alloc_slice_fill(capacity as usize, ConstValueDraft::zero())
-                )
+            let Some(elements) =
+                self.allocate_array_prefix(ty, target, capacity as usize, location)?
+            else {
+                return Ok(false);
             };
             self.pool_with_mut(value_addr, |v| {
                 v.set_pool_elements(elements, 0);
