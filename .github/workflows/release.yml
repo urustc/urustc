@@ -1,0 +1,188 @@
+name: Release
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'tools/*release*.py'
+      - 'tools/wasm.sh'
+      - 'doc/release-licenses/**'
+      - 'crates/host/**'
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  source:
+    name: Source archives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if [[ "$GITHUB_EVENT_NAME" = push && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::The tag must match $tag from Cargo.toml"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Package the tagged sources and the active test suite
+        run: |
+          python3 -m unittest discover -s tools -p 'test_release.py'
+          python3 tools/release.py sources --output "$RUNNER_TEMP/upload"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-sources
+          path: ${{ runner.temp }}/upload/
+          if-no-files-found: error
+
+  native:
+    needs: source
+    name: ${{ matrix.platform }} tools and library
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - platform: macos-x86_64
+            runner: macos-26-intel
+          - platform: macos-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      TAG: ${{ needs.source.outputs.tag }}
+      CPPGM_STDLIB_FLAGS: ''
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: ./.github/actions/rust
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-sources
+          path: ${{ runner.temp }}/input
+      - name: Build the source-only archive
+        run: |
+          if [[ "$RUNNER_OS" = macOS ]]; then cxx=clang++; else cxx=g++; fi
+          export CPPGM_BUILD_HOST_CXX="/usr/bin/$cxx"
+          echo "CPPGM_BUILD_HOST_CXX=$CPPGM_BUILD_HOST_CXX" >> "$GITHUB_ENV"
+          rustup component add rust-docs
+          tar -xzf "$RUNNER_TEMP/input/urustc-$TAG-source.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/urustc-$TAG"
+          cargo build --release --locked --workspace --offline
+          cargo rustc --release --locked --offline -p urc-c-api --lib --crate-type staticlib,cdylib
+      - name: Package and test downloads on the native runner
+        run: |
+          python3 tools/release.py "$PLATFORM" --tag "$TAG" --cxx "$CPPGM_BUILD_HOST_CXX" \
+            --build "$RUNNER_TEMP/urustc-$TAG/target/release" --output "$RUNNER_TEMP/upload"
+          python3 tools/check_release.py "$PLATFORM" --cxx "$CPPGM_BUILD_HOST_CXX" --output "$RUNNER_TEMP/upload"
+      - name: Run the packaged tests without a Git checkout
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          mkdir "$RUNNER_TEMP/tests"
+          tar -xzf "$RUNNER_TEMP/input/urustc-$TAG-source-with-tests.tar.gz" -C "$RUNNER_TEMP/tests"
+          cd "$RUNNER_TEMP/tests/urustc-$TAG"
+          make validation BIN_DIR="$RUNNER_TEMP/urustc-$TAG/target/release" FEATURES="preprocessing-tokens cpp-syntax"
+          python3 tools/export_assignment.py utf8-decode "$RUNNER_TEMP/student"
+          cargo check --locked --offline --workspace --all-targets
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ matrix.platform }}
+          path: ${{ runner.temp }}/upload/
+          if-no-files-found: error
+
+  wasi:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CPPGM_BUILD_HOST_CXX: /usr/bin/g++
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - name: Build and exercise all WASI commands
+        run: |
+          rustup target add wasm32-wasip1
+          rustup component add rust-docs
+          perl validation/suite/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
+          export WASI_SDK_PATH="$RUNNER_TEMP/wasm-tools/wasi-sdk"
+          export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH"
+          sh tools/wasm.sh --all-tools
+          python3 tools/release.py wasm32-wasip1 --cxx "$CPPGM_BUILD_HOST_CXX" \
+            --build target/wasm32-wasip1/release --output "$RUNNER_TEMP/upload"
+          python3 tools/check_release.py wasm32-wasip1 --output "$RUNNER_TEMP/upload"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-wasm32-wasip1
+          path: ${{ runner.temp }}/upload/
+          if-no-files-found: error
+
+  assemble:
+    name: Verify all seven downloads
+    needs: [source, native, wasi]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/assets
+      - run: python3 tools/release.py verify --output "$RUNNER_TEMP/assets"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-downloads
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: assemble
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-downloads
+      - name: Publish a verified development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<'NOTES'
+          This development release compiles C and C++. The Rust frontend and self-compilation are in development.
+
+          Native downloads include urc, its urustc and cppgm aliases, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes nine Preview 1 commands.
+
+          Choose the source archive for a standalone build or source-with-tests for the active compliance suite, benchmarks and lesson exports. SHA256SUMS covers all seven archives and their provenance files.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+            --title "urustc $GITHUB_REF_NAME" --notes-file notes.md ./*.tar.gz ./*-provenance.json SHA256SUMS
+          gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft=false --latest=false

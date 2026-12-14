@@ -4,3 +4,6 @@ validation/suite/*/tests/** linguist-vendored
 validation/suite/scripts/tests/** !linguist-vendored
 validation/suite/*/grammar/** linguist-vendored
 validation/suite/third_party/** linguist-vendored
+
+# Preserve upstream notices byte-for-byte against their recorded hashes.
+doc/release-licenses/*.txt -text whitespace=-blank-at-eof
