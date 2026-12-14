@@ -2,7 +2,7 @@
 
 //! Allocation requests and cleanup for both LowIR spelling-table owners.
 use crate::recorder::{record, trace};
-use urc_driver::{arena_h::Arena, lowir_name_table_h::NameTable};
+use urc_memory::{arena_h::Arena, lowir_name_table_h::NameTable};
 
 #[test]
 fn lowir_name_table_failure_unwinds_index_entries_and_arena_in_order() {

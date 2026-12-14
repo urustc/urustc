@@ -8,8 +8,8 @@ mod cleanroom_containers_trace;
 use cleanroom_containers_trace::{
     Allocator, Event, Fail, Mark, Rel, Req, Rng, mark, trace, trace_failing,
 };
-use urc_driver::compat::byte_string::StringError;
-use urc_driver::compat::deque::Deque;
+use urc_memory::byte_string::StringError;
+use urc_memory::deque::Deque;
 
 #[global_allocator]
 static ALLOCATOR: Allocator = Allocator::new();

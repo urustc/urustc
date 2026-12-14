@@ -4,10 +4,10 @@
 //! sequences (including the measured C++ examples), failure injection and
 //! destruction order.
 use std::cell::RefCell;
-use urc_driver::compat::BadAlloc;
-use urc_driver::compat::byte_string::{ByteString, StringError};
-use urc_driver::compat::probe_allocator::ProbeAllocator;
-use urc_driver::compat::{sequence, vector};
+use urc_memory::BadAlloc;
+use urc_memory::byte_string::{ByteString, StringError};
+use urc_memory::owned::probe_allocator::ProbeAllocator;
+use urc_memory::{sequence, vector};
 
 pub mod cleanroom_algo_common;
 use cleanroom_algo_common::{Event, NONE, Recorder, watch};

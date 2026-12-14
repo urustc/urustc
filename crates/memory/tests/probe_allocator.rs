@@ -4,7 +4,7 @@
 use std::alloc::Layout;
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use urc_driver::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
+use urc_memory::owned::probe_allocator::{AllocationPolicy, ProbeAllocator};
 
 thread_local! {
     static WATCH: Cell<bool> = const { Cell::new(false) };

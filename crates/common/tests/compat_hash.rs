@@ -3,8 +3,8 @@
 //! The byte hash (MurmurHash64A with the host std::hash seed) and the
 //! bucket-count list.
 use std::hash::{Hash, Hasher};
-use urc_driver::compat::hash_map::{CppHasher, MapKey, PathKey};
-use urc_driver::compat::prime_rehash::PRIMES;
+use urc_common::compat::hash_map::{CppHasher, MapKey, PathKey};
+use urc_common::compat::prime_rehash::PRIMES;
 
 const VECTORS: &[(&[u8], u64)] = &[
     (b"", 0x553e93901e462a6e),

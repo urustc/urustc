@@ -5,6 +5,7 @@
 //! after every insertion, erasure and rehash; request traces check node and
 //! bucket-array requests, growth points and failure handling.
 
+#[path = "../../memory/tests/cleanroom_containers_trace/mod.rs"]
 mod cleanroom_containers_trace;
 
 use cleanroom_containers_trace::{
@@ -12,14 +13,14 @@ use cleanroom_containers_trace::{
 };
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use urc_driver::compat::BadAlloc;
-use urc_driver::compat::byte_string::{ByteString, StringError};
-use urc_driver::compat::hash_map::{MapKey, PathKey};
-use urc_driver::compat::integer_map::IntegerMap;
-use urc_driver::compat::pointer_set::PointerSet;
-use urc_driver::compat::prime_rehash::PRIMES;
-use urc_driver::compat::u32_map::UnorderedU32Map;
-use urc_driver::compat::unordered_set::{SetKey, StaticSetInsert, UnorderedSet};
+use urc_common::compat::BadAlloc;
+use urc_common::compat::byte_string::{ByteString, StringError};
+use urc_common::compat::hash_map::{MapKey, PathKey};
+use urc_common::compat::integer_map::IntegerMap;
+use urc_common::compat::pointer_set::PointerSet;
+use urc_common::compat::prime_rehash::PRIMES;
+use urc_common::compat::u32_map::UnorderedU32Map;
+use urc_common::compat::unordered_set::{SetKey, StaticSetInsert, UnorderedSet};
 
 #[global_allocator]
 static ALLOCATOR: Allocator = Allocator::new();

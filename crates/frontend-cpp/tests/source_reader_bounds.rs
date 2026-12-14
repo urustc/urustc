@@ -1,6 +1,6 @@
-use urc_driver::compat::byte_string::ByteString;
-use urc_driver::source_buffer_h::{SourceBuffer, SourceFailure};
-use urc_driver::translation_reader_h::{TranslationReader, kEndOfSource};
+use urc_common::compat::byte_string::ByteString;
+use urc_frontend_cpp::source_buffer_h::{SourceBuffer, SourceFailure};
+use urc_frontend_cpp::translation_reader_h::{TranslationReader, kEndOfSource};
 
 #[test]
 fn readers_bound_fast_accesses_by_the_retained_source() {

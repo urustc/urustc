@@ -7,7 +7,7 @@
 use std::alloc::Layout;
 use std::cell::Cell;
 use std::io::Write;
-use urc_driver::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
+use urc_common::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
 
 const CAPACITY: usize = 1024;
 

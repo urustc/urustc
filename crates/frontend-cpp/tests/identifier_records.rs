@@ -1,7 +1,7 @@
 use std::ptr;
-use urc_driver::arena_h::{Arena, MonotonicArena};
-use urc_driver::identifier_table_h::{Identifier, IdentifierTable};
-use urc_driver::token_kind_h::TokenKind;
+use urc_frontend_cpp::identifier_table_h::{Identifier, IdentifierTable};
+use urc_frontend_cpp::token_kind_h::TokenKind;
+use urc_memory::arena_h::{Arena, MonotonicArena};
 
 #[test]
 fn interned_references_are_unique_and_survive_growth() {
@@ -34,9 +34,9 @@ fn interned_references_are_unique_and_survive_growth() {
 
 #[test]
 fn preprocessor_state_cells_change_after_interning() {
-    use urc_driver::arena_h::MonotonicArenaStorage;
-    use urc_driver::macro_definition_cpp::MakeBuiltinMacro;
-    use urc_driver::macro_definition_h::BuiltinMacro;
+    use urc_frontend_cpp::macro_definition_cpp::MakeBuiltinMacro;
+    use urc_frontend_cpp::macro_definition_h::BuiltinMacro;
+    use urc_memory::arena_h::MonotonicArenaStorage;
     let mut owner = MonotonicArenaStorage::new();
     let arena = owner.monotonic();
     let table = IdentifierTable::new(arena).unwrap();

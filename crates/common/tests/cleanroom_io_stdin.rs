@@ -7,15 +7,15 @@
 #![cfg(not(miri))]
 use std::alloc::Layout;
 use std::cell::{Cell, RefCell};
-use urc_driver::compat::borrowed_stdio::standard_files;
-use urc_driver::compat::byte_string::ByteString;
-use urc_driver::compat::host_file::StdinRedirect;
-use urc_driver::compat::output_stream::OutputStream;
-use urc_driver::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
-use urc_driver::compat::standard_streams::{
+use urc_common::compat::borrowed_stdio::standard_files;
+use urc_common::compat::byte_string::ByteString;
+use urc_common::compat::host_file::StdinRedirect;
+use urc_common::compat::output_stream::OutputStream;
+use urc_common::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
+use urc_common::compat::standard_streams::{
     StandardInput, clear_c_standard_errors, standard_buffers,
 };
-use urc_driver::compat::stream::DiagnosticStream;
+use urc_common::compat::stream::DiagnosticStream;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Event {

@@ -3,13 +3,13 @@
 //! code, on nodes built the way the analyzer builds them (a zeroed draft of
 //! the record, its members set, published as the record its kind names).
 //! Run under Miri with Stacked Borrows and Tree Borrows.
-use urc_driver::arena_h::Arena;
-use urc_driver::ast_expressions_h::{
+use urc_common::compat::arena_h::DiscardArena;
+use urc_common::compat::node::Node;
+use urc_frontend_cpp::ast_expressions_h::{
     BinaryExpr, Expr, ExprKind, KeywordLiteralExpr, ParenExpr, UnaryExpr,
 };
-use urc_driver::compat::arena_h::DiscardArena;
-use urc_driver::compat::node::Node;
-use urc_driver::token_kind_h::TokenKind;
+use urc_frontend_cpp::token_kind_h::TokenKind;
+use urc_memory::arena_h::Arena;
 
 const LOCATION: u32 = 7;
 

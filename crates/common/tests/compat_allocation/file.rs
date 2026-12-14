@@ -2,9 +2,9 @@
 
 //! The read failure of a directory, through both read paths.
 use crate::recorder::{record, trace};
-use urc_driver::compat::byte_string::{ByteString, StringError};
-use urc_driver::compat::file_input::{FileInput, FileReadFailure, IoErrorCategory, IoFailure};
-use urc_driver::compat::stream::InputStreamBuffer;
+use urc_common::compat::byte_string::{ByteString, StringError};
+use urc_common::compat::file_input::{FileInput, FileReadFailure, IoErrorCategory, IoFailure};
+use urc_common::compat::stream::InputStreamBuffer;
 
 fn open_directory() -> FileInput {
     let path = ByteString::from_bytes(env!("CARGO_TARGET_TMPDIR").as_bytes()).unwrap();

@@ -6,8 +6,8 @@ use crate::recorder::{Event, echo_from_now, record, record_with, trace};
 use std::cell::Cell;
 use std::os::unix::process::ExitStatusExt;
 use std::process::Command;
-use urc_driver::compat::byte_string::{ByteString, StringError};
-use urc_driver::compat::hash_map::{MapKey, PathKey, UnorderedMap};
+use urc_common::compat::byte_string::{ByteString, StringError};
+use urc_common::compat::hash_map::{MapKey, PathKey, UnorderedMap};
 
 thread_local! {
     static HASHES: Cell<usize> = const { Cell::new(0) };

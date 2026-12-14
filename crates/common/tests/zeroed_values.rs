@@ -5,10 +5,10 @@ use std::cell::Cell;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 use std::ptr::NonNull;
-use urc_driver::ast_names_h::Slice;
-use urc_driver::compat::arena_link::Link;
-use urc_driver::compat::reentrant::Slot;
-use urc_driver::compat::zeroed::{Zeroed, zeroed};
+use urc_common::compat::arena_link::Link;
+use urc_common::compat::arena_slice::Slice;
+use urc_common::compat::reentrant::Slot;
+use urc_common::compat::zeroed::{Zeroed, zeroed};
 
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq)]

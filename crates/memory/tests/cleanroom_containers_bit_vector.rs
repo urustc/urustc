@@ -8,8 +8,8 @@ mod cleanroom_containers_trace;
 use cleanroom_containers_trace::{
     Allocator, Event, Fail, Mark, Rel, Req, Rng, mark, trace, trace_failing,
 };
-use urc_driver::compat::bit_vector::BitVector;
-use urc_driver::compat::byte_string::StringError;
+use urc_memory::bit_vector::BitVector;
+use urc_memory::byte_string::StringError;
 
 #[global_allocator]
 static ALLOCATOR: Allocator = Allocator::new();
@@ -234,7 +234,6 @@ fn failed_growth_changes_nothing() {
 }
 
 #[test]
-#[ignore = "needs RuntimeError from the merged build"]
 fn oversized_resize_reports_the_fill_insert_length_error() {
     let mut vector = BitVector::filled(10, false).unwrap();
     match vector.resize(PMAX, true) {

@@ -7,10 +7,11 @@
 //! move must land in a placeholder, and the comparator panics if it ever
 //! sees one. Each implementation must produce the model's final arrangement
 //! and the model's exact comparison sequence.
-use urc_driver::compat::byte_string::ByteString;
-use urc_driver::compat::probe_allocator::ProbeAllocator;
-use urc_driver::compat::{heap, sort, sort_move, string_sort};
+use urc_common::compat::byte_string::ByteString;
+use urc_common::compat::probe_allocator::ProbeAllocator;
+use urc_common::compat::{heap, sort, sort_move, string_sort};
 
+#[path = "../../memory/tests/cleanroom_algo_common/mod.rs"]
 pub mod cleanroom_algo_common;
 use cleanroom_algo_common::{MIRI, NONE, Recorder, Rng, shapes, watch};
 

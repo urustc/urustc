@@ -1,4 +1,4 @@
-use urc_driver::compat::vector;
+use urc_memory::vector;
 
 #[test]
 fn assign_retains_capacity_and_initializes_the_complete_output() {

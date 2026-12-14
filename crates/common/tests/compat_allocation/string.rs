@@ -2,7 +2,7 @@
 
 //! ByteString insertion and resize-and-overwrite.
 use crate::recorder::{record, requests, trace};
-use urc_driver::compat::byte_string::{ByteString, StringError};
+use urc_common::compat::byte_string::{ByteString, StringError};
 
 fn string(bytes: &[u8]) -> ByteString {
     ByteString::from_bytes(bytes).unwrap()

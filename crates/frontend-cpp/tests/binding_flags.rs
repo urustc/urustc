@@ -1,4 +1,4 @@
-use urc_driver::semantic_graph_h::{Binding, BindingKind};
+use urc_frontend_cpp::semantic_graph_h::{Binding, BindingKind};
 
 #[test]
 fn source_bitfields_match_size_and_preserve_each_other() {

@@ -9,17 +9,17 @@ use std::alloc::Layout;
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::sync::Mutex;
-use urc_driver::compat::BadAlloc;
-use urc_driver::compat::RuntimeError;
-use urc_driver::compat::byte_string::{ByteString, StringError};
-use urc_driver::compat::decimal;
-use urc_driver::compat::file_output::FileOutput;
-use urc_driver::compat::float_input::FloatInput;
-use urc_driver::compat::host_metrics::{decimal_long, default_float};
-use urc_driver::compat::output_stream::{ClassicOutputStream, OutputStream, OutputStreamBuffer};
-use urc_driver::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
-use urc_driver::compat::shared::{InplaceShared, Shared};
-use urc_driver::compat::stream::DiagnosticStream;
+use urc_common::compat::BadAlloc;
+use urc_common::compat::RuntimeError;
+use urc_common::compat::byte_string::{ByteString, StringError};
+use urc_common::compat::decimal;
+use urc_common::compat::file_output::FileOutput;
+use urc_common::compat::float_input::FloatInput;
+use urc_common::compat::host_metrics::{decimal_long, default_float};
+use urc_common::compat::output_stream::{ClassicOutputStream, OutputStream, OutputStreamBuffer};
+use urc_common::compat::probe_allocator::{AllocationPolicy, ProbeAllocator};
+use urc_common::compat::shared::{InplaceShared, Shared};
+use urc_common::compat::stream::DiagnosticStream;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Event {
@@ -832,7 +832,7 @@ fn reference_scratch(input: &[u8]) -> Option<Vec<u8>> {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn float_input_matches_the_c_library_on_generated_text() {
-    use urc_driver::compat::long_double::{scan_double_value, scan_float_value};
+    use urc_common::compat::long_double::{scan_double_value, scan_float_value};
     let alphabet = b"0000123456789..eE+- x";
     let mut state = 0x2545_f491_4f6c_dd1du64;
     let mut next = || {
@@ -1138,7 +1138,7 @@ fn file_output_partial_write_keeps_and_rewrites_the_pending_bytes() {
     use std::io::Read;
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::OpenOptionsExt;
-    use urc_driver::compat::host_file::{make_fifo, set_nonblocking, set_pipe_capacity};
+    use urc_common::compat::host_file::{make_fifo, set_nonblocking, set_pipe_capacity};
     let _serial = FILES.lock().unwrap();
     let fifo = scratch_path("fifo");
     let _ = std::fs::remove_file(&fifo);
