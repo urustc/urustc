@@ -104,6 +104,7 @@ impl Work<'_> {
                         kind:
                             RegionCoercion::CallInput
                             | RegionCoercion::SameShape
+                            | RegionCoercion::ArrayToSlice
                             | RegionCoercion::Reborrow
                             | RegionCoercion::LocalInput,
                         ..
@@ -128,7 +129,10 @@ impl Work<'_> {
                 }
                 let (def, a, b, args, other_args) = match (types.get(left), types.get(right)) {
                     (Shape::Reference(_, _, x), Shape::Reference(_, _, y))
-                    | (Shape::Slice(x), Shape::Slice(y)) => {
+                    | (Shape::Slice(x), Shape::Slice(y))
+                    | (Shape::Array(x, _) | Shape::DependentArray(x, _), Shape::Slice(y))
+                    | (Shape::Array(x, _), Shape::Array(y, _))
+                    | (Shape::DependentArray(x, _), Shape::DependentArray(y, _)) => {
                         pairs.push((x, y));
                         continue;
                     }
