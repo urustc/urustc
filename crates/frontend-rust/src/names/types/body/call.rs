@@ -1032,11 +1032,11 @@ impl Body<'_, '_> {
                 .as_ref()
                 .is_some_and(|work| {
                     let terms = &self.scratch.terms;
-                    let open = terms
-                        .shape(&self.checker.typed.types, terms.find_root(result))
-                        .is_none();
-                    work.call_result_needs_input_proof(terms, source, open)
-                        || site != source && work.call_result_needs_input_proof(terms, site, open)
+                    let types = &self.checker.typed.types;
+                    let open = terms.shape(types, terms.find_root(result)).is_none();
+                    work.call_result_needs_input_proof(types, terms, source, open)
+                        || site != source
+                            && work.call_result_needs_input_proof(types, terms, site, open)
                 });
         if source_result {
             // The callable's predicates can determine the arguments of

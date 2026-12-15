@@ -2275,6 +2275,7 @@ impl LocalProjections {
 
     pub(in crate::names::types) fn call_result_needs_input_proof(
         &self,
+        types: &Types,
         terms: &Terms,
         site: Site,
         open_result: bool,
@@ -2291,14 +2292,25 @@ impl LocalProjections {
                 .chain(call.rest.iter().copied())
                 .any(|index| {
                     let request = &self.requests[index as usize];
-                    // An aggregate can already expose its outer constructor while
-                    // a projection in its payload waits for a numeric input. The
-                    // ordinary trait proof knows which primitive heads are viable.
-                    request.selected.is_none()
-                        && matches!(
-                            terms.variable_class(terms.find_root(request.goal.subject)),
+                    let subject = terms.find_root(request.goal.subject);
+                    if request.selected.is_some() || subject.concrete().is_some() {
+                        return false;
+                    }
+                    // SliceIndex can depend on a numeric input directly (1)
+                    // or through a range (1..). Prove it before a later argument
+                    // like unwrap_or(&[]) constrains the projected element type.
+                    let numeric = |ty| {
+                        matches!(
+                            terms.variable_class(ty),
                             Some(Class::Integer | Class::Float)
                         )
+                    };
+                    if let Some(Shape::Aggregate(_, _, _, args)) = terms.shape(types, subject) {
+                        return terms.item_arguments(types, subject, args).iter().any(
+                            |arg| matches!(*arg, Argument::Type(t) if numeric(terms.find_root(t))),
+                        );
+                    }
+                    numeric(subject)
                 })
     }
 
