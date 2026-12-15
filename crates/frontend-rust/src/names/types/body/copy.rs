@@ -148,7 +148,10 @@ impl Body<'_, '_> {
                 (site, self.finish_term(receiver)?)
             };
             let types = &self.checker.typed.types;
-            if matches!(types.get(ty), Shape::Projection(..))
+            // A method can constrain an impl parameter only for that call.
+            // Its closures inherit the bound without changing the nominal type.
+            if (matches!(types.get(ty), Shape::Projection(..))
+                || self.scratch.closure_body && matches!(types.get(ty), Shape::Parameter(..)))
                 && !types.is_copy(ty)
                 && seen.insert(ty)
             {

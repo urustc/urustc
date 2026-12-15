@@ -124,7 +124,10 @@ impl FragmentKind {
         let name = || identifier::name_in(kind, spelling, edition).is_some();
         let word = matches!(kind, K::Identifier | K::RawIdentifier);
         let path = || {
-            spelling == "::" || matches!(spelling, "self" | "Self" | "super" | "crate") || name()
+            kind == K::CrateRoot
+                || spelling == "::"
+                || matches!(spelling, "self" | "Self" | "super" | "crate")
+                || name()
         };
         let literal = || crate::literal::is_literal_kind(kind, spelling);
         match self {
@@ -173,7 +176,7 @@ impl FragmentKind {
         edition: crate::edition::Edition,
     ) -> bool {
         identifier::name_in(kind, spelling, edition).is_some()
-            || matches!(kind, Kind::Lifetime | Kind::RawLifetime)
+            || matches!(kind, Kind::Lifetime | Kind::RawLifetime | Kind::CrateRoot)
             || matches!(
                 spelling,
                 "(" | "["
