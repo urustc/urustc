@@ -926,7 +926,8 @@ impl Body<'_, '_> {
             &capture_regions,
             self.scratch.callback_receiver_regions.as_deref(),
             &mut facts.regions,
-            &mut self.checker.typed.regions,
+            &mut self.checker.typed,
+            self.checker.body_regions.shared_closure_inputs.as_deref(),
         );
         let needs_caller_inference = known.is_none();
         let public = self.publish_closure_signature(

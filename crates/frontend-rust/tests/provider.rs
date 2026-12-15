@@ -63,6 +63,7 @@ fn source_provider_and_backend_handoff() {
         if mode == "--emit-object" {
             let (program, level) = handoff.unwrap();
             assert_eq!(level, 2);
+            assert_eq!(program.target, Request::TARGET);
             assert!(program.functions.len() >= 2);
             assert!(!output.exists());
         } else {

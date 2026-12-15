@@ -16,6 +16,9 @@ use super::aggregates::{Aggregates, ArenaRange, Nominal, Repr};
 use super::store::{Primitive, Shape, array_length};
 use super::*;
 
+const POINTER_BYTES: u32 =
+    urc_common::target_model_h::data_layout(crate::Request::TARGET).pointer_bytes as u32;
+
 const OBJECT_LIMIT: u64 = i64::MAX as u64;
 const INHABITED: u8 = 1;
 const REFERENCES: u8 = 2;
@@ -334,7 +337,9 @@ impl Alignments {
                 match types.get(ty) {
                     Shape::Primitive(Primitive::Str) => {}
                     Shape::Primitive(primitive) => align = primitive_size(primitive),
-                    Shape::Pointer(..) | Shape::Reference(..) | Shape::Function { .. } => align = 8,
+                    Shape::Pointer(..) | Shape::Reference(..) | Shape::Function { .. } => {
+                        align = POINTER_BYTES
+                    }
                     // A borrow from packed storage must be aligned for every
                     // application of the checked body. Keep an unresolved
                     // field layout unknown through its enclosing types.
@@ -1378,9 +1383,9 @@ impl Layouts {
             Shape::Pointer(_, pointee) | Shape::Reference(_, _, pointee)
                 if types.thin_pointee(pointee) =>
             {
-                Some(Layout::scalar(8))
+                Some(Layout::scalar(POINTER_BYTES))
             }
-            Shape::Function { .. } => Some(Layout::scalar(8)),
+            Shape::Function { .. } => Some(Layout::scalar(POINTER_BYTES)),
             Shape::Item(..) | Shape::Never => Some(Layout::scalar(0)),
             _ => None,
         })
@@ -1488,15 +1493,15 @@ impl Layouts {
                 self.pattern_carrier(types, ty, base, constraint);
                 layout
             }
-            Shape::Function { .. } => Layout::scalar(8),
+            Shape::Function { .. } => Layout::scalar(POINTER_BYTES),
             Shape::Item(..) | Shape::Closure(_, _, _, store::UNIT) => Layout::scalar(0),
             Shape::Closure(_, _, _, env) => self.get(env).unwrap(),
             Shape::Pointer(_, pointee) | Shape::Reference(_, _, pointee) => {
                 let reference = matches!(types.get(ty), Shape::Reference(..));
                 let wide = !types.thin_pointee(pointee);
-                let mut layout = Layout::scalar(8);
+                let mut layout = Layout::scalar(POINTER_BYTES);
                 if wide {
-                    layout.size = 16;
+                    layout.size *= 2;
                 }
                 if reference {
                     layout.flags |= REFERENCES;

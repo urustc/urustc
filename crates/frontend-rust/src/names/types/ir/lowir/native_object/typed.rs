@@ -120,7 +120,9 @@ pub(super) struct Context(RefCell<Program>);
 
 impl Context {
     pub(super) fn new() -> io::Result<Self> {
-        Ok(Self(RefCell::new(Program::new().map_err(allocation)?)))
+        let mut program = Program::new().map_err(allocation)?;
+        program.target = crate::Request::TARGET;
+        Ok(Self(RefCell::new(program)))
     }
 
     pub(super) fn into_program(self) -> Program {

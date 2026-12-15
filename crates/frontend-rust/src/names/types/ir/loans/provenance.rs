@@ -26,8 +26,16 @@ enum Definition {
     View(Place, bool),
 }
 
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(super) enum Visit {
+    Unknown,
+    Current,
+    Previous,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct Candidate {
+    pub(super) visit: Visit,
     pub(super) path: PathId,
     parents: u32,
     definition: Option<NonZeroU32>,
@@ -37,6 +45,7 @@ impl Candidate {
     pub(super) fn direct(path: PathId) -> Self {
         Self {
             path,
+            visit: Visit::Unknown,
             parents: 0,
             definition: None,
         }
@@ -84,7 +93,7 @@ struct Query {
     suffix: Vec<Step>,
     fields: Vec<Step>,
     fallback: PathId,
-    opaque: Option<PathId>,
+    opaque: Option<(PathId, Visit)>,
     parents: u32,
     definition: Option<NonZeroU32>,
     read_line: Option<BlockId>,
@@ -459,7 +468,7 @@ impl Provenance {
                         ..query.clone()
                     };
                     if self.visited_values.insert(key) {
-                        self.value(cx, points, places, value, query, output, budget)?;
+                        self.value(cx, points, places, (value, location), query, output, budget)?;
                     }
                 }
                 Cursor::Load(..) | Cursor::External => output.push(fallback(places, query)),
@@ -502,7 +511,7 @@ impl Provenance {
                 }
                 budget.charge(1)?;
                 let mut next = query.clone();
-                if next.read_line != Some(points.straight_line_head(at.block)) {
+                if points.straight_line_order(at, read) != Some(std::cmp::Ordering::Less) {
                     next.read_line = None;
                 }
                 budget.charge(next.fields.len() + next.suffix.len())?;
@@ -571,7 +580,7 @@ impl Provenance {
         cx: &Context<'_>,
         points: &Points,
         places: &mut Places,
-        value: ValueId,
+        (value, origin): (ValueId, Location),
         mut query: Query,
         output: &mut Vec<Candidate>,
         budget: &mut Budget,
@@ -664,7 +673,23 @@ impl Provenance {
                                 let result = places.opaque_result(value);
                                 let field = suffix_path(places, result, &query.fields);
                                 let referent = places.project(field, Step::Deref(mutable));
-                                query.opaque = Some(suffix_path(places, referent, &query.suffix));
+                                // A mutable result read after its call on the
+                                // same straight path is from this visit unless
+                                // its definition came from before that path.
+                                let visit = if mutable
+                                    && points.straight_line_order(location, origin)
+                                        == Some(std::cmp::Ordering::Less)
+                                {
+                                    if query.read_line.is_some() {
+                                        Visit::Current
+                                    } else {
+                                        Visit::Previous
+                                    }
+                                } else {
+                                    Visit::Unknown
+                                };
+                                query.opaque =
+                                    Some((suffix_path(places, referent, &query.suffix), visit));
                             }
                             query.fields.clear();
                             query.suffix.clear();
@@ -705,6 +730,7 @@ impl Provenance {
             if self.permits(
                 Candidate {
                     path,
+                    visit: Visit::Unknown,
                     parents: query.parents,
                     definition: query.definition,
                 },
@@ -833,10 +859,12 @@ fn fallback(places: &mut Places, query: Query) -> Candidate {
 }
 
 fn resolve_suffix(places: &mut Places, path: PathId, query: Query) -> Candidate {
+    let (path, visit) = query
+        .opaque
+        .unwrap_or_else(|| (suffix_path(places, path, &query.suffix), Visit::Unknown));
     Candidate {
-        path: query
-            .opaque
-            .unwrap_or_else(|| suffix_path(places, path, &query.suffix)),
+        path,
+        visit,
         parents: query.parents,
         definition: query.definition,
     }

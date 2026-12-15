@@ -1,4 +1,5 @@
 use super::*;
+use crate::names::types::regions::capture::storage_anchors;
 use crate::names::types::regions::substitute::{Substitution, shift};
 use std::cell::{Cell, RefCell};
 
@@ -985,6 +986,7 @@ impl Body<'_, '_> {
         let mut storage = Vec::new();
         let mut next = binders;
         let mut anchors = None;
+        let mut inferred_storage = None;
         for &input in typed.types.lists.get(parameters) {
             for &region in &self.scratch.region_types.summary(typed, input).free {
                 if let Region::Pending(id) = region {
@@ -1000,23 +1002,27 @@ impl Body<'_, '_> {
                     {
                         // Keep the capture's lifetime in the public signature.
                         // A new universal would let callers choose an unrelated key.
-                        if !owned_storage
-                            && binders != 0
-                            && let Some(&slot) = anchors
-                                .get_or_insert_with(|| {
-                                    inferred_input_anchors(
-                                        &typed.regions[first_fact..],
-                                        self.regions.root,
-                                        binders,
-                                    )
+                        let bound = if binders == 0 {
+                            None
+                        } else {
+                            let root = self.regions.root;
+                            let facts = &typed.regions[first_fact..];
+                            let known = if owned_storage {
+                                inferred_storage.get_or_insert_with(|| {
+                                    storage_anchors(typed, root, binders, facts)
                                 })
-                                .get(&region)
-                        {
-                            entry.insert(slot);
-                            continue;
-                        }
-                        let slot = next;
-                        next += 1;
+                            } else {
+                                anchors.get_or_insert_with(|| {
+                                    inferred_input_anchors(facts, root, binders)
+                                })
+                            };
+                            known.get(&region).copied()
+                        };
+                        let slot = bound.unwrap_or_else(|| {
+                            let slot = next;
+                            next += 1;
+                            slot
+                        });
                         entry.insert(slot);
                         if owned_storage {
                             storage.push((slot, id));
@@ -1261,12 +1267,15 @@ impl Scope {
         captures: &CapturedRegions,
         aliases: Option<&HashMap<NonZeroU32, Option<NonZeroU32>>>,
         facts: &mut Vec<RegionFact>,
-        enclosing: &mut Vec<RegionFact>,
+        typed: &mut TypedCrate,
+        inputs: Option<&SharedInputs>,
     ) {
-        let Some(aliases) = aliases else { return };
-        let inferred =
-            |region| matches!(region, Region::Pending(id) if aliases.get(&id) == Some(&None));
-        if !self.origins.iter().copied().any(inferred) {
+        let inferred = |region| {
+            matches!(region, Region::Pending(id)
+            if aliases.and_then(|names| names.get(&id)) == Some(&None))
+        };
+        let receiver = aliases.is_some() && self.origins.iter().copied().any(inferred);
+        if !receiver && inputs.is_none_or(|inputs| inputs.storage.is_none()) {
             return;
         }
         let origin = |slot| {
@@ -1282,22 +1291,43 @@ impl Scope {
             }
         };
         let mut required = Vec::new();
+        let mut anchors = None;
         for &fact in &*facts {
-            let RegionFact::Equal { body, regions, .. } = fact else {
-                continue;
-            };
-            if body != child {
-                continue;
-            }
-            let [a, b] = RegionFact::equality_regions(regions);
-            let (Region::Bound { depth: 0, index: a }, Region::Bound { depth: 0, index: b }) =
-                (a, b)
-            else {
-                continue;
+            let (a, b, storage) = match fact {
+                RegionFact::Equal { body, regions, .. } if receiver && body == child => {
+                    let [
+                        Region::Bound { depth: 0, index: a },
+                        Region::Bound { depth: 0, index: b },
+                    ] = RegionFact::equality_regions(regions)
+                    else {
+                        continue;
+                    };
+                    (a, b, false)
+                }
+                RegionFact::ClosureArgument {
+                    body,
+                    shared,
+                    local,
+                } if body == child
+                    && inputs.is_some_and(|inputs| inputs.is_storage(Region::Pending(shared))) =>
+                {
+                    let Region::Bound { depth: 0, index: b } = RegionFact::unpack_region(local)
+                    else {
+                        continue;
+                    };
+                    let Some(&a) = anchors
+                        .get_or_insert_with(|| storage_anchors(typed, child, captures.end(), facts))
+                        .get(&Region::Pending(shared))
+                    else {
+                        continue;
+                    };
+                    (a, b, true)
+                }
+                _ => continue,
             };
             let (a, b) = (a.min(b), a.max(b));
             if let Some((left, right)) = origin(a).zip(origin(b))
-                && (inferred(left) || inferred(right))
+                && (storage || inferred(left) || inferred(right))
                 && a != b
             {
                 required.push((a, b, left, right));
@@ -1306,16 +1336,17 @@ impl Scope {
         required.sort_unstable_by_key(|&(a, b, ..)| (a, b));
         required.dedup();
         for (a, b, left, right) in required {
-            // The contextual slot comes from receiver inference, not from
-            // the callback's late-bound lifetimes. Its equality must hold
-            // at the call that selected the receiver type.
+            // Both slots have enclosing origins. Require their equality
+            // there before using it as a premise inside the callback.
             facts.push(RegionFact::ClosureReceiver {
                 body: child,
                 lexical: a,
                 input: b,
             });
             if left != right {
-                enclosing.push(RegionFact::equality(body, call, left, right));
+                typed
+                    .regions
+                    .push(RegionFact::equality(body, call, left, right));
             }
         }
     }

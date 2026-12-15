@@ -773,13 +773,28 @@ impl Body<'_, '_> {
             };
             self.coerce(index_input, *expected, site, site)?;
         }
+        // A nested callback may infer a captured index from the receiver.
+        // Infer a local operand first, then relate it to storage in the
+        // enclosing body through the ordinary captured-value coercion.
+        let captured = if self.scratch.capture_uses.is_some()
+            && self.shape(index_input).1.is_none()
+            && let Syntax::Index(_, index) = self.checker.syntax(site)
+            && self.has_capture_place(site.child(index))
+        {
+            Some((site.child(index), self.scratch.terms.variable(Class::Any)))
+        } else {
+            None
+        };
         let (item, signature, result) = self.select_operator_call(
             site,
             (Operator::Index(mutable), definition, method),
             subject,
-            Some(index_input),
+            Some(captured.map_or(index_input, |(_, local)| local)),
             executes && !may_mutate,
         )?;
+        if let Some((operand, local)) = captured {
+            self.coerce(index_input, local, operand, site)?;
+        }
         if let Some(Shape::Reference(_, _, element)) = self.shape(result).1
             && self.shape(element).1.is_none()
         {

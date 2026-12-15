@@ -1624,6 +1624,16 @@ impl TraitProof {
         if second.is_none() {
             let implementation = checker.typed.traits.implementations[first as usize];
             let candidate = Candidate::Implementation(implementation);
+            if checker.typed.traits.coherent
+                && self.constant_request.is_none()
+                && (self.next_witness.is_none() || self.witness_mode == WitnessMode::Matched)
+                && goal.lifetimes == List::EMPTY
+                && goal.arguments.is_empty()
+                && let Some(receiver) = root.concrete()
+                && let Some(evidence) = Self::nominal_evidence(checker, receiver, implementation)
+            {
+                return Ok(Outcome::Proven(evidence));
+            }
             // A recursive condition needs the matched cycle key before the
             // committed proof can open fresh regions. A header with no
             // recursive conditions needs just the committed match.
@@ -1708,6 +1718,75 @@ impl TraitProof {
             return Ok(Outcome::Missing);
         };
         self.try_candidate(checker, source, terms, assumptions, goal, candidate, true)
+    }
+
+    // For an unconditional impl whose header simply repeats the nominal
+    // parameters, the receiver already contains the full substitution.
+    // There is no inference transaction or premise search to perform.
+    fn nominal_evidence(
+        checker: &Checker<'_>,
+        receiver: TypeId,
+        implementation: Implementation,
+    ) -> Option<Evidence> {
+        let types = &checker.typed.types;
+        let owner = implementation.owner;
+        let header = implementation.application;
+        if header.arguments != List::EMPTY
+            || header.lifetimes != List::EMPTY
+            || checker.typed.associated.header_inputs.contains_key(&owner)
+            || !checker.owner_predicates(owner).is_empty()
+            || checker
+                .graph
+                .policy_flag(owner, crate::names::api_policy::NEGATIVE)
+            || checker
+                .typed
+                .traits
+                .results
+                .as_ref()
+                .is_some_and(|r| r.normalized_impl_header(owner))
+        {
+            return None;
+        }
+        let (
+            Shape::Aggregate(name, _, regions, arguments),
+            Shape::Aggregate(def, _, binders, formal),
+        ) = (types.get(receiver), types.get(header.subject))
+        else {
+            return None;
+        };
+        let parameters = &checker.generics.parameters[checker.generics.range(owner)];
+        let pattern = types.arguments.get(formal);
+        let actual = types.arguments.get(arguments);
+        let slots = types.region_lists.get(binders);
+        let inputs = types.region_lists.get(regions);
+        if name != def
+            || slots.len() != implementation.universals as usize
+            || inputs.len() != slots.len()
+            || !regions::substitute::is_identity(slots)
+            || parameters.len() != pattern.len()
+            || parameters.len() != actual.len()
+            || inputs.iter().any(|r| matches!(r, Region::Bound { .. }))
+            || types.contains_projection(receiver)
+        {
+            return None;
+        }
+        for (index, parameter) in parameters.iter().enumerate() {
+            let (Argument::Type(arg), Argument::Type(value)) = (pattern[index], actual[index])
+            else {
+                return None;
+            };
+            if !matches!(types.get(arg.concrete().unwrap()), Shape::Parameter(id, _) if id == parameter.def)
+                || parameter.required & (COPY | CLONE) != 0
+                || parameter.sized && !types.sized(value.concrete().unwrap())
+            {
+                return None;
+            }
+        }
+        Some(Evidence::Implemented {
+            implementation,
+            arguments,
+            lifetimes: regions,
+        })
     }
 
     fn prepare_impl_lookup(

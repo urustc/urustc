@@ -5,7 +5,7 @@ use super::coexistence::Coexistence;
 use super::drop_origins::DropFacts;
 use super::places::{Kind, Places, Root, Step};
 use super::points::Points;
-use super::provenance::{Candidate, Location, Provenance};
+use super::provenance::{Candidate, Location, Provenance, Visit};
 use super::regions::Regions;
 use super::*;
 use crate::names::types::regions::{Proof, types::Walk};
@@ -1105,10 +1105,24 @@ impl Transfer<'_, '_> {
                 {
                     continue;
                 }
-                let paths = self
-                    .provenance
-                    .loan(loan)
+                let origins = self.provenance.loan(loan);
+                // A previous result cannot alias the new mutable field.
+                // A live loan tagged Current could itself be loop-carried
+                // unless update retired it when this call ran again.
+                let renewed = if candidate.visit == Visit::Previous {
+                    self.budget.charge(origins.len())?;
+                    origins
+                        .iter()
+                        .all(|origin| self.places.through_root(origin.path, root))
+                } else {
+                    false
+                };
+                let paths = origins
                     .iter()
+                    .filter(|other| {
+                        !(candidate.visit == Visit::Current && other.visit == Visit::Previous
+                            || renewed && other.visit == Visit::Current)
+                    })
                     .map(|other| (other.path, slot || access.shallow()));
                 // Reaching through a reference slot preserves the slot.
                 // Replacing that slot still conflicts with a capture below it.

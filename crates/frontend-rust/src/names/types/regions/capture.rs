@@ -426,3 +426,38 @@ impl Proof {
 }
 
 pub(super) const MESSAGE: &str = "hidden lifetime has no unique permitted choice";
+
+// Find lexical names for storage inferred by a nested closure. An index
+// carried by a nominal can identify its receiver's lifetime through a
+// coercion and several local variables. A one-way bound is insufficient.
+pub(in crate::names::types) fn storage_anchors(
+    typed: &TypedCrate,
+    body: Site,
+    binders: u32,
+    facts: &[RegionFact],
+) -> HashMap<Region, u32> {
+    let facts: Vec<_> = facts.iter().copied().filter(|f| f.body() == body).collect();
+    let mut proof = Proof::default();
+    proof.start(binders, 1, &facts);
+    proof.facts(typed, &facts, body);
+    let mut result = HashMap::default();
+    if proof.overflow {
+        return result;
+    }
+    let mut classes = Equivalence::default();
+    proof.runtime_equivalence(&mut classes);
+    let roots = classes.representatives();
+    let mut names = HashMap::default();
+    for slot in 0..binders {
+        names.entry(roots[slot as usize + 2]).or_insert(slot);
+    }
+    for fact in facts {
+        if let RegionFact::ClosureArgument { shared, local, .. } = fact
+            && let Some(node) = proof.resolve(RegionFact::unpack_region(local))
+            && let Some(&slot) = names.get(&roots[node as usize])
+        {
+            result.insert(Region::Pending(shared), slot);
+        }
+    }
+    result
+}
