@@ -1538,7 +1538,7 @@ impl<'a, 'g> Body<'a, 'g> {
             Binary(op, left, right) => {
                 return self.binary(site, op.kind, child(left), child(right), reachable);
             }
-            Cast(inner, target) => self.cast(site, child(inner), child(target), reachable)?,
+            Cast(inner, target) => self.cast(site, child(inner), child(target), hint, reachable)?,
             LayoutOffset(owner, path) => self.layout_offset(site, child(owner), child(path))?,
             Closure {
                 parameters,

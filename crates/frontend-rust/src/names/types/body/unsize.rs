@@ -37,6 +37,23 @@ impl Body<'_, '_> {
             relation,
             ReborrowTarget::ExplicitCast,
         );
+        if to.mutable
+            && self.reborrow_source(self.regions.root) == site
+            && self
+                .return_type
+                .is_some_and(|result| self.shape(result).0 == self.shape(expected).0)
+        {
+            self.record_reborrow(
+                site,
+                (expected, to),
+                (expected, to),
+                ReferenceRelation {
+                    nested_regions: false,
+                    unsize: false,
+                },
+                ReborrowTarget::ReturnedCast,
+            );
+        }
         Ok(())
     }
 

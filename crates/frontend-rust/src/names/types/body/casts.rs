@@ -6,6 +6,7 @@ impl Body<'_, '_> {
         site: Site,
         operand: Site,
         target: Site,
+        hint: Option<Term>,
         reachable: bool,
     ) -> Result<Value> {
         let leaf = self.transparent(operand);
@@ -17,11 +18,21 @@ impl Body<'_, '_> {
         let previous = self.cast_operand.replace(leaf);
         let source = self.expression(operand, closure_target, reachable)?;
         self.cast_operand = previous;
+        let annotation = target;
         let target = match closure_target {
             Some(ty) => ty,
             None => self.annotation(target)?,
         };
         let (root, from) = self.shape(source.term);
+        // Closure output loans must be visible before exporting the signature.
+        if self.checker.for_lowir
+            && matches!(from, Some(Shape::Reference(..)))
+            && let Some(expected) = hint
+            && matches!(self.checker.syntax(annotation), Syntax::InferType)
+            && matches!(self.shape(expected).1, Some(Shape::Reference(..)))
+        {
+            self.unify(target, expected, site)?;
+        }
         if root.concrete() == Some(NEVER) {
             self.coerce(root, target, operand, site)?;
         } else {
@@ -43,23 +54,6 @@ impl Body<'_, '_> {
                     let from = Reference::from_shape(from).unwrap();
                     let to = Reference::from_shape(to).unwrap();
                     self.reference_cast(site, operand, (root, from), (target, to))?;
-                    if to.mutable
-                        && self.reborrow_source(self.regions.root) == site
-                        && self
-                            .return_type
-                            .is_some_and(|result| self.shape(result).0 == self.shape(target).0)
-                    {
-                        self.record_reborrow(
-                            site,
-                            (target, to),
-                            (target, to),
-                            ReferenceRelation {
-                                nested_regions: false,
-                                unsize: false,
-                            },
-                            ReborrowTarget::ReturnedCast,
-                        );
-                    }
                     PendingOp::Known(Operation::Cast(Cast::ReferenceUnsize, root, target))
                 }
                 (Some(Shape::Item(def, signature, _, ..)), Some(Shape::Function { .. })) => {
@@ -244,6 +238,23 @@ impl Body<'_, '_> {
             return Ok(kind);
         }
         let kind = match (source_ty, target_ty) {
+            // A placeholder target may acquire a reference type only after
+            // inference. Apply the same loan and unsizing checks as for an
+            // explicitly written reference target.
+            (Shape::Reference(..), Shape::Reference(..)) if self.checker.for_lowir => {
+                let Syntax::Cast(operand, _) = self.checker.syntax(site) else {
+                    unreachable!()
+                };
+                let from = Reference::from_shape(self.shape(source.into()).1).unwrap();
+                let to = Reference::from_shape(self.shape(target.into()).1).unwrap();
+                self.reference_cast(
+                    site,
+                    site.child(operand),
+                    (source.into(), from),
+                    (target.into(), to),
+                )?;
+                Cast::ReferenceUnsize
+            }
             (Shape::Aggregate(_, id, _, _), target)
                 if self.checker.typed.aggregates.nominals[id as usize].is_enum
                     || self.checker.for_lowir && matches!(target, Shape::Primitive(Integer(_))) =>

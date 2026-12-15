@@ -271,6 +271,10 @@ impl Body<'_, '_> {
         if !graph.allows(graph.def(constructor).access, self.module) {
             return Err(self.checker.error(site, "Self constructor is private"));
         }
+        if self.const_query {
+            self.checker
+                .require_const_constructor(constructor, site, Some(target))?;
+        }
         let term = self.selected_constructor(site, constructor, target.into())?;
         self.checker.references.insert(site, constructor);
         self.record_path_binding(site, constructor);
