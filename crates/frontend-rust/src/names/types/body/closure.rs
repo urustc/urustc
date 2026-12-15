@@ -225,6 +225,7 @@ struct Signature {
     output_hint: Option<Term>,
     parameters: Vec<(Site, Option<DefId>)>,
     parameter_facts_end: usize,
+    infer_input_lifetimes: bool,
     infer_output_lifetimes: bool,
     late_capture: Option<Site>,
     inline_output: Option<InlineOutput>,
@@ -1148,7 +1149,7 @@ impl Body<'_, '_> {
             ty,
             source,
             start.regions,
-            signature.infer_output_lifetimes,
+            signature.infer_input_lifetimes,
         )?;
         if foreign_signature_regions(
             &self.checker.typed,
@@ -1512,6 +1513,7 @@ impl Body<'_, '_> {
                 output_hint,
                 parameters: bindings,
                 parameter_facts_end,
+                infer_input_lifetimes: true,
                 infer_output_lifetimes: true,
                 late_capture: None,
                 inline_output: Some(inline_output),
@@ -1578,6 +1580,9 @@ impl Body<'_, '_> {
             output_hint,
             parameters: bindings,
             parameter_facts_end,
+            // A written return type leaves holes in the input annotations
+            // to be inferred from the body, just as for an inferred result.
+            infer_input_lifetimes: context.is_none(),
             infer_output_lifetimes: result.is_none() && context.is_none(),
             late_capture,
             inline_output: None,

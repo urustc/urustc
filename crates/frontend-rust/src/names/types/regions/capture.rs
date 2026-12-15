@@ -452,11 +452,17 @@ pub(in crate::names::types) fn storage_anchors(
         names.entry(roots[slot as usize + 2]).or_insert(slot);
     }
     for fact in facts {
-        if let RegionFact::ClosureArgument { shared, local, .. } = fact
-            && let Some(node) = proof.resolve(RegionFact::unpack_region(local))
+        let (key, local) = match fact {
+            RegionFact::ClosureArgument { shared, local, .. } => {
+                (Region::Pending(shared), RegionFact::unpack_region(local))
+            }
+            RegionFact::Variable { region, .. } => (region, region),
+            _ => continue,
+        };
+        if let Some(node) = proof.resolve(local)
             && let Some(&slot) = names.get(&roots[node as usize])
         {
-            result.insert(Region::Pending(shared), slot);
+            result.insert(key, slot);
         }
     }
     result

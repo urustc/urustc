@@ -986,7 +986,6 @@ impl Body<'_, '_> {
         let mut storage = Vec::new();
         let mut next = binders;
         let mut anchors = None;
-        let mut inferred_storage = None;
         for &input in typed.types.lists.get(parameters) {
             for &region in &self.scratch.region_types.summary(typed, input).free {
                 if let Region::Pending(id) = region {
@@ -1007,15 +1006,9 @@ impl Body<'_, '_> {
                         } else {
                             let root = self.regions.root;
                             let facts = &typed.regions[first_fact..];
-                            let known = if owned_storage {
-                                inferred_storage.get_or_insert_with(|| {
-                                    storage_anchors(typed, root, binders, facts)
-                                })
-                            } else {
-                                anchors.get_or_insert_with(|| {
-                                    inferred_input_anchors(facts, root, binders)
-                                })
-                            };
+                            let known = anchors.get_or_insert_with(|| {
+                                storage_anchors(typed, root, binders, facts)
+                            });
                             known.get(&region).copied()
                         };
                         let slot = bound.unwrap_or_else(|| {
@@ -1109,27 +1102,6 @@ impl Body<'_, '_> {
         );
         Ok((signature, caller_slots))
     }
-}
-
-fn inferred_input_anchors(facts: &[RegionFact], root: Site, binders: u32) -> HashMap<Region, u32> {
-    let mut anchors = HashMap::default();
-    for &fact in facts {
-        if let RegionFact::Equal { body, regions, .. } = fact
-            && body == root
-            && let [
-                region @ Region::Pending(_),
-                Region::Bound { depth: 0, index },
-            ]
-            | [
-                Region::Bound { depth: 0, index },
-                region @ Region::Pending(_),
-            ] = RegionFact::equality_regions(regions)
-            && index < binders
-        {
-            anchors.entry(region).or_insert(index);
-        }
-    }
-    anchors
 }
 
 fn input_endpoint(region: Region, (next, universals): (NonZeroU32, u32)) -> bool {
