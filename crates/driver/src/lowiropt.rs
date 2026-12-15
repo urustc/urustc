@@ -53,13 +53,15 @@ pub fn parse_invocation(args: &[ByteString]) -> Result<Invocation, ToolFailure> 
         stats: false,
         validate: false,
     };
+    let mut merge_functions = None;
     let mut i = 0;
     while i < args.len() {
         let option = &args[i];
         if option.len() == 3
             && option.as_bytes()[0] == b'-'
             && option.as_bytes()[1] == b'O'
-            && ((b'0'..=b'3').contains(&option.as_bytes()[2]) || option.as_bytes()[2] == b'z')
+            && ((b'0'..=b'3').contains(&option.as_bytes()[2])
+                || matches!(option.as_bytes()[2], b's' | b'z'))
         {
             if invocation.has_level {
                 return Err(ToolFailure::Invocation(InvocationError::from_cstr(
@@ -68,7 +70,7 @@ pub fn parse_invocation(args: &[ByteString]) -> Result<Invocation, ToolFailure> 
             }
             invocation.has_level = true;
             invocation.options.minimize_size = option.as_bytes()[2] == b'z';
-            invocation.options.level = if invocation.options.minimize_size {
+            invocation.options.level = if matches!(option.as_bytes()[2], b's' | b'z') {
                 2
             } else {
                 (option.as_bytes()[2] - b'0') as i32
@@ -97,7 +99,7 @@ pub fn parse_invocation(args: &[ByteString]) -> Result<Invocation, ToolFailure> 
             option.as_bytes(),
             b"-fmerge-functions" | b"-fno-merge-functions"
         ) {
-            invocation.options.merge_functions = option.as_bytes() == b"-fmerge-functions";
+            merge_functions = Some(option.as_bytes() == b"-fmerge-functions");
         } else if option.as_bytes() == b"--stats" {
             if !telemetry_h::kEnabled {
                 return Err(ToolFailure::Invocation(InvocationError::from_cstr(
@@ -127,6 +129,9 @@ pub fn parse_invocation(args: &[ByteString]) -> Result<Invocation, ToolFailure> 
         }
         i += 1;
     }
+    invocation
+        .options
+        .configure_function_merging(merge_functions);
     if !invocation.has_level || invocation.outfile.is_empty() || invocation.inputs.is_empty() {
         return Err(ToolFailure::Invocation(InvocationError::from_cstr(
             c"usage: lowiropt -O<0-3> -o <outfile> <lowirfile>...",
@@ -151,8 +156,8 @@ pub fn run_lowiropt_mode(
     }
     if has_arg(args, c"--help", Some(c"-h")) {
         cout.insert_bytes(lowiropt_help_text().to_bytes());
-        cout.insert_bytes(b"  -Oz   optimize for smaller code\n");
-        cout.insert_bytes(b"  -f[no-]merge-functions   fold identical functions before inlining\n");
+        cout.insert_bytes(b"  -Os, -Oz   optimize for smaller code\n");
+        cout.insert_bytes(b"  -f[no-]merge-functions   fold identical functions before inlining (default at -O2 and above)\n");
         return Ok(0);
     }
     let mut invocation = parse_invocation(args)?;

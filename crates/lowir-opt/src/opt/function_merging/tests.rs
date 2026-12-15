@@ -224,3 +224,17 @@ fn retained_duplicates_are_counted_once() {
         (1, 1)
     );
 }
+
+#[test]
+fn explicit_flags_override_level_defaults() {
+    for level in 0..=3 {
+        for choice in [None, Some(false), Some(true)] {
+            let mut options = OptimizerOptions {
+                level,
+                ..Default::default()
+            };
+            options.configure_function_merging(choice);
+            assert_eq!(options.merge_functions, choice.unwrap_or(level >= 2));
+        }
+    }
+}

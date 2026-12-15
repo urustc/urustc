@@ -22,6 +22,13 @@ pub struct OptimizerOptions {
     pub inline_thunk_targets: bool,
     pub has_gnu_sincos: bool,
 }
+impl OptimizerOptions {
+    /// Apply the final optimization level only after processing any overrides.
+    pub fn configure_function_merging(&mut self, explicit: Option<bool>) {
+        self.merge_functions = explicit.unwrap_or(self.level >= 2);
+    }
+}
+
 impl Default for OptimizerOptions {
     fn default() -> Self {
         Self {

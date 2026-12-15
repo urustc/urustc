@@ -1,0 +1,11 @@
+function @main() -> i32 {
+  block ^entry:
+    %a = load ptr @left_address
+    %b = load ptr @right_address
+    %same = cmp eq ptr %a, %b
+    branch %same, ^bad, ^ok
+  block ^bad:
+    return i32 1
+  block ^ok:
+    return i32 0
+}

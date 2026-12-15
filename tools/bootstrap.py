@@ -26,7 +26,7 @@ def compare(first, second):
     return sorted(key for key in first.keys() | second.keys() if first.get(key) != second.get(key))
 
 
-def rebuild(tree, jobs):
+def rebuild(tree, jobs, historical=False):
     root = tree / 'obj/pa35'
     if root.exists():
         raise ValueError('Use a fresh stage for the frozen PA35 comparison')
@@ -34,7 +34,10 @@ def rebuild(tree, jobs):
                f'INCEPTION_BUILD_JOBS={jobs}', f'INCEPTION_OBJECT_BUILD_JOBS={jobs}',
                'CPPGM_HOST_CXX=' + os.environ.get('CPPGM_HOST_CXX', 'g++'),
                'CPPGM_STDLIB_FLAGS=' + os.environ.get('CPPGM_STDLIB_FLAGS', '')]
-    subprocess.run([*command, 'cppgm-self'], check=True)
+    # Only the Rust seed understands the opt-out. The two subsequent C++
+    # generations already use the optimization policy of the frozen release.
+    seed_flags = ['INCEPTION_EXTRA_CC_FLAGS=-fno-merge-functions'] if historical else []
+    subprocess.run([*command, *seed_flags, 'cppgm-self'], check=True)
     # The restored-self target keeps the same paths and flags while letting
     # us compare every object after the build, including mismatched objects.
     again = [*command, 'cppgm-inception-from-restored-self']
@@ -68,11 +71,13 @@ def report(first, second, third):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--historical', action='store_true',
+                        help='disable function merging for comparison with the frozen C++ seed')
     parser.add_argument('--report', type=Path, default=Path('bootstrap.json'))
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('jobs must be positive')
-    result = rebuild(Path.cwd(), args.jobs)
+    result = rebuild(Path.cwd(), args.jobs, args.historical)
     print(json.dumps(result, indent=2))
     args.report.write_text(json.dumps(result, indent=2) + '\n')
     if result['convergence_differences']:

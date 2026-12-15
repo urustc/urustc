@@ -45,7 +45,9 @@ def reproduce(args, directory):
 
     def compile_object(source):
         output = 'w1/' + source.replace('/', '__') + '.o'
-        subprocess.run([*command, '-c', source, '-o', output], cwd=inputs, check=True)
+        # The frozen compiler predates LowIR function merging at -O3.
+        subprocess.run([*command, '-fno-merge-functions', '-c', source, '-o', output],
+                       cwd=inputs, check=True)
         if digest(inputs / output) != expected[source]:
             raise ValueError(f'Object mismatch for {source}')
         return output

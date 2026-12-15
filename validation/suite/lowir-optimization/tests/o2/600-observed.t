@@ -1,3 +1,4 @@
+# Share the load while keeping the function stored in @address callable.
 global @address : ptr = addr @observed
 function @local(%p : ptr) -> i32 [binding=internal, no_inline=yes] {
   block ^entry:

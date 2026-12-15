@@ -1,0 +1,2 @@
+# No growth. The driver compares addresses after optimization.
+functions <= 2

@@ -1,0 +1,10 @@
+global @word : i32 = 37
+function @main() -> i32 {
+  block ^entry:
+    %a = call i32 @use(@word)
+    store i32 13, @word
+    %f = load ptr @address
+    %b = call i32 %f(@word) as (%p : ptr) -> i32
+    %sum = binary add i32 %a, %b
+    return i32 %sum
+}

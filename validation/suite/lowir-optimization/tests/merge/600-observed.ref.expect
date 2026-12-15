@@ -1,4 +1,0 @@
-# The function whose address escapes must be the survivor.
-instructions <= 4
-blocks <= 2
-count(load) <= 1

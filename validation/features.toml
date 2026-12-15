@@ -32,7 +32,7 @@ template-integration = { cppgm = 19, coverage = "Interactions across lookup, ded
 
 ["LowIR, optimization and targets"]
 lowir = { cppgm = 8, coverage = "Program construction, parsing, verification and canonical output" }
-lowir-optimization = { cppgm = 33, coverage = "IR passes, optimization levels and preserved behavior" }
+lowir-optimization = { cppgm = 33, coverage = "IR passes, function folding, optimization levels and preserved behavior" }
 machine-optimization = { cppgm = 34, coverage = "Native code quality, ABI, unwinding and debug information" }
 x86-64 = { cppgm = 24, coverage = "LowIR to native x86-64 programs" }
 wasm32 = { cppgm = 37, coverage = "WebAssembly objects, modules, ABI and execution" }

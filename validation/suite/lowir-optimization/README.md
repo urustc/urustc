@@ -80,6 +80,12 @@ lowiropt -O3 -o <outfile> <lowirfile>...
 
 `--help` and `-h` print usage information and exit successfully.
 
+Both `lowiropt` and the source driver enable [folding identical
+functions](#identical-functions) at `-O2`, `-O3`, `-Os` and `-Oz`. Use
+`-fno-merge-functions` to disable it or `-fmerge-functions` to enable it
+at `-O1`. The last explicit folding flag wins, even if the level follows it.
+`-O0` always skips optimization.
+
 PA33 also requires the source driver to route these options through the same
 optimizer:
 
@@ -210,12 +216,15 @@ An `x.ref.expect` sidecar has two kinds of line.  Outcome lines state what
 the fixture is about in terms of the LowIR it reads and writes:
 `none(call @callee) in @caller` for a call that must be inlined,
 `count(load) <= 1 in ^body` for a load that must be hoisted,
-`none(phi) in ^merge` for a choice that must collapse.  Budget lines bound
-the output's size: `instructions <= N`, `blocks <= N`, `count(call)`,
-`count(load)`, `count(store)`, `count(phi)`, and `instructions <= N in
-@function`. Each sidecar states the required bounds and outcomes, with room
-for alternative implementations. The adjacent `x.ref` is an informational example; matching its
-instruction sequence is not required.
+`none(phi) in ^merge` for a choice that must collapse.
+
+Budget lines set upper limits. Use `functions <= N` for the number of
+definitions, `instructions <= N` for the number of instructions or
+`blocks <= N` for the number of blocks. A budget can also limit a
+particular operation with `count(call)`, `count(load)`, `count(store)` or
+`count(phi)`, or apply to one function with `instructions <= N in @function`.
+Each sidecar states the required bounds and outcomes. The adjacent `x.ref`
+shows one solution. You can choose a different instruction sequence.
 
 A fixture's header comment names the outcome its sidecar asks for. A
 function that the header calls a control is checked by execution and by
@@ -443,6 +452,47 @@ the remaining loops.
 Packed shifts whose count becomes constant may use immediate operations,
 with oversized logical counts producing zero and arithmetic counts retaining
 sign fill. Equivalent implementations satisfy the same behavior and bounds.
+
+#### Identical functions
+
+Sometimes two local functions do the same work under different names.
+**Folding** lets both sets of callers use one definition. Preserve the
+results, side effects, calling convention and all observable identities.
+Honour `no_inline=yes` even when a call can use a different definition.
+
+In [600-local-calls](tests/o2/600-local-calls.t), `@root` calls two internal
+helpers in succession. Each adds one. Calling `@root(40)` must still give
+42. The [budget](tests/o2/600-local-calls.ref.expect) allows at most two
+function definitions in the entire output, including `@root`. Either
+helper can survive. Declarations do not count. Choose your own algorithm,
+instruction sequence and pass order.
+
+The other `-O2` cases test where sharing is safe.
+
+* [600-recursive-copies](tests/o2/600-recursive-copies.t) has two copies of
+  a mutually recursive pair. Fit the caller and one pair into three
+  definitions. The two base cases give different results.
+* [600-different-leaves](tests/o2/600-different-leaves.t) has two call
+  chains that differ only at the bottom. The caller must still see the
+  difference after two layers of calls.
+* [600-observed](tests/o2/600-observed.t) stores a helper's address in a
+  global. Keep that helper callable through the pointer. The direct call
+  can use it too, leaving at most two definitions including the caller.
+* [600-distinct-addresses](tests/o2/600-distinct-addresses.t) stores both
+  addresses. The functions return the same value, but the two pointers
+  must still compare unequal.
+
+Before removing a definition, check its binding and every use of its
+symbol. A direct call can be redirected. A reference in data, an alias
+or assembly can expose the function's identity. Preserve required
+external definitions, entry points, code labels and adjustment thunks.
+A replaceable function may have a different body when linked.
+
+Run one case from the assignment directory with
+`make check TEST=tests/o2/600-local-calls.t`. The Perl runners check the
+definition limit, validate and lower the output, and compare executions.
+The test driver is added after optimization, so its functions do not
+count towards the limit.
 
 ### Design Notes (Non-Normative)
 

@@ -438,11 +438,12 @@ impl CppgmLowir {
             program.recover_jump_thunks()?;
         }
         if level != 0 {
-            let options = super::optimizer_h::OptimizerOptions {
+            let mut options = super::optimizer_h::OptimizerOptions {
                 level: level as i32,
                 has_gnu_sincos: has_gnu_sincos(target),
                 ..Default::default()
             };
+            options.configure_function_merging(None);
             program = program.optimize(&options)?;
             program.clear_jump_thunks();
             if !arm {

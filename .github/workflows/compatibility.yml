@@ -33,7 +33,7 @@ jobs:
       - name: Verify successive native rebuilds converge
         run: |
           python3 tools/validation.py --baseline --stage target/compatibility \
-            python3 "$PWD/tools/bootstrap.py" --jobs "$(nproc)"
+            python3 "$PWD/tools/bootstrap.py" --historical --jobs "$(nproc)"
       - name: Replay the original tests replaced in the active suite
         working-directory: target/compatibility
         run: |

@@ -1,0 +1,7 @@
+function @main() -> i32 {
+  block ^entry:
+    %odd = call i32 @root(3)
+    %even = call i32 @root(4)
+    %difference = binary sub i32 %odd, %even
+    return i32 %difference
+}

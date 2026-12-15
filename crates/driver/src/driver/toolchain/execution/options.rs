@@ -394,6 +394,7 @@ pub fn parse(args: &[ByteString], base: &PreprocessorOptions) -> Result<Invocati
     let mut default_lto = false;
     let mut x86_mode = 0;
     let mut optimize_size = false;
+    let mut merge_functions = None;
     let mut inline_explicit = false;
     let mut assembly_output = false;
     let mut popcnt_explicit = false;
@@ -495,7 +496,7 @@ pub fn parse(args: &[ByteString], base: &PreprocessorOptions) -> Result<Invocati
             default_lto = a == b"-flto";
             invocation.whole_source_lto = a == b"-flto=full";
         } else if matches!(a, b"-fmerge-functions" | b"-fno-merge-functions") {
-            invocation.optimizer.merge_functions = a == b"-fmerge-functions";
+            merge_functions = Some(a == b"-fmerge-functions");
         } else if a == b"-fno-inline" || a == b"-finline" {
             inline_explicit = true;
             invocation.optimizer.optional_inlining = a == b"-finline";
@@ -587,6 +588,9 @@ pub fn parse(args: &[ByteString], base: &PreprocessorOptions) -> Result<Invocati
     if invocation.debug_optimization && invocation.debug_types {
         invocation.optimizer.level = 0;
     }
+    invocation
+        .optimizer
+        .configure_function_merging(merge_functions);
     configure_preprocessor(&mut invocation, includes, &gcc_install_dir)?;
     Ok(invocation)
 }

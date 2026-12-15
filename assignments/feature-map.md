@@ -59,7 +59,7 @@ For example, [aarch64](../validation/suite/aarch64/) covers both Linux and Apple
 | Feature | Origin | Coverage |
 | --- | --- | --- |
 | [lowir](../validation/suite/lowir/) | [PA8](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa8/README.md) | Program construction, parsing, verification and canonical output |
-| [lowir-optimization](../validation/suite/lowir-optimization/) | [PA33](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa33/README.md) | IR passes, optimization levels and preserved behavior |
+| [lowir-optimization](../validation/suite/lowir-optimization/) | [PA33](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa33/README.md) | IR passes, function folding, optimization levels and preserved behavior |
 | [machine-optimization](../validation/suite/machine-optimization/) | [PA34](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa34/README.md) | Native code quality, ABI, unwinding and debug information |
 | [x86-64](../validation/suite/x86-64/) | [PA24](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa24/README.md) | LowIR to native x86-64 programs |
 | [wasm32](../validation/suite/wasm32/) | [PA37](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa37/README.md) | WebAssembly objects, modules, ABI and execution |

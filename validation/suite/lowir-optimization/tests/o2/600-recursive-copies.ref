@@ -1,0 +1,35 @@
+function @f1(%n : i32) -> i32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %done = cmp eq i32 %n, 0
+    branch %done, ^stop, ^go
+
+  block ^stop:
+    return i32 7
+
+  block ^go:
+    %next = binary sub i32 %n, 1
+    %v = call i32 @g1(%next)
+    return i32 %v
+}
+function @g1(%n : i32) -> i32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %done = cmp eq i32 %n, 0
+    branch %done, ^stop, ^go
+
+  block ^stop:
+    return i32 9
+
+  block ^go:
+    %next = binary sub i32 %n, 1
+    %v = call i32 @f1(%next)
+    return i32 %v
+}
+function @root(%n : i32) -> i32 {
+  block ^entry:
+    %x = call i32 @f1(%n)
+    %next = binary add i32 %n, 1
+    %y = call i32 @f1(%next)
+    %twice = binary mul i32 %x, 2
+    %result = binary add i32 %y, %twice
+    return i32 %result
+}

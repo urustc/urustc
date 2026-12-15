@@ -1,3 +1,4 @@
+# Two local helpers add one each. Share their body and keep both increments.
 function @first(%a : i32) -> i32 [binding=internal, no_inline=yes] {
   block ^start:
     %v = binary add i32 %a, 1

@@ -63,8 +63,10 @@ A normal clone includes the [original import](../validation/baseline.json) in it
 python3 tools/compatibility.py
 python3 tools/validation.py --baseline
 python3 tools/validation.py --baseline --stage target/compatibility \
-  python3 "$PWD/tools/bootstrap.py" --jobs 4
+  python3 "$PWD/tools/bootstrap.py" --historical --jobs 4
 ```
+
+The `--historical` option passes `-fno-merge-functions` to the Rust seed to reproduce the optimization settings of cppgm v0.13.11. Omit it to check convergence with the current optimization defaults.
 
 PA35 builds the frozen C++ sources with urc, then with the compiler it produced. The [checker](../tools/bootstrap.py) compares every object and the linked executable. If any bytes change, it uses the second compiler for a fresh third build. The second and third builds must agree. The report in `target/compatibility/bootstrap.json` lists any differences from the first build separately. The historical CI job flags those differences even if the later builds converge. This measures stability of the generated C++ compiler. Building the Rust workspace still requires Rust.
 

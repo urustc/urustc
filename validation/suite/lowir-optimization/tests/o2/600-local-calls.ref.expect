@@ -1,0 +1,2 @@
+# The caller and at most one copy of the helper.
+functions <= 2
