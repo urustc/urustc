@@ -938,7 +938,9 @@ pub(super) fn left_value(
                 && (if m.symbol != kNoId {
                     defined(m.symbol, m.access)
                 } else {
-                    m.reg == RBP || m.reg == RSP
+                    // Frame references use kFrame. With frame pointer omission,
+                    // RBP can hold a counter and lea [rbp-1] can yield zero.
+                    frame_based(m)
                 });
             return *nonzero;
         }
