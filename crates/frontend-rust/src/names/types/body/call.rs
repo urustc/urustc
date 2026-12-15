@@ -1052,8 +1052,8 @@ impl Body<'_, '_> {
         if projected && !source_result {
             self.advance_callable_traits()?;
         }
-        if self.checker.for_lowir && self.checker.graph.has_source_sysroot() {
-            self.infer_borrowed_dispatch_result(source, result)?;
+        if self.checker.for_lowir {
+            self.infer_dispatch_result(source, result)?;
         }
         if let Some(item) = callable {
             self.prove_completed_callable_inputs(source, item)?;

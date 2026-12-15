@@ -1303,32 +1303,31 @@ impl Body<'_, '_> {
         self.prove_last_dispatch()
     }
 
-    pub(super) fn infer_borrowed_dispatch_result(
-        &mut self,
-        source: Site,
-        result: Term,
-    ) -> Result<()> {
-        let Some(Shape::Reference(_, _, referent)) = self.shape(result).1 else {
-            return Ok(());
+    pub(super) fn infer_dispatch_result(&mut self, source: Site, result: Term) -> Result<()> {
+        let output = match self.shape(result).1 {
+            Some(Shape::Reference(_, _, ty)) if self.checker.graph.has_source_sysroot() => ty,
+            None => result,
+            _ => return Ok(()),
         };
         let Some((site, goal)) = self.scratch.trait_work.pending.last() else {
             return Ok(());
         };
         let terms = &self.scratch.terms;
-        let referent = terms.find_root(referent);
+        let output = terms.find_root(output);
         if *site != source
-            || referent.concrete().is_some()
+            || output.concrete().is_some()
             || !matches!(goal.origin, Some(GoalOrigin::Dispatch { .. }))
             || terms.find_root(goal.subject).concrete().is_none()
             || !goal
                 .arguments
                 .iter()
-                .any(|&arg| matches!(arg, Argument::Type(ty) if terms.find_root(ty) == referent))
+                .any(|&arg| matches!(arg, Argument::Type(ty) if terms.find_root(ty) == output))
         {
             return Ok(());
         }
-        // The receiver can determine a trait argument exposed under this
-        // borrow. A parked closure must not wait for its consumer to name it.
+        // A receiver can determine a trait argument returned directly or
+        // under a borrow. A closure capturing the result needs this type to
+        // decide whether a read copies the value or consumes it.
         self.prove_last_dispatch()
     }
 
