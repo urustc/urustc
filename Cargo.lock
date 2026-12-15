@@ -4,14 +4,14 @@ version = 4
 
 [[package]]
 name = "urc-asm"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-common",
 ]
 
 [[package]]
 name = "urc-backend"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-asm",
  "urc-codegen-native",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "urc-c-api"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-driver",
  "urc-host",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "urc-codegen-native"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-asm",
  "urc-common",
@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "urc-codegen-wasm"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-asm",
  "urc-common",
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "urc-common"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-host",
  "urc-memory",
@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "urc-driver"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-asm",
  "urc-backend",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "urc-frontend-cpp"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-asm",
  "urc-common",
@@ -90,7 +90,7 @@ dependencies = [
 
 [[package]]
 name = "urc-frontend-rust"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-common",
  "urc-lowir",
@@ -98,11 +98,11 @@ dependencies = [
 
 [[package]]
 name = "urc-host"
-version = "0.14.4"
+version = "0.14.5"
 
 [[package]]
 name = "urc-lowir"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-asm",
  "urc-common",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "urc-lowir-opt"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-common",
  "urc-lowir",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "urc-machine"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-common",
  "urc-lowir",
@@ -128,11 +128,11 @@ dependencies = [
 
 [[package]]
 name = "urc-memory"
-version = "0.14.4"
+version = "0.14.5"
 
 [[package]]
 name = "urc-runtime"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "urc-common",
 ]

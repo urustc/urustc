@@ -10,7 +10,7 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 ## Downloads
 
-[Download v0.14.4](https://github.com/urustc/urustc/releases/tag/v0.14.4) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+[Download v0.14.5](https://github.com/urustc/urustc/releases/tag/v0.14.5) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -23,9 +23,9 @@ target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
-The current source [folds identical functions](doc/function-merging.md) at `-O2` and above. Use `-fno-merge-functions` to keep separate definitions.
+**v0.14.5** [folds identical functions](doc/function-merging.md) at `-O2` and above. Use `-fno-merge-functions` to keep separate definitions.
 
-**v0.14.4** fixes an x86-64 miscompilation that could skip a loop’s exit check when a counter in RBP reached zero.
+**v0.14.4** fixed an x86-64 miscompilation that could skip a loop’s exit check when a counter in RBP reached zero.
 
 **v0.14.3** added native Linux AArch64 and macOS builds. The active suite uses [175 clean-room replacements](validation/README.md#clean-room-tests). Historical tests and bootstrap checks now use cppgm v0.13.11.
 
