@@ -77,7 +77,10 @@ impl AutoTraitHead {
             Shape::Function { parameters, .. } => {
                 Self::Function(types.lists.get(parameters).len() as u32)
             }
-            Shape::Item(..) => Self::Shape(Head::Exact(ty)),
+            // A range has an exact scalar base and domain. An explicit
+            // impl for a generic non-null pointer pattern cannot suppress
+            // structural proof for unrelated scalar ranges.
+            Shape::Item(..) | Shape::Pattern(_, Some(_)) => Self::Shape(Head::Exact(ty)),
             _ => Self::Shape(Head::of(types, ty)),
         }
     }
@@ -340,7 +343,19 @@ impl TraitProof {
                         .iter()
                         .map(|&field| Obligation::Prove(trait_, field)),
                 ),
-                Shape::Aggregate(_, nominal, ..) => {
+                Shape::Aggregate(def, nominal, _, args) => {
+                    // PhantomData has no stored fields, but owns its type
+                    // argument for structural auto-trait selection.
+                    if checker
+                        .graph
+                        .role(crate::names::source_bindings::Role::PhantomData)
+                        == Some(def)
+                        && let [Argument::Type(ty)] = checker.typed.types.arguments.get(args)
+                        && let Some(ty) = ty.concrete()
+                    {
+                        pending.push(Obligation::Prove(trait_, ty));
+                        continue;
+                    }
                     checker.require_nominal_fields(nominal, source)?;
                     checker.prepare_const_application(subject)?;
                     let variants = checker.typed.aggregates.variants(nominal).len();
