@@ -2002,6 +2002,34 @@ impl<'q> Selecting<'q> {
             exclude &= !(1u32 << dying_b);
         }
 
+        let scaled = self.state_.level_ >= 2
+            && !self.state_.i386_
+            && op == BinaryOp::Mul
+            && a.kind == OperandKind::Reg
+            && a.reg != RSP
+            && b.kind == OperandKind::Imm
+            && matches!(kind, TypeKind::I32 | TypeKind::U32 | TypeKind::I64);
+        let seven = scaled
+            && b.imm == 7
+            && self
+                .state_
+                .ra_depth_
+                .get(self.state_.block_ as usize)
+                .is_some_and(|&n| n != 0);
+        // Keep x available for 8*x - x if another caller-saved register is free.
+        // Otherwise leave allocation alone and allow the in-place multiply.
+        if seven && dying_a != kNoReg {
+            let free = self.state_.allocatable_gprs_
+                & self.state_.caller_saved_gprs_
+                & !(self.state_.temps_[inst.result as usize].forbid
+                    | self.state_.occupied_
+                    | self.state_.pinned_
+                    | self.state_.excluded_
+                    | exclude);
+            if free != 0 {
+                exclude |= 1 << dying_a;
+            }
+        }
         let d = crate::compat::cpp_try!(self.result_reg(inst, dying_a, dying_b, exclude));
         const OPS: [Op; 10] = [
             Op::Add,
@@ -2034,7 +2062,24 @@ impl<'q> Selecting<'q> {
         } else {
             TypeKind::I64
         };
-        if a.kind == OperandKind::Reg && a.reg == d {
+        if scaled && (matches!(b.imm, 3 | 5 | 9) || (seven && a.reg != d)) {
+            let base = if seven { kNoReg } else { a.reg };
+            let scale = if seven { 8 } else { (b.imm - 1) as u8 };
+            let lea = if width == TypeKind::I64 {
+                width
+            } else {
+                TypeKind::I32
+            };
+            crate::compat::cpp_try!(self.emit2(
+                Op::Lea,
+                lea,
+                dst,
+                Operand::make_mem(base, 0, a.reg, scale),
+            ));
+            if seven {
+                crate::compat::cpp_try!(self.emit2(Op::Sub, width, dst, a));
+            }
+        } else if a.kind == OperandKind::Reg && a.reg == d {
             crate::compat::cpp_try!(self.emit2(mop, width, dst, b));
         } else if commutative && b.kind == OperandKind::Reg && b.reg == d {
             crate::compat::cpp_try!(self.emit2(mop, width, dst, a));
