@@ -1116,6 +1116,39 @@ impl<'a> IntegerPatterns<'a> {
         inst.ops[0] = cut.ops[0];
         true
     }
+    // Splitting aggregate slots into fields can expose the two halves of
+    // an unchanged integer. The left shift discards any sign extension.
+    fn rejoined_value(&self, upper: Value, lower: Value, ty: Type, split: u64) -> Option<Value> {
+        let width = type_bits(ty.kind());
+        let mut read = 0;
+        let shift = self
+            .binary(upper, width, BinaryOp::UShr, &mut read)
+            .or_else(|| self.binary(upper, width, BinaryOp::Shr, &mut read))?;
+        if read != split || shift.r#type != ty {
+            return None;
+        }
+        let original = shift.ops[0];
+        let lo = self.producer(self.retyped(lower, width))?;
+        if lo.op == Opcode::Binary && BinaryOp(lo.sub) == BinaryOp::And {
+            let mut mask = 0;
+            let keep = self.binary(lower, width, BinaryOp::And, &mut mask)?;
+            return (mask == (1u64 << split) - 1 && keep.ops[0] == original).then_some(original);
+        }
+        if lo.op != Opcode::Convert
+            || ConvertOp(lo.sub) != ConvertOp::ZExt
+            || !convert_source_type(&lo).is_integer()
+            || u64::from(type_bits(convert_source_type(&lo).kind())) != split
+        {
+            return None;
+        }
+        let cut = self.producer(lo.ops[0])?;
+        (cut.op == Opcode::Convert
+            && ConvertOp(cut.sub) == ConvertOp::Trunc
+            && cut.ops[0] == original
+            && convert_source_type(&cut) == ty)
+            .then_some(original)
+    }
+
     fn field_step(&mut self, inst: &mut Instruction) -> Result<bool, BadAlloc> {
         if inst.op != Opcode::Binary
             || BinaryOp(inst.sub) != BinaryOp::Or
@@ -1144,6 +1177,17 @@ impl<'a> IntegerPatterns<'a> {
             if down {
                 stepped = self.binary(sum, width, BinaryOp::Sub, &mut step);
                 if stepped.is_none() {
+                    if let Some(value) =
+                        self.rejoined_value(sum, inst.ops[1 - k], inst.r#type, count)
+                    {
+                        inst.op = Opcode::Copy;
+                        inst.ops[0] = value;
+                        inst.ops[1] = Value::none();
+                        inst.sub = 0;
+                        inst.flags = 0;
+                        inst.immediate = 0;
+                        return Ok(true);
+                    }
                     continue;
                 }
             }
@@ -2275,3 +2319,7 @@ pub fn projected_or_input(
     }
     source
 }
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
