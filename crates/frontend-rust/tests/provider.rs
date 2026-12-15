@@ -42,14 +42,17 @@ fn source_provider_and_backend_handoff() {
             output.clone().into_os_string(),
             "/book/main.rs".into(),
         ]);
+        let mut handoff = None;
         let result = Request::parse(args.into_iter()).and_then(|request| {
             if mode == "--emit-types" {
-                request.run(&Memory, |_, _| panic!("analysis invoked code generation"))
+                request.run(&Memory, |_, _, _| {
+                    panic!("analysis invoked code generation")
+                })
             } else {
-                request.run(&Memory, |program, level| {
-                    assert_eq!(level, 2);
-                    assert!(program.functions.len() >= 2);
-                    Ok(b"observer".to_vec())
+                request.run(&Memory, |program, level, path| {
+                    assert_eq!(path, Some(output.as_path()));
+                    handoff = Some((program, level));
+                    Ok(())
                 })
             }
         });
@@ -57,9 +60,14 @@ fn source_provider_and_backend_handoff() {
             error.report();
             panic!("frontend failed {mode}");
         }
-        let bytes = std::fs::read(&output).unwrap();
-        std::fs::remove_file(&output).unwrap();
-        assert!(!bytes.is_empty());
-        assert_eq!(bytes == b"observer", mode == "--emit-object");
+        if mode == "--emit-object" {
+            let (program, level) = handoff.unwrap();
+            assert_eq!(level, 2);
+            assert!(program.functions.len() >= 2);
+            assert!(!output.exists());
+        } else {
+            assert!(!std::fs::read(&output).unwrap().is_empty());
+            std::fs::remove_file(&output).unwrap();
+        }
     }
 }

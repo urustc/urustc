@@ -39,7 +39,6 @@ use edition::Edition;
 use source::{Diagnostic, Source, SourceError};
 
 struct Invocation {
-    compile_object: Option<request::CompileObject>,
     mode: Mode,
     object_opt: Option<u32>,
     edition: Edition,
@@ -469,7 +468,6 @@ impl Invocation {
             return Err(Failure::Usage("--object-opt-level requires --emit-object"));
         }
         Ok(Self {
-            compile_object: None,
             mode,
             object_opt: emit_object.then(|| object_opt.unwrap_or_default()),
             edition,
@@ -641,12 +639,16 @@ impl Invocation {
         Ok(mode)
     }
 
-    fn run(self, files: &dyn SourceFiles) -> Result<(), Failure> {
+    fn run(
+        self,
+        files: &dyn SourceFiles,
+        emit: impl FnOnce(names::ObjectWriter, u32, Option<&Path>) -> io::Result<()>,
+    ) -> Result<(), Failure> {
         if self.procedural.interface_output.is_some() {
             return self.run_proc_macro_interface(files);
         }
         if !self.source_graph.is_empty() {
-            return self.run_source_graph(files);
+            return self.run_source_graph(files, emit);
         }
         if let Mode::Names(options)
         | Mode::ExpandedCrate(options)
@@ -661,7 +663,7 @@ impl Invocation {
         | Mode::Loans(options)
         | Mode::Regions(options) = &self.mode
         {
-            return self.run_names(options, files);
+            return self.run_names(options, files, emit);
         }
         let bytes = match self.source {
             Some(path) if path != "-" => files.read(Path::new(&path)),
@@ -694,23 +696,13 @@ impl Invocation {
             None => Ok(()),
         }
     }
-    fn finish_object(&self, writer: names::ObjectWriter, level: u32) -> Result<(), Failure> {
-        let error = |error| Failure::Write("object", error);
-        let bytes = {
-            let emit = self
-                .compile_object
-                .expect("native driver supplied at entry");
-            emit(writer.into_program().map_err(error)?, level).map_err(error)?
-        };
-        let object = bytes.as_slice();
-        match &self.output {
-            Some(path) => File::create(path).and_then(|mut file| file.write_all(object)),
-            None => io::stdout().lock().write_all(object),
-        }
-        .map_err(error)
-    }
 
-    fn run_names(&self, options: &cfg::Options, files: &dyn SourceFiles) -> Result<(), Failure> {
+    fn run_names(
+        &self,
+        options: &cfg::Options,
+        files: &dyn SourceFiles,
+        emit: impl FnOnce(names::ObjectWriter, u32, Option<&Path>) -> io::Result<()>,
+    ) -> Result<(), Failure> {
         let output_kind = if self.object_opt.is_some() {
             "object"
         } else {
@@ -844,7 +836,7 @@ impl Invocation {
             if let Some(level) = self.object_opt {
                 let mut writer = names::ObjectWriter::new().map_err(write_error)?;
                 writer.write(&program).map_err(write_error)?;
-                self.finish_object(writer, level)?;
+                emit(writer, level, self.output.as_deref().map(Path::new)).map_err(write_error)?;
             } else {
                 match typed_output {
                     Some(file) => program.write(file),

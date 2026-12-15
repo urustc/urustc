@@ -181,6 +181,21 @@ impl<'a> MacroPaths<'a> {
         Ok(paths)
     }
 
+    pub(in crate::names) fn glob(&self, owner: MacroKey, kind: Kind) -> Vec<(&'a str, MacroKey)> {
+        let bindings = match kind {
+            Kind::Module => &self.modules,
+            Kind::Macro => &self.macros,
+            _ => unreachable!(),
+        };
+        let Some(members) = bindings.get(&owner) else {
+            return Vec::new();
+        };
+        // Give imported names and expansion records a stable order.
+        let mut members: Vec<_> = members.iter().map(|(&name, &key)| (name, key)).collect();
+        members.sort_unstable_by_key(|&(name, _)| name);
+        members
+    }
+
     pub(in crate::names) fn lookup<'path>(
         &self,
         krate: usize,

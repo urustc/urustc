@@ -212,7 +212,11 @@ impl Invocation {
         )
     }
 
-    pub(super) fn run_source_graph(&self, files: &dyn SourceFiles) -> Result<(), Failure> {
+    pub(super) fn run_source_graph(
+        &self,
+        files: &dyn SourceFiles,
+        emit: impl FnOnce(names::ObjectWriter, u32, Option<&Path>) -> io::Result<()>,
+    ) -> Result<(), Failure> {
         let Mode::LowIr(cfg) = &self.mode else {
             unreachable!()
         };
@@ -235,7 +239,8 @@ impl Invocation {
                 },
                 None,
             )?;
-            self.finish_object(writer, level)?;
+            emit(writer, level, self.output.as_deref().map(Path::new))
+                .map_err(|error| Failure::Write("object", error))?;
             links
         } else {
             match &self.output {

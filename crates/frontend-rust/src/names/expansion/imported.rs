@@ -17,7 +17,7 @@ pub(super) struct Definition {
 
 pub(super) struct Imports<'a> {
     inputs: Option<&'a super::MetadataInputs>,
-    paths: MacroPaths<'a>,
+    pub(super) paths: MacroPaths<'a>,
     registered: HashMap<MacroKey, MacroId>,
     source_root: Option<MacroKey>,
     prelude: Option<MacroKey>,

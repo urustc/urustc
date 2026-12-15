@@ -188,12 +188,17 @@ impl Paths {
         access: Access,
         ready: &mut VecDeque<Work>,
     ) {
+        let target = self.imported_module(target);
+        self.bind_module_target(scope, name, target, access, ready);
+    }
+
+    fn imported_module(&mut self, target: MacroKey) -> ModuleTarget {
         let id = *self.imported_module_ids.entry(target).or_insert_with(|| {
             let id = self.imported_modules.len() as u32;
             self.imported_modules.push(target);
             id
         });
-        self.bind_module_target(scope, name, ModuleTarget::Imported(id), access, ready);
+        ModuleTarget::Imported(id)
     }
 
     fn add_module(
@@ -1127,7 +1132,25 @@ impl Session<'_> {
                             );
                         }
                     }
-                    ImportKind::Glob | ImportKind::Prelude => {}
+                    ImportKind::Glob => {
+                        for (name, key) in self.imported.paths.glob(owner, Kind::Module) {
+                            let name = self.graph.names.intern(name);
+                            let target = self.paths.imported_module(key);
+                            self.bind_glob_module(import.scope, name, Some(target), import.access);
+                        }
+                        for (name, key) in self.imported.paths.glob(owner, Kind::Macro) {
+                            let name = self.graph.names.intern(name);
+                            if let Some(selected) = self.register_metadata_macro(key) {
+                                self.bind_glob_macro(
+                                    import.scope,
+                                    name,
+                                    Some(selected),
+                                    import.access,
+                                );
+                            }
+                        }
+                    }
+                    ImportKind::Prelude => {}
                 }
                 return;
             }
@@ -1380,17 +1403,20 @@ impl Session<'_> {
                 let Some(access) = self.glob_access(subscription, binding.access) else {
                     return;
                 };
-                if Paths::add_module(
-                    &mut self.paths.module_globs,
-                    subscription.scope,
-                    name,
-                    binding.target,
-                    access,
-                ) {
-                    self.paths
-                        .publish_module(subscription.scope, name, &mut self.ready);
-                }
+                self.bind_glob_module(subscription.scope, name, binding.target, access);
             }
+        }
+    }
+
+    fn bind_glob_module(
+        &mut self,
+        scope: AliasScope,
+        name: NameId,
+        target: Option<ModuleTarget>,
+        access: Access,
+    ) {
+        if Paths::add_module(&mut self.paths.module_globs, scope, name, target, access) {
+            self.paths.publish_module(scope, name, &mut self.ready);
         }
     }
 

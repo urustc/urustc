@@ -1,8 +1,6 @@
 use super::{Failure, Invocation, SourceFiles};
-use std::{ffi::OsString, io, process::ExitCode};
+use std::{ffi::OsString, io, path::Path, process::ExitCode};
 use urc_lowir::lowir_program_h::Program;
-
-pub type CompileObject = fn(Program, u32) -> io::Result<Vec<u8>>;
 
 /// A parsed request owns all crate, source graph and output options.
 pub struct Request(Invocation);
@@ -15,9 +13,17 @@ impl Request {
     }
 
     /// The emitter receives the complete, owned graph only for object output.
-    pub fn run(mut self, files: &dyn SourceFiles, emit: CompileObject) -> Result<(), CompileError> {
-        self.0.compile_object = Some(emit);
-        self.0.run(files).map_err(CompileError)
+    /// The caller owns object output. A missing path denotes standard output.
+    pub fn run(
+        self,
+        files: &dyn SourceFiles,
+        emit: impl FnOnce(Program, u32, Option<&Path>) -> io::Result<()>,
+    ) -> Result<(), CompileError> {
+        self.0
+            .run(files, |writer, level, path| {
+                emit(writer.into_program()?, level, path)
+            })
+            .map_err(CompileError)
     }
 }
 
