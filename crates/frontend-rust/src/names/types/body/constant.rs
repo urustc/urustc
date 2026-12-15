@@ -571,7 +571,8 @@ impl Body<'_, '_> {
             Kind::Alias => self.alias_value(site, owner, true)?,
             Kind::Struct | Kind::Enum
                 if matches!(self.checker.syntax(prefix), Syntax::Applied(..))
-                    || self.checker.parameterized(owner) =>
+                    || self.checker.parameterized(owner)
+                    || self.checker.typed.types.has_regions(default) =>
             {
                 self.nominal_application(
                     prefix,

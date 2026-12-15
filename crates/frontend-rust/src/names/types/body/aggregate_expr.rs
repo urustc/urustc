@@ -174,7 +174,9 @@ impl Body<'_, '_> {
             .filter(|node| file.configuration.is_active(*node));
         let expected = self.element_hint(hint);
         let element = expected.unwrap_or_else(|| self.scratch.terms.variable(Class::Any));
-        let mut infer_storage = self.checker.for_lowir && expected.is_none();
+        let mut infer_storage = expected.is_none()
+            && (self.checker.for_lowir
+                || self.checker.for_regions && children.size_hint().1.is_some_and(|n| n > 1));
         let product_join = infer_storage
             && self.checker.graph.has_source_sysroot()
             && children.size_hint().1.is_some_and(|count| count > 1);
@@ -197,14 +199,12 @@ impl Body<'_, '_> {
                         widened = true;
                     }
                     self.scratch.join_operands.push((source, value.term));
-                } else if self.storage_join_candidate(value.term) {
+                } else if self.checker.for_lowir && self.storage_join_candidate(value.term) {
                     common = Some(value.term);
                     self.scratch.join_operands.push((source, value.term));
                 } else {
-                    if let Some(reference) = Reference::from_shape(self.shape(value.term).1)
-                        && !reference.mutable
-                    {
-                        // The array's shared reference must have its own
+                    if let Some(reference) = Reference::from_shape(self.shape(value.term).1) {
+                        // The array's reference elements need their own
                         // lifetime. Its first input may outlive the array.
                         let expected = self.fresh_reference_join(source, reference);
                         self.infer_local_input(source, element, value, expected, false)?;
@@ -362,7 +362,9 @@ impl Body<'_, '_> {
         {
             let thin_to_wide = self.prefers_wide_storage(lhs.referent, rhs.referent, site)?;
             let wide_to_thin = self.prefers_wide_storage(rhs.referent, lhs.referent, site)?;
-            if thin_to_wide || wide_to_thin {
+            // Even when the pointee stays the same, independent borrows
+            // need a common lifetime constrained by every element.
+            if thin_to_wide || wide_to_thin || !widened && lhs.region != rhs.region {
                 let joined = self.reference_join(lhs, rhs, site)?;
                 if !widened || joined.referent != lhs.referent || joined.mutable != lhs.mutable {
                     return Ok(Some(self.fresh_reference_join(site, joined)));

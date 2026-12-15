@@ -1,4 +1,5 @@
 use super::*;
+use crate::names::types::{RegionCoercion, regions::nominals::INVARIANT};
 
 #[derive(Default)]
 pub(super) struct Origins {
@@ -30,11 +31,11 @@ impl Origins {
     }
     pub(super) fn inherited_equalities(
         self,
-        facts: &[RegionFact],
+        typed: &TypedCrate,
         bodies: &HashMap<Site, (u32, Range<usize>)>,
     ) -> HashMap<Site, Vec<RegionFact>> {
         let mut work = Work {
-            facts,
+            typed,
             bodies,
             captures: self.captures,
             owners: HashMap::default(),
@@ -53,7 +54,7 @@ struct Captures {
 }
 
 struct Work<'a> {
-    facts: &'a [RegionFact],
+    typed: &'a TypedCrate,
     bodies: &'a HashMap<Site, (u32, Range<usize>)>,
     captures: HashMap<Site, Captures>,
     owners: HashMap<Site, Equations>,
@@ -71,11 +72,19 @@ impl Work<'_> {
             let facts = self
                 .bodies
                 .get(&enclosing)
-                .map_or(&[][..], |(_, range)| &self.facts[range.clone()]);
+                .map_or(&[][..], |(_, range)| &self.typed.regions[range.clone()]);
             let variables = facts
                 .iter()
                 .filter(|fact| matches!(fact, RegionFact::Variable { .. }))
                 .count() as u32;
+            // Only the parent's lexical and body-local lifetimes can
+            // identify captured storage. Exclude nested binders and witnesses.
+            let local = |region| match region {
+                Region::Bound { depth: 0, .. } => true,
+                Region::Pending(id) => id.get() <= variables,
+                _ => false,
+            };
+            let types = &self.typed.types;
             for &fact in facts
                 .iter()
                 .chain(self.inherited.get(&enclosing).into_iter().flatten())
@@ -83,13 +92,42 @@ impl Work<'_> {
                 match fact {
                     RegionFact::Equal { regions, .. } => {
                         let [left, right] = RegionFact::equality_regions(regions);
-                        // These are the enclosing proof's body-local slots.
-                        // Candidate and quantified binder slots cannot name
-                        // the storage imported by a nested environment.
-                        if matches!((left, right), (Region::Pending(a), Region::Pending(b))
-                            if a.get() <= variables && b.get() <= variables)
-                        {
+                        if local(left) && local(right) {
                             equations.join(left, right);
+                        }
+                    }
+                    RegionFact::Coercion {
+                        actual,
+                        expected,
+                        kind:
+                            RegionCoercion::CallInput
+                            | RegionCoercion::SameShape
+                            | RegionCoercion::LocalInput,
+                        ..
+                    } => {
+                        // An invariant lifetime argument gives an equation
+                        // even when the parent records a subtype conversion.
+                        let (Shape::Aggregate(def, _, a, _), Shape::Aggregate(other, _, b, _)) =
+                            (types.get(actual), types.get(expected))
+                        else {
+                            continue;
+                        };
+                        if def != other || a == b {
+                            continue;
+                        }
+                        let Some(nominal) = self.typed.contracts.nominals.get(&def) else {
+                            continue;
+                        };
+                        for ((&left, &right), &variance) in types
+                            .region_lists
+                            .get(a)
+                            .iter()
+                            .zip(types.region_lists.get(b))
+                            .zip(&nominal.variance)
+                        {
+                            if variance == INVARIANT && local(left) && local(right) {
+                                equations.join(left, right);
+                            }
                         }
                     }
                     RegionFact::ClosureReceiver { lexical, input, .. } => {

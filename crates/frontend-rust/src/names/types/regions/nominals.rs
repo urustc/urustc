@@ -10,7 +10,7 @@ use variance::GenericVariance;
 
 const COVARIANT: u8 = 1;
 const CONTRAVARIANT: u8 = 2;
-const INVARIANT: u8 = COVARIANT | CONTRAVARIANT;
+pub(in crate::names::types) const INVARIANT: u8 = COVARIANT | CONTRAVARIANT;
 
 pub(in crate::names::types) struct Nominal {
     pub(in crate::names::types) declared: Vec<(Site, Predicate)>,

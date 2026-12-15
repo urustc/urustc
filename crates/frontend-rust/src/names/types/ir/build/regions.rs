@@ -116,7 +116,7 @@ impl ContractInputs {
             }
         }
         Self {
-            capture_equalities: captures.inherited_equalities(&typed.regions, &facts),
+            capture_equalities: captures.inherited_equalities(typed, &facts),
             facts,
             annotations: grouped(&typed.contracts.annotations),
             uses: grouped(&typed.contracts.uses),
