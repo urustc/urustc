@@ -1,0 +1,209 @@
+//! Native object generation shared by typed frontends and the library entry.
+use crate::compat::{
+    byte_string::{ByteString, StringError},
+    decimal,
+};
+use crate::*;
+use codegen_error::Error;
+use lowir_instruction_h::kNoId;
+use lowir_program_h::Program;
+use target_model_h::{has_gnu_sincos, is_aarch64, is_darwin, is_wasm};
+
+/// Compile a constructed graph once. Its ownership ends after object emission.
+pub fn compile_object(mut program: Program, level: u32, pic: bool) -> std::io::Result<Vec<u8>> {
+    if level > 3 || is_wasm(program.target) {
+        return Err(std::io::Error::other("invalid native compile options"));
+    }
+    let mut output = Vec::new();
+    let result = (|| {
+        if let Some(message) = validate(&mut program)? {
+            return Ok(Some(message));
+        }
+        let _lock = lock();
+        emit_validated(&mut program, &mut output, level, pic)
+    })();
+    match result {
+        Ok(None) => Ok(output),
+        Ok(Some(message)) => Err(std::io::Error::other(
+            String::from_utf8_lossy(message.as_bytes()).into_owned(),
+        )),
+        Err(error) => Err(std::io::Error::other(format!(
+            "native compilation failed: {:?}",
+            error.into_kind()
+        ))),
+    }
+}
+
+pub fn lock() -> std::sync::MutexGuard<'static, ()> {
+    static BACKEND_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    BACKEND_MUTEX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Return the validation diagnostic, if any, before handing the graph to an optimizer.
+pub fn validate(program: &mut Program) -> Result<Option<ByteString>, Error> {
+    super::lowir_validator_cpp::apply_legacy_roles(program);
+    let mut diagnostic = super::lowir_validator_h::Diagnostic::default();
+    if !super::lowir_validator_cpp::validate_constructed_program(program, &mut diagnostic, false)? {
+        // The pinned C++ evaluates the right-hand suffix before describe;
+        // keep that temporary alive through the final concatenation/fail.
+        let mut suffix = if diagnostic.inst == kNoId {
+            ByteString::new()
+        } else {
+            let mut text = decimal::unsigned(diagnostic.inst as u64)?;
+            text.insert_prefix(b" (instruction ")?;
+            text.append(b")")?;
+            text
+        };
+        let mut left = super::lowir_validator_cpp::describe(program, &diagnostic)?;
+        let size = left.len() + suffix.len();
+        let message = if size > left.capacity() && size <= suffix.capacity() {
+            suffix.insert_prefix(left.as_bytes())?;
+            std::mem::replace(&mut suffix, ByteString::new())
+        } else {
+            left.append(suffix.as_bytes())?;
+            std::mem::replace(&mut left, ByteString::new())
+        };
+        return Ok(Some(message));
+    }
+    if !program.debug.is_null() {
+        super::lowir_debug_validation_cpp::link_debug_scopes(program)?;
+        let mut debug = super::lowir_debug_validation_h::DebugDiagnostic::default();
+        if !super::lowir_debug_validation_cpp::validate_debug_info(program, &mut debug)? {
+            // Preserve the right operand, left operand, result lifetimes of
+            // the pinned rvalue-string concatenation, including buffer reuse.
+            let mut suffix = if debug.r#type != 0 {
+                let mut text = decimal::unsigned(debug.r#type as u64)?;
+                text.insert_prefix(b" (debug type ")?;
+                text.append(b")")?;
+                text
+            } else {
+                let name = program.spelling_cstr(program.symbols[debug.function as usize].name);
+                let mut text = ByteString::from_bytes(name.to_bytes())?;
+                text.insert_prefix(b" (function @")?;
+                text.append(b")")?;
+                text
+            };
+            let mut left = ByteString::from_bytes(debug.message.unwrap().to_bytes())?;
+            let size = left.len() + suffix.len();
+            let message = if size > left.capacity() && size <= suffix.capacity() {
+                suffix.insert_prefix(left.as_bytes())?;
+                std::mem::replace(&mut suffix, ByteString::new())
+            } else {
+                left.append(suffix.as_bytes())?;
+                std::mem::replace(&mut left, ByteString::new())
+            };
+            return Ok(Some(message));
+        }
+    }
+    Ok(None)
+}
+
+/// The exclusively borrowed native program after successful validation.
+/// Unlike the standalone fallback, it may still undergo its native optimizer
+/// phase. No mutable graph reference escapes before the terminal backend call.
+struct LibraryNative<'a>(&'a mut lowir_program_h::Program);
+
+impl<'a> LibraryNative<'a> {
+    fn new(program: &'a mut lowir_program_h::Program) -> Self {
+        Self(program)
+    }
+
+    fn target(&self) -> target_h::Target {
+        self.0.target
+    }
+
+    fn recover_jump_thunks(&mut self) -> Result<(), codegen_error::Error> {
+        object_compiler_h::recover_jump_thunks(self.0, mir_h::EhModel::Host)
+    }
+
+    fn optimize(self, options: &optimizer_h::OptimizerOptions) -> Result<Self, StringError> {
+        optimizer_h::optimize_program(self.0, options, None)?;
+        Ok(self)
+    }
+
+    fn clear_jump_thunks(&mut self) {
+        self.0.jump_thunks.clear();
+    }
+
+    fn into_program(self) -> &'a mut lowir_program_h::Program {
+        self.0
+    }
+
+    fn compile_x86(
+        self,
+        output: &mut object_file_h::ObjectFile,
+        error: &mut ByteString,
+        level: i32,
+        position_independent: bool,
+        target: target_h::Target,
+    ) -> Result<bool, codegen_error::Error> {
+        object_compiler_h::compile_object(
+            self.0,
+            output,
+            error,
+            None,
+            (mir_h::EhModel::Host, level, position_independent),
+            (target, true, false),
+            emitter_h::X86CodeOptions::default(),
+        )
+    }
+}
+
+/// The caller holds the backend lock and has just validated this program.
+pub fn emit_validated(
+    program: &mut Program,
+    output: &mut Vec<u8>,
+    level: u32,
+    pic: bool,
+) -> Result<Option<ByteString>, Error> {
+    let mut program = LibraryNative::new(program);
+    let target = program.target();
+    let arm = is_aarch64(target);
+    if !arm {
+        program.recover_jump_thunks()?;
+    }
+    if level != 0 {
+        let mut options = super::optimizer_h::OptimizerOptions {
+            level: level as i32,
+            has_gnu_sincos: has_gnu_sincos(target),
+            ..Default::default()
+        };
+        options.configure_function_merging(None);
+        program = program.optimize(&options)?;
+        program.clear_jump_thunks();
+        if !arm {
+            program.recover_jump_thunks()?;
+        }
+    }
+    let mut result = super::object_file_h::ObjectFile::new()?;
+    let mut message = ByteString::new();
+    if arm {
+        super::aarch64_backend_h::compile_object(
+            program.into_program(),
+            &mut result,
+            (level as i32, pic || is_darwin(target)),
+            None,
+            super::aarch64_backend_h::ObjectOptions {
+                function_sections: false,
+                host: true,
+                minimize_size: false,
+                contract_float: false,
+                fixed_x18: false,
+                general_regs_only: false,
+                unwind_tables: true,
+            },
+        )?;
+    } else if !program.compile_x86(&mut result, &mut message, level as i32, pic, target)? {
+        return Ok(Some(message));
+    }
+    if is_darwin(target) {
+        if !super::macho_object_writer_cpp::encode_macho_object(&result, output, &mut message)? {
+            return Ok(Some(message));
+        }
+    } else {
+        super::elf_object_writer_cpp::encode_elf_object(&result, output)?;
+    }
+    Ok(None)
+}
