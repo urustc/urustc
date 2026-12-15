@@ -726,10 +726,17 @@ impl Evaluation<'_, '_> {
         let mut arguments_to_bind = std::mem::take(&mut control.call_arguments);
 
         let (_, arguments, _) = super::metadata::constant_application(&typed.types, item).unwrap();
-        for (position, slot) in self.checker.generics.range(function.def).enumerate() {
-            let def = self.checker.generics.parameters[slot].def;
-            let Argument::Const(argument) =
-                self.checker.typed.types.arguments.get(arguments)[position]
+        // The call template includes impl parameters before the method's own
+        // parameters. Its entries are sorted by definition, not by position.
+        let count = typed.templates.get(&function.def).map_or(0, |template| {
+            template.metadata_parameters(&typed.templates).len()
+        });
+        for index in 0..count {
+            let typed = &self.checker.typed;
+            let (def, position) =
+                typed.templates[&function.def].metadata_parameters(&typed.templates)[index];
+            let Some(&Argument::Const(argument)) =
+                typed.types.arguments.get(arguments).get(position as usize)
             else {
                 continue;
             };
