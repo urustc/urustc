@@ -4,57 +4,57 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| regress.test | RUN | 2.692984 | 17.779679 | 13.987002 | 0.010748 | 0.013764 | 0.009740 |
-| regress_u.test | RUN | 2.861114 | 18.100499 | 13.906839 | 0.010914 | 0.013192 | 0.010445 |
-| c_traits.test | RUN | 2.666976 | 17.401425 | 13.410894 | 0.008796 | 0.011384 | 0.007256 |
-| c_traits_u.test | RUN | 2.910173 | 18.000633 | 13.901805 | 0.009012 | 0.012726 | 0.008481 |
-| test1.test | RUN | 1.057166 | 4.550449 | 4.165804 | 0.002903 | 0.003182 | 0.003244 |
-| test2.test | RUN | 1.398424 | 6.401197 | 6.032282 | 0.003090 | 0.003335 | 0.002934 |
-| test3.test | RUN | 1.409239 | 6.404337 | 6.203262 | 0.003124 | 0.003254 | 0.003361 |
-| test4.test | RUN | 1.220759 | 5.287223 | 5.112455 | 0.003027 | 0.003268 | 0.003357 |
-| test5.test | RUN | 1.285342 | 5.696363 | 5.407178 | 0.002940 | 0.003220 | 0.003007 |
-| test6.test | RUN | 1.159861 | 4.852517 | 4.681879 | 0.003078 | 0.003221 | 0.002790 |
-| test7.test | RUN | 1.149832 | 4.953712 | 4.669014 | 0.003014 | 0.003245 | 0.003214 |
-| test8.test | RUN | 1.135540 | 4.741491 | 4.575269 | 0.003066 | 0.003342 | 0.003149 |
-| test9.test | RUN | 1.202427 | 5.164746 | 5.156756 | 0.003007 | 0.003196 | 0.003201 |
-| test10.test | RUN | 1.214082 | 4.918559 | 4.737563 | 0.003014 | 0.003263 | 0.002843 |
-| test11.test | RUN | 1.167039 | 4.750468 | 4.699749 | 0.002949 | 0.003294 | 0.003062 |
-| test1u.test | RUN | 1.058692 | 4.423097 | 4.065715 | 0.003087 | 0.003167 | 0.003091 |
-| test2u.test | RUN | 1.435104 | 6.668771 | 6.308923 | 0.003223 | 0.003034 | 0.003264 |
-| test3u.test | RUN | 1.450644 | 6.799204 | 6.433660 | 0.003383 | 0.003234 | 0.003216 |
-| test4u.test | RUN | 1.240209 | 5.225929 | 5.041164 | 0.002913 | 0.003308 | 0.003210 |
-| test5u.test | RUN | 1.318890 | 5.809206 | 5.667627 | 0.003492 | 0.003281 | 0.003191 |
-| test6u.test | RUN | 1.233346 | 4.854872 | 4.783629 | 0.003214 | 0.003270 | 0.003137 |
-| test7u.test | RUN | 1.197688 | 5.090582 | 4.891194 | 0.003078 | 0.003616 | 0.003223 |
-| test8u.test | RUN | 1.145222 | 4.745633 | 4.591192 | 0.003215 | 0.003235 | 0.003092 |
-| test9u.test | RUN | 1.212650 | 5.161372 | 5.110588 | 0.003196 | 0.003278 | 0.003236 |
-| test10u.test | RUN | 1.233722 | 4.907218 | 4.764915 | 0.003262 | 0.003263 | 0.003100 |
-| test11u.test | RUN | 1.198389 | 4.897973 | 4.890349 | 0.003381 | 0.003189 | 0.003149 |
-| misc1.test | RUN | 2.185903 | 12.325179 | 10.407173 | 0.004308 | 0.004005 | 0.004156 |
-| misc2.test | RUN | 2.189512 | 11.566679 | 10.007406 | 0.003882 | 0.003714 | 0.003519 |
-| test_format.test | RUN | 2.229765 | 14.170734 | 11.574545 | 0.003176 | 0.003350 | 0.003308 |
-| test_cycles.test | RUN | 1.023017 | 4.356931 | 3.896328 | 0.003140 | 0.003116 | 0.003252 |
-| test_non_char.test | RUN | 1.837794 | 10.006214 | 8.702817 | 0.003490 | 0.003548 | 0.003376 |
-| test_static.test | RUN | 0.943197 | 4.014951 | 3.393630 | 0.003253 | 0.003314 | 0.003287 |
-| test_actions.test | RUN | 2.233398 | 11.922374 | 10.608075 | 0.004456 | 0.004575 | 0.004428 |
-| test_assert.test | RUN | 1.303775 | 5.209308 | 5.013016 | 0.003573 | 0.003486 | 0.003651 |
-| test_assert_with_placeholder.test | RUN | 1.235238 | 4.688753 | 4.557695 | 0.003067 | 0.003246 | 0.003145 |
-| test_symbols.test | RUN | 2.328140 | 11.788970 | 12.014263 | 0.004138 | 0.004257 | 0.004478 |
-| test_dynamic.test | RUN | 1.485593 | 7.921731 | 6.790642 | 0.003364 | 0.003003 | 0.003226 |
-| test_dynamic_grammar.test | RUN | 1.555117 | 8.311494 | 7.218105 | 0.003382 | 0.003416 | 0.003166 |
-| test_skip.test | RUN | 1.795652 | 8.653573 | 8.376661 | 0.003147 | 0.003057 | 0.003091 |
-| multiple_defs.test | LINK | 2.969665 | 15.397728 | 13.904443 | — | — | — |
-| test_basic_regex.test | COMPILE | 0.659937 | 1.318590 | 1.940822 | — | — | — |
-| test_match_results.test | COMPILE | 0.456355 | 0.878824 | 1.282759 | — | — | — |
-| test_regex_algorithms.test | COMPILE | 0.446701 | 0.889307 | 1.314901 | — | — | — |
-| test_regex_compiler.test | COMPILE | 0.683070 | 1.389684 | 1.921959 | — | — | — |
-| test_regex_constants.test | COMPILE | 0.038578 | 0.059782 | 0.068497 | — | — | — |
-| test_regex_error.test | COMPILE | 0.253716 | 0.474672 | 0.696309 | — | — | — |
-| test_regex_iterator.test | COMPILE | 0.442984 | 0.852189 | 1.245440 | — | — | — |
-| test_regex_primitives.test | COMPILE | 0.679880 | 1.416188 | 1.651235 | — | — | — |
-| test_regex_token_iterator.test | COMPILE | 0.420425 | 0.877000 | 1.138819 | — | — | — |
-| test_regex_traits.test | COMPILE | 0.268688 | 0.472759 | 0.668800 | — | — | — |
-| test_sub_match.test | COMPILE | 0.222374 | 0.389705 | 0.550271 | — | — | — |
+| regress.test | RUN | 3.567556 | 23.687630 | 19.966509 | 0.014958 | 0.019336 | 0.013577 |
+| regress_u.test | RUN | 3.644053 | 24.138617 | 20.277658 | 0.014982 | 0.018519 | 0.013747 |
+| c_traits.test | RUN | 3.571899 | 23.116426 | 19.611355 | 0.011311 | 0.016121 | 0.011129 |
+| c_traits_u.test | RUN | 3.680544 | 24.013329 | 19.680168 | 0.012742 | 0.018173 | 0.011834 |
+| test1.test | RUN | 1.389414 | 6.208981 | 6.218780 | 0.003634 | 0.004381 | 0.003793 |
+| test2.test | RUN | 1.894742 | 8.755253 | 8.717924 | 0.003710 | 0.004030 | 0.003970 |
+| test3.test | RUN | 1.871977 | 8.776207 | 8.996856 | 0.003632 | 0.003774 | 0.003620 |
+| test4.test | RUN | 1.648831 | 7.164557 | 7.432782 | 0.003745 | 0.004022 | 0.003830 |
+| test5.test | RUN | 1.732098 | 7.627087 | 7.834379 | 0.003821 | 0.003797 | 0.004122 |
+| test6.test | RUN | 1.559649 | 6.577332 | 6.758844 | 0.003520 | 0.003678 | 0.003520 |
+| test7.test | RUN | 1.516609 | 6.856156 | 6.886709 | 0.003507 | 0.003991 | 0.003851 |
+| test8.test | RUN | 1.496333 | 6.550329 | 6.680331 | 0.003463 | 0.003897 | 0.003767 |
+| test9.test | RUN | 1.620143 | 6.979116 | 7.550960 | 0.003911 | 0.004222 | 0.004061 |
+| test10.test | RUN | 1.608738 | 6.785879 | 6.856198 | 0.003926 | 0.004049 | 0.004184 |
+| test11.test | RUN | 1.553411 | 6.480593 | 6.991028 | 0.003420 | 0.004107 | 0.003451 |
+| test1u.test | RUN | 1.453000 | 6.066851 | 6.036576 | 0.003603 | 0.003829 | 0.004024 |
+| test2u.test | RUN | 1.945648 | 9.133866 | 9.318639 | 0.003867 | 0.003728 | 0.004136 |
+| test3u.test | RUN | 1.937845 | 9.316888 | 9.329206 | 0.003598 | 0.003809 | 0.003890 |
+| test4u.test | RUN | 1.673859 | 7.138337 | 7.580473 | 0.003662 | 0.003954 | 0.004057 |
+| test5u.test | RUN | 1.776386 | 7.914081 | 8.451773 | 0.003980 | 0.004147 | 0.004081 |
+| test6u.test | RUN | 1.649170 | 6.570265 | 7.199470 | 0.003955 | 0.003898 | 0.004014 |
+| test7u.test | RUN | 1.569146 | 7.005886 | 7.259492 | 0.003480 | 0.004129 | 0.003563 |
+| test8u.test | RUN | 1.487752 | 6.572697 | 6.876867 | 0.003533 | 0.004144 | 0.004036 |
+| test9u.test | RUN | 1.620866 | 7.000937 | 7.528929 | 0.003654 | 0.004308 | 0.004068 |
+| test10u.test | RUN | 1.633932 | 6.744527 | 7.099019 | 0.003766 | 0.003697 | 0.003906 |
+| test11u.test | RUN | 1.594450 | 6.614782 | 7.309242 | 0.004099 | 0.003921 | 0.003948 |
+| misc1.test | RUN | 2.817367 | 16.514775 | 15.086079 | 0.005229 | 0.004954 | 0.005043 |
+| misc2.test | RUN | 2.835070 | 15.609013 | 14.592066 | 0.004293 | 0.004816 | 0.004566 |
+| test_format.test | RUN | 2.917380 | 19.057846 | 16.439054 | 0.003936 | 0.004304 | 0.003992 |
+| test_cycles.test | RUN | 1.387840 | 5.960840 | 5.806021 | 0.003776 | 0.003989 | 0.003857 |
+| test_non_char.test | RUN | 2.433523 | 13.316590 | 12.734807 | 0.003826 | 0.004265 | 0.003430 |
+| test_static.test | RUN | 1.300590 | 5.447981 | 4.989711 | 0.003858 | 0.003537 | 0.003870 |
+| test_actions.test | RUN | 2.985175 | 16.066356 | 15.640810 | 0.005146 | 0.005711 | 0.005536 |
+| test_assert.test | RUN | 1.807710 | 7.045734 | 7.394648 | 0.003793 | 0.004471 | 0.004204 |
+| test_assert_with_placeholder.test | RUN | 1.668741 | 6.562273 | 6.740459 | 0.003814 | 0.003644 | 0.004124 |
+| test_symbols.test | RUN | 3.089584 | 16.024552 | 17.264216 | 0.005552 | 0.005264 | 0.005528 |
+| test_dynamic.test | RUN | 2.000638 | 10.663290 | 9.974275 | 0.003927 | 0.003840 | 0.003709 |
+| test_dynamic_grammar.test | RUN | 2.061067 | 11.512396 | 10.645515 | 0.004074 | 0.004453 | 0.004368 |
+| test_skip.test | RUN | 2.395746 | 11.634753 | 12.290256 | 0.003660 | 0.003833 | 0.004022 |
+| multiple_defs.test | LINK | 3.909217 | 20.968915 | 20.247248 | — | — | — |
+| test_basic_regex.test | COMPILE | 0.898769 | 1.837607 | 2.913410 | — | — | — |
+| test_match_results.test | COMPILE | 0.629370 | 1.329304 | 1.869483 | — | — | — |
+| test_regex_algorithms.test | COMPILE | 0.591483 | 1.258764 | 2.006519 | — | — | — |
+| test_regex_compiler.test | COMPILE | 0.908010 | 1.949192 | 2.968893 | — | — | — |
+| test_regex_constants.test | COMPILE | 0.046098 | 0.085948 | 0.100305 | — | — | — |
+| test_regex_error.test | COMPILE | 0.344817 | 0.639720 | 1.037529 | — | — | — |
+| test_regex_iterator.test | COMPILE | 0.589449 | 1.173569 | 1.898512 | — | — | — |
+| test_regex_primitives.test | COMPILE | 0.900265 | 1.911124 | 2.432427 | — | — | — |
+| test_regex_token_iterator.test | COMPILE | 0.599194 | 1.222569 | 1.917364 | — | — | — |
+| test_regex_traits.test | COMPILE | 0.358915 | 0.669578 | 1.043103 | — | — | — |
+| test_sub_match.test | COMPILE | 0.260356 | 0.381695 | 0.798674 | — | — | — |
 
 ## Native runtime replay
 
@@ -62,53 +62,53 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 1.110× | 1.105×, 1.116× | 0.988× |
-| clang | 0.964× | 0.971×, 0.958× | 0.993× |
+| gcc | 1.115× | 1.125×, 1.105× | 0.989× |
+| clang | 0.936× | 0.941×, 0.930× | 0.974× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1363 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/49475905390).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1360 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/49605817601).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| c_traits.test | 3 | 0.007203s | 0.010292s | 0.006822s | byte equality observed |
-| c_traits_u.test | 3 | 0.007831s | 0.010701s | 0.007134s | byte equality observed |
-| misc1.test | 8 | 0.002736s | 0.002652s | 0.002660s | byte equality observed |
-| misc2.test | 9 | 0.002383s | 0.002288s | 0.002386s | byte equality observed |
-| regress.test | 3 | 0.009114s | 0.011947s | 0.007847s | byte equality observed |
-| regress_u.test | 3 | 0.009085s | 0.012021s | 0.008477s | byte equality observed |
-| test1.test | 10 | 0.002104s | 0.002086s | 0.002074s | byte equality observed |
-| test10.test | 10 | 0.002082s | 0.002040s | 0.002052s | byte equality observed |
-| test10u.test | 10 | 0.002060s | 0.002079s | 0.002037s | byte equality observed |
-| test11.test | 10 | 0.002065s | 0.002101s | 0.002018s | byte equality observed |
-| test11u.test | 10 | 0.002080s | 0.002072s | 0.002018s | byte equality observed |
-| test1u.test | 10 | 0.002088s | 0.002090s | 0.002004s | byte equality observed |
-| test2.test | 6 | 0.002129s | 0.002178s | 0.002070s | byte equality observed |
-| test2u.test | 10 | 0.002125s | 0.002176s | 0.002048s | byte equality observed |
-| test3.test | 9 | 0.002107s | 0.002140s | 0.002088s | byte equality observed |
-| test3u.test | 9 | 0.002121s | 0.002105s | 0.002106s | byte equality observed |
-| test4.test | 10 | 0.002082s | 0.002085s | 0.002063s | byte equality observed |
-| test4u.test | 7 | 0.002124s | 0.002129s | 0.002089s | byte equality observed |
-| test5.test | 9 | 0.002095s | 0.002119s | 0.002036s | byte equality observed |
-| test5u.test | 10 | 0.002089s | 0.002114s | 0.002084s | byte equality observed |
-| test6.test | 10 | 0.002075s | 0.002087s | 0.002028s | byte equality observed |
-| test6u.test | 10 | 0.002085s | 0.002117s | 0.002048s | byte equality observed |
-| test7.test | 10 | 0.002053s | 0.002114s | 0.002025s | byte equality observed |
-| test7u.test | 10 | 0.002067s | 0.002083s | 0.002052s | byte equality observed |
-| test8.test | 9 | 0.002076s | 0.002103s | 0.002018s | byte equality observed |
-| test8u.test | 10 | 0.002080s | 0.002076s | 0.002051s | byte equality observed |
-| test9.test | 10 | 0.002079s | 0.002083s | 0.002029s | byte equality observed |
-| test9u.test | 10 | 0.002076s | 0.002097s | 0.002050s | byte equality observed |
-| test_actions.test | 8 | 0.002734s | 0.002723s | 0.002691s | byte equality observed |
-| test_assert.test | 9 | 0.002218s | 0.002190s | 0.002180s | byte equality observed |
-| test_assert_with_placeholder.test | 10 | 0.002030s | 0.002037s | 0.002012s | byte equality observed |
-| test_cycles.test | 10 | 0.002089s | 0.002033s | 0.002072s | byte equality observed |
-| test_dynamic.test | 10 | 0.002051s | 0.002041s | 0.002036s | byte equality observed |
-| test_dynamic_grammar.test | 10 | 0.002209s | 0.002214s | 0.002193s | byte equality observed |
-| test_format.test | 10 | 0.002155s | 0.002149s | 0.002107s | byte equality observed |
-| test_non_char.test | 10 | 0.002164s | 0.002145s | 0.002137s | byte equality observed |
-| test_skip.test | 10 | 0.002050s | 0.002050s | 0.001998s | byte equality observed |
-| test_static.test | 10 | 0.001907s | 0.001871s | 0.001967s | byte equality observed |
-| test_symbols.test | 8 | 0.002468s | 0.002444s | 0.002461s | byte equality observed |
+| c_traits.test | 2 | 0.010111s | 0.014724s | 0.009530s | byte equality observed |
+| c_traits_u.test | 2 | 0.011515s | 0.015139s | 0.009587s | byte equality observed |
+| misc1.test | 7 | 0.003484s | 0.003341s | 0.003433s | byte equality observed |
+| misc2.test | 7 | 0.003058s | 0.002945s | 0.002989s | byte equality observed |
+| regress.test | 2 | 0.013556s | 0.017252s | 0.010839s | byte equality observed |
+| regress_u.test | 2 | 0.013470s | 0.017209s | 0.012155s | byte equality observed |
+| test1.test | 8 | 0.002709s | 0.002657s | 0.002639s | byte equality observed |
+| test10.test | 8 | 0.002702s | 0.002586s | 0.002561s | byte equality observed |
+| test10u.test | 8 | 0.002695s | 0.002607s | 0.002588s | byte equality observed |
+| test11.test | 8 | 0.002602s | 0.002670s | 0.002616s | byte equality observed |
+| test11u.test | 9 | 0.002638s | 0.002579s | 0.002649s | byte equality observed |
+| test1u.test | 8 | 0.002716s | 0.002702s | 0.002605s | byte equality observed |
+| test2.test | 8 | 0.002759s | 0.002777s | 0.002679s | byte equality observed |
+| test2u.test | 8 | 0.002740s | 0.002731s | 0.002688s | byte equality observed |
+| test3.test | 8 | 0.002713s | 0.002801s | 0.002638s | byte equality observed |
+| test3u.test | 8 | 0.002710s | 0.002786s | 0.002686s | byte equality observed |
+| test4.test | 8 | 0.002631s | 0.002698s | 0.002717s | byte equality observed |
+| test4u.test | 8 | 0.002696s | 0.002700s | 0.002631s | byte equality observed |
+| test5.test | 8 | 0.002712s | 0.002783s | 0.002628s | byte equality observed |
+| test5u.test | 8 | 0.002712s | 0.002725s | 0.002634s | byte equality observed |
+| test6.test | 9 | 0.002679s | 0.002674s | 0.002615s | byte equality observed |
+| test6u.test | 8 | 0.002668s | 0.002690s | 0.002626s | byte equality observed |
+| test7.test | 8 | 0.002699s | 0.002649s | 0.002565s | byte equality observed |
+| test7u.test | 8 | 0.002686s | 0.002729s | 0.002629s | byte equality observed |
+| test8.test | 8 | 0.002682s | 0.002672s | 0.002661s | byte equality observed |
+| test8u.test | 8 | 0.002686s | 0.002625s | 0.002651s | byte equality observed |
+| test9.test | 8 | 0.002681s | 0.002708s | 0.002657s | byte equality observed |
+| test9u.test | 8 | 0.002735s | 0.002726s | 0.002549s | byte equality observed |
+| test_actions.test | 6 | 0.003617s | 0.003592s | 0.003483s | byte equality observed |
+| test_assert.test | 7 | 0.002914s | 0.002855s | 0.002857s | byte equality observed |
+| test_assert_with_placeholder.test | 8 | 0.002660s | 0.002597s | 0.002635s | byte equality observed |
+| test_cycles.test | 6 | 0.002700s | 0.002644s | 0.002651s | byte equality observed |
+| test_dynamic.test | 8 | 0.002702s | 0.002640s | 0.002699s | byte equality observed |
+| test_dynamic_grammar.test | 8 | 0.002873s | 0.002865s | 0.002786s | byte equality observed |
+| test_format.test | 8 | 0.002794s | 0.002717s | 0.002708s | byte equality observed |
+| test_non_char.test | 8 | 0.002826s | 0.002732s | 0.002758s | byte equality observed |
+| test_skip.test | 8 | 0.002659s | 0.002522s | 0.002600s | byte equality observed |
+| test_static.test | 9 | 0.002453s | 0.002383s | 0.002329s | byte equality observed |
+| test_symbols.test | 7 | 0.003139s | 0.003250s | 0.003049s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/49475905390).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/49605817601).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
