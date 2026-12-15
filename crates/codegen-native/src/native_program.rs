@@ -168,6 +168,7 @@ pub fn emit_validated(
         let mut options = super::optimizer_h::OptimizerOptions {
             level: level as i32,
             has_gnu_sincos: has_gnu_sincos(target),
+            split_integer_reductions: !arm && !target_model_h::is_i386(target),
             ..Default::default()
         };
         options.configure_function_merging(None);

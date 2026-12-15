@@ -1303,6 +1303,8 @@ fn finish_loops(
                 c"mark_unsigned_ranges"
             )) || changed;
         }
+        context.split_integer_reductions =
+            options.split_integer_reductions && !options.minimize_size;
         if level >= 3
             && copies
             && options.vectorize

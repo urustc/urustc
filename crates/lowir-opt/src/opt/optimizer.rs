@@ -16,6 +16,8 @@ pub struct OptimizerOptions {
     pub optional_inlining: bool,
     pub merge_functions: bool,
     pub vectorize: bool,
+    /// Permit an extra vector register to shorten a loop-carried dependency.
+    pub split_integer_reductions: bool,
     pub prune_private_c_data: bool,
     pub verify_passes: bool,
     pub verify_dump: ByteString,
@@ -38,6 +40,7 @@ impl Default for OptimizerOptions {
             optional_inlining: true,
             merge_functions: false,
             vectorize: true,
+            split_integer_reductions: false,
             prune_private_c_data: false,
             verify_passes: false,
             verify_dump: ByteString::new(),

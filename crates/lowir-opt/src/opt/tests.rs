@@ -5,6 +5,10 @@ use crate::lowir_text_writer_cpp::write_program;
 use crate::optimizer_h::{OptimizerOptions, optimize_program};
 
 fn optimize(source: &str) -> String {
+    optimize_for_target(source, false)
+}
+
+fn optimize_for_target(source: &str, split_integer_reductions: bool) -> String {
     let mut program = Program::new().unwrap();
     let mut error = ByteString::new();
     let text = ByteString::from_bytes(source.as_bytes()).unwrap();
@@ -19,6 +23,7 @@ fn optimize(source: &str) -> String {
     );
     let opts = OptimizerOptions {
         level: 3,
+        split_integer_reductions,
         verify_passes: true,
         ..Default::default()
     };
@@ -32,3 +37,5 @@ fn optimize(source: &str) -> String {
 mod integer_patterns;
 #[path = "jump_threading/tests.rs"]
 mod jump_threading;
+#[path = "loop_vectorizer/tests.rs"]
+mod loop_vectorizer;
