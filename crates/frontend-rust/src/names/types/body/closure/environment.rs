@@ -2354,7 +2354,6 @@ impl Body<'_, '_> {
         uses.formations.insert((source, slot), prefix);
         let track = self.scratch.selection.track_borrow_origins;
         if !field.owned
-            && (track || self.checker.for_lowir && self.checker.graph.has_source_sysroot())
             && let Some(Shape::Reference(_, region @ Region::Pending(id), _)) =
                 self.shape(field.storage).1
             && (track || (first_capture_borrow..self.regions.next).contains(&id))

@@ -170,6 +170,18 @@ pub(in crate::names::types) enum IntrinsicOp {
 }
 
 impl IntrinsicOp {
+    pub(in crate::names::types) fn layout_root(self) -> Option<TypeId> {
+        match self {
+            Self::SimdPointer(op, _, ty) if op.source() == SourceIntrinsic::SimdArithOffset => {
+                Some(ty)
+            }
+            Self::Pointer(op, ty) if op != SourceIntrinsic::PtrMask => Some(ty),
+            Self::Volatile(_, ty) => Some(ty),
+            Self::LayoutQuery(op, ty) if op != SourceIntrinsic::VariantCount => Some(ty),
+            _ => None,
+        }
+    }
+
     pub(in crate::names::types) fn name(self) -> &'static str {
         match self {
             Self::Memory(op) => op.name(),

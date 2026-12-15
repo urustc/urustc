@@ -938,26 +938,7 @@ impl Graph {
             let mut roots = instances
                 .intrinsics
                 .iter()
-                .filter_map(|intrinsic| match intrinsic.operation {
-                    instances::IntrinsicOp::SimdPointer(operation, _, pointee)
-                        if operation.source()
-                            == super::source_bindings::SourceIntrinsic::SimdArithOffset =>
-                    {
-                        Some(pointee)
-                    }
-                    instances::IntrinsicOp::Pointer(operation, pointee)
-                        if operation != super::source_bindings::SourceIntrinsic::PtrMask =>
-                    {
-                        Some(pointee)
-                    }
-                    instances::IntrinsicOp::Volatile(_, element) => Some(element),
-                    instances::IntrinsicOp::LayoutQuery(operation, ty)
-                        if operation != super::source_bindings::SourceIntrinsic::VariantCount =>
-                    {
-                        Some(ty)
-                    }
-                    _ => None,
-                })
+                .filter_map(|intrinsic| intrinsic.operation.layout_root())
                 .peekable();
             if roots.peek().is_some() {
                 layouts.prepare_roots(&typed, &self, roots)?;

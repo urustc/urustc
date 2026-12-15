@@ -518,7 +518,7 @@ impl Checker<'_> {
         }
         selection.complete_instance_values(self)?;
         if self.graph.has_source_sysroot() {
-            self.prepare_instance_pointer_signatures(&selection.instances.bodies)?;
+            self.prepare_instance_layouts(&selection.instances)?;
         }
         selection.instances.storage_limit = selection.storage.limit_for(self.typed.templates.len());
         selection.instances.retained_storage = selection.storage.used
@@ -545,11 +545,11 @@ impl Checker<'_> {
         Ok(selection.instances)
     }
 
-    fn prepare_instance_pointer_signatures(&mut self, instances: &[Instance]) -> Result<()> {
+    fn prepare_instance_layouts(&mut self, instances: &Instances) -> Result<()> {
         let types = &self.typed.types;
         let mut seen = HashSet::default();
         let mut pending = Vec::new();
-        for ty in instances.iter().flat_map(|instance| {
+        for ty in instances.bodies.iter().flat_map(|instance| {
             instance
                 .substitution
                 .get()
@@ -569,7 +569,14 @@ impl Checker<'_> {
         // A function pointer has pointer-sized storage, so field completion
         // can skip its parameter and result types. A selected call needs
         // those ABI types even when they come from a field's substitution.
-        while let Some(ty) = pending.pop() {
+        // A layout intrinsic can demand a slice or array whose element
+        // was only substituted behind a pointer. Finish those applications
+        // before handing the same roots to the immutable layout pass.
+        let mut roots = instances
+            .intrinsics
+            .iter()
+            .filter_map(|i| i.operation.layout_root());
+        while let Some(ty) = pending.pop().or_else(|| roots.next()) {
             if !seen.insert(ty) {
                 continue;
             }
@@ -591,7 +598,7 @@ impl Checker<'_> {
                 Shape::Tuple(fields) => {
                     pending.extend(typed.types.lists.get(fields).iter().copied())
                 }
-                Shape::Array(child, _) => pending.push(child),
+                Shape::Array(child, _) | Shape::Slice(child) => pending.push(child),
                 _ => {}
             }
         }
