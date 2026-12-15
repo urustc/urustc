@@ -1,4 +1,5 @@
 use super::*;
+use crate::names::types::declarations::generics::Argument;
 use crate::names::types::{RegionCoercion, regions::nominals::INVARIANT};
 
 #[derive(Default)]
@@ -84,7 +85,8 @@ impl Work<'_> {
                 Region::Pending(id) => id.get() <= variables,
                 _ => false,
             };
-            let types = &self.typed.types;
+            let mut pairs = Vec::new();
+            let mut seen = crate::fasthash::HashSet::default();
             for &fact in facts
                 .iter()
                 .chain(self.inherited.get(&enclosing).into_iter().flatten())
@@ -102,39 +104,12 @@ impl Work<'_> {
                         kind:
                             RegionCoercion::CallInput
                             | RegionCoercion::SameShape
+                            | RegionCoercion::Reborrow
                             | RegionCoercion::LocalInput,
                         ..
                     } => {
-                        // An invariant lifetime argument gives an equation
-                        // even when the parent records a subtype conversion.
-                        let mut pair = (types.get(actual), types.get(expected));
-                        while let (Shape::Reference(_, _, a), Shape::Reference(_, _, b)) = pair {
-                            if a == b {
-                                break;
-                            }
-                            pair = (types.get(a), types.get(b));
-                        }
-                        let (Shape::Aggregate(def, _, a, _), Shape::Aggregate(other, _, b, _)) =
-                            pair
-                        else {
-                            continue;
-                        };
-                        if def != other || a == b {
-                            continue;
-                        }
-                        let Some(nominal) = self.typed.contracts.nominals.get(&def) else {
-                            continue;
-                        };
-                        for ((&left, &right), &variance) in types
-                            .region_lists
-                            .get(a)
-                            .iter()
-                            .zip(types.region_lists.get(b))
-                            .zip(&nominal.variance)
-                        {
-                            if variance == INVARIANT && local(left) && local(right) {
-                                equations.join(left, right);
-                            }
+                        if actual != expected {
+                            pairs.push((actual, expected));
                         }
                     }
                     RegionFact::ClosureReceiver { lexical, input, .. } => {
@@ -142,6 +117,56 @@ impl Work<'_> {
                         equations.join(bound(lexical), bound(input));
                     }
                     _ => {}
+                }
+            }
+            // A nested type can carry its own invariant lifetime even
+            // through a covariant container. Visit each distinct pair once.
+            let types = &self.typed.types;
+            while let Some((left, right)) = pairs.pop() {
+                if left == right || !types.has_regions(left) || !types.has_regions(right) {
+                    continue;
+                }
+                let (def, a, b, args, other_args) = match (types.get(left), types.get(right)) {
+                    (Shape::Reference(_, _, x), Shape::Reference(_, _, y))
+                    | (Shape::Slice(x), Shape::Slice(y)) => {
+                        pairs.push((x, y));
+                        continue;
+                    }
+                    (Shape::Aggregate(d, _, a, x), Shape::Aggregate(e, _, b, y)) if d == e => {
+                        (d, a, b, x, y)
+                    }
+                    _ => continue,
+                };
+                let Some(nominal) = self.typed.contracts.nominals.get(&def) else {
+                    continue;
+                };
+                if a != b {
+                    for ((&x, &y), &variance) in types
+                        .region_lists
+                        .get(a)
+                        .iter()
+                        .zip(types.region_lists.get(b))
+                        .zip(&nominal.variance)
+                    {
+                        if variance == INVARIANT && local(x) && local(y) {
+                            equations.join(x, y);
+                        }
+                    }
+                }
+                if args != other_args && seen.insert((left, right)) {
+                    for ((&x, &y), &variance) in types
+                        .arguments
+                        .get(args)
+                        .iter()
+                        .zip(types.arguments.get(other_args))
+                        .zip(&nominal.argument_variance)
+                    {
+                        if variance != 0
+                            && let (Argument::Type(x), Argument::Type(y)) = (x, y)
+                        {
+                            pairs.push((x.concrete().unwrap(), y.concrete().unwrap()));
+                        }
+                    }
                 }
             }
             self.owners.insert(enclosing, equations);

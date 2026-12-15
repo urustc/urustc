@@ -983,6 +983,8 @@ impl Body<'_, '_> {
         };
         let mut regions = HashMap::default();
         let mut storage = Vec::new();
+        let mut next = binders;
+        let mut anchors = None;
         for &input in typed.types.lists.get(parameters) {
             for &region in &self.scratch.region_types.summary(typed, input).free {
                 if let Region::Pending(id) = region {
@@ -994,9 +996,27 @@ impl Body<'_, '_> {
                     if !infer_ordinary && !owned_storage {
                         continue;
                     }
-                    let slot = binders + regions.len() as u32;
                     if let std::collections::hash_map::Entry::Vacant(entry) = regions.entry(region)
                     {
+                        // Keep the capture's lifetime in the public signature.
+                        // A new universal would let callers choose an unrelated key.
+                        if !owned_storage
+                            && binders != 0
+                            && let Some(&slot) = anchors
+                                .get_or_insert_with(|| {
+                                    inferred_input_anchors(
+                                        &typed.regions[first_fact..],
+                                        self.regions.root,
+                                        binders,
+                                    )
+                                })
+                                .get(&region)
+                        {
+                            entry.insert(slot);
+                            continue;
+                        }
+                        let slot = next;
+                        next += 1;
                         entry.insert(slot);
                         if owned_storage {
                             storage.push((slot, id));
@@ -1049,6 +1069,9 @@ impl Body<'_, '_> {
                 && let Some(&index) = regions.get(&region)
             {
                 owned += 1;
+                if index < binders {
+                    continue;
+                }
                 if matches!(origin, RegionOrigin::CallArgument) && outputs.contains(&region) {
                     caller_slots.push(index);
                 }
@@ -1070,7 +1093,7 @@ impl Body<'_, '_> {
         let signature = self.scratch.substitutions.map_signature(
             &mut typed.types,
             shape,
-            binders + regions.len() as u32,
+            next,
             &|region, depth| {
                 regions
                     .get(&region)
@@ -1080,6 +1103,27 @@ impl Body<'_, '_> {
         );
         Ok((signature, caller_slots))
     }
+}
+
+fn inferred_input_anchors(facts: &[RegionFact], root: Site, binders: u32) -> HashMap<Region, u32> {
+    let mut anchors = HashMap::default();
+    for &fact in facts {
+        if let RegionFact::Equal { body, regions, .. } = fact
+            && body == root
+            && let [
+                region @ Region::Pending(_),
+                Region::Bound { depth: 0, index },
+            ]
+            | [
+                Region::Bound { depth: 0, index },
+                region @ Region::Pending(_),
+            ] = RegionFact::equality_regions(regions)
+            && index < binders
+        {
+            anchors.entry(region).or_insert(index);
+        }
+    }
+    anchors
 }
 
 fn input_endpoint(region: Region, (next, universals): (NonZeroU32, u32)) -> bool {
