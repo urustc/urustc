@@ -1200,7 +1200,7 @@ fn identity_pointer(types: &Types, ty: TypeId) -> bool {
 }
 
 fn portable_absolute(typed: &TypedCrate, ty: TypeId) -> bool {
-    let Shape::Pointer(_, target) = typed.types.get(ty) else {
+    let Shape::Pointer(_, target) = typed.types.get(typed.types.storage_base(ty)) else {
         return false;
     };
     typed.types.thin_pointee(target)

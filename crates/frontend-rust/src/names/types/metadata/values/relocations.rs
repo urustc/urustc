@@ -272,6 +272,7 @@ impl Relocations {
             return Ok(make_reference(storage));
         };
         if let Some(first) = first {
+            let ty = typed.types.storage_base(ty);
             let (Shape::Reference(false, _, target) | Shape::Pointer(_, target)) =
                 typed.types.get(ty)
             else {
