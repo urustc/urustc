@@ -534,6 +534,10 @@ impl Substituter {
                 let arguments = self.shared_arguments(types, arguments, depth, map);
                 Shape::Aggregate(def, index, regions, arguments)
             }
+            // Per-occurrence freshening allows operand lifetimes to shorten.
+            // Projection inputs are invariant. Replacing them would separate
+            // the associated type from its proven outlives bounds.
+            Shape::Projection(..) if self.occurrence_budget.is_some() => return ty,
             Shape::Projection(..) => self.shared_projection_shape(types, original, depth, map),
             Shape::Opaque(def, flags, regions, arguments) => {
                 let regions = self.shared_regions(types, regions, depth, map);

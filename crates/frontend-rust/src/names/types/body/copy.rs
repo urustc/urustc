@@ -193,7 +193,7 @@ impl Body<'_, '_> {
             }
             if !matches!(types.get(ty), Shape::Aggregate(..))
                 || types.is_copy(ty)
-                || !types.has_parameters(ty)
+                || !types.has_parameters(ty) && !types.has_regions(ty)
                 || !seen.insert(ty)
                 || !self.checker.has_copy_candidate(site, definition, ty)?
             {
