@@ -198,12 +198,12 @@ fn split_value(value: &OsStr) -> Result<(&str, Option<&OsStr>), Failure> {
 }
 
 impl Invocation {
-    pub(super) fn run_proc_macro_interface(&self) -> Result<(), Failure> {
+    pub(super) fn run_proc_macro_interface(&self, files: &dyn SourceFiles) -> Result<(), Failure> {
         let Mode::ExpandedCrate(cfg) = &self.mode else {
             unreachable!()
         };
         let guest = self.source_graph.units.last().unwrap();
-        let input = read_input(Some(&guest.path), guest.edition)?;
+        let input = read_input(files, Some(&guest.path), guest.edition)?;
         procedural::write_interface(
             input,
             guest.cfg.as_ref().unwrap_or(cfg),
@@ -212,13 +212,13 @@ impl Invocation {
         )
     }
 
-    pub(super) fn run_source_graph(&self) -> Result<(), Failure> {
+    pub(super) fn run_source_graph(&self, files: &dyn SourceFiles) -> Result<(), Failure> {
         let Mode::LowIr(cfg) = &self.mode else {
             unreachable!()
         };
         if let Some(path) = self.metadata.target_census.path() {
             let mut census = names::TargetIntrinsicCensus::default();
-            self.build_source_graph(cfg, |_, _| unreachable!(), Some(&mut census))?;
+            self.build_source_graph(files, cfg, |_, _| unreachable!(), Some(&mut census))?;
             return target_census::write(path, census);
         }
         let write_error = |error| Failure::Write("LowIR", error);
@@ -226,6 +226,7 @@ impl Invocation {
             let mut writer =
                 names::ObjectWriter::new().map_err(|error| Failure::Write("object", error))?;
             let links = self.build_source_graph(
+                files,
                 cfg,
                 |program, identity| {
                     writer
@@ -239,9 +240,9 @@ impl Invocation {
         } else {
             match &self.output {
                 Some(path) => {
-                    self.write_source_graph(cfg, File::create(path).map_err(write_error)?)?
+                    self.write_source_graph(files, cfg, File::create(path).map_err(write_error)?)?
                 }
-                None => self.write_source_graph(cfg, io::stdout().lock())?,
+                None => self.write_source_graph(files, cfg, io::stdout().lock())?,
             }
         };
         if let Some(path) = &self.metadata.native_links {
@@ -255,12 +256,14 @@ impl Invocation {
 
     fn write_source_graph(
         &self,
+        files: &dyn SourceFiles,
         cfg: &cfg::Options,
         out: impl Write,
     ) -> Result<names::NativeLinks, Failure> {
         let error = |error| Failure::Write("LowIR", error);
         let mut writer = names::UnitWriter::new(out);
         let links = self.build_source_graph(
+            files,
             cfg,
             |program, identity| writer.write(program, identity).map_err(error),
             None,
@@ -271,6 +274,7 @@ impl Invocation {
 
     fn build_source_graph(
         &self,
+        files: &dyn SourceFiles,
         cfg: &cfg::Options,
         mut write_unit: impl FnMut(names::Program, &names::LibraryIdentity) -> Result<(), Failure>,
         mut census: Option<&mut names::TargetIntrinsicCensus>,
@@ -295,7 +299,7 @@ impl Invocation {
             } else {
                 Some(artifacts.inputs().map_err(Failure::Metadata)?)
             };
-            let graph = unit.expand(inputs, self.procedural.timeout)?;
+            let graph = unit.expand(files, inputs, self.procedural.timeout)?;
             if let Some(census) = census.as_deref_mut() {
                 census
                     .record(&graph)
@@ -375,13 +379,15 @@ struct SourceUnit<'a> {
 impl SourceUnit<'_> {
     fn expand(
         &self,
+        files: &dyn SourceFiles,
         inputs: Option<names::MetadataInputs>,
         timeout: Option<std::time::Duration>,
     ) -> Result<names::Graph, Failure> {
-        let input = read_input(self.path, self.edition)?;
+        let input = read_input(files, self.path, self.edition)?;
         names::expand(
             input,
             &mut FileSystem {
+                files,
                 environment: self.environment,
                 macros: self
                     .macros

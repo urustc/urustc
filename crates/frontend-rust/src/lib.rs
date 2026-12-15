@@ -641,12 +641,12 @@ impl Invocation {
         Ok(mode)
     }
 
-    fn run(self) -> Result<(), Failure> {
+    fn run(self, files: &dyn SourceFiles) -> Result<(), Failure> {
         if self.procedural.interface_output.is_some() {
-            return self.run_proc_macro_interface();
+            return self.run_proc_macro_interface(files);
         }
         if !self.source_graph.is_empty() {
-            return self.run_source_graph();
+            return self.run_source_graph(files);
         }
         if let Mode::Names(options)
         | Mode::ExpandedCrate(options)
@@ -661,10 +661,10 @@ impl Invocation {
         | Mode::Loans(options)
         | Mode::Regions(options) = &self.mode
         {
-            return self.run_names(options);
+            return self.run_names(options, files);
         }
         let bytes = match self.source {
-            Some(path) if path != "-" => fs::read(path),
+            Some(path) if path != "-" => files.read(Path::new(&path)),
             _ => {
                 let mut bytes = Vec::new();
                 io::stdin().lock().read_to_end(&mut bytes).map(|_| bytes)
@@ -710,7 +710,7 @@ impl Invocation {
         .map_err(error)
     }
 
-    fn run_names(&self, options: &cfg::Options) -> Result<(), Failure> {
+    fn run_names(&self, options: &cfg::Options, files: &dyn SourceFiles) -> Result<(), Failure> {
         let output_kind = if self.object_opt.is_some() {
             "object"
         } else {
@@ -739,7 +739,7 @@ impl Invocation {
         } else {
             None
         };
-        let input = read_input(self.source.as_deref(), self.edition)?;
+        let input = read_input(files, self.source.as_deref(), self.edition)?;
         let metadata = self.metadata.load(
             self.library_identity.as_ref(),
             matches!(self.source_options.sysroot, names::Sysroot::Client(_)),
@@ -775,7 +775,7 @@ impl Invocation {
                         None,
                     )
                     .map_err(Failure::Read)?,
-                    ..FileSystem::default()
+                    ..FileSystem::new(files)
                 },
                 graph_options,
                 self.crate_name.as_deref(),
@@ -784,7 +784,7 @@ impl Invocation {
             )
             .map_err(Failure::Expansion)?
         } else {
-            names::resolve(input, &mut FileSystem::default(), options).map_err(Failure::Names)?
+            names::resolve(input, &mut FileSystem::new(files), options).map_err(Failure::Names)?
         };
         if let Some(path) = self.metadata.target_census.path() {
             let mut census = names::TargetIntrinsicCensus::default();
@@ -986,12 +986,40 @@ fn parse_edition(value: &[u8]) -> Result<Edition, Failure> {
     Edition::parse(value).ok_or(Failure::Usage("expected edition 2015, 2018, 2021, or 2024"))
 }
 
-fn read_input(source: Option<&OsStr>, edition: Edition) -> Result<names::Input, Failure> {
+/// Input access shared by root sources, module discovery and macro resources.
+/// Paths passed to read may be relative for include_bytes! and token-only requests.
+pub trait SourceFiles {
+    fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
+    fn is_file(&self, canonical: &Path) -> io::Result<bool>;
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+}
+
+pub struct LocalFiles;
+
+impl SourceFiles for LocalFiles {
+    fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+        fs::canonicalize(path)
+    }
+
+    fn is_file(&self, canonical: &Path) -> io::Result<bool> {
+        fs::metadata(canonical).map(|metadata| metadata.is_file())
+    }
+
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        fs::read(path)
+    }
+}
+
+fn read_input(
+    files: &dyn SourceFiles,
+    source: Option<&OsStr>,
+    edition: Edition,
+) -> Result<names::Input, Failure> {
     let (requested, canonical, bytes) = match source {
         Some(path) if path != "-" => {
             let requested = PathBuf::from(path);
-            let canonical = fs::canonicalize(&requested).map_err(Failure::Read)?;
-            let bytes = fs::read(&canonical).map_err(Failure::Read)?;
+            let canonical = files.canonicalize(&requested).map_err(Failure::Read)?;
+            let bytes = files.read(&canonical).map_err(Failure::Read)?;
             (requested, Some(canonical), bytes)
         }
         _ => {
@@ -1012,15 +1040,25 @@ fn read_input(source: Option<&OsStr>, edition: Edition) -> Result<names::Input, 
     })
 }
 
-#[derive(Default)]
 struct FileSystem<'a> {
+    files: &'a dyn SourceFiles,
     environment: Option<&'a HashMap<String, String>>,
     macros: Option<Box<procedural::Hosts>>,
 }
 
+impl<'a> FileSystem<'a> {
+    fn new(files: &'a dyn SourceFiles) -> Self {
+        Self {
+            files,
+            environment: None,
+            macros: None,
+        }
+    }
+}
+
 impl names::SourceProvider for FileSystem<'_> {
     fn canonical_path(&mut self, requested: &Path) -> io::Result<Option<PathBuf>> {
-        let canonical = match fs::canonicalize(requested) {
+        let canonical = match self.files.canonicalize(requested) {
             Ok(path) => path,
             Err(error)
                 if matches!(
@@ -1032,11 +1070,11 @@ impl names::SourceProvider for FileSystem<'_> {
             }
             Err(error) => return Err(error),
         };
-        Ok(fs::metadata(&canonical)?.is_file().then_some(canonical))
+        Ok(self.files.is_file(&canonical)?.then_some(canonical))
     }
 
     fn read(&mut self, canonical: &Path) -> io::Result<Vec<u8>> {
-        fs::read(canonical)
+        self.files.read(canonical)
     }
 }
 
@@ -1046,7 +1084,7 @@ impl names::ExpansionProvider for FileSystem<'_> {
     }
 
     fn read_resource(&mut self, requested: &Path) -> io::Result<Vec<u8>> {
-        fs::read(requested)
+        self.files.read(requested)
     }
 
     fn environment(&mut self, name: &str) -> names::Environment {

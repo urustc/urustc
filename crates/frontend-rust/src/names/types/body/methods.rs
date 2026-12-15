@@ -1313,11 +1313,27 @@ impl Body<'_, '_> {
                 regions.len() == arity as usize
                     && super::super::regions::substitute::is_identity(regions)
             });
+        // When an associated constructor returns Self without borrowing
+        // through any input, the caller can choose its elided lifetime.
+        let types = &self.checker.typed.types;
+        let result_only = arity != 0
+            && self.scratch.closure_body
+            && self.checker.for_lowir
+            && self.checker.graph.has_source_sysroot()
+            && self.direct_callee == Some(site)
+            && receiver.is_none()
+            && self.checker.typed.definitions[method.index()].is_some_and(|item| {
+                let Shape::Item(_, signature, ..) = types.get(item) else {return false};
+                matches!(types.get(signature), Shape::Function { parameters, result, .. }
+                    if result == target && types.lists.get(parameters).iter().all(|&ty| !types.has_regions(ty)))
+            });
         let lifetimes: Vec<_> = (0..arity)
             .map(|_| {
                 self.region_var(
                     site,
-                    if inspect_receiver || retain_lifetimes {
+                    if result_only {
+                        RegionOrigin::ResultArgument
+                    } else if inspect_receiver || retain_lifetimes {
                         RegionOrigin::ItemArgument
                     } else {
                         RegionOrigin::Inference

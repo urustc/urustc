@@ -371,7 +371,6 @@ impl Layouts {
             || !repr.transparent
                 && !(graph.has_source_sysroot()
                     && !nominal.is_enum
-                    && !repr.c
                     && !repr.simd
                     && repr.packed == 0
                     && repr.align == 0)
@@ -413,7 +412,10 @@ impl Layouts {
                 }
             }
             if let Some(carrier) = self.field_niche(types, aggregates, field_ty, layout, graph)
-                && (repr.transparent
+                // C records preserve declaration order. Their first nonempty
+                // field starts at byte zero, so its niche remains accessible
+                // even when other fields occupy the rest of the payload.
+                && (repr.transparent || repr.c
                     || fields.all(|field| {
                         self.get(aggregates.field_type(ty, field))
                             .is_some_and(|layout| layout.size == 0 && layout.align() == 1)

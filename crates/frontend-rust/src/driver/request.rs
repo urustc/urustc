@@ -1,4 +1,4 @@
-use super::{Failure, Invocation};
+use super::{Failure, Invocation, SourceFiles};
 use std::{ffi::OsString, io, process::ExitCode};
 use urc_lowir::lowir_program_h::Program;
 
@@ -15,9 +15,9 @@ impl Request {
     }
 
     /// The emitter receives the complete, owned graph only for object output.
-    pub fn run(mut self, emit: CompileObject) -> Result<(), CompileError> {
+    pub fn run(mut self, files: &dyn SourceFiles, emit: CompileObject) -> Result<(), CompileError> {
         self.0.compile_object = Some(emit);
-        self.0.run().map_err(CompileError)
+        self.0.run(files).map_err(CompileError)
     }
 }
 

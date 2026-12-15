@@ -4,7 +4,7 @@
 fn main() -> std::process::ExitCode {
     let request = urc_frontend_rust::Request::parse(std::env::args_os().skip(1));
     match request.and_then(|request| {
-        request.run(|program, level| {
+        request.run(&urc_frontend_rust::LocalFiles, |program, level| {
             urc_codegen_native::native_program::compile_object(program, level, true)
         })
     }) {
