@@ -131,3 +131,61 @@ impl Context {
             .map_err(|error| io::Error::other(format!("assembly template: {error:?}")))
     }
 }
+
+impl super::super::Unit<'_> {
+    pub(crate) fn module_assembly(
+        &mut self,
+        index: u32,
+        function: Option<(u32, u32)>,
+    ) -> io::Result<()> {
+        use urc_lowir::{
+            lowir_assembly_functions_cpp::retain_assembly_function,
+            lowir_assembly_h::AssemblyGlobal,
+            lowir_types_h::{Opcode, TypeKind},
+        };
+        let definition = self.assembly(index)?;
+        let range = self.program.inline_assembly[index as usize].arguments();
+        let mut literals = Vec::new();
+        let arguments = self.program.inline_arguments[range]
+            .iter()
+            .map(|arg| self.assembly_input(arg, &mut literals))
+            .collect::<io::Result<Vec<_>>>()?;
+        if let Some((symbol, temps)) = function {
+            // Keep the declared parameters, with no compiler-generated prologue.
+            // The shared validator expects a single block ending in unreachable.
+            let mut call = super::instruction(Opcode::Asm.0, TypeKind::Void.0.into());
+            call.immediate = definition.into();
+            call.extra_count = count(arguments.len())?;
+            let end = super::instruction(Opcode::Unreachable.0, TypeKind::Void.0.into());
+            self.context.body(
+                symbol,
+                super::Body {
+                    temps,
+                    literals,
+                    operands: arguments,
+                    layout: vec![0],
+                    instructions: vec![call, end],
+                    ..Default::default()
+                },
+            )?;
+            retain_assembly_function(
+                &mut self.context.0.borrow_mut(),
+                symbol,
+                asm::FunctionUnwind::None,
+            )
+            .map_err(super::allocation)
+        } else {
+            let mut program = self.context.0.borrow_mut();
+            let module = program
+                .assembly
+                .get_mut()
+                .expect("registered assembly template");
+            module.globals.push(AssemblyGlobal {
+                definition,
+                arguments,
+                literals,
+            });
+            Ok(())
+        }
+    }
+}

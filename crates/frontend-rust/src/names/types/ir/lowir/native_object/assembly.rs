@@ -15,7 +15,12 @@ impl Unit<'_> {
             return Ok(id);
         }
         let source = &self.program.inline_assembly[index as usize];
-        let packet = inline_template(source);
+        let mut packet = inline_template(source);
+        if (index as usize) < self.program.global_assembly_count {
+            packet.properties = 1;
+            packet.state_read = 0;
+            packet.state_write = 0;
+        }
         let id = self.context.assembly(&packet)?;
         self.assemblies.insert(index, id);
         Ok(id)

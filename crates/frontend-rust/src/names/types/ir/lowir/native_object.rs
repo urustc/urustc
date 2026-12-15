@@ -87,24 +87,32 @@ impl ObjectWriter {
             scalar_assemblies: HashMap::default(),
             vector_assemblies: HashMap::default(),
         };
-        if program.global_assembly_count != 0 || program.naked_assembly.is_some() {
-            return Err(io::Error::other(
-                "direct object emission requires support for global and naked assembly",
-            ));
-        }
         unit.write_data(&mut self.declarations, &mut self.definitions)?;
         for procedure in &program.procedures {
             let symbol = unit.symbol(GeneratedSymbol::Procedure(procedure.symbol))?;
             let signature = unit.signature(procedure.signature)?;
             let body = program.procedure_body(procedure);
-            self.runtime
-                .record(program, procedure, symbol, signature, body.is_some());
+            let naked = match procedure.symbol {
+                Symbol::Rust(def) => program
+                    .naked_assembly
+                    .as_ref()
+                    .and_then(|map| map.get(&def))
+                    .copied(),
+                _ => None,
+            };
+            self.runtime.record(
+                program,
+                procedure,
+                symbol,
+                signature,
+                body.is_some() || naked.is_some(),
+            );
             let binding = match procedure.symbol {
                 Symbol::Rust(def) if program.is_weak_definition(def) => 3,
                 name if program.internal_procedure(name, body.is_some()) => 1,
                 _ => 0,
             };
-            if let Some(body) = body {
+            if body.is_some() || naked.is_some() {
                 self.definitions.insert(symbol);
                 self.context.function(symbol, signature, binding, true)?;
                 if matches!(procedure.symbol, Symbol::Entry) {
@@ -113,13 +121,18 @@ impl ObjectWriter {
                 if binding == 3 {
                     self.context.fact(symbol, 21, 1)?;
                 }
-                unit.write_body(symbol, procedure.signature, body)
-                    .map_err(|error| {
-                        io::Error::other(format!(
-                            "{}: {error}",
-                            SymbolName(program, procedure.symbol)
-                        ))
-                    })?;
+                if let Some(index) = naked {
+                    let params = program.params(&program.signatures[procedure.signature.index()]);
+                    unit.module_assembly(index, Some((symbol, abi::count(params.len())?)))?;
+                } else if let Some(body) = body {
+                    unit.write_body(symbol, procedure.signature, body)
+                        .map_err(|error| {
+                            io::Error::other(format!(
+                                "{}: {error}",
+                                SymbolName(program, procedure.symbol)
+                            ))
+                        })?;
+                }
             } else {
                 let never = program.signatures[procedure.signature.index()].never;
                 let entry = Declaration::Procedure {
@@ -136,6 +149,9 @@ impl ObjectWriter {
                     })
                     .or_insert(entry);
             }
+        }
+        for index in 0..program.global_assembly_count {
+            unit.module_assembly(index as u32, None)?;
         }
         Ok(())
     }

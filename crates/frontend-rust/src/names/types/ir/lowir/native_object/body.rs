@@ -63,6 +63,31 @@ struct Body<'a> {
 }
 
 impl Unit<'_> {
+    pub(super) fn assembly_input(
+        &mut self,
+        argument: &super::super::inline_assembly::Argument,
+        literals: &mut Vec<abi::Bits>,
+    ) -> io::Result<abi::Value> {
+        use super::super::inline_assembly::Argument;
+        Ok(match *argument {
+            Argument::Value(_) => {
+                return Err(io::Error::other("runtime operand in module assembly"));
+            }
+            Argument::Constant(index) => {
+                let literal = abi::count(literals.len())?;
+                literals.push(abi::literal(
+                    self.program.assembly_constants[index as usize],
+                ));
+                abi::value(5, literal)
+            }
+            Argument::Function(def) => abi::value(
+                3,
+                self.symbol(GeneratedSymbol::Procedure(Symbol::Rust(def)))?,
+            ),
+            Argument::Static(index) => abi::value(3, self.symbol(GeneratedSymbol::Data(index))?),
+        })
+    }
+
     pub(super) fn write_body(
         &mut self,
         symbol: u32,
@@ -381,20 +406,7 @@ impl Body<'_> {
             .map(|argument| {
                 Ok(match *argument {
                     Argument::Value(value) => self.value(value),
-                    Argument::Constant(index) => {
-                        let literal = abi::count(self.packed.literals.len())?;
-                        self.packed
-                            .literals
-                            .push(abi::literal(program.assembly_constants[index as usize]));
-                        abi::value(5, literal)
-                    }
-                    Argument::Function(def) => abi::value(
-                        3,
-                        unit.symbol(GeneratedSymbol::Procedure(Symbol::Rust(def)))?,
-                    ),
-                    Argument::Static(index) => {
-                        abi::value(3, unit.symbol(GeneratedSymbol::Data(index))?)
-                    }
+                    _ => unit.assembly_input(argument, &mut self.packed.literals)?,
                 })
             })
             .collect::<io::Result<Vec<_>>>()?;
