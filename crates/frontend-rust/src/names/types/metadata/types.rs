@@ -119,7 +119,13 @@ impl TypeEncoder {
                     arguments
                 }
                 Shape::Closure(id, _, arguments, _) => {
-                    exports.reference(graph, id.symbol());
+                    // The type table is ordered by type dependencies, so
+                    // an inner closure can precede its parent here. Local
+                    // closures get their ordinals when their owner publishes
+                    // its children. Only imports need a reference now.
+                    if id.0 & ClosureId::IMPORTED != 0 {
+                        exports.reference(graph, id.symbol());
+                    }
                     arguments
                 }
                 Shape::Object(_, bounds) => {

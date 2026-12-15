@@ -202,7 +202,15 @@ impl TypedCrate {
         while let Some(&def) = exports.definitions.get(index) {
             index += 1;
             if closures.contains_key(&def) {
-                let code = bodies[&def].has_code();
+                let Some(flavor) = bodies.get(&def) else {
+                    return Err(Error::new(
+                        FileId::new(0),
+                        0,
+                        "metadata closure has no planned lexical owner",
+                    )
+                    .into());
+                };
+                let code = flavor.has_code();
                 if code {
                     self.metadata_async_closure_frames(graph, def, &mut generated_blocks);
                     generated_blocks.publish(graph, def, &mut exports, &mut bodies);

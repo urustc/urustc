@@ -776,8 +776,14 @@ impl Body<'_, '_> {
         // A nested callback may infer a captured index from the receiver.
         // Infer a local operand first, then relate it to storage in the
         // enclosing body through the ordinary captured-value coercion.
+        // Numeric operands already constrain the available Index impls
+        // and cannot introduce storage lifetimes. Keep that information.
         let captured = if self.scratch.capture_uses.is_some()
-            && self.shape(index_input).1.is_none()
+            && self
+                .scratch
+                .terms
+                .variable_class(self.scratch.terms.find_root(index_input))
+                == Some(Class::Any)
             && let Syntax::Index(_, index) = self.checker.syntax(site)
             && self.has_capture_place(site.child(index))
         {
