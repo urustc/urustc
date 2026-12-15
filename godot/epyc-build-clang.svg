@@ -1,10 +1,10 @@
-<svg data-original-label="godot build-clang; AMD EPYC 7763 64-Core Processor; revision 3b71d8107985c128f1ca293f179417a0be0dde18" data-original-message="3.87×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="godot build-clang; AMD EPYC 7763 64-Core Processor; revision 3b71d8107985c128f1ca293f179417a0be0dde18; measured 3b71d8107985c128f1ca293f179417a0be0dde18; 18 commits behind main: 3.87×*">
-  <title>godot build-clang; AMD EPYC 7763 64-Core Processor; revision 3b71d8107985c128f1ca293f179417a0be0dde18; measured 3b71d8107985c128f1ca293f179417a0be0dde18; 18 commits behind main: 3.87×*</title>
+<svg data-original-label="godot build-clang; AMD EPYC 9V74 80-Core Processor; revision 069122bb3d491f470a833522feeac5bc5af0d313" data-original-message="3.48×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="godot build-clang; AMD EPYC 9V74 80-Core Processor; revision 069122bb3d491f470a833522feeac5bc5af0d313; measured 069122bb3d491f470a833522feeac5bc5af0d313; 0 commits behind main: 3.48×">
+  <title>godot build-clang; AMD EPYC 9V74 80-Core Processor; revision 069122bb3d491f470a833522feeac5bc5af0d313; measured 069122bb3d491f470a833522feeac5bc5af0d313; 0 commits behind main: 3.48×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
     <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="31" lengthAdjust="spacingAndGlyphs">EPYC</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="44" lengthAdjust="spacingAndGlyphs">3.87×*</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">3.48×</text>
 </svg>
