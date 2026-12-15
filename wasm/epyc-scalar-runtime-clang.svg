@@ -1,5 +1,5 @@
-<svg data-original-label="Wasm scalar runtime vs Clang; AMD EPYC 9V74 80-Core Processor; revision 8d12bb4bffa0ecdd3acc0da5530e137e13074587" data-original-message="1.07×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm scalar runtime vs Clang; AMD EPYC 9V74 80-Core Processor; revision 8d12bb4bffa0ecdd3acc0da5530e137e13074587; measured 8d12bb4bffa0ecdd3acc0da5530e137e13074587; 2 commits behind main: 1.07×">
-  <title>Wasm scalar runtime vs Clang; AMD EPYC 9V74 80-Core Processor; revision 8d12bb4bffa0ecdd3acc0da5530e137e13074587; measured 8d12bb4bffa0ecdd3acc0da5530e137e13074587; 2 commits behind main: 1.07×</title>
+<svg data-original-label="Wasm scalar runtime vs Clang; AMD EPYC 9V74 80-Core Processor; revision 8d12bb4bffa0ecdd3acc0da5530e137e13074587" data-original-message="1.07×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm scalar runtime vs Clang; AMD EPYC 9V74 80-Core Processor; revision 8d12bb4bffa0ecdd3acc0da5530e137e13074587; measured 8d12bb4bffa0ecdd3acc0da5530e137e13074587; 5 commits behind main: 1.07×">
+  <title>Wasm scalar runtime vs Clang; AMD EPYC 9V74 80-Core Processor; revision 8d12bb4bffa0ecdd3acc0da5530e137e13074587; measured 8d12bb4bffa0ecdd3acc0da5530e137e13074587; 5 commits behind main: 1.07×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>

@@ -1,5 +1,5 @@
-<svg data-original-label="Boost compile CPU vs gcc" data-original-message="4.51×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost compile CPU vs gcc; AMD EPYC 9V74 80-Core Processor; measured 069122bb3d491f470a833522feeac5bc5af0d313; 0 commits behind main: 4.51×">
-  <title>Boost compile CPU vs gcc; AMD EPYC 9V74 80-Core Processor; measured 069122bb3d491f470a833522feeac5bc5af0d313; 0 commits behind main: 4.51×</title>
+<svg data-original-label="Boost compile CPU vs gcc" data-original-message="4.51×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost compile CPU vs gcc; AMD EPYC 9V74 80-Core Processor; measured 069122bb3d491f470a833522feeac5bc5af0d313; 3 commits behind main: 4.51×">
+  <title>Boost compile CPU vs gcc; AMD EPYC 9V74 80-Core Processor; measured 069122bb3d491f470a833522feeac5bc5af0d313; 3 commits behind main: 4.51×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
