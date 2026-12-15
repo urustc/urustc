@@ -304,7 +304,15 @@ impl Body<'_, '_> {
                 std::mem::take(&mut borrows.storage_writes)
             });
         let typed = &self.checker.typed;
+        let consuming_borrows = consuming
+            && scope.imported() != 0
+            && self
+                .scratch
+                .capture_uses
+                .as_ref()
+                .is_some_and(|uses| uses.has_reborrow());
         if !contextual_bounds
+            && !consuming_borrows
             && targets.is_empty()
             && shared_inputs.is_empty()
             && storage_writes.is_empty()
@@ -356,7 +364,11 @@ impl Body<'_, '_> {
                 }
             })
             .collect();
-        if !inferred.is_empty() || !shared_inputs.is_empty() || consuming && !targets.is_empty() {
+        if !inferred.is_empty()
+            || !shared_inputs.is_empty()
+            || consuming && !targets.is_empty()
+            || consuming_borrows
+        {
             // A nominal result can record its lifetime without tagging it
             // as an inferred result slot. Check reborrows on its fields too.
             self.collect_result_reborrows(&mut borrows, consuming);
@@ -380,8 +392,13 @@ impl Body<'_, '_> {
         }
         let mut flow = self.borrow_result_flow(start, captures.end(), &borrows, &targets)?;
         if let Some(flow) = &mut flow {
-            if contextual_bounds {
-                self.anchor_contextual_requirements(flow, scope, captures)?;
+            if contextual_bounds || consuming_borrows {
+                self.anchor_contextual_requirements(
+                    flow,
+                    scope,
+                    captures,
+                    consuming_borrows.then_some(&borrows),
+                )?;
             }
             self.anchor_capture_writes(flow, (scope, captures), &borrows, storage_writes)?;
         }
@@ -711,6 +728,7 @@ impl Body<'_, '_> {
         flow: &mut OutputSources,
         scope: &Scope,
         captures: &CapturedRegions,
+        transfers: Option<&HashMap<Region, ResultBorrow>>,
     ) -> Result<()> {
         let source = self.regions.root;
         let uses = self
@@ -720,6 +738,7 @@ impl Body<'_, '_> {
             .filter(|uses| !uses.moving);
         let mut borrows = uses.and_then(|uses| uses.borrows.as_mut());
         let mut anchors = HashSet::default();
+        let mut paths = Vec::new();
         if (captures.has_inferred_origins() || scope.has_contextual_regions())
             && let Some(borrows) = &borrows
         {
@@ -744,8 +763,18 @@ impl Body<'_, '_> {
                     }
                     return false;
                 }
-                if inferred_target && let Some(borrows) = &mut borrows {
-                    if let Some(&path) = borrows.origins.get(&region) {
+                if let Some(borrows) = &mut borrows {
+                    // A consuming callback can forward an exclusive capture
+                    // to a call with an enclosing lifetime even if it returns ().
+                    let transfer = transfers
+                        .and_then(|map| map.get(&region))
+                        .is_some_and(|borrow| borrow.mutable);
+                    if (inferred_target || transfer)
+                        && let Some(&path) = borrows.origins.get(&region)
+                    {
+                        if transfer {
+                            paths.push(path);
+                        }
                         let anchor = *borrows
                             .anchors
                             .entry(path)
@@ -756,7 +785,7 @@ impl Body<'_, '_> {
                         // original reference in the forming body.
                         return matches!(region, Region::Pending(_));
                     }
-                    if anchors.contains(&region) {
+                    if inferred_target && anchors.contains(&region) {
                         captures.storage_write(region, target, source);
                         return false;
                     }
@@ -768,7 +797,13 @@ impl Body<'_, '_> {
                     .error(source, "closure result region work budget exhausted"));
             }
             Ok(())
-        })
+        })?;
+        if let Some(uses) = self.scratch.capture_uses.as_mut() {
+            for path in paths {
+                uses.transfer_scoped_loan(path);
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn anchor_quantified_inputs(

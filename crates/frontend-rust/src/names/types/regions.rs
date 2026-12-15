@@ -798,7 +798,7 @@ impl Proof {
                     if (!quantified || !typed.types.has_regions(ty))
                         && let Some(shorter) = outer(shorter)
                     {
-                        self.relate_projection(ty, shorter, assumption, source);
+                        self.relate_projection(typed, ty, shorter, assumption, source);
                     }
                 }
             }
@@ -948,7 +948,7 @@ impl Proof {
                     // Regional projections need a rebased type identity before
                     // they can become premises of the outer proof.
                     if !quantified || !typed.types.has_regions(ty) {
-                        self.relate_projection(ty, shorter, assumption, source);
+                        self.relate_projection(typed, ty, shorter, assumption, source);
                     }
                 }
             }
@@ -964,18 +964,29 @@ impl Proof {
         // A rigid parameter contributes an unknown lower bound on all of
         // its contained lifetimes. Only assumptions may relate it to a
         // caller-visible lifetime.
-        let longer = match self.type_parameters.get(&parameter) {
+        let longer = self.parameter_node(parameter);
+        self.relate_rigid(longer, shorter, assume, source);
+    }
+
+    fn parameter_node(&mut self, parameter: DefId) -> u32 {
+        match self.type_parameters.get(&parameter) {
             Some(&node) => node,
             None => {
                 let node = self.node(Node::Universal(0));
                 self.type_parameters.insert(parameter, node);
                 node
             }
-        };
-        self.relate_rigid(longer, shorter, assume, source);
+        }
     }
 
-    fn relate_projection(&mut self, ty: TypeId, shorter: Region, assume: bool, source: Site) {
+    fn relate_projection(
+        &mut self,
+        typed: &TypedCrate,
+        ty: TypeId,
+        shorter: Region,
+        assume: bool,
+        source: Site,
+    ) {
         let Some(shorter) = self.resolve_constraint(shorter) else {
             return;
         };
@@ -984,6 +995,16 @@ impl Proof {
                 node
             } else {
                 let node = self.node(Node::Universal(0));
+                // With Self as the only input, T: 'a implies T::Item: 'a.
+                // Keep the implication one-way. Additional trait or family
+                // arguments would each have to outlive the target as well.
+                if let Shape::Projection(_, subject, store::List::EMPTY, store::List::EMPTY) =
+                    typed.types.get(ty)
+                    && let Shape::Parameter(parameter, _) = typed.types.get(subject)
+                {
+                    let input = self.parameter_node(parameter);
+                    self.relate_rigid(node, input, true, source);
+                }
                 self.type_projections
                     .get_or_insert_with(Box::default)
                     .insert(ty, node);
@@ -1037,7 +1058,7 @@ impl Proof {
         }
         self.implied_outlives(graph, source, first, implied)?;
         if implied.iter().all(|&holds| holds) {
-            self.relate_projection(ty, shorter, true, source);
+            self.relate_projection(typed, ty, shorter, true, source);
         }
         Ok(())
     }
@@ -1100,7 +1121,7 @@ impl Proof {
                     (well_formed && shorter == Region::Static).then_some(ty)
                 });
                 for ty in free.chain(fields) {
-                    self.relate_projection(ty, Region::Static, false, source);
+                    self.relate_projection(typed, ty, Region::Static, false, source);
                 }
             }
         }
@@ -1381,11 +1402,17 @@ impl Proof {
             return super::declarations::traits::projections::ASSOCIATED_LIFETIME;
         }
         let longer = self.requirements[failed].longer;
-        if self.assumptions.iter().any(|edge| edge.longer == longer)
-            && self
-                .type_projections
-                .as_ref()
-                .is_some_and(|projections| projections.values().any(|&node| node == longer))
+        // A structural link to Self is not a declared lifetime bound.
+        if self.assumptions.iter().any(|edge| {
+            edge.longer == longer
+                && !self
+                    .type_parameters
+                    .values()
+                    .any(|&node| node == edge.shorter)
+        }) && self
+            .type_projections
+            .as_ref()
+            .is_some_and(|projections| projections.values().any(|&node| node == longer))
         {
             TYPE_OUTLIVES
         } else {

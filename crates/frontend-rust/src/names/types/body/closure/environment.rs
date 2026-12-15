@@ -348,6 +348,14 @@ impl Uses {
         }
     }
 
+    pub(super) fn has_reborrow(&self) -> bool {
+        !self.moving
+            && self
+                .adjusted
+                .keys()
+                .any(|&(_, kind)| kind == AdjustmentPath::Reborrow)
+    }
+
     pub(super) fn reborrow_path(&self, source: Site) -> Option<u32> {
         if self.moving {
             return None;
