@@ -178,3 +178,7 @@ pub mod vector_literals_cpp;
 pub mod virtual_calls_cpp;
 #[path = "opt/wide_integers.rs"]
 pub mod wide_integers_cpp;
+
+#[cfg(test)]
+#[path = "opt/tests.rs"]
+mod tests;

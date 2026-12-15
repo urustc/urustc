@@ -2319,7 +2319,3 @@ pub fn projected_or_input(
     }
     source
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;

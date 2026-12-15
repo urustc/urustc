@@ -1045,6 +1045,100 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             },
         )
     }
+
+    // When the incoming edges pick opposite arms of a diamond, each
+    // arm can take its payload directly from its one new predecessor.
+    // Keep the normal threading rules for arms with further branches.
+    fn separate_arms(
+        &mut self,
+        join: BlockId,
+        preds: &[BlockId],
+        phis: u32,
+    ) -> Result<bool, BadAlloc> {
+        let mut arms = [kNoId; 2];
+        for (k, &p) in preds.iter().enumerate() {
+            let cfg = &self.c.cfg;
+            let body = self.body();
+            if cfg.rpo_index[p as usize] >= cfg.rpo_index[join as usize]
+                || cfg.flags[p as usize] & BF_HANDLER != 0
+                || !matches!(
+                    body.instructions[body.blocks[p as usize].last as usize].op,
+                    Opcode::Jump | Opcode::Branch
+                )
+                || !self.evaluate(join, k * phis as usize, &mut arms[k])?
+            {
+                return Ok(false);
+            }
+        }
+        if arms[0] == arms[1] {
+            return Ok(false);
+        }
+        let cfg = &self.c.cfg;
+        let body = &mut *self.c.body;
+        for &arm in &arms {
+            if arm == join
+                || preds.contains(&arm)
+                || cfg.pred.row_slice(arm) != [join]
+                || cfg.flags[arm as usize] & BF_HANDLER != 0
+                || body.instructions[body.blocks[arm as usize].first as usize].op == Opcode::Phi
+            {
+                return Ok(false);
+            }
+        }
+        let [left, right] =
+            arms.map(|arm| body.instructions[body.blocks[arm as usize].last as usize]);
+        if left.op != Opcode::Jump || right.op != Opcode::Jump || left.ops[0] != right.ops[0] {
+            return Ok(false);
+        }
+
+        // A phi may escape the join only into its own arm. Uses in a
+        // subsequent phi are attributed to the incoming edge by use_dom.
+        let block = body.blocks[join as usize];
+        let mut id = block.first;
+        while id != block.last {
+            let inst = &body.instructions[id as usize];
+            if inst.result == kNoId {
+                return Ok(false);
+            }
+            let use_block = self.use_dom[inst.result as usize];
+            if inst.op != Opcode::Phi && (inst.op != Opcode::Compare || use_block != kNoId) {
+                return Ok(false);
+            }
+            if use_block != kNoId && !arms.contains(&use_block) {
+                return Ok(false);
+            }
+            id = inst.next;
+        }
+
+        // Reuse the phi's definition so users need no rewriting.
+        id = block.first;
+        let mut prev = kNoId;
+        while id != block.last {
+            let phi = body.instructions[id as usize];
+            let use_block = self.use_dom[phi.result as usize];
+            if use_block == kNoId {
+                prev = id;
+            } else {
+                let k = usize::from(arms[1] == use_block);
+                let mut copy = make_instruction(Opcode::Copy, phi.r#type);
+                copy.result = phi.result;
+                copy.location = phi.location;
+                copy.ops[0] = phi_incoming(body, &phi, preds[k]);
+                unlink_after(body, join, prev, id);
+                body.instructions[id as usize] = copy;
+                insert_after(body, arms[k], kNoId, id);
+            }
+            id = phi.next;
+        }
+        for (k, &pred) in preds.iter().enumerate() {
+            let last = body.blocks[pred as usize].last;
+            redirect_successors(body, last, join, arms[k]);
+        }
+        self.c.invalidate_block_of();
+        increment(&mut self.c.stats.branches_folded);
+        Ok(true)
+    }
+
     pub(super) fn constant_phis(&mut self, counted: bool) -> Result<bool, BadAlloc> {
         let mut own = Vec::new();
         if !counted {
@@ -1094,6 +1188,16 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             else {
                 continue;
             };
+            if !changed
+                && kept[0] != kNoId
+                && preds.len() == 2
+                && work <= 1
+                && term_op1 != kNoId
+                && !repair_phis
+                && self.separate_arms(m, &preds, phis)?
+            {
+                return Ok(true);
+            }
             let count = preds.len() as u32;
             let mut moves = Vec::new();
             let mut copies = Vec::new();
