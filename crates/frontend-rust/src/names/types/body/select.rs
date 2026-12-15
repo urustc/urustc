@@ -196,23 +196,30 @@ impl<'g> Body<'_, 'g> {
         planned_borrow: bool,
     ) -> Result<Value> {
         self.unify(target, expected, source)?;
+        self.record_local_input(source, actual.term, expected, planned_borrow);
+        Ok(actual)
+    }
+
+    pub(super) fn record_local_input(
+        &mut self,
+        source: Site,
+        actual: Term,
+        expected: Term,
+        planned_borrow: bool,
+    ) {
         if planned_borrow
             || self.checker.inspect_semantics
-                && actual.term.concrete().is_none()
-                && matches!(self.shape(actual.term).1, Some(Shape::Reference(true, ..)))
+                && actual.concrete().is_none()
+                && matches!(self.shape(actual).1, Some(Shape::Reference(true, ..)))
         {
             self.scratch
                 .local_input_borrows
                 .push(self.scratch.region_coercions.len() as u32);
         }
-        self.scratch.region_coercions.push((
-            source,
-            actual.term,
-            expected,
-            RegionCoercion::LocalInput,
-        ));
+        self.scratch
+            .region_coercions
+            .push((source, actual, expected, RegionCoercion::LocalInput));
         self.adjusted(source, Adjustment::Equality, expected);
-        Ok(actual)
     }
 
     pub(super) fn check_initializer(

@@ -473,7 +473,21 @@ impl Body<'_, '_> {
         } else {
             self.expression(operand, None, reachable)?
         };
-        let element = expected.unwrap_or(value.term);
+        let element = if expected.is_none()
+            && self.checker.for_regions
+            && count != ArrayCount::Known(0)
+            && let Some(reference) = Reference::from_shape(self.shape(value.term).1)
+        {
+            // As for a list literal, later writes can shorten the lifetime
+            // of the stored references independently of the initializer.
+            let storage = self.fresh_reference_join(operand, reference);
+            // An inferred repeat moves a mutable reference into a singleton.
+            // A coercion here would silently turn that move into a reborrow.
+            self.record_local_input(operand, value.term, storage, false);
+            storage
+        } else {
+            expected.unwrap_or(value.term)
+        };
         let deferred_inline = inline.is_some()
             && matches!(count, ArrayCount::Parameter(_))
             && self.checker.graph.has_source_sysroot();
