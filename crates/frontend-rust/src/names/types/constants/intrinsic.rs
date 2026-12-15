@@ -272,7 +272,11 @@ impl Evaluation<'_, '_> {
                     })?;
                 Value::scalar(self.const_offset(source, field.base, &[field.step])?.into())
             }
-            operation if operation.int_bits().is_some() || operation.int_arithmetic().is_some() => {
+            operation
+                if matches!(operation, RotateLeft | RotateRight)
+                    || operation.int_bits().is_some()
+                    || operation.int_arithmetic().is_some() =>
+            {
                 self.const_integer_intrinsic(item, source, operation)?
             }
             ThreeWayCompare => self.const_three_way_compare(item, source)?,
@@ -611,6 +615,20 @@ impl Evaluation<'_, '_> {
             return Ok(Value::scalar(bits.evaluate(rhs, integer.width())));
         }
         let lhs = self.values.pop().unwrap().bits() & mask(integer);
+        if matches!(
+            operation,
+            SourceIntrinsic::RotateLeft | SourceIntrinsic::RotateRight
+        ) {
+            let width = integer.width();
+            let count = rhs as u32 & (width - 1);
+            let reverse = count.wrapping_neg() & (width - 1);
+            let (left, right) = if operation == SourceIntrinsic::RotateLeft {
+                (count, reverse)
+            } else {
+                (reverse, count)
+            };
+            return Ok(Value::scalar((lhs << left | lhs >> right) & mask(integer)));
+        }
         let (mode, operator) = operation.int_arithmetic().unwrap();
         let Shape::Primitive(Primitive::Integer(right)) = types.get(inputs[1]) else {
             return Err(self

@@ -544,7 +544,10 @@ pub(super) enum Inst {
     Index(Operand, Ty, Operand, Operand),
     CopyObj(u32),
     Atomic(u32),
-    AtomicFence { order: u8, signal: bool },
+    AtomicFence {
+        order: u8,
+        signal: bool,
+    },
     BlackBox(Operand),
     StreamingMove(StreamingMove, Operand, Operand),
     AssemblyFlags(bool, Operand),
@@ -560,6 +563,7 @@ pub(super) enum Inst {
     AssemblyMasked(MaskedMove, u32),
     Addr(Operand, DefId),
     Copy(Operand, Ty, Operand),
+    NonNull(Operand, Operand),
     Unary(Operand, Unary, Ty, Operand),
     Vector(Operand, VectorOp, Operand, Option<Operand>),
     Binary(Operand, Binary, Ty, Operand, Operand),
@@ -841,6 +845,10 @@ impl Builder {
 
     pub(super) fn addr(&mut self, target: DefId) -> Operand {
         self.define(|out| Inst::Addr(out, target))
+    }
+
+    pub(super) fn nonnull(&mut self, value: Operand) -> Operand {
+        self.define(|out| Inst::NonNull(out, value))
     }
 
     pub(super) fn copy(&mut self, ty: Ty, value: Operand) -> Operand {

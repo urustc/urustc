@@ -635,7 +635,7 @@ impl Lower<'_> {
             }
             return;
         };
-        self.store_tag(build, slot, ty, layout, variant);
+        let _carrier = self.store_tag(build, slot, ty, layout, variant);
         let range = self.source.aggregates.variants[variant as usize]
             .fields
             .clone();
@@ -655,6 +655,16 @@ impl Lower<'_> {
             let value = self.field_values[ordinal].unwrap();
             if let Some(operand) = self.values[value.index()] {
                 self.require_nonzero(build, field, operand);
+                // Preserve the reference fact only on the active data arm.
+                // The same storage can hold a null discriminator on other arms.
+                if _carrier == Some(ty)
+                    && native == Ty::Ptr
+                    && matches!(self.source.types.get(ty), Shape::Reference(..))
+                {
+                    let reference = build.nonnull(operand);
+                    build.store_memory(native, reference, target.memory);
+                    continue;
+                }
             }
             self.store_value(build, ty, value, target);
         }
@@ -856,6 +866,7 @@ impl Lower<'_> {
         build.current = exit;
     }
 
+    // Return the carrier type when the active payload supplies the tag.
     pub(super) fn store_tag(
         &self,
         build: &mut Builder,
@@ -863,7 +874,8 @@ impl Lower<'_> {
         ty: TypeId,
         layout: Layout,
         variant: u32,
-    ) {
+    ) -> Option<TypeId> {
+        let mut carrier = None;
         if let Some(nullable) = self.layouts.nullable.get(&ty) {
             let native = self.carrier_type(nullable.carrier.base);
             let owner = self.source.aggregates.variants[variant as usize].owner;
@@ -873,6 +885,8 @@ impl Lower<'_> {
             if let Some(bits) = nullable.encoded(first, variant, native.width()) {
                 let invalid = build.niche_value(native, bits);
                 build.store(native, invalid, slot);
+            } else {
+                carrier = Some(nullable.carrier.base);
             }
         }
         if let Some(tag) = layout.tag {
@@ -884,6 +898,7 @@ impl Lower<'_> {
                 slot,
             );
         }
+        carrier
     }
 
     pub(super) fn enum_cast(

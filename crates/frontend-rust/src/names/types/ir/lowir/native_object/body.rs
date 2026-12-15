@@ -258,6 +258,11 @@ impl Body<'_> {
             }
             Inst::VaArg(result, ty, cursor) => self.operation(VaArg, 0, ty, result, [cursor]),
             Inst::Copy(result, ty, value) => self.operation(Copy, 0, ty, result, [value]),
+            Inst::NonNull(result, value) => {
+                let mut inst = self.operation(Copy, 0, Ty::Ptr, result, [value]);
+                inst.flags = urc_lowir::lowir_model_h::IF_NONNULL.0;
+                inst
+            }
             Inst::Unary(result, op, ty, value) => {
                 let sub = match op {
                     model::Unary::Neg => 0,

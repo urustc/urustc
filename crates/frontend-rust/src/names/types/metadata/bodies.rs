@@ -125,6 +125,15 @@ impl ExportPlan {
             {
                 continue;
             }
+            // Keep private parameterless inline helpers portable. This lets
+            // clients fold configuration checks and their const_eval_select
+            // callbacks without assuming that const and runtime agree.
+            if function.parameters.0 == function.parameters.1
+                && function.hints.0 == attributes::CodegenHints::INLINE
+                && graph.def(def).access != Access::PUBLIC
+            {
+                continue;
+            }
             // Publish a const-only body when CTFE needs it. Runtime calls,
             // pointers and vtables then use the same ordinary external item.
             if body.const_ {
