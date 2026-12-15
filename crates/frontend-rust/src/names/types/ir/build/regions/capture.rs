@@ -107,8 +107,15 @@ impl Work<'_> {
                     } => {
                         // An invariant lifetime argument gives an equation
                         // even when the parent records a subtype conversion.
+                        let mut pair = (types.get(actual), types.get(expected));
+                        while let (Shape::Reference(_, _, a), Shape::Reference(_, _, b)) = pair {
+                            if a == b {
+                                break;
+                            }
+                            pair = (types.get(a), types.get(b));
+                        }
                         let (Shape::Aggregate(def, _, a, _), Shape::Aggregate(other, _, b, _)) =
-                            (types.get(actual), types.get(expected))
+                            pair
                         else {
                             continue;
                         };

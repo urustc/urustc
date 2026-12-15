@@ -920,7 +920,7 @@ impl Body<'_, '_> {
             None => UNIT.into(),
         };
         capture_regions.form_joins(self, source, id, &scope);
-        capture_regions.record_origins(root, self.regions.root, &mut facts.regions);
+        capture_regions.record_origins(root, self.regions.root, &scope, &mut facts.regions);
         scope.constrain_receiver_inputs(
             (source, self.regions.root, root),
             &capture_regions,

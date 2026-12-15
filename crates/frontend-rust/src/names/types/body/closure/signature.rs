@@ -216,7 +216,13 @@ impl CapturedRegions {
         }
     }
 
-    pub(super) fn record_origins(&self, body: Site, enclosing: Site, facts: &mut Vec<RegionFact>) {
+    pub(super) fn record_origins(
+        &self,
+        body: Site,
+        enclosing: Site,
+        scope: &Scope,
+        facts: &mut Vec<RegionFact>,
+    ) {
         let imports = self.imports.borrow();
         let Some(imports) = imports.as_ref() else {
             return;
@@ -237,7 +243,12 @@ impl CapturedRegions {
                     _ => None,
                 }
             });
-        let mut origins = inherited.chain(remapped).peekable();
+        // The expected callback signature may name a parent lifetime
+        // that also occurs in a captured value under a different slot.
+        let inputs = (scope.lexical..)
+            .zip(scope.origins.iter().copied())
+            .filter(|&(_, region)| matches!(region, Region::Pending(id) if !is_shared_input(id)));
+        let mut origins = inherited.chain(inputs).chain(remapped).peekable();
         let Some(first) = origins.next() else { return };
         if origins.peek().is_none() {
             return;
