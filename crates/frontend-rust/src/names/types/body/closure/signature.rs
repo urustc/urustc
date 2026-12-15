@@ -229,11 +229,10 @@ impl CapturedRegions {
             return;
         };
         let first = self.public_end();
-        let inherited = imports
-            .slots
-            .iter()
-            .filter(|&(_, &slot)| slot < first)
-            .map(|(&origin, &slot)| (slot, origin));
+        // A written parameter can name a lexical lifetime without any
+        // capture mentioning it directly. Its slot still participates in
+        // equalities with inferred lifetimes of captured values.
+        let inherited = (0..scope.lexical).map(|index| (index, Region::Bound { depth: 0, index }));
         let remapped = (first..)
             .zip(&imports.origins)
             .filter_map(|(slot, origin)| {
@@ -254,7 +253,6 @@ impl CapturedRegions {
         if origins.peek().is_none() {
             return;
         }
-        let start = facts.len();
         facts.extend(std::iter::once(first).chain(origins).map(|(slot, origin)| {
             RegionFact::ClosureCapture {
                 body,
@@ -263,21 +261,18 @@ impl CapturedRegions {
                 origin: RegionFact::pack_region(origin),
             }
         }));
-        facts[start..].sort_unstable_by_key(|fact| match *fact {
-            RegionFact::ClosureCapture { slot, .. } => slot,
-            _ => unreachable!(),
-        });
     }
 
     pub(super) fn import(&self, scope: &Scope, region: Region, nesting: u32) -> Region {
         let origin = match region {
             Region::Bound { depth, index } if depth >= nesting => {
                 if depth == nesting && index < scope.lexical {
+                    // Lexical slots already have their enclosing indices.
+                    // Record that the closure imports regions without an
+                    // additional map entry for each identity mapping.
                     self.imports
                         .borrow_mut()
-                        .get_or_insert_with(Imports::default)
-                        .slots
-                        .insert(Region::Bound { depth: 0, index }, index);
+                        .get_or_insert_with(Imports::default);
                     return region;
                 }
                 Region::Bound {
