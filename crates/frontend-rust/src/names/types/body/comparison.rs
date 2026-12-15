@@ -247,6 +247,16 @@ impl Body<'_, '_> {
             self.record_shared_place_promotion(operand);
         }
         self.prepare_trait_assumptions()?;
+        if self.scratch.closure_body
+            && self.checker.graph.has_source_sysroot()
+            && self.scratch.terms.find_root(subject).concrete().is_some()
+            && self.scratch.terms.find_root(other).concrete().is_none()
+        {
+            // A reference or tuple can hide an unsuffixed literal from the
+            // enclosing call. Let the comparison constrain it before numeric
+            // fallback. Retain the normal obligation for final selection.
+            self.prove_body_trait(site, &goal)?;
+        }
         let item = self
             .trait_declaration_item(site, declaration, goal, None, (false, None), None)?
             .term;

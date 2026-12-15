@@ -67,7 +67,14 @@ impl Body<'_, '_> {
                 if self.is_never(operand.term) {
                     return Ok(operand);
                 }
-                let referent = match self.shape(operand.term).1 {
+                // A trait method can return a parameter determined by the
+                // receiver. Resolve ready obligations before choosing a deref.
+                let mut shape = self.shape(operand.term).1;
+                if shape.is_none() {
+                    self.advance_callable_traits()?;
+                    shape = self.shape(operand.term).1;
+                }
+                let referent = match shape {
                     Some(Shape::Reference(_, _, referent)) => referent,
                     Some(Shape::Pointer(_, referent)) => {
                         if self.checker.attributes.is_some()
