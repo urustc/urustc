@@ -591,7 +591,7 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    fn relate_callable_operand(
+    pub(in crate::names::types::body) fn relate_callable_operand(
         &mut self,
         (actual, expected): (Term, Term),
         relation: Relation,

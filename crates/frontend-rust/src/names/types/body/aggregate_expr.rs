@@ -139,6 +139,17 @@ impl Body<'_, '_> {
         }
         let value = self.expression(site, Some(expected), reachable)?;
         let (actual, from) = self.shape(value.term);
+        // Inline closures see this hint while checking their body. A local
+        // closure may still need it to finish inferring its return type.
+        if self.aggregate_callable_context.is_some()
+            && let Some(Shape::Closure(_, signature, ..)) = from
+            && signature.concrete().is_none()
+            && let Some(hint) = self.aggregate_closure_hint(expected)?
+            && let Err(terms::Failure::Budget) = self
+                .relate_callable_operand((signature, hint.signature), Relation::ClosureInference)
+        {
+            return Err(self.checker.error(site, terms::Failure::Budget.message()));
+        }
         if self.coerce_callable_alias_subject((actual, from), expected, site)? {
             return Ok(value);
         }
