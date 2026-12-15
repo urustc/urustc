@@ -483,7 +483,7 @@ impl Places {
             // A loan of the container covers the shared-reference slot,
             // not an access through a copy of its pointer. The dereference
             // projection checks the pointer-slot read separately.
-            (_, None) => shallow || metadata || !access_shared_field,
+            (_, None) => !access_shared_field,
             (Some(a), Some(b)) => selections_overlap(a, b),
         };
         Ok(overlap && !disjoint)
