@@ -145,6 +145,26 @@ impl Context {
         Ok(())
     }
 
+    pub(super) fn hints(&self, symbol: u32, hints: crate::names::types::attributes::CodegenHints) {
+        use crate::names::types::attributes::CodegenHints;
+        if hints.0 == 0 {
+            return;
+        }
+        let mut flags = match hints.0 & CodegenHints::INLINE_MASK {
+            CodegenHints::INLINE => ir::SF_INLINE_HINT.0,
+            CodegenHints::ALWAYS => ir::SF_FORCE_INLINE.0,
+            CodegenHints::NEVER => ir::SF_NO_INLINE.0,
+            _ => 0,
+        };
+        if hints.0 & CodegenHints::COLD != 0 {
+            flags |= ir::SF_COLD.0;
+        }
+        self.0.borrow_mut().symbols[symbol as usize]
+            .metadata
+            .facts
+            .flags |= flags;
+    }
+
     pub(super) fn object_name(&self, symbol: u32, name: &str) -> io::Result<()> {
         let mut program = self.0.borrow_mut();
         let id = program.intern_name(name.as_bytes()).map_err(allocation)?;

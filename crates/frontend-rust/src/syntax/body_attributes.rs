@@ -49,6 +49,7 @@ pub(crate) enum Directive {
 #[derive(Clone, Copy)]
 pub(crate) enum BodyAttributeKind {
     Inline(Inline),
+    Cold,
     MustUse(MustUse),
     TrackCaller {
         word: bool,
@@ -111,6 +112,7 @@ impl BodyAttribute {
         };
         let kind = match path.end - path.start {
             1 => match word(path.start) {
+                "cold" if matches!(input, Input::Word) => Cold,
                 "inline" => Inline(match input {
                     Input::Word => self::Inline::Hint,
                     Input::Group(group) if paren(arena, *group) => {

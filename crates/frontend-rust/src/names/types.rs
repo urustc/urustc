@@ -75,6 +75,7 @@ impl Graph {
 
 #[derive(Clone, Copy)]
 struct Function {
+    hints: attributes::CodegenHints,
     def: DefId,
     source: Site,
     signature: TypeId,

@@ -172,7 +172,32 @@ const CLOSURE_MARK: u8 = 8;
 #[derive(Default)]
 struct FunctionAttributes {
     inline: Option<(Inline, Offset)>,
+    cold: bool,
     must_use: Option<Arc<str>>,
+}
+
+// These bits travel with the executable body, including imported instances.
+#[derive(Clone, Copy, Default)]
+pub(super) struct CodegenHints(pub(super) u8);
+
+impl CodegenHints {
+    pub(super) const INLINE: u8 = 1;
+    pub(super) const ALWAYS: u8 = 2;
+    pub(super) const NEVER: u8 = 3;
+    pub(super) const INLINE_MASK: u8 = 3;
+    pub(super) const COLD: u8 = 4;
+}
+
+impl FunctionAttributes {
+    fn hints(&self) -> CodegenHints {
+        let inline = match self.inline {
+            Some((Inline::Hint, _)) => CodegenHints::INLINE,
+            Some((Inline::Always, _)) => CodegenHints::ALWAYS,
+            Some((Inline::Never, _)) => CodegenHints::NEVER,
+            _ => 0,
+        };
+        CodegenHints(inline | u8::from(self.cold) * CodegenHints::COLD)
+    }
 }
 
 #[derive(Default)]
@@ -242,6 +267,13 @@ impl Attributes {
             levels,
             message,
         )
+    }
+
+    pub(super) fn codegen_hints(&self, source: Site) -> CodegenHints {
+        self.functions
+            .get(&source)
+            .map(FunctionAttributes::hints)
+            .unwrap_or_default()
     }
 
     pub(super) fn always_inline(&self, source: Site) -> Option<Offset> {
@@ -744,17 +776,27 @@ impl Attributes {
                 self.caller_tracking.entry(site).or_insert(attr.offset);
                 Ok(())
             }
+            Cold => {
+                if !attr.unsafe_wrapped
+                    && (function || matches!(graph.syntax(site), Syntax::Closure { .. }))
+                {
+                    self.functions.entry(site).or_default().cold = true;
+                }
+                Ok(())
+            }
             Inline(_) if attr.unsafe_wrapped => {
                 Err(fail("inline attribute cannot use an unsafe wrapper"))
             }
             Inline(self::Inline::Invalid) => {
                 Err(fail("inline attribute requires exactly always or never"))
             }
-            Inline(_) if !function => lint(
-                self,
-                LintKind::UnusedAttributes,
-                "inline attribute requires a function body",
-            ),
+            Inline(_) if !function && !matches!(graph.syntax(site), Syntax::Closure { .. }) => {
+                lint(
+                    self,
+                    LintKind::UnusedAttributes,
+                    "inline attribute requires a function body",
+                )
+            }
             Inline(_) if matches!(item, Some(ItemKind::Function { body: None, .. })) => lint(
                 self,
                 LintKind::UnusedAttributes,

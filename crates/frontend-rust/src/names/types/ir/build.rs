@@ -515,6 +515,7 @@ impl TypedCrate {
             BodyKind::Function(signature),
             Some(function.facts),
         );
+        builder.body.hints = function.hints;
         builder.instance = instance;
         if let Some((frame, _)) = self.async_function(function.def) {
             builder
@@ -774,6 +775,7 @@ impl<'a> Builder<'a> {
             result,
             kind,
             flags: 0,
+            hints: Default::default(),
             deferred_locals: false,
             portable_reborrows: graph.source_provider() && graph.source_options.portable_bodies,
             guard_body: None,

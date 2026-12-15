@@ -35,6 +35,7 @@ impl Checker<'_> {
                     .global_assembly
                     .iter()
                     .map(|&(def, site)| Function {
+                        hints: Default::default(),
                         def,
                         source: site,
                         signature,

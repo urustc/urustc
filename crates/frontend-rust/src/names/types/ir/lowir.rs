@@ -1403,6 +1403,9 @@ impl Lower<'_> {
             build.number_source_blocks(&unwind_layout.numbers);
         }
         self.unwind_layout = unwind_layout;
+        {
+            build.body.hints = body.hints;
+        }
         Procedure {
             symbol: Symbol::Rust(body.def),
             signature,

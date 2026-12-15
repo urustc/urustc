@@ -8,6 +8,7 @@ mod guards;
 mod inline_assembly;
 mod value;
 
+use super::super::attributes::CodegenHints;
 use super::super::metadata::InlinePayload;
 use super::super::metadata::{DeclarationReader, InlinePublication, TypeEncoder};
 use super::super::regions::Proof;
@@ -641,7 +642,7 @@ impl ImportedBody {
         }
         deferred_locals |= next_live != model.locals.len();
         let proof = wire.read_proof(&mut model, proof_tag)?;
-        let guard_body = wire.extras(&mut model, header.kind)?;
+        let (guard_body, hints) = wire.extras(&mut model, header.kind)?;
         if guard_body.is_some() && flags & Body::MOVES == 0 {
             return Err("metadata guard facts require move tracking");
         }
@@ -651,6 +652,7 @@ impl ImportedBody {
             result: header.result,
             kind: header.kind,
             flags,
+            hints,
             deferred_locals,
             portable_reborrows: wire.input.portable_source_body(header.def),
             guard_body,

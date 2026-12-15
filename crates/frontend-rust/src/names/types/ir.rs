@@ -221,6 +221,7 @@ struct Body {
     result: TypeId,
     kind: BodyKind,
     flags: u8,
+    hints: super::attributes::CodegenHints,
     deferred_locals: bool,
     portable_reborrows: bool,
     guard_body: Option<NonZeroU32>,

@@ -594,6 +594,7 @@ pub(super) struct TargetInstructions {
 
 #[derive(Default)]
 pub(super) struct Function {
+    pub(super) hints: crate::names::types::attributes::CodegenHints,
     pub(super) slots: Vec<Ty>,
     pub(super) objects: Vec<(u64, u32)>,
     pub(super) copies: Vec<ObjectCopy>,

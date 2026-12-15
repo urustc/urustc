@@ -72,3 +72,95 @@ fn source_provider_and_backend_handoff() {
         }
     }
 }
+
+#[test]
+fn pa32_imported_inline_and_cold_hints() {
+    use urc_lowir::ir_symbol_model_h::{SF_COLD, SF_FORCE_INLINE, SF_INLINE_HINT, SF_NO_INLINE};
+
+    let dir = std::env::temp_dir().join(format!("rustgm-pa32-hints-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let metadata = dir.join("mark.rgcrate");
+    let provider = dir.join("mark.rs");
+    let client = dir.join("client.rs");
+    std::fs::write(
+        &provider,
+        r#"
+        #![no_core]
+        #![feature(no_core, lang_items)]
+        #[lang = "pointee_sized"] pub trait PointeeSized {}
+        #[lang = "meta_sized"] pub trait MetaSized: PointeeSized {}
+        #[lang = "sized"] pub trait Sized: MetaSized {}
+        #[inline(never)] #[cold] pub fn separate<T>(x: T) -> T { x }
+        #[inline(always)] pub fn required<T>(x: T) -> T { x }
+        #[inline] pub fn suggested<T>(x: T) -> T { x }
+    "#,
+    )
+    .unwrap();
+    std::fs::write(
+        &client,
+        r#"
+        #[unsafe(no_mangle)] pub extern "C" fn check(x: u32) -> u32 {
+            mark::suggested(mark::required(mark::separate(x)))
+        }
+    "#,
+    )
+    .unwrap();
+
+    for (name, source) in [("mark", provider), ("client", client)] {
+        let mut args = vec![
+            "--emit-object",
+            "--object-opt-level=3",
+            "--edition=2024",
+            "--crate-type=lib",
+            "--cap-lints=allow",
+            "--crate-name",
+            name,
+            "--crate-disambiguator",
+            "id",
+        ];
+        let external = format!("mark={}", metadata.display());
+        if name == "mark" {
+            args.extend([
+                "--source-core",
+                "mark@id",
+                "--source-profile",
+                "module-body-operations-v14",
+                "--metadata-output",
+                metadata.to_str().unwrap(),
+            ]);
+        } else {
+            args.extend(["--source-client", "mark@id", "--extern", &external]);
+        }
+        args.push(source.to_str().unwrap());
+        let mut flags = Vec::new();
+        let result = Request::parse(args.into_iter().map(OsString::from)).and_then(|request| {
+            request.run(&urc_frontend_rust::LocalFiles, |program, _, _| {
+                let mask = SF_COLD.0 | SF_FORCE_INLINE.0 | SF_INLINE_HINT.0 | SF_NO_INLINE.0;
+                flags.extend(
+                    program
+                        .symbols
+                        .iter()
+                        .map(|s| s.metadata.facts.flags & mask)
+                        .filter(|bits| *bits != 0),
+                );
+                Ok(())
+            })
+        });
+        if let Err(error) = result {
+            error.report();
+            panic!("failed to compile {name}");
+        }
+        if name == "client" {
+            flags.sort_unstable();
+            assert_eq!(
+                flags,
+                [
+                    SF_FORCE_INLINE.0,
+                    SF_INLINE_HINT.0,
+                    SF_NO_INLINE.0 | SF_COLD.0
+                ]
+            );
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
