@@ -329,7 +329,7 @@ impl Body<'_, '_> {
                             prefix,
                             site.child(member),
                             ty,
-                            (true, ConstantContext::Pattern),
+                            (true, ConstantContext::Pattern, Some(input)),
                         )
                     })?
                 }
@@ -557,7 +557,7 @@ impl Body<'_, '_> {
                         prefix,
                         member,
                         subject,
-                        (false, context),
+                        (false, context, hint),
                     );
                 }
                 _ => {}
@@ -589,7 +589,7 @@ impl Body<'_, '_> {
             }
             _ => default.into(),
         };
-        self.constant_with_prefix(site, prefix, member, subject, (false, context))
+        self.constant_with_prefix(site, prefix, member, subject, (false, context, hint))
     }
 
     fn impl_self_constant(
@@ -621,7 +621,7 @@ impl Body<'_, '_> {
                 member,
                 prefix,
                 subject.into(),
-                (false, context),
+                (false, context, None),
             );
         }
         let goal = Goal::from_application(&self.checker.typed.types, implementation.application);
@@ -640,7 +640,7 @@ impl Body<'_, '_> {
         prefix: Site,
         member: Site,
         subject: Term,
-        (annotation, context): (bool, ConstantContext),
+        (annotation, context, hint): (bool, ConstantContext, Option<Term>),
     ) -> Result<Option<Value>> {
         let Some(name) = self.method_name(member) else {
             return Ok(None);
@@ -681,8 +681,15 @@ impl Body<'_, '_> {
                 .is_none()
         {
             self.check_constant_member_arguments(member)?;
+            let result_hint = hint.filter(|_| known.is_none() && !open);
             return self
-                .inherent_constant_value(site, def, prefix, subject, (annotation, context))
+                .inherent_constant_value(
+                    site,
+                    def,
+                    prefix,
+                    subject,
+                    (annotation, context, result_hint),
+                )
                 .map(Some);
         }
         let known = if open {
@@ -1330,7 +1337,7 @@ impl Body<'_, '_> {
         def: DefId,
         prefix: Site,
         actual: Term,
-        (annotation, context): (bool, ConstantContext),
+        (annotation, context, hint): (bool, ConstantContext, Option<Term>),
     ) -> Result<Value> {
         if !self
             .checker
@@ -1345,6 +1352,13 @@ impl Body<'_, '_> {
         let owner = self.checker.typed.traits.constant_owner(def).unwrap();
         let owner_def = owner.self_def;
         let template = self.checker.require_associated_constant_type(def, site)?;
+        // A constant of type Self can infer omitted owner arguments from
+        // its result. Select the member before applying this equation.
+        if let Some(expected) = hint
+            && self.checker.typed.definitions[owner_def.index()] == Some(template)
+        {
+            self.relate(actual, expected, Relation::TraitEqual, site)?;
+        }
         let capture =
             self.inherent_constant_capture(site, (def, owner_def), actual, template, context)?;
         let ty = if let Some(ty) = capture.ty.concrete() {

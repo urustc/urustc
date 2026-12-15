@@ -307,7 +307,18 @@ impl Body<'_, '_> {
             };
             operand = referent;
         }
-        let Some(Shape::Closure(_, signature, ..)) = self.shape(operand).1 else {
+        let (operand, shape) = self.shape(operand);
+        if matches!(shape, Some(Shape::Parameter(..)))
+            && let Some(parameter) = operand.concrete()
+        {
+            return self.infer_forwarded_callable_arguments(
+                (callee, source),
+                (template, formal),
+                parameter,
+                true,
+            );
+        }
+        let Some(Shape::Closure(_, signature, ..)) = shape else {
             return Ok(());
         };
         if self.scratch.terms.find_root(signature).concrete().is_some() {
@@ -346,10 +357,14 @@ impl Body<'_, '_> {
             && matches!(shape, Some(Shape::Parameter(..)))
             && let Some(parameter) = operand.concrete()
         {
-            return self.infer_forwarded_callable_consts(
+            let Some(formal) = self.call_type_parameter(template, position) else {
+                return Ok(());
+            };
+            return self.infer_forwarded_callable_arguments(
                 (callee, source),
-                (template, position),
+                (template, formal),
                 parameter,
+                false,
             );
         }
         let infer_closure = source_sysroot && matches!(shape, Some(Shape::Closure(..)));
@@ -470,27 +485,39 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    fn infer_forwarded_callable_consts(
+    fn infer_forwarded_callable_arguments(
         &mut self,
         (callee, source): (Site, Site),
-        (template, position): (CallTemplate, usize),
+        (template, formal): (CallTemplate, DefId),
         parameter: TypeId,
+        borrowed: bool,
     ) -> Result<()> {
         let types = &self.checker.typed.types;
         let terms = &self.scratch.terms;
         let actuals = terms.item_arguments(types, template.item, template.arguments);
-        if !actuals
+        let infer_const = actuals
             .iter()
-            .any(|arg| matches!(arg, Argument::Const(ConstArgument::Infer(_))))
-        {
+            .any(|arg| matches!(arg, Argument::Const(ConstArgument::Infer(_))));
+        if !infer_const && !actuals.iter().any(|&arg| {
+            matches!(arg, Argument::Type(ty) if terms.find_root(ty).concrete().is_none())
+        }) {
             return Ok(());
         }
-        let Some(formal) = self.call_type_parameter(template, position) else {
-            return Ok(());
-        };
         let Some(actual) = self.forwarded_callable_signature(source, parameter)? else {
             return Ok(());
         };
+        // A reference tied to a callback input cannot be projected outside
+        // its binder. Its referent can still determine a call argument.
+        let Some(Shape::Function {
+            binders, result, ..
+        }) = self.shape(actual).1
+        else {
+            return Ok(());
+        };
+        let infer_type = borrowed || matches!(self.shape(result).1, Some(Shape::Reference(..)));
+        if !infer_const && !infer_type {
+            return Ok(());
+        }
         let Some(CallableHint {
             signature: expected,
             ..
@@ -513,40 +540,53 @@ impl Body<'_, '_> {
             Relation::CallableInference { inputs_only: false },
             true,
         );
-        let mut inline = [None; 4];
-        let mut extra = Vec::new();
+        // Only carry solutions independent of the callback's bound regions
+        // out of the preview. The full callable and lifetime proofs still run.
+        let mut consts = Vec::new();
+        let mut inferred = Vec::new();
         if relation.is_ok() {
             let count = terms
                 .item_arguments(types, template.item, template.arguments)
                 .len();
-            let mut equations = inline.iter_mut();
             for index in 0..count {
-                let Argument::Const(var @ ConstArgument::Infer(_)) =
-                    terms.item_arguments(types, template.item, template.arguments)[index]
-                else {
-                    continue;
-                };
-                let value = terms.const_root(var);
-                if matches!(value, ConstArgument::Infer(_)) {
-                    continue;
-                }
-                if let Some(slot) = equations.next() {
-                    *slot = Some((var, value));
-                } else {
-                    extra.push((var, value));
+                let argument =
+                    terms.item_arguments(types, template.item, template.arguments)[index];
+                match argument {
+                    Argument::Type(var) if infer_type && var.concrete().is_none() => {
+                        if let Some(value) = terms.find_root(var).concrete() {
+                            inferred.push((var, value));
+                        }
+                    }
+                    Argument::Const(var @ ConstArgument::Infer(_)) => {
+                        let value = terms.const_root(var);
+                        if !matches!(value, ConstArgument::Infer(_)) {
+                            consts.push((var, value));
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
-        // This preview only specializes the call's const arguments. The
-        // ordinary obligation still owns type inference and region proof.
         terms.resolve_checkpoint(checkpoint, false);
         if matches!(relation, Err(terms::Failure::Budget)) {
             return Err(self.checker.error(source, terms::Failure::Budget.message()));
         }
-        for (var, value) in inline.into_iter().flatten().chain(extra) {
+        for (var, value) in consts {
             terms
                 .unify_consts(var, value)
                 .map_err(|failure| self.checker.error(source, failure.message()))?;
+        }
+        for (var, value) in inferred {
+            // A caller lifetime sits one binder farther out in the callback.
+            // Discard solutions that would let a callback-local borrow escape.
+            if let Some([value]) = rebase_callable_types(
+                &mut self.checker.typed.types,
+                &mut self.scratch.substitutions,
+                [value],
+                u32::from(binders != 0),
+            ) {
+                self.relate(var, value.into(), Relation::TraitEqual, source)?;
+            }
         }
         Ok(())
     }

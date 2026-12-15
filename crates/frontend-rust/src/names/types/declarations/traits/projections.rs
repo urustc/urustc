@@ -1704,6 +1704,28 @@ impl Annotation<'_, '_> {
                 .normalize_assumed_projection(site, original, nesting, written)
                 .map(|ty| Some(ty.into()));
         }
+        // A projected receiver can satisfy the parent trait through the
+        // associated type's declaration. Preserve its abstract result before
+        // probing blanket impls whose own premises may not hold here.
+        if let Some(scope) = self.projection_assumptions
+            && matches!(
+                self.checker.typed.types.get(application.subject),
+                Shape::Projection(..)
+            )
+            && !application.has_regions(&self.checker.typed.types)
+            && let Some(facts) =
+                scope.projection_result_facts(self.checker, site, application.subject)?
+            && facts.contains(application)
+            && !facts.has_quantified_trait(application.definition)
+            && !facts.has_equations()
+        {
+            self.queue_result_contract(site, declaration, application);
+            let original =
+                self.retain_scoped_projection(site, declaration, application, nesting, written);
+            return self
+                .normalize_assumed_projection(site, original, nesting, written)
+                .map(|ty| Some(ty.into()));
+        }
         if self.projection_alias.is_some() || self.projection_owner.is_some() {
             let original =
                 self.retain_scoped_projection(site, declaration, application, nesting, written);

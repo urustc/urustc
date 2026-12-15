@@ -1629,6 +1629,7 @@ impl Body<'_, '_> {
             (
                 annotation,
                 super::constant::ConstantContext::Expression { reachable },
+                None,
             ),
         )? {
             return Ok(value);
