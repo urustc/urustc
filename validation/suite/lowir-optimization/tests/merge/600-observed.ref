@@ -1,0 +1,12 @@
+global @address : ptr = addr @observed
+
+function @observed(%q : ptr) -> i32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %x = load i32 %q
+    return i32 %x
+}
+function @use(%p : ptr) -> i32 {
+  block ^entry:
+    %result = call i32 @observed(%p)
+    return i32 %result
+}

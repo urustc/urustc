@@ -1014,6 +1014,8 @@ pub fn optimize_unit(
     invocation: &Invocation,
     eh_model: EhModel,
     language: SourceLanguage,
+    cout: &mut dyn OutputStream,
+    cerr: &mut StandardError<'_>,
 ) -> Result<(), Failure> {
     if invocation.optimizer.level == 0 || !invocation.lowir_passes {
         return Ok(());
@@ -1021,7 +1023,17 @@ pub fn optimize_unit(
     let mut options = crate::compat::cpp_try!(copy_optimizer(&invocation.optimizer));
     options.inline_thunk_targets = eh_model == EhModel::Course;
     options.prune_private_c_data = language == SourceLanguage::C;
-    crate::compat::cpp_try!(optimize_program(program, &options, None));
+    let mut stats = (invocation.stats && options.merge_functions)
+        .then(super::optimizer_h::OptimizerStats::default);
+    crate::compat::cpp_try!(optimize_program(program, &options, stats.as_mut()));
+    #[cfg(not(feature = "telemetry-off"))]
+    if let Some(stats) = stats {
+        let description = crate::compat::cpp_try!(super::optimizer_h::describe_stats(&stats));
+        cerr.insert_bytes(cout, description.as_bytes());
+        cerr.endl(cout);
+    }
+    #[cfg(feature = "telemetry-off")]
+    let _ = (cout, cerr);
     program.jump_thunks.clear();
     if !super::target_model_h::is_aarch64(invocation.target) {
         crate::compat::cpp_try!(recover_jump_thunks(program, eh_model));

@@ -242,7 +242,9 @@ pub(super) fn compile_native_sources(
                 &mut program,
                 invocation,
                 eh_model,
-                options.language
+                options.language,
+                cout,
+                cerr,
             ));
             if let Some(output) = lowir_output {
                 return write_unit_lowir(
@@ -356,6 +358,8 @@ pub fn compile_lowir_unit(
         invocation,
         eh_model,
         invocation.preprocessor.language,
+        cout,
+        cerr,
     ));
     if let Some(output) = lowir_output {
         return write_unit_lowir(&program, None, output, cout, cerr);

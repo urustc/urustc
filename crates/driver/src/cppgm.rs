@@ -286,6 +286,11 @@ pub fn parse_source_output_invocation(
             i += 1;
             continue;
         }
+        if allow_lowir_options && matches!(a, b"-fmerge-functions" | b"-fno-merge-functions") {
+            invocation.optimizer.merge_functions = a == b"-fmerge-functions";
+            i += 1;
+            continue;
+        }
         if args[i].as_bytes() == b"-fno-inline" || args[i].as_bytes() == b"-finline" {
             invocation.optimizer.optional_inlining = args[i].as_bytes() == b"-finline";
             i += 1;
@@ -1524,6 +1529,7 @@ pub fn run_cppgm(
   -S -emit-lowir      write the LowIR that -c compiles, after the LowIR optimizer
                       (default output: <input>.lowir)
   -fno-lowir-passes   compile without the LowIR optimizer; the back end runs at the -O level
+  -f[no-]merge-functions  fold identical functions before inlining
   -fconstexpr-ops-limit=<n>  set the work limit for one constant evaluation
   -Oz                optimize for smaller code
   -flto              fold identical Wasm functions; on AArch64, use full source LTO

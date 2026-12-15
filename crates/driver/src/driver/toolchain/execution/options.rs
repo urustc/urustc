@@ -494,6 +494,8 @@ pub fn parse(args: &[ByteString], base: &PreprocessorOptions) -> Result<Invocati
         } else if matches!(a, b"-flto" | b"-flto=full" | b"-fno-lto") {
             default_lto = a == b"-flto";
             invocation.whole_source_lto = a == b"-flto=full";
+        } else if matches!(a, b"-fmerge-functions" | b"-fno-merge-functions") {
+            invocation.optimizer.merge_functions = a == b"-fmerge-functions";
         } else if a == b"-fno-inline" || a == b"-finline" {
             inline_explicit = true;
             invocation.optimizer.optional_inlining = a == b"-finline";

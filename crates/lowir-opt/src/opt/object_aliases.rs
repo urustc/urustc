@@ -1,6 +1,6 @@
 use super::ir_symbol_model_h::{SBM_WEAK, SF_REPLACEABLE};
 use super::lowir_instruction_h::{Value, kNoId};
-use super::lowir_program_h::{Program, SymbolKind, is_function_kind};
+use super::lowir_program_h::{FunctionBody, Program, SymbolKind, is_function_kind};
 use super::lowir_types_h::{GlobalInit, ValueKind};
 use crate::compat::BadAlloc;
 
@@ -27,11 +27,6 @@ pub fn canonicalize_object_aliases(program: &mut Program) -> Result<(), BadAlloc
             targets[id as usize] = kNoId;
         }
     }
-    let replace = |value: &mut Value| {
-        if value.kind == ValueKind::Symbol && targets[value.index as usize] != kNoId {
-            value.index = targets[value.index as usize];
-        }
-    };
     for &id in &program.order {
         let symbol = &program.symbols[id as usize];
         let defined = if symbol.kind == SymbolKind::FunctionDefinition {
@@ -40,14 +35,7 @@ pub fn canonicalize_object_aliases(program: &mut Program) -> Result<(), BadAlloc
             None
         };
         if let Some(body) = defined {
-            for inst in &mut body.instructions {
-                for value in &mut inst.ops {
-                    replace(value);
-                }
-            }
-            for value in &mut body.operands {
-                replace(value);
-            }
+            rewrite_body(body, &targets);
         } else if symbol.kind == SymbolKind::GlobalDefinition {
             let global = &mut program.globals[symbol.detail as usize];
             if global.init == GlobalInit::Address && targets[global.address as usize] != kNoId {
@@ -64,4 +52,21 @@ pub fn canonicalize_object_aliases(program: &mut Program) -> Result<(), BadAlloc
         }
     }
     Ok(())
+}
+
+/// Each target is a replacement symbol or kNoId.
+pub(super) fn rewrite_body(body: &mut FunctionBody, targets: &[u32]) {
+    let replace = |value: &mut Value| {
+        if value.kind == ValueKind::Symbol && targets[value.index as usize] != kNoId {
+            value.index = targets[value.index as usize];
+        }
+    };
+    for inst in &mut body.instructions {
+        for value in &mut inst.ops {
+            replace(value);
+        }
+    }
+    for value in &mut body.operands {
+        replace(value);
+    }
 }

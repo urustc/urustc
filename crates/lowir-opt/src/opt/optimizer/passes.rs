@@ -519,6 +519,40 @@ fn verify(context: &mut FunctionContext, pass: &CStr) -> Result<(), StringError>
 
 #[cold]
 #[inline(never)]
+fn verify_program_pass(
+    program: &Program,
+    pass: &CStr,
+    symbol: Option<SymbolId>,
+    dump: &[u8],
+) -> Result<bool, StringError> {
+    let mut diagnostic = super::lowir_validator_h::Diagnostic::default();
+    if super::lowir_validator_cpp::validate_constructed_program(program, &mut diagnostic, false)? {
+        return Ok(true);
+    }
+    let description = super::lowir_validator_cpp::describe(program, &diagnostic)?;
+    let name = symbol.map_or(b"".as_slice(), |id| {
+        program.spelling_bytes(program.symbols[id as usize].name)
+    });
+    write_verify_stderr(&[
+        b"lowiropt verify: invalid after ",
+        pass.to_bytes(),
+        if symbol.is_some() { b" in @" } else { b"" },
+        name,
+        b": ",
+        description.as_bytes(),
+        b"\n",
+    ]);
+    drop(description);
+    if !dump.is_empty() {
+        let path = ByteString::from_bytes(dump)?;
+        super::lowir_text_writer_cpp::write_program_file(program, &path)?;
+        return Ok(false);
+    }
+    crate::compat::process::exit(3);
+}
+
+#[cold]
+#[inline(never)]
 fn verify_active(context: &mut FunctionContext, pass: &CStr) -> Result<(), StringError> {
     let symbol = context.symbol;
     let dump = context.verify_dump().map(|d| d.to_vec());
@@ -541,7 +575,7 @@ fn verify_active(context: &mut FunctionContext, pass: &CStr) -> Result<(), Strin
             }
         }
     }
-    let valid_and_diag = {
+    let valid = {
         let (program, body) = context.program_and_body_mut();
         let installed = program.functions[detail].body.is_null();
         if installed {
@@ -556,44 +590,14 @@ fn verify_active(context: &mut FunctionContext, pass: &CStr) -> Result<(), Strin
             detail,
             installed,
         };
-        let mut diagnostic = super::lowir_validator_h::Diagnostic::default();
-        let valid =
-            crate::compat::cpp_try!(super::lowir_validator_cpp::validate_constructed_program(
-                guard.program,
-                &mut diagnostic,
-                false,
-            ));
-        if !valid {
-            let description = crate::compat::cpp_try!(super::lowir_validator_cpp::describe(
-                guard.program,
-                &diagnostic,
-            ));
-            let sym_name = guard
-                .program
-                .spelling_bytes(guard.program.symbols[symbol as usize].name);
-            write_verify_stderr(&[
-                b"lowiropt verify: invalid after ",
-                pass.to_bytes(),
-                b" in @",
-                sym_name,
-                b": ",
-                description.as_bytes(),
-                b"\n",
-            ]);
-            drop(description);
-            if let Some(ref dump_bytes) = dump {
-                let path = crate::compat::cpp_try!(ByteString::from_bytes(dump_bytes));
-                crate::compat::cpp_try!(super::lowir_text_writer_cpp::write_program_file(
-                    guard.program,
-                    &path,
-                ));
-                return Ok(());
-            }
-            crate::compat::process::exit(3);
-        }
-        valid
+        verify_program_pass(
+            guard.program,
+            pass,
+            Some(symbol),
+            dump.as_deref().unwrap_or_default(),
+        )?
     };
-    if valid_and_diag {
+    if valid {
         let Some(ref dump_bytes) = dump else {
             return Ok(());
         };
@@ -1937,7 +1941,7 @@ pub fn optimize_program(
     let start = crate::compat::host_metrics::steady_now();
     count_program(program, &mut stats.instructions_in, &mut stats.blocks_in);
     if options.level > 0 {
-        let mut original = prepare_program_optimization(program, stats)?;
+        let (mut original, input_size) = prepare_program_optimization(program, options, stats)?;
         let level = options.level;
         let mut nounwind = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut nounwind, program.symbols.len(), 0u8));
@@ -1960,7 +1964,7 @@ pub fn optimize_program(
             let _simplify = crate::compat::cpp_try!(Owned::try_new_with(|| {
                 Ok::<_, BadAlloc>(SimplifyCaptures([0; 8]))
             }));
-            let mut budgets = initial_inline_budgets(stats);
+            let mut budgets = initial_inline_budgets(input_size);
             // The existing wave's callback channel carries BadAlloc. Preserve
             // a possible diagnostic string exception separately while the wave
             // unwinds, then propagate the original typed exception unchanged.
@@ -2166,13 +2170,9 @@ pub fn optimize_program(
     finish_program_optimization(program, options, stats, start)
 }
 
-fn initial_inline_budgets(stats: &OptimizerStats) -> super::inliner_h::InlineBudgets {
+fn initial_inline_budgets(input_size: u64) -> super::inliner_h::InlineBudgets {
     let mut budgets = super::inliner_h::InlineBudgets::default();
-    budgets.force_unit = if stats.instructions_in > 10240 {
-        stats.instructions_in
-    } else {
-        10240
-    };
+    budgets.force_unit = input_size.max(10240);
     budgets.growth_unit = 2u64.wrapping_mul(budgets.force_unit);
     budgets.once_unit = 2u64.wrapping_mul(budgets.force_unit);
     budgets.nest_unit = 2u64.wrapping_mul(budgets.force_unit);
@@ -2245,9 +2245,23 @@ fn simplify_inline_wave(
 
 fn prepare_program_optimization(
     program: &mut Program,
+    options: &OptimizerOptions,
     stats: &mut OptimizerStats,
-) -> Result<Vec<u32>, StringError> {
+) -> Result<(Vec<u32>, u64), StringError> {
     super::object_aliases_cpp::canonicalize_object_aliases(program)?;
+    if options.merge_functions {
+        super::function_merging::merge_identical_functions(program, stats)?;
+        if options.verify_passes {
+            verify_program_pass(
+                program,
+                c"merge-functions",
+                None,
+                options.verify_dump.as_bytes(),
+            )?;
+        }
+    }
+    // Reuse the per-function census for the post-merge inline budget.
+    let mut input_size = 0u64;
     program.read_only_functions.clear();
     program.function_writes.clear();
     program.unkept_parameters.clear();
@@ -2260,7 +2274,9 @@ fn prepare_program_optimization(
         if symbol.kind == SymbolKind::FunctionDefinition
             && let Some(body) = program.functions[symbol.detail as usize].body.get()
         {
-            original[s as usize] = instruction_count(body) as u32;
+            let size = instruction_count(body);
+            input_size = input_size.wrapping_add(size);
+            original[s as usize] = size as u32;
             #[cfg(not(feature = "telemetry-off"))]
             {
                 stats.functions = stats.functions.wrapping_add(1);
@@ -2277,7 +2293,7 @@ fn prepare_program_optimization(
     );
     crate::compat::cpp_try!(materialize_storage_arguments_program(program));
 
-    Ok(original)
+    Ok((original, input_size))
 }
 
 fn finish_program_optimization(
@@ -2407,6 +2423,14 @@ pub fn describe_stats(s: &OptimizerStats) -> Result<ByteString, StringError> {
         out.insert_size(s.inlined_instructions as usize);
         out.insert(b" functions_pruned=");
         out.insert_size(s.functions_pruned as usize);
+        out.insert(b" functions_merged=");
+        out.insert_size(s.functions_merged as usize);
+        out.insert(b" instructions_merged=");
+        out.insert_size(s.instructions_merged as usize);
+        out.insert(b" duplicates_observed=");
+        out.insert_size(s.duplicates_observed as usize);
+        out.insert(b" duplicates_retained_binding=");
+        out.insert_size(s.duplicates_retained_binding as usize);
         out.insert(b" loads_reused=");
         out.insert_size(s.loads_reused as usize);
         out.insert(b" stores_removed=");

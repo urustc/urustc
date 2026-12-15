@@ -17,7 +17,7 @@ fn is_definition(program: &Program, s: SymbolId) -> bool {
         && !program.functions[symbol.detail as usize].body.is_null()
 }
 
-fn mark_initializer(
+pub(super) fn mark_initializer(
     program: &Program,
     symbol: &Symbol,
     mark: &mut impl FnMut(SymbolId) -> Result<(), BadAlloc>,
@@ -589,6 +589,22 @@ pub fn prune_unreachable(
             },
         )?;
     }
+    let removed = remove_dead_definitions(program, &live, include_private_data)?;
+    #[cfg(not(feature = "telemetry-off"))]
+    {
+        stats.functions_pruned = stats.functions_pruned.wrapping_add(removed as u64);
+    }
+    #[cfg(feature = "telemetry-off")]
+    stats.functions_pruned.add_value(removed as u64);
+    Ok(removed)
+}
+
+/// Drop definitions in place so symbol IDs remain stable for other passes.
+pub(super) fn remove_dead_definitions(
+    program: &mut Program,
+    live: &[u8],
+    include_private_data: bool,
+) -> Result<u32, BadAlloc> {
     let mut removed = 0u32;
     let mut order = Vec::new();
     for &s in &program.order {
@@ -646,11 +662,5 @@ pub fn prune_unreachable(
         }
         mem::swap(&mut program.aliases, &mut aliases);
     }
-    #[cfg(not(feature = "telemetry-off"))]
-    {
-        stats.functions_pruned = stats.functions_pruned.wrapping_add(removed as u64);
-    }
-    #[cfg(feature = "telemetry-off")]
-    stats.functions_pruned.add_value(removed as u64);
     Ok(removed)
 }

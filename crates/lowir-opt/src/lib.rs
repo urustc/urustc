@@ -51,6 +51,8 @@ pub mod fixed_allocations_cpp;
 pub mod function_ir_cpp;
 #[path = "opt/function_ir.rs"]
 pub mod function_ir_h;
+#[path = "opt/function_merging.rs"]
+mod function_merging;
 #[path = "opt/guarded_records.rs"]
 pub mod guarded_records_cpp;
 #[path = "opt/inliner/expansion.rs"]

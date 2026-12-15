@@ -6,6 +6,7 @@ pub fn copy_optimizer(
 ) -> Result<optimizer_h::OptimizerOptions, StringError> {
     Ok(optimizer_h::OptimizerOptions {
         optional_inlining: source.optional_inlining,
+        merge_functions: source.merge_functions,
         vectorize: source.vectorize,
         level: source.level,
         minimize_size: source.minimize_size,

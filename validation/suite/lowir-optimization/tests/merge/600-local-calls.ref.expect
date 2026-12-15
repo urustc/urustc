@@ -1,0 +1,3 @@
+# Both calls must use one shared two-instruction definition.
+instructions <= 5
+blocks <= 2
