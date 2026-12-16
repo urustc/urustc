@@ -1699,6 +1699,7 @@ impl<
             || shape.eh
             || shape.r#unsafe
             || shape.size > kRecursiveCap
+            || (self.program_.symbols[caller as usize].metadata.facts.flags & SF_NO_INLINE.0) != 0
         {
             return Ok(());
         }
@@ -1738,6 +1739,27 @@ impl<
     fn process(&mut self, caller: SymbolId) -> Result<bool, BadAlloc> {
         self.caller_ = self.graph_.index_of[caller as usize];
         self.caller_cfg_changed_ = false;
+        // The existing cold-call scan also tells us whether any direct
+        // target permits inlining. Cold calls still need branch prediction.
+        let mut cold_callee = false;
+        if !self.source_required_ {
+            let f = self.caller_ as usize;
+            let start = self.graph_.callee_first[f] as usize;
+            let end = self.graph_.callee_first[f + 1] as usize;
+            let mut candidate = false;
+            for &g in &self.graph_.callees[start..end] {
+                let symbol = self.graph_.functions[g as usize];
+                let flags = self.program_.symbols[symbol as usize].metadata.facts.flags;
+                if flags & SF_COLD.0 != 0 {
+                    cold_callee = true;
+                    break;
+                }
+                candidate |= flags & SF_NO_INLINE.0 == 0;
+            }
+            if !candidate && !cold_callee {
+                return Ok(false);
+            }
+        }
         self.caller_loop_ = self.shapes_[self.caller_ as usize].r#loop;
         let default_budget = if self.options_.limits.caller_budget != 0 {
             self.options_.limits.caller_budget
@@ -1777,18 +1799,6 @@ impl<
                 }
                 if !runner.source_required_ && runner.caller_loop_ {
                     crate::compat::cpp_try!(complete_cfg(cfg));
-                }
-                let mut cold_callee = false;
-                if !runner.source_required_ {
-                    let start = runner.graph_.callee_first[runner.caller_ as usize] as usize;
-                    let end = runner.graph_.callee_first[runner.caller_ as usize + 1] as usize;
-                    for &callee_idx in &runner.graph_.callees[start..end] {
-                        let sym = runner.graph_.functions[callee_idx as usize];
-                        cold_callee = cold_callee
-                            || (runner.program_.symbols[sym as usize].metadata.facts.flags
-                                & SF_COLD.0)
-                                != 0;
-                    }
                 }
                 if cold_callee {
                     predict_cold_calls(runner.program_, body, cfg);
@@ -2517,6 +2527,7 @@ impl<
         self.graph_.callee_first[f] != self.graph_.callee_first[f + 1]
     }
 
+    #[inline]
     fn refresh_shape(&mut self, f: usize) -> Result<(), BadAlloc> {
         let symbol = self.graph_.functions[f];
         self.shapes_[f] = if self.source_required_ {

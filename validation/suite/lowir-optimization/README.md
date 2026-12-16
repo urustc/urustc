@@ -626,6 +626,10 @@ In `646-leaf-calls`, simplify `isolated` even though it has no calls or
 callers. The only use of `bump` takes its address. At O3, fold the known
 callback in `main` and keep the indirect call in the public `dispatch`.
 
+In `647-recursive-no-inline`, the promise on `fib` also applies to calls
+from `fib` itself. Keep the error path through the cold `report` function.
+A tail call may become a loop. Avoid copying the recursive tree at O3.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
