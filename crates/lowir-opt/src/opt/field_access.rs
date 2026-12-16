@@ -989,33 +989,26 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         Some(i)
     }
     fn run(&mut self, loads: bool, branches: bool) -> Result<bool, BadAlloc> {
+        // Both passes recognize masks. The other possible roots are
+        // truncations on reads and direct slot writes for copied_word.
+        // Rule out functions with none before building block and use maps.
+        if !self.body().instructions.iter().any(|inst| {
+            (inst.op == Opcode::Binary && BinaryOp(inst.sub) == BinaryOp::And)
+                || if loads {
+                    inst.op == Opcode::Convert && ConvertOp(inst.sub) == ConvertOp::Trunc
+                } else {
+                    inst.op == Opcode::Store && inst.ops[1].is(ValueKind::Slot)
+                }
+        }) {
+            return Ok(false);
+        }
         // Use IDs to walk the growing instruction lists. Callbacks borrow
         // only disjoint scratch. No in-place instruction view or record
         // reference spans a rewrite.
         map_instruction_blocks(self.c.lent_body(), &mut self.block_of)?;
         let mut changed = false;
         if !loads {
-            vector::assign(&mut self.uses, self.c.lent_body().temps.len(), 0)?;
-            // This count only reads the body.
-            let body = self.c.lent_body();
-            let instructions = chain!(body);
-            for &block in &body.layout {
-                let mut id = body.blocks[block as usize].first;
-                loop {
-                    let Some(inst) = instructions.get(id as usize) else {
-                        assert!(id == kNoId, "invalid instruction link");
-                        break;
-                    };
-                    for_each_operand_const(body, inst, |v| -> Result<(), BadAlloc> {
-                        if v.is(ValueKind::Temp) {
-                            self.uses[v.index as usize] =
-                                self.uses[v.index as usize].wrapping_add(1);
-                        }
-                        Ok(())
-                    })?;
-                    id = inst.next;
-                }
-            }
+            count_uses(self.c.lent_body(), &mut self.uses)?;
         }
         // The source walks layout through iterators taken once: no rewrite
         // of this pass resizes or replaces layout.
@@ -1115,12 +1108,14 @@ struct FieldMoves<'a, 'ctx> {
     // first pair of loads); the context is reached through c, so a flag
     // records the mapping.
     block_of: bool,
+    uses_ready: bool,
 }
 impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
     fn new(c: &'a mut FunctionContext<'ctx>) -> Self {
         Self {
             c: HeldFunction::new(c),
             block_of: false,
+            uses_ready: false,
         }
     }
 
@@ -1182,11 +1177,11 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         }
         place
     }
-    fn beside(low: &Place, high: &Place) -> bool {
+    fn beside(low: &Place, high: &Place, bytes: i64) -> bool {
         low.root == high.root
             && low.index == high.index
             && low.scale == high.scale
-            && high.offset == low.offset.wrapping_add(4)
+            && high.offset == low.offset.wrapping_add(bytes)
     }
     fn halves(&self, low: Value, high: Value, whole: &mut Value) -> bool {
         let half = |v| {
@@ -1283,13 +1278,15 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
             || !Self::beside(
                 &self.place_of(low_load.ops[0]),
                 &self.place_of(high_load.ops[0]),
+                4,
             )
         {
             return Ok(kNoId);
         }
         // Element borrows end before graph growth and CFG demands.
         if !self.block_of {
-            self.c.entry_block_of(Some(&JOIN_FIELD_MOVES), true)?;
+            let pass = self.c.context().running;
+            self.c.entry_block_of(pass, true)?;
             self.block_of = true;
         }
         let low_id = self.body().temps[low.index as usize].def;
@@ -1377,6 +1374,66 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         b.ops[1] = shifted;
         emit(b)
     }
+    // Widen only two ordinary reads separated by pure operations or
+    // other ordinary reads. Neither half may cross a call or a store.
+    fn reads_reach(&self, from: InstId, to: InstId) -> bool {
+        let body = self.body();
+        let mut i = body.instructions[from as usize].next;
+        for _ in 0..kMoveScan {
+            if i == to {
+                return true;
+            }
+            if i == kNoId {
+                break;
+            }
+            let inst = &body.instructions[i as usize];
+            if !(is_pure(inst) || (inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0)) {
+                break;
+            }
+            i = inst.next;
+        }
+        false
+    }
+    fn load_pair(&mut self, low: Value, high: Value) -> Result<Value, BadAlloc> {
+        let (Some(a), Some(b)) = (self.producer(low), self.producer(high)) else {
+            return Ok(Value::none());
+        };
+        if a.op != Opcode::Load
+            || b.op != Opcode::Load
+            || (a.flags | b.flags) & IF_VOLATILE.0 != 0
+            || !Self::beside(&self.place_of(a.ops[0]), &self.place_of(b.ops[0]), 8)
+        {
+            return Ok(Value::none());
+        }
+        let x = self.body().temps[low.index as usize].def;
+        let y = self.body().temps[high.index as usize].def;
+        let later = if self.reads_reach(x, y) {
+            y
+        } else if self.reads_reach(y, x) {
+            x
+        } else {
+            return Ok(Value::none());
+        };
+        // Each word is consumed by just its store. Widen the later read
+        // in place, where the low address is available in either order.
+        // Only the two consumed values lose uses. Later pairs always
+        // refer to original loads, so one count suffices for the pass.
+        if !self.uses_ready {
+            self.c.entry_uses(Some(&JOIN_VECTOR_FIELD_MOVES), true)?;
+            self.uses_ready = true;
+        }
+        let uses = &self.c.context().uses;
+        if uses.get(low.index as usize) != Some(&1) || uses.get(high.index as usize) != Some(&1) {
+            return Ok(Value::none());
+        }
+        let body = self.body_mut();
+        let load = &mut body.instructions[later as usize];
+        load.r#type = Type::scalar(TypeKind::V128);
+        load.ops[0] = a.ops[0];
+        load.flags = 0;
+        body.temps[load.result as usize].r#type = load.r#type;
+        Ok(Value::temp(load.result))
+    }
     fn join(
         &mut self,
         block: BlockId,
@@ -1389,16 +1446,26 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         // wide_load growth.
         let one = self.body().instructions[first as usize];
         let two = self.body().instructions[second as usize];
+        let words = one.r#type.kind() == TypeKind::I64;
+        if words != (two.r#type.kind() == TypeKind::I64) {
+            return Ok(false);
+        }
+        let bytes = if words { 8 } else { 4 };
         let place_one = self.place_of(one.ops[1]);
         let place_two = self.place_of(two.ops[1]);
-        let ascending = Self::beside(&place_one, &place_two);
-        if !ascending && !Self::beside(&place_two, &place_one) {
+        let ascending = Self::beside(&place_one, &place_two, bytes);
+        if !ascending && !Self::beside(&place_two, &place_one, bytes) {
             return Ok(false);
         }
         let low = if ascending { one } else { two };
         let high = if ascending { two } else { one };
         let mut whole = Value::none();
-        if !self.halves(low.ops[0], high.ops[0], &mut whole) {
+        if words {
+            whole = self.load_pair(low.ops[0], high.ops[0])?;
+            if whole.is(ValueKind::None) {
+                return Ok(false);
+            }
+        } else if !self.halves(low.ops[0], high.ops[0], &mut whole) {
             let at = self.wide_load(low.ops[0], high.ops[0])?;
             if at == kNoId {
                 whole = self.pack_return_word(
@@ -1429,7 +1496,7 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         unlink_after(body, block, before, first);
         Ok(true)
     }
-    fn run(&mut self) -> Result<bool, BadAlloc> {
+    fn run(&mut self, words: bool) -> Result<bool, BadAlloc> {
         // The graph is traversed by IDs, reloading next after join; no
         // instruction or layout element reference spans a graph mutation.
         let mut changed = false;
@@ -1443,7 +1510,14 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
                     assert!(i == kNoId, "invalid instruction link");
                     break;
                 };
-                if inst.op == Opcode::Store && Self::narrow(inst) {
+                if inst.op == Opcode::Store
+                    && (Self::narrow(inst)
+                        || (words
+                            && inst.r#type.kind() == TypeKind::I64
+                            && inst.flags & IF_VOLATILE.0 == 0
+                            && inst.ops[0].is(ValueKind::Temp)
+                            && inst.ops[0].index >= self.body().parameter_count))
+                {
                     if first != kNoId && self.join(block, before_first, first, prev, i)? {
                         changed = true;
                         first = kNoId;
@@ -1467,6 +1541,9 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         Ok(changed)
     }
 }
+pub(super) static JOIN_VECTOR_FIELD_MOVES: PassFunction = PassFunction {
+    run: |context| FieldMoves::new(context).run(true),
+};
 pub static JOIN_FIELD_MOVES: PassFunction = PassFunction {
     run: join_field_moves,
 };
@@ -1480,7 +1557,7 @@ pub static NARROW_FIELD_LOADS: PassFunction = PassFunction {
     run: narrow_field_loads,
 };
 pub fn join_field_moves(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    FieldMoves::new(context).run()
+    FieldMoves::new(context).run(false)
 }
 pub fn narrow_field_stores(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     FieldAccess::new(context).run(false, false)

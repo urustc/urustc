@@ -6,7 +6,8 @@ use super::call_graph_h::{
 };
 use super::code_sinking_cpp::PLACE_STEPS;
 use super::field_access_cpp::{
-    JOIN_FIELD_MOVES, JOIN_FIELD_TESTS, NARROW_FIELD_LOADS, NARROW_FIELD_STORES,
+    JOIN_FIELD_MOVES, JOIN_FIELD_TESTS, JOIN_VECTOR_FIELD_MOVES, NARROW_FIELD_LOADS,
+    NARROW_FIELD_STORES,
 };
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
@@ -1685,8 +1686,13 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
+    let join_moves = if options.level >= 3 && options.vectorize {
+        &JOIN_VECTOR_FIELD_MOVES
+    } else {
+        &JOIN_FIELD_MOVES
+    };
     if options.level >= 2
-        && crate::compat::cpp_try!(run_pass(context, &JOIN_FIELD_MOVES, c"join_field_moves"))
+        && crate::compat::cpp_try!(run_pass(context, join_moves, c"join_field_moves"))
     {
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;

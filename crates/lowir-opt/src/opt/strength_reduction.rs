@@ -596,10 +596,9 @@ impl StrengthReduction<'_, '_> {
         }
         Ok(())
     }
-    // For a loop over 0..n with base+i as the only other use of i,
-    // carry the running value and a count of remaining iterations.
-    // The decrement supplies the exit condition even if base+i wraps.
-    fn countdown(
+    // Replace a zero-based induction variable whose only other use
+    // adds an invariant base or multiplies by a constant stride.
+    fn shift_unit_counter(
         &mut self,
         loop_id: u32,
         id: InstId,
@@ -642,7 +641,7 @@ impl StrengthReduction<'_, '_> {
         };
         let sum = body.instructions[sum_id as usize];
         if sum.op != Opcode::Binary
-            || sum.sub != BinaryOp::Add.0
+            || (sum.sub != BinaryOp::Add.0 && sum.sub != BinaryOp::Mul.0)
             || sum.r#type != phi.r#type
             || (sum.ops[0] != own && sum.ops[1] != own)
             || self.c.block_of[sum_id as usize] != header
@@ -654,10 +653,6 @@ impl StrengthReduction<'_, '_> {
         } else {
             sum.ops[0]
         };
-        if !base.is(ValueKind::Temp) || !self.outside(loop_id, base) {
-            return Ok(());
-        }
-
         let end = body.instructions[body.blocks[latch as usize].last as usize];
         if end.op != Opcode::Branch
             || end.ops[1] != Value::block(header)
@@ -678,7 +673,37 @@ impl StrengthReduction<'_, '_> {
             return Ok(());
         }
         let n = test.ops[1];
-        if !n.is(ValueKind::Temp) || !self.outside(loop_id, n) {
+        if sum.sub == BinaryOp::Mul.0 {
+            if !base.is(ValueKind::Integer) || !n.is(ValueKind::Integer) {
+                return Ok(());
+            }
+            let stride = body.literals[base.index as usize].low;
+            let limit = body.literals[n.index as usize].low;
+            // Leave x86 addressing scales alone. Keep the last increment
+            // in signed 32-bit range for both the no-wrap proof and the
+            // immediate compare, even for a 64-bit counter.
+            if stride <= 8 || limit == 0 || stride > i32::MAX as u64 / limit {
+                return Ok(());
+            }
+            let body = &mut *self.c.body;
+            let bound = integer_value(body, integer_literal((limit * stride) as i64))?;
+            body.instructions[step as usize].ops[1] = base;
+            body.instructions[test_id as usize].ops[1] = bound;
+            let product = &mut body.instructions[sum_id as usize];
+            product.op = Opcode::Copy;
+            product.sub = 0;
+            product.flags = 0;
+            product.ops = [own, Value::none(), Value::none()];
+            self.record_shift();
+            return Ok(());
+        }
+        // Carry the running sum and count down to zero so the exit
+        // still works when base + i wraps.
+        if !base.is(ValueKind::Temp)
+            || !self.outside(loop_id, base)
+            || !n.is(ValueKind::Temp)
+            || !self.outside(loop_id, n)
+        {
             return Ok(());
         }
         // For a do-while entered with zero, ++i < n is false on the
@@ -725,6 +750,11 @@ impl StrengthReduction<'_, '_> {
         body.instructions[step as usize].flags = 0;
         body.instructions[test_id as usize].sub = ComparePredicate::Ne.0;
         body.instructions[test_id as usize].ops[1] = zero;
+        self.record_shift();
+        Ok(())
+    }
+
+    fn record_shift(&mut self) {
         #[cfg(not(feature = "telemetry-off"))]
         {
             self.c.stats.counters_shifted = self.c.stats.counters_shifted.wrapping_add(1);
@@ -732,7 +762,6 @@ impl StrengthReduction<'_, '_> {
         #[cfg(feature = "telemetry-off")]
         self.c.stats.counters_shifted.pre_increment();
         self.changed = true;
-        Ok(())
     }
 
     fn shift_counter(
@@ -769,7 +798,7 @@ impl StrengthReduction<'_, '_> {
                 return Ok(());
             };
             if next_uses == 2 {
-                return self.countdown(
+                return self.shift_unit_counter(
                     loop_id,
                     phi_id,
                     next,

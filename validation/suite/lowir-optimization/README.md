@@ -635,6 +635,13 @@ two unreachable exits. At O3, remove the tests and compute the result
 from the successful payloads. In `checked`, a missing layout has a real
 return value. Preserve the overflow and size checks there.
 
+In `649-record-stride`, the callback receives a private copy of a
+16-byte record. At O3, load and store the two adjacent words together
+and carry the byte offset through the loop. Prove that the final
+increment fits before scaling the exit bound. In `wrap`, the offsets
+repeat after four iterations. Include all six in the sum. The caller of `slide`
+passes overlapping ranges. Preserve the order of its reads and writes.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
