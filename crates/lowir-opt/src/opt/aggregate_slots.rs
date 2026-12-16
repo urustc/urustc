@@ -46,6 +46,7 @@ struct SlotFacts {
     partial: bool,
     call_written: bool,
     copied_out: bool,
+    parameter_copy: bool,
     zeroed: bool,
     fills: u32,
     read_apart: bool,
@@ -72,6 +73,7 @@ impl Default for SlotFacts {
             partial: false,
             call_written: false,
             copied_out: false,
+            parameter_copy: false,
             zeroed: false,
             fills: 0,
             read_apart: false,
@@ -752,6 +754,12 @@ impl SlotAnalysis {
                                 }
                                 if let Some(to) = to_addr {
                                     let sid = slots.expect(to.slot);
+                                    if inst.ops[0].is(ValueKind::Temp)
+                                        && inst.ops[0].index < b.parameter_count
+                                        && inst.flags & IF_VOLATILE.0 == 0
+                                    {
+                                        facts_d[sid].parameter_copy = true;
+                                    }
                                     let ext = extent_of(&self.extent, inst.ops[1]);
                                     crate::compat::cpp_try!(record_span(
                                         &mut facts_d[sid],
@@ -970,6 +978,7 @@ impl SlotAnalysis {
                 f.partial = false;
                 f.call_written = false;
                 f.copied_out = false;
+                f.parameter_copy = false;
                 f.zeroed = false;
                 f.fills = 0;
                 f.read_apart = false;
@@ -2780,6 +2789,36 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
                 self.analysis
                     .analyze(self.function.context(), self.function.body())
             );
+        }
+        if self.function.context().level >= 3
+            && self.function.context().program().target == super::target_model_h::Target::Linux
+        {
+            // A whole argument staged for a slot that cannot be split
+            // (often indexed dynamically) should reach copy coalescing
+            // intact. Filler words would make it spill one register per
+            // word and hide the original argument.
+            for copy in &self.analysis.copies {
+                let dest = &self.analysis.facts[copy.to.slot as usize];
+                let from = &self.analysis.facts[copy.from.slot as usize];
+                if from.parameter_copy
+                    && !dest.candidate.get()
+                    && from.fields.is_empty()
+                    && from.candidate.get()
+                    && copy.bytes > 16
+                    && copy.from.offset == 0
+                    && copy.to.offset == 0
+                    && from.reads.len() == 1
+                    && copy.bytes
+                        == storage_bytes(self.function.body().slots[copy.from.slot as usize].r#type)
+                    && copy.bytes
+                        == storage_bytes(self.function.body().slots[copy.to.slot as usize].r#type)
+                    && from.writes.len() == 1
+                    && from.writes[0] == (0, copy.bytes)
+                    && !from.call_written
+                {
+                    from.candidate.set(false);
+                }
+            }
         }
         crate::compat::cpp_try!(self.mark_recurrent_fields());
         crate::compat::cpp_try!(vector::assign(

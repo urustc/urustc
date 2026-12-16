@@ -477,9 +477,19 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
                         && (to.root.index as usize) < self.escaped.len()
                         && self.escaped[to.root.index as usize] == 0
                 });
+                // An incoming pointer cannot point into a local slot
+                // allocated by this invocation. Dynamic indexing of the
+                // destination can otherwise make it look escaped.
+                let incoming = self.c.level >= 3
+                    && source.is(ValueKind::Temp)
+                    && source.index < b.parameter_count
+                    && head.immediate == inst.immediate
+                    && self.c.program().target == super::target_model_h::Target::Linux
+                    && to_rooted.is_some_and(|to| to.offset == 0 && to.root.is(ValueKind::Slot));
                 if value
                     || (!self.pending[waiting].written
                         && (private_to
+                            || incoming
                             || to_rooted.is_some_and(|to| {
                                 rooted(b, source)
                                     .is_some_and(|origin| self.disjoint_rooted(&origin, &to, bytes))
@@ -1749,3 +1759,7 @@ pub(super) use result_copies::{FORWARD_RESULTS, initializes_result};
 #[path = "copy_coalescing/result_edges.rs"]
 mod result_edges;
 pub(super) use result_edges::SPLIT_RESULT_STORES;
+
+#[path = "copy_coalescing/entry_copy.rs"]
+mod entry_copy;
+pub(super) use entry_copy::FORWARD_ENTRY_COPY;

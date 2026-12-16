@@ -380,7 +380,8 @@ At O3, pass the field values directly and remove the caller's temporary
 stores. At O0, preserve the original pointer call. See
 `610-private-pointer-controls` for cases involving writes, escaping pointers,
 aliases, recursion, indirect calls, volatile loads and conditional reads.
-Keep their observable memory behavior.
+Keep their observable memory behavior. In `conditional`, read each word
+only on the branch that needs it.
 
 In `610-aggregate-field-limit`, only the two ends of a 64-word copy are
 read. Extract those words without copying the whole object. Keep the
@@ -532,6 +533,16 @@ Only one arm needs the last two words. If you delay those reads, they
 must still see the values from the call before the volatile overwrite.
 In `again` the second call replaces the result before the branch, so
 the first result's fields must be read before that call.
+
+In `634-record-reads`, the index in `pick` is known only at run time.
+At O3 read the selected word directly from the argument and keep
+the update to that argument. The temporary copies have no other use.
+In `tail` wait until both branches select the full record before
+reading the last word. The volatile overwrite must follow that read.
+
+In `repeat` each iteration writes the source word that the next
+iteration would read. That read must still return the saved value.
+Check every path between the copy and its uses, including backedges.
 
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One

@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# Read only the selected word. No staging stores remain.
+none(copyobj) in @pick
+count(load) == 1 in @pick
+count(store) == 1 in @pick
+# Delay the last word across both branches.
+none(load) in @tail ^entry
+none(load) in @tail ^some

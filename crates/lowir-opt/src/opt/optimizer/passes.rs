@@ -1680,10 +1680,19 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
-    let sink = if options.level >= 3
+    if options.level >= 3
         && !context.body.slots.is_empty()
         && context.program().target == Target::Linux
+        && run_pass(
+            context,
+            &super::copy_coalescing_cpp::FORWARD_ENTRY_COPY,
+            c"forward_entry_copy",
+        )?
     {
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        changed = true;
+    }
+    let sink = if options.level >= 3 && context.program().target == Target::Linux {
         &super::code_sinking_cpp::SINK_BRANCH_VALUES
     } else {
         &SINK_VALUES

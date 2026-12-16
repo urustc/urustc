@@ -122,6 +122,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         loop_depth: &[u32],
         from: BlockId,
         lowest: BlockId,
+        path: &[u8],
     ) -> BlockId {
         if !cfg.dominates(from, lowest) {
             return from;
@@ -134,6 +135,14 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         while x != from {
             step = step.wrapping_add(1);
             if step > kWalk {
+                return from;
+            }
+            // A load can follow a chain of private branch arms. Every
+            // intervening block must be transparent to memory. A join
+            // could introduce a write along another incoming path.
+            if !path.is_empty()
+                && (cfg.pred_count(x) != 1 || (x != lowest && path[x as usize] == 0))
+            {
                 return from;
             }
             if cfg.flags[x as usize] & BF_HANDLER == 0
@@ -160,15 +169,16 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         handler_reader: &mut [BlockId],
         lowest: &mut [BlockId],
         (moves, moved): (&mut Vec<Move>, &mut [u8]),
-        (order, b, defer): (&mut Vec<InstId>, BlockId, bool),
+        (order, b, path): (&mut Vec<InstId>, BlockId, &mut [u8]),
     ) -> Result<(), BadAlloc> {
         let traversal = crate::compat::cpp_try!(
             InstructionWindow::new(body).collect_order(body.blocks[b as usize].first, order)
         );
-        // Only move a stack read across the final branch. The reverse
-        // walk stops considering loads at the first possible barrier.
+        // Reverse postorder visited backwards gives us the memory
+        // barriers in each dominated arm before we inspect its parent.
+        // The suffix following a load must also be free of writes.
         let end = &body.instructions[body.blocks[b as usize].last as usize];
-        let mut clear = defer && end.op == Opcode::Branch && reached.is_empty();
+        let mut clear = !path.is_empty() && end.op == Opcode::Branch;
         for (id, inst) in traversal.items().rev() {
             if inst.op == Opcode::Phi {
                 continue;
@@ -185,20 +195,24 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
             {
                 let user = lowest[inst.result as usize];
                 if pure {
-                    at = Self::place(cfg, forest, loop_depth, b, user);
-                } else if (user == end.ops[1].index || user == end.ops[2].index)
-                    && cfg.pred_count(user) == 1
-                    && inst.r#type.is_integer()
-                {
+                    at = Self::place(cfg, forest, loop_depth, b, user, &[]);
+                } else if inst.r#type.is_integer() && cfg.pred_count(user) == 1 {
                     let addr = super::loops_cpp::locate(body, inst.ops[0]);
-                    if addr.root.is(ValueKind::Slot) && addr.known && addr.offset >= 0 {
+                    let local = if addr.root.is(ValueKind::Slot)
+                        && (user == end.ops[1].index || user == end.ops[2].index)
+                        && addr.offset >= 0
+                    {
                         let slot = body.slots[addr.root.index as usize].r#type;
-                        if slot.is_object()
+                        slot.is_object()
                             && addr.offset as u64 + storage_bytes(inst.r#type)
                                 <= storage_bytes(slot)
-                        {
-                            at = Self::place(cfg, forest, loop_depth, b, user);
-                        }
+                    } else {
+                        false
+                    };
+                    let parameter =
+                        addr.root.is(ValueKind::Temp) && addr.root.index < body.parameter_count;
+                    if addr.known && addr.offset >= 0 && (local || parameter) {
+                        at = Self::place(cfg, forest, loop_depth, b, user, path);
                     }
                 }
             }
@@ -220,6 +234,9 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 });
                 crate::compat::cpp_try!(tried)
             };
+        }
+        if clear {
+            path[b as usize] = 1;
         }
         Ok(())
     }
@@ -277,8 +294,8 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         }
         for m in first..last {
             let inst = &body.instructions[self.moves[m].inst as usize];
-            // A store or call in the successor can change even a local
-            // slot. Read on entry, before its first non-phi instruction.
+            // A store or call in the successor can change the source
+            // memory. Read on entry, before its first non-phi instruction.
             let mut position = if inst.op == Opcode::Load {
                 after_phis
             } else {
@@ -365,11 +382,14 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 kNoId,
             ));
         }
-        crate::compat::cpp_try!(vector::assign(
-            &mut self.moved,
-            self.c.lent_body().instructions.len(),
-            0,
-        ));
+        // The instruction and block marks have the same lifetime.
+        let instructions = self.c.lent_body().instructions.len();
+        let blocks = if defer && self.reached.is_empty() {
+            self.c.lent_body().blocks.len()
+        } else {
+            0
+        };
+        crate::compat::cpp_try!(vector::assign(&mut self.moved, instructions + blocks, 0,));
         self.moves.clear();
         if let Some(dominance) = dominance {
             for bi in 0..cfg.rpo.len() {
@@ -402,6 +422,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                     i = self.c.body().instructions[i as usize].next;
                 }
             }
+            let (moved, path) = self.moved.split_at_mut(instructions);
             for &block in cfg.rpo.iter().rev() {
                 let settled = Self::settle(
                     self.c.lent_body(),
@@ -409,12 +430,13 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                     &self.reached,
                     &mut self.handler_reader,
                     &mut self.lowest,
-                    (&mut self.moves, &mut self.moved),
-                    (&mut self.order, block, defer),
+                    (&mut self.moves, moved),
+                    (&mut self.order, block, path),
                 );
                 crate::compat::cpp_try!(settled);
             }
         }
+        self.moved.truncate(instructions);
         if self.moves.is_empty() {
             return Ok(false);
         }

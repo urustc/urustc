@@ -44,7 +44,6 @@ function @volatile(%p : ptr) -> i64 [binding=internal, no_inline=yes] {
 }
 function @conditional(%p : ptr, %take : i1) -> i64 [binding=internal, no_inline=yes] {
   block ^entry:
-    %x = load i64 %p
     branch %take, ^more, ^done
 
   block ^more:
@@ -53,6 +52,7 @@ function @conditional(%p : ptr, %take : i1) -> i64 [binding=internal, no_inline=
     return i64 %y
 
   block ^done:
+    %x = load i64 %p
     return i64 %x
 }
 function @invoke(%f : ptr, %p : ptr) -> i64 [no_inline=yes] {

@@ -8,3 +8,5 @@ count(call @recursive) == 1 in @recursive
 count(load) >= 1 in @indirect
 count(load) >= 1 in @volatile
 count(load) >= 2 in @conditional
+# Read the selected word on its own branch.
+none(load) in @conditional ^entry
