@@ -5,7 +5,7 @@ use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use super::passes_h::{FunctionContext, HeldBody, HeldFunction, PassFunction};
 use super::scalar_fold_h::normalize_integer;
-use super::target_model_h::is_aarch64;
+use super::target_model_h::{is_aarch64, is_i386, is_wasm};
 use crate::compat::{BadAlloc, ordered_map::OrderedMap, vector};
 
 // The body's instructions read in place: indexing this view with a chain id
@@ -1124,11 +1124,70 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         insert_after(body, block_of[later as usize], later, at);
         Ok(at)
     }
+    // A caller often reads the returned object a word at a time. A load
+    // spanning two stores then has to wait for both to drain on x86.
+    fn pack_return_word(
+        &mut self,
+        block: BlockId,
+        mut prev: InstId,
+        low: Instruction,
+        high: Instruction,
+        place: Place,
+    ) -> Result<Value, BadAlloc> {
+        if !matches!(low.r#type.kind(), TypeKind::U32 | TypeKind::I32)
+            || !matches!(high.r#type.kind(), TypeKind::U32 | TypeKind::I32)
+            || place.root != Value::temp(0)
+            || !place.index.is(ValueKind::None)
+            || place.offset < 0
+            || place.offset & 7 != 0
+        {
+            return Ok(Value::none());
+        }
+        let context = self.c.context();
+        let target = context.program().target;
+        if is_aarch64(target)
+            || is_i386(target)
+            || is_wasm(target)
+            || exclusive_result_bytes(context.program(), context.symbol) < place.offset as u64 + 8
+        {
+            return Ok(Value::none());
+        }
+        let body = self.body_mut();
+        let ty = Type::scalar(TypeKind::I64);
+        let count = integer_value(body, Literal { low: 32, high: 0 })?;
+        let mut emit = |mut inst: Instruction| -> Result<Value, BadAlloc> {
+            inst.location = low.location;
+            let id = append_instruction(body, inst)?;
+            let tmp = append_temp(body, ty, id)?;
+            body.instructions[id as usize].result = tmp;
+            insert_after(body, block, prev, id);
+            prev = id;
+            Ok(Value::temp(tmp))
+        };
+        let mut a = make_instruction(Opcode::Convert, ty);
+        a.sub = ConvertOp::ZExt.0;
+        a.ops[0] = low.ops[0];
+        set_convert_source_type(&mut a, low.r#type);
+        let bottom = emit(a)?;
+        a.ops[0] = high.ops[0];
+        set_convert_source_type(&mut a, high.r#type);
+        let top = emit(a)?;
+        let mut b = make_instruction(Opcode::Binary, ty);
+        b.sub = BinaryOp::Shl.0;
+        b.ops[0] = top;
+        b.ops[1] = count;
+        let shifted = emit(b)?;
+        b.sub = BinaryOp::Or.0;
+        b.ops[0] = bottom;
+        b.ops[1] = shifted;
+        emit(b)
+    }
     fn join(
         &mut self,
         block: BlockId,
         mut before: InstId,
         first: InstId,
+        prev: InstId,
         second: InstId,
     ) -> Result<bool, BadAlloc> {
         // The stores and addresses are snapshots and no reference crosses
@@ -1147,12 +1206,22 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         if !self.halves(low.ops[0], high.ops[0], &mut whole) {
             let at = self.wide_load(low.ops[0], high.ops[0])?;
             if at == kNoId {
-                return Ok(false);
+                whole = self.pack_return_word(
+                    block,
+                    prev,
+                    low,
+                    high,
+                    if ascending { place_one } else { place_two },
+                )?;
+                if whole.is(ValueKind::None) {
+                    return Ok(false);
+                }
+            } else {
+                if self.body().instructions[at as usize].next == first {
+                    before = at;
+                }
+                whole = Value::temp(self.body().instructions[at as usize].result);
             }
-            if self.body().instructions[at as usize].next == first {
-                before = at;
-            }
-            whole = Value::temp(self.body().instructions[at as usize].result);
         }
         let address = low.ops[1];
         let body = self.body_mut();
@@ -1180,7 +1249,7 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
                     break;
                 };
                 if inst.op == Opcode::Store && Self::narrow(inst) {
-                    if first != kNoId && self.join(block, before_first, first, i)? {
+                    if first != kNoId && self.join(block, before_first, first, prev, i)? {
                         changed = true;
                         first = kNoId;
                     } else {

@@ -39,3 +39,26 @@ mod integer_patterns;
 mod jump_threading;
 #[path = "loop_vectorizer/tests.rs"]
 mod loop_vectorizer;
+
+#[test]
+fn join_adjacent_fields_in_bounded_result_storage() {
+    let source = "
+function @pair(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=8], %lo : u32, %hi : i32) -> void {
+  block ^entry:
+    store u32 %lo, %out
+    %p = index u8 %out, 4
+    store i32 %hi, %p
+    return void
+}";
+    let output = optimize(source);
+    assert!(
+        output.contains("store i64") && output.contains("shl"),
+        "{output}"
+    );
+    let ordinary = source.replace(
+        " [pass=indirect_result, alias=exclusive_result, object_bytes=8]",
+        "",
+    );
+    let output = optimize(&ordinary);
+    assert!(!output.contains("store i64"), "{output}");
+}
