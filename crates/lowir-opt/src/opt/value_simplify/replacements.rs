@@ -420,7 +420,11 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if !t.is_integer() || !inst.r#type.is_integer() {
             return false;
         }
+        let left = !truncation && BinaryOp(inst.sub) == BinaryOp::Shl;
         if t.kind() == TypeKind::I128 {
+            if left {
+                return false;
+            }
             let mut changed = inst;
             let body = self.body_mut();
             let result = simplify_packed_wide_part(body, &mut changed, truncation);
@@ -454,6 +458,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             } else {
                 (1u64 << narrow) - 1
             }
+        } else if left {
+            // Only the low width - shift bits survive a left shift.
+            u64::MAX >> (64 - narrow as u64 + bits.low)
         } else {
             u64::MAX << bits.low
         };

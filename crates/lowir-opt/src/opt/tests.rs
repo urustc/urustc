@@ -62,3 +62,54 @@ function @pair(%out : ptr [pass=indirect_result, alias=exclusive_result, object_
     let output = optimize(&ordinary);
     assert!(!output.contains("store i64"), "{output}");
 }
+
+#[test]
+fn promote_word_spanning_two_copies() {
+    let read = "
+function @read(%a : i64, %b : i64) -> i64 {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    %q = index u8 %p, 8
+    %r = index u8 %p, 4
+    store i64 %a, %p
+    store i64 %b, %q
+    %x = load i64 %r
+    return i64 %x
+}";
+    let output = optimize(read);
+    assert!(
+        !output.contains("slot $")
+            && output.contains("ushr i64 %a, 32")
+            && output.contains("shl i64 %b, 32"),
+        "{output}"
+    );
+    let output = optimize(&read.replace("%p, 4", "%p, 3"));
+    assert!(output.contains("load i64"), "{output}");
+}
+
+#[test]
+fn preserve_outer_halves_of_split_store() {
+    let output = optimize(
+        "
+function @write(%a : i64, %b : i64, %x : i64, %out : ptr) -> void {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    %q = index u8 %p, 8
+    %r = index u8 %p, 4
+    store i64 %a, %p
+    store i64 %b, %q
+    store i64 %x, %r
+    copyobj 16x8 %p, %out
+    return void
+}",
+    );
+    assert!(
+        !output.contains("slot $")
+            && output.contains("and i64 %a, 4294967295")
+            && output.contains("and i64 %b, -4294967296")
+            && output.matches("store i64").count() == 2,
+        "{output}"
+    );
+}

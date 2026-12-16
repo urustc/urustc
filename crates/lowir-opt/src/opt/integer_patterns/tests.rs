@@ -44,3 +44,26 @@ fn keep_unrelated_or_misaligned_fields() {
         assert!(!output.contains("return i64 %x"), "{output}");
     }
 }
+
+#[test]
+fn discard_only_bits_shifted_past_the_result() {
+    let tag = "
+function @tag(%a : i64) -> u8 {
+  block ^entry:
+    %high = binary shl i64 %a, 8
+    %tag = convert trunc u8 i64 %high
+    return u8 %tag
+}";
+    assert!(optimize(tag).contains("return u8 0"));
+    assert!(!optimize(&tag.replace("%a, 8", "%a, 7")).contains("return u8 0"));
+    let pair = "
+function @pair(%a : i64, %b : i64) -> i64 {
+  block ^entry:
+    %high = binary shl i64 %b, 32
+    %both = binary or i64 %a, %high
+    %result = binary shl i64 %both, 32
+    return i64 %result
+}";
+    assert!(!optimize(pair).contains("binary or"));
+    assert!(optimize(&pair.replace("%b, 32", "%b, 31")).contains("binary or"));
+}

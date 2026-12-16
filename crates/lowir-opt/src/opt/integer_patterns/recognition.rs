@@ -545,6 +545,22 @@ impl<'a> IntegerPatterns<'a> {
         }
         let op = BinaryOp(def.sub);
         let shift = op == BinaryOp::Shl;
+        // A packed payload shifted above the tag contributes no tag bits.
+        if shift && def.ops[1].is(ValueKind::Integer) {
+            let count = self.body.literals[def.ops[1].index as usize];
+            if count.high == 0
+                && count.low >= type_bits(inst.r#type.kind()) as u64
+                && count.low < type_bits(def.r#type.kind()) as u64
+            {
+                let mut zero = make_instruction(Opcode::Copy, inst.r#type);
+                zero.ops[0] = integer_value(self.body, Literal { low: 0, high: 0 })?;
+                zero.result = inst.result;
+                zero.next = inst.next;
+                zero.location = inst.location;
+                *inst = zero;
+                return Ok(true);
+            }
+        }
         let product = op == BinaryOp::Mul && storage_bytes(inst.r#type) > 1;
         if !matches!(
             op,

@@ -1011,7 +1011,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                             })
                             || match sub_op {
                                 BinaryOp::And => self.mask_or(id),
-                                BinaryOp::UShr => self.packed_part_candidate(id, false),
+                                BinaryOp::UShr | BinaryOp::Shl => {
+                                    self.packed_part_candidate(id, false)
+                                }
                                 BinaryOp::Div => {
                                     crate::compat::cpp_try!(self.unsigned_division(id))
                                         || crate::compat::cpp_try!(self.even_product_halved(id))
