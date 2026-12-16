@@ -29,7 +29,10 @@ struct SnapshotSite {
 struct SnapshotPlan {
     parameter: u32,
     copy: InstId,
-    words: [Type; 4],
+    words: [Type; 6],
+    offsets: [u32; 6],
+    extent: u64,
+    addresses: Vec<InstId>,
     reads: Vec<SnapshotRead>,
     sites: Vec<SnapshotSite>,
     blocked: bool,
@@ -39,6 +42,7 @@ impl Drop for SnapshotPlan {
     fn drop(&mut self) {
         drop(std::mem::take(&mut self.sites));
         drop(std::mem::take(&mut self.reads));
+        drop(std::mem::take(&mut self.addresses));
     }
 }
 
@@ -49,6 +53,8 @@ fn snapshot_words(
     plan: &mut SnapshotPlan,
 ) -> Result<bool, BadAlloc> {
     let incoming = Value::temp(plan.parameter);
+    let pointer = plan.copy == kNoId;
+    let mut prefix = true;
     for &block in &body.layout {
         let mut id = body.blocks[block as usize].first;
         while id != kNoId {
@@ -68,7 +74,15 @@ fn snapshot_words(
                 uses_incoming = uses_incoming || root == incoming;
                 Ok::<(), Infallible>(())
             });
-            if uses_incoming {
+            if pointer {
+                // Moving a read out of a conditional arm can introduce a new
+                // read of uninitialized storage. Require the first read of
+                // each field in the straight-line prefix of the entry.
+                prefix = prefix
+                    && block == body.layout[0]
+                    && (is_pure(inst)
+                        || (inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0));
+            } else if uses_incoming {
                 return Ok(false);
             }
             if !uses_home {
@@ -76,6 +90,12 @@ fn snapshot_words(
                 continue;
             }
             if inst.result != kNoId && locate(body, Value::temp(inst.result)).root == home {
+                if pointer {
+                    if inst.op == Opcode::Index && !inst.ops[1].is(ValueKind::Integer) {
+                        return Ok(false);
+                    }
+                    vector::push(&mut plan.addresses, id)?;
+                }
                 id = next;
                 continue;
             }
@@ -85,18 +105,45 @@ fn snapshot_words(
                 || at.root != home
                 || !at.known
                 || at.offset < 0
-                || (at.offset & 7) != 0
                 || at.offset as u64 >= u64::from(bytes)
-                || storage_bytes(inst.r#type) != 8
                 || (!inst.r#type.is_integer() && !inst.r#type.is_pointer())
             {
                 return Ok(false);
             }
-            let word = at.offset as u32 / 8;
-            if !plan.words[word as usize].is_void() && plan.words[word as usize] != inst.r#type {
+            let width = storage_bytes(inst.r#type);
+            let offset = at.offset as u32;
+            let mut word = offset / 8;
+            if pointer {
+                if width > 8 {
+                    return Ok(false);
+                }
+                word = 0;
+                while (word as usize) < plan.words.len() {
+                    let ty = plan.words[word as usize];
+                    if ty.is_void() {
+                        if !prefix {
+                            return Ok(false);
+                        }
+                        break;
+                    }
+                    if plan.offsets[word as usize] == offset && ty == inst.r#type {
+                        break;
+                    }
+                    word += 1;
+                }
+                if word as usize == plan.words.len() {
+                    return Ok(false);
+                }
+            } else if width != 8
+                || offset & 7 != 0
+                || (!plan.words[word as usize].is_void()
+                    && plan.words[word as usize] != inst.r#type)
+            {
                 return Ok(false);
             }
+            plan.extent = plan.extent.max(u64::from(offset) + width);
             plan.words[word as usize] = inst.r#type;
+            plan.offsets[word as usize] = offset;
             crate::compat::cpp_try!(vector::push(
                 &mut plan.reads,
                 SnapshotRead { inst: id, word }
@@ -115,12 +162,11 @@ fn snapshot_plan(
     let f = &program.functions[program.symbols[symbol as usize].detail as usize];
     let body = f.body.get().expect("snapshot candidate has a body");
     let signature = &program.signatures[f.signature as usize];
-    if body.slots.is_empty()
-        || !body.locations.is_empty()
+    if !body.locations.is_empty()
         || body.layout.is_empty()
         || !body.code_labels.is_empty()
         || signature.boundary.arity != CAM_FIXED
-        || signature.parameter_count > 5
+        || signature.parameter_count > 6
     {
         return Ok(false);
     }
@@ -140,7 +186,49 @@ fn snapshot_plan(
             return Ok(false);
         }
     }
+    let hidden_result = signature.result.is_object()
+        && sysv_object_result_in_memory(
+            signature.result.bytes(),
+            signature.boundary.result_classes,
+        );
     if plan.parameter == kNoId {
+        // Only consider pointers actually read on entry. Large private
+        // methods frequently have several pointer parameters.
+        let mut candidates = 0u32;
+        let mut i = body.blocks[body.layout[0] as usize].first;
+        while i != kNoId {
+            let inst = &body.instructions[i as usize];
+            if inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0 {
+                let root = locate(body, inst.ops[0]).root;
+                if root.is(ValueKind::Temp) && root.index < signature.parameter_count {
+                    let p = &program.parameters[first + root.index as usize];
+                    if p.r#type.is_pointer() && p.metadata.pass == PPM_DIRECT {
+                        candidates |= 1 << root.index;
+                    }
+                }
+            } else if !is_pure(inst) {
+                break;
+            }
+            i = inst.next;
+        }
+        while candidates != 0 {
+            let p = candidates.trailing_zeros();
+            candidates &= candidates - 1;
+            plan.parameter = p;
+            plan.reads.clear();
+            plan.addresses.clear();
+            plan.words = [Type::scalar(TypeKind::Void); 6];
+            plan.extent = 0;
+            if snapshot_words(body, Value::temp(p), u32::MAX, plan)? {
+                let mut count = signature.parameter_count - 1 + u32::from(hidden_result);
+                for word in plan.words {
+                    count += u32::from(!word.is_void());
+                }
+                if count <= 6 {
+                    return Ok(true);
+                }
+            }
+        }
         return Ok(false);
     }
     // The caller owns the incoming object. Its only use is this private copy.
@@ -169,11 +257,6 @@ fn snapshot_plan(
                 for word in plan.words {
                     words += u32::from(!word.is_void());
                 }
-                let hidden_result = signature.result.is_object()
-                    && sysv_object_result_in_memory(
-                        signature.result.bytes(),
-                        signature.boundary.result_classes,
-                    );
                 return Ok(words < bytes / 8
                     && signature.parameter_count - 1 + words + u32::from(hidden_result) <= 6);
             }
@@ -191,7 +274,7 @@ fn rewrite_snapshot(
     program: &mut Program,
     function: usize,
     plan: &SnapshotPlan,
-) -> Result<[TempId; 4], BadAlloc> {
+) -> Result<[TempId; 6], BadAlloc> {
     // Read before the body is borrowed from the same function record; the
     // unlink below does not write it.
     let signature_id = program.functions[function].signature;
@@ -200,15 +283,17 @@ fn rewrite_snapshot(
         .get_mut()
         .expect("snapshot target has a body");
     let entry = body.layout[0];
-    let prior = previous_in_block(body, entry, plan.copy);
-    unlink_after(body, entry, prior, plan.copy);
+    if plan.copy != kNoId {
+        let prior = previous_in_block(body, entry, plan.copy);
+        unlink_after(body, entry, prior, plan.copy);
+    }
     let mut signature = program.signatures[signature_id as usize];
     let first = signature.first_parameter as usize;
     let mut parameters = Vec::new();
     let mut temps = Vec::new();
     let mut map = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut map, body.temps.len(), kNoId));
-    let mut fields = [0; 4];
+    let mut fields = [0; 6];
     for (t, mapped_id) in map[..body.temps.len()].iter_mut().enumerate() {
         if t == plan.parameter as usize {
             for (w, field_entry) in fields[..plan.words.len()].iter_mut().enumerate() {
@@ -248,10 +333,22 @@ fn rewrite_snapshot(
         .expect("snapshot target has a body");
     vector::swap(&mut body.temps, &mut temps);
     body.parameter_count = signature.parameter_count;
+    let mut address = 0;
     for at in 0..body.layout.len() {
         let block = body.layout[at];
+        let mut previous = kNoId;
         let mut i = body.blocks[block as usize].first;
         while i != kNoId {
+            // The only consumers of these address calculations are the
+            // replaced loads and other calculations on this same list.
+            if plan.addresses.get(address) == Some(&i) {
+                let next = body.instructions[i as usize].next;
+                unlink_after(body, block, previous, i);
+                address += 1;
+                i = next;
+                continue;
+            }
+            previous = i;
             let inst = &mut body.instructions[i as usize];
             if inst.result != kNoId {
                 inst.result = map[inst.result as usize];
@@ -300,28 +397,32 @@ fn load_snapshot_arguments(
             ));
             continue;
         }
-        let mut addr = make_instruction(Opcode::Addr, body.pointer_type());
-        addr.ops[0] = slot;
-        addr.location = call.location;
-        let base = crate::compat::cpp_try!(emit_snapshot_value(
-            body,
-            site.block,
-            &mut tail,
-            addr,
-            body.pointer_type(),
-        ));
+        let base = if plan.copy == kNoId {
+            slot
+        } else {
+            let mut addr = make_instruction(Opcode::Addr, body.pointer_type());
+            addr.ops[0] = slot;
+            addr.location = call.location;
+            crate::compat::cpp_try!(emit_snapshot_value(
+                body,
+                site.block,
+                &mut tail,
+                addr,
+                body.pointer_type(),
+            ))
+        };
         for word in 0..plan.words.len() {
             let r#type = plan.words[word];
             if r#type.is_void() {
                 continue;
             }
             let mut address = base;
-            if word != 0 {
+            if plan.offsets[word] != 0 {
                 let mut offset = make_instruction(Opcode::Index, Type::scalar(TypeKind::U8));
                 offset.ops[0] = base;
                 offset.ops[1] = crate::compat::cpp_try!(integer_value(
                     body,
-                    integer_literal((word as i64) * 8)
+                    integer_literal(i64::from(plan.offsets[word]))
                 ));
                 offset.location = call.location;
                 address = crate::compat::cpp_try!(emit_snapshot_value(
@@ -347,13 +448,57 @@ fn load_snapshot_arguments(
     Ok(())
 }
 
+// Count exposures once per caller. The argument itself must be the only
+// exposure, including among the result and other operands of the same call.
+// Reject a derived pointer when locate can no longer trace it to its slot.
+fn slot_exposures(body: &FunctionBody, counts: &mut Vec<u8>) -> Result<(), BadAlloc> {
+    vector::assign(counts, body.slots.len(), 0u8)?;
+    for &block in &body.layout {
+        let mut i = body.blocks[block as usize].first;
+        while i != kNoId {
+            let inst = &body.instructions[i as usize];
+            i = inst.next;
+            if matches!(inst.op, Opcode::FrameAddress | Opcode::Asm) {
+                counts.fill(2);
+                return Ok(());
+            }
+            if matches!(
+                inst.op,
+                Opcode::Load | Opcode::CopyObject | Opcode::ZeroInit
+            ) || (matches!(inst.op, Opcode::Addr | Opcode::Copy | Opcode::Index)
+                && inst.result != kNoId
+                && locate(body, Value::temp(inst.result))
+                    .root
+                    .is(ValueKind::Slot))
+            {
+                continue;
+            }
+            let mut expose = |v: Value| {
+                let root = locate(body, v).root;
+                if root.is(ValueKind::Slot) {
+                    let n = &mut counts[root.index as usize];
+                    *n = n.saturating_add(1);
+                }
+            };
+            if inst.op == Opcode::Store {
+                expose(inst.ops[0]);
+            } else {
+                let Ok(()) = for_each_operand_const(body, inst, |v| {
+                    expose(*v);
+                    Ok::<(), Infallible>(())
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn scalarize_private_snapshots(
     program: &mut Program,
     mut simplify: impl FnMut(&mut Program, SymbolId) -> Result<(), StringError>,
 ) -> Result<bool, StringError> {
-    if !program.assembly.is_null() {
-        return Ok(false);
-    }
+    // The call graph marks assembly references as observed. Unrelated
+    // inline assembly elsewhere in a joined module is harmless.
     let mut plans = Vec::new();
     let mut symbols = Vec::new();
     for &symbol in &program.order {
@@ -368,7 +513,10 @@ pub fn scalarize_private_snapshots(
         let mut plan = SnapshotPlan {
             parameter: kNoId,
             copy: kNoId,
-            words: [Type::scalar(TypeKind::Void); 4],
+            words: [Type::scalar(TypeKind::Void); 6],
+            offsets: [0; 6],
+            extent: 0,
+            addresses: Vec::new(),
             reads: Vec::new(),
             sites: Vec::new(),
             blocked: false,
@@ -401,6 +549,7 @@ pub fn scalarize_private_snapshots(
         let function =
             &program.functions[program.symbols[graph.functions[f] as usize].detail as usize];
         let body = function.body.get().expect("call graph function has a body");
+        let mut exposures = Vec::new();
         for &block in &body.layout {
             let mut i = body.blocks[block as usize].first;
             while i != kNoId {
@@ -416,6 +565,10 @@ pub fn scalarize_private_snapshots(
                     continue;
                 }
                 let plan = &mut plans[targets[g as usize] as usize];
+                if plan.blocked {
+                    i = next;
+                    continue;
+                }
                 let callee = &program.functions
                     [program.symbols[graph.functions[g as usize] as usize].detail as usize];
                 let signature = &program.signatures[callee.signature as usize];
@@ -429,12 +582,29 @@ pub fn scalarize_private_snapshots(
                     continue;
                 }
                 let slot = body.operands[call.extra_first.wrapping_add(plan.parameter) as usize];
-                if !slot.is(ValueKind::Slot)
-                    || body.slots[slot.index as usize].r#type
-                        != program.parameters
-                            [signature.first_parameter as usize + plan.parameter as usize]
-                            .r#type
-                {
+                let valid = if plan.copy == kNoId {
+                    let at = locate(body, slot);
+                    if at.root.is(ValueKind::Slot) && at.known && at.offset == 0 {
+                        let size = storage_bytes(body.slots[at.root.index as usize].r#type);
+                        if size > 16 && size >= plan.extent {
+                            if exposures.is_empty() {
+                                slot_exposures(body, &mut exposures)?;
+                            }
+                            exposures[at.root.index as usize] == 1
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                } else {
+                    slot.is(ValueKind::Slot)
+                        && body.slots[slot.index as usize].r#type
+                            == program.parameters
+                                [signature.first_parameter as usize + plan.parameter as usize]
+                                .r#type
+                };
+                if !valid {
                     plan.blocked = true;
                 } else {
                     crate::compat::cpp_try!(vector::push(

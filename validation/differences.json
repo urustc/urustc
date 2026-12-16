@@ -19,5 +19,12 @@
     "before": "c62736fc1d5dc3d5bbcc15a3edcab7e9e9cf89e4",
     "after": "be81a280c7aa370ee29eb9a19cc5962620ea57fe",
     "reason": "Shifting an i32 left by nine clears all eight bits retained by truncation to i8. The shift_out function therefore returns zero for every input. The other truncation cases keep their original LowIR."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/610-aggregate-field-limit.t",
+    "path": "lowir-optimization/tests/regression/driver/o2/600-large-slot-clears.ref",
+    "before": "2853b3137134949014d7db06e065fcdded5c8a66",
+    "after": "aa9dba248d263aeb7f8463841af35088ab4aa537",
+    "reason": "The 64-field limit lets the inlined fill in main forward out[63] directly from table. The 256-byte out slot and its copy disappear. The externally visible fill still copies to the caller's pointer."
   }
 ]

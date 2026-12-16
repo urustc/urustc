@@ -14,7 +14,11 @@ use std::cell::Cell;
 use std::convert::Infallible;
 use std::mem;
 
-const kMaxFields: u32 = 16;
+// Field lists grow on demand. The per-eightbyte masks below cover 512 bytes.
+const kMaxFields: u32 = 64;
+// Keep the old expansion limit for copies with no scalar field accesses.
+// Splitting those into filler words can prevent whole-copy forwarding.
+const kMaxCopyFields: u32 = 16;
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct SlotAddress {
@@ -1082,6 +1086,12 @@ impl SlotAnalysis {
     // facts without overlapping Rust mutable/shared references.
     fn settle(&mut self, size: u64, slot: SlotId) -> Result<bool, BadAlloc> {
         let s = slot as usize;
+        if self.facts[s].copied_out
+            && self.facts[s].fields.is_empty()
+            && size > 8 * u64::from(kMaxCopyFields)
+        {
+            return Ok(false);
+        }
         distinct(&mut self.facts[s].fields);
         self.facts[s].partial = !self.facts[s].spans.is_empty() && size > 8 * kMaxFields as u64;
         if self.facts[s].partial && self.facts[s].recurrent.is_empty() {

@@ -801,6 +801,119 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         out.ops[1] = address;
         Ok(true)
     }
+    // A short byte copy into a scalar temporary can become straight-line
+    // code only after unrolling, too late for ordinary slot promotion.
+    fn copied_word(&mut self, block: BlockId, prev: InstId, first: InstId) -> Option<InstId> {
+        let body = self.body();
+        let init = &body.instructions[first as usize];
+        let slot = init.ops[1];
+        let bytes = storage_bytes(init.r#type);
+        if !slot.is(ValueKind::Slot)
+            || !matches!(bytes, 2 | 4 | 8)
+            || init.flags & IF_VOLATILE.0 != 0
+            || body.slots[slot.index as usize].r#type != init.r#type
+            || !init.r#type.is_integer()
+        {
+            return None;
+        }
+        let mut i = init.next;
+        let mut source = Value::none();
+        let mut dest = Value::none();
+        let instructions = chain!(body);
+        for offset in 0..bytes {
+            let mut load = instructions.get(i as usize)?;
+            while matches!(load.op, Opcode::Index | Opcode::Addr) {
+                i = load.next;
+                load = instructions.get(i as usize)?;
+            }
+            if load.op != Opcode::Load
+                || !matches!(load.r#type.kind(), TypeKind::I8 | TypeKind::U8)
+                || load.flags & IF_VOLATILE.0 != 0
+            {
+                return None;
+            }
+            let store = instructions.get(load.next as usize)?;
+            if store.op != Opcode::Store
+                || store.flags & IF_VOLATILE.0 != 0
+                || store.r#type != load.r#type
+                || store.ops[0] != Value::temp(load.result)
+            {
+                return None;
+            }
+            i = store.next;
+            if offset == 0 {
+                source = load.ops[0];
+                dest = store.ops[1];
+                let addr = self.producer(dest)?;
+                if addr.op != Opcode::Addr
+                    || addr.ops[0] != slot
+                    || u64::from(*self.uses.get(dest.index as usize)?) != bytes
+                {
+                    return None;
+                }
+            } else {
+                let at = |v: Value, base: Value| {
+                    self.producer(v).is_some_and(|idx| {
+                        idx.op == Opcode::Index
+                            && idx.ops[0] == base
+                            && storage_bytes(idx.r#type) == 1
+                            && idx.ops[1].is(ValueKind::Integer)
+                            && body.literals[idx.ops[1].index as usize].low == offset
+                    })
+                };
+                if !at(load.ops[0], source)
+                    || !at(store.ops[1], dest)
+                    || self.uses.get(store.ops[1].index as usize) != Some(&1)
+                {
+                    return None;
+                }
+            }
+        }
+        let read = instructions.get(i as usize)?;
+        if read.op != Opcode::Load
+            || read.flags & IF_VOLATILE.0 != 0
+            || read.ops[0] != slot
+            || read.r#type != init.r#type
+        {
+            return None;
+        }
+        // The initializer, address and final read must account for every
+        // direct use. All uses of the address and offsets were checked above.
+        let mut refs = 0;
+        for &b in &body.layout {
+            let mut j = body.blocks[b as usize].first;
+            while let Some(inst) = instructions.get(j as usize) {
+                if matches!(inst.op, Opcode::FrameAddress | Opcode::Asm) {
+                    return None;
+                }
+                let Ok(()) = for_each_operand_const(body, inst, |v| {
+                    refs += u32::from(*v == slot);
+                    Ok::<(), std::convert::Infallible>(())
+                });
+                j = inst.next;
+            }
+        }
+        if refs != 3 {
+            return None;
+        }
+        // Keep any other uses of the byte values. DCE removes unused
+        // loads and address computations after this pass.
+        let body = self.body_mut();
+        let mut j = first;
+        let mut previous = prev;
+        while j != i {
+            let next = body.instructions[j as usize].next;
+            if body.instructions[j as usize].op == Opcode::Store {
+                unlink_after(body, block, previous, j);
+            } else {
+                previous = j;
+            }
+            j = next;
+        }
+        body.instructions[i as usize].ops[0] = source;
+        body.instructions[i as usize].flags &= !IF_TYPED.0;
+        Some(i)
+    }
     fn run(&mut self, loads: bool) -> Result<bool, BadAlloc> {
         // Use IDs to walk the growing instruction lists. Callbacks borrow
         // only disjoint scratch. No in-place instruction view or record
@@ -887,7 +1000,15 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                     } else if equality && zero != 0 && self.shifted_compare(block, &mut prev, id)? {
                         changed = true;
                     } else if seen.op == Opcode::Store {
-                        changed = self.field_store(block, &mut prev, id)? || changed;
+                        if seen.ops[1].is(ValueKind::Slot)
+                            && self.c.context().level >= 2
+                            && let Some(read) = self.copied_word(block, prev, id)
+                        {
+                            changed = true;
+                            id = read;
+                        } else {
+                            changed = self.field_store(block, &mut prev, id)? || changed;
+                        }
                     }
                 }
                 prev = id;
