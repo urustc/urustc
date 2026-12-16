@@ -152,10 +152,16 @@ impl ExportPlan {
                 continue;
             }
             if function.hints.0 == attributes::CodegenHints::INLINE
-                && let Shape::Function { parameters, .. } = typed.types.get(function.signature)
+                && let Shape::Function { parameters, result, .. } = typed.types.get(function.signature)
                 && let [receiver] = typed.types.lists.get(parameters)
-                && let Shape::Reference(_, _, target) = typed.types.get(*receiver)
-                && iterators.contains(&target)
+                && let Shape::Reference(mutable, _, target) = typed.types.get(*receiver)
+                // Inline scalar predicates already carry a body for const evaluation.
+                // Keep it callable so a borrowed receiver can stay in a register.
+                && (iterators.contains(&target)
+                    || body.const_
+                        && !mutable
+                        && is_scalar_value(&typed.types, target)
+                        && matches!(typed.types.get(result), Shape::Primitive(store::Primitive::Bool)))
             {
                 continue;
             }
