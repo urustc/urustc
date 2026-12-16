@@ -150,10 +150,13 @@ impl Lower<'_> {
                         build.classify_variadic_operand(self.call_args.len(), classes);
                     }
                     Operand::slot(slot)
-                } else if let Some(tag) = argument_abi
-                    .scalar()
-                    .or_else(|| self.abi_tag(value_type(input)))
-                {
+                } else if let Some(tag) = argument_abi.scalar().or_else(|| {
+                    if c_abi {
+                        self.declared_tag(value_type(input))
+                    } else {
+                        self.abi_tag(value_type(input))
+                    }
+                }) {
                     let value = build.load(tag, slot);
                     if c_abi {
                         build.pack_float(tag, value)

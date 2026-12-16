@@ -81,7 +81,62 @@ impl Lower<'_> {
         }
     }
 
+    // A register load must cover only initialized fields. In particular,
+    // never read padding, a union's inactive bytes or an enum payload.
+    pub(super) fn integer_record(&self, ty: TypeId) -> Option<Ty> {
+        let types = &self.source.types;
+        let shape = types.get(ty);
+        if !matches!(shape, Shape::Tuple(_) | Shape::Aggregate(..)) {
+            return None;
+        }
+        let layout = self.layouts.get(ty)?;
+        let word = match layout.size {
+            1 => Ty::U8,
+            2 => Ty::U16,
+            4 => Ty::U32,
+            8 => Ty::I64,
+            _ => return None,
+        };
+        let add = |bits, field| match types.get(field) {
+            Shape::Primitive(Primitive::Integer(kind)) => Some(bits + kind.width()),
+            _ => None,
+        };
+        let bits = match shape {
+            Shape::Tuple(fields) => types.lists.get(fields).iter().copied().try_fold(0, add)?,
+            Shape::Aggregate(_, id, ..) => {
+                let aggregates = &self.source.aggregates;
+                let nominal = &aggregates.nominals[id as usize];
+                if nominal.is_enum
+                    || nominal.is_union
+                    || nominal.repr.c
+                    || nominal.projected_fields
+                    || layout.vector()
+                {
+                    return None;
+                }
+                aggregates
+                    .variants(id)
+                    .first()?
+                    .fields
+                    .clone()
+                    .map(|i| aggregates.field_type(ty, i))
+                    .try_fold(0, add)?
+            }
+            _ => return None,
+        };
+        (bits == word.width()).then_some(word)
+    }
+
     pub(super) fn abi_tag(&self, ty: TypeId) -> Option<Ty> {
+        if self.compact_layout
+            && let Some(word) = self.integer_record(ty)
+        {
+            return Some(word);
+        }
+        self.declared_tag(ty)
+    }
+
+    pub(super) fn declared_tag(&self, ty: TypeId) -> Option<Ty> {
         if let Some(&carrier) = self.layouts.transparent_pointers.get(&ty) {
             return Some(self.carrier_type(carrier));
         }

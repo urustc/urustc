@@ -66,6 +66,7 @@ type ScalarType = (Ty, bool);
 
 pub(in crate::names::types) struct Prepared {
     vector_copies: bool,
+    compact_layout: bool,
     order: Orders,
     native: Vec<Option<ScalarType>>,
     layouts: Layouts,
@@ -258,6 +259,7 @@ impl BodyCrate {
         self.target_features = None;
         Ok(Prepared {
             vector_copies: graph.has_source_sysroot(),
+            compact_layout: graph.compact_layout(),
             intrinsic_operands,
             order,
             native: native.0,
@@ -535,6 +537,7 @@ impl BodyCrate {
             unwind_resume: None,
             libc: statics.libc,
             vector_copies: prepared.vector_copies,
+            compact_layout: prepared.compact_layout,
             memory_runtime: [None; 4],
             drop_signature: None,
             dynamic_drop_signatures: [None; 2],
@@ -840,6 +843,7 @@ struct Lower<'a> {
     unwind_resume: Option<SignatureId>,
     libc: bool,
     vector_copies: bool,
+    compact_layout: bool,
     memory_runtime: [Option<SignatureId>; 4],
     drop_signature: Option<SignatureId>,
     dynamic_drop_signatures: [Option<SignatureId>; 2],
@@ -1150,6 +1154,11 @@ impl Lower<'_> {
             || abi_result == Ty::Void && result.is_some(),
             |result| self.indirect(result),
         ));
+        let signature = if body.has(Body::CAPTURE_RECEIVER) && self.compact_layout {
+            self.capture_signature(source_signature, signature, first_parameter)
+        } else {
+            signature
+        };
         self.bind_procedure_locals(
             &mut build,
             body,
@@ -1515,7 +1524,13 @@ impl Lower<'_> {
                         } else {
                             None
                         };
-                        let tag = tag.or_else(|| self.abi_tag(local_ty));
+                        let tag = tag.or_else(|| {
+                            if c_abi || (index == 0 && body.has(Body::CAPTURE_RECEIVER)) {
+                                self.declared_tag(local_ty)
+                            } else {
+                                self.abi_tag(local_ty)
+                            }
+                        });
                         let storage = tag.unwrap_or(ty);
                         if foreign_wide && storage.wide_float() {
                             let value = build.unpack_float(storage, Operand::parameter(param));
