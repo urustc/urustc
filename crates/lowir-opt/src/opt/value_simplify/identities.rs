@@ -424,6 +424,54 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         }
         kNoId
     }
+    fn select_tagged(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<bool, BadAlloc> {
+        let seen = *self.inst(id);
+        let Some((x, shift, bias)) = tagged_payload(self.body(), &seen) else {
+            return Ok(false);
+        };
+        let add = self
+            .producer_view(seen.ops[1])
+            .expect("matched payload bias");
+        if self.uses[add.result as usize] != 1 || self.uses[add.ops[0].index as usize] != 1 {
+            return Ok(false);
+        }
+        // An arithmetic shift produces all ones for the tagged arm.
+        let mut operands = [Value::none(); 3];
+        for (i, (op, offset)) in [(BinaryOp::Shr, shift), (BinaryOp::Add, bias)]
+            .into_iter()
+            .enumerate()
+        {
+            let mut inst = make_instruction(Opcode::Binary, seen.r#type);
+            inst.sub = op.0;
+            inst.location = seen.location;
+            inst.ops[0] = x;
+            inst.ops[1] = self.literal(integer_constant(
+                seen.r#type,
+                Literal {
+                    low: offset,
+                    high: 0,
+                },
+            ))?;
+            let at = append_instruction(self.body_mut(), inst)?;
+            let temp = append_temp(self.body_mut(), seen.r#type, at)?;
+            self.c.body.instructions[at as usize].result = temp;
+            insert_after(self.body_mut(), block, *prev, at);
+            *prev = at;
+            operands[i] = Value::temp(temp);
+        }
+        let result = self.inst_mut(id);
+        result.op = Opcode::Binary;
+        result.sub = BinaryOp::And.0;
+        result.flags = 0;
+        result.ops = operands;
+        self.grow_facts()?;
+        Ok(true)
+    }
     pub(super) fn shifted_truth_mask(
         &mut self,
         block: BlockId,
@@ -444,6 +492,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             || self.uses[mask.result as usize] != 1
         {
             return Ok(false);
+        }
+        if seen.op == Opcode::Select && self.select_tagged(block, prev, id)? {
+            return Ok(true);
         }
         let t = mask.r#type;
         let mut zero = Constant {

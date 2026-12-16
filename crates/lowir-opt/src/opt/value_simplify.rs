@@ -1574,6 +1574,53 @@ extern "C" fn drop_pool(_: *mut std::ffi::c_void) {
 pub static SIMPLIFY_VALUES: PassFunction = PassFunction {
     run: simplify_values,
 };
+// Match a high-bit test selecting a biased payload or zero. Late
+// select formation uses the same test to avoid a full simplification
+// pass on callers with unrelated selects.
+pub(crate) fn tagged_payload(
+    body: &FunctionBody,
+    select: &Instruction,
+) -> Option<(Value, u64, u64)> {
+    let t = select.r#type;
+    if select.op != Opcode::Select || !select.ops[2].is(ValueKind::Integer) {
+        return None;
+    }
+    let width = super::lowir_types_h::integer_bits(t.kind());
+    if !matches!(width, 32 | 64) {
+        return None;
+    }
+    let sign = 1u64 << (width - 1);
+    let all = sign | (sign - 1);
+    let literal = |v: Value| body.literals[v.index as usize].low & all;
+    if literal(select.ops[2]) != 0 {
+        return None;
+    }
+    let binary = |v, op: BinaryOp| {
+        let def = Simplifier::producer_view_in(body, v)?;
+        if def.op != Opcode::Binary
+            || def.sub != op.0
+            || def.r#type != t
+            || def.flags != 0
+            || !def.ops[1].is(ValueKind::Integer)
+        {
+            return None;
+        }
+        Some((def.ops[0], literal(def.ops[1])))
+    };
+    let (x, mask) = binary(select.ops[0], BinaryOp::And)?;
+    if mask != sign {
+        return None;
+    }
+    let (payload, bias) = binary(select.ops[1], BinaryOp::Add)?;
+    let (base, kept) = binary(payload, BinaryOp::And)?;
+    if x != base || kept != sign - 1 {
+        return None;
+    }
+    // On the selected arm clearing the high bit subtracts exactly
+    // that bit. Absorb it into the wrapping addition.
+    Some((x, u64::from(width - 1), bias ^ sign))
+}
+
 pub fn simplify_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     POOL.with(|cell| {
         let mut pool = cell.borrow_mut();

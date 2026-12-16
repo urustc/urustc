@@ -1439,8 +1439,10 @@ fn form_late_selects(context: &mut FunctionContext) -> Result<bool, StringError>
                 .any(|inst| {
                     inst.op == Opcode::Select
                         && inst.r#type.is_integer()
-                        && inst.ops[1].is(ValueKind::Integer)
-                        && (inst.ops[2].is(ValueKind::Integer) || inst.ops[2] == inst.ops[0])
+                        && ((inst.ops[1].is(ValueKind::Integer)
+                            && (inst.ops[2].is(ValueKind::Integer) || inst.ops[2] == inst.ops[0]))
+                            || super::value_simplify_cpp::tagged_payload(&context.body, inst)
+                                .is_some())
                 })
             && run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?
         {

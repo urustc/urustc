@@ -443,6 +443,14 @@ Remove the branch, the XOR and the temporary records. Preserve the
 order of the words in each call and the wrapping subtraction. At O0
 keep the original calls.
 
+In `625-tagged-payload`, `decode` tests the high bit, strips it and
+adds one. The remaining 31 bits cannot overflow a 32-bit word when
+incremented. At O3 use integer operations without branches or selects
+in `decode`, `wide` and `forced`. In `forced`, bit 1 guarantees that
+the input to the subtraction is at least two. Keep the zero case in
+`wrap`, where the larger bias can wrap, and take the tag and payload
+from their respective words in `separate`.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

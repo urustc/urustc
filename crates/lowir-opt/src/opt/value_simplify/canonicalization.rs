@@ -1282,6 +1282,46 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         replaced.flags = 0;
         Ok(true)
     }
+    // A masked identifier can be biased by one to encode a nonzero
+    // handle. Check the only input that would wrap the addition to zero.
+    fn nonzero_binary(&self, def: &Instruction) -> bool {
+        if !def.ops[1].is(ValueKind::Integer) {
+            return false;
+        }
+        let op = BinaryOp(def.sub);
+        if !matches!(op, BinaryOp::Add | BinaryOp::Sub | BinaryOp::Or) {
+            return false;
+        }
+        let width = super::super::lowir_types_h::integer_bits(def.r#type.kind());
+        if width == 0 || width > 64 {
+            return false;
+        }
+        let bits = u64::MAX >> (64 - width);
+        let literal = self.c.body.literals[def.ops[1].index as usize].low;
+        if op == BinaryOp::Or {
+            return literal & bits != 0;
+        }
+        let Some(base) = self.producer_view(def.ops[0]) else {
+            return false;
+        };
+        if base.op != Opcode::Binary
+            || !base.ops[1].is(ValueKind::Integer)
+            || base.r#type != def.r#type
+        {
+            return false;
+        }
+        let mask = self.c.body.literals[base.ops[1].index as usize].low;
+        let target = if op == BinaryOp::Add {
+            literal.wrapping_neg()
+        } else {
+            literal
+        };
+        match BinaryOp(base.sub) {
+            BinaryOp::And => target & !mask & bits != 0,
+            BinaryOp::Or => !target & mask & bits != 0,
+            _ => false,
+        }
+    }
     pub(super) fn simplify_branch(&mut self, id: InstId) -> Result<(), BadAlloc> {
         let cond = self.inst(id).ops[0];
         if self.known_nonzero(cond) {
@@ -1295,6 +1335,12 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             let Some(def) = self.producer(cond) else {
                 return Ok(());
             };
+            if def.op == Opcode::Binary && self.nonzero_binary(&def) {
+                let v = integer_value(&mut self.c.body, Literal { low: 1, high: 0 })?;
+                self.inst_mut(id).ops[0] = v;
+                self.changed = true;
+                return Ok(());
+            }
             // A logical not inverts the outgoing edges. Expose the original
             // value here so the next step can see through boolean conversions.
             if def.op == Opcode::Unary
