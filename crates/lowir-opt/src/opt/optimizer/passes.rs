@@ -1508,8 +1508,20 @@ fn finish_function(
             // What a call's newly proved memory footprint no longer hides, and the
             // loads of globals the late static initialization gave data (and the
             // addresses of the stores it removed).
-            let mut changed = calls_known_memory(context)?
+            let known = calls_known_memory(context)?;
+            let mut changed = known
                 && crate::compat::cpp_try!(run_pass(context, &FORWARD_MEMORY, c"forward_memory",));
+            if known
+                && options.level >= 3
+                && !context.body.slots.is_empty()
+                && context.program().target == Target::Linux
+            {
+                changed = run_pass(
+                    context,
+                    &super::copy_coalescing_cpp::FORWARD_RESULTS,
+                    c"forward_results",
+                )? || changed;
+            }
             if let Some(moved) = moved
                 && names_symbol(&context.body, moved)
             {

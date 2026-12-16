@@ -480,6 +480,22 @@ just past the last byte, including for unaligned output. In `slide`
 each write supplies the next byte to read. In `emit` preserve the
 four volatile byte writes in order.
 
+In `630-result-overwrite`, a producer fills a temporary and the caller
+writes 9 to the output before copying the temporary over it. At O2 the
+output must still contain the value from the producer.
+
+In `630-result-copies`, a private function writes a complete 20-byte
+result. At O3 have `wrap` pass its output buffer directly to the
+producer, even when the last word travels separately. In `tagged`
+keep the tag store and write the payload just past it. In `local`
+write the two results into separate fields of one record. Check that
+moving a write cannot change the program. In `overlap` and `replace`
+the payload must win over a prefix write, including when it starts at
+offset zero. In `observed` the volatile read must see the old value.
+In `escaped` a later write through the saved address
+must leave the output alone. In `partial` one return path leaves the
+first word untouched, so its initial value must survive.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

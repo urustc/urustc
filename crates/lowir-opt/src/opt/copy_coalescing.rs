@@ -1574,16 +1574,6 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
     let mut of_result = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut of_result, b.temps.len(), 0u8));
     of_result[ret as usize] = 1;
-    let mut block_of = Vec::new();
-    crate::compat::cpp_try!(vector::assign(&mut block_of, b.instructions.len(), kNoId,));
-    for bi in 0..b.layout.len() {
-        let block = b.layout[bi];
-        let mut i = b.blocks[block as usize].first;
-        while i != kNoId {
-            block_of[i as usize] = block;
-            i = b.instructions[i as usize].next;
-        }
-    }
     for bi in 0..b.layout.len() {
         let block = b.layout[bi];
         let mut i = b.blocks[block as usize].first;
@@ -1630,6 +1620,12 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
         while i != kNoId {
             let inst = b.instructions[i as usize];
             let copy = copies.contains(&i);
+            // The final copy overwrites any earlier result stores. Naming
+            // the slot as the result would make those stores visible and
+            // let earlier reads see bytes still private to the slot.
+            if copy && first_result[block as usize] != u32::MAX {
+                return Ok(false);
+            }
             let (mut ok, mut uses_slot, mut uses_result) = (true, false, false);
             let callee = if inst.op == Opcode::Call {
                 program
@@ -1745,3 +1741,7 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
     }
     Ok(true)
 }
+
+#[path = "copy_coalescing/result_copies.rs"]
+mod result_copies;
+pub(super) use result_copies::{FORWARD_RESULTS, initializes_result};

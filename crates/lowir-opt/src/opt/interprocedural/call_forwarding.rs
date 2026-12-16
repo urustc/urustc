@@ -809,7 +809,16 @@ pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
         if writes[f as usize] == 0 || graph.recursive[f as usize] != 0 {
             continue;
         }
-        program.function_writes[s as usize] = bounded_writes(program, body)?;
+        let mut writes = bounded_writes(program, body)?;
+        if writes.parameter == 0
+            && symbol.metadata.facts.binding == SBM_INTERNAL
+            && writes.bytes == exclusive_result_bytes(program, s)
+            && program.unkept_parameters[s as usize] & 1 != 0
+        {
+            writes.initializes_result =
+                super::copy_coalescing_cpp::initializes_result(body, writes.bytes);
+        }
+        program.function_writes[s as usize] = writes;
         any = any || program.function_writes[s as usize].bytes != 0;
     }
     Ok(any)
