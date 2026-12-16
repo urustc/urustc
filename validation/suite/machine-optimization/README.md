@@ -98,6 +98,12 @@ field. A short test can appear on both paths. Keep the load after the
 update on the hit path. The driver passes a counter that aliases the
 second field and checks that it sees the newly written value.
 
+In `505-masked-select`, combine the mask and zero comparison into a
+flag test for the conditional move. At O3, `if_clear` can test memory
+directly even with an independent add between the mask and compare.
+In `if_set` keep the unmasked input available. In `before` the two
+pointers can be equal, so use the value read before the store.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

@@ -257,9 +257,16 @@ impl<'q> Selecting<'q> {
                 && self.state_.temps_[cond.index as usize].flags & TF_FUSED != 0
             {
                 let body = self.body();
-                cc = crate::compat::cpp_try!(self.compare_flags(
-                    &body.instructions[body.temps[cond.index as usize].def as usize],
-                ));
+                let cmp = &body.instructions[body.temps[cond.index as usize].def as usize];
+                cc = if self.state_.temps_[cond.index as usize].flags & TF_TESTED != 0 {
+                    let x = self.resolve(cmp.ops[0]);
+                    self.emit_and_test(
+                        &body.instructions[body.temps[x.index as usize].def as usize],
+                        cmp.sub == ComparePredicate::Ne.0,
+                    )?
+                } else {
+                    self.compare_flags(cmp)?
+                };
             } else if cond.kind == ValueKind::Temp
                 && self.state_.temps_[cond.index as usize].flags & TF_TESTED != 0
             {
