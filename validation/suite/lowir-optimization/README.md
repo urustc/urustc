@@ -544,6 +544,13 @@ In `repeat` each iteration writes the source word that the next
 iteration would read. That read must still return the saved value.
 Check every path between the copy and its uses, including backedges.
 
+In `635-branch-fields`, the same word is used whole on one arm of
+`pick` and as two fields on another. At O3 avoid reading it on entry
+and extract the flag and the upper half without shifting a full word.
+In `saved` the middle block overwrites the record. The later read
+must still see the original upper half. Check the entire path when
+moving a load across more than one branch.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

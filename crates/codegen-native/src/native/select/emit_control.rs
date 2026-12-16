@@ -113,6 +113,22 @@ impl<'q> Selecting<'q> {
                         (1u64 << (8 * original)) - 1
                     };
                     let mask = b.imm as u64 & all;
+                    // A one-bit sign mask needs the same flags as a
+                    // comparison with zero. Keep that comparison explicit
+                    // so a preceding zero branch can supply them too.
+                    if self.state_.level_ >= 3
+                        && !self.state_.i386_
+                        && a.kind == OperandKind::Reg
+                        && mask == (all >> 1) + 1
+                    {
+                        crate::compat::cpp_try!(self.emit2(
+                            Op::Cmp,
+                            test_type.kind(),
+                            a,
+                            Operand::make_imm(0, 0)
+                        ));
+                        return Ok(if set { CC_S } else { CC_NS });
+                    }
                     if mask != 0 {
                         let mut offset = if a.kind == OperandKind::Mem && folded_memory {
                             mask.trailing_zeros() / 8

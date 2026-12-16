@@ -70,6 +70,13 @@ An `unreachable` continuation can justify removing switch arms or range checks
 that serve only impossible inputs. Preserve defined defaults and their effects,
 including a non-returning call before an unreachable terminator.
 
+In `501-sign-tests` at O3, `classify` checks for zero and then tests
+the high bit of the same word. A single comparison can supply both
+decisions. Verify which flags reach the branch on every incoming edge.
+In `byte` the high bit of the low byte can differ from the sign bit of
+the full word. In `changed` the second decision uses a call result.
+Check those cases even if you choose a different instruction sequence.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

@@ -456,7 +456,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         let mut at = phi_id;
         self.emit(self.block_of[phi_id as usize], &mut at, &narrow)
     }
-    fn field_cut(&mut self, id: InstId) -> Result<bool, BadAlloc> {
+    fn field_cut(&mut self, id: InstId, branches: bool) -> Result<bool, BadAlloc> {
         // loaded and cut are snapshots before any fallible append. The
         // replacement reloads the current link.
         let cut = self.body().instructions[id as usize];
@@ -464,15 +464,30 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         if !self.cut_of(&cut, &mut bits, &mut width, &mut count, &mut word)? {
             return Ok(false);
         }
-        let loaded = self.word_load(word, bits);
-        if loaded.is_none() || self.readers(word)? != 1 {
+        let Some(loaded) = self.word_load(word, bits) else {
             return Ok(false);
-        }
-        let loaded = loaded.unwrap();
+        };
         let address = loaded.ops[0];
         let location = loaded.location;
         let at = self.body().temps[word.index as usize].def;
         let block = self.block_of[at as usize];
+        if self.readers(word)? != 1 {
+            // Different arms can read different fields of a returned word.
+            // Expose those loads at the same point as the whole word. The
+            // sinking pass checks clobbers before moving any of them.
+            if !branches || bits != 64 || self.block_of[id as usize] == block {
+                return Ok(false);
+            }
+            let body = self.body();
+            let end = body.blocks[block as usize].last;
+            if body.instructions[end as usize].op != Opcode::Branch {
+                return Ok(false);
+            }
+            let addr = super::loops_cpp::locate(body, address);
+            if !addr.known || !addr.root.is(ValueKind::Slot) {
+                return Ok(false);
+            }
+        }
         let mut prev = at;
         let mut load = make_instruction(Opcode::Load, cut.r#type);
         load.ops[0] = self.displaced(block, &mut prev, address, count / 8, location)?;
@@ -966,7 +981,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         body.instructions[i as usize].flags &= !IF_TYPED.0;
         Some(i)
     }
-    fn run(&mut self, loads: bool) -> Result<bool, BadAlloc> {
+    fn run(&mut self, loads: bool, branches: bool) -> Result<bool, BadAlloc> {
         // Use IDs to walk the growing instruction lists. Callbacks borrow
         // only disjoint scratch. No in-place instruction view or record
         // reference spans a rewrite.
@@ -1033,7 +1048,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                     if seen.op == Opcode::Binary {
                         changed = self.field_load(id)? || self.whole_shift(id) || changed;
                     } else if seen.op == Opcode::Convert {
-                        changed = self.field_cut(id)? || changed;
+                        changed = self.field_cut(id, branches)? || changed;
                     }
                 } else {
                     let equality = seen.op == Opcode::Compare
@@ -1451,6 +1466,9 @@ pub static JOIN_FIELD_MOVES: PassFunction = PassFunction {
 pub static NARROW_FIELD_STORES: PassFunction = PassFunction {
     run: narrow_field_stores,
 };
+pub(super) static NARROW_BRANCH_LOADS: PassFunction = PassFunction {
+    run: |context| FieldAccess::new(context).run(true, true),
+};
 pub static NARROW_FIELD_LOADS: PassFunction = PassFunction {
     run: narrow_field_loads,
 };
@@ -1458,10 +1476,10 @@ pub fn join_field_moves(context: &mut FunctionContext) -> Result<bool, BadAlloc>
     FieldMoves::new(context).run()
 }
 pub fn narrow_field_stores(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    FieldAccess::new(context).run(false)
+    FieldAccess::new(context).run(false, false)
 }
 pub fn narrow_field_loads(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    FieldAccess::new(context).run(true)
+    FieldAccess::new(context).run(true, false)
 }
 
 #[path = "field_access/compare.rs"]

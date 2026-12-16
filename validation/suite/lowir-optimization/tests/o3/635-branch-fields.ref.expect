@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Keep the word for the whole-value arm. Read the two fields
+# separately where the flag selects the high half.
+none(load) in @pick ^entry
+none(binary ushr) in @pick

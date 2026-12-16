@@ -155,13 +155,25 @@ impl ExportPlan {
                 && let Shape::Function { parameters, result, .. } = typed.types.get(function.signature)
                 && let [receiver] = typed.types.lists.get(parameters)
                 && let Shape::Reference(mutable, _, target) = typed.types.get(*receiver)
-                // Inline scalar predicates already carry a body for const evaluation.
-                // Keep it callable so a borrowed receiver can stay in a register.
+                // Const evaluation already needs these bodies. A direct call can
+                // then use a scalar receiver or the length word of a string
+                // without spilling the receiver to form an argument.
                 && (iterators.contains(&target)
                     || body.const_
                         && !mutable
-                        && is_scalar_value(&typed.types, target)
-                        && matches!(typed.types.get(result), Shape::Primitive(store::Primitive::Bool)))
+                        && match typed.types.get(result) {
+                            Shape::Primitive(store::Primitive::Bool) => {
+                                is_scalar_value(&typed.types, target)
+                            }
+                            Shape::Primitive(store::Primitive::Integer(
+                                crate::literal::number::IntType::Usize,
+                            )) => target == store::Primitive::Str.ty(),
+                            Shape::Reference(false, _, inner) => {
+                                target == store::Primitive::Str.ty()
+                                    && matches!(typed.types.get(inner), Shape::Slice(_))
+                            }
+                            _ => false,
+                        })
             {
                 continue;
             }

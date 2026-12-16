@@ -749,13 +749,21 @@ fn run_pass(context: &mut FunctionContext, pass: Pass, name: &CStr) -> Result<bo
 }
 
 // Fields through their own bytes, and what the narrower values simplify to.
-fn narrow_fields(context: &mut FunctionContext) -> Result<bool, StringError> {
+fn narrow_fields(context: &mut FunctionContext, branches: bool) -> Result<bool, StringError> {
     let mut changed = false;
     if run_pass(context, &NARROW_FIELD_STORES, c"narrow_field_stores")? {
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;
     }
-    if run_pass(context, &NARROW_FIELD_LOADS, c"narrow_field_loads")? {
+    let loads = if branches
+        && !context.body.slots.is_empty()
+        && context.program().target == Target::Linux
+    {
+        &super::field_access_cpp::NARROW_BRANCH_LOADS
+    } else {
+        &NARROW_FIELD_LOADS
+    };
+    if run_pass(context, loads, c"narrow_field_loads")? {
         changed = true;
     }
     if changed {
@@ -1661,7 +1669,10 @@ fn finish_optimization_passes(
         }
         changed = true;
     }
-    changed = crate::compat::cpp_try!(narrow_fields(context)) || changed;
+    changed = crate::compat::cpp_try!(narrow_fields(
+        context,
+        options.level >= 3 && !options.minimize_size
+    )) || changed;
     if options.level >= 3
         && !options.minimize_size
         && crate::compat::cpp_try!(run_pass(
@@ -2452,7 +2463,7 @@ fn finish_program_optimization(
                             c"sink_counter_steps"
                         )))
                         || changed;
-                    changed = crate::compat::cpp_try!(narrow_fields(context)) || changed;
+                    changed = crate::compat::cpp_try!(narrow_fields(context, false)) || changed;
                     if changed {
                         crate::compat::cpp_try!(context.compact_body());
                     }

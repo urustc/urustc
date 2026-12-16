@@ -198,10 +198,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                     at = Self::place(cfg, forest, loop_depth, b, user, &[]);
                 } else if inst.r#type.is_integer() && cfg.pred_count(user) == 1 {
                     let addr = super::loops_cpp::locate(body, inst.ops[0]);
-                    let local = if addr.root.is(ValueKind::Slot)
-                        && (user == end.ops[1].index || user == end.ops[2].index)
-                        && addr.offset >= 0
-                    {
+                    let local = if addr.root.is(ValueKind::Slot) && addr.offset >= 0 {
                         let slot = body.slots[addr.root.index as usize].r#type;
                         slot.is_object()
                             && addr.offset as u64 + storage_bytes(inst.r#type)
