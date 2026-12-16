@@ -28,6 +28,7 @@ mod object;
 mod output;
 mod pointers;
 mod references;
+mod result_places;
 mod remainder;
 mod scalar;
 mod unsized_place;
@@ -560,6 +561,7 @@ impl BodyCrate {
             guard_values: HashMap::default(),
             values: Vec::new(),
             objects: HashMap::default(),
+            result_places: Vec::new(),
             inline_results: None,
             unsized_operands: None,
             vtables: None,
@@ -868,6 +870,7 @@ struct Lower<'a> {
     guard_values: HashMap<super::LocalId, Slot>,
     values: Vec<Option<Operand>>,
     objects: HashMap<ValueId, Slot>,
+    result_places: Vec<result_places::Destination>,
     inline_results: Option<Box<inline_assembly::Results>>,
     unsized_operands: Option<Box<unsized_place::Operands>>,
     vtables: Option<Box<object::Vtables>>,
@@ -1134,6 +1137,7 @@ impl Lower<'_> {
         self.slots.clear();
         self.guard_values.clear();
         self.objects.clear();
+        self.result_places.clear();
         if let Some(results) = &mut self.inline_results {
             results.clear();
         }

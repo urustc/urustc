@@ -116,11 +116,22 @@ impl Lower<'_> {
         }
         self.call_args.clear();
         let slot = if let Some(layout) = result {
-            let slot = build.object(layout.size, layout.align());
-            self.objects.insert(id, slot);
+            let place = if self.program.signatures[signature.index()].result_bytes == layout.size
+                && abi == Ty::Void
+                && target.is_some()
+            {
+                self.result_place(body, id, layout, build)
+            } else {
+                None
+            };
+            let (slot, offset) = place.unwrap_or_else(|| {
+                let slot = build.object(layout.size, layout.align());
+                self.objects.insert(id, slot);
+                (slot, 0)
+            });
             if abi == Ty::Void {
-                self.call_args
-                    .push(build.memory_address(Memory::Slot(slot)));
+                let addr = Address::slot(slot, layout.align()).offset(build, offset);
+                self.call_args.push(build.memory_address(addr.memory));
             }
             Some(slot)
         } else {

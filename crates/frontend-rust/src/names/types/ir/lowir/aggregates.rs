@@ -624,6 +624,12 @@ impl Lower<'_> {
         target: Address,
     ) {
         if let Some(layout) = self.object_layout(ty) {
+            if matches!(
+                self.result_places.get(value.index()),
+                Some(result_places::Destination::Written)
+            ) {
+                return;
+            }
             let source = Memory::Slot(self.objects[&value]);
             build.copy_object(
                 layout.size,
@@ -656,9 +662,11 @@ impl Lower<'_> {
             Vec::new()
         };
         let mut wide_fields = wide_fields.into_iter().peekable();
-        let slot = build.object(layout.size, layout.align());
+        let slot = *self
+            .objects
+            .entry(id)
+            .or_insert_with(|| build.object(layout.size, layout.align()));
         let target = Address::slot(slot, layout.align());
-        self.objects.insert(id, slot);
         if let Some(storage) = self.source.types.frame_storage(ty) {
             let captures = fields
                 .iter()
