@@ -83,6 +83,25 @@ impl ExportPlan {
         if !graph.source_options.portable_bodies || !graph.source_options.source_pointer_abi {
             return;
         }
+        // Clients can inline a concrete iterator step only if its cursor
+        // helpers travel with it. Match the receiver by type so methods
+        // such as len and next_unchecked stay available across impls.
+        let mut iterators = HashSet::default();
+        if let Some(iterator) = graph.role(crate::names::source_bindings::Role::Iterator) {
+            for implementation in &typed.traits.implementations {
+                // Specializing borrowed iterators (notably str) duplicates
+                // decoding work in each client. Keep their native entries.
+                let subject = implementation.application.subject;
+                if implementation.application.definition == iterator
+                    && matches!(
+                        typed.types.get(subject),
+                        Shape::Aggregate(_, _, List::EMPTY, List::EMPTY)
+                    )
+                {
+                    iterators.insert(subject);
+                }
+            }
+        }
         for &def in entries {
             let Some(body) = self.bodies.get_mut(&def) else {
                 continue;
@@ -122,6 +141,21 @@ impl ExportPlan {
                     .and_then(|a| a.always_inline(function.source))
                     .is_some()
                 || typed.types.contains_projection(function.signature)
+            {
+                continue;
+            }
+            // An out-of-line assume hides the bound of an unchecked read.
+            // Keep its checked body and the native entry for function values.
+            if graph.source_intrinsic(def)
+                == Some(crate::names::source_bindings::SourceIntrinsic::Assume)
+            {
+                continue;
+            }
+            if function.hints.0 == attributes::CodegenHints::INLINE
+                && let Shape::Function { parameters, .. } = typed.types.get(function.signature)
+                && let [receiver] = typed.types.lists.get(parameters)
+                && let Shape::Reference(_, _, target) = typed.types.get(*receiver)
+                && iterators.contains(&target)
             {
                 continue;
             }
