@@ -201,18 +201,25 @@ impl ExportPlan {
                     && let Shape::Reference(false, _, a) = typed.types.get(*lhs)
                     && let Shape::Reference(false, _, b) = typed.types.get(*rhs)
                     && a == b
-                    && is_scalar_value(&typed.types, a)
-                    && let Shape::Aggregate(owner, _, _, arguments) = typed.types.get(result)
                 {
-                    if owner == ordering {
+                    // A partition_point client can fold the Ordering equality
+                    // into the predicate instead of spilling both arguments.
+                    if is_ordering(a) && result == store::Primitive::Bool.ty() {
                         continue;
                     }
-                    if Some(owner) == graph.role(Role::Option)
-                        && let [declarations::generics::Argument::Type(arg)] =
-                            typed.types.arguments.get(arguments)
-                        && arg.concrete().is_some_and(is_ordering)
+                    if is_scalar_value(&typed.types, a)
+                        && let Shape::Aggregate(owner, _, _, arguments) = typed.types.get(result)
                     {
-                        continue;
+                        if owner == ordering {
+                            continue;
+                        }
+                        if Some(owner) == graph.role(Role::Option)
+                            && let [declarations::generics::Argument::Type(arg)] =
+                                typed.types.arguments.get(arguments)
+                            && arg.concrete().is_some_and(is_ordering)
+                        {
+                            continue;
+                        }
                     }
                 }
             }
