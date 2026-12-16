@@ -456,6 +456,34 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         let mut at = phi_id;
         self.emit(self.block_of[phi_id as usize], &mut at, &narrow)
     }
+    // Masks and truncations can request the same field from one load.
+    // Share that read before sinking, even if a later write keeps it
+    // ahead of the branch. Different signedness needs a different type.
+    fn read_field(
+        &mut self,
+        at: InstId,
+        count: u64,
+        ty: Type,
+        shared: bool,
+    ) -> Result<Value, BadAlloc> {
+        let key = (u64::from(at) << 16) | (count << 8) | u64::from(ty.kind().0);
+        if shared && let Some(v) = self.fields.find(&key) {
+            return Ok(v);
+        }
+        let loaded = self.body().instructions[at as usize];
+        let block = self.block_of[at as usize];
+        let mut prev = at;
+        let mut load = make_instruction(Opcode::Load, ty);
+        load.ops[0] =
+            self.displaced(block, &mut prev, loaded.ops[0], count / 8, loaded.location)?;
+        load.location = loaded.location;
+        let made = self.emit(block, &mut prev, &load)?;
+        let narrow = Value::temp(self.body().instructions[made as usize].result);
+        if shared {
+            self.fields.insert(key, narrow, false)?;
+        }
+        Ok(narrow)
+    }
     fn field_cut(&mut self, id: InstId, branches: bool) -> Result<bool, BadAlloc> {
         // loaded and cut are snapshots before any fallible append. The
         // replacement reloads the current link.
@@ -468,10 +496,10 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
             return Ok(false);
         };
         let address = loaded.ops[0];
-        let location = loaded.location;
         let at = self.body().temps[word.index as usize].def;
         let block = self.block_of[at as usize];
-        if self.readers(word)? != 1 {
+        let shared = self.readers(word)? != 1;
+        if shared {
             // Different arms can read different fields of a returned word.
             // Expose those loads at the same point as the whole word. The
             // sinking pass checks clobbers before moving any of them.
@@ -488,12 +516,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 return Ok(false);
             }
         }
-        let mut prev = at;
-        let mut load = make_instruction(Opcode::Load, cut.r#type);
-        load.ops[0] = self.displaced(block, &mut prev, address, count / 8, location)?;
-        load.location = location;
-        let made = self.emit(block, &mut prev, &load)?;
-        let narrow = Value::temp(self.body().instructions[made as usize].result);
+        let narrow = self.read_field(at, count, cut.r#type, shared)?;
         let mut copy = make_instruction(Opcode::Copy, cut.r#type);
         copy.result = cut.result;
         copy.ops[0] = narrow;
@@ -537,24 +560,8 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         {
             return Ok(false);
         }
-        let loaded = loaded.unwrap();
         let at = self.body().temps[word.index as usize].def;
-        let key = (u64::from(at) << 16) | (count << 8) | u64::from(width);
-        let narrow = if let Some(v) = self.fields.find(&key) {
-            v
-        } else {
-            let address = loaded.ops[0];
-            let location = loaded.location;
-            let block = self.block_of[at as usize];
-            let mut prev = at;
-            let mut load = make_instruction(Opcode::Load, Self::field_type(width));
-            load.ops[0] = self.displaced(block, &mut prev, address, count / 8, location)?;
-            load.location = location;
-            let made = self.emit(block, &mut prev, &load)?;
-            let narrow = Value::temp(self.body().instructions[made as usize].result);
-            self.fields.insert(key, narrow, false)?;
-            narrow
-        };
+        let narrow = self.read_field(at, count, Self::field_type(width), true)?;
         let out = &mut self.body_mut().instructions[id as usize];
         out.op = Opcode::Convert;
         out.sub = ConvertOp::ZExt.0;

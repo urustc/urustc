@@ -59,6 +59,29 @@ function @saved(%bits : i64, %mode : u32) -> i64 [no_inline=yes] {
     %out = convert zext i64 u32 %changed
     return i64 %out
 }
+function @shared(%bits : i64, %mode : u32) -> i64 [no_inline=yes] {
+  slot $record : obj<8x8>
+
+  block ^entry:
+    %p = addr $record
+    call void @fill(%p, %bits)
+    %t2 = index i8 %p, 4
+    %t3 = load u8 %t2
+    store volatile i64 0, %p
+    branch %mode, ^left, ^right
+
+  block ^left:
+    store volatile i64 11, %p
+    %sum = binary add u8 %t3, 19
+    %res = convert zext i64 u8 %sum
+    return i64 %res
+
+  block ^right:
+    store volatile i64 13, %p
+    %delta = binary xor u8 %t3, 12
+    %out = convert zext i64 u8 %delta
+    return i64 %out
+}
 function @main() -> i32 [role=entry] {
   block ^entry:
     %a = call i64 @pick(-1, 0)
@@ -66,15 +89,21 @@ function @main() -> i32 [role=entry] {
     %c = call i64 @pick(-1, 1)
     %d = call i64 @pick(-1, 2)
     %e = call i64 @saved(-256, 1)
+    %f = call i64 @shared(-1, 1)
+    %g = call i64 @shared(-1, 0)
     %aa = cmp eq i64 %a, -1
     %bb = cmp eq i64 %b, 4294967295
     %cc = cmp eq i64 %c, 13
     %dd = cmp eq i64 %d, 0
     %ee = cmp eq i64 %e, 4294967294
+    %ff = cmp eq i64 %f, 18
+    %gg = cmp eq i64 %g, 243
     %r1 = binary and i64 %aa, %bb
     %r2 = binary and i64 %cc, %r1
     %r3 = binary and i64 %dd, %r2
-    %ok = binary and i64 %ee, %r3
-    %t15 = select i32 %ok, 0, 1
-    return i32 %t15
+    %r4 = binary and i64 %ff, %gg
+    %r5 = binary and i64 %ee, %r3
+    %ok = binary and i64 %r4, %r5
+    %t21 = select i32 %ok, 0, 1
+    return i32 %t21
 }

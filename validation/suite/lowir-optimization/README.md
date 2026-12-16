@@ -550,6 +550,9 @@ and extract the flag and the upper half without shifting a full word.
 In `saved` the middle block overwrites the record. The later read
 must still see the original upper half. Check the entire path when
 moving a load across more than one branch.
+In `shared`, both arms use the same byte. The overwrite in the entry
+block forces the read to stay before the branch. Read the byte once
+and use its value on either arm.
 
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
