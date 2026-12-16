@@ -342,6 +342,7 @@ pub(super) fn input_holds_nonzero<'b, 'i, 't>(
 struct PhiCandidate {
     m: BlockId,
     work: u32,
+    short_test: bool,
     copyable: bool,
     repair_phis: bool,
     private_values: bool,
@@ -351,6 +352,39 @@ struct PhiCandidate {
     term_op2: BlockId,
     preds: Vec<BlockId>,
 }
+
+// On one incoming edge, a mask can determine the entire narrowed value
+// even when the upper bits of the phi still carry a live payload.
+fn truncated_mask(
+    inst: &Instruction,
+    input: Value,
+    temps: &[Temp],
+    instructions: &[Instruction],
+    literals: &[Literal],
+) -> Option<Constant> {
+    let ty = inst.r#type;
+    if ConvertOp(inst.sub) != ConvertOp::Trunc || !ty.is_integer() || !input.is(ValueKind::Temp) {
+        return None;
+    }
+    let temp = temps.get(input.index as usize)?;
+    let def = instructions.get(temp.def as usize)?;
+    if def.op != Opcode::Binary
+        || def.result != input.index
+        || def.r#type != convert_source_type(inst)
+    {
+        return None;
+    }
+    let mut mask = EMPTY;
+    if !literal_constant_in(literals, def.ops[1], &mut mask) {
+        return None;
+    }
+    match BinaryOp(def.sub) {
+        BinaryOp::Or if is_all_ones(ty, &mask) => Some(integer_constant(ty, mask.bits)),
+        BinaryOp::And if is_integer(ty, &mask, 0) => Some(integer_constant(ty, mask.bits)),
+        _ => None,
+    }
+}
+
 impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
     pub(super) fn new(context: &'a mut FunctionContext<'ctx>) -> Self {
         Self {
@@ -1007,8 +1041,18 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                         Opcode::Unary => {
                             la && fold_unary(UnaryOp(inst.sub), inst.r#type, &a, &mut result)
                         }
+                        Opcode::Convert if !la => {
+                            if let Some(c) =
+                                truncated_mask(inst, op0, &body.temps, &body.instructions, literals)
+                            {
+                                result = c;
+                                true
+                            } else {
+                                false
+                            }
+                        }
                         Opcode::Convert => {
-                            la && crate::compat::cpp_try!(fold_convert(
+                            crate::compat::cpp_try!(fold_convert(
                                 ConvertOp(inst.sub),
                                 inst.r#type,
                                 t,
@@ -1102,7 +1146,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 return Ok(false);
             }
             let use_block = self.use_dom[inst.result as usize];
-            if inst.op != Opcode::Phi && (inst.op != Opcode::Compare || use_block != kNoId) {
+            let test = inst.op == Opcode::Compare
+                || (inst.op == Opcode::Convert && ConvertOp(inst.sub) == ConvertOp::Trunc);
+            if inst.op != Opcode::Phi && (!test || use_block != kNoId) {
                 return Ok(false);
             }
             if use_block != kNoId && !arms.contains(&use_block) {
@@ -1256,6 +1302,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             let Some(PhiCandidate {
                 m,
                 work,
+                short_test,
                 copyable,
                 repair_phis,
                 private_values,
@@ -1277,7 +1324,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             if !changed
                 && kept[0] != kNoId
                 && preds.len() == 2
-                && work <= 1
+                && short_test
                 && term_op1 != kNoId
                 && !repair_phis
                 && self.separate_arms(m, &preds, phis)?
@@ -1567,6 +1614,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     (kNoId, kNoId)
                 };
                 let mut work = 0;
+                let mut narrowed_test = false;
                 let (mut has_phi, mut copyable) = (false, true);
                 let mut i = blocks[m_idx].first;
                 while i != term
@@ -1576,7 +1624,17 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     let inst = &instructions[idx];
                     let phi = inst.op == Opcode::Phi;
                     has_phi |= phi;
-                    work += u32::from(!phi);
+                    if !phi {
+                        narrowed_test = match work {
+                            0 => {
+                                inst.op == Opcode::Convert
+                                    && ConvertOp(inst.sub) == ConvertOp::Trunc
+                            }
+                            1 => narrowed_test && inst.op == Opcode::Compare,
+                            _ => false,
+                        };
+                        work += 1;
+                    }
                     copyable = copyable
                         && (is_pure(inst)
                             || (inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0));
@@ -1716,7 +1774,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     }
                     i = inst.next;
                 }
-                if !private_values && (work > 1 || term_op != Opcode::Branch || m_preds.len() != 2)
+                let short_test = work <= 1 || narrowed_test;
+                if !private_values
+                    && (!short_test || term_op != Opcode::Branch || m_preds.len() != 2)
                 {
                     return Ok(None);
                 }
@@ -1736,6 +1796,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 Ok(Some(PhiCandidate {
                     m,
                     work,
+                    short_test,
                     copyable,
                     repair_phis,
                     private_values,

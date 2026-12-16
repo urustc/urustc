@@ -53,6 +53,27 @@ fn forward_each_payload_to_its_private_arm() {
 }
 
 #[test]
+fn thread_only_fully_determined_low_bits() {
+    let packed = DIAMOND.replace(
+        "phi i64 [^entry: 1, ^pack: 0]",
+        "convert trunc u8 i64 %bits",
+    );
+    for (op, mask, partial, tag) in [("or", 255, 254, 255), ("and", -256, -255, 0)] {
+        let make = |bits: i32| {
+            packed
+                .replace("or i64 %a, %upper", &format!("{op} i64 %a, {bits}"))
+                .replace("cmp eq i64 %tag, 0", &format!("cmp eq u8 %tag, {tag}"))
+        };
+        let source = make(mask);
+        let output = optimize(&source);
+        assert_eq!(output.matches("branch ").count(), 1, "{output}");
+        assert!(output.contains("24") && output.contains("shl"), "{output}");
+        let output = optimize(&make(partial));
+        assert_eq!(output.matches("branch ").count(), 2, "{output}");
+    }
+}
+
+#[test]
 fn keep_values_used_after_the_diamond() {
     let source = DIAMOND.replace(
         "return i64 %answer",

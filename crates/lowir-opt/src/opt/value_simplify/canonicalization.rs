@@ -1295,6 +1295,20 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             let Some(def) = self.producer(cond) else {
                 return Ok(());
             };
+            // A logical not inverts the outgoing edges. Expose the original
+            // value here so the next step can see through boolean conversions.
+            if def.op == Opcode::Unary
+                && UnaryOp(def.sub) == UnaryOp::Not
+                && def.r#type.is_integer()
+                && def.ops[0].is(ValueKind::Temp)
+            {
+                let branch = self.inst_mut(id);
+                branch.ops[0] = def.ops[0];
+                branch.ops.swap(1, 2);
+                branch.sub = inverted_BranchPrediction(BranchPrediction(branch.sub)).0;
+                self.changed = true;
+                continue;
+            }
             if def.op == Opcode::Copy
                 && def.r#type.is_integer()
                 && def.ops[0].is(ValueKind::Temp)

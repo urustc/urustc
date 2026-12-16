@@ -113,3 +113,34 @@ function @write(%a : i64, %b : i64, %x : i64, %out : ptr) -> void {
         "{output}"
     );
 }
+
+#[test]
+fn branch_through_negated_comparison_preserves_the_hot_edge() {
+    let source = "
+declare function @missing() -> void
+declare function @present() -> void
+function @negated(%byte : u8) -> void {
+  block ^entry:
+    %is_tag = cmp eq u8 %byte, 3
+    %bit = convert trunc i1 i64 %is_tag
+    %other = unary not i1 %bit
+    branch likely %other, ^miss, ^hit
+  block ^miss:
+    call void @missing()
+    return void
+  block ^hit:
+    call void @present()
+    return void
+}";
+    for (before, after) in [("likely ", "unlikely "), ("unlikely ", "likely "), ("", "")] {
+        let output = optimize(&source.replace("likely ", before));
+        assert!(
+            output.contains(&format!("branch {after}%is_tag, ^hit, ^miss")),
+            "{output}"
+        );
+        assert!(
+            !output.contains("unary not") && !output.contains("convert trunc"),
+            "{output}"
+        );
+    }
+}
