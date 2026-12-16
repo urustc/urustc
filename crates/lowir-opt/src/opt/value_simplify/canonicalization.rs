@@ -334,6 +334,21 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.changed = true;
                 return Ok(false);
             }
+            // A wrapping difference is zero exactly when the operands are equal.
+            if matches!(pred, ComparePredicate::Eq | ComparePredicate::Ne)
+                && def.op == Opcode::Binary
+                && matches!(BinaryOp(def.sub), BinaryOp::Sub | BinaryOp::Xor)
+                && def.r#type == r#type
+                && self.uses.get(def.result as usize) == Some(&1)
+                && is_integer(r#type, &cy, 0)
+            {
+                let [a, b, _] = def.ops;
+                let test = self.inst_mut(id);
+                test.ops[0] = a;
+                test.ops[1] = b;
+                self.changed = true;
+                return Ok(false);
+            }
             if let Some(answer) = self.compare_join(def, r#type, pred, &cy)? {
                 *out = self.literal(answer)?;
                 return Ok(true);

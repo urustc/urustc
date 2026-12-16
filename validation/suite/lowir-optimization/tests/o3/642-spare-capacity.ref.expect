@@ -1,0 +1,7 @@
+# explicit-outcomes
+none(binary sub) in @reserve
+none(binary xor) in @different
+none(cmp) in @reserve ^join
+count(cmp) >= 1 in @reserve ^reload
+count(/load volatile i64/) >= 1 in @observed
+count(cmp) >= 1 in @observed ^join

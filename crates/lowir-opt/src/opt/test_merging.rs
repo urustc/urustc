@@ -211,6 +211,22 @@ struct Term {
     lead: usize,
     members: u32,
 }
+// Index of the branch operand selected when the two integers are equal.
+fn equality_side(test: &Instruction, ty: Type, a: Value, b: Value) -> Option<usize> {
+    let [x, y, _] = test.ops;
+    if test.op != Opcode::Compare
+        || test.r#type != ty
+        || !((x == a && y == b) || (x == b && y == a))
+    {
+        return None;
+    }
+    match ComparePredicate(test.sub) {
+        ComparePredicate::Eq => Some(1),
+        ComparePredicate::Ne => Some(2),
+        _ => None,
+    }
+}
+
 struct TestMerging<'a, 'ctx> {
     c: HeldFunction<'a, 'ctx>,
     join: bool,
@@ -766,6 +782,119 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             }
         }
     }
+    // A branch into a join already proved that two incoming values differ.
+    // Only the other edge needs to test the replacement values. Move that
+    // test to the edge, retaining the original join on success.
+    fn move_recheck(&mut self, join: BlockId) -> Option<()> {
+        let body = self.body();
+        let insts = &body.instructions;
+        let first = insts.get(body.blocks[join as usize].first as usize)?;
+        if first.op != Opcode::Phi || first.extra_count != 4 || !first.r#type.is_integer() {
+            return None;
+        }
+        let second = insts.get(first.next as usize)?;
+        if second.op != Opcode::Phi || second.extra_count != 4 || second.r#type != first.r#type {
+            return None;
+        }
+
+        // On failure we can bypass address calculations and ordinary loads.
+        // Do not skip volatile reads, stores, calls, or exception handling.
+        let mut prev = first.next;
+        let mut id = second.next;
+        while let Some(i) = insts.get(id as usize) {
+            if i.op != Opcode::Index && !(i.op == Opcode::Load && i.flags & IF_VOLATILE.0 == 0) {
+                break;
+            }
+            prev = id;
+            id = i.next;
+        }
+        let test = *insts.get(id as usize)?;
+        let branch = *insts.get(test.next as usize)?;
+        let equal = equality_side(
+            &test,
+            first.r#type,
+            Value::temp(first.result),
+            Value::temp(second.result),
+        )?;
+        if branch.op != Opcode::Branch
+            || branch.ops[0] != Value::temp(test.result)
+            || !self.used_once(branch.ops[0])
+        {
+            return None;
+        }
+        let fail = branch.ops[equal].index;
+        let pass = branch.ops[3 - equal].index;
+        if fail == pass || pass == join || fail == join {
+            return None;
+        }
+        // The new failure edge cannot supply any definitions from the join.
+        let exit = &body.blocks[fail as usize];
+        let stop = insts.get(exit.first as usize)?;
+        match stop.op {
+            Opcode::Unreachable => {}
+            Opcode::Return if stop.ops[0].is_literal() || stop.r#type.is_void() => {}
+            Opcode::Call
+                if stop.ops[0].is(ValueKind::Symbol)
+                    && stop.extra_count == 0
+                    && stop.next == exit.last
+                    && insts[exit.last as usize].op == Opcode::Unreachable => {}
+            _ => return None,
+        }
+
+        let cfg = &self.c.context().cfg;
+        let &[mut fast, mut slow] = cfg.pred.row_slice(join) else {
+            return None;
+        };
+        if fast == slow || fast == join || slow == join {
+            return None;
+        }
+        for b in [fast, slow, join, fail] {
+            if self.touched[b as usize] != 0 || cfg.flags[b as usize] & (BF_HANDLER | BF_EH) != 0 {
+                return None;
+            }
+        }
+        if insts.get(body.blocks[fast as usize].last as usize)?.op == Opcode::Jump {
+            std::mem::swap(&mut fast, &mut slow);
+        }
+        let slow_end = body.blocks[slow as usize].last;
+        let jump = *insts.get(slow_end as usize)?;
+        let guard = insts.get(body.blocks[fast as usize].last as usize)?;
+        if jump.op != Opcode::Jump
+            || jump.ops[0] != Value::block(join)
+            || guard.op != Opcode::Branch
+            || guard.ops[1] == guard.ops[2]
+        {
+            return None;
+        }
+        let cmp = self.producer(guard.ops[0])?;
+        let equal_before = equality_side(
+            &cmp,
+            test.r#type,
+            phi_incoming(body, first, fast),
+            phi_incoming(body, second, fast),
+        )?;
+        if guard.ops[3 - equal_before] != Value::block(join) {
+            return None;
+        }
+
+        let left = phi_incoming(body, first, slow);
+        let right = phi_incoming(body, second, slow);
+        let before_jump = previous_in_block(body, slow, slow_end);
+        let body = self.body_mut();
+        unlink_after(body, join, prev, id);
+        insert_after(body, slow, before_jump, id);
+        body.instructions[id as usize].ops[0] = left;
+        body.instructions[id as usize].ops[1] = right;
+        body.instructions[slow_end as usize] = branch;
+        body.instructions[slow_end as usize].ops[3 - equal] = Value::block(join);
+        body.instructions[test.next as usize] = jump;
+        body.instructions[test.next as usize].ops[0] = Value::block(pass);
+        for b in [slow, join, fail] {
+            self.touched[b as usize] = 1;
+        }
+        Some(())
+    }
+
     fn merge_branches(&mut self, e: BlockId) -> Result<bool, BadAlloc> {
         // All instructions and phi inputs are copied; the body is borrowed
         // again after each call that edits it.
@@ -1588,7 +1717,9 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 i = self.c.body().instructions[i as usize].next;
             }
             if self.touched[b as usize] == 0 {
-                changed = self.merge_branches(b)? || changed;
+                changed = (self.join && self.move_recheck(b).is_some())
+                    || self.merge_branches(b)?
+                    || changed;
             }
         }
         if changed {

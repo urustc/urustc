@@ -601,6 +601,12 @@ and its pointer comparisons while preserving the three conditional
 increments in order. In `span`, the endpoints use independent indices.
 The example visits seven bytes there. Preserve every volatile read.
 
+In `642-spare-capacity`, a subtraction or XOR used only to test for
+zero can compare its operands directly at O3. In `reserve`, the first
+branch already proves that the unchanged length and capacity differ.
+Test the pair again only after reloading both fields. In `observed`,
+the volatile read must still run when the new pair is equal.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
