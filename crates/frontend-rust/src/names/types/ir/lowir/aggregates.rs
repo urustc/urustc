@@ -133,10 +133,14 @@ impl Lower<'_> {
         {
             return Some(word);
         }
-        self.declared_tag(ty)
+        self.scalar_tag(ty, self.compact_layout)
     }
 
     pub(super) fn declared_tag(&self, ty: TypeId) -> Option<Ty> {
+        self.scalar_tag(ty, false)
+    }
+
+    fn scalar_tag(&self, ty: TypeId, compact: bool) -> Option<Ty> {
         if let Some(&carrier) = self.layouts.transparent_pointers.get(&ty) {
             return Some(self.carrier_type(carrier));
         }
@@ -149,9 +153,11 @@ impl Lower<'_> {
             return None;
         };
         let nominal = &self.source.aggregates.nominals[id as usize];
-        // The default Rust layout can use a tag for storage without making
-        // it the enum's calling convention.
-        if !nominal.fieldless || (nominal.repr.integer.is_none() && !nominal.repr.c) {
+        // A joined Rust enum can be just its tag even with data variants,
+        // for example Result<(), Zst>. Other boundaries keep the declared ABI.
+        let declared = nominal.fieldless && (nominal.repr.integer.is_some() || nominal.repr.c);
+        let joined = compact && nominal.is_enum && !nominal.repr.c;
+        if !declared && !joined {
             return None;
         }
         let layout = self.layouts.get(ty)?;
