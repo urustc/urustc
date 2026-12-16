@@ -91,6 +91,7 @@ pub(super) struct Parameter {
 
 #[derive(Default)]
 pub(super) struct Boundary {
+    pub(super) result_bytes: u64,
     pub(super) arity: u8,
     pub(super) returns: u8,
     pub(super) result_classes: u8,
@@ -200,6 +201,12 @@ impl Context {
                 },
             }
         }));
+        if boundary.result_bytes != 0 {
+            let output = &mut program.parameters[signature.first_parameter as usize].metadata;
+            output.pass = ir::PPM_INDIRECT_RESULT;
+            output.alias = ir::PALM_EXCLUSIVE_RESULT;
+            output.object_bytes = boundary.result_bytes;
+        }
         program.add_signature(&signature).map_err(allocation)
     }
 

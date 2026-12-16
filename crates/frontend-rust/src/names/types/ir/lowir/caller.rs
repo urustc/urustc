@@ -178,11 +178,14 @@ impl Lower<'_> {
             self.parameter_types
                 .extend_from_slice(self.program.params(signature));
             self.parameter_types.push(Ty::Ptr);
-            self.program.signature(
+            let id = self.program.signature(
                 self.parameter_types.drain(..),
                 signature.result,
                 signature.never,
-            )
+            );
+            self.program.signatures[id.index()].result_bytes =
+                self.program.signatures[ordinary.index()].result_bytes;
+            id
         })
     }
 }

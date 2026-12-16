@@ -1064,6 +1064,12 @@ impl Lower<'_> {
                 .program
                 .signature(scratch.drain(..), result_ty, result == NEVER);
             self.parameter_types = scratch;
+            // Ordinary Rust aggregate calls allocate a fresh output slot
+            // and pass its address before the explicit arguments.
+            if has_result && matches!(abi, Abi::Rust | Abi::RustCall) {
+                self.program.signatures[id.index()].result_bytes =
+                    self.object_layout(result).unwrap().size;
+            }
             id
         } else {
             let params = parameters

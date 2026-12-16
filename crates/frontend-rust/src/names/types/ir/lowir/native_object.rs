@@ -239,6 +239,7 @@ impl Unit<'_> {
             })
             .collect();
         let mut boundary = abi::Boundary::default();
+        boundary.result_bytes = signature.result_bytes;
         boundary.arity = signature.variadic.into();
         boundary.returns = signature.never.into();
         boundary.result_classes = classes(

@@ -76,6 +76,7 @@ impl SignatureId {
 }
 
 pub(super) struct Signature {
+    pub(super) result_bytes: u64,
     pub(super) params: Range<u32>,
     pub(super) result: Ty,
     pub(super) never: bool,
@@ -329,6 +330,7 @@ impl Program {
         let id =
             SignatureId(NonZeroU32::new((self.signatures.len() + 1).try_into().unwrap()).unwrap());
         self.signatures.push(Signature {
+            result_bytes: 0,
             params: start..end,
             result,
             never,

@@ -23,7 +23,11 @@ impl SourceFiles for Memory {
             Some("/book/main.rs") => {
                 Ok(b"mod math; fn main() { let _n = math::double(21); }".to_vec())
             }
-            Some("/book/math.rs") => Ok(b"pub fn double(n: u32) -> u32 { n + n }".to_vec()),
+            Some("/book/math.rs") => Ok(b"
+                fn split(n: u32) -> (u32, u32) { (n, n) }
+                pub fn double(n: u32) -> u32 { let (a, b) = split(n); a + b }
+            "
+            .to_vec()),
             _ => Err(io::ErrorKind::NotFound.into()),
         }
     }
@@ -64,7 +68,16 @@ fn source_provider_and_backend_handoff() {
             let (program, level) = handoff.unwrap();
             assert_eq!(level, 2);
             assert_eq!(program.target, Request::TARGET);
-            assert!(program.functions.len() >= 2);
+            assert!(program.functions.len() >= 3);
+            use urc_lowir::ir_symbol_model_h::{PALM_EXCLUSIVE_RESULT, PPM_INDIRECT_RESULT};
+            let outputs = program
+                .parameters
+                .iter()
+                .filter(|p| p.metadata.alias == PALM_EXCLUSIVE_RESULT)
+                .collect::<Vec<_>>();
+            assert_eq!(outputs.len(), 1);
+            assert_eq!(outputs[0].metadata.pass, PPM_INDIRECT_RESULT);
+            assert_eq!(outputs[0].metadata.object_bytes, 8);
             assert!(!output.exists());
         } else {
             assert!(!std::fs::read(&output).unwrap().is_empty());
