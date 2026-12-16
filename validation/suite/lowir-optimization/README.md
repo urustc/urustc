@@ -430,6 +430,19 @@ Preserve the empty slice and read only the initialized fields. Keep
 the pointer parameter of `public_byte` and the calls to `mixed` with
 both local and nonlocal storage. At O0 keep the original calls.
 
+In `624-forwarded-effect`, `relay` forwards a tag to `leaf`, which
+ignores it. At O2, remove the tag from both private calls. Preserve
+the effects of evaluating the argument. Running `repeat(2)` must call
+`tick` three times and return 15.
+
+In `624-private-arguments`, `relay` appears before `leaf`. At O3, keep
+both calls to `relay` and its call to `leaf`. Pass only the two live
+words at each call. Once the common mode selects the fast arm and the
+unused argument of `leaf` is gone, `relay` has no use for its bias.
+Remove the branch, the XOR and the temporary records. Preserve the
+order of the words in each call and the wrapping subtraction. At O0
+keep the original calls.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

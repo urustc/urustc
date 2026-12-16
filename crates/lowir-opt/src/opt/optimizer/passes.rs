@@ -768,6 +768,32 @@ fn narrow_fields(context: &mut FunctionContext) -> Result<bool, StringError> {
 
 const kUnrollNest: u32 = 4;
 
+// Only the arguments of existing calls changed. Promote the fields
+// that no longer escape and fold the new reads back to their stores.
+fn simplify_snapshot_caller(
+    program: &mut Program,
+    symbol: SymbolId,
+    stats: &mut OptimizerStats,
+    options: &OptimizerOptions,
+) -> Result<(), StringError> {
+    let mut owned = DetachedContext::new(program, symbol, stats, options.level);
+    with_context_pool(|pool| {
+        let pooled = PooledContext::new(&mut owned, pool);
+        let context = &mut *pooled.context;
+        enable_verify(context, options);
+        verify(context, c"snapshot arguments")?;
+        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        run_pass(context, &SPLIT_AGGREGATE_SLOTS, c"split_aggregate_slots")?;
+        run_pass(context, &PROMOTE_SLOTS, c"promote_slots")?;
+        run_pass(context, &FORWARD_MEMORY, c"forward_memory")?;
+        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        context.compact_body()?;
+        Ok(())
+    })
+}
+
 fn simplify_function(
     program: &mut Program,
     symbol: SymbolId,
@@ -2088,17 +2114,30 @@ pub fn optimize_program(
             }
             prune_unreachable(program, stats, false, true)?;
             if level >= 3 && !options.minimize_size && program.target == Target::Linux {
-                super::interprocedural_h::scalarize_private_snapshots(program, |p, s| {
-                    simplify_function(
-                        p,
-                        s,
-                        stats,
-                        options,
-                        (&mut nounwind, &mut unwritten, &sealed),
-                        &mut return_table_names,
-                        &mut unrolled,
-                    )
-                })?;
+                super::interprocedural_h::scalarize_private_snapshots(
+                    program,
+                    |p, s, caller_only| {
+                        if caller_only
+                            && p.functions[p.symbols[s as usize].detail as usize]
+                                .body
+                                .get()
+                                .expect("snapshot caller has a body")
+                                .code_labels
+                                .is_empty()
+                        {
+                            return simplify_snapshot_caller(p, s, stats, options);
+                        }
+                        simplify_function(
+                            p,
+                            s,
+                            stats,
+                            options,
+                            (&mut nounwind, &mut unwritten, &sealed),
+                            &mut return_table_names,
+                            &mut unrolled,
+                        )
+                    },
+                )?;
             }
             if level >= 2 {
                 let specialize = |p: &mut Program,

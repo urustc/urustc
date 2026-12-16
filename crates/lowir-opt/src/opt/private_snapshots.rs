@@ -495,7 +495,7 @@ fn slot_exposures(body: &FunctionBody, counts: &mut Vec<u8>) -> Result<(), BadAl
 
 pub fn scalarize_private_snapshots(
     program: &mut Program,
-    mut simplify: impl FnMut(&mut Program, SymbolId) -> Result<(), StringError>,
+    mut simplify: impl FnMut(&mut Program, SymbolId, bool) -> Result<(), StringError>,
 ) -> Result<bool, StringError> {
     // The call graph marks assembly references as observed. Unrelated
     // inline assembly elsewhere in a joined module is harmless.
@@ -543,6 +543,10 @@ pub fn scalarize_private_snapshots(
             targets[f as usize] = i as u32;
         }
     }
+    // A reader can also call another reader. Its new parameters may
+    // expose control-flow simplifications, so keep the full cleanup.
+    const CALLER: u8 = 1;
+    const READER: u8 = 2;
     let mut changed = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut changed, graph.functions.len(), 0u8));
     for f in 0..graph.functions.len() {
@@ -643,7 +647,7 @@ pub fn scalarize_private_snapshots(
             load.ops[0] = Value::temp(fields[read.word as usize]);
             load.flags = 0;
         }
-        changed[f] = 1;
+        changed[f] |= READER;
         any = true;
         for site in &plan.sites {
             let caller = program.symbols[graph.functions[site.caller as usize] as usize].detail;
@@ -655,12 +659,13 @@ pub fn scalarize_private_snapshots(
                 site,
                 plan,
             ));
-            changed[site.caller as usize] = 1;
+            changed[site.caller as usize] |= CALLER;
         }
     }
     for &f in &graph.bottom_up {
-        if changed[f as usize] != 0 {
-            crate::compat::cpp_try!(simplify(program, graph.functions[f as usize]));
+        let edits = changed[f as usize];
+        if edits != 0 {
+            simplify(program, graph.functions[f as usize], edits == CALLER)?;
         }
     }
     Ok(any)

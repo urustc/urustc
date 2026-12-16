@@ -45,11 +45,10 @@ const UNSEEN: Agreement = Agreement {
 #[derive(Clone, Copy)]
 struct Site {
     caller: u32,
-    generation: u32,
     inst: InstId,
 }
 const _: () = assert!(mem::size_of::<Agreement>() == 40);
-const _: () = assert!(mem::size_of::<Site>() == 12);
+const _: () = assert!(mem::size_of::<Site>() == 8);
 
 struct Specializer<'a> {
     program: &'a mut Program,
@@ -57,11 +56,9 @@ struct Specializer<'a> {
     ok: Vec<u8>,
     agree: Vec<Vec<Agreement>>,
     sites: Vec<Vec<Site>>,
-    generation: Vec<u32>,
 }
 impl Drop for Specializer<'_> {
     fn drop(&mut self) {
-        drop(mem::take(&mut self.generation));
         drop(mem::take(&mut self.sites));
         drop(mem::take(&mut self.agree));
         drop(mem::take(&mut self.ok));
@@ -75,7 +72,6 @@ impl<'a> Specializer<'a> {
             ok: Vec::new(),
             agree: Vec::new(),
             sites: Vec::new(),
-            generation: Vec::new(),
         }
     }
     // body_of as a reference, for the callers that only read it.
@@ -102,7 +98,7 @@ impl<'a> Specializer<'a> {
             && sig.boundary.arity == CAM_FIXED
             && sig.parameter_count > 0
     }
-    fn record(&mut self, g: u32, agreeing: bool) -> Result<(), BadAlloc> {
+    fn record(&mut self, g: u32) -> Result<(), BadAlloc> {
         let program: &Program = self.program;
         let graph = self.graph;
         let body = program.functions
@@ -126,16 +122,8 @@ impl<'a> Specializer<'a> {
                 }
                 crate::compat::cpp_try!(vector::push(
                     &mut self.sites[f as usize],
-                    Site {
-                        caller: g,
-                        generation: self.generation[g as usize],
-                        inst: i,
-                    },
+                    Site { caller: g, inst: i },
                 ));
-                if !agreeing {
-                    i = next;
-                    continue;
-                }
                 let sig = program.signatures[program.functions
                     [program.symbols[graph.functions[f as usize] as usize].detail as usize]
                     .signature as usize];
@@ -146,6 +134,9 @@ impl<'a> Specializer<'a> {
                 }
                 for p in 0..sig.parameter_count {
                     let a = &mut self.agree[f as usize][p as usize];
+                    if a.varies {
+                        continue;
+                    }
                     let v = body.operands[inst.extra_first.wrapping_add(p) as usize];
                     let r#type =
                         program.parameters[sig.first_parameter as usize + p as usize].r#type;
@@ -181,6 +172,9 @@ impl<'a> Specializer<'a> {
             .get_mut()
             .expect("a call graph function has a body");
         let a = &self.agree[f as usize];
+        if !a.iter().any(|arg| arg.seen && !arg.varies) {
+            return Ok(0);
+        }
         let mut made = Vec::new();
         crate::compat::cpp_try!(vector::assign(&mut made, a.len(), Value::none()));
         let mut replaced = 0u32;
@@ -239,7 +233,12 @@ impl<'a> Specializer<'a> {
         ));
         Ok(replaced)
     }
-    fn remove_parameters(&mut self, f: u32, removed: &[u8]) -> Result<(), BadAlloc> {
+    fn remove_parameters(
+        &mut self,
+        f: u32,
+        removed: &[u8],
+        changed_callers: &mut [u8],
+    ) -> Result<(), BadAlloc> {
         let detail =
             self.program.symbols[self.graph.functions[f as usize] as usize].detail as usize;
         let mut sig = self.program.signatures[self.program.functions[detail].signature as usize];
@@ -299,9 +298,6 @@ impl<'a> Specializer<'a> {
         let called = compact_body(self.program.debug.get_mut(), symbol, body);
         crate::compat::cpp_try!(called);
         for site in &self.sites[f as usize] {
-            if site.generation != self.generation[site.caller as usize] {
-                continue;
-            }
             let caller_detail = self.program.symbols
                 [self.graph.functions[site.caller as usize] as usize]
                 .detail as usize;
@@ -318,10 +314,16 @@ impl<'a> Specializer<'a> {
             }
             let mut out = 0u32;
             for p in 0..count {
+                let val = cb.operands[inst.extra_first.wrapping_add(p) as usize];
                 if removed[p as usize] == 0 {
-                    let val = cb.operands[inst.extra_first.wrapping_add(p) as usize];
                     cb.operands[inst.extra_first.wrapping_add(out) as usize] = val;
                     out = out.wrapping_add(1);
+                } else if val.is(ValueKind::Slot)
+                    || (val.is(ValueKind::Temp) && val.index >= cb.parameter_count)
+                {
+                    // Only local computations and slots can become dead
+                    // when a call drops an argument.
+                    changed_callers[site.caller as usize] = 1;
                 }
             }
             inst.extra_count = out;
@@ -345,7 +347,6 @@ pub fn specialize_arguments(
     sp.agree.resize_with(n as usize, Vec::new);
     crate::compat::cpp_try!(sp.sites.try_reserve_exact(n as usize).map_err(|_| BadAlloc));
     sp.sites.resize_with(n as usize, Vec::new);
-    crate::compat::cpp_try!(vector::assign(&mut sp.generation, n as usize, 0));
     for f in 0..n {
         if sp.candidate(f) {
             sp.ok[f as usize] = 1;
@@ -358,52 +359,23 @@ pub fn specialize_arguments(
         }
     }
     for g in 0..n {
-        crate::compat::cpp_try!(sp.record(g, true));
-    }
-    let mut caller_first = Vec::new();
-    crate::compat::cpp_try!(vector::assign(
-        &mut caller_first,
-        n.wrapping_add(1) as usize,
-        0u32,
-    ));
-    let mut callers = Vec::new();
-    crate::compat::cpp_try!(vector::assign(&mut callers, graph.callees.len(), 0u32));
-    for &callee in &graph.callees {
-        caller_first[callee.wrapping_add(1) as usize] =
-            caller_first[callee.wrapping_add(1) as usize].wrapping_add(1);
-    }
-    for f in 0..n {
-        caller_first[f.wrapping_add(1) as usize] =
-            caller_first[f.wrapping_add(1) as usize].wrapping_add(caller_first[f as usize]);
-    }
-    {
-        let mut at = Vec::new();
-        crate::compat::cpp_try!(vector::assign_copy(
-            &mut at,
-            &caller_first[..caller_first.len() - 1],
-        ));
-        for g in 0..n {
-            for k in graph.callee_first[g as usize]..graph.callee_first[g.wrapping_add(1) as usize]
-            {
-                let a = &mut at[graph.callees[k as usize] as usize];
-                callers[*a as usize] = g;
-                *a = a.wrapping_add(1);
-            }
-        }
+        crate::compat::cpp_try!(sp.record(g));
     }
     let mut changed_callers = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut changed_callers, n as usize, 0u8));
     let mut any = false;
-    for f in 0..n {
-        if sp.ok[f as usize] == 0 {
-            continue;
+    // Visit a callee before its callers. Recursive components cannot be
+    // specialized, so every recorded call into a candidate is still at
+    // its original instruction ID. Removing an argument can make a
+    // parameter of the caller unused by the time we reach it.
+    for &f in &graph.bottom_up {
+        let candidate = sp.ok[f as usize] != 0;
+        let substituted = candidate && sp.substitute(f)? != 0;
+        if substituted || changed_callers[f as usize] != 0 {
+            simplify(sp.program, stats, graph.functions[f as usize])?;
         }
-        let s = graph.functions[f as usize];
-        let substituted = crate::compat::cpp_try!(sp.substitute(f)) != 0;
-        if substituted {
-            crate::compat::cpp_try!(simplify(sp.program, stats, s));
-            sp.generation[f as usize] = sp.generation[f as usize].wrapping_add(1);
-            crate::compat::cpp_try!(sp.record(f, false));
+        if !candidate {
+            continue;
         }
         let mut uses = Vec::new();
         crate::compat::cpp_try!(count_uses(sp.body_ref(f), &mut uses));
@@ -426,12 +398,7 @@ pub fn specialize_arguments(
             continue;
         }
         if remove {
-            crate::compat::cpp_try!(sp.remove_parameters(f, &removed));
-            sp.generation[f as usize] = sp.generation[f as usize].wrapping_add(1);
-            crate::compat::cpp_try!(sp.record(f, false));
-            for k in caller_first[f as usize]..caller_first[f.wrapping_add(1) as usize] {
-                changed_callers[callers[k as usize] as usize] = 1;
-            }
+            crate::compat::cpp_try!(sp.remove_parameters(f, &removed, &mut changed_callers));
         }
         #[cfg(not(feature = "telemetry-off"))]
         {
@@ -440,11 +407,6 @@ pub fn specialize_arguments(
         #[cfg(feature = "telemetry-off")]
         stats.specialized.pre_increment();
         any = true;
-    }
-    for g in 0..n {
-        if changed_callers[g as usize] != 0 {
-            crate::compat::cpp_try!(simplify(sp.program, stats, graph.functions[g as usize],));
-        }
     }
     Ok(any)
 }
