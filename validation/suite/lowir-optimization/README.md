@@ -642,6 +642,13 @@ increment fits before scaling the exit bound. In `wrap`, the offsets
 repeat after four iterations. Include all six in the sum. The caller of `slide`
 passes overlapping ranges. Preserve the order of its reads and writes.
 
+In `650-conditional-copy`, `choose` reads just the tag and a few fields
+when it skips the callback. At O3, read those fields directly and make
+the private copy only on the call path. The callback may change its
+argument. In `observe`, it saves the address on the first iteration.
+The final load through that address must see the second record even
+though the second iteration skips the call.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

@@ -1109,6 +1109,7 @@ struct FieldMoves<'a, 'ctx> {
     // records the mapping.
     block_of: bool,
     uses_ready: bool,
+    snapshot: Option<(BlockId, InstId, InstId)>,
 }
 impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
     fn new(c: &'a mut FunctionContext<'ctx>) -> Self {
@@ -1116,6 +1117,7 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
             c: HeldFunction::new(c),
             block_of: false,
             uses_ready: false,
+            snapshot: None,
         }
     }
 
@@ -1394,7 +1396,9 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         }
         false
     }
-    fn load_pair(&mut self, low: Value, high: Value) -> Result<Value, BadAlloc> {
+    fn load_pair(&mut self, block: BlockId, lo: InstId, hi: InstId) -> Result<Value, BadAlloc> {
+        let low = self.body().instructions[lo as usize].ops[0];
+        let high = self.body().instructions[hi as usize].ops[0];
         let (Some(a), Some(b)) = (self.producer(low), self.producer(high)) else {
             return Ok(Value::none());
         };
@@ -1423,7 +1427,14 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
             self.uses_ready = true;
         }
         let uses = &self.c.context().uses;
-        if uses.get(low.index as usize) != Some(&1) || uses.get(high.index as usize) != Some(&1) {
+        let single_low = uses[low.index as usize] == 1;
+        let single_high = uses[high.index as usize] == 1;
+        if !single_low || !single_high {
+            // If one word stays live, keep its scalar load. Check at most
+            // one candidate after the walk, with the use counts still valid.
+            if single_low || single_high {
+                self.snapshot = Some((block, lo, hi));
+            }
             return Ok(Value::none());
         }
         let body = self.body_mut();
@@ -1461,7 +1472,12 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         let high = if ascending { two } else { one };
         let mut whole = Value::none();
         if words {
-            whole = self.load_pair(low.ops[0], high.ops[0])?;
+            let (lo, hi) = if ascending {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            whole = self.load_pair(block, lo, hi)?;
             if whole.is(ValueKind::None) {
                 return Ok(false);
             }
@@ -1538,6 +1554,9 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
                 i = inst.next;
             }
         }
+        if !changed && let Some((block, lo, hi)) = self.snapshot {
+            return self.delay_snapshot(block, lo, hi);
+        }
         Ok(changed)
     }
 }
@@ -1569,3 +1588,6 @@ pub fn narrow_field_loads(context: &mut FunctionContext) -> Result<bool, BadAllo
 #[path = "field_access/compare.rs"]
 mod compare;
 pub(super) use compare::JOIN_FIELD_TESTS;
+
+#[path = "field_access/snapshot.rs"]
+mod snapshot;
