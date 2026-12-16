@@ -411,6 +411,18 @@ Both paths initialize exactly six bytes. The last two bytes can arrive
 as one halfword or as two separate stores. The control `cross` writes a
 halfword at offset three. Its high byte must reach the result.
 
+In `622-tagged-cursor`, remove the repeated tag check in `read`. A bad
+byte still advances the cursor. In `packed`, the input path always carries
+a byte, but the fallback can carry a byte or a full error code. Eliminate
+the pointer phi and keep the fallback test. Keep both functions free of
+stores. Each call supplies a null pointer for the path it skips.
+
+In `622-interior-bound`, unroll `scan` through its third byte. Every trip
+that continues must have passed the limit check. Eliminate that comparison
+and the pointer phi. Preserve the length check before each read and the
+number of bytes consumed on each exit. In `skip`, a low byte can bypass
+the limit check. The sample skips it on the third byte and reads all five.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

@@ -1186,6 +1186,71 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         Ok(true)
     }
 
+    // A payload such as a cursor can survive on both paths. Bypass the
+    // tag test on one proven edge. The other input still goes through the
+    // join and may take either arm, so keep its test and outgoing phis.
+    fn thread_payload_arm(
+        &mut self,
+        join: BlockId,
+        preds: &[BlockId],
+        arms: [BlockId; 2],
+    ) -> Result<bool, BadAlloc> {
+        let cfg = &self.c.cfg;
+        let body = &*self.c.body;
+        // No critical edges: splitting either input would also require
+        // relabeling the phis left at the join.
+        if preds.iter().any(|&p| {
+            cfg.succ_count(p) != 1
+                || body.instructions[body.blocks[p as usize].last as usize].op != Opcode::Jump
+        }) || cfg
+            .succ
+            .row_slice(join)
+            .iter()
+            .any(|&b| b == join || preds.contains(&b) || cfg.flags[b as usize] & BF_HANDLER != 0)
+        {
+            return Ok(false);
+        }
+        let block = body.blocks[join as usize];
+        let mut id = block.first;
+        let mut escaping = false;
+        while id != block.last {
+            let inst = &body.instructions[id as usize];
+            if inst.op == Opcode::Phi {
+                if self.read_past[inst.result as usize] != 0 {
+                    let ty = inst.r#type;
+                    if !(ty.is_pointer() || (ty.is_integer() && ty.kind() != TypeKind::I128)) {
+                        return Ok(false);
+                    }
+                    escaping = true;
+                }
+            } else if inst.op != Opcode::Compare || self.use_dom[inst.result as usize] != kNoId {
+                return Ok(false);
+            }
+            id = inst.next;
+        }
+        if !escaping {
+            return Ok(false);
+        }
+        for (&pred, arm) in preds.iter().zip(arms) {
+            if arm == kNoId
+                || cfg.pred.row_slice(arm) != [join]
+                || body.instructions[body.blocks[arm as usize].first as usize].op == Opcode::Phi
+            {
+                continue;
+            }
+            if !self.demote_phis(join, &mut [(pred, arm)], true)? {
+                return Ok(false);
+            }
+            let body = &mut *self.c.body;
+            let last = body.blocks[pred as usize].last;
+            redirect_successors(body, last, join, arm);
+            remove_phi_incoming(body, join, pred);
+            increment(&mut self.c.stats.branches_folded);
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     // A packed word can hold parts of both payloads. It cannot be moved to
     // either arm, but its incoming value can replace arm-local uses if that
     // value is already available before the join. Leave later uses alone.
@@ -1196,16 +1261,27 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         phis: u32,
     ) -> Result<bool, BadAlloc> {
         let mut arms = [kNoId; 2];
+        let thread = self.c.level >= 3 && (2..=kThreadWork).contains(&phis);
         for (k, &pred) in preds.iter().enumerate() {
             let cfg = &self.c.cfg;
-            if !cfg.reachable(pred)
-                || cfg.rpo_index[pred as usize] >= cfg.rpo_index[join as usize]
-                || !self.evaluate(join, k * phis as usize, &mut arms[k])?
+            if !cfg.reachable(pred) || cfg.rpo_index[pred as usize] >= cfg.rpo_index[join as usize]
             {
                 return Ok(false);
             }
+            if !self.evaluate(join, k * phis as usize, &mut arms[k])? {
+                if !thread {
+                    return Ok(false);
+                }
+                arms[k] = kNoId;
+            }
         }
         if arms[0] == arms[1] {
+            return Ok(false);
+        }
+        if thread && self.thread_payload_arm(join, preds, arms)? {
+            return Ok(true);
+        }
+        if arms.contains(&kNoId) {
             return Ok(false);
         }
         let cfg = &self.c.cfg;
@@ -1450,7 +1526,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     }
                     let mut redirects =
                         crate::compat::cpp_try!(sequence::copy(&[(predecessor, target)]));
-                    if !crate::compat::cpp_try!(self.demote_phis(m, &mut redirects)) {
+                    if !crate::compat::cpp_try!(self.demote_phis(m, &mut redirects, false)) {
                         continue;
                     }
                     let body = self.body_mut();

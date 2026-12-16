@@ -8,6 +8,12 @@ struct IndexedFill {
     bytes: u64,
 }
 
+enum SearchExits {
+    None,
+    Single(BlockId),
+    Multiple,
+}
+
 impl<'a, 'ctx> LoopPass<'a, 'ctx> {
     pub(super) fn fold_exit_values(
         &mut self,
@@ -823,14 +829,14 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
             Ok(true)
         }
     }
-    pub(super) fn unroll_search_shape(
+    fn unroll_search_shape(
         &mut self,
         lp: u32,
         trips: i64,
         iv: TempId,
         member: &mut Vec<u8>,
         owned: &mut Vec<u8>,
-        through: &mut BlockId,
+        through: &mut SearchExits,
     ) -> Result<bool, BadAlloc> {
         let c = &*self.c;
         let body = &*c.body;
@@ -1016,7 +1022,6 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 return Ok(false);
             }
             crate::compat::cpp_try!(vector::assign(owned, body.blocks.len(), 0));
-            *through = kNoId;
             let Some(size_with_exits) =
                 crate::compat::cpp_try!(self.search_loop_exits(lp, member, owned, through, size))
             else {
@@ -1071,7 +1076,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
         lp: u32,
         member: &[u8],
         owned: &mut [u8],
-        through: &mut BlockId,
+        through: &mut SearchExits,
         mut size: u32,
     ) -> Result<Option<u32>, BadAlloc> {
         let c = &*self.c;
@@ -1156,13 +1161,20 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                     {
                         continue;
                     }
-                    if *through != kNoId && *through != s {
+                    if cfg.flags[s as usize] & BF_HANDLER != 0 {
                         return Ok(None);
                     }
-                    *through = s;
+                    match *through {
+                        SearchExits::None => *through = SearchExits::Single(s),
+                        SearchExits::Single(exit) if exit != s => {
+                            *through = SearchExits::Multiple;
+                            break;
+                        }
+                        _ => {}
+                    }
                 }
             }
-            if *through == kNoId || r!(cfg, flags, *through) & BF_HANDLER != 0 {
+            if matches!(*through, SearchExits::None) {
                 return Ok(None);
             }
         }
@@ -1170,12 +1182,12 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
         Ok(Some(size))
     }
 
-    pub(super) fn add_exit_phis(
+    fn add_exit_phis(
         &mut self,
         member: &[u8],
         owned: &[u8],
-        exit: BlockId,
-    ) -> Result<(), BadAlloc> {
+        exits: SearchExits,
+    ) -> Result<bool, BadAlloc> {
         let c = &mut *self.c;
         let cfg = &c.cfg;
         let block_of = &c.block_of;
@@ -1184,11 +1196,6 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
         // operand slot is reacquired after growth and never retained across a
         // structural edit.
         {
-            let mut exit_value = {
-                let mut v = Vec::new();
-                crate::compat::cpp_try!(vector::assign(&mut v, body.temps.len(), Value::none(),));
-                v
-            };
             let reader = |inst: Instruction, k: u32| {
                 if inst.op == Opcode::Phi {
                     k % 2 == 1
@@ -1238,16 +1245,13 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                     i = r!(body, instructions, i).next;
                 }
             }
-            fn operand(body: &mut FunctionBody, r: (InstId, u32)) -> &mut Value {
-                let inst = &mut body.instructions[r.0 as usize];
-                if r.1 < 3 {
-                    &mut inst.ops[r.1 as usize]
-                } else {
-                    &mut body.operands[(inst.extra_first + r.1 - 3) as usize]
-                }
-            }
+            let SearchExits::Single(exit) = exits else {
+                return Self::add_path_phis(body, cfg, block_of, member, &reads);
+            };
+            let mut exit_value = Vec::new();
+            vector::assign(&mut exit_value, body.temps.len(), Value::none())?;
             for &r in &reads {
-                let v = *operand(body, r);
+                let v = *Self::exit_operand(body, r);
                 if !exit_value[v.index as usize].is(ValueKind::None) {
                     continue;
                 }
@@ -1281,12 +1285,119 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 exit_value[v.index as usize] = Value::temp(result);
             }
             for &r in &reads {
-                let v = operand(body, r);
+                let v = Self::exit_operand(body, r);
                 *v = exit_value[v.index as usize];
             }
-            Ok(())
+            Ok(true)
         }
     }
+
+    fn exit_operand(body: &mut FunctionBody, r: (InstId, u32)) -> &mut Value {
+        let inst = &mut body.instructions[r.0 as usize];
+        if r.1 < 3 {
+            &mut inst.ops[r.1 as usize]
+        } else {
+            &mut body.operands[(inst.extra_first + r.1 - 3) as usize]
+        }
+    }
+
+    // Close SSA over all exits that can reach an external read. A phi
+    // operand is read in its predecessor. Direct reads on edges out of the
+    // loop are already handled by repair_unrolled_exit_phis.
+    fn add_path_phis(
+        body: &mut FunctionBody,
+        cfg: &Cfg,
+        block_of: &[BlockId],
+        member: &[u8],
+        reads: &[(InstId, u32)],
+    ) -> Result<bool, BadAlloc> {
+        let read_block = |body: &FunctionBody, (id, pos): (InstId, u32)| {
+            let inst = &body.instructions[id as usize];
+            if inst.op == Opcode::Phi {
+                body.operands[(inst.extra_first + pos - 4) as usize].index
+            } else {
+                block_of[id as usize]
+            }
+        };
+        // Bound the backward walk and finish all safety checks before
+        // touching the IR. A pair is visited once, even on cyclic paths.
+        let mut need = Vec::new();
+        if reads.len() > kSearchBody as usize {
+            return Ok(false);
+        }
+        for &r in reads {
+            let b = read_block(body, r);
+            let v = *Self::exit_operand(body, r);
+            if !need.contains(&(b, v)) {
+                vector::push(&mut need, (b, v))?;
+            }
+        }
+        let mut i = 0;
+        let mut edges = 0;
+        while i < need.len() {
+            if need.len() > kUnrollBody as usize {
+                return Ok(false);
+            }
+            let (b, v) = need[i];
+            i += 1;
+            let def = block_of[body.temps[v.index as usize].def as usize];
+            if b == kNoId
+                || !cfg.reachable(b)
+                || cfg.flags[b as usize] & BF_HANDLER != 0
+                || cfg.pred_count(b) == 0
+                || !cfg.dominates(def, b)
+            {
+                return Ok(false);
+            }
+            for &pred in cfg.pred.row_slice(b) {
+                edges += 1;
+                if edges > kSearchBody || !cfg.reachable(pred) {
+                    return Ok(false);
+                }
+                if member[pred as usize] == 0 && !need.contains(&(pred, v)) {
+                    vector::push(&mut need, (pred, v))?;
+                }
+            }
+        }
+
+        // Allocate results first so every predecessor has a name when
+        // wiring the inputs. Single-input phis fold during cleanup.
+        let mut values = Vec::new();
+        for &(b, v) in &need {
+            let temp = body.temps[v.index as usize];
+            let id = append_instruction(body, make_instruction(Opcode::Phi, temp.r#type))?;
+            let result = append_temp(body, temp.r#type, id)?;
+            body.instructions[id as usize].result = result;
+            body.instructions[id as usize].location = body.instructions[temp.def as usize].location;
+            insert_after(body, b, kNoId, id);
+            vector::push(&mut values, Value::temp(result))?;
+        }
+        let merged = |b, v| values[need.iter().position(|&pair| pair == (b, v)).unwrap()];
+        let mut pairs = Vec::new();
+        for (&(b, v), result) in need.iter().zip(&values) {
+            pairs.clear();
+            for &pred in cfg.pred.row_slice(b) {
+                let from = if member[pred as usize] != 0 {
+                    v
+                } else {
+                    merged(pred, v)
+                };
+                vector::push(&mut pairs, Value::block(pred))?;
+                vector::push(&mut pairs, from)?;
+            }
+            let first = append_operands(body, &pairs, pairs.len() as u32)?;
+            let id = body.temps[result.index as usize].def;
+            body.instructions[id as usize].extra_first = first;
+            body.instructions[id as usize].extra_count = pairs.len() as u32;
+        }
+        for &r in reads {
+            let b = read_block(body, r);
+            let v = Self::exit_operand(body, r);
+            *v = merged(b, *v);
+        }
+        Ok(true)
+    }
+
     pub(super) fn unroll_guard(&self, lp: u32) -> CountedUnrollGuard {
         let body = self.body();
         let cfg = &self.c.cfg;
@@ -1354,12 +1465,41 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 trips =
                     self.unroll_bound(lp, self.forest.loops[lp as usize].latches[0], &mut iv_temp);
             }
+            // A test in the body also bounds a search if every back edge
+            // passes it. Keep early exits (including bounds checks) in
+            // each clone and count the iteration containing the final test.
+            let mut interior = false;
+            if trips < 0
+                && !several
+                && self.c.level >= 3
+                && !target_model_h::is_wasm(self.c.program().target)
+            {
+                let l = &self.forest.loops[lp as usize];
+                let latch = l.latches[0];
+                if l.blocks.len() <= kUnrollBody as usize
+                    && l.blocks
+                        .iter()
+                        .all(|&b| self.forest.innermost[b as usize] == lp)
+                {
+                    for &b in &l.blocks {
+                        if b == header || b == latch || !self.c.cfg.dominates(b, latch) {
+                            continue;
+                        }
+                        let bound = self.unroll_bound(lp, b, &mut iv_temp);
+                        if (2..=kShortTrips).contains(&bound) {
+                            trips = bound;
+                            interior = true;
+                            break;
+                        }
+                    }
+                }
+            }
             if !(1..=kSearchTrips).contains(&trips) {
                 return Ok(false);
             }
             let mut member = Vec::new();
             let mut owned = Vec::new();
-            let mut through = kNoId;
+            let mut through = SearchExits::None;
             if !crate::compat::cpp_try!(self.unroll_search_shape(
                 lp,
                 trips,
@@ -1368,6 +1508,9 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 &mut owned,
                 &mut through,
             )) {
+                return Ok(false);
+            }
+            if !interior && matches!(through, SearchExits::Multiple) {
                 return Ok(false);
             }
             if several {
@@ -1395,8 +1538,10 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
             {
                 guard = self.unroll_guard(lp);
             }
-            if through != kNoId {
-                crate::compat::cpp_try!(self.add_exit_phis(&member, &owned, through));
+            if !matches!(through, SearchExits::None)
+                && !self.add_exit_phis(&member, &owned, through)?
+            {
+                return Ok(false);
             }
             let l = &self.forest.loops[lp as usize];
             let cloned = clone_counted_loop(self.c, l, trips, &member, &owned, &guard);

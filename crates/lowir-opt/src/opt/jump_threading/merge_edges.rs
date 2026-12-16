@@ -345,7 +345,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 continue;
             }
             mapped = mapped && phis == 0;
-            if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects)) {
+            if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects, false)) {
                 continue;
             }
             for &(p, target) in &redirects {
@@ -1375,6 +1375,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         &mut self,
         s: BlockId,
         redirects: &mut [(BlockId, BlockId)],
+        private_arm: bool,
     ) -> Result<bool, BadAlloc> {
         self.edits = self.edits.wrapping_add(1);
         if self.demoted == kDemotedBlocks {
@@ -1433,11 +1434,23 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let mut phis = Vec::new();
         let mut i = body.blocks[s as usize].first;
         while i != kNoId && body.instructions[i as usize].op == Opcode::Phi {
-            crate::compat::cpp_try!(vector::push(&mut phis, i));
+            // A direct input to a successor phi is still read on the join
+            // edge. Only values read beyond that edge need SSA repair when
+            // redirecting to a private arm without phis.
+            if !private_arm || self.read_past[body.instructions[i as usize].result as usize] != 0 {
+                vector::push(&mut phis, i)?;
+            }
             i = body.instructions[i as usize].next;
         }
         let mut uses = Vec::new();
-        let scan_ok = crate::compat::cpp_try!(Self::scan_phi_uses(body, cfg, s, &phis, &mut uses));
+        let scan_ok = crate::compat::cpp_try!(Self::scan_phi_uses(
+            body,
+            cfg,
+            s,
+            &phis,
+            &mut uses,
+            private_arm
+        ));
         if !scan_ok {
             return Ok(false);
         }
@@ -1507,7 +1520,12 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                         Value::temp(body.instructions[id as usize].result);
                 }
             }
-            unlink_after(body, s, kNoId, i);
+            let prev = if private_arm {
+                previous_in_block(body, s, i)
+            } else {
+                kNoId
+            };
+            unlink_after(body, s, prev, i);
         }
         if split {
             self.c.invalidate_cfg();
@@ -1521,6 +1539,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         s: BlockId,
         phis: &[InstId],
         uses: &mut Vec<PhiUse>,
+        private_arm: bool,
     ) -> Result<bool, BadAlloc> {
         let scan_ok = crate::compat::cpp_try!(IndexSpace::with3(
             cfg.block_count as usize,
@@ -1592,7 +1611,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                                         {
                                             if of_s(pair[1]) {
                                                 let from = pair[0].index;
-                                                if from == s
+                                                // When bypassing to a phi-free arm, this
+                                                // edge still leaves the original join.
+                                                if (from == s && !private_arm)
                                                     || b_raw == s
                                                     || blks.get(from).is_some_and(|fi| {
                                                         flags[fi] & BF_HANDLER != 0
