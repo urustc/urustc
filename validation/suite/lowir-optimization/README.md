@@ -595,6 +595,12 @@ needs only the left shift for the volatile store. Keep the sign
 fill in `signed`, where the result is wider than the surviving
 field. In `second` the two shift counts differ.
 
+In `641-record-iteration`, the row index is only known at run time.
+In `visit`, both endpoints use the same row. At O3, remove the loop
+and its pointer comparisons while preserving the three conditional
+increments in order. In `span`, the endpoints use independent indices.
+The example visits seven bytes there. Preserve every volatile read.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

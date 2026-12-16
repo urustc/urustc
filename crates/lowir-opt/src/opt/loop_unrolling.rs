@@ -2072,6 +2072,7 @@ pub fn clone_counted_loop(
     member: &[u8],
     owned: &[u8],
     guard: &CountedUnrollGuard,
+    exact_header: bool,
 ) -> Result<(), BadAlloc> {
     let body = &mut *context.body;
     let cfg = &context.cfg;
@@ -2166,6 +2167,16 @@ pub fn clone_counted_loop(
                         if versioned && b == guard.block && inst.op == Opcode::Branch {
                             inst.ops[0] =
                                 crate::compat::cpp_try!(integer_value(body, integer_literal(1)));
+                        }
+                        // A proved header test visits its exit only on the
+                        // final copy. Leave other exits and effects in order.
+                        if exact_header && b == header && inst.op == Opcode::Branch {
+                            let in_loop = member[inst.ops[1].index as usize] != 0;
+                            let take = in_loop == (pass < trips);
+                            inst.ops[0] = crate::compat::cpp_try!(integer_value(
+                                body,
+                                integer_literal(if take { 1 } else { 0 })
+                            ));
                         }
                         let phi = inst.op == Opcode::Phi;
                         for v in &mut inst.ops {

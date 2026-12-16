@@ -6,7 +6,7 @@ use super::loop_unrolling_cpp::{
     indirect_word_reduction, loop_uses_vectors, straighten_single_pass_loop, unrolled_size,
 };
 use super::loops_cpp::{
-    counted_trips, find_loops, fold_header_phis, in_loop, locate, make_loop_latch,
+    counted_trips, find_loops, fold_header_phis, in_loop, locate, locate_offset, make_loop_latch,
     make_loop_preheader, read_before_loop, read_in_preheader, strided_address, strided_apart,
     table_entry,
 };
@@ -503,8 +503,10 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                         if iv.pointer {
                             let equality = (pred == ComparePredicate::Ne && !leave_on_true)
                                 || (pred == ComparePredicate::Eq && leave_on_true);
-                            let from = locate(body, iv.init);
-                            let to = locate(body, other);
+                            let relative =
+                                c.level >= 3 && c.program().target == target_model_h::Target::Linux;
+                            let from = locate_offset(body, iv.init, relative);
+                            let to = locate_offset(body, other, relative);
                             if !equality
                                 || !from.known
                                 || !to.known
