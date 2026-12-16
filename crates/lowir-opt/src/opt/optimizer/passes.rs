@@ -5,7 +5,9 @@ use super::call_graph_h::{
     CallGraph, build_call_graph, prune_private_constant_data, prune_unreachable,
 };
 use super::code_sinking_cpp::PLACE_STEPS;
-use super::field_access_cpp::{JOIN_FIELD_MOVES, NARROW_FIELD_LOADS, NARROW_FIELD_STORES};
+use super::field_access_cpp::{
+    JOIN_FIELD_MOVES, JOIN_FIELD_TESTS, NARROW_FIELD_LOADS, NARROW_FIELD_STORES,
+};
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
 use super::loop_unrolling_cpp::UNROLL_SHORT_LOOPS;
@@ -1562,6 +1564,16 @@ fn finish_optimization_passes(
     )) {
         crate::compat::cpp_try!(run_pass(context, &PROMOTE_SLOTS, c"promote_slots"));
         crate::compat::cpp_try!(scalar_rounds(context));
+        changed = true;
+    }
+    // Combine tests before forming selects or splitting the shared
+    // word loads into separate field loads.
+    if options.level >= 3
+        && context.body.layout.len() > 1
+        && run_pass(context, &JOIN_FIELD_TESTS, c"join_field_tests")?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;
     }
     changed = form_late_selects(context)? || changed;

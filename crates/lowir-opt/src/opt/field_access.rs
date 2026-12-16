@@ -1463,3 +1463,7 @@ pub fn narrow_field_stores(context: &mut FunctionContext) -> Result<bool, BadAll
 pub fn narrow_field_loads(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     FieldAccess::new(context).run(true)
 }
+
+#[path = "field_access/compare.rs"]
+mod compare;
+pub(super) use compare::JOIN_FIELD_TESTS;

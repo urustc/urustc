@@ -496,6 +496,19 @@ In `escaped` a later write through the saved address
 must leave the output alone. In `partial` one return path leaves the
 first word untouched, so its initial value must survive.
 
+In `631-packed-comparisons`, `equal` checks two bytes and the remaining
+48 bits of each word. At O3 read each word once and compare the pair
+once. In `different`, either half differing leads to the same exit.
+Combine the tests without branches in both functions. Do the same for
+`gap` and `low40`, taking care to compare only the selected bits.
+In `sign`, the tested bit in each arithmetic shift is a copy of the
+sign bit. Combine this test with the low byte comparison too.
+
+Check what each path contributes to the result. In `score` the first
+mismatch determines the score. In `retained` the same predicate is
+false on one incoming edge and true on another. In `guarded` a mismatch
+on the first byte must skip the volatile store.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
