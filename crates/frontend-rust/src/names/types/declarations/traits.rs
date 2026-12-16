@@ -1829,7 +1829,7 @@ impl<'a, 'c, 'g> TypeEnvironment<'a, 'c, 'g> {
             if !lifetimes.is_empty() {
                 substitute = substitute.with_region_arguments(lifetimes);
             }
-            return Ok(substitute.apply(ty)?.concrete().unwrap());
+            return Ok(substitute.apply_once(ty)?.concrete().unwrap());
         }
         let types = &mut self.checker.typed.types;
         let lifetimes = self.lifetimes;
@@ -1845,7 +1845,7 @@ impl<'a, 'c, 'g> TypeEnvironment<'a, 'c, 'g> {
             }
             region
         });
-        Ok(self.type_substitution().apply(ty)?.concrete().unwrap())
+        Ok(self.type_substitution().apply_once(ty)?.concrete().unwrap())
     }
 
     fn type_substitution(&mut self) -> Substitute<'_, impl Fn(DefId) -> Option<Argument>> {
