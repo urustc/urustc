@@ -42,9 +42,9 @@ function @main
     eh_pop
 
   block ^done
+    mov rax, 0
     cmp.i64 [rbp-<off0>], 42
     setne rax
-    movzx rax, rax
     ret rax
 
   block ^handler

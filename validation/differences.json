@@ -40,5 +40,187 @@
     "before": "281921f75db633486155890bbbf664c8156ae1f2",
     "after": "e86914a26c18c9031b0dec0921cddd067afe6cc6",
     "reason": "A folded i1 branch tests bit zero in memory. A volatile i1 load still reads once and now masks the byte before the comparison. The earlier whole-byte comparison treated 254 as true."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-eh-edge-placement-barrier.ref.mir",
+    "before": "06d3ab7f79657ee5c10fdeebcc25947714d6aed9",
+    "after": "c37469910d43e23cf3ca1309b021c75844b734e2",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-eh-edge-placement-barrier.ref.cmir",
+    "before": "f7b463699bba2a61e2e5f3e6cc37753dcaad40b8",
+    "after": "57e6b67384e636b42417a52c226cc3bd7eddde81",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-invariant-call-crossing-placement.ref.mir",
+    "before": "2306f0248331307968c4a6189527aeb108a23605",
+    "after": "56d8a42768067158ac9c3d0ea36ae25323336f98",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-invariant-call-crossing-placement.ref.cmir",
+    "before": "b0d736a21d190d1e8d4e67d93569d14bbbc57c82",
+    "after": "a2d4792e1b5fbb8dbd998d26e518e36b379cb856",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-iteration-phi-groups.ref.mir",
+    "before": "9a3bcdf12665f8d6e7074209453369cef9a408e0",
+    "after": "6dbd8a707a71e48e7391e72583783b8883fec271",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-iteration-phi-groups.ref.cmir",
+    "before": "b213d7a3c1bc41a53e42f843fc07f1322abba2fc",
+    "after": "d27b8fa57424a71cc405628a6207b513b7ba7a99",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-switch-prefix-boundaries.ref.mir",
+    "before": "e3d302a7328f40fb0edebd3799903c7a48e7f088",
+    "after": "6f06fc1437faa8539ab910f42aad953e840845d2",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-switch-prefix-boundaries.ref.cmir",
+    "before": "4b70268caca5084f53fdc212b6b4166018fd19ad",
+    "after": "5584c05db2c7fda4d1bfbbb060c8c5a04463adbc",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-eh-edge-placement-barrier.ref.mir",
+    "before": "06d3ab7f79657ee5c10fdeebcc25947714d6aed9",
+    "after": "c37469910d43e23cf3ca1309b021c75844b734e2",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-eh-edge-placement-barrier.ref.cmir",
+    "before": "f7b463699bba2a61e2e5f3e6cc37753dcaad40b8",
+    "after": "57e6b67384e636b42417a52c226cc3bd7eddde81",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-joined-tests-in-bytes.ref.mir",
+    "before": "27786550cdbf2a95b4070998d38342ab06c9f56a",
+    "after": "a76f6caf12e953fb0d529808faf09712b09b4fb0",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-joined-tests-in-bytes.ref.cmir",
+    "before": "2fb6cd9eca80ee6920b6c06a7beb7f41b36f3a0a",
+    "after": "d98f1454ec738771fa73b4ab7f27c2b5ca0178c4",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-loop-invariant-call-crossing-placement.ref.mir",
+    "before": "2306f0248331307968c4a6189527aeb108a23605",
+    "after": "56d8a42768067158ac9c3d0ea36ae25323336f98",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-loop-invariant-call-crossing-placement.ref.cmir",
+    "before": "b0d736a21d190d1e8d4e67d93569d14bbbc57c82",
+    "after": "a2d4792e1b5fbb8dbd998d26e518e36b379cb856",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/500-classified-object-halves.ref.mir",
+    "before": "b8199d1ce0a44579ca035bcc6c1d0249a500a231",
+    "after": "742b5fcf3703d72e5e99d09e24b3877187816c23",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/500-classified-object-halves.ref.cmir",
+    "before": "114ff3b5e35562adb2312f8fbdac223755dc7a4d",
+    "after": "e8fc19154a5c02059d078d3a0e5f2b9abe5e5bb1",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o3/500-o3-machine-pipeline.ref.mir",
+    "before": "798f3f951dbf27c54e9d6da61d3cba6ce0e30718",
+    "after": "c65fbb1871d15363e5adff43068137068f749b71",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o3/500-o3-machine-pipeline.ref.cmir",
+    "before": "c4f0197180b4ae5de7149e2925c2b53099ed7e94",
+    "after": "d9a3b2b57bdbf49247e521420dbe5aa6c4038986",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o3/500-o3-machine-pipeline.ref.mir",
+    "before": "798f3f951dbf27c54e9d6da61d3cba6ce0e30718",
+    "after": "c65fbb1871d15363e5adff43068137068f749b71",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o3/500-o3-machine-pipeline.ref.cmir",
+    "before": "c4f0197180b4ae5de7149e2925c2b53099ed7e94",
+    "after": "d9a3b2b57bdbf49247e521420dbe5aa6c4038986",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-cyclic-edge-register-pressure.ref.mir",
+    "before": "1330a173ca6a1e2b51997b3bad0c69705ca13e87",
+    "after": "db2027bc17a98193b7ff47f4e66e5b86cfe0836b",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-cyclic-edge-register-pressure.ref.cmir",
+    "before": "37b176d4640efc95db282d6e20278032847b0bec",
+    "after": "d35f28e9e248459c20bd68797ea547d1fc636fc3",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-retained-loop-invariant-reactive-pressure.ref.mir",
+    "before": "8f1243d18b622c673bfa5c0fcb15e760f62470e9",
+    "after": "137a87093948cb4037826690cb6db3b8c3387665",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-retained-loop-invariant-reactive-pressure.ref.cmir",
+    "before": "e904841028bbc5358608898a35f700ef26a1843a",
+    "after": "b5e89e6b782b62c89de57bd6ea6cc2a035994735",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o3/500-o3-unrolled-lowir-behavior.ref.mir",
+    "before": "f058c8a2dbf80d9efcaaf319b613de6e7448cd01",
+    "after": "d53683403646668ac13d0c75ca65ffb8ba2ce995",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o3/500-o3-unrolled-lowir-behavior.ref.cmir",
+    "before": "a95c0b87142b298336367595fd632c69daa7e644",
+    "after": "455bc96f7276c2225e05c512c240263dd44eafea",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
   }
 ]

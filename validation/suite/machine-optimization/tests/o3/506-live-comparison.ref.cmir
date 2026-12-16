@@ -45,9 +45,9 @@ function @wide
     epilogues duplicated
 
   block ^entry
+    mov rax, 0
     cmp.i64 rdi, rsi
     setg rax
-    movzx rax, rax
     jle ^other
 
   block ^take
@@ -76,12 +76,12 @@ function @different
     zext.i32 <gpr0>, rdi
     and <gpr0>, 1
     store.i1 [rdx], <gpr0>
+    mov rax, 0
     cmp.u8 rdi, 100
     setb rax
-    movzx rax, rax
+    mov rcx, 0
     cmp.u8 rsi, 100
     setb rcx
-    movzx rcx, rcx
     cmp.u8 rax, 0
     jne ^take
 

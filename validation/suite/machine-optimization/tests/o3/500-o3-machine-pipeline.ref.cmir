@@ -18,7 +18,7 @@ function @main
 
   block ^next
     mov <gpr0>, 42
+    mov rax, 0
     cmp.i64 <gpr0>, 42
     setne rax
-    movzx rax, rax
     ret rax

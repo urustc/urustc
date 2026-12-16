@@ -11,7 +11,7 @@ function @check(%v : u32, %limit : u32, %p : ptr) -> i32 [no_inline=yes] {
     return i32 3
 }
 # Keep the full comparison result as well as the branch. A zero
-# extension of the byte from SETcc leaves the original flags intact.
+# extension or a zeroed destination can preserve the flags.
 function @wide(%v : i64, %limit : i64, %p : ptr) -> i64 [no_inline=yes] {
   block ^entry:
     %c = cmp gt i64 %v, %limit

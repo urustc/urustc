@@ -1439,7 +1439,7 @@ impl<'q> Selecting<'q> {
             Ok(())
         }
     }
-    fn materialized_condition(&self, reg: Reg) -> Option<Cond> {
+    pub(super) fn materialized_condition(&self, reg: Reg) -> Option<Cond> {
         let f = self.output();
         let block = f.blocks.last()?;
         let ops = &f.insts[block.first as usize..];

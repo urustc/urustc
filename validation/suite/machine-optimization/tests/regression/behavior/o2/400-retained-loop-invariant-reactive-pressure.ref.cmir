@@ -230,7 +230,7 @@ function @main
     mov rdx, 0
     mov rcx, @result
     call @walk [args=(rcx,rdx,rsi,rdi), unwind=no]
+    mov rax, 0
     cmp.i64 @stats, 2
     setne rax
-    movzx rax, rax
     ret rax

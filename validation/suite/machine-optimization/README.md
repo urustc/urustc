@@ -106,9 +106,15 @@ pointers can be equal, so use the value read before the store.
 
 In `506-live-comparison`, a comparison feeds both a branch and a
 store. At O3, keep the byte for the store and branch on the original
-flags. A zero extension in `wide` leaves those flags intact. In
+flags. In `wide`, keep the whole register equal to zero or one. In
 `different`, the two comparisons can disagree. Preserve the first
 decision and write only the low bit of the raw input byte.
+
+In `507-boolean-values`, reuse the comparison byte in `classify` to
+compute the return value with one scaled address calculation. In
+`mark`, clearing the destination before the comparison avoids a
+dependency on its previous contents. In `tested` the comparison
+still needs the result of `inc`, so keep that register intact.
 
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.

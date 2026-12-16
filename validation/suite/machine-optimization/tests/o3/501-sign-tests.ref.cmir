@@ -147,9 +147,9 @@ function @main
     cmp.i32 <gpr2>, 1
     sete <gpr2>
     movzx <gpr2>, <gpr2>
+    mov rcx, 0
     cmp.i32 [rbp-<off0>], 17
     sete rcx
-    movzx rcx, rcx
     cmp.i32 rax, 19
     sete rax
     movzx rax, rax
