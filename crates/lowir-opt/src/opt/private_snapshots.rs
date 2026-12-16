@@ -448,10 +448,30 @@ fn load_snapshot_arguments(
     Ok(())
 }
 
+// A private producer can write directly into a field of a future
+// snapshot. An exclusive result can still escape, so check its body.
+fn writes_private_result(program: &Program, symbol: SymbolId) -> Result<bool, BadAlloc> {
+    let entry = &program.symbols[symbol as usize];
+    if entry.kind != SymbolKind::FunctionDefinition
+        || entry.metadata.facts.binding != SBM_INTERNAL
+        || exclusive_result_bytes(program, symbol) == 0
+    {
+        return Ok(false);
+    }
+    let Some(writer) = program.functions[entry.detail as usize].body.get() else {
+        return Ok(false);
+    };
+    Ok(!exclusive_result_escapes(program, writer)?)
+}
+
 // Count exposures once per caller. The argument itself must be the only
 // exposure, including among the result and other operands of the same call.
 // Reject a derived pointer when locate can no longer trace it to its slot.
-fn slot_exposures(body: &FunctionBody, counts: &mut Vec<u8>) -> Result<(), BadAlloc> {
+fn slot_exposures(
+    program: &Program,
+    body: &FunctionBody,
+    counts: &mut Vec<u8>,
+) -> Result<(), BadAlloc> {
     vector::assign(counts, body.slots.len(), 0u8)?;
     for &block in &body.layout {
         let mut i = body.blocks[block as usize].first;
@@ -482,6 +502,22 @@ fn slot_exposures(body: &FunctionBody, counts: &mut Vec<u8>) -> Result<(), BadAl
             };
             if inst.op == Opcode::Store {
                 expose(inst.ops[0]);
+            } else if inst.op == Opcode::Call
+                && inst.ops[0].is(ValueKind::Symbol)
+                && inst.flags & IF_SIGNATURE.0 == 0
+                && inst.extra_count != 0
+            {
+                let first = inst.extra_first as usize;
+                let args = &body.operands[first..first + inst.extra_count as usize];
+                if locate(body, args[0]).root.is(ValueKind::Slot)
+                    && !writes_private_result(program, inst.ops[0].index)?
+                {
+                    expose(args[0]);
+                }
+                // Even a second occurrence of the same slot must count.
+                for &value in &args[1..] {
+                    expose(value);
+                }
             } else {
                 let Ok(()) = for_each_operand_const(body, inst, |v| {
                     expose(*v);
@@ -594,7 +630,7 @@ pub fn scalarize_private_snapshots(
                         // record. The caller reads only the selected fields.
                         if size >= plan.extent {
                             if exposures.is_empty() {
-                                slot_exposures(body, &mut exposures)?;
+                                slot_exposures(program, body, &mut exposures)?;
                             }
                             exposures[at.root.index as usize] == 1
                         } else {

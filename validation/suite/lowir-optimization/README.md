@@ -465,6 +465,13 @@ sum once. If the state overlaps the input, later iterations must see
 earlier writes. A zero count allows null pointers. In `replace`, return
 the word copied before the write and leave the new value in memory.
 
+In `628-result-fields`, the private function `produce` fills the last
+two words of a local record. At O3 keep both calls in `record` and pass
+the two words that `sum` reads by value. Check whether the writer can
+expose the result address. The `exclusive_result` promise alone allows
+`publish` to save the pointer. Keep the load in `read_saved` and observe
+the update through the saved pointer.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
