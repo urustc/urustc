@@ -375,6 +375,17 @@ An object returned by value is a read of its storage, not an escape of its
 address. Preserve actual address captures, pointer returns, volatile reads
 and physical frame observations when combining field copies.
 
+In `621-byte-chain`, read the four adjacent bytes in `word` with one
+load. The pointer can have byte alignment and the high bit of the result
+can be set. Keep the volatile access in `observe` and read the original
+first byte in `overwrite` before replacing it. In `low_byte` only the low
+byte survives a merge. Return it without any conversions.
+
+In `621-short-record`, eliminate the local loads and stores in `layout`.
+Both paths initialize exactly six bytes. The last two bytes can arrive
+as one halfword or as two separate stores. The control `cross` writes a
+halfword at offset three. Its high byte must reach the result.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

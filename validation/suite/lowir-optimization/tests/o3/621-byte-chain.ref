@@ -1,0 +1,75 @@
+global @data : obj<5x1> = {
+  u8 0
+  u8 255
+  u8 128
+  u8 0
+  u8 128
+}
+
+function @word(%p : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %bits = load u32 %p
+    %wide = convert zext i64 u32 %bits
+    return i64 %wide
+}
+function @overwrite(%p : ptr) -> u16 [no_inline=yes] {
+  block ^entry:
+    %a = load u8 %p
+    store u8 1, %p
+    %x = convert zext u16 u8 %a
+    %q = index u8 %p, 1
+    %b = load u8 %q
+    %y = convert zext u16 u8 %b
+    %y8 = binary shl u16 %y, 8
+    %bits = binary or u16 %x, %y8
+    return u16 %bits
+}
+function @observe(%p : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %a = load u8 %p
+    %x = convert zext u16 u8 %a
+    %q = index u8 %p, 1
+    %b = load volatile u8 %q
+    %y = convert zext u16 u8 %b
+    %y8 = binary shl u16 %y, 8
+    %bits = binary or u16 %x, %y8
+    %wide = convert zext i64 u16 %bits
+    return i64 %wide
+}
+function @low_byte(%p : ptr, %q : ptr, %whole : i1) -> u8 [no_inline=yes] {
+  block ^entry:
+    branch %whole, ^word, ^pieces
+
+  block ^word:
+    %t1 = load u8 %p
+    jump ^end
+
+  block ^pieces:
+    %a = load typed u8 %q
+    jump ^end
+
+  block ^end:
+    %t3 = phi u8 [^word: %t1, ^pieces: %a]
+    return u8 %t3
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %base = addr @data
+    %p = index u8 %base, 1
+    %a = call i64 @word(%p)
+    %lo1 = call u8 @low_byte(%p, %base, 1)
+    %lo2 = call u8 @low_byte(%p, %base, 0)
+    %b = call u16 @overwrite(%p)
+    %c = call i64 @observe(%p)
+    %ok1 = cmp eq i64 %a, 2147516671
+    %ok2 = cmp eq u16 %b, 33023
+    %ok3 = cmp eq i64 %c, 32769
+    %both = binary and i1 %ok1, %ok2
+    %ok4 = cmp eq u8 %lo1, 255
+    %ok5 = cmp eq u8 %lo2, 0
+    %word_ok = binary and i1 %ok3, %both
+    %low_ok = binary and i1 %ok4, %ok5
+    %all = binary and i1 %word_ok, %low_ok
+    %code = select i32 %all, 0, 1
+    return i32 %code
+}

@@ -123,7 +123,71 @@ fn split_word(f: Field, size: u64) -> bool {
         && f.offset + 12 <= size
 }
 
+// A six-byte record, for example, can use a four-byte field and a
+// two-byte field. Keep the ordinary eightbyte masks for full chunks.
+// Never split a scalar or widen a copy beyond the bytes it covers.
+fn pack_short_tail(facts: &mut SlotFacts, size: u64) -> Result<(), BadAlloc> {
+    let tail = size % 8;
+    if !matches!(tail, 3 | 5 | 6 | 7) || facts.partial || !facts.indexed.is_empty() {
+        return Ok(());
+    }
+    let mut pack = 0;
+    for bytes in [4u64, 2, 1] {
+        if tail & bytes == 0 {
+            continue;
+        }
+        let end = size & !(bytes - 1);
+        let start = end - bytes;
+        let mut seen = start;
+        let mut overlap = false;
+        for f in &facts.fields {
+            let upper = f.offset.saturating_add(storage_bytes(f.r#type));
+            if f.offset >= end || upper <= start {
+                continue;
+            }
+            if f.offset < start || upper > end || !f.r#type.is_integer() {
+                return Ok(());
+            }
+            overlap |= f.offset < seen;
+            seen = upper;
+        }
+        let mut copied = false;
+        for &(left, right) in &facts.spans {
+            if left < end && right > start {
+                if left > start || right < end {
+                    return Ok(());
+                }
+                copied = true;
+            }
+        }
+        if overlap || (copied && seen > start) {
+            pack |= bytes;
+        }
+    }
+    if pack != 0 {
+        for bytes in [4u64, 2, 1] {
+            if pack & bytes == 0 {
+                continue;
+            }
+            let end = size & !(bytes - 1);
+            let start = end - bytes;
+            facts.fields.retain(|f| f.offset < start || f.offset >= end);
+            vector::push(
+                &mut facts.fields,
+                Field {
+                    offset: start,
+                    r#type: filler_type(bytes),
+                    packed: true,
+                },
+            )?;
+        }
+        sort::sort(&mut facts.fields, |x, y| x.offset < y.offset);
+    }
+    Ok(())
+}
+
 fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAlloc> {
+    pack_short_tail(facts, size)?;
     let mut needed = 0u64;
     for i in 0..facts.fields.len() {
         let f = facts.fields[i];
