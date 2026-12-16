@@ -109,7 +109,7 @@ pub(super) fn narrow_to_u32(insts: &mut [Inst], k: u32, r: Reg, end: u32) -> boo
         _ => false,
     }
 }
-pub fn fuse_adds_and_extensions(function: &mut Function) -> u32 {
+pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool) -> u32 {
     let insts = &mut function.insts;
     let mut removed = 0u32;
     for block in &function.blocks {
@@ -125,7 +125,7 @@ pub fn fuse_adds_and_extensions(function: &mut Function) -> u32 {
             } else {
                 kNoReg
             };
-            if fuse_scaled_add(insts, i, end) {
+            if fuse_scaled_add(insts, i, end, if returns { &function.blocks } else { &[] }) {
                 known &= !(1u32 << scaled);
                 removed = removed.wrapping_add(1);
                 continue;

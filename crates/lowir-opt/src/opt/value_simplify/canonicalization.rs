@@ -98,6 +98,46 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         }
         Ok(false)
     }
+    // A comparison can be constant even when the value at the join
+    // is not. Check each literal with the original predicate and width.
+    fn compare_join(
+        &self,
+        x: Value,
+        ty: Type,
+        pred: ComparePredicate,
+        right: &Constant,
+    ) -> Result<Option<Constant>, BadAlloc> {
+        let Some(def) = self.producer_view(x) else {
+            return Ok(None);
+        };
+        if def.r#type != ty {
+            return Ok(None);
+        }
+        let inputs = match def.op {
+            Opcode::Select => [def.ops[1], def.ops[2]],
+            Opcode::Phi if def.extra_count == 4 => {
+                let first = def.extra_first as usize;
+                let pairs = &self.body().operands[first..first + 4];
+                [pairs[1], pairs[3]]
+            }
+            _ => return Ok(None),
+        };
+        let mut value = *right;
+        let mut a = *right;
+        let mut b = *right;
+        if inputs[1].is(ValueKind::Integer)
+            && literal_constant(self.body(), inputs[0], &mut value)
+            && fold_compare(pred, ty, &value, right, &mut a)?
+            && literal_constant(self.body(), inputs[1], &mut value)
+            && fold_compare(pred, ty, &value, right, &mut b)?
+            && a.bits.low == b.bits.low
+        {
+            Ok(Some(a))
+        } else {
+            Ok(None)
+        }
+    }
+
     pub(super) fn compare_identity(
         &mut self,
         id: InstId,
@@ -219,6 +259,14 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         let mut cy = cx;
         let lx = self.constant(x, r#type, &mut cx);
         let ly = self.constant(y, r#type, &mut cy);
+        if ly
+            && r#type.is_integer()
+            && self.c.level >= 3
+            && let Some(answer) = self.compare_join(x, r#type, pred, &cy)?
+        {
+            *out = self.literal(answer)?;
+            return Ok(true);
+        }
         if (ly
             && is_integer(r#type, &{ cy }, 0)
             && matches!(pred, ComparePredicate::Ult | ComparePredicate::Uge))
@@ -393,6 +441,66 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         Ok(false)
     }
 
+    // Truncating a shifted word observes only a slice of the bits. Trace
+    // that slice through the packing operations to the original scalar.
+    fn packed_scalar(&self, shift: &Instruction, target: Type) -> Option<Value> {
+        use super::super::lowir_types_h::integer_bits as width_of;
+        let mut ty = shift.r#type;
+        if !matches!(BinaryOp(shift.sub), BinaryOp::UShr | BinaryOp::Shr)
+            || !shift.ops[1].is(ValueKind::Integer)
+            || !ty.is_integer()
+            || !target.is_integer()
+        {
+            return None;
+        }
+        let width = width_of(ty.kind());
+        let bits = width_of(target.kind());
+        let mut start = self.body().literals[shift.ops[1].index as usize].low;
+        if width > 64 || bits >= width || start > u64::from(width - bits) {
+            return None;
+        }
+        let mut v = shift.ops[0];
+        // A byte-packed word has up to one OR per additional byte.
+        // Also allow a shift and extensions through an intermediate word.
+        for _ in 0..(width / 8 + 2) {
+            if !v.is(ValueKind::Temp) {
+                return None;
+            }
+            if start == 0 && ty == target && self.body().temps[v.index as usize].r#type == target {
+                return Some(v);
+            }
+            let d = self.producer_view(v)?;
+            if d.r#type != ty {
+                return None;
+            }
+            if d.op == Opcode::Convert && ConvertOp(d.sub) == ConvertOp::ZExt {
+                ty = convert_source_type(d);
+                if !ty.is_integer() || u64::from(width_of(ty.kind())) < start + u64::from(bits) {
+                    return None;
+                }
+                v = d.ops[0];
+            } else if d.op == Opcode::Binary && BinaryOp(d.sub) == BinaryOp::Or {
+                let mask = ((1u64 << bits) - 1) << start;
+                v = if self.possible_bits(d.ops[1], ty, 0) & mask == 0 {
+                    d.ops[0]
+                } else if self.possible_bits(d.ops[0], ty, 0) & mask == 0 {
+                    d.ops[1]
+                } else {
+                    return None;
+                };
+            } else if d.op == Opcode::Binary
+                && BinaryOp(d.sub) == BinaryOp::Shl
+                && d.ops[1].is(ValueKind::Integer)
+            {
+                start = start.checked_sub(self.body().literals[d.ops[1].index as usize].low)?;
+                v = d.ops[0];
+            } else {
+                return None;
+            }
+        }
+        None
+    }
+
     pub(super) fn convert_identity(&mut self, id: InstId, out: &mut Value) -> bool {
         let inst = *self.inst(id);
         let op = ConvertOp(inst.sub);
@@ -456,6 +564,14 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         } else {
             None
         };
+        if let Some(def) = def
+            && def.op == Opcode::Binary
+            && self.c.level >= 3
+            && let Some(value) = self.packed_scalar(&def, inst.r#type)
+        {
+            *out = value;
+            return true;
+        }
         if let Some(def) = def
             && def.op == Opcode::Convert
             && matches!(ConvertOp(def.sub), ConvertOp::ZExt | ConvertOp::SExt)

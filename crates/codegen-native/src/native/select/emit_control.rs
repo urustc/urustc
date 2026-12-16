@@ -558,7 +558,8 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(forward_return_slots(self.out()));
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
             fuse_copies_into_lea(self.out());
-            fuse_adds_and_extensions(self.out());
+            let returns = self.state_.level_ >= 3 && !self.state_.i386_;
+            fuse_adds_and_extensions(self.out(), returns);
             drop_redundant_tests(self.out(), false);
             crate::compat::cpp_try!(drop_redundant_copies(self.out()));
             fold_call_targets(self.out());

@@ -77,6 +77,13 @@ In `byte` the high bit of the low byte can differ from the sign bit of
 the full word. In `changed` the second decision uses a call result.
 Check those cases even if you choose a different instruction sequence.
 
+In `502-scaled-return` at O3, compute the sum in `scaled` and the
+in-range arm of `checked` without a separate multiply. A scaled
+address calculation can include the addition. Check what remains
+live at the return, even if several paths share that return. In
+`save`, the volatile store must still receive the scaled value.
+The driver also checks a sum that wraps at 32 bits.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

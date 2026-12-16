@@ -554,6 +554,16 @@ In `shared`, both arms use the same byte. The overwrite in the entry
 block forces the read to stay before the branch. Read the byte once
 and use its value on either arm.
 
+In `636-packed-fields`, consider the result of each comparison for
+both possible tags, even when the tag itself is unknown. At O3 only
+the input comparison in `choose` is needed. Check the predicate and
+width carefully. The two arms of `negative` have different signs.
+
+In `rank` and `flag`, recover the original scalar when the extracted
+bits all came from one input. Track the position of those bits across
+shifts and extensions. In `overlap`, a second input can set bits in
+the same byte. The result must include both inputs.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

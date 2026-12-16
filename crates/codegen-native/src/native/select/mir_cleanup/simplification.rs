@@ -1255,7 +1255,21 @@ fn consumes_low32(inst: &Inst, r: Reg) -> bool {
         _ => false,
     }
 }
-fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32) -> bool {
+fn scalar_return(insts: &[Inst], blocks: &[Block], tail: &Inst) -> bool {
+    let ret = if opcode(tail) == Op::Jmp && tail.ops[0].kind == OperandKind::Label {
+        let Some(dest) = blocks.get(tail.ops[0].symbol as usize) else {
+            return false;
+        };
+        if dest.count != 1 || dest.landing {
+            return false;
+        }
+        &insts[dest.first as usize]
+    } else {
+        tail
+    };
+    opcode(ret) == Op::Ret && ret.nops == 1 && plain_gpr(&ret.ops[0]) && ret.ops[0].reg == RAX
+}
+fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32, exits: &[Block]) -> bool {
     let inst = insts[i as usize];
     if (opcode(&inst) != Op::Shl && opcode(&inst) != Op::Imul)
         || inst.nops != 2
@@ -1315,6 +1329,23 @@ fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32) -> bool {
         let mut killed = false;
         for j in k + 1..end.min(k + 16) {
             let next = &insts[j as usize];
+            // A scalar return ends the scaled value's lifetime even
+            // if there is no later definition. MIR may still jump to a
+            // separate return block until branch layout runs.
+            if !exits.is_empty() && b != RAX && b != RDX && scalar_return(insts, exits, next) {
+                killed = true;
+                break;
+            }
+            // A variable shift may read CL without naming it.
+            if b == RCX
+                && matches!(
+                    opcode(next),
+                    Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror
+                )
+                && next.ops[1].kind != OperandKind::Imm
+            {
+                break;
+            }
             if !simple_inst(next) || reads_reg(next, b) {
                 break;
             }
