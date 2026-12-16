@@ -622,6 +622,10 @@ In `645-select-feedback`, the pointer in `count` advances identically
 whether or not the count increases. Use a select for the count at O3.
 In `walk`, the choice of pointer feeds the next load. Keep that branch.
 
+In `646-leaf-calls`, simplify `isolated` even though it has no calls or
+callers. The only use of `bump` takes its address. At O3, fold the known
+callback in `main` and keep the indirect call in the public `dispatch`.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

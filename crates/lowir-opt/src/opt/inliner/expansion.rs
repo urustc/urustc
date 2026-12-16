@@ -2513,6 +2513,26 @@ impl<
         }
         Ok(())
     }
+    fn has_sites(&self, f: usize) -> bool {
+        self.graph_.callee_first[f] != self.graph_.callee_first[f + 1]
+    }
+
+    fn refresh_shape(&mut self, f: usize) -> Result<(), BadAlloc> {
+        let symbol = self.graph_.functions[f];
+        self.shapes_[f] = if self.source_required_ {
+            shape_of::<true>(self.program_, symbol, self.nounwind_, None)?
+        } else {
+            // An isolated body cannot be a caller or a callee in this wave.
+            // Keep address-taken targets because an indirect call may fold.
+            if self.graph_.calls_in[f] == 0 && self.graph_.observed[f] == 0 && !self.has_sites(f) {
+                return Ok(());
+            }
+            let graph = (self.graph_.recursive[f] != 0).then_some(&self.graph_);
+            shape_of::<false>(self.program_, symbol, self.nounwind_, graph)?
+        };
+        Ok(())
+    }
+
     fn run(&mut self) -> Result<(), BadAlloc> {
         if self.source_required_ {
             for at in 0..self.program_.order.len() {
@@ -2551,36 +2571,15 @@ impl<
         }
         for f in 0..self.graph_.functions.len() {
             if !self.source_required_ || self.graph_.calls_in[f] != 0 {
-                let shape = {
-                    if self.source_required_ {
-                        shape_of::<true>(
-                            self.program_,
-                            self.graph_.functions[f],
-                            self.nounwind_,
-                            None,
-                        )
-                    } else {
-                        shape_of::<false>(
-                            self.program_,
-                            self.graph_.functions[f],
-                            self.nounwind_,
-                            if self.graph_.recursive[f] != 0 {
-                                Some(&self.graph_)
-                            } else {
-                                None
-                            },
-                        )
-                    }
-                };
-                self.shapes_[f] = crate::compat::cpp_try!(shape);
+                self.refresh_shape(f)?;
             }
         }
+        let ordinary = !self.source_required_ && self.wave_ == InlineWave::Ordinary;
         for at in 0..self.graph_.bottom_up.len() {
             let f = self.graph_.bottom_up[at] as usize;
             let caller = self.graph_.functions[f];
-            if self.source_required_
-                && self.graph_.callee_first[f] == self.graph_.callee_first[f + 1]
-            {
+            let sites = self.has_sites(f);
+            if !sites && !ordinary {
                 continue;
             }
             if this_adjusting_thunk(self.program_, caller)
@@ -2594,9 +2593,10 @@ impl<
             {
                 continue;
             }
-            let changed = self.process(caller);
-            let changed = crate::compat::cpp_try!(changed);
-            if changed || (!self.source_required_ && self.wave_ == InlineWave::Ordinary) {
+            // Only callers with direct targets need a CFG and loop analysis.
+            // The ordinary wave still simplifies leaves and infers readonly.
+            let changed = sites && self.process(caller)?;
+            if changed || ordinary {
                 if !self.source_required_ || self.caller_cfg_changed_ {
                     crate::compat::cpp_try!((self.simplify_)(
                         self.program_,
@@ -2611,23 +2611,7 @@ impl<
                         & SF_FORCE_INLINE.0)
                         != 0
                 {
-                    let shape = {
-                        if self.source_required_ {
-                            shape_of::<true>(self.program_, caller, self.nounwind_, None)
-                        } else {
-                            shape_of::<false>(
-                                self.program_,
-                                caller,
-                                self.nounwind_,
-                                if self.graph_.recursive[f] != 0 {
-                                    Some(&self.graph_)
-                                } else {
-                                    None
-                                },
-                            )
-                        }
-                    };
-                    self.shapes_[f] = crate::compat::cpp_try!(shape);
+                    self.refresh_shape(f)?;
                 }
                 if !self.source_required_ {
                     crate::compat::cpp_try!(infer_optimized_readonly(self.program_, caller));
