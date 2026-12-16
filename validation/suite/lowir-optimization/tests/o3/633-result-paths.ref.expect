@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# Let the short path clear adjacent words without merging the payload.
+none(phi) in @make
+# Only the tag and the shared word are needed before the branch.
+count(load) <= 2 in @read ^entry
+count(call @make) == 1 in @read

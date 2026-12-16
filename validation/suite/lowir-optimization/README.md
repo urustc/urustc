@@ -521,6 +521,18 @@ when the input is the smallest or largest signed integer. In `wide`
 the select tests whether the whole condition is nonzero. Even the
 value 2 must produce true.
 
+In `633-result-paths`, the short path through `make` writes two trailing
+zeros. At O3 let the native generator see those constant stores together
+by avoiding a separate phi for every field. Both branches must still
+write the complete result. The incoming edges are listed in different
+orders in the phis.
+
+In `read` load at most the tag and the common word before branching.
+Only one arm needs the last two words. If you delay those reads, they
+must still see the values from the call before the volatile overwrite.
+In `again` the second call replaces the result before the branch, so
+the first result's fields must be read before that call.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

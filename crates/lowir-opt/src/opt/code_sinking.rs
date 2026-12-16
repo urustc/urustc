@@ -160,22 +160,47 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         handler_reader: &mut [BlockId],
         lowest: &mut [BlockId],
         (moves, moved): (&mut Vec<Move>, &mut [u8]),
-        (order, b): (&mut Vec<InstId>, BlockId),
+        (order, b, defer): (&mut Vec<InstId>, BlockId, bool),
     ) -> Result<(), BadAlloc> {
         let traversal = crate::compat::cpp_try!(
             InstructionWindow::new(body).collect_order(body.blocks[b as usize].first, order)
         );
+        // Only move a stack read across the final branch. The reverse
+        // walk stops considering loads at the first possible barrier.
+        let end = &body.instructions[body.blocks[b as usize].last as usize];
+        let mut clear = defer && end.op == Opcode::Branch && reached.is_empty();
         for (id, inst) in traversal.items().rev() {
             if inst.op == Opcode::Phi {
                 continue;
             }
             let mut at = b;
-            if is_pure(inst)
+            let pure = is_pure(inst);
+            if clear && !pure && inst.op != Opcode::Branch {
+                clear = inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0;
+            }
+            if (pure || clear && inst.op == Opcode::Load)
                 && inst.result != kNoId
                 && lowest[inst.result as usize] != kNoId
                 && lowest[inst.result as usize] != b
             {
-                at = Self::place(cfg, forest, loop_depth, b, lowest[inst.result as usize]);
+                let user = lowest[inst.result as usize];
+                if pure {
+                    at = Self::place(cfg, forest, loop_depth, b, user);
+                } else if (user == end.ops[1].index || user == end.ops[2].index)
+                    && cfg.pred_count(user) == 1
+                    && inst.r#type.is_integer()
+                {
+                    let addr = super::loops_cpp::locate(body, inst.ops[0]);
+                    if addr.root.is(ValueKind::Slot) && addr.known && addr.offset >= 0 {
+                        let slot = body.slots[addr.root.index as usize].r#type;
+                        if slot.is_object()
+                            && addr.offset as u64 + storage_bytes(inst.r#type)
+                                <= storage_bytes(slot)
+                        {
+                            at = Self::place(cfg, forest, loop_depth, b, user);
+                        }
+                    }
+                }
             }
             if at != b {
                 crate::compat::cpp_try!(vector::push(
@@ -236,10 +261,12 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         for m in first..last {
             self.first_read[body.instructions[self.moves[m].inst as usize].result as usize] = end;
         }
+        let mut after_phis = 0;
         for k in (0..end.wrapping_add(1)).rev() {
             let inst = &body.instructions[self.order[k as usize] as usize];
             if inst.op == Opcode::Phi {
-                continue;
+                after_phis = k + 1;
+                break;
             }
             crate::compat::cpp_try!(for_each_operand_const(body, inst, |v| {
                 if v.kind == ValueKind::Temp && self.first_read[v.index as usize] != kNoId {
@@ -250,7 +277,13 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         }
         for m in first..last {
             let inst = &body.instructions[self.moves[m].inst as usize];
-            let mut position = self.first_read[inst.result as usize];
+            // A store or call in the successor can change even a local
+            // slot. Read on entry, before its first non-phi instruction.
+            let mut position = if inst.op == Opcode::Load {
+                after_phis
+            } else {
+                self.first_read[inst.result as usize]
+            };
             let reader = if exit_at == kNoId {
                 kNoId
             } else {
@@ -286,7 +319,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         Ok(())
     }
 
-    fn run(&mut self) -> Result<bool, BadAlloc> {
+    fn run(&mut self, defer: bool) -> Result<bool, BadAlloc> {
         if self.c.body().layout.len() == 1 {
             return Ok(false);
         }
@@ -377,7 +410,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                     &mut self.handler_reader,
                     &mut self.lowest,
                     (&mut self.moves, &mut self.moved),
-                    (&mut self.order, block),
+                    (&mut self.order, block, defer),
                 );
                 crate::compat::cpp_try!(settled);
             }
@@ -634,7 +667,13 @@ pub static SCHEDULE_INTEGER_VALUES: PassFunction = PassFunction {
 
 pub fn sink_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = CodeSinking::new(context);
-    pass.run()
+    pass.run(false)
+}
+pub static SINK_BRANCH_VALUES: PassFunction = PassFunction {
+    run: sink_branch_values,
+};
+fn sink_branch_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    CodeSinking::new(context).run(true)
 }
 
 pub fn schedule_integer_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {

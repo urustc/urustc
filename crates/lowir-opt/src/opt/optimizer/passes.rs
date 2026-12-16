@@ -1680,7 +1680,15 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
-    changed = crate::compat::cpp_try!(run_pass(context, &SINK_VALUES, c"sink_values")) || changed;
+    let sink = if options.level >= 3
+        && !context.body.slots.is_empty()
+        && context.program().target == Target::Linux
+    {
+        &super::code_sinking_cpp::SINK_BRANCH_VALUES
+    } else {
+        &SINK_VALUES
+    };
+    changed = run_pass(context, sink, c"sink_values")? || changed;
     changed = crate::compat::cpp_try!(run_pass(
         context,
         &SCHEDULE_INTEGER_VALUES,
@@ -1733,6 +1741,19 @@ fn finish_optimization_passes(
     if options.level >= 2 && run_pass(context, &JOIN_BRANCH_TESTS, c"join_branch_tests")? {
         run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        changed = true;
+    }
+    if options.level >= 3
+        && !options.minimize_size
+        && copies_code(context)
+        && context.program().target == Target::Linux
+        && run_pass(
+            context,
+            &super::copy_coalescing_cpp::SPLIT_RESULT_STORES,
+            c"split_result_stores",
+        )?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         changed = true;
     }
     if options.level >= 3

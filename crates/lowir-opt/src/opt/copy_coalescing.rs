@@ -1745,3 +1745,7 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
 #[path = "copy_coalescing/result_copies.rs"]
 mod result_copies;
 pub(super) use result_copies::{FORWARD_RESULTS, initializes_result};
+
+#[path = "copy_coalescing/result_edges.rs"]
+mod result_edges;
+pub(super) use result_edges::SPLIT_RESULT_STORES;
