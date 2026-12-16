@@ -40,17 +40,36 @@ function @observed(%p : ptr) -> i32 [no_inline=yes] {
     return i32 %bits
 }
 
+function @both(%p : ptr, %out : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %bytes = load v128 %p
+    %zero = load v128 @zeroes
+    %negative = vector pcmpgtb %zero, %bytes
+    %bits = vector pmovmskb %negative
+    store v128 %negative, %out
+    return i32 %bits
+}
+
 function @main() -> i32 [role=entry] {
+  slot $flags : obj<16x16>
   block ^entry:
     %p = addr @input
     %a = call i32 @signs(%p)
     %b = call i32 @less_than_one(%p)
     %c = call i32 @observed(%p)
+    %out = addr $flags
+    %d = call i32 @both(%p, %out)
+    %first = load u8 %out
+    %lane = convert zext i32 u8 %first
+    %lerr = binary xor i32 %lane, 255
+    %derr = binary xor i32 %d, 32773
     %aerr = binary xor i32 %a, 32773
     %berr = binary xor i32 %b, 65533
     %cerr = binary xor i32 %c, 32773
     %ab = binary or i32 %aerr, %berr
-    %all = binary or i32 %ab, %cerr
+    %cd = binary or i32 %cerr, %derr
+    %masks = binary or i32 %ab, %cd
+    %all = binary or i32 %masks, %lerr
     %ok = cmp eq i32 %all, 0
     %rc = select i32 %ok, 0, 1
     return i32 %rc

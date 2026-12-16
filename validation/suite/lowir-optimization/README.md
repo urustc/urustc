@@ -375,6 +375,31 @@ An object returned by value is a read of its storage, not an escape of its
 address. Preserve actual address captures, pointer returns, volatile reads
 and physical frame observations when combining field copies.
 
+In `610-read-only-pointer`, two fields are read through a private pointer.
+At O3, pass the field values directly and remove the caller's temporary
+stores. At O0, preserve the original pointer call. See
+`610-private-pointer-controls` for cases involving writes, escaping pointers,
+aliases, recursion, indirect calls, volatile loads and conditional reads.
+Keep their observable memory behavior.
+
+In `610-aggregate-field-limit`, only the two ends of a 64-word copy are
+read. Extract those words without copying the whole object. Keep the
+larger control compact. In `610-unrolled-byte-copy`, use one load for
+`read_word` and preserve the individual volatile reads in `observe`.
+
+In `620-byte-mask`, each lane of `0 > byte` has the sign bit of the
+original signed byte. Use a single vector operation and one load in
+`signs`. The same shortcut would mishandle zero in `less_than_one`.
+Preserve the volatile load in `observed`. In `both`, the caller reads
+the comparison lanes too. The first input byte is 128, so its output
+lane must be 255.
+
+In `620-cold-result`, `grow` reads a checked result from a local slot.
+At O3, eliminate the call to `pair` and the loads and stores in `grow`.
+Keep the two calls to `grow` in `main`. The control marks the helper
+`cold_pair` itself cold. Keep that call in `slow`. The executable checks
+both ordinary and overflowing inputs.
+
 In `621-byte-chain`, read the four adjacent bytes in `word` with one
 load. The pointer can have byte alignment and the high bit of the result
 can be set. Keep the volatile access in `observe` and read the original
