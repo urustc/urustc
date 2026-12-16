@@ -1586,7 +1586,7 @@ impl Layouts {
                     if layout.inhabited()
                         && graph.role(crate::names::source_bindings::Role::UnsafeCell) != Some(def)
                     {
-                        self.record_carrier(types, aggregates, ty, index, graph);
+                        self.record_carrier(types, aggregates, ty, index, graph, layout);
                     }
                     layout
                 }

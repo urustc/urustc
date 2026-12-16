@@ -207,7 +207,9 @@ impl Layouts {
             fields.all(|field| {
                 self.get(aggregates.field_type(ty, field))
                     .is_some_and(|layout| {
-                        layout.inhabited() && layout.size == 0 && layout.align() == 1
+                        layout.size == 0
+                            && layout.align() == 1
+                            && (layout.inhabited() || graph.compact_layout())
                     })
             })
         };
@@ -261,9 +263,19 @@ impl Layouts {
             }
             let primary = nominal.variants.start + u32::from(!from_first);
             self.nullable.insert(ty, Nullable { carrier, primary });
-            if source && let Some(remaining) = remaining {
-                // The alternate variant consumes one invalid value. A
-                // containing enum can still reserve from the rest.
+            // An impossible zero-sized alternate, as in Result<Infallible, E>,
+            // never stores its tag. A surrounding enum can reuse that value.
+            if alternate_empty
+                && graph.compact_layout()
+                && alternate.fields.clone().any(|field| {
+                    !self
+                        .get(aggregates.field_type(ty, field))
+                        .unwrap()
+                        .inhabited()
+                })
+            {
+                self.carriers.insert(ty, niche);
+            } else if source && let Some(remaining) = remaining {
                 self.carriers.insert(ty, remaining);
             }
             layout.flags |= INHABITED;
@@ -357,6 +369,62 @@ impl Layouts {
         Some(())
     }
 
+    // Compact enums encode a niche at byte zero. A record can expose the
+    // niche of its leading field. Its last field can also move to the front
+    // if its padded size fits without growing the record or changing alignment.
+    fn compact_carrier(
+        &mut self,
+        types: &Types,
+        aggregates: &Aggregates,
+        graph: &Graph,
+        ty: TypeId,
+        fields: std::ops::Range<u32>,
+        record: Layout,
+    ) -> Option<Niche> {
+        let mut tail = None;
+        let mut last_offset = 0;
+        let mut movable = true;
+        for field in fields.clone() {
+            let field_ty = aggregates.field_type(ty, field);
+            let layout = self.get(field_ty)?;
+            if layout.size == 0 {
+                movable = false;
+                continue;
+            }
+            let offset = self.field_offset(ty, field);
+            if offset == 0 {
+                if let Some(niche) = self.field_niche(types, aggregates, field_ty, layout, graph) {
+                    return Some(niche);
+                }
+            } else if offset > last_offset {
+                last_offset = offset;
+                tail = Some((field, field_ty, layout));
+            }
+        }
+        if !movable {
+            return None;
+        }
+        let (field, field_ty, layout) = tail?;
+        let shift = align_up(layout.size, record.align())?;
+        if last_offset.checked_add(shift)? != record.size {
+            return None;
+        }
+        let niche = self.field_niche(types, aggregates, field_ty, layout, graph)?;
+        let offsets = if let Some(&(start, base)) = self.applied_offsets.get(&ty) {
+            &mut self.applied_field_offsets[(start + fields.start - base) as usize..]
+        } else {
+            &mut self.field_offsets[fields.start as usize..]
+        };
+        for (index, id) in fields.enumerate() {
+            offsets[index] = if id == field {
+                0
+            } else {
+                offsets[index] + shift
+            };
+        }
+        Some(niche)
+    }
+
     pub(super) fn record_carrier(
         &mut self,
         types: &Types,
@@ -364,6 +432,7 @@ impl Layouts {
         ty: TypeId,
         index: u32,
         graph: &Graph,
+        record: Layout,
     ) {
         let nominal = &aggregates.nominals[index as usize];
         let repr = nominal.repr;
@@ -380,6 +449,19 @@ impl Layouts {
         let [variant] = aggregates.variants(index) else {
             return;
         };
+        if graph.compact_layout()
+            && !repr.c
+            && !repr.transparent
+            && types.sized(nominal.ty)
+            && variant.fields.len() > 1
+        {
+            if let Some(niche) =
+                self.compact_carrier(types, aggregates, graph, ty, variant.fields.clone(), record)
+            {
+                self.carriers.insert(ty, niche);
+            }
+            return;
+        }
         let mut fields = variant.fields.clone();
         while let Some(field) = fields.next() {
             let field_ty = aggregates.field_type(ty, field);
@@ -431,10 +513,23 @@ impl Layouts {
         &mut self,
         types: &Types,
         aggregates: &Aggregates,
-        ty: TypeId,
+        mut ty: TypeId,
         layout: Layout,
         graph: &Graph,
     ) -> Option<Niche> {
+        if graph.compact_layout() {
+            // The caller can see an opaque return type while the function
+            // builds its concrete value. Both must encode the enclosing
+            // enum using the same storage, including its invalid values.
+            while matches!(types.get(ty), Shape::Opaque(..) | Shape::Projection(..)) {
+                ty = types.revealed(ty)?;
+            }
+            // The data pointer is non-null even when a reference has a
+            // second word of slice length or vtable metadata.
+            if matches!(types.get(ty), Shape::Reference(..)) {
+                return Some(Niche::Single(Carrier::new(ty, 0)));
+            }
+        }
         if let Some(niche) = self.scalar_niche(types, ty, graph.has_source_sysroot()) {
             return Some(niche);
         }
