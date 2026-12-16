@@ -509,6 +509,18 @@ mismatch determines the score. In `retained` the same predicate is
 false on one incoming edge and true on another. In `guarded` a mismatch
 on the first byte must skip the volatile store.
 
+In `632-boolean-ranges`, `name` recognizes digits, letters and underscore.
+At O2 and O3 use at most three comparisons and no branches or selects.
+Look for two equal-length ranges where setting one bit maps every
+element of one range to the corresponding element of the other.
+In `cross` only the starts have this property. Check all 256 byte
+values to see why the same rewrite would be wrong there.
+
+Use one comparison for the signed interval in `window`, including
+when the input is the smallest or largest signed integer. In `wide`
+the select tests whether the whole condition is nonzero. Even the
+value 2 must produce true.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

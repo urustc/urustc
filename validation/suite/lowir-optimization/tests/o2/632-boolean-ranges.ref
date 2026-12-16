@@ -1,0 +1,90 @@
+function @name(%x : u8) -> i1 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u8 %x, 48
+    %t2 = cmp ule u8 %t1, 9
+    %d = convert trunc i1 i64 %t2
+    %t4 = binary or u8 %x, 32
+    %t5 = binary sub u8 %t4, 97
+    %t6 = cmp ule u8 %t5, 25
+    %t7 = convert trunc i1 i64 %t6
+    %any = binary or i1 %d, %t7
+    %eq = cmp eq u8 %x, 95
+    %other = convert trunc i1 i64 %eq
+    %ok = binary or i1 %any, %other
+    return i1 %ok
+}
+function @window(%x : i32) -> i1 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub i32 %x, -23
+    %t2 = cmp ule i32 %t1, 65
+    %both = convert trunc i1 i64 %t2
+    return i1 %both
+}
+function @cross(%x : u8) -> i1 [no_inline=yes] {
+  block ^entry:
+    %p = binary sub u8 %x, 6
+    %q = binary sub u8 %x, 14
+    %u = cmp ule u8 %p, 3
+    %v = cmp ule u8 %q, 3
+    %a = convert trunc i1 i64 %u
+    %b = convert trunc i1 i64 %v
+    %either = binary or i1 %a, %b
+    return i1 %either
+}
+function @wide(%x : i64) -> i1 [no_inline=yes] {
+  block ^entry:
+    %ok = select i1 %x, 1, 0
+    return i1 %ok
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %even = call i1 @wide(2)
+    %small = call i1 @window(-2147483648)
+    %large = call i1 @window(2147483647)
+    %bad = binary or i1 %small, %large
+    %none = cmp eq i1 %bad, 0
+    %yes = cmp eq i1 %even, 1
+    %ok = binary and i64 %none, %yes
+    branch %ok, ^loop, ^fail
+
+  block ^loop:
+    %i = phi i32 [^entry: 0, ^step: %next]
+    %x = convert trunc u8 i32 %i
+    %s = binary sub i32 %i, 128
+    %n = call i1 @name(%x)
+    %w = call i1 @window(%s)
+    %c = call i1 @cross(%x)
+    %upper = binary and u8 %x, 223
+    %letter = binary sub u8 %upper, 65
+    %digit = binary sub u8 %x, 48
+    %a = cmp ult u8 %letter, 26
+    %b = cmp ult u8 %digit, 10
+    %d = cmp eq u8 %x, 95
+    %ab = binary or i64 %a, %b
+    %abc = binary or i64 %d, %ab
+    %expect_n = convert trunc i1 i64 %abc
+    %diff = binary sub i32 %i, 105
+    %in = cmp ult i32 %diff, 66
+    %expect_w = convert trunc i1 i64 %in
+    %base = binary sub u8 %x, 6
+    %clear = binary and u8 %base, 247
+    %near = cmp ult u8 %clear, 4
+    %expect_c = convert trunc i1 i64 %near
+    %one = cmp eq i1 %n, %expect_n
+    %two = cmp eq i1 %w, %expect_w
+    %three = cmp eq i1 %c, %expect_c
+    %pair = binary and i64 %one, %two
+    %all = binary and i64 %three, %pair
+    branch %all, ^step, ^fail
+
+  block ^step:
+    %next = binary add i32 %i, 1
+    %more = cmp ult i32 %next, 256
+    branch %more, ^loop, ^pass
+
+  block ^pass:
+    return i32 0
+
+  block ^fail:
+    return i32 1
+}

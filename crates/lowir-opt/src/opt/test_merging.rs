@@ -1566,13 +1566,22 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 }
                 if !self.join {
                     if inst.op == Opcode::Select {
-                        changed = (inst.r#type.kind() == TypeKind::I64
-                            && self.merge_select(b, before, i)?)
-                            || self.merge_nested(b, before, i)?
+                        changed = match inst.r#type.kind() {
+                            TypeKind::I1 => self.boolean_select(i),
+                            TypeKind::I64 => self.merge_select(b, before, i)?,
+                            _ => false,
+                        } || self.merge_nested(b, before, i)?
                             || self.move_bit(b, before, i)?
                             || changed;
-                    } else if inst.op == Opcode::Binary && BinaryOp(inst.sub) == BinaryOp::Or {
-                        changed = self.unite_masks(b, before, i)? || changed;
+                    } else if inst.op == Opcode::Binary {
+                        let op = BinaryOp(inst.sub);
+                        if inst.r#type.kind() == TypeKind::I1
+                            && matches!(op, BinaryOp::And | BinaryOp::Or)
+                        {
+                            changed = self.merge_boolean(b, before, i)? || changed;
+                        } else if op == BinaryOp::Or {
+                            changed = self.unite_masks(b, before, i)? || changed;
+                        }
                     }
                 }
                 before = i;
@@ -1611,3 +1620,6 @@ pub static MERGE_VALUE_TESTS: PassFunction = PassFunction {
 pub static JOIN_BRANCH_TESTS: PassFunction = PassFunction {
     run: join_branch_tests,
 };
+
+#[path = "test_merging/boolean.rs"]
+mod boolean;
