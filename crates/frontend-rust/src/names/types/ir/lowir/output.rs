@@ -432,6 +432,13 @@ impl Program {
 
     pub(super) fn internal_procedure(&self, symbol: Symbol, defined: bool) -> bool {
         match symbol {
+            // Joined units share one object. Rust linkage names connect crates
+            // within that object. Only native exports need external callers.
+            // Weak definitions are handled first by both writers.
+            Symbol::Rust(def) if self.joined && defined => {
+                self.native_exports.binary_search(&def).is_err()
+            }
+            Symbol::Drop(_) | Symbol::RemF32 | Symbol::RemF64 => self.joined && defined,
             Symbol::ReadSliceCursor | Symbol::X86Immediate(_) => true,
             Symbol::Rust(def) => {
                 self.intrinsic_ordinals.contains_key(&def)

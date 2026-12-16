@@ -1048,7 +1048,7 @@ impl Graph {
             .into());
         }
         library.names.extend(specialization_names);
-        program.set_linkage_symbols(prefix, library.names);
+        program.set_linkage_symbols(prefix, library.names, library.exports);
         if let Err(def) = program.reconcile_exact_symbols(&symbol_collision_sites) {
             return Err(symbol_collision_sites.remove(&def).unwrap());
         }

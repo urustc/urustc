@@ -148,6 +148,7 @@ pub(crate) struct Program {
     pub(super) owned_closure_names: HashMap<DefId, (DefId, bool)>,
     pub(super) recipe_numbers: Vec<u32>,
     pub(super) linkage_symbols: HashMap<DefId, Box<str>>,
+    pub(super) native_exports: Vec<DefId>,
     pub(super) renamed_symbols: Option<Box<HashMap<GeneratedSymbol, Box<str>>>>,
     pub(super) object_symbols: Option<Box<HashMap<DefId, Box<str>>>>,
     pub(super) constants: Vec<ConstantObject>,
@@ -216,7 +217,10 @@ impl Program {
         &mut self,
         prefix: Option<Box<str>>,
         names: HashMap<DefId, Box<str>>,
+        mut native_exports: Vec<DefId>,
     ) {
+        native_exports.sort_unstable();
+        self.native_exports = native_exports;
         self.library_prefix = prefix;
         self.linkage_symbols = names;
     }
