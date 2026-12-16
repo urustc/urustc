@@ -451,6 +451,12 @@ the input to the subtraction is at least two. Keep the zero case in
 `wrap`, where the larger bias can wrap, and take the tag and payload
 from their respective words in `separate`.
 
+In `626-nested-fields`, three paths supply words through two joins.
+Only the second byte of the selected word reaches the result. At O3
+let `field` read the byte directly on each path. In `observed`, keep
+the volatile 32-bit access on the second path at its original width.
+Avoid reads on paths that the input did not take.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

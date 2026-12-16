@@ -291,19 +291,43 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         // element references or iterators.
         let cut = self.body().instructions[id as usize];
         let (mut bits, mut width, mut count, mut word) = (0, 0, 0, Value::none());
-        if !self.cut_of(&cut, &mut bits, &mut width, &mut count, &mut word)?
-            || self.producer(word).is_none()
-            || self.producer(word).unwrap().op != Opcode::Phi
-            || self.readers(word)? != 1
-        {
+        if !self.cut_of(&cut, &mut bits, &mut width, &mut count, &mut word)? {
             return Ok(false);
         }
-        let wide = convert_source_type(&cut);
-        let phi_id = self.body().temps[word.index as usize].def;
-        let phi = self.body().instructions[phi_id as usize];
-        if phi.r#type != wide || phi.extra_count == 0 || phi.extra_count > 2 * kFieldPhiInputs {
+        let Some(phi) = self.producer(word) else {
+            return Ok(false);
+        };
+        if phi.op != Opcode::Phi || self.readers(word)? != 1 {
             return Ok(false);
         }
+        // A chain of joins can carry a whole word to a single field
+        // access. Validate the whole tree before rewriting any of it,
+        // charging every incoming edge against the same input limit.
+        let mut inputs = kFieldPhiInputs;
+        if !self.projectable_phi(&phi, convert_source_type(&cut), bits, &mut inputs)? {
+            return Ok(false);
+        }
+        let made = self.project_phi(word, &cut, bits, width, count)?;
+        let mut copy = make_instruction(Opcode::Copy, cut.r#type);
+        copy.result = cut.result;
+        copy.ops[0] = Value::temp(self.body().instructions[made as usize].result);
+        copy.location = cut.location;
+        copy.next = self.body().instructions[id as usize].next;
+        self.body_mut().instructions[id as usize] = copy;
+        Ok(true)
+    }
+    fn projectable_phi(
+        &mut self,
+        phi: &Instruction,
+        wide: Type,
+        bits: u32,
+        inputs: &mut u32,
+    ) -> Result<bool, BadAlloc> {
+        let edges = phi.extra_count / 2;
+        if phi.r#type != wide || edges == 0 || edges > *inputs {
+            return Ok(false);
+        }
+        *inputs -= edges;
         for k in (0..phi.extra_count.saturating_sub(1)).step_by(2) {
             let body = self.body();
             let end = body.instructions[body.blocks
@@ -323,6 +347,12 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 return Ok(false);
             }
             let d = d.unwrap();
+            if d.op == Opcode::Phi {
+                if !self.projectable_phi(&d, wide, bits, inputs)? {
+                    return Ok(false);
+                }
+                continue;
+            }
             let joined = d.op == Opcode::Binary
                 && d.r#type == wide
                 && (BinaryOp(d.sub) == BinaryOp::Or || BinaryOp(d.sub) == BinaryOp::Shl);
@@ -331,6 +361,19 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 return Ok(false);
             }
         }
+        Ok(true)
+    }
+    fn project_phi(
+        &mut self,
+        word: Value,
+        cut: &Instruction,
+        bits: u32,
+        width: u32,
+        count: u64,
+    ) -> Result<InstId, BadAlloc> {
+        let wide = convert_source_type(cut);
+        let phi_id = self.body().temps[word.index as usize].def;
+        let phi = self.body().instructions[phi_id as usize];
         let mut pairs = Vec::new();
         for k in (0..phi.extra_count.saturating_sub(1)).step_by(2) {
             let pred = self.body().operands[(phi.extra_first + k) as usize].index;
@@ -350,6 +393,14 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                             },
                         ),
                     )?,
+                )?;
+                continue;
+            }
+            if self.producer(v).is_some_and(|d| d.op == Opcode::Phi) {
+                let narrow = self.project_phi(v, cut, bits, width, count)?;
+                vector::push(
+                    &mut pairs,
+                    Value::temp(self.body().instructions[narrow as usize].result),
                 )?;
                 continue;
             }
@@ -403,14 +454,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         narrow.extra_first = append_operands(self.body_mut(), &pairs, pairs.len() as u32)?;
         narrow.extra_count = pairs.len() as u32;
         let mut at = phi_id;
-        let made = self.emit(self.block_of[phi_id as usize], &mut at, &narrow)?;
-        let mut copy = make_instruction(Opcode::Copy, cut.r#type);
-        copy.result = cut.result;
-        copy.ops[0] = Value::temp(self.body().instructions[made as usize].result);
-        copy.location = cut.location;
-        copy.next = self.body().instructions[id as usize].next;
-        self.body_mut().instructions[id as usize] = copy;
-        Ok(true)
+        self.emit(self.block_of[phi_id as usize], &mut at, &narrow)
     }
     fn field_cut(&mut self, id: InstId) -> Result<bool, BadAlloc> {
         // loaded and cut are snapshots before any fallible append. The
