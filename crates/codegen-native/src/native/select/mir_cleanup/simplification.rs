@@ -175,6 +175,7 @@ fn passed_over(f: &Function, b: u32) -> bool {
 pub fn duplicate_short_tails(
     f: &mut Function,
     addressed: bool,
+    forward_tests: bool,
 ) -> Result<super::mir_cleanup_h::TailCopies, BadAlloc> {
     let mut copies = super::mir_cleanup_h::TailCopies::default();
     let blocks = f.blocks.len() as u32;
@@ -200,8 +201,30 @@ pub fn duplicate_short_tails(
         let dispatch = target != b
             && (!addressed || (target != next && !falls_below && !passed_over(f, b)))
             && dispatch_tail(f, target, addressed);
-        if !dispatch && (addressed || target >= b || !rotatable(f, target)) {
-            continue;
+        if !dispatch {
+            if addressed || target == b {
+                continue;
+            }
+            // A conditional update often rejoins a chain of field tests.
+            // Layout can place the updates together if each ends with the
+            // next test. Bound growth to a compare and two setup operations.
+            if target > b
+                && !(forward_tests
+                    && target == next
+                    && before.ops[0].kind == OperandKind::Mem
+                    && matches!(
+                        opcode(before),
+                        Op::Add | Op::Sub | Op::And | Op::Or | Op::Xor | Op::Store
+                    )
+                    && f.blocks[target as usize].count <= 5)
+            {
+                continue;
+            }
+            if !rotatable(f, target)
+                || (target > b && !loaded_condition(f, &f.blocks[target as usize]))
+            {
+                continue;
+            }
         }
         let tail = f.blocks[target as usize];
         let hint = if dispatch {

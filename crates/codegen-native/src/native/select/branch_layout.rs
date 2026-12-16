@@ -486,7 +486,8 @@ impl<'q> Selecting<'q> {
         let copies = if self.output().cold {
             TailCopies::default()
         } else {
-            crate::compat::cpp_try!(duplicate_short_tails(self.out(), addressed))
+            let forward_tests = self.state_.level_ >= 3 && !self.state_.i386_;
+            crate::compat::cpp_try!(duplicate_short_tails(self.out(), addressed, forward_tests))
         };
         #[cfg(not(feature = "telemetry-off"))]
         {

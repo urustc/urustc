@@ -92,6 +92,12 @@ and forth inside the loop. In `save`, extract the low halfword in
 one instruction while keeping the original input for the store.
 The unrotated sum in `both` must still be available after the rotate.
 
+In `504-next-field`, a sequence of field tests updates one counter.
+At O3, let a successful update continue directly to a test of the next
+field. A short test can appear on both paths. Keep the load after the
+update on the hit path. The driver passes a counter that aliases the
+second field and checks that it sees the newly written value.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;
