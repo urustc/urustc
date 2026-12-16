@@ -457,6 +457,14 @@ let `field` read the byte directly on each path. In `observed`, keep
 the volatile 32-bit access on the second path at its original width.
 Avoid reads on paths that the input did not take.
 
+In `627-word-accumulator`, each iteration copies eight bytes into a
+private word and adds it to a running sum. At O3, eliminate the byte
+loads and stores in `accumulate` and use packed 64-bit addition for
+disjoint ranges. Preserve carries across bit 31 and count the initial
+sum once. If the state overlaps the input, later iterations must see
+earlier writes. A zero count allows null pointers. In `replace`, return
+the word copied before the write and leave the new value in memory.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

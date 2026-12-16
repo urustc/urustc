@@ -1105,7 +1105,12 @@ impl LoopVectorizer<'_, '_> {
         }
         Ok(sum)
     }
-    pub(super) fn add_across(&mut self, r: &Reduction, v: Value) -> Result<Value, BadAlloc> {
+    pub(super) fn add_across(
+        &mut self,
+        r: &Reduction,
+        v: Value,
+        extra: Option<Value>,
+    ) -> Result<Value, BadAlloc> {
         let r#type = r.r#type;
         let bytes = lane_bytes(r#type);
         let mut op = VectorOp::Pzero;
@@ -1118,7 +1123,10 @@ impl LoopVectorizer<'_, '_> {
             r#type,
             &mut op,
         );
-        let mut sum = v;
+        let mut sum = match extra {
+            Some(other) => self.vector(op, v, other, -1)?,
+            None => v,
+        };
         let mut width = self.lanes * bytes;
         if width == 16 {
             let upper =
@@ -1800,6 +1808,8 @@ impl LoopVectorizer<'_, '_> {
             let mut cells = self.load_lane_cells()?;
             // Two independent packed sums break the dependency between
             // unrolled copies. Only the first chain receives the initial value.
+            // A store of the phi update can use the combined result on exit.
+            // Leave reductions with a separate memory input alone.
             let extra_phi = if self.c.split_integer_reductions
                 && self.copies == 2
                 && self.lane_cells.is_empty()
@@ -1807,9 +1817,8 @@ impl LoopVectorizer<'_, '_> {
                 && r.op == BinaryOp::Add
                 && r.r#type.is_integer()
                 && !r.conditional
-                && r.store == kNoId
-                && self.lanes == 4
-                && lane_bytes(r.r#type) == 4
+                && r.load == kNoId
+                && matches!((self.lanes, lane_bytes(r.r#type)), (4, 4) | (2, 8))
             {
                 self.at(self.vector_pre, self.pre_tail);
                 let zero = self.vector(VectorOp::Pzero, Value::none(), Value::none(), -1)?;
@@ -2014,11 +2023,7 @@ impl LoopVectorizer<'_, '_> {
             *final_entry = if r.ordered {
                 r.next_sum
             } else {
-                let mut sum = self.wides[r.next as usize];
-                if let Some(extra) = extra_sum {
-                    sum = self.vector(VectorOp::Paddd, sum, extra, -1)?;
-                }
-                self.add_across(&r, sum)?
+                self.add_across(&r, self.wides[r.next as usize], extra_sum)?
             };
             if r.store == kNoId || (r.load == kNoId && !drains) {
                 continue;

@@ -866,7 +866,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         let instructions = chain!(body);
         for offset in 0..bytes {
             let mut load = instructions.get(i as usize)?;
-            while matches!(load.op, Opcode::Index | Opcode::Addr) {
+            while is_pure(load) {
                 i = load.next;
                 load = instructions.get(i as usize)?;
             }
@@ -913,7 +913,15 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 }
             }
         }
-        let read = instructions.get(i as usize)?;
+        // The accumulator can be read before the copied word. No writes
+        // may intervene, and the use checks below keep the slot private.
+        let mut read = instructions.get(i as usize)?;
+        while is_pure(read)
+            || (read.op == Opcode::Load && read.flags & IF_VOLATILE.0 == 0 && read.ops[0] != slot)
+        {
+            i = read.next;
+            read = instructions.get(i as usize)?;
+        }
         if read.op != Opcode::Load
             || read.flags & IF_VOLATILE.0 != 0
             || read.ops[0] != slot

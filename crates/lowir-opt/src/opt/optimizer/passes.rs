@@ -928,6 +928,16 @@ fn simplify_function(
             crate::compat::cpp_try!(scalar_rounds(context));
         }
         if unrolling {
+            // Unrolling a byte copy can expose a word load in an outer
+            // loop. Make it visible to loop memory promotion and widening.
+            if level >= 3
+                && context.body.slots.iter().any(|slot| {
+                    slot.r#type.is_integer() && matches!(storage_bytes(slot.r#type), 2 | 4 | 8)
+                })
+                && run_pass(context, &NARROW_FIELD_STORES, c"narrow_field_stores")?
+            {
+                run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+            }
             let now = super::function_ir_cpp::instruction_count(&context.body);
             if unrolled.len() <= symbol as usize {
                 crate::compat::cpp_try!(vector::resize(
