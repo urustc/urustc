@@ -1,0 +1,16 @@
+# explicit-outcomes
+
+# Keep the no-inline boundary. Only the input is scalarized.
+count(call @advance) == 1 in @tail
+none(load) in @advance
+none(store) in @tail
+count(call @fields) == 1 in @small
+none(load) in @fields
+none(store) in @small
+none(load) in @small
+
+# The public ABI and both calls to the private reader remain intact.
+count(call @public_byte) == 1 in @other
+count(load) == 1 in @public_byte
+count(call @mixed) == 2 in @other
+count(load) == 1 in @mixed

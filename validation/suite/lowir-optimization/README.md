@@ -423,6 +423,13 @@ and the pointer phi. Preserve the length check before each read and the
 number of bytes consumed on each exit. In `skip`, a low byte can bypass
 the limit check. The sample skips it on the third byte and reads all five.
 
+In `623-small-snapshots`, `advance` reads the two words of a slice and
+`fields` reads a byte and a halfword from a six-byte record. At O3, pass
+the fields directly and remove the input stores in `tail` and `small`.
+Preserve the empty slice and read only the initialized fields. Keep
+the pointer parameter of `public_byte` and the calls to `mixed` with
+both local and nonlocal storage. At O0 keep the original calls.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

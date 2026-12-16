@@ -586,7 +586,9 @@ pub fn scalarize_private_snapshots(
                     let at = locate(body, slot);
                     if at.root.is(ValueKind::Slot) && at.known && at.offset == 0 {
                         let size = storage_bytes(body.slots[at.root.index as usize].r#type);
-                        if size > 16 && size >= plan.extent {
+                        // This is an address even for a register-sized
+                        // record. The caller reads only the selected fields.
+                        if size >= plan.extent {
                             if exposures.is_empty() {
                                 slot_exposures(body, &mut exposures)?;
                             }
