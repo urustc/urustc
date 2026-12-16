@@ -96,6 +96,12 @@ test-kernels: $(TEST_DEPS)
 	perl scripts/check_kernels.pl --compiler $(CPPGM_DRIVER_APP) --limit $(KERNEL_LIMIT) --scale $(KERNEL_SCALE)
 	perl ../scripts/test_platform.pl linux $(QUALITY_KERNEL_ROOT) 'Cachegrind instruction-count gate' -- python3 ../scripts/check_optimization_quality.py $(QUALITY_KERNEL_ROOT) --mode native --compiler $(CPPGM_DRIVER_APP) --out obj/quality
 
+.PHONY: test-buffer-reset
+test-buffer-reset: $(TEST_DEPS)
+	mkdir -p obj
+	$(CPPGM_DRIVER_APP) -O3 -c -o obj/reset.o $(DRIVER_TEST_ROOT)/600-buffer-reset.t
+	objdump -d --disassemble=reset obj/reset.o | awk '/<reset>:/ { found=1 } /[[:space:]]v?(xorps|pxor)[[:space:]]/ { n++ } END { print n+0, "vector clears"; exit !found || n>1 }'
+
 .PHONY: test-leaf-placement
 test-leaf-placement: $(TEST_DEPS)
 	mkdir -p obj

@@ -244,6 +244,13 @@ for `600-short-leaves`. A 24-byte leaf starting at offset 16 crosses a
 Compare the placement of `layout` with its much shorter neighbors. Check
 the cost in padding before increasing alignment. This check is optional.
 
+On the same host, `make test-buffer-reset` checks the O3 disassembly of
+`reset` in `600-buffer-reset` for repeated vector clears. Four buffer headers
+have the same two zero fields, separated by stores of a nonzero value.
+Can you reuse a single zero across the integer stores? Compare with
+`split`, where a call on one incoming path can overwrite the register.
+The disassembly check is optional. The driver test checks both paths.
+
 After meeting the supplied bounds, compare repeated work in your optimized
 MIR with measured native execution. Useful investigations include keeping
 narrow values unextended until a reader needs the upper bits, sharing a
