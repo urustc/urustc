@@ -160,7 +160,7 @@ impl Invocation {
         let mut source_graph = source_graph::Guests::default();
         let mut panic_unwind = None;
         let mut cap_lints = false;
-        let mut overflow_checks = false;
+        let mut overflow_setting = None;
         let mut lint_levels = Vec::new();
         let mut library = false;
         let mut disambiguator = None;
@@ -268,8 +268,8 @@ impl Invocation {
                 cap_lints = true;
             } else if bytes == b"--cap-lints=allow" {
                 cap_lints = true;
-            } else if bytes == b"--overflow-checks=yes" {
-                overflow_checks = true;
+            } else if bytes == b"--overflow-checks=yes" || bytes == b"--overflow-checks=no" {
+                overflow_setting = Some(bytes == b"--overflow-checks=yes");
             } else if bytes == b"--ub-checks=no" {
                 // UB checks use the fixed course setting.
             } else if let Some((name, level)) = lint_option(bytes)? {
@@ -325,6 +325,9 @@ impl Invocation {
             }
         }
 
+        // Without an explicit setting the course requires checked operators
+        // but leaves cfg(overflow_checks) and the corresponding intrinsic off.
+        let overflow_checks = overflow_setting.unwrap_or(false);
         let edition = edition.unwrap_or_default();
         let mut mode = Self::configure_mode(
             mode,
@@ -483,6 +486,7 @@ impl Invocation {
                 inspect_types,
                 cap_lints,
                 overflow_checks,
+                wrapping_arithmetic: overflow_setting == Some(false),
                 unwind,
                 lint_levels: lint_levels.into_boxed_slice(),
                 portable_bodies: matches!(

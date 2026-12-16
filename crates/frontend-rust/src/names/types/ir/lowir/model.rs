@@ -620,6 +620,7 @@ pub(super) struct Function {
 pub(super) struct Builder {
     pub(super) body: Function,
     pub(super) vector_copies: bool,
+    pub(super) wrapping_arithmetic: bool,
     pub(super) current: BlockId,
     pub(super) panic: Option<BlockId>,
     pub(super) float_bridge: Option<Slot>,
@@ -640,6 +641,7 @@ impl Builder {
         Self {
             body: Function::default(),
             vector_copies: false,
+            wrapping_arithmetic: false,
             current: BlockId::new(0),
             panic: None,
             float_bridge: None,

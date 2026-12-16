@@ -77,6 +77,7 @@ pub(crate) struct SourceOptions {
     pub(crate) cap_lints: bool,
     pub(crate) lint_levels: Box<[(Box<str>, crate::syntax::configuration::Level)]>,
     pub(crate) overflow_checks: bool,
+    pub(crate) wrapping_arithmetic: bool,
     pub(crate) unwind: bool,
     pub(crate) portable_bodies: bool,
     pub(crate) generated_bodies: bool,

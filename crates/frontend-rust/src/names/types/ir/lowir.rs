@@ -66,6 +66,7 @@ type ScalarType = (Ty, bool);
 
 pub(in crate::names::types) struct Prepared {
     vector_copies: bool,
+    wrapping_arithmetic: bool,
     compact_layout: bool,
     order: Orders,
     native: Vec<Option<ScalarType>>,
@@ -259,6 +260,7 @@ impl BodyCrate {
         self.target_features = None;
         Ok(Prepared {
             vector_copies: graph.has_source_sysroot(),
+            wrapping_arithmetic: graph.source_options.wrapping_arithmetic,
             compact_layout: graph.compact_layout(),
             intrinsic_operands,
             order,
@@ -537,6 +539,7 @@ impl BodyCrate {
             unwind_resume: None,
             libc: statics.libc,
             vector_copies: prepared.vector_copies,
+            wrapping_arithmetic: prepared.wrapping_arithmetic,
             compact_layout: prepared.compact_layout,
             memory_runtime: [None; 4],
             drop_signature: None,
@@ -843,6 +846,7 @@ struct Lower<'a> {
     unwind_resume: Option<SignatureId>,
     libc: bool,
     vector_copies: bool,
+    wrapping_arithmetic: bool,
     compact_layout: bool,
     memory_runtime: [Option<SignatureId>; 4],
     drop_signature: Option<SignatureId>,
@@ -1146,6 +1150,7 @@ impl Lower<'_> {
         let mut build = Builder::new(blocks.len());
         // Bootstrap programs retain their specified aggregate copy form.
         build.vector_copies = self.vector_copies;
+        build.wrapping_arithmetic = self.wrapping_arithmetic;
         self.frame_saved = frame;
         let mut generator = frame
             .map(|frame| resumable::GeneratorDispatch::new(self, &mut build, body, order, frame));
@@ -1809,6 +1814,7 @@ impl Lower<'_> {
                 } else {
                     let input = operand(input);
                     if self.unwind
+                        && !self.wrapping_arithmetic
                         && op == crate::syntax::UnaryOp::Negate
                         && !literal
                         && !ty.0.is_float()
@@ -1841,7 +1847,10 @@ impl Lower<'_> {
                 }
                 let right_ty = self.ty(value_type(right)).0;
                 let (left, right) = (operand(left), operand(right));
-                if self.unwind && !left_ty.0.is_float() {
+                if self.unwind
+                    && !left_ty.0.is_float()
+                    && (!self.wrapping_arithmetic || matches!(op, BinaryOp::Div | BinaryOp::Rem))
+                {
                     build.scalar_panics = self.scalar_panic_targets((body, source, id), op, build);
                 }
                 let value = build.scalar_binary(op, left_ty, right_ty, left, right);

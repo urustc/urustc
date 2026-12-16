@@ -105,7 +105,7 @@ impl Builder {
             UnaryOp::Negate => {
                 // Inference selected the literal magnitude in the context of
                 // its minus, including the one spelling of the signed minimum.
-                if !literal && !ty.is_float() {
+                if !self.wrapping_arithmetic && !literal && !ty.is_float() {
                     let min = self.int(signed_min(ty));
                     let failure = self.cmp(Cmp::Eq, ty, value, min);
                     self.guard_with_runtime(failure, self.scalar_panics[0], []);
@@ -133,8 +133,10 @@ impl Builder {
             return self.convert(Convert::Trunc, Ty::I1, Ty::I64, flag);
         }
         match op {
-            Add | Sub if !ty.is_float() => self.add_sub(op == Add, ty, signed, a, b),
-            Mul if !ty.is_float() => self.multiply(ty, signed, a, b),
+            Add | Sub if !self.wrapping_arithmetic && !ty.is_float() => {
+                self.add_sub(op == Add, ty, signed, a, b)
+            }
+            Mul if !self.wrapping_arithmetic && !ty.is_float() => self.multiply(ty, signed, a, b),
             Div | Rem if !ty.is_float() => self.divide(op == Div, ty, signed, a, b),
             Shl | Shr => self.shift(op == Shl, ty, signed, right, a, b),
             _ => self.binary(
@@ -331,6 +333,11 @@ impl Builder {
         a: Operand,
         b: Operand,
     ) -> Operand {
+        if self.wrapping_arithmetic {
+            let mask = self.int(u128::from(ty.width() - 1));
+            let amount = self.binary(Binary::And, right, b, mask);
+            return self.integer_shift((left, ty, signed, right), a, amount);
+        }
         // Negative amounts also fail this unsigned comparison at the original
         // width. Check before any conversion can discard upper bits.
         let width = self.int(u128::from(ty.width()));
