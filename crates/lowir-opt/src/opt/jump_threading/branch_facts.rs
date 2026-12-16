@@ -353,25 +353,54 @@ struct PhiCandidate {
     preds: Vec<BlockId>,
 }
 
-// On one incoming edge, a mask can determine the entire narrowed value
-// even when the upper bits of the phi still carry a live payload.
+// On a particular incoming edge the high bits may carry a variable
+// payload while the low bits already determine the entire tag.
 fn truncated_mask(
     inst: &Instruction,
     input: Value,
     temps: &[Temp],
     instructions: &[Instruction],
     literals: &[Literal],
+    packed: Option<&[Value]>,
 ) -> Option<Constant> {
     let ty = inst.r#type;
-    if ConvertOp(inst.sub) != ConvertOp::Trunc || !ty.is_integer() || !input.is(ValueKind::Temp) {
+    if ConvertOp(inst.sub) != ConvertOp::Trunc || !ty.is_integer() {
         return None;
     }
-    let temp = temps.get(input.index as usize)?;
-    let def = instructions.get(temp.def as usize)?;
-    if def.op != Opcode::Binary
-        || def.result != input.index
-        || def.r#type != convert_source_type(inst)
-    {
+    let source = convert_source_type(inst);
+    let producer = |v: Value| {
+        if !v.is(ValueKind::Temp) {
+            return None;
+        }
+        let def = instructions.get(temps.get(v.index as usize)?.def as usize)?;
+        (def.result == v.index && def.r#type == source).then_some(def)
+    };
+    let def = producer(input)?;
+    let shifted_out = |d: &Instruction| {
+        let width = value_bits(ty);
+        width != 0
+            && d.op == Opcode::Binary
+            && BinaryOp(d.sub) == BinaryOp::Shl
+            && d.ops[1].is(ValueKind::Integer)
+            && literals.get(d.ops[1].index as usize).is_some_and(|n| {
+                n.high == 0 && n.low >= u64::from(width) && n.low < u64::from(value_bits(source))
+            })
+    };
+    if let Some(operands) = packed {
+        // Both inputs of an inner join can place their payload above
+        // the tag. Inspect one level only, including for loop phis.
+        if shifted_out(def)
+            || (def.op == Opcode::Phi && def.extra_count == 4 && {
+                let i = def.extra_first as usize;
+                [operands[i + 1], operands[i + 3]]
+                    .into_iter()
+                    .all(|v| producer(v).is_some_and(shifted_out))
+            })
+        {
+            return Some(integer_constant(ty, Literal { low: 0, high: 0 }));
+        }
+    }
+    if def.op != Opcode::Binary {
         return None;
     }
     let mut mask = EMPTY;
@@ -379,7 +408,12 @@ fn truncated_mask(
         return None;
     }
     match BinaryOp(def.sub) {
-        BinaryOp::Or if is_all_ones(ty, &mask) => Some(integer_constant(ty, mask.bits)),
+        BinaryOp::Or
+            if is_all_ones(ty, &mask)
+                || (packed.is_some() && producer(def.ops[0]).is_some_and(shifted_out)) =>
+        {
+            Some(integer_constant(ty, mask.bits))
+        }
         BinaryOp::And if is_integer(ty, &mask, 0) => Some(integer_constant(ty, mask.bits)),
         _ => None,
     }
@@ -1042,9 +1076,14 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                             la && fold_unary(UnaryOp(inst.sub), inst.r#type, &a, &mut result)
                         }
                         Opcode::Convert if !la => {
-                            if let Some(c) =
-                                truncated_mask(inst, op0, &body.temps, &body.instructions, literals)
-                            {
+                            if let Some(c) = truncated_mask(
+                                inst,
+                                op0,
+                                &body.temps,
+                                &body.instructions,
+                                literals,
+                                (self.c.level >= 3).then_some(body.operands.as_slice()),
+                            ) {
                                 result = c;
                                 true
                             } else {
@@ -1093,7 +1132,8 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
 
     // When the incoming edges pick opposite arms of a diamond, each
     // arm can take its payload directly from its one new predecessor.
-    // Keep the normal threading rules for arms with further branches.
+    // At O3 the arms may continue separately. The use dominators below
+    // still have to put every payload in just one of the two arms.
     fn separate_arms(
         &mut self,
         join: BlockId,
@@ -1132,7 +1172,19 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         }
         let [left, right] =
             arms.map(|arm| body.instructions[body.blocks[arm as usize].last as usize]);
-        if left.op != Opcode::Jump || right.op != Opcode::Jump || left.ops[0] != right.ops[0] {
+        // When both arms return through memory, inlining can still
+        // eliminate their stores together with the caller's projections.
+        // Keep the common definitions available for that simplification.
+        let returns_to_memory = left.op == Opcode::Return
+            && right.op == Opcode::Return
+            && left.ops[0].is(ValueKind::None)
+            && right.ops[0].is(ValueKind::None);
+        if returns_to_memory
+            || (self.c.level < 3
+                && (left.op != Opcode::Jump
+                    || right.op != Opcode::Jump
+                    || left.ops[0] != right.ops[0]))
+        {
             return Ok(false);
         }
 
@@ -1340,6 +1392,133 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         Ok(changed)
     }
 
+    // A single payload can be read on both sides of a tag test. If each
+    // incoming edge decides the test, partition that phi between the two
+    // arms. No stack slot or subsequent promotion is needed.
+    fn route_payloads(
+        &mut self,
+        join: BlockId,
+        preds: &[BlockId],
+        phis: u32,
+        own: &[u32],
+    ) -> Result<bool, BadAlloc> {
+        let cfg = &self.c.cfg;
+        let body = self.body();
+        let block = body.blocks[join as usize];
+        let branch = body.instructions[block.last as usize];
+        let arms = [branch.ops[1].index, branch.ops[2].index];
+        for &arm in &arms {
+            if arm == join
+                || preds.contains(&arm)
+                || cfg.flags[arm as usize] & BF_HANDLER != 0
+                || cfg.pred.row_slice(arm) != [join]
+                || body.instructions[body.blocks[arm as usize].first as usize].op == Opcode::Phi
+            {
+                return Ok(false);
+            }
+        }
+        let mut payload = None;
+        let mut id = block.first;
+        let mut index = 0;
+        while id != block.last {
+            let inst = &body.instructions[id as usize];
+            if inst.op == Opcode::Phi {
+                if self.read_past[inst.result as usize] != 0 {
+                    if payload.is_some() {
+                        return Ok(false);
+                    }
+                    payload = Some((index, *inst));
+                }
+                index += 1;
+            } else if !(inst.op == Opcode::Compare
+                || (inst.op == Opcode::Convert && ConvertOp(inst.sub) == ConvertOp::Trunc))
+                || self.use_dom[inst.result as usize] != kNoId
+            {
+                return Ok(false);
+            }
+            id = inst.next;
+        }
+        let Some((index, phi)) = payload else {
+            return Ok(false);
+        };
+        let value = Value::temp(phi.result);
+        // Count exactly the operands that disappear or get rewritten.
+        // A use further downstream would need another merge.
+        let uses = if own.is_empty() {
+            &self.c.uses[..]
+        } else {
+            own
+        };
+        let mut seen = 0;
+        for b in [join, arms[0], arms[1]] {
+            let mut id = body.blocks[b as usize].first;
+            while id != kNoId {
+                let inst = &body.instructions[id as usize];
+                for &v in &inst.ops {
+                    seen += u32::from(v == value);
+                }
+                id = inst.next;
+            }
+        }
+        if seen != uses[phi.result as usize] {
+            return Ok(false);
+        }
+        // Forward edges only. Unresolved tags stay on the original path.
+        let mut pairs = [Vec::new(), Vec::new()];
+        for (k, &pred) in preds.iter().enumerate() {
+            let cfg = &self.c.cfg;
+            let body = self.body();
+            let term = &body.instructions[body.blocks[pred as usize].last as usize];
+            let mut arm = kNoId;
+            let first = k * phis as usize;
+            let input = self.inputs[first + index];
+            if input.is(ValueKind::None)
+                || !cfg.reachable(pred)
+                || cfg.rpo_index[pred as usize] >= cfg.rpo_index[join as usize]
+                || cfg.flags[pred as usize] & BF_HANDLER != 0
+                || !(term.op == Opcode::Jump
+                    || (term.op == Opcode::Branch && term.ops[1] != term.ops[2]))
+                || !self.evaluate(join, first, &mut arm)?
+            {
+                return Ok(false);
+            }
+            let row = &mut pairs[usize::from(arm == arms[1])];
+            vector::push(row, Value::block(pred))?;
+            vector::push(row, input)?;
+        }
+        if pairs[0].is_empty() || pairs[1].is_empty() {
+            return Ok(false);
+        }
+        let body = &mut *self.c.body;
+        for (arm, row) in arms.into_iter().zip(&pairs) {
+            let mut merged = make_instruction(Opcode::Phi, phi.r#type);
+            merged.location = phi.location;
+            merged.extra_count = row.len() as u32;
+            merged.extra_first = append_operands(body, row, merged.extra_count)?;
+            let add = append_instruction(body, merged)?;
+            let temp = append_temp(body, phi.r#type, add)?;
+            body.instructions[add as usize].result = temp;
+            let mut id = body.blocks[arm as usize].first;
+            while id != kNoId {
+                let inst = &mut body.instructions[id as usize];
+                for v in &mut inst.ops {
+                    if *v == value {
+                        *v = Value::temp(temp);
+                    }
+                }
+                id = inst.next;
+            }
+            insert_after(body, arm, kNoId, add);
+            for pair in row.as_chunks::<2>().0 {
+                let last = body.blocks[pair[0].index as usize].last;
+                redirect_successors(body, last, join, arm);
+            }
+        }
+        self.c.invalidate_block_of();
+        increment(&mut self.c.stats.branches_folded);
+        Ok(true)
+    }
+
     pub(super) fn constant_phis(&mut self, counted: bool) -> Result<bool, BadAlloc> {
         let mut own = Vec::new();
         if !counted {
@@ -1392,7 +1571,14 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 continue;
             };
             if !private_values {
-                if !changed && self.specialize_payloads(m, &preds, phis)? {
+                if !changed
+                    && self.c.level >= 3
+                    && !self.use_dom.is_empty()
+                    && self.route_payloads(m, &preds, phis, &own)?
+                {
+                    return Ok(true);
+                }
+                if !changed && preds.len() == 2 && self.specialize_payloads(m, &preds, phis)? {
                     return Ok(true);
                 }
                 continue;
@@ -1852,7 +2038,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 }
                 let short_test = work <= 1 || narrowed_test;
                 if !private_values
-                    && (!short_test || term_op != Opcode::Branch || m_preds.len() != 2)
+                    && (!short_test
+                        || term_op != Opcode::Branch
+                        || (m_preds.len() != 2 && (self.c.level < 3 || m_preds.len() < 2)))
                 {
                     return Ok(None);
                 }

@@ -564,6 +564,17 @@ bits all came from one input. Track the position of those bits across
 shifts and extensions. In `overlap`, a second input can set bits in
 the same byte. The result must include both inputs.
 
+In `637-tag-edges`, the tag occupies the low byte of a word.
+At O3, use the three input decisions in `route` to reach the
+correct arm. Each arm can still receive two different payloads.
+In `outer`, both the sum and the difference leave the low byte
+clear. Avoid packing those results just to test the tag. In
+`separate` each arm has its own payload and can return directly.
+
+In `live`, a shift by seven puts a variable bit in the tag. Test
+both odd and even inputs. Preserve the volatile store selected by
+the branch and the original word used after the paths meet.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
