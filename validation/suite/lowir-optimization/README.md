@@ -630,6 +630,11 @@ In `647-recursive-no-inline`, the promise on `fib` also applies to calls
 from `fib` itself. Keep the error path through the cold `report` function.
 A tail call may become a loop. Avoid copying the recursive tree at O3.
 
+In `648-impossible-tag`, the missing layout in `recover` can only reach
+two unreachable exits. At O3, remove the tests and compute the result
+from the successful payloads. In `checked`, a missing layout has a real
+return value. Preserve the overflow and size checks there.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

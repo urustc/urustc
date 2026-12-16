@@ -1,0 +1,4 @@
+# explicit-outcomes
+# The executable checks valid results and all three observable failures.
+none(branch) in @recover
+none(phi) in @recover
