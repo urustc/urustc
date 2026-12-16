@@ -31,14 +31,17 @@ pub(super) fn shim_ordinal(def: DefId, count: usize) -> Option<usize> {
 }
 
 impl Lower<'_> {
-    pub(super) fn addressable_callable(&mut self, def: DefId) -> DefId {
+    pub(super) fn address_owner(&self, def: DefId) -> DefId {
         // A portable body can accompany an ordinary native entry. Use the
         // provider's symbol whenever the function escapes as an address.
-        let def = match self.source.instance_names.get(&def) {
+        match self.source.instance_names.get(&def) {
             Some(&(owner, _)) if self.imports.contains_key(&owner) => owner,
             _ => def,
-        };
-        let target = self.demand_rust(def);
+        }
+    }
+
+    pub(super) fn addressable_callable(&mut self, def: DefId) -> DefId {
+        let target = self.demand_rust(self.address_owner(def));
         if !self.source.tracks_caller(target) {
             return target;
         }

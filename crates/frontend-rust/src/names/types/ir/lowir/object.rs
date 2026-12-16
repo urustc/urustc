@@ -376,6 +376,9 @@ impl Lower<'_> {
                     .iter()
                     .map(|&method| {
                         method.map(|def| {
+                            // Match the address demanded for this slot before
+                            // resolving local aliases and caller shims.
+                            let def = self.address_owner(def);
                             let target = self.exact_aliases.get(&def).copied().unwrap_or(def);
                             self.caller_shims
                                 .as_ref()
