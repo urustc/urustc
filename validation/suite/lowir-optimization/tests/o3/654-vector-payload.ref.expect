@@ -1,0 +1,5 @@
+# explicit-outcomes
+# The skip path reads only the tag. Keep the snapshot before the write.
+count(load) == 1 in @forward ^entry
+count(load v128) == 1 in @forward ^copy
+count(load v128) == 1 in @snapshot ^entry

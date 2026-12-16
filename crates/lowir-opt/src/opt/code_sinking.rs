@@ -196,7 +196,11 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 let user = lowest[inst.result as usize];
                 if pure {
                     at = Self::place(cfg, forest, loop_depth, b, user, &[]);
-                } else if inst.r#type.is_integer() && cfg.pred_count(user) == 1 {
+                } else if (inst.r#type.is_integer() || inst.r#type.is_vector())
+                    && cfg.pred_count(user) == 1
+                {
+                    // Joining adjacent payload fields into a vector must
+                    // still let a branch skip the entire load.
                     let addr = super::loops_cpp::locate(body, inst.ops[0]);
                     let local = if addr.root.is(ValueKind::Slot) && addr.offset >= 0 {
                         let slot = body.slots[addr.root.index as usize].r#type;

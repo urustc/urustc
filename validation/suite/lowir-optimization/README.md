@@ -670,6 +670,12 @@ accesses in order and compute the answer from the original value.
 A straight-line function with no value that can move earlier can
 skip building the integer scheduling tables entirely.
 
+In `654-vector-payload`, a tag determines whether the caller needs
+a pair of fields. At O3, read the vector only on the copy arm of
+`forward`. Read it before the volatile overwrite so both original
+words reach the output. In `snapshot` the overwrite comes before
+the branch, so keep the load before the overwrite.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
