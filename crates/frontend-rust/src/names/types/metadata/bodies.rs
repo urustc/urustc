@@ -134,6 +134,24 @@ impl ExportPlan {
             {
                 continue;
             }
+            // These bodies already travel for CTFE. Let direct calls use
+            // the template too, so checked arithmetic and its cold-path
+            // hint can disappear together in the client. Reified pointers
+            // still use the provider's native entry.
+            if body.const_
+                && (graph.source_intrinsic(def)
+                    == Some(crate::names::source_bindings::SourceIntrinsic::ColdPath)
+                    || function.hints.0 == attributes::CodegenHints::INLINE
+                        && matches!(
+                            typed.types.get(function.signature),
+                            Shape::Function { parameters, .. }
+                                if parameters != List::EMPTY
+                                    && typed.types.lists.get(parameters).iter()
+                                        .all(|&ty| matches!(typed.types.get(ty), Shape::Primitive(_)))
+                        ))
+            {
+                continue;
+            }
             // Publish a const-only body when CTFE needs it. Runtime calls,
             // pointers and vtables then use the same ordinary external item.
             if body.const_ {

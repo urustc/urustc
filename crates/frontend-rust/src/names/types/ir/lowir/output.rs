@@ -440,6 +440,18 @@ impl Program {
             }
             Symbol::Drop(_) | Symbol::RemF32 | Symbol::RemF64 => self.joined && defined,
             Symbol::ReadSliceCursor | Symbol::X86Immediate(_) => true,
+            // A source client can call these private helpers only within
+            // this unit. Keep every named definition and export visible.
+            Symbol::Rust(def)
+                if defined
+                    && self.has_dependency_metadata
+                    && self.library_prefix.is_some()
+                    && !self.instance_names.contains_key(&def)
+                    && !self.linkage_symbols.contains_key(&def)
+                    && self.native_exports.binary_search(&def).is_err() =>
+            {
+                true
+            }
             Symbol::Rust(def) => {
                 self.intrinsic_ordinals.contains_key(&def)
                     || super::caller::shim_ordinal(def, self.caller_shim_count).is_some()
