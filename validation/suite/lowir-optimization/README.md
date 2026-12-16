@@ -649,6 +649,20 @@ argument. In `observe`, it saves the address on the first iteration.
 The final load through that address must see the second record even
 though the second iteration skips the call.
 
+In `651-partition`, `search` probes the midpoint of a nonempty sorted
+slice. Each iteration chooses a base and removes half the remaining
+length. At O3, use a select for the base so the only branch in the
+loop tests the remaining length. In `walk`, the next load also depends
+on the previous result, but the step stays fixed. Keep that branch so
+the processor can speculate through predictable updates.
+
+In `652-order-guards`, `order` encodes the results of two strict
+comparisons. At O3, remove the redundant equality test and the branches
+that guard the greater-than result. If the arguments are equal or in
+ascending order, the greater-than result is already false. Check both
+outcomes of `mixed`. A signed and an unsigned test on the same bits can
+both be true.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

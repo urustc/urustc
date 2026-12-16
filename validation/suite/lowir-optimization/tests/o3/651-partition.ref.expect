@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Only the loop test branches in the halving search.
+count(select i64) == 1 in @search
+count(branch) == 1 in @search
+# Preserve speculation for the fixed-step walk.
+count(branch) == 2 in @walk
+none(select) in @walk
