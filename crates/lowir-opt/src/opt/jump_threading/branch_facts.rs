@@ -344,6 +344,7 @@ struct PhiCandidate {
     work: u32,
     copyable: bool,
     repair_phis: bool,
+    private_values: bool,
     kept: [BlockId; 2],
     phis: u32,
     term_op1: BlockId,
@@ -1139,6 +1140,84 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         Ok(true)
     }
 
+    // A packed word can hold parts of both payloads. It cannot be moved to
+    // either arm, but its incoming value can replace arm-local uses if that
+    // value is already available before the join. Leave later uses alone.
+    fn specialize_payloads(
+        &mut self,
+        join: BlockId,
+        preds: &[BlockId],
+        phis: u32,
+    ) -> Result<bool, BadAlloc> {
+        let mut arms = [kNoId; 2];
+        for (k, &pred) in preds.iter().enumerate() {
+            let cfg = &self.c.cfg;
+            if !cfg.reachable(pred)
+                || cfg.rpo_index[pred as usize] >= cfg.rpo_index[join as usize]
+                || !self.evaluate(join, k * phis as usize, &mut arms[k])?
+            {
+                return Ok(false);
+            }
+        }
+        if arms[0] == arms[1] {
+            return Ok(false);
+        }
+        let cfg = &self.c.cfg;
+        let body = &mut *self.c.body;
+        let mut changed = false;
+        for (k, arm) in arms.into_iter().enumerate() {
+            if arm == join || cfg.pred.row_slice(arm) != [join] || !cfg.dominates(join, arm) {
+                continue;
+            }
+            let mut visit = |b: BlockId| {
+                let mut id = body.blocks[b as usize].first;
+                while id != kNoId {
+                    let inst = body.instructions[id as usize];
+                    if inst.op != Opcode::Phi {
+                        for (j, operand) in inst.ops.iter().enumerate() {
+                            if !operand.is(ValueKind::Temp) || operand.index < body.parameter_count
+                            {
+                                continue;
+                            }
+                            let def = body.temps[operand.index as usize].def;
+                            if def == kNoId || self.c.block_of[def as usize] != join {
+                                continue;
+                            }
+                            let phi = &body.instructions[def as usize];
+                            if phi.op != Opcode::Phi {
+                                continue;
+                            }
+                            let input = phi_incoming(body, phi, preds[k]);
+                            if input.is(ValueKind::Temp) && input.index >= body.parameter_count {
+                                let origin = body.temps[input.index as usize].def;
+                                if origin == kNoId {
+                                    continue;
+                                }
+                                let source = self.c.block_of[origin as usize];
+                                if source == kNoId || source == join || !cfg.dominates(source, join)
+                                {
+                                    continue;
+                                }
+                            }
+                            if !input.is(ValueKind::None) {
+                                body.instructions[id as usize].ops[j] = input;
+                                changed = true;
+                            }
+                        }
+                    }
+                    id = inst.next;
+                }
+            };
+            visit(arm);
+            for &child in cfg.succ.row_slice(arm) {
+                if cfg.pred.row_slice(child) == [arm] && cfg.dominates(arm, child) {
+                    visit(child);
+                }
+            }
+        }
+        Ok(changed)
+    }
+
     pub(super) fn constant_phis(&mut self, counted: bool) -> Result<bool, BadAlloc> {
         let mut own = Vec::new();
         if !counted {
@@ -1179,6 +1258,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 work,
                 copyable,
                 repair_phis,
+                private_values,
                 kept,
                 phis,
                 term_op1,
@@ -1188,6 +1268,12 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             else {
                 continue;
             };
+            if !private_values {
+                if !changed && self.specialize_payloads(m, &preds, phis)? {
+                    return Ok(true);
+                }
+                continue;
+            }
             if !changed
                 && kept[0] != kNoId
                 && preds.len() == 2
@@ -1630,7 +1716,8 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     }
                     i = inst.next;
                 }
-                if !private_values {
+                if !private_values && (work > 1 || term_op != Opcode::Branch || m_preds.len() != 2)
+                {
                     return Ok(None);
                 }
                 copyable = copyable && kept[0] == kNoId && !repair_phis && !passed_on;
@@ -1651,6 +1738,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     work,
                     copyable,
                     repair_phis,
+                    private_values,
                     kept,
                     phis,
                     term_op1,
