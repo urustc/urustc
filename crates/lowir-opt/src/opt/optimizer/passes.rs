@@ -1008,6 +1008,10 @@ fn simplify_function(
 fn has_loop(context: &mut FunctionContext) -> Result<bool, StringError> {
     {
         let cfg = crate::compat::cpp_try!(context.ensure_cfg_light());
+        if let &[b] = cfg.rpo.as_slice() {
+            // A sole reachable block can only have a back edge to itself.
+            return Ok(cfg.succ.offsets()[b as usize] != cfg.succ.offsets()[b as usize + 1]);
+        }
         let mut order = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut order, cfg.block_count as usize, 0u32,));
         for r in 0..cfg.rpo.len() {
@@ -1445,6 +1449,10 @@ fn names_symbol(body: &FunctionBody, marked: &[u8]) -> bool {
 
 fn form_late_selects(context: &mut FunctionContext) -> Result<bool, StringError> {
     {
+        // A single block cannot have distinct arms to merge.
+        if context.body.layout.len() == 1 {
+            return Ok(false);
+        }
         let first_new = context.body.instructions.len();
         let mut changed = false;
         for _round in 0..kSelectRounds {

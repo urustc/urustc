@@ -542,6 +542,31 @@ impl<'a> IntegerSchedule<'a> {
         })
     }
 
+    fn load_source(inst: &Instruction) -> bool {
+        inst.op == Opcode::Load
+            && inst.flags & IF_VOLATILE.0 == 0
+            && (inst.r#type.is_integer() || inst.r#type.is_pointer())
+            && storage_bytes(inst.r#type) <= 8
+    }
+
+    // A step can only move if it consumes a value derived from a load.
+    // With no intervening instruction the step is already at its anchor.
+    fn can_reschedule(body: &FunctionBody, b: BlockId) -> bool {
+        let mut distance = 0;
+        let mut id = body.blocks[b as usize].first;
+        while let Some(inst) = body.instructions.get(id as usize) {
+            if distance == 0 {
+                distance = u32::from(Self::load_source(inst));
+            } else if distance == 1 {
+                distance = 2;
+            } else if integer_step(inst) {
+                return true;
+            }
+            id = inst.next;
+        }
+        false
+    }
+
     fn loaded(body: &FunctionBody, block: &[BlockId], loaded: &[u8], v: Value, b: BlockId) -> bool {
         if !v.is(ValueKind::Temp) || loaded[v.index as usize] == 0 {
             return false;
@@ -590,10 +615,7 @@ impl<'a> IntegerSchedule<'a> {
         for (p, (i, inst)) in (0..length as u32).zip(traversal.items()) {
             let integer = integer_step(inst);
             if inst.result != kNoId {
-                let mut from_load = inst.op == Opcode::Load
-                    && inst.flags & IF_VOLATILE.0 == 0
-                    && (inst.r#type.is_integer() || inst.r#type.is_pointer())
-                    && storage_bytes(inst.r#type) <= 8;
+                let mut from_load = Self::load_source(inst);
                 for v in inst.ops {
                     from_load = from_load
                         || (integer && Self::loaded(body, self.block, &self.loaded, v, b));
@@ -697,6 +719,11 @@ fn sink_branch_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
 
 pub fn schedule_integer_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     if context.body.temps.len() < 3 {
+        return Ok(false);
+    }
+    if let &[b] = context.body.layout.as_slice()
+        && !IntegerSchedule::can_reschedule(&context.body, b)
+    {
         return Ok(false);
     }
     let mut pass = crate::compat::cpp_try!(IntegerSchedule::new(context));
