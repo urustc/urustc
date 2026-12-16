@@ -390,28 +390,34 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
             if inst.op == Opcode::CopyObject
                 && inst.flags & IF_VOLATILE.0 == 0
                 && inst.next != kNoId
+                && b.instructions[inst.next as usize].op == Opcode::Load
                 && let Some(to) = rooted(b, inst.ops[1])
                 && to.root.is(ValueKind::Slot)
                 && to.offset == 0
                 && self.escaped[to.root.index as usize] == 0
             {
-                let ty = b.slots[to.root.index as usize].r#type;
+                let slot = b.slots[to.root.index as usize].r#type;
+                let next = inst.next;
+                let read = &b.instructions[next as usize];
+                // A whole object copied into a private slot and immediately
+                // read as a scalar can travel through the load's SSA value.
+                // Keep the store for later reads of the snapshot.
+                let object = self.c.level >= 3 && slot.is_object();
+                let ty = if object { read.r#type } else { slot };
                 let bits = if ty.is_pointer() {
                     64
                 } else {
                     integer_bits(ty.kind())
                 };
-                let next = inst.next;
-                let read = &b.instructions[next as usize];
                 let source = !inst.ops[0].is(ValueKind::Temp)
                     || b.temps[inst.ops[0].index as usize].r#type.is_pointer();
                 if source
                     && (8..=64).contains(&bits)
                     && u64::from(bits) == 8 * storage_bytes(ty)
                     && inst.immediate == storage_bytes(ty) as i64
-                    && read.op == Opcode::Load
                     && read.r#type == ty
-                    && read.ops[0] == to.root
+                    && (read.ops[0] == to.root || (object && read.ops[0] == inst.ops[1]))
+                    && (!object || storage_bytes(slot) == storage_bytes(ty))
                     && read.flags & IF_VOLATILE.0 == 0
                 {
                     let value = read.result;
@@ -423,7 +429,7 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
                     load.next = next;
                     let mut store = make_instruction(Opcode::Store, ty);
                     store.ops[0] = Value::temp(value);
-                    store.ops[1] = to.root;
+                    store.ops[1] = if object { inst.ops[1] } else { to.root };
                     store.location = location;
                     store.next = read.next;
                     let b = &mut *self.c.body;

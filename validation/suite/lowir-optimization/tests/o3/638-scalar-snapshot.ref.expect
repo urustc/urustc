@@ -1,0 +1,5 @@
+# explicit-outcomes
+# The tag and the payload are available without memory traffic.
+none(copyobj) in @decode
+none(load) in @decode
+none(store) in @decode

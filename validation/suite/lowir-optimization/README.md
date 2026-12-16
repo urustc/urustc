@@ -575,6 +575,12 @@ In `live`, a shift by seven puts a variable bit in the tag. Test
 both odd and even inputs. Preserve the volatile store selected by
 the branch and the original word used after the paths meet.
 
+In `638-scalar-snapshot`, `decode` returns a flag or an error code.
+Its error arm copies one byte and immediately reads it. At O3,
+avoid leaving any copies, loads or stores in `decode`. Preserve the
+saved value in `snapshot` when the source changes. In `part`, a
+one-byte read leaves a second byte for a later volatile load.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
