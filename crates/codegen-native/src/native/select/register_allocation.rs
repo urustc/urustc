@@ -1151,6 +1151,15 @@ impl<'q> Selecting<'q> {
                 }
                 return false;
             }
+            // A constant rotate reads the common source of its two
+            // folded shifts. It can overwrite that source at its last use.
+            if self.state_.level_ >= 3
+                && inst.op == Opcode::Binary
+                && matches!(self.state_.rotate_[g as usize], 1..=63)
+            {
+                let shift = &body.instructions[body.temps[first.index as usize].def as usize];
+                return self.resolve(shift.ops[0]) == Value::temp(from);
+            }
             if first.kind != ValueKind::Temp || first.index != from {
                 return false;
             }
@@ -1933,6 +1942,18 @@ impl<'q> Selecting<'q> {
             self.state_.ra_freq_[c as usize] = weight;
             self.state_.ra_looped_[c as usize] = looped;
             let mut mate = kNoReg;
+            // When a loop carries an argument through to the result,
+            // prefer the result register to the incoming argument. The
+            // entry move replaces an exit move and frees the argument
+            // register for other values in the loop.
+            if self.state_.level_ >= 3
+                && looped != 0
+                && members
+                    .iter()
+                    .any(|&m| self.state_.ra_use_hint_[m as usize] == RAX)
+            {
+                mate = RAX;
+            }
             for &member in &members {
                 if mate != kNoReg {
                     break;

@@ -1880,6 +1880,29 @@ impl<'q> Selecting<'q> {
         Ok(())
     }
 
+    // A carried value can arrive through a phi or through a previous
+    // multiply-add after unrolling. Leave independent products alone.
+    fn chained_product(&self, inst: &Instruction) -> bool {
+        let body = self.body();
+        let producer = |v| {
+            let v = self.resolve(v);
+            if v.kind != ValueKind::Temp || v.index < body.parameter_count {
+                return None;
+            }
+            let id = body.temps[v.index as usize].def;
+            (id != kNoId).then(|| &body.instructions[id as usize])
+        };
+        let Some(input) = producer(inst.ops[0]).or_else(|| producer(inst.ops[1])) else {
+            return false;
+        };
+        input.op == Opcode::Phi
+            || (input.op == Opcode::Binary
+                && input.ops[..2].iter().any(|&v| {
+                    producer(v)
+                        .is_some_and(|p| p.op == Opcode::Binary && BinaryOp(p.sub) == BinaryOp::Mul)
+                }))
+    }
+
     fn emit_integer_binary(
         &mut self,
         inst: &Instruction,
@@ -2009,16 +2032,19 @@ impl<'q> Selecting<'q> {
             && a.reg != RSP
             && b.kind == OperandKind::Imm
             && matches!(kind, TypeKind::I32 | TypeKind::U32 | TypeKind::I64);
-        let seven = scaled
-            && b.imm == 7
+        // Multiplication by 2^k - 1 can shorten the dependency chain
+        // of a loop accumulator. Use a spare caller-saved register to
+        // preserve x for the subtraction, without forcing a spill.
+        let minus_one = scaled
+            && (b.imm == 7
+                || (self.state_.level_ >= 3 && b.imm > 7 && (b.imm as u64 + 1).is_power_of_two()))
             && self
                 .state_
                 .ra_depth_
                 .get(self.state_.block_ as usize)
-                .is_some_and(|&n| n != 0);
-        // Keep x available for 8*x - x if another caller-saved register is free.
-        // Otherwise leave allocation alone and allow the in-place multiply.
-        if seven && dying_a != kNoReg {
+                .is_some_and(|&n| n != 0)
+            && (b.imm == 7 || self.chained_product(inst));
+        if minus_one && dying_a != kNoReg {
             let free = self.state_.allocatable_gprs_
                 & self.state_.caller_saved_gprs_
                 & !(self.state_.temps_[inst.result as usize].forbid
@@ -2062,7 +2088,29 @@ impl<'q> Selecting<'q> {
         } else {
             TypeKind::I64
         };
-        if scaled && (matches!(b.imm, 3 | 5 | 9) || (seven && a.reg != d)) {
+        // A register mask that extracts a byte or word is a single
+        // zero extension even when the original value stays live.
+        if self.state_.level_ >= 3
+            && !self.state_.i386_
+            && op == BinaryOp::And
+            && a.kind == OperandKind::Reg
+            && b.kind == OperandKind::Imm
+            && matches!(b.imm, 255 | 65535)
+            && matches!(kind, TypeKind::I64 | TypeKind::I32 | TypeKind::U32)
+        {
+            let from = if b.imm == 255 {
+                TypeKind::U8
+            } else {
+                TypeKind::U16
+            };
+            self.emit2(Op::Zext, from, dst, a)?;
+        } else if minus_one && b.imm > 7 && a.reg != d {
+            let bits = (b.imm as u64 + 1).trailing_zeros();
+            self.load_into(d, a, TypeKind::I64)?;
+            self.emit2(Op::Shl, width, dst, Operand::make_imm(bits as i64, 0))?;
+            self.emit2(Op::Sub, width, dst, a)?;
+        } else if scaled && (matches!(b.imm, 3 | 5 | 9) || (minus_one && a.reg != d)) {
+            let seven = b.imm == 7;
             let base = if seven { kNoReg } else { a.reg };
             let scale = if seven { 8 } else { (b.imm - 1) as u8 };
             let lea = if width == TypeKind::I64 {

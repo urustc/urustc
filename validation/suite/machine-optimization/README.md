@@ -84,6 +84,14 @@ live at the return, even if several paths share that return. In
 `save`, the volatile store must still receive the scaled value.
 The driver also checks a sum that wraps at 32 bits.
 
+In `503-loop-arithmetic` at O3, shorten the chain of dependent
+operations in `hash`. Express the product by 31 using a shift and
+subtraction, preserving 32-bit wrapping. In `step`, extract a byte
+and rotate the updated value without copying the accumulator back
+and forth inside the loop. In `save`, extract the low halfword in
+one instruction while keeping the original input for the store.
+The unrotated sum in `both` must still be available after the rotate.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

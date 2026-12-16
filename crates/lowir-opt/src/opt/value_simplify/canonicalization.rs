@@ -515,7 +515,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
 
     // Truncating a shifted word observes only a slice of the bits. Trace
     // that slice through the packing operations to the original scalar.
-    fn packed_scalar(&self, shift: &Instruction, target: Type) -> Option<Value> {
+    fn packed_scalar(&self, shift: &Instruction, target: Type) -> Option<(Value, Type)> {
         use super::super::lowir_types_h::integer_bits as width_of;
         let mut ty = shift.r#type;
         if !matches!(BinaryOp(shift.sub), BinaryOp::UShr | BinaryOp::Shr)
@@ -538,8 +538,14 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             if !v.is(ValueKind::Temp) {
                 return None;
             }
-            if start == 0 && ty == target && self.body().temps[v.index as usize].r#type == target {
-                return Some(v);
+            // At bit zero a narrow source can replace the whole expression.
+            // A wider source still needs truncation. In particular, equal
+            // left and right shifts cannot affect any of the retained bits.
+            if start == 0
+                && self.body().temps[v.index as usize].r#type == ty
+                && (ty == target || width_of(ty.kind()) > bits)
+            {
+                return Some((v, ty));
             }
             let d = self.producer_view(v)?;
             if d.r#type != ty {
@@ -639,10 +645,17 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if let Some(def) = def
             && def.op == Opcode::Binary
             && self.c.level >= 3
-            && let Some(value) = self.packed_scalar(&def, inst.r#type)
+            && let Some((value, ty)) = self.packed_scalar(&def, inst.r#type)
         {
-            *out = value;
-            return true;
+            if ty == inst.r#type {
+                *out = value;
+                return true;
+            }
+            let slot = self.inst_mut(id);
+            slot.ops[0] = value;
+            set_convert_source_type(slot, ty);
+            self.changed = true;
+            return false;
         }
         if let Some(def) = def
             && def.op == Opcode::Convert

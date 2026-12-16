@@ -589,6 +589,12 @@ the width and signedness of the outer test. Preserve the stored
 tag in `save`. In `mixed` the signedness differs, and in `other`
 the two comparisons use different operands.
 
+In `640-shifted-fields`, consider which bits the final truncation
+keeps. At O3, `word` can read its low 32 bits directly and `byte`
+needs only the left shift for the volatile store. Keep the sign
+fill in `signed`, where the result is wider than the surviving
+field. In `second` the two shift counts differ.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

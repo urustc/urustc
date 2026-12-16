@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Shorten the dependency chain for the rolling hash. A shift and
+# subtraction can form the product modulo 2^32.
+none(imul) in @hash
+# Allow alternative ways to extract the low byte, update the
+# accumulator and rotate it, without staging it in a second register.
+instructions <= 7 in @step ^body
+# Extract the halfword, store the full input and return.
+instructions <= 3 in @save
