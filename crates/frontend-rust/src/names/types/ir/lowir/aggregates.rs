@@ -97,9 +97,16 @@ impl Lower<'_> {
             8 => Ty::I64,
             _ => return None,
         };
-        let add = |bits, field| match types.get(field) {
-            Shape::Primitive(Primitive::Integer(kind)) => Some(bits + kind.width()),
-            _ => None,
+        let add = |bits, field| {
+            let base = types.storage_base(field);
+            let width = match types.get(base) {
+                Shape::Primitive(Primitive::Integer(kind)) => kind.width(),
+                Shape::Primitive(Primitive::Char) => 32,
+                Shape::Primitive(Primitive::Bool) => 8,
+                Shape::Aggregate(..) | Shape::Tuple(_) => self.integer_record(base)?.width(),
+                _ => return None,
+            };
+            Some(bits + width)
         };
         let bits = match shape {
             Shape::Tuple(fields) => types.lists.get(fields).iter().copied().try_fold(0, add)?,
@@ -109,7 +116,7 @@ impl Lower<'_> {
                 if nominal.is_enum
                     || nominal.is_union
                     || nominal.repr.c
-                    || nominal.projected_fields
+                    || nominal.projected_fields && !aggregates.has_applied_fields(ty)
                     || layout.vector()
                 {
                     return None;
