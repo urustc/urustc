@@ -1,0 +1,12 @@
+# explicit-outcomes
+
+# Append the complete word in one store at the initial offset.
+none(branch) in @append
+none(load u8) in @append
+count(store u32) == 1 in @append
+none(branch) in @indirect
+none(load u8) in @indirect
+count(store i64) == 1 in @indirect
+
+# Keep the volatile byte writes. The executable also checks overlapping bytes.
+count(/store volatile u8/) >= 1 in @emit

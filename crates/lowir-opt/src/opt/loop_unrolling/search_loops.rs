@@ -440,6 +440,7 @@ impl ShortLoopUnrolling<'_, '_> {
                 }
             }
             let loops = self.forest.loops.len();
+            let mut escaped = None;
             for lp in 0..loops as u32 {
                 if let Some(search) = self.search_shape(lp) {
                     crate::compat::cpp_try!(self.rewrite_search(&search));
@@ -447,10 +448,16 @@ impl ShortLoopUnrolling<'_, '_> {
                     continue;
                 }
                 let mut s = Shape::default();
-                if !crate::compat::cpp_try!(self.chain(lp, &mut s))
-                    || !crate::compat::cpp_try!(self.tested(lp, &mut s))
-                    || !self.sized(&mut s)
-                {
+                if !crate::compat::cpp_try!(self.chain(lp, &mut s)) {
+                    continue;
+                }
+                if crate::compat::cpp_try!(self.fold_byte_copy(&s, &mut escaped)) {
+                    changed = true;
+                    continue;
+                }
+
+                // Other loops still need the usual trip-count and size checks.
+                if !crate::compat::cpp_try!(self.tested(lp, &mut s)) || !self.sized(&mut s) {
                     continue;
                 }
                 crate::compat::cpp_try!(self.rewrite(&s));

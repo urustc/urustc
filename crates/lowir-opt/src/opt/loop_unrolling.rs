@@ -2568,6 +2568,9 @@ pub fn indirect_word_reduction(body: &FunctionBody, lp: &Loop) -> bool {
     multiply && indirect_load
 }
 
+#[path = "loop_unrolling/byte_copies.rs"]
+mod byte_copies;
+
 #[path = "loop_unrolling/search_loops.rs"]
 mod search_loops;
 use search_loops::fold_instruction;

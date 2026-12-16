@@ -472,6 +472,14 @@ expose the result address. The `exclusive_result` promise alone allows
 `publish` to save the pointer. Keep the load in `read_saved` and observe
 the update through the saved pointer.
 
+In `629-array-copy`, a loop saves its cursor before copying a byte
+and reloads it after the write. Prove that the output cannot change
+the cursor or any unread bytes. At O3 use one four-byte store for
+`append` and one eight-byte store for `indirect`. Return the offset
+just past the last byte, including for unaligned output. In `slide`
+each write supplies the next byte to read. In `emit` preserve the
+four volatile byte writes in order.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
