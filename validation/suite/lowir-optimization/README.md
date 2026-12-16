@@ -581,6 +581,14 @@ avoid leaving any copies, loads or stores in `decode`. Preserve the
 saved value in `snapshot` when the source changes. In `part`, a
 one-byte read leaves a second byte for a later volatile load.
 
+In `639-order-comparisons`, subtract two strict integer comparison
+results to encode less, equal and greater as −1, 0 and 1. At O3
+`missing` can return false directly. Both `edition` and `earlier`
+can test the original operands with one comparison. Account for
+the width and signedness of the outer test. Preserve the stored
+tag in `save`. In `mixed` the signedness differs, and in `other`
+the two comparisons use different operands.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

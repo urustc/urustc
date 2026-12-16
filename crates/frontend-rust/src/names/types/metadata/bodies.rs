@@ -83,11 +83,13 @@ impl ExportPlan {
         if !graph.source_options.portable_bodies || !graph.source_options.source_pointer_abi {
             return;
         }
+        use crate::names::source_bindings::Role;
+        let ordering = graph.role(Role::OrderingEnum);
         // Clients can inline a concrete iterator step only if its cursor
         // helpers travel with it. Match the receiver by type so methods
         // such as len and next_unchecked stay available across impls.
         let mut iterators = HashSet::default();
-        if let Some(iterator) = graph.role(crate::names::source_bindings::Role::Iterator) {
+        if let Some(iterator) = graph.role(Role::Iterator) {
             for implementation in &typed.traits.implementations {
                 // Specializing borrowed iterators (notably str) duplicates
                 // decoding work in each client. Keep their native entries.
@@ -176,6 +178,43 @@ impl ExportPlan {
                         })
             {
                 continue;
+            }
+            // Keep the scalar comparison and its Ordering accessors together.
+            // Otherwise a client must materialize Option<Ordering> between
+            // two native calls just to compare discriminants.
+            if function.hints.0 == attributes::CodegenHints::INLINE
+                && let Some(ordering) = ordering
+                && let Shape::Function {
+                    parameters, result, ..
+                } = typed.types.get(function.signature)
+            {
+                let is_ordering = |ty| matches!(typed.types.get(ty), Shape::Aggregate(owner, ..) if owner == ordering);
+                let args = typed.types.lists.get(parameters);
+                if let [receiver] = args
+                    && body.const_
+                    && is_ordering(*receiver)
+                    && is_scalar_value(&typed.types, result)
+                {
+                    continue;
+                }
+                if let [lhs, rhs] = args
+                    && let Shape::Reference(false, _, a) = typed.types.get(*lhs)
+                    && let Shape::Reference(false, _, b) = typed.types.get(*rhs)
+                    && a == b
+                    && is_scalar_value(&typed.types, a)
+                    && let Shape::Aggregate(owner, _, _, arguments) = typed.types.get(result)
+                {
+                    if owner == ordering {
+                        continue;
+                    }
+                    if Some(owner) == graph.role(Role::Option)
+                        && let [declarations::generics::Argument::Type(arg)] =
+                            typed.types.arguments.get(arguments)
+                        && arg.concrete().is_some_and(is_ordering)
+                    {
+                        continue;
+                    }
+                }
             }
             // Keep private parameterless inline helpers portable. This lets
             // clients fold configuration checks and their const_eval_select

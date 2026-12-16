@@ -102,14 +102,11 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
     // is not. Check each literal with the original predicate and width.
     fn compare_join(
         &self,
-        x: Value,
+        def: &Instruction,
         ty: Type,
         pred: ComparePredicate,
         right: &Constant,
     ) -> Result<Option<Constant>, BadAlloc> {
-        let Some(def) = self.producer_view(x) else {
-            return Ok(None);
-        };
         if def.r#type != ty {
             return Ok(None);
         }
@@ -136,6 +133,45 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         } else {
             Ok(None)
         }
+    }
+
+    // Recognize (a > b) - (a < b), possibly narrowed to a tag.
+    // Equal operands include separate literal entries of the same type.
+    fn order_inputs(&self, def: &Instruction) -> Option<(Type, ComparePredicate, [Value; 2])> {
+        let diff = match def.op {
+            Opcode::Convert
+                if ConvertOp(def.sub) == ConvertOp::Trunc && def.r#type.kind() != TypeKind::I1 =>
+            {
+                self.producer_view(def.ops[0])?
+            }
+            Opcode::Binary => def,
+            _ => return None,
+        };
+        if diff.op != Opcode::Binary
+            || diff.r#type.kind() != TypeKind::I64
+            || BinaryOp(diff.sub) != BinaryOp::Sub
+        {
+            return None;
+        }
+        let strict = |v: Value| {
+            let cmp = self.producer_view(v)?;
+            if cmp.op != Opcode::Compare || !cmp.r#type.is_integer() {
+                return None;
+            }
+            let [a, b, _] = cmp.ops;
+            let pred = ComparePredicate(cmp.sub);
+            match pred {
+                ComparePredicate::Lt | ComparePredicate::Ult => Some((cmp.r#type, pred, [a, b])),
+                ComparePredicate::Gt | ComparePredicate::Ugt => {
+                    Some((cmp.r#type, swapped(pred), [b, a]))
+                }
+                _ => None,
+            }
+        };
+        let (ty, less, [a, b]) = strict(diff.ops[1])?;
+        let (other, greater, [y, x]) = strict(diff.ops[0])?;
+        let same = |l, r| l == r || self.key_of(l, ty) == self.key_of(r, ty);
+        (ty == other && less == greater && same(a, x) && same(b, y)).then_some((ty, less, [a, b]))
     }
 
     pub(super) fn compare_identity(
@@ -262,10 +298,46 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if ly
             && r#type.is_integer()
             && self.c.level >= 3
-            && let Some(answer) = self.compare_join(x, r#type, pred, &cy)?
+            && let Some(def) = self.producer_view(x)
         {
-            *out = self.literal(answer)?;
-            return Ok(true);
+            if let Some((ty, less, [a, b])) = self.order_inputs(def) {
+                // Evaluate the test at the tag width. Bits 0, 1 and 2 stand
+                // for less, equal and greater, including unsigned tag tests.
+                let mut mask = 0;
+                for (bit, tag) in [(1, -1), (2, 0), (4, 1)] {
+                    let value = integer_constant(r#type, integer_literal(tag));
+                    let mut answer = cy;
+                    if !fold_compare(pred, r#type, &value, &cy, &mut answer)? {
+                        return Ok(false);
+                    }
+                    if answer.bits.low != 0 {
+                        mask |= bit;
+                    }
+                }
+                let test = match mask {
+                    1 => less,
+                    2 => ComparePredicate::Eq,
+                    3 => inverted(swapped(less)),
+                    4 => swapped(less),
+                    5 => ComparePredicate::Ne,
+                    6 => inverted(less),
+                    _ => {
+                        *out = self.literal(truth_constant(mask == 7))?;
+                        return Ok(true);
+                    }
+                };
+                let slot = self.inst_mut(id);
+                slot.sub = test.0;
+                slot.r#type = ty;
+                slot.ops[0] = a;
+                slot.ops[1] = b;
+                self.changed = true;
+                return Ok(false);
+            }
+            if let Some(answer) = self.compare_join(def, r#type, pred, &cy)? {
+                *out = self.literal(answer)?;
+                return Ok(true);
+            }
         }
         if (ly
             && is_integer(r#type, &{ cy }, 0)
