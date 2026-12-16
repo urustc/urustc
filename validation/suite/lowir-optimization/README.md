@@ -676,6 +676,11 @@ a pair of fields. At O3, read the vector only on the copy arm of
 words reach the output. In `snapshot` the overwrite comes before
 the branch, so keep the load before the overwrite.
 
+In `655-return-store`, both arms of `classify` write a volatile byte
+and return. At O3 select the byte and return value using the same
+comparison and issue the write once. In `separate`, only the chosen
+address may be written.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

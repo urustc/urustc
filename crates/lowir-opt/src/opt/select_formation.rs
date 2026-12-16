@@ -109,6 +109,12 @@ struct MinMax {
     first: Value,
     second: Value,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReturnArm {
+    Bare,
+    Compute,
+    Store,
+}
 struct SelectFormation<'a, 'ctx> {
     c: &'a mut FunctionContext<'ctx>,
     touched: Vec<u8>,
@@ -1329,7 +1335,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         Ok(true)
     }
-    fn returning(&self, a: BlockId, from: BlockId, computes: &mut bool) -> bool {
+    fn returning(&self, a: BlockId, from: BlockId) -> Option<ReturnArm> {
         let body = self.body();
         let cfg = &self.c.cfg;
         let last = body.blocks[a as usize].last;
@@ -1339,7 +1345,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             || body.instructions[last as usize].op != Opcode::Return
             || cfg.flags[a as usize] & (BF_HANDLER | BF_EH) != 0
         {
-            return false;
+            return None;
         }
         let ret = body.instructions[last as usize];
         if !selectable(ret.r#type)
@@ -1347,14 +1353,21 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             || ret.ops[0].is(ValueKind::None)
             || ret.ops[0].is(ValueKind::Slot)
         {
-            return false;
+            return None;
         }
-        *computes = body.blocks[a as usize].first != last;
-        if !*computes {
-            return true;
+        let first = body.blocks[a as usize].first;
+        if first == last {
+            return Some(ReturnArm::Bare);
         }
         if cfg.pred.row_slice(a) != [from] {
-            return false;
+            return None;
+        }
+        let inst = &body.instructions[first as usize];
+        if inst.op == Opcode::Store {
+            return (inst.next == last
+                && selectable(inst.r#type)
+                && !inst.ops[0].is(ValueKind::Slot))
+            .then_some(ReturnArm::Store);
         }
         let (mut count, mut copies) = (0u32, 0u32);
         let mut i = body.blocks[a as usize].first;
@@ -1368,11 +1381,11 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
                 count > kArmCap
             };
             if over || !speculatable(body, &inst, false) {
-                return false;
+                return None;
             }
             i = inst.next;
         }
-        true
+        Some(ReturnArm::Compute)
     }
     fn truth_value(
         &mut self,
@@ -1440,22 +1453,54 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         *out = crate::compat::cpp_try!(emit(body, narrow, r#type));
         Ok(true)
     }
+    fn return_choice(
+        &mut self,
+        e: BlockId,
+        at: &mut InstId,
+        br: &Instruction,
+        ty: Type,
+        a: Value,
+        b: Value,
+    ) -> Result<Value, BadAlloc> {
+        let cond = br.ops[0];
+        let mut merged = a;
+        if a != b
+            && !same_literal(self.body(), ty, a, b)
+            && !crate::compat::cpp_try!(self.truth_value(
+                e,
+                at,
+                (cond, ty),
+                (a, b),
+                br.location,
+                &mut merged
+            ))
+        {
+            let mut sel = make_instruction(Opcode::Select, ty);
+            sel.ops = [cond, a, b];
+            sel.location = br.location;
+            merged = self.emit_select(e, at, &sel)?;
+        }
+        Ok(merged)
+    }
     fn form_return(&mut self, e: BlockId, term: InstId, br: Instruction) -> Result<bool, BadAlloc> {
         // Trivial snapshots survive appends; every projection ends before a
         // mutation.
         let body = self.body();
         let cond = br.ops[0];
         let (t, f) = (br.ops[1].index, br.ops[2].index);
-        let (mut tc, mut fc) = (false, false);
         if !cond.is(ValueKind::Temp)
             || !selectable(body.temps[cond.index as usize].r#type)
             || t == f
-            || !self.returning(t, e, &mut tc)
-            || !self.returning(f, e, &mut fc)
-            || (tc && fc)
         {
             return Ok(false);
         }
+        let Some(left) = self.returning(t, e) else {
+            return Ok(false);
+        };
+        let Some(right) = self.returning(f, e) else {
+            return Ok(false);
+        };
+        let (tc, fc) = (left != ReturnArm::Bare, right != ReturnArm::Bare);
         if (tc || fc) && br.sub != BranchPrediction::None.0 {
             return Ok(false);
         }
@@ -1464,29 +1509,43 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if rt.r#type != rf.r#type {
             return Ok(false);
         }
-        let mut at = previous_in_block(body, e, term);
-        if tc {
-            at = self.hoist(t, e, at);
+        let mut at;
+        let mut store = kNoId;
+        if left == ReturnArm::Store || right == ReturnArm::Store {
+            // Both arms must perform exactly the same memory access. Only
+            // the stored value and return value may depend on the branch.
+            if left != right || self.c.level < 2 {
+                return Ok(false);
+            }
+            store = body.blocks[t as usize].first;
+            let other = body.blocks[f as usize].first;
+            let x = body.instructions[store as usize];
+            let y = body.instructions[other as usize];
+            if x.ops[1] != y.ops[1] || x.r#type != y.r#type || x.flags != y.flags {
+                return Ok(false);
+            }
+            at = previous_in_block(body, e, term);
+            let value = self.return_choice(e, &mut at, &br, x.r#type, x.ops[0], y.ops[0])?;
+            let body = self.body_mut();
+            unlink_after(body, t, kNoId, store);
+            unlink_after(body, f, kNoId, other);
+            body.instructions[store as usize].ops[0] = value;
+            body.instructions[store as usize].location = br.location;
+        } else {
+            if tc && fc {
+                return Ok(false);
+            }
+            at = previous_in_block(body, e, term);
+            if tc {
+                at = self.hoist(t, e, at);
+            }
+            if fc {
+                at = self.hoist(f, e, at);
+            }
         }
-        if fc {
-            at = self.hoist(f, e, at);
-        }
-        let mut merged = rt.ops[0];
-        if rt.ops[0] != rf.ops[0]
-            && !same_literal(self.body(), rt.r#type, rt.ops[0], rf.ops[0])
-            && !crate::compat::cpp_try!(self.truth_value(
-                e,
-                &mut at,
-                (cond, rt.r#type),
-                (rt.ops[0], rf.ops[0]),
-                br.location,
-                &mut merged
-            ))
-        {
-            let mut sel = make_instruction(Opcode::Select, rt.r#type);
-            sel.ops = [cond, rt.ops[0], rf.ops[0]];
-            sel.location = br.location;
-            merged = self.emit_select(e, &mut at, &sel)?;
+        let merged = self.return_choice(e, &mut at, &br, rt.r#type, rt.ops[0], rf.ops[0])?;
+        if store != kNoId {
+            insert_after(self.body_mut(), e, at, store);
         }
         let body = self.body_mut();
         for a in [if tc { t } else { kNoId }, if fc { f } else { kNoId }] {
