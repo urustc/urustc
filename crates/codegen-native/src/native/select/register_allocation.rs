@@ -1455,7 +1455,7 @@ impl<'q> Selecting<'q> {
         crate::compat::cpp_try!(self.loop_depths());
         crate::compat::cpp_try!(self.collect_uses(&index));
         crate::compat::cpp_try!(self.live_ranges());
-        crate::compat::cpp_try!(self.assign_registers());
+        crate::compat::cpp_try!(self.assign_registers(&index));
         crate::compat::cpp_try!(self.emission_facts());
         Ok(())
     }
@@ -1474,14 +1474,9 @@ struct WebAssignments<'w> {
 }
 
 impl<'q> Selecting<'q> {
-    pub fn assign_registers(&mut self) -> Result<(), Error> {
+    fn assign_registers(&mut self, cand: &[i32]) -> Result<(), Error> {
         let body = self.body();
         let m = self.state_.ra_candidates_.len();
-        let mut cand = Vec::new();
-        crate::compat::cpp_try!(vector::resize(&mut cand, self.state_.temps_.len(), -1i32,));
-        for c in 0..m {
-            cand[self.state_.ra_candidates_[c] as usize] = c as i32;
-        }
         let mut webs = PhiWebs::default();
         crate::compat::cpp_try!(webs.reset(m as u32));
         let mut tie = Vec::new();
@@ -1490,7 +1485,7 @@ impl<'q> Selecting<'q> {
         crate::compat::cpp_try!(vector::resize(&mut arriving, m, kNoReg));
         crate::compat::cpp_try!(self.prepare_register_hints(
             body,
-            &cand,
+            cand,
             &mut webs,
             &mut tie,
             &mut arriving
@@ -1522,9 +1517,7 @@ impl<'q> Selecting<'q> {
         let mut group_reg = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut group_reg, m, kNoReg));
         let mut split = Vec::new();
-        crate::compat::cpp_try!(vector::resize(&mut split, m, (0u32, 0u32)));
         let mut homed = Vec::new();
-        crate::compat::cpp_try!(LoopSplitter::reset(self.state_));
         let mut web_first = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut web_first, m + 1, 0u32));
         let mut web_members = Vec::new();
@@ -1552,7 +1545,7 @@ impl<'q> Selecting<'q> {
 
         let mut allocation = WebAssignments {
             body,
-            cand: &cand,
+            cand,
             arriving: &arriving,
             webs: &mut webs,
             group_reg: &mut group_reg,
@@ -1617,7 +1610,7 @@ impl<'q> Selecting<'q> {
         c: u32,
         tied: Reg,
         allocation: &mut WebAssignments<'_>,
-        split: &mut [(u32, u32)],
+        split: &mut Vec<(u32, u32)>,
         homed: &mut Vec<(u32, u32)>,
     ) -> Result<(), BadAlloc> {
         let body = allocation.body;
@@ -1637,6 +1630,12 @@ impl<'q> Selecting<'q> {
             }) + i32::from(self.state_.rbp_free_)
                 - i32::from(reserved_gprs(self.output()) != 0)
         };
+        // Most small functions fit without splitting. Build the split
+        // tables once, on the first failed assignment that can use them.
+        if reg == kNoReg && body.code_labels.is_empty() && split.is_empty() {
+            vector::resize(split, self.state_.ra_candidates_.len(), (0, 0))?;
+            LoopSplitter::reset(self.state_)?;
+        }
         let mut conflicts = Vec::new();
         let mut homes = false;
         let mut planned = body.code_labels.is_empty()
