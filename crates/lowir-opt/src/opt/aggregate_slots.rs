@@ -130,7 +130,14 @@ fn split_word(f: Field, size: u64) -> bool {
 // Never split a scalar or widen a copy beyond the bytes it covers.
 fn pack_short_tail(facts: &mut SlotFacts, size: u64) -> Result<(), BadAlloc> {
     let tail = size % 8;
-    if !matches!(tail, 3 | 5 | 6 | 7) || facts.partial || !facts.indexed.is_empty() {
+    if !matches!(tail, 1 | 3 | 5 | 6 | 7) || facts.partial || !facts.indexed.is_empty() {
+        return Ok(());
+    }
+    // A one-byte tail only needs packing if distinct scalar views overlap.
+    // Fields are sorted and deduplicated before selecting the storage type.
+    if tail == 1
+        && (facts.fields.len() < 2 || facts.fields[facts.fields.len() - 2].offset != size - 1)
+    {
         return Ok(());
     }
     let mut pack = 0;
@@ -1699,7 +1706,11 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         narrow.sub = ConvertOp::Trunc.0;
         narrow.ops[0] = bits;
         set_convert_source_type(&mut narrow, wide);
-        if bit_view || storage_bytes(original.r#type) == storage_bytes(wide) {
+        // An i1 occupies a full byte but a load observes only its low bit.
+        if bit_view
+            || (original.r#type.kind() != TypeKind::I1
+                && storage_bytes(original.r#type) == storage_bytes(wide))
+        {
             narrow.op = Opcode::Copy;
             narrow.sub = 0;
             narrow.immediate = 0;
@@ -1803,7 +1814,13 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         }
         let v = original.ops[0];
         if v.is(ValueKind::Integer) {
-            let put = (self.function.body().literals[v.index as usize].low << shift) & mask;
+            let low = self.function.body().literals[v.index as usize].low;
+            let low = if original.r#type.kind() == TypeKind::I1 {
+                low & 1
+            } else {
+                low
+            };
+            let put = (low << shift) & mask;
             if merged.is(ValueKind::None) {
                 merged = crate::compat::cpp_try!(integer_value(
                     self.function.body_mut(),
@@ -1830,11 +1847,29 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
                 *prev = crate::compat::cpp_try!(self.emit(block, *prev, bits_copy, bits_type));
                 bits_value = Value::temp(self.function.body().instructions[*prev as usize].result);
             }
+            // A store can take an integer wider than its declared width.
+            // Preserve the truncation before zero-extending the stored bit.
+            if bits_type.kind() == TypeKind::I1 && v.is(ValueKind::Temp) {
+                let from = self.function.body().temps[v.index as usize].r#type;
+                if from != bits_type {
+                    let mut bit = make_instruction(Opcode::Convert, bits_type);
+                    bit.sub = ConvertOp::Trunc.0;
+                    bit.ops[0] = v;
+                    bit.location = original.location;
+                    set_convert_source_type(&mut bit, from);
+                    *prev = self.emit(block, *prev, bit, bits_type)?;
+                    bits_value =
+                        Value::temp(self.function.body().instructions[*prev as usize].result);
+                }
+            }
             let mut widen = make_instruction(Opcode::Convert, wide);
             widen.sub = ConvertOp::ZExt.0;
             widen.ops[0] = bits_value;
             set_convert_source_type(&mut widen, bits_type);
-            if storage_bytes(original.r#type) == storage_bytes(wide) {
+            // An i1 store overwrites the byte, including the upper seven bits.
+            if original.r#type.kind() != TypeKind::I1
+                && storage_bytes(original.r#type) == storage_bytes(wide)
+            {
                 widen.op = Opcode::Copy;
                 widen.sub = 0;
                 widen.immediate = 0;

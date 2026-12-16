@@ -714,6 +714,11 @@ impl<'i, 't, 'a> FoldCtx<'i, 't, 'a> {
             return Ok(());
         }
         let k = inst.r#type.kind();
+        // Only a direct branch can test a raw boolean byte in memory.
+        // Other users need the normalized one-bit value.
+        if k == TypeKind::I1 && (user.op != Opcode::Branch || user.ops[0] != myself) {
+            return Ok(());
+        }
         let mut ok = (branch_test && k != TypeKind::I128 && !floating) || jump_target;
         if floating {
             let pred = ComparePredicate(user.sub);

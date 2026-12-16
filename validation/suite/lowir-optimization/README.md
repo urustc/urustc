@@ -612,6 +612,16 @@ At O3, carry the value being stored and decrement a separate remaining
 count. Both stores see the same value, including when it wraps. Keep
 the unsigned test in `always`, which runs once even for a zero bound.
 
+In `644-boolean-byte`, a one-bit store writes a byte containing zero or
+one, even for a wider input. A one-bit read sees only the low bit.
+In `check`, prove that both incoming values are booleans before removing
+the error test at the join. In `decode`, byte 2 can still occur and must
+return 99. At O3, eliminate the private memory round trips.
+
+In `645-select-feedback`, the pointer in `count` advances identically
+whether or not the count increases. Use a select for the count at O3.
+In `walk`, the choice of pointer feeds the next load. Keep that branch.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

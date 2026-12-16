@@ -595,7 +595,12 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         after
     }
-    fn loads_through_merge(&self, cond: Value, join: BlockId) -> Result<bool, BadAlloc> {
+    fn loads_through_merge(
+        &self,
+        cond: Value,
+        join: BlockId,
+        edges: (BlockId, BlockId),
+    ) -> Result<bool, BadAlloc> {
         #[repr(C)]
         #[derive(Clone, Copy)]
         struct Step {
@@ -636,8 +641,16 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
                         && i != kNoId
                         && body.instructions[i as usize].op == Opcode::Phi
                     {
-                        if body.instructions[i as usize].result == step.temp {
-                            return Ok(true);
+                        let phi = &body.instructions[i as usize];
+                        if phi.result == step.temp {
+                            // The select only feeds the next load if this value
+                            // actually differs between the two incoming edges.
+                            // Keep following its inputs for indirect dependencies.
+                            if phi_incoming(body, phi, edges.0) != phi_incoming(body, phi, edges.1)
+                            {
+                                return Ok(true);
+                            }
+                            break;
                         }
                         i = body.instructions[i as usize].next;
                     }
@@ -905,7 +918,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         if selects != 0
             && !super::target_model_h::is_wasm(self.c.program().target)
-            && crate::compat::cpp_try!(self.loads_through_merge(cond, join))
+            && crate::compat::cpp_try!(self.loads_through_merge(cond, join, (from_t, from_f)))
         {
             return Ok(false);
         }
@@ -1149,7 +1162,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         let mut choice = IndexedChoice::default();
         if !self.match_indexed_choice(cond, left.ops[0], right.ops[0], &mut choice)
-            || crate::compat::cpp_try!(self.loads_through_merge(cond, join))
+            || crate::compat::cpp_try!(self.loads_through_merge(cond, join, (t, f)))
         {
             return Ok(false);
         }
@@ -2027,7 +2040,8 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if left.r#type != right.r#type || !self.same_expression(left.ops[1], right.ops[1], 0) {
             return Ok(false);
         }
-        let dependent = crate::compat::cpp_try!(self.loads_through_merge(branch.ops[0], join));
+        let dependent =
+            crate::compat::cpp_try!(self.loads_through_merge(branch.ops[0], join, (t, f)));
         let mut selects = 0;
         let mut phis = Vec::new();
         let mut i = body.blocks[join as usize].first;

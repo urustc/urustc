@@ -1314,6 +1314,10 @@ impl<'q> Selecting<'q> {
             if inst.flags & IF_VOLATILE.0 != 0 {
                 mir.flags |= MF_VOLATILE.0;
             }
+            // The byte may have been written through a different view.
+            if kind == TypeKind::I1 {
+                self.normalize(d, kind)?;
+            }
             crate::compat::cpp_try!(self.finish_result(inst, d));
         }
         Ok(())

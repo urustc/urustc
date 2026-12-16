@@ -1412,7 +1412,11 @@ impl<'q> Selecting<'q> {
             } else {
                 ty.kind()
             };
-            crate::compat::cpp_try!(self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0),));
+            if ty.kind() == TypeKind::I1 && c.kind == OperandKind::Mem {
+                self.emit2(Op::Test, TypeKind::U8, c, Operand::make_imm(1, 0))?;
+            } else {
+                self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0))?;
+            }
             crate::compat::cpp_try!(self.emit1(
                 Op::Jcc,
                 TypeKind::Void,

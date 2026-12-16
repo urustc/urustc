@@ -391,6 +391,11 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         }
         let one = is_integer(r#type, &{ cy }, 1);
         if !one && !is_integer(r#type, &{ cy }, 0) {
+            // The left operand is known to be zero or one, even across a phi.
+            if self.c.level >= 3 && r#type.is_integer() && cy.kind == ValueKind::Integer {
+                *out = self.literal(truth_constant(pred == ComparePredicate::Ne))?;
+                return Ok(true);
+            }
             return Ok(false);
         }
         if one == (pred == ComparePredicate::Eq) {
@@ -1589,29 +1594,32 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.changed = true;
                 continue;
             }
-            let mut zero = Constant {
-                kind: ValueKind::None,
-                float_kind: TypeKind::Void,
-                bits: Literal { low: 0, high: 0 },
-            };
             if def.op == Opcode::Compare
-                && ComparePredicate(def.sub) == ComparePredicate::Ne
                 && def.r#type.is_integer()
                 && def.ops[0].is(ValueKind::Temp)
-                && self.constant(def.ops[1], def.r#type, &mut zero)
-                && is_integer(def.r#type, &{ zero }, 0)
-                && self
-                    .c
-                    .body
-                    .temps
-                    .get(def.ops[0].index as usize)
-                    .must()
-                    .r#type
-                    == def.r#type
+                && def.ops[1].is(ValueKind::Integer)
+                && self.c.body.temps[def.ops[0].index as usize].r#type == def.r#type
             {
-                self.inst_mut(id).ops[0] = def.ops[0];
-                self.changed = true;
-                continue;
+                let pred = ComparePredicate(def.sub);
+                let rhs = self.c.body.literals[def.ops[1].index as usize];
+                let bits = normalize_integer(def.r#type, rhs);
+                let zero = bits.low == 0 && bits.high == 0;
+                // For i1 both equality tests can use the bit directly. Only
+                // the edge polarity depends on the literal and predicate.
+                if (pred == ComparePredicate::Ne && zero)
+                    || (self.c.level >= 3
+                        && def.r#type.kind() == TypeKind::I1
+                        && matches!(pred, ComparePredicate::Eq | ComparePredicate::Ne))
+                {
+                    let branch = self.inst_mut(id);
+                    branch.ops[0] = def.ops[0];
+                    if (pred == ComparePredicate::Eq) == zero {
+                        branch.ops.swap(1, 2);
+                        branch.sub = inverted_BranchPrediction(BranchPrediction(branch.sub)).0;
+                    }
+                    self.changed = true;
+                    continue;
+                }
             }
             if def.op == Opcode::Binary
                 && def.flags & IF_EXACT.0 != 0

@@ -26,5 +26,19 @@
     "before": "2853b3137134949014d7db06e065fcdded5c8a66",
     "after": "aa9dba248d263aeb7f8463841af35088ab4aa537",
     "reason": "The 64-field limit lets the inlined fill in main forward out[63] directly from table. The 256-byte out slot and its copy disappear. The externally visible fill still copies to the caller's pointer."
+  },
+  {
+    "test": "x86-64/tests/behavior/110-boolean-load-byte-representation.t",
+    "path": "x86-64/tests/regression/structural/200-baseline-operand-and-frame-policy.ref.mir",
+    "before": "4320a6f344b8d33bc5d9f11da32f51bef0ac1364",
+    "after": "20a3e6cfb4970b35f522685703f078c53bc1f072",
+    "reason": "A folded i1 branch tests bit zero in memory. A volatile i1 load still reads once and now masks the byte before the comparison. The earlier whole-byte comparison treated 254 as true."
+  },
+  {
+    "test": "x86-64/tests/behavior/110-boolean-load-byte-representation.t",
+    "path": "x86-64/tests/regression/structural/200-baseline-operand-and-frame-policy.ref.cmir",
+    "before": "281921f75db633486155890bbbf664c8156ae1f2",
+    "after": "e86914a26c18c9031b0dec0921cddd067afe6cc6",
+    "reason": "A folded i1 branch tests bit zero in memory. A volatile i1 load still reads once and now masks the byte before the comparison. The earlier whole-byte comparison treated 254 as true."
   }
 ]
