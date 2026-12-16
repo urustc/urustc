@@ -247,7 +247,7 @@ impl Lower<'_> {
         mut address: Address,
     ) {
         let plan = self.source.recipes.get(recipe);
-        if let Some(ty) = drop_metadata(&plan.kind) {
+        if let Some(ty) = self.drop_metadata(&plan.kind) {
             self.demand_drop(recipe);
             let pointer = build.memory_address(address.memory);
             let metadata = address
@@ -303,7 +303,7 @@ impl Lower<'_> {
         if let Some(recipe) = recipe {
             let plan = self.source.recipes.get(recipe);
             let input = Operand::parameter(0);
-            let (pointer, metadata) = if let Some(metadata) = drop_metadata(&plan.kind) {
+            let (pointer, metadata) = if let Some(metadata) = self.drop_metadata(&plan.kind) {
                 let pair = Address {
                     memory: Memory::Pointer(input),
                     align: 8,
@@ -332,7 +332,7 @@ impl Lower<'_> {
 
     pub(super) fn drop_procedure(&mut self, id: RecipeId) -> Procedure {
         let recipe = self.source.recipes.get(id);
-        let metadata = drop_metadata(&recipe.kind);
+        let metadata = self.drop_metadata(&recipe.kind);
         let signature = match metadata {
             Some(metadata) => self.dynamic_drop_signature(metadata),
             None => self.drop_signature(),
@@ -346,8 +346,8 @@ impl Lower<'_> {
         };
         if self.unwind
             && (recipe.method.is_some()
-                && !matches!(&recipe.kind, Kind::Product(fields) if fields.is_empty())
-                || matches!(&recipe.kind, Kind::Product(fields) if fields.len() > 1)
+                && !matches!(&recipe.kind, Kind::Product(fields, _) if fields.is_empty())
+                || matches!(&recipe.kind, Kind::Product(fields, _) if fields.len() > 1)
                 || matches!(&recipe.kind, Kind::Future(frame, states)
                     if self.source.recipes.frame_parts(*frame).is_some()
                         || self.source.recipes.variants(states.clone()).iter().any(|(_, fields)| fields.len() > 1))
@@ -358,7 +358,7 @@ impl Lower<'_> {
         {
             build.begin_drop_sequence(true);
         }
-        self.drop_method(&mut build, id, pointer, signature);
+        self.drop_method(&mut build, id, pointer, address.metadata);
         self.drop_contents(&mut build, &recipe.kind, address);
         if let Some((exception, pending)) = build.end_drop_sequence() {
             let resume = build.allocate_block();
@@ -383,14 +383,25 @@ impl Lower<'_> {
         build: &mut Builder,
         recipe: RecipeId,
         pointer: Operand,
-        signature: SignatureId,
+        metadata: Option<Operand>,
     ) {
         let recipe = self.source.recipes.get(recipe);
         if let Some(mut method) = recipe.method {
             if let Some(owner) = recipe.method_type {
                 method = self.source.drop_instances[&(method, owner)];
             }
+            // Glue receives a split data address and metadata. A Rust Drop
+            // implementation expects the ordinary &mut Self representation.
+            let pointer = if let Some(value) = metadata {
+                let ty = self.drop_metadata(&recipe.kind).unwrap();
+                let slot = build.object(16, 8);
+                references::store_wide_with(slot, pointer, value, ty, build);
+                build.memory_address(Memory::Slot(slot))
+            } else {
+                pointer
+            };
             let method = self.addressable_callable(method);
+            let signature = self.drop_signature();
             self.drop_call(
                 build,
                 Callee::Direct(Symbol::Rust(method)),
@@ -404,7 +415,19 @@ impl Lower<'_> {
         match kind {
             Kind::Deferred(_) | Kind::Slice(None) => {}
             Kind::Future(ty, states) => self.drop_future(build, address, *ty, states.clone()),
-            Kind::Product(fields) => self.drop_fields(build, address, fields.clone()),
+            Kind::Product(fields, Some(tail))
+                if self.object_storage_tail(*tail).is_some()
+                    && self.source.types.storage_needs_drop(*tail) =>
+            {
+                // As in a field projection, the vtable determines the actual
+                // alignment of an erased tail after the fixed prefix.
+                let last = fields.end - 1;
+                self.drop_fields(build, address, fields.start..last);
+                let step = self.source.recipes.steps(last..fields.end)[0];
+                let field = self.dynamic_tail_address(address, *tail, step.offset, build);
+                self.call_drop(build, step.recipe, field);
+            }
+            Kind::Product(fields, _) => self.drop_fields(build, address, fields.clone()),
             Kind::Sum(ty, variants) => self.drop_variants(build, address, *ty, variants.clone()),
             &Kind::Array(element, 1) => self.call_drop(build, element, address),
             &Kind::Array(element, length) => {
@@ -574,12 +597,13 @@ impl Lower<'_> {
         build.end(End::Jump(header));
         build.current = exit;
     }
-}
 
-pub(super) fn drop_metadata(kind: &Kind) -> Option<Ty> {
-    match kind {
-        Kind::Slice(_) => Some(Ty::I64),
-        Kind::Object => Some(Ty::Ptr),
-        _ => None,
+    pub(super) fn drop_metadata(&self, kind: &Kind) -> Option<Ty> {
+        match kind {
+            Kind::Slice(_) => Some(Ty::I64),
+            Kind::Object => Some(Ty::Ptr),
+            Kind::Product(_, Some(tail)) => Some(self.unsized_metadata_type(*tail)),
+            _ => None,
+        }
     }
 }

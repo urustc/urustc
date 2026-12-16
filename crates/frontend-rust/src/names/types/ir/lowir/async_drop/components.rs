@@ -131,8 +131,7 @@ impl Lower<'_> {
             if let Some(landing) = sequence.landing {
                 build.body.insts.push(Inst::EhCleanup(landing));
             }
-            let signature = self.drop_signature();
-            self.drop_method(build, recipe, owner, signature);
+            self.drop_method(build, recipe, owner, root.metadata);
             if sequence.landing.is_some() {
                 build.end_unwind_region();
             }
