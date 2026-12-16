@@ -96,6 +96,12 @@ test-kernels: $(TEST_DEPS)
 	perl scripts/check_kernels.pl --compiler $(CPPGM_DRIVER_APP) --limit $(KERNEL_LIMIT) --scale $(KERNEL_SCALE)
 	perl ../scripts/test_platform.pl linux $(QUALITY_KERNEL_ROOT) 'Cachegrind instruction-count gate' -- python3 ../scripts/check_optimization_quality.py $(QUALITY_KERNEL_ROOT) --mode native --compiler $(CPPGM_DRIVER_APP) --out obj/quality
 
+.PHONY: test-leaf-placement
+test-leaf-placement: $(TEST_DEPS)
+	mkdir -p obj
+	$(CPPGM_DRIVER_APP) -O3 -c -o obj/leaf.o $(DRIVER_TEST_ROOT)/600-short-leaves.t
+	nm -S -t d obj/leaf.o | awk '$$4 == "layout" { print $$0; fits = $$2 > 0 && $$1 % 32 + $$2 <= 32 } END { exit !fits }'
+
 test-improvements: $(TEST_DEPS)
 	perl ../scripts/test_platform.pl linux $(IMPROVEMENT_TEST_ROOT) 'Cachegrind instruction-count gate' -- python3 ../scripts/check_optimization_quality.py $(IMPROVEMENT_TEST_ROOT) --mode native --compiler $(CPPGM_DRIVER_APP) --out obj/improvements --report-only
 

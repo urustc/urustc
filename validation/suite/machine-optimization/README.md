@@ -238,6 +238,12 @@ cases and applies bounds only where an expectation is supplied.
 
 ### Further improvements
 
+On x86-64 Linux, try `make test-leaf-placement` to check the O3 host object
+for `600-short-leaves`. A 24-byte leaf starting at offset 16 crosses a
+32-byte instruction window. The same code at offset 32 fits in one window.
+Compare the placement of `layout` with its much shorter neighbors. Check
+the cost in padding before increasing alignment. This check is optional.
+
 After meeting the supplied bounds, compare repeated work in your optimized
 MIR with measured native execution. Useful investigations include keeping
 narrow values unextended until a reader needs the upper bits, sharing a

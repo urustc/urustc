@@ -818,6 +818,21 @@ impl<'a> ObjectCompiler<'a> {
                 self.stats_.encode_ms.add_value(milliseconds_since(phase));
             }
         }
+        // Pack a straight-line leaf into one 32-byte instruction window.
+        // The object writer places each range independently, so use its
+        // exact encoded length without a second encoding pass.
+        if self.mir_.align_loops
+            && self.mir_.word_bytes == 8
+            && self.mir_.blocks.len() == 1
+            && self.mir_.omit_frame_pointer
+            && !self.emitter_.calls_out_
+            && self.mir_.assembly.is_null()
+        {
+            let bytes = self.image_.text_.len() as u64 - self.image_.symbol(symbol).offset;
+            if (17..=32).contains(&bytes) {
+                self.image_.align_code(symbol, 32, 1);
+            }
+        }
         let strings = self.emitter_.assembly_strings();
         if !strings.is_empty() {
             crate::compat::cpp_try!(vector::insert_copy(&mut self.assembly_strings_, strings));
