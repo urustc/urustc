@@ -39,6 +39,9 @@ impl Unit<'_> {
                 if program.is_weak_definition(def) {
                     binding = 3;
                 }
+            } else if program.joined && storage == 1 {
+                // No other object can define or refer to this anonymous literal.
+                binding = 1;
             }
             data.clear();
             self.constant(object, &mut walk, &mut data)?;

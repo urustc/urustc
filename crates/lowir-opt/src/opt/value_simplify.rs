@@ -1137,6 +1137,42 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         Ok(false)
     }
 
+    fn zero_vector(&self, value: Value) -> bool {
+        use super::ir_symbol_model_h::SBM_INTERNAL;
+
+        let Some(def) = self.producer_view(value) else {
+            return false;
+        };
+        if def.op == Opcode::Vector {
+            return VectorOp(def.sub) == VectorOp::Pzero;
+        }
+        if def.op != Opcode::Load
+            || def.flags & IF_VOLATILE.0 != 0
+            || !def.ops[0].is(ValueKind::Symbol)
+        {
+            return false;
+        }
+        let program = self.c.program();
+        let symbol = def.ops[0].index;
+        let entry = &program.symbols[symbol as usize];
+        if entry.metadata.facts.binding != SBM_INTERNAL || !constant_contents(program, symbol, None)
+        {
+            return false;
+        }
+        let global = &program.globals[entry.detail as usize];
+        if storage_bytes(global.r#type) < 16 {
+            return false;
+        }
+        if global.init == GlobalInit::Zero {
+            return true;
+        }
+        if global.init != GlobalInit::Data || global.item_count == 0 {
+            return false;
+        }
+        let first = &program.data_items[global.first_item as usize];
+        first.kind == DataItemKind::Zero && first.amount >= 16
+    }
+
     #[inline(always)]
     fn simplify_patterns(
         &mut self,
@@ -1162,6 +1198,24 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             inst = Self::inst_in(&self.c.body, id);
         } else {
             match inst.op {
+                Opcode::Vector if VectorOp(inst.sub) == VectorOp::Pmovmskb => {
+                    // Each lane of 0 > x has the same sign bit as the signed byte x.
+                    // Keep the comparison for any users needing the whole lane.
+                    if let Some(signs) = self.producer_view(inst.ops[0])
+                        && signs.op == Opcode::Vector
+                        && VectorOp(signs.sub) == VectorOp::Pcmpgtb
+                        && self.zero_vector(signs.ops[0])
+                    {
+                        let bytes = signs.ops[1];
+                        if bytes.is(ValueKind::Temp) {
+                            let count = &mut self.uses[bytes.index as usize];
+                            *count = count.saturating_add(1);
+                        }
+                        self.inst_mut(id).ops[0] = bytes;
+                        self.changed = true;
+                        return Ok(Some(id));
+                    }
+                }
                 Opcode::Select => {
                     let op0 = inst.ops[0];
                     if self.producer_view(op0).is_some_and(|v| v.op == Opcode::Phi) {

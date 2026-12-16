@@ -527,7 +527,11 @@ impl Program {
         } else {
             write!(out, " : obj<{}x{}>", object.size, object.align)?;
             if !object.needs_fixup && !object.mutable {
-                write!(out, " [storage=readonly]")?;
+                if self.joined && !self.named_globals.contains_key(&index) {
+                    write!(out, " [storage=readonly, binding=internal]")?;
+                } else {
+                    write!(out, " [storage=readonly]")?;
+                }
             }
         }
         if let Some(&(def, imported)) = self.named_globals.get(&index) {

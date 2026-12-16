@@ -1093,23 +1093,48 @@ impl<
         }
         true
     }
+    fn local_slot(body: &FunctionBody, v: Value) -> bool {
+        if v.is(ValueKind::Slot) {
+            return true;
+        }
+        if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+            return false;
+        }
+        let id = body.temps[v.index as usize].def;
+        if id == kNoId {
+            return false;
+        }
+        let def = &body.instructions[id as usize];
+        def.op == Opcode::Addr && def.ops[0].is(ValueKind::Slot)
+    }
+    // Cold callers often chain a checked operation and a test of its result.
+    // Let the normal cost model consider hinted leaves when promotion can
+    // remove the local result. Never relax the veto for a cold callee.
+    fn hinted_slot_result(
+        &self,
+        body: &FunctionBody,
+        callee: SymbolId,
+        shape: &Shape,
+        call: &Instruction,
+    ) -> bool {
+        let flags = self.program_.symbols[callee as usize].metadata.facts.flags;
+        self.options_.level >= 3
+            && !self.options_.minimize_size
+            && !shape.call
+            && !shape.r#loop
+            && !shape.eh
+            && call.extra_count != 0
+            && (flags & (SF_COLD.0 | SF_INLINE_HINT.0)) == SF_INLINE_HINT.0
+            && matches!(exclusive_result_bytes(self.program_, callee), 1..=32)
+            && Self::local_slot(body, body.operands[call.extra_first as usize])
+    }
     fn pins_slot(&self, body: &FunctionBody, shape: &Shape, call: &Instruction) -> bool {
         if shape.size > kSlotLeaf || shape.r#loop || shape.eh {
             return false;
         }
         for p in 0..call.extra_count {
             let v = body.operands[call.extra_first.wrapping_add(p) as usize];
-            if v.is(ValueKind::Slot) {
-                return true;
-            }
-            if !v.is(ValueKind::Temp)
-                || v.index < body.parameter_count
-                || body.temps[v.index as usize].def == kNoId
-            {
-                continue;
-            }
-            let def = &body.instructions[body.temps[v.index as usize].def as usize];
-            if def.op == Opcode::Addr && def.ops[0].is(ValueKind::Slot) {
+            if Self::local_slot(body, v) {
                 return true;
             }
         }
@@ -1231,6 +1256,7 @@ impl<
                     .flags)
                 & SF_COLD.0)
                 != 0
+            && !self.hinted_slot_result(caller_body, callee, shape, call)
         {
             return Ok(false);
         }
@@ -2326,6 +2352,9 @@ impl<
                 && callee_shape.size > kTrivialLeaf
                 && !guard.runner.non_growing(body, callee_shape, call_inst)
                 && !guard.runner.pins_slot(body, callee_shape, call_inst)
+                && !guard
+                    .runner
+                    .hinted_slot_result(body, callee, callee_shape, call_inst)
                 && (callee_flags & SF_FORCE_INLINE.0) == 0;
             let nest_site = nests && b_in_loop >= 2;
             let level = copied.get(i as usize).copied().unwrap_or(0u8);
