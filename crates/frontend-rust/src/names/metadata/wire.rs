@@ -70,8 +70,10 @@ impl Writer {
 }
 
 pub(in crate::names) struct Reader<'a> {
+    // Keep the unread suffix so a scalar read needs only one length check.
+    // Framed row ranges still use offsets relative to the original section.
     bytes: &'a [u8],
-    offset: usize,
+    section_len: usize,
     pub(in crate::names) proof_regions: bool,
 }
 
@@ -79,30 +81,33 @@ impl<'a> Reader<'a> {
     pub(in crate::names) fn new(bytes: &'a [u8]) -> Self {
         Self {
             bytes,
-            offset: 0,
+            section_len: bytes.len(),
             proof_regions: false,
         }
     }
 
     pub(in crate::names) fn remaining(&self) -> &'a [u8] {
-        &self.bytes[self.offset..]
+        self.bytes
     }
 
     pub(super) fn take(&mut self, size: usize) -> Result<&'a [u8]> {
-        let end = self
-            .offset
-            .checked_add(size)
-            .ok_or("oversized metadata range")?;
-        let bytes = self
-            .bytes
-            .get(self.offset..end)
-            .ok_or("truncated metadata")?;
-        self.offset = end;
-        Ok(bytes)
+        let Some((prefix, rest)) = self.bytes.split_at_checked(size) else {
+            return Err(if self.position().checked_add(size).is_none() {
+                "oversized metadata range"
+            } else {
+                "truncated metadata"
+            });
+        };
+        self.bytes = rest;
+        Ok(prefix)
     }
 
     pub(in crate::names) fn byte(&mut self) -> Result<u8> {
-        Ok(self.take(1)?[0])
+        let Some((&byte, rest)) = self.bytes.split_first() else {
+            return Err("truncated metadata");
+        };
+        self.bytes = rest;
+        Ok(byte)
     }
 
     pub(in crate::names) fn boolean(&mut self) -> Result<bool> {
@@ -113,14 +118,24 @@ impl<'a> Reader<'a> {
         }
     }
 
+    fn fixed<const N: usize>(&mut self) -> Result<[u8; N]> {
+        let Some((word, rest)) = self.bytes.split_first_chunk() else {
+            return Err("truncated metadata");
+        };
+        self.bytes = rest;
+        Ok(*word)
+    }
+
     pub(in crate::names) fn word(&mut self) -> Result<u32> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+        Ok(u32::from_le_bytes(self.fixed()?))
     }
 
     pub(in crate::names) fn compact_word(&mut self) -> Result<u32> {
         let mut value = 0;
-        for shift in (0..32).step_by(7) {
+        let mut shift = 0;
+        loop {
             let byte = self.byte()?;
+            // The fifth byte has four usable bits and cannot continue.
             if shift == 28 && byte > 0x0f {
                 return Err("oversized metadata integer");
             }
@@ -128,16 +143,16 @@ impl<'a> Reader<'a> {
             if byte < 0x80 {
                 return Ok(value);
             }
+            shift += 7;
         }
-        unreachable!()
     }
 
     pub(in crate::names) fn wide(&mut self) -> Result<u64> {
-        Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
+        Ok(u64::from_le_bytes(self.fixed()?))
     }
 
     pub(in crate::names) fn bits(&mut self) -> Result<u128> {
-        Ok(u128::from_le_bytes(self.take(16)?.try_into().unwrap()))
+        Ok(u128::from_le_bytes(self.fixed()?))
     }
 
     pub(in crate::names) fn count(&mut self, min_size: usize) -> Result<usize> {
@@ -151,7 +166,7 @@ impl<'a> Reader<'a> {
     }
 
     pub(in crate::names) fn bounded_count(&self, count: usize, min_size: usize) -> Result<usize> {
-        if count > (self.bytes.len() - self.offset) / min_size {
+        if count > self.bytes.len() / min_size {
             return Err("metadata table exceeds its section");
         }
         Ok(count)
@@ -186,10 +201,10 @@ impl<'a> Reader<'a> {
         let mut rows = Ok(Vec::with_capacity(count));
         for _ in 0..count {
             let size = self.word()? as usize;
-            let start = self.offset;
+            let start = self.position();
             self.take(size)?;
             if let Ok(previous) = &mut rows {
-                match decode(start as u32..self.offset as u32, previous) {
+                match decode(start as u32..self.position() as u32, previous) {
                     Ok(row) => previous.push(row),
                     // A framing error anywhere in this table takes precedence.
                     Err(error) => rows = Err(error),
@@ -208,10 +223,10 @@ impl<'a> Reader<'a> {
     }
 
     pub(in crate::names) fn finished(&self) -> bool {
-        self.offset == self.bytes.len()
+        self.bytes.is_empty()
     }
 
     pub(super) fn position(&self) -> usize {
-        self.offset
+        self.section_len - self.bytes.len()
     }
 }
