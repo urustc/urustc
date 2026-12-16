@@ -1,0 +1,125 @@
+function @fill(%out : ptr, %base : u32, %n : u32) -> void [no_inline=yes] {
+  block ^entry:
+    branch %n, ^prepare, ^done
+
+  block ^prepare:
+    %copy = index u8 %out, 4
+    %t2 = binary and u32 %n, 4294967292
+    branch %t2, ^loop_preheader_2, ^wide_tail_5
+
+  block ^loop_preheader_2:
+    %t3 = binary sub u32 %n, %t2
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t4 = phi u32 [^loop_preheader_2: %n, ^unrolled_3: %t10]
+    %t5 = phi u32 [^loop_preheader_2: %base, ^unrolled_3: %t9]
+    store volatile u32 %t5, %out
+    store volatile u32 %t5, %copy
+    %t6 = binary add u32 %t5, 1
+    store volatile u32 %t6, %out
+    store volatile u32 %t6, %copy
+    %t7 = binary add u32 %t5, 2
+    store volatile u32 %t7, %out
+    store volatile u32 %t7, %copy
+    %t8 = binary add u32 %t5, 3
+    store volatile u32 %t8, %out
+    store volatile u32 %t8, %copy
+    %t9 = binary add u32 %t5, 4
+    %t10 = binary sub u32 %t4, 4
+    %t11 = cmp ne u32 %t3, %t10
+    branch %t11, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    branch %t10, ^wide_tail_5, ^done
+
+  block ^wide_tail_5:
+    %t12 = phi u32 [^prepare: %n, ^loop_exit_4: %t10]
+    %t13 = phi u32 [^prepare: %base, ^loop_exit_4: %t9]
+    jump ^loop
+
+  block ^loop:
+    %i = phi u32 [^wide_tail_5: %t12, ^loop: %next]
+    %word = phi u32 [^wide_tail_5: %t13, ^loop: %t16]
+    store volatile u32 %word, %out
+    store volatile u32 %word, %copy
+    %t16 = binary add u32 %word, 1
+    %next = binary sub u32 %i, 1
+    branch %next, ^loop, ^done
+
+  block ^done:
+    return void
+}
+function @always(%out : ptr, %base : u32, %n : u32) -> void [no_inline=yes] {
+  block ^entry:
+    %t1 = binary and u32 %n, 4294967288
+    branch %t1, ^unrolled_1, ^wide_tail_3
+
+  block ^unrolled_1:
+    %t2 = phi u32 [^unrolled_1: %t18, ^entry: 0]
+    %t3 = binary add u32 %base, %t2
+    store volatile u32 %t3, %out
+    %t4 = binary add nowrap u32 %t2, 1
+    %t5 = binary add u32 %base, %t4
+    store volatile u32 %t5, %out
+    %t6 = binary add nowrap u32 %t2, 2
+    %t7 = binary add u32 %base, %t6
+    store volatile u32 %t7, %out
+    %t8 = binary add nowrap u32 %t2, 3
+    %t9 = binary add u32 %base, %t8
+    store volatile u32 %t9, %out
+    %t10 = binary add nowrap u32 %t2, 4
+    %t11 = binary add u32 %base, %t10
+    store volatile u32 %t11, %out
+    %t12 = binary add nowrap u32 %t2, 5
+    %t13 = binary add u32 %base, %t12
+    store volatile u32 %t13, %out
+    %t14 = binary add nowrap u32 %t2, 6
+    %t15 = binary add u32 %base, %t14
+    store volatile u32 %t15, %out
+    %t16 = binary add nowrap u32 %t2, 7
+    %t17 = binary add u32 %base, %t16
+    store volatile u32 %t17, %out
+    %t18 = binary add nowrap u32 %t2, 8
+    %t19 = cmp ne u32 %t1, %t18
+    branch %t19, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    %t20 = cmp ult u32 %t18, %n
+    branch %t20, ^wide_tail_3, ^done
+
+  block ^wide_tail_3:
+    %t21 = phi u32 [^entry: 0, ^loop_exit_2: %t18]
+    jump ^loop
+
+  block ^loop:
+    %i = phi u32 [^wide_tail_3: %t21, ^loop: %next]
+    %word = binary add u32 %base, %i
+    store volatile u32 %word, %out
+    %next = binary add u32 %i, 1
+    %more = cmp ult u32 %next, %n
+    branch %more, ^loop, ^done
+
+  block ^done:
+    return void
+}
+function @main() -> i32 [role=entry] {
+  slot $pair : obj<8x4>
+
+  block ^entry:
+    %p = addr $pair
+    %q = index u8 %p, 4
+    call void @fill(%p, 4294967295, 7)
+    call void @fill(%p, 57, 0)
+    %a = load u32 %p
+    %b = load u32 %q
+    call void @always(%p, 17, 0)
+    %c = load u32 %p
+    %x = cmp eq u32 %a, 5
+    %y = cmp eq u32 %b, 5
+    %z = cmp eq u32 %c, 17
+    %xy = binary and i64 %x, %y
+    %ok = binary and i64 %z, %xy
+    %status = select i32 %ok, 0, 1
+    return i32 %status
+}

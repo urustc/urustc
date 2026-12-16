@@ -607,6 +607,11 @@ branch already proves that the unchanged length and capacity differ.
 Test the pair again only after reloading both fields. In `observed`,
 the volatile read must still run when the new pair is equal.
 
+In `643-countdown`, the entry guard in `fill` excludes a zero bound.
+At O3, carry the value being stored and decrement a separate remaining
+count. Both stores see the same value, including when it wraps. Keep
+the unsigned test in `always`, which runs once even for a zero bound.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

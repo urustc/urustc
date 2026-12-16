@@ -596,6 +596,145 @@ impl StrengthReduction<'_, '_> {
         }
         Ok(())
     }
+    // For a loop over 0..n with base+i as the only other use of i,
+    // carry the running value and a count of remaining iterations.
+    // The decrement supplies the exit condition even if base+i wraps.
+    fn countdown(
+        &mut self,
+        loop_id: u32,
+        id: InstId,
+        next: Value,
+        start: usize,
+    ) -> Result<(), BadAlloc> {
+        let lp = &self.forest.loops[loop_id as usize];
+        let header = lp.header;
+        let entry = lp.preheader;
+        let &[latch] = lp.latches.as_slice() else {
+            return Ok(());
+        };
+        let body = &*self.c.body;
+        let phi = body.instructions[id as usize];
+        let own = Value::temp(phi.result);
+        let zero = body.operands[start];
+        let literal = |x: Value, n: u64| {
+            x.kind == ValueKind::Integer && body.literals[x.index as usize].low == n
+        };
+        if !literal(zero, 0) {
+            return Ok(());
+        }
+        let step = body.temps[next.index as usize].def;
+        let Some(add) = body.instructions.get(step as usize) else {
+            return Ok(());
+        };
+        if add.op != Opcode::Binary
+            || add.sub != BinaryOp::Add.0
+            || add.ops[0] != own
+            || !literal(add.ops[1], 1)
+            || add.r#type != phi.r#type
+            || self.c.block_of[step as usize] != latch
+        {
+            return Ok(());
+        }
+        let sum_id = if self.first_reader[phi.result as usize] == step {
+            self.reader[phi.result as usize]
+        } else {
+            self.first_reader[phi.result as usize]
+        };
+        let sum = body.instructions[sum_id as usize];
+        if sum.op != Opcode::Binary
+            || sum.sub != BinaryOp::Add.0
+            || sum.r#type != phi.r#type
+            || (sum.ops[0] != own && sum.ops[1] != own)
+            || self.c.block_of[sum_id as usize] != header
+        {
+            return Ok(());
+        }
+        let base = if sum.ops[0] == own {
+            sum.ops[1]
+        } else {
+            sum.ops[0]
+        };
+        if !base.is(ValueKind::Temp) || !self.outside(loop_id, base) {
+            return Ok(());
+        }
+
+        let end = body.instructions[body.blocks[latch as usize].last as usize];
+        if end.op != Opcode::Branch
+            || end.ops[1] != Value::block(header)
+            || !end.ops[0].is(ValueKind::Temp)
+            || self.uses[end.ops[0].index as usize] != 1
+        {
+            return Ok(());
+        }
+        let test_id = body.temps[end.ops[0].index as usize].def;
+        let Some(test) = body.instructions.get(test_id as usize) else {
+            return Ok(());
+        };
+        if test.op != Opcode::Compare
+            || test.ops[0] != next
+            || test.r#type != phi.r#type
+            || test.sub != ComparePredicate::Ult.0
+        {
+            return Ok(());
+        }
+        let n = test.ops[1];
+        if !n.is(ValueKind::Temp) || !self.outside(loop_id, n) {
+            return Ok(());
+        }
+        // For a do-while entered with zero, ++i < n is false on the
+        // first test. Decrementing zero would instead run a full cycle.
+        let &[from] = self.c.cfg.pred.row_slice(entry) else {
+            return Ok(());
+        };
+        let guard = body.instructions[body.blocks[from as usize].last as usize];
+        if body.layout.first() == Some(&entry)
+            || self.c.cfg.flags[entry as usize] & (BF_HANDLER | BF_EH) != 0
+            || guard.op != Opcode::Branch
+            || guard.ops[1] != Value::block(entry)
+            || guard.ops[2] == guard.ops[1]
+            || guard.ops[0] != n
+        {
+            return Ok(());
+        }
+        // The sum becomes the value phi. Its original users see the same
+        // value and only the back edge needs to compute the next one.
+        let one = add.ops[1];
+        let prior = previous_in_block(body, header, sum_id);
+        let mut inc = make_instruction(Opcode::Binary, phi.r#type);
+        inc.location = sum.location;
+        inc.sub = BinaryOp::Add.0;
+        inc.ops[0] = Value::temp(sum.result);
+        inc.ops[1] = one;
+        let mut at = previous_in_block(body, latch, step);
+        let advanced = self.c.emit_after(latch, &mut at, inc, phi.r#type)?;
+        let body = &mut *self.c.body;
+        let mut carried = make_instruction(Opcode::Phi, phi.r#type);
+        carried.location = sum.location;
+        carried.result = sum.result;
+        carried.extra_count = 4;
+        carried.extra_first = append_operands(
+            body,
+            &[Value::block(entry), base, Value::block(latch), advanced],
+            4,
+        )?;
+        unlink_after(body, header, prior, sum_id);
+        body.instructions[sum_id as usize] = carried;
+        insert_after(body, header, id, sum_id);
+        body.operands[start] = n;
+        body.instructions[step as usize].sub = BinaryOp::Sub.0;
+        body.instructions[step as usize].flags = 0;
+        body.instructions[test_id as usize].sub = ComparePredicate::Ne.0;
+        body.instructions[test_id as usize].ops[1] = zero;
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            self.c.stats.counters_shifted = self.c.stats.counters_shifted.wrapping_add(1);
+        }
+        #[cfg(feature = "telemetry-off")]
+        self.c.stats.counters_shifted.pre_increment();
+        self.changed = true;
+        Ok(())
+    }
+
     fn shift_counter(
         &mut self,
         loop_id: u32,
@@ -621,8 +760,23 @@ impl StrengthReduction<'_, '_> {
             if next.kind != ValueKind::Temp
                 || next.index < self.c.body.parameter_count
                 || self.uses[phi.result as usize] != 2
-                || self.uses[next.index as usize] != 1
             {
+                return Ok(());
+            }
+            // An earlier rewrite can have added another phi. Its step
+            // did not exist when we recorded readers.
+            let Some(&next_uses) = self.uses.get(next.index as usize) else {
+                return Ok(());
+            };
+            if next_uses == 2 {
+                return self.countdown(
+                    loop_id,
+                    phi_id,
+                    next,
+                    (phi.extra_first + entry + 1) as usize,
+                );
+            }
+            if next_uses != 1 || phi.r#type.kind() == TypeKind::U32 {
                 return Ok(());
             }
             let step = self.c.body.temps[next.index as usize].def;
@@ -764,7 +918,10 @@ impl StrengthReduction<'_, '_> {
                     break;
                 }
                 if phi.extra_count == 4
-                    && (phi.r#type.kind() == TypeKind::I32 || phi.r#type.kind() == TypeKind::I64)
+                    && matches!(
+                        phi.r#type.kind(),
+                        TypeKind::I32 | TypeKind::U32 | TypeKind::I64
+                    )
                 {
                     crate::compat::cpp_try!(self.shift_counter(loop_id, i, &mut at));
                 }
