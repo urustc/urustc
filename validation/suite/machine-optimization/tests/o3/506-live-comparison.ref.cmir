@@ -1,0 +1,185 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @check
+  abi
+    param %v -> rdi : u32
+    param %limit -> rsi : u32
+    param %p -> rdx : ptr
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.u32 rdi, rsi
+    setb rax
+    jae ^other
+
+  block ^take
+    store.i1 [rdx], rax
+    mov rax, 5
+    ret rax
+
+  block ^other
+    store.i1 [rdx], rax
+    mov rax, 3
+    ret rax
+
+function @wide
+  abi
+    param %v -> rdi : i64
+    param %limit -> rsi : i64
+    param %p -> rdx : ptr
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, rsi
+    setg rax
+    movzx rax, rax
+    jle ^other
+
+  block ^take
+    store.i64 [rdx], rax
+    mov rax, 5
+    ret rax
+
+  block ^other
+    store.i64 [rdx], rax
+    mov rax, 3
+    ret rax
+
+function @different
+  abi
+    param %x -> rdi : u8
+    param %y -> rsi : u8
+    param %p -> rdx : ptr
+    return u8 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i32 <gpr0>, rdi
+    and <gpr0>, 1
+    store.i1 [rdx], <gpr0>
+    cmp.u8 rdi, 100
+    setb rax
+    movzx rax, rax
+    cmp.u8 rsi, 100
+    setb rcx
+    movzx rcx, rcx
+    cmp.u8 rax, 0
+    jne ^take
+
+  block ^other
+    lea.i32 rax, [rcx+<off0>]
+    ret rax
+
+  block ^take
+    lea.i32 rax, [rax+rcx+<off0>]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr1> <gpr2> <gpr3> <gpr4> <gpr5>
+    slot $s -> [rbp-<off0>] : i64
+    temp %ok -> [rbp-<off1>] : i1
+    temp %raw -> [rbp-<off2>] : u8
+
+  block ^entry
+    mov rdi, 3
+    mov rsi, 6
+    lea rdx, [rbp-<off0>]
+    call @check [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr1>, rax
+    load.i1 <gpr4>, [rbp-<off0>]
+    and <gpr4>, 1
+    mov rdi, 6
+    mov rsi, 3
+    lea rdx, [rbp-<off0>]
+    call @check [args=(rdx,rsi,rdi)]
+    load.i1 rcx, [rbp-<off0>]
+    and rcx, 1
+    cmp.i32 <gpr1>, 5
+    sete <gpr1>
+    cmp.i32 rax, 3
+    sete rax
+    and.u8 <gpr1>, rax
+    cmp.i1 rcx, 0
+    sete rcx
+    and.u32 <gpr4>, rcx
+    and.u32 <gpr1>, <gpr4>
+    mov rdi, 1
+    mov rsi, -1
+    lea rdx, [rbp-<off0>]
+    call @wide [args=(rdx,rsi,rdi)]
+    mov <gpr4>, rax
+    load.i64 <gpr5>, [rbp-<off0>]
+    mov rdi, -1
+    mov rsi, -1
+    lea rdx, [rbp-<off0>]
+    call @wide [args=(rdx,rsi,rdi)]
+    mov <gpr3>, rax
+    load.i64 <gpr2>, [rbp-<off0>]
+    mov rdi, 254
+    mov rsi, 1
+    lea rdx, [rbp-<off0>]
+    call @different [args=(rdx,rsi,rdi)]
+    store.i1 [rbp-<off1>], <gpr1>
+    zext.i32 <gpr1>, rax
+    load.u8 <gpr6>, [rbp-<off0>]
+    store.u8 [rbp-<off2>], <gpr6>
+    mov rdi, 3
+    mov rsi, 200
+    lea rdx, [rbp-<off0>]
+    call @different [args=(rdx,rsi,rdi)]
+    load.u8 rcx, [rbp-<off0>]
+    cmp.i64 <gpr4>, 5
+    sete <gpr4>
+    cmp.i64 <gpr3>, 3
+    sete <gpr3>
+    cmp.i64 <gpr5>, 1
+    sete <gpr5>
+    cmp.i64 <gpr2>, 0
+    sete <gpr2>
+    cmp.u8 <gpr1>, 4
+    sete <gpr1>
+    cmp.u8 rax, 5
+    sete rax
+    cmp.u8 [rbp-<off2>], 0
+    sete rdx
+    cmp.u8 rcx, 1
+    sete rcx
+    and.u8 <gpr4>, <gpr3>
+    and.u8 <gpr5>, <gpr2>
+    and.u8 <gpr1>, rax
+    and.u8 rdx, rcx
+    and.u8 <gpr4>, <gpr5>
+    and.u8 <gpr1>, rdx
+    and.u8 <gpr4>, <gpr1>
+    load.i1 <gpr0>, [rbp-<off1>]
+    and.u32 <gpr4>, <gpr0>
+    test.i1 <gpr4>, <gpr4>
+    sete rax
+    movzx rax, rax
+    ret rax

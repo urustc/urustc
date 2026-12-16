@@ -1476,9 +1476,12 @@ impl<'q> Selecting<'q> {
             let mem = crate::compat::cpp_try!(
                 self.address_operand(inst.ops[1], self.state_.select_scratch_)
             );
+            // Comparisons can have a wider result type while their low
+            // byte is already a canonical boolean.
             if kind == TypeKind::I1
                 && value.kind == ValueKind::Temp
                 && self.body().temps[value.index as usize].r#type.kind() != TypeKind::I1
+                && !(self.state_.level_ >= 1 && self.known_boolean(value.index, 0))
             {
                 crate::compat::cpp_try!(self.load_into(
                     self.state_.emit_scratch_,

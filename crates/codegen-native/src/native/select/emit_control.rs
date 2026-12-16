@@ -1412,7 +1412,15 @@ impl<'q> Selecting<'q> {
             } else {
                 ty.kind()
             };
-            if ty.kind() == TypeKind::I1 && c.kind == OperandKind::Mem {
+            // A live boolean needs its own register, but SETcc and MOVZX
+            // both leave the flags from its comparison intact.
+            let mut jump = CC_NE;
+            if boolean
+                && c.kind == OperandKind::Reg
+                && let Some(cc) = self.materialized_condition(c.reg)
+            {
+                jump = cc;
+            } else if ty.kind() == TypeKind::I1 && c.kind == OperandKind::Mem {
                 self.emit2(Op::Test, TypeKind::U8, c, Operand::make_imm(1, 0))?;
             } else {
                 self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0))?;
@@ -1422,7 +1430,7 @@ impl<'q> Selecting<'q> {
                 TypeKind::Void,
                 Operand::make_label(on_true),
             ))
-            .sub = CC_NE.0;
+            .sub = jump.0;
             crate::compat::cpp_try!(self.emit1(
                 Op::Jmp,
                 TypeKind::Void,
@@ -1431,6 +1439,19 @@ impl<'q> Selecting<'q> {
             Ok(())
         }
     }
+    fn materialized_condition(&self, reg: Reg) -> Option<Cond> {
+        let f = self.output();
+        let block = f.blocks.last()?;
+        let ops = &f.insts[block.first as usize..];
+        let (last, prefix) = ops.split_last()?;
+        let (set, source) = if last.opcode() == Op::Movzx && last.ops[0].reg == reg {
+            (prefix.last()?, last.ops[1].reg)
+        } else {
+            (last, reg)
+        };
+        (set.opcode() == Op::Setcc && set.ops[0].reg == source).then_some(Cond(set.sub))
+    }
+
     pub fn emit_compare_jump(
         &mut self,
         compare: &Instruction,

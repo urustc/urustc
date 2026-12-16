@@ -104,6 +104,12 @@ directly even with an independent add between the mask and compare.
 In `if_set` keep the unmasked input available. In `before` the two
 pointers can be equal, so use the value read before the store.
 
+In `506-live-comparison`, a comparison feeds both a branch and a
+store. At O3, keep the byte for the store and branch on the original
+flags. A zero extension in `wide` leaves those flags intact. In
+`different`, the two comparisons can disagree. Preserve the first
+decision and write only the low bit of the raw input byte.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;
