@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Retype pointer-copy null and equality compares to ptr so selects and
+# address offsets fold directly.
+none(cmp) in @opt_ptr
+none(select) in @opt_ptr
+none(cmp) in @pair_eq
+count(cmp) == 1 in @non_zero

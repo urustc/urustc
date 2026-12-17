@@ -143,15 +143,88 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         out: &mut Value,
     ) -> Result<bool, BadAlloc> {
         let mut inst = *self.inst(id);
-        let r#type = inst.r#type;
+        let mut r#type = inst.r#type;
         let pred = ComparePredicate(inst.sub);
         let mut x = inst.ops[0];
-        let y = inst.ops[1];
+        let mut y = inst.ops[1];
         let mut null = Constant {
             kind: ValueKind::None,
             float_kind: TypeKind::Void,
             bits: Literal { low: 0, high: 0 },
         };
+        if self.c.level >= 3
+            && r#type.is_integer()
+            && matches!(pred, ComparePredicate::Eq | ComparePredicate::Ne)
+            && storage_bytes(r#type) == u64::from(self.c.body.pointer_type().pointer_bytes())
+            && let Some(copy_x) = self.producer(x)
+            && copy_x.op == Opcode::Copy
+            && copy_x.r#type == r#type
+            && copy_x.flags & IF_NONNULL.0 == 0
+            && copy_x.ops[0].is(ValueKind::Temp)
+        {
+            let ptr_x = copy_x.ops[0];
+            let ptr_ty = self.c.body.temps[ptr_x.index as usize].r#type;
+            if ptr_ty.is_pointer() {
+                let retype_null = y.is(ValueKind::Integer)
+                    && !self.known_nonzero(x)
+                    && self.constant(y, r#type, &mut null)
+                    && is_integer(r#type, &null, 0);
+                let retype_pair = if !retype_null {
+                    self.producer(y).and_then(|copy_y| {
+                        (copy_y.op == Opcode::Copy
+                            && copy_y.r#type == r#type
+                            && copy_y.flags & IF_NONNULL.0 == 0
+                            && copy_y.ops[0].is(ValueKind::Temp)
+                            && self.c.body.temps[copy_y.ops[0].index as usize].r#type == ptr_ty)
+                            .then_some(copy_y.ops[0])
+                    })
+                } else {
+                    None
+                };
+                if retype_null || retype_pair.is_some() {
+                    let old_x = x;
+                    let old_y = y;
+                    x = ptr_x;
+                    if let Some(ptr_y) = retype_pair {
+                        y = ptr_y;
+                    }
+                    r#type = ptr_ty;
+                    {
+                        let slot = self.inst_mut(id);
+                        slot.r#type = ptr_ty;
+                        slot.ops[0] = x;
+                        slot.ops[1] = y;
+                    }
+                    inst.r#type = ptr_ty;
+                    inst.ops[0] = x;
+                    inst.ops[1] = y;
+                    let dec = |uses: &mut [u32], v: Value| {
+                        if v.is(ValueKind::Temp)
+                            && let Some(c) = uses.get_mut(v.index as usize)
+                            && *c != kManyReaders
+                            && *c != 0
+                        {
+                            *c -= 1;
+                        }
+                    };
+                    let inc = |uses: &mut [u32], v: Value| {
+                        if v.is(ValueKind::Temp)
+                            && let Some(c) = uses.get_mut(v.index as usize)
+                            && *c != kManyReaders
+                        {
+                            *c = c.wrapping_add(1);
+                        }
+                    };
+                    dec(&mut self.uses, old_x);
+                    inc(&mut self.uses, x);
+                    if retype_pair.is_some() {
+                        dec(&mut self.uses, old_y);
+                        inc(&mut self.uses, y);
+                    }
+                    self.changed = true;
+                }
+            }
+        }
         if r#type.is_pointer()
             && matches!(pred, ComparePredicate::Eq | ComparePredicate::Ne)
             && self.constant(y, r#type, &mut null)

@@ -1,0 +1,75 @@
+function @opt_u32(%k : i32, %x : u32, %y : u32) -> u32 [no_inline=yes] {
+  block ^entry:
+    %c = cmp eq i32 %k, 0
+    %t2 = select u32 %c, %x, %y
+    return u32 %t2
+}
+function @byte_stages(%c : i32, %d : i32, %a : u8) -> u32 [no_inline=yes] {
+  block ^entry:
+    %k0 = cmp eq i32 %c, 0
+    %t2 = select u8 %k0, %a, 16
+    %t3 = cmp eq i32 %c, 0
+    %t4 = select u8 %t3, 4, 8
+    %k1 = cmp eq i32 %d, 0
+    branch %k1, ^m1, ^a2
+
+  block ^a2:
+    jump ^m1
+
+  block ^m1:
+    %t6 = phi u8 [^entry: %t2, ^a2: 8]
+    %t7 = phi u8 [^entry: 16, ^a2: 8]
+    %t8 = phi u8 [^entry: %t4, ^a2: 8]
+    %u1 = convert zext u32 u8 %t8
+    %u2 = convert zext u32 u8 %t7
+    %u3 = convert zext u32 u8 %t6
+    %s01 = binary add u32 %u1, %u2
+    %sum = binary add u32 %u3, %s01
+    return u32 %sum
+}
+function @escape_packed(%k : i32, %x : u32, %y : u32) -> i64 [no_inline=yes] {
+  block ^entry:
+    %c = cmp eq i32 %k, 0
+    branch %c, ^left, ^right
+
+  block ^left:
+    %lx = convert zext i64 u32 %x
+    %ls = binary shl i64 %lx, 32
+    %lp = binary or i64 %ls, 1
+    jump ^join
+
+  block ^right:
+    %ry = convert zext i64 u32 %y
+    %rs = binary shl i64 %ry, 32
+    %rp = binary or i64 %rs, 2
+    jump ^join
+
+  block ^join:
+    %packed = phi i64 [^left: %lp, ^right: %rp]
+    return i64 %packed
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %r0 = call u32 @opt_u32(0, 17, 29)
+    %r1 = call u32 @opt_u32(1, 17, 29)
+    %r2 = call u32 @byte_stages(0, 0, 5)
+    %r3 = call u32 @byte_stages(1, 0, 5)
+    %r4 = call u32 @byte_stages(0, 1, 5)
+    %r5 = call i64 @escape_packed(0, 3, 4)
+    %r6 = call i64 @escape_packed(1, 3, 4)
+    %e0 = cmp ne u32 %r0, 17
+    %e1 = cmp ne u32 %r1, 29
+    %e2 = cmp ne u32 %r2, 25
+    %e3 = cmp ne u32 %r3, 40
+    %e4 = cmp ne u32 %r4, 24
+    %e5 = cmp ne i64 %r5, 12884901889
+    %e6 = cmp ne i64 %r6, 17179869186
+    %a0 = binary or i1 %e0, %e1
+    %a1 = binary or i1 %e2, %e3
+    %a2 = binary or i1 %e4, %e5
+    %b0 = binary or i1 %a0, %a1
+    %b1 = binary or i1 %e6, %a2
+    %bad = binary or i1 %b0, %b1
+    %code = select i32 %bad, 1, 0
+    return i32 %code
+}

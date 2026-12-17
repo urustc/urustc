@@ -1027,3 +1027,7 @@ pub fn phi_count(body: &FunctionBody, block: BlockId) -> u32 {
     }
     count
 }
+
+#[path = "packed.rs"]
+mod packed;
+pub use packed::split_packed_phis;

@@ -116,6 +116,11 @@ compute the return value with one scaled address calculation. In
 dependency on its previous contents. In `tested` the comparison
 still needs the result of `inc`, so keep that register intact.
 
+In `508-constant-zero-runs`, coalesce indexed constant zero stores in
+`indexed_zeros` and wide (>64-byte) zero store runs in `wide_zeros`
+into a single `zero_bytes` operation at O3. Keep the volatile stores in
+`volatile_zeros` separate.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

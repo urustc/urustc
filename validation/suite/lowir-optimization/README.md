@@ -698,6 +698,26 @@ In `659-single-use`, the expanded `round` is large, but private.
 At O3, move its work into `run`, its only caller. Preserve every
 step in the sequence.
 
+In `660-narrow-load`, forward narrower integer loads from wider known
+loads, stored literals and private slots without emitting duplicate
+offset-zero loads. In `escaped_high`, keep the upper load while the
+passed slot must stay in memory.
+
+In `661-ptr-copy-null`, retype pointer-width integer equality compares
+through pointer copies to pointer compares at O3 so null selects and
+in-bounds address offsets fold directly. Keep `non_zero` intact.
+
+In `662-packed-phi`, split packed integer phis whose uses only extract
+bit slices, including cascading byte-packed joins in `byte_stages`, so
+constant tags and packing shifts disappear at O3. Keep `escape_packed`
+intact when the whole packed word escapes.
+
+In `663-branch-chains`, collapse unordered contiguous branch chains in
+`unordered_range` to one range test and sparse three-way chains in
+`sparse_mask` (including a pure fallthrough step block) to a range
+guard plus bitmask test at O3. Keep `distinct_phis` separate when the
+shared target has differing phi values.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

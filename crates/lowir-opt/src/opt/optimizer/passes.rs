@@ -22,7 +22,9 @@ use super::return_tables_cpp::{
     FORM_BYTE_RESULT_TABLES, FORM_PHI_RESULT_TABLES, FORM_RETURN_TABLES, GUARD_SPARSE_SWITCHES,
 };
 use super::target_model_h::Target;
-use super::test_merging_cpp::{JOIN_BRANCH_TESTS, MERGE_VALUE_TESTS};
+use super::test_merging_cpp::{
+    JOIN_BRANCH_TESTS, JOIN_BRANCH_TESTS_O3, MERGE_VALUE_TESTS, MERGE_VALUE_TESTS_O3,
+};
 use super::vector_literals_cpp::LOAD_VECTOR_LITERALS;
 use crate::compat::{BadAlloc, vector};
 
@@ -1600,8 +1602,13 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
     }
+    let merge_tests = if options.level >= 3 && !options.minimize_size {
+        &MERGE_VALUE_TESTS_O3
+    } else {
+        &MERGE_VALUE_TESTS
+    };
     for _round in 0..kSelectRounds {
-        if options.level < 2 || !run_pass(context, &MERGE_VALUE_TESTS, c"merge_value_tests")? {
+        if options.level < 2 || !run_pass(context, merge_tests, c"merge_value_tests")? {
             break;
         }
         run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
@@ -1772,7 +1779,12 @@ fn finish_optimization_passes(
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;
     }
-    if options.level >= 2 && run_pass(context, &JOIN_BRANCH_TESTS, c"join_branch_tests")? {
+    let join_tests = if options.level >= 3 && !options.minimize_size {
+        &JOIN_BRANCH_TESTS_O3
+    } else {
+        &JOIN_BRANCH_TESTS
+    };
+    if options.level >= 2 && run_pass(context, join_tests, c"join_branch_tests")? {
         run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;

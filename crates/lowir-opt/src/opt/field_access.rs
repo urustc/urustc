@@ -556,7 +556,9 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
             || count % 8 != 0
             || count + u64::from(width) > u64::from(bits)
             || width >= bits
-            || (is_aarch64(self.c.context().program().target) && self.readers(word)? > 1)
+            || (((count == 0 && self.c.context().level >= 2)
+                || is_aarch64(self.c.context().program().target))
+                && self.readers(word)? > 1)
         {
             return Ok(false);
         }

@@ -1622,6 +1622,11 @@ pub(crate) fn tagged_payload(
 }
 
 pub fn simplify_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    let pre_changed = if context.level >= 3 && context.body.layout.len() > 1 {
+        crate::compat::cpp_try!(split_packed_phis(context))
+    } else {
+        false
+    };
     POOL.with(|cell| {
         let mut pool = cell.borrow_mut();
         if pool.is_none() {
@@ -1634,7 +1639,7 @@ pub fn simplify_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> 
         // C++ exits inside the reader verifier without unwinding the active
         // walk. Release the Rust RefCell borrow ahead of host static destruction
         // while keeping the pass-local scratch in the active Simplifier.
-        let changed = simplifier.run(&mut || drop(pool.take()))?;
+        let changed = simplifier.run(&mut || drop(pool.take()))? || pre_changed;
         simplifier.exchange(pool.as_mut().must().as_mut().must());
         // The simplifier lives until the end of the function, as the source's
         // local does; the context is reached through its loan meanwhile.
