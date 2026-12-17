@@ -3144,25 +3144,25 @@
     },
     {
       "file": "crates/host/src/static_destructors.rs",
-      "line": 5,
+      "line": 6,
       "kind": "foreign_mod_item",
-      "sha256": "bd461e8b4c56a0a3511ee717b8e4ffe137d8ed6378bd4836a09a475f33d6aa04",
+      "sha256": "49897345167972f6e77f75573e2dc142f614d0d2a0182f7797b67e5c60e93013",
       "source": "dev/compat_host/src/static_destructors.rs:5",
       "literal_sha256": "bd461e8b4c56a0a3511ee717b8e4ffe137d8ed6378bd4836a09a475f33d6aa04",
-      "reason": "Declare the platform ABI for host ABI declarations.",
-      "invariants": "exact glibc __cxa_atexit ABI. Registrations contain a process-lifetime function pointer, opaque argument and null DSO identity (executable teardown).",
-      "validation": "Checked by the boundary audit and strict Clippy for all targets and features."
+      "reason": "Declare the platform destructor ABI and Linux image identity.",
+      "invariants": "The system supplies __cxa_atexit and the Linux startup objects define the hidden __dso_handle symbol. Only its address is used.",
+      "validation": "Exercise optimized code generation through the shared library and close it before process exit. Check the boundary audit."
     },
     {
       "file": "crates/host/src/static_destructors.rs",
-      "line": 19,
+      "line": 30,
       "kind": "unsafe_block",
-      "sha256": "b42218a7021571fee923573ab55e2f17b904cc4f72d4e2d21f68b0c75ae7a605",
+      "sha256": "590edd4378d83849211b4d668475df0f958c7764b17b00b39169cd733d890383",
       "source": "dev/compat_host/src/static_destructors.rs:19",
       "literal_sha256": "b42218a7021571fee923573ab55e2f17b904cc4f72d4e2d21f68b0c75ae7a605",
-      "reason": "Access storage or host state in register.",
-      "invariants": "safe C-ABI function pointers accept the opaque argument and do not unwind through C. No borrowed storage is passed. Registered safe function pointers remain callable through executable teardown. No DSO is needed. Like the source's compiler-generated registration, ignore the host result.",
-      "validation": "Checked by the boundary audit and strict Clippy for all targets and features."
+      "reason": "Register the destructor against its defining library or executable.",
+      "invariants": "The C callback receives an integer tag with no borrowed storage. On Linux the image identity runs these callbacks before the code is unloaded. Other targets retain process lifetime.",
+      "validation": "Exercise optimized code generation through the shared library and close it before process exit. Check the boundary audit."
     },
     {
       "file": "crates/host/src/stdio.rs",

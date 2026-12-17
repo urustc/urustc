@@ -1,0 +1,28 @@
+function @relay(%__param0 : u32, %__param1 : u32) -> u32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %z = call u32 @leaf(%__param0, %__param1)
+    return u32 %z
+}
+function @leaf(%__param0 : u32, %__param1 : u32) -> u32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %prod = binary mul u32 %__param0, 5
+    %v = binary add u32 %__param1, %prod
+    return u32 %v
+}
+function @combine(%x : u32, %y : u32) -> u32 [no_inline=yes] {
+  block ^entry:
+    %first = call u32 @relay(%x, %y)
+    %second = call u32 @relay(%y, %x)
+    %diff = binary sub u32 %first, %second
+    return u32 %diff
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %u = call u32 @combine(10, 3)
+    %v = call u32 @combine(3, 10)
+    %a = cmp eq u32 %u, 28
+    %b = cmp eq u32 %v, 4294967268
+    %ok = binary and i1 %a, %b
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}

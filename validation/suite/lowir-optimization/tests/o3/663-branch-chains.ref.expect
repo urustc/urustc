@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Merge unordered contiguous branch chains into one range test and
+# sparse 3+ chains into a range guard plus bitmask test while keeping
+# chains with distinct phi values separate.
+none(branch) in @unordered_range
+count(branch) <= 4 in @sparse_mask
+count(binary shl) >= 1 in @sparse_mask
+count(branch) >= 1 in @distinct_phis

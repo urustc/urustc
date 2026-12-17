@@ -1,0 +1,6 @@
+# explicit-outcomes
+# A live byte can feed one scaled address calculation. Avoid an
+# extension after an independent comparison in mark.
+count(lea) == 1 in @classify
+instructions <= 6 in @classify
+none(movzx) in @mark

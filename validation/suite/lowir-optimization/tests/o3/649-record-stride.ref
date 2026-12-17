@@ -1,0 +1,113 @@
+function @scan(%rows : ptr, %visit : ptr) -> i64 [no_inline=yes] {
+  slot $copy : obj<16x8>
+
+  block ^entry:
+    jump ^loop
+
+  block ^loop:
+    %i = phi i64 [^entry: 0, ^latch: %next]
+    %total = phi i64 [^entry: 0, ^latch: %sum]
+    %offset = copy i64 %i
+    %row = index u8 %rows, %offset
+    %b = load v128 %row
+    %p = addr $copy
+    store v128 %b, %p
+    %field = index u8 %p, 12
+    %tag = load u8 %field
+    %hit = cmp eq u8 %tag, 7
+    branch %hit, ^take, ^latch
+
+  block ^take:
+    %result = call i64 %visit(%p) as (%arg : ptr) -> i64
+    %more = binary add i64 %total, %result
+    jump ^latch
+
+  block ^latch:
+    %sum = phi i64 [^loop: %total, ^take: %more]
+    %next = binary add i64 %i, 16
+    %again = cmp ult i64 %next, 512
+    branch %again, ^loop, ^exit
+
+  block ^exit:
+    return i64 %sum
+}
+function @slide(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %a = load i64 %src
+    store i64 %a, %dst
+    %p = index u8 %src, 8
+    %b = load i64 %p
+    %q = index u8 %dst, 8
+    store i64 %b, %q
+    return void
+}
+function @wrap() -> i32 [no_inline=yes] {
+  block ^entry:
+    return i32 -1073741824
+}
+function @visit(%p : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %v = load i64 %p
+    store volatile i64 99, %p
+    return i64 %v
+}
+function @main() -> i32 [role=entry] {
+  slot $rows : obj<512x8>
+
+  block ^entry:
+    %p = addr $rows
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t2 = phi i64 [^unrolled_1: %t19, ^entry: 0]
+    %t3 = phi i64 [^unrolled_1: %t18, ^entry: 0]
+    %t4 = index u8 %p, %t2
+    store i64 %t3, %t4
+    %t5 = index u8 %t4, 8
+    store i64 0, %t5
+    %t6 = binary add i64 %t3, 1
+    %t7 = binary add i64 %t2, 16
+    %t8 = index u8 %p, %t7
+    store i64 %t6, %t8
+    %t9 = index u8 %t8, 8
+    store i64 0, %t9
+    %t10 = binary add i64 %t3, 2
+    %t11 = binary add i64 %t2, 32
+    %t12 = index u8 %p, %t11
+    store i64 %t10, %t12
+    %t13 = index u8 %t12, 8
+    store i64 0, %t13
+    %t14 = binary add i64 %t3, 3
+    %t15 = binary add i64 %t2, 48
+    %t16 = index u8 %p, %t15
+    store i64 %t14, %t16
+    %t17 = index u8 %t16, 8
+    store i64 0, %t17
+    %t18 = binary add i64 %t3, 4
+    %t19 = binary add i64 %t2, 64
+    %t20 = cmp ne i64 %t18, 32
+    branch %t20, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    %last = index u8 %p, 496
+    %tag = index i8 %p, 508
+    store u8 7, %tag
+    %callback = addr @visit
+    %sum = call i64 @scan(%p, %callback)
+    %value = load i64 %last
+    %a = cmp eq i64 %sum, 31
+    %b = cmp eq i64 %value, 31
+    %dst = index u8 %p, 8
+    store i64 17, %p
+    call void @slide(%dst, %p)
+    %end = index u8 %p, 16
+    %word = load i64 %end
+    %c = cmp eq i64 %word, 17
+    %ab = binary and i64 %a, %b
+    %wrapped = call i32 @wrap()
+    %d = cmp eq i32 %wrapped, -1073741824
+    %cd = binary and i64 %c, %d
+    %ok = binary and i64 %ab, %cd
+    %exit = select i32 %ok, 0, 1
+    return i32 %exit
+}

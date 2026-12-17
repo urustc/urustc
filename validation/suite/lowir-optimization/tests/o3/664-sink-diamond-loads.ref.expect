@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Sink local-slot vector loads past a dominated error-arm diamond into
+# the single-predecessor error arm while keeping loads before a multi-pred join.
+count(load) == 3 in @sink_past_diamond
+none(load v128) in @sink_past_diamond ^entry
+count(load v128) == 2 in @sink_past_diamond ^err
+count(load v128) == 1 in @keep_multi_pred ^entry

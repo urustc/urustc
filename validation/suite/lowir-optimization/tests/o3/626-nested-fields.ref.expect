@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# Avoid loading and shifting a full word just to return one byte.
+none(load u32) in @field
+none(binary ushr) in @field
+none(convert trunc) in @field
+
+# The volatile read must keep its original width.
+count(/load volatile u32 /) == 1 in @observed

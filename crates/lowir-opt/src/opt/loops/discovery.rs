@@ -9,7 +9,14 @@ use crate::compat::{BadAlloc, vector};
 
 pub use super::function_ir_cpp::{find_loops, in_loop};
 
-pub fn locate(body: &FunctionBody, mut v: Value) -> Located {
+pub fn locate(body: &FunctionBody, v: Value) -> Located {
+    locate_offset(body, v, false)
+}
+
+// A variable subscript can still be a common base for two field
+// addresses. Stop there when comparing offsets for a trip count.
+// Alias analysis needs the underlying object and uses locate instead.
+pub(crate) fn locate_offset(body: &FunctionBody, mut v: Value, relative: bool) -> Located {
     let mut out = Located {
         root: Value::none(),
         offset: 0,
@@ -31,6 +38,8 @@ pub fn locate(body: &FunctionBody, mut v: Value) -> Located {
                     (body.literals[def.ops[1].index as usize].low as i64)
                         .wrapping_mul(storage_bytes(def.r#type) as i64),
                 );
+            } else if relative {
+                break;
             } else {
                 out.known = false;
             }

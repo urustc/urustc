@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Keep both reads and preserve the observable order in the executable.
+count(load) == 2 in @gap
+count(load volatile) == 1 in @observe
+count(store volatile) == 1 in @observe

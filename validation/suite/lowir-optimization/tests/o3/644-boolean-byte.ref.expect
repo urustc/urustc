@@ -1,0 +1,10 @@
+# explicit-outcomes
+# The full byte and its low bit do not need a private memory round trip.
+none(store) in @check
+none(load) in @check
+count(cmp) <= 3 in @check
+none(store) in @decode
+none(load) in @decode
+count(cmp eq) >= 1 in @decode
+none(store) in @write_bit
+none(load) in @write_bit

@@ -1,0 +1,3 @@
+# explicit-outcomes
+# A hit can test the next field without an unconditional jump to shared code.
+none(jmp) in @tally

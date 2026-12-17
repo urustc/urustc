@@ -223,6 +223,7 @@ impl ShortLoopUnrolling<'_, '_> {
             s.latch = l.latches[0];
             if r!(body, blocks, s.header).kind == BlockKind::UnrolledGroup
                 || r!(body, blocks, s.pre).kind == BlockKind::WideTail
+                || r!(body, blocks, s.pre).kind == BlockKind::FillSized
             {
                 return Ok(false);
             }
@@ -516,6 +517,99 @@ impl ShortLoopUnrolling<'_, '_> {
         let body = self.body();
         let c = &*self.c;
         {
+            let block_has_vector = |b: BlockId| -> bool {
+                if b == kNoId {
+                    return false;
+                }
+                let k = r!(body, blocks, b).kind;
+                if k == BlockKind::WideLoop || k == BlockKind::WideTail {
+                    return true;
+                }
+                let mut i = r!(body, blocks, b).first;
+                while i != kNoId {
+                    let inst = r!(body, instructions, i);
+                    if inst.op == Opcode::Vector || inst.r#type.is_vector() {
+                        return true;
+                    }
+                    i = inst.next;
+                }
+                false
+            };
+            let strip_copy = |mut v: Value| -> Value {
+                for _ in 0..4 {
+                    if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+                        break;
+                    }
+                    let def = r!(body, temps, v.index).def;
+                    if def == kNoId || r!(body, instructions, def).op != Opcode::Copy {
+                        break;
+                    }
+                    v = r!(body, instructions, def).ops[0];
+                }
+                v
+            };
+            let exit_matches_bound = |edge_b: BlockId, iv_val: Value| -> bool {
+                let last_id = r!(body, blocks, edge_b).last;
+                if last_id == kNoId {
+                    return true;
+                }
+                let term = r!(body, instructions, last_id);
+                if term.op != Opcode::Branch {
+                    return true;
+                }
+                let cond = strip_copy(term.ops[0]);
+                if !cond.is(ValueKind::Temp) || cond.index < body.parameter_count {
+                    return true;
+                }
+                let cdef = r!(body, temps, cond.index).def;
+                if cdef == kNoId || r!(body, instructions, cdef).op != Opcode::Compare {
+                    return true;
+                }
+                let cmp = r!(body, instructions, cdef);
+                let a = strip_copy(cmp.ops[0]);
+                let b = strip_copy(cmp.ops[1]);
+                let bnd = strip_copy(s.bound);
+                (a == iv_val && b == bnd) || (b == iv_val && a == bnd)
+            };
+            let init_v = strip_copy(s.init);
+            if super::loop_passes_cpp::is_wide_fill_tail(body, init_v, s.bound) {
+                return false;
+            }
+            if init_v.is(ValueKind::Temp) && init_v.index >= body.parameter_count {
+                let def = r!(body, temps, init_v.index).def;
+                if def != kNoId {
+                    if block_has_vector(self.block_of.get(def as usize).copied().unwrap_or(kNoId)) {
+                        return false;
+                    }
+                    let inst = r!(body, instructions, def);
+                    if inst.op == Opcode::Phi && inst.extra_count == 4 {
+                        let preds = [
+                            body.operands[inst.extra_first as usize].index,
+                            body.operands[(inst.extra_first + 2) as usize].index,
+                        ];
+                        let vals = [
+                            strip_copy(body.operands[(inst.extra_first + 1) as usize]),
+                            strip_copy(body.operands[(inst.extra_first + 3) as usize]),
+                        ];
+                        for slot in 0..2 {
+                            let iv = vals[slot];
+                            if iv.is(ValueKind::Temp) && iv.index >= body.parameter_count {
+                                let idef = r!(body, temps, iv.index).def;
+                                if idef != kNoId {
+                                    let wide_b =
+                                        self.block_of.get(idef as usize).copied().unwrap_or(kNoId);
+                                    if block_has_vector(wide_b)
+                                        && c.cfg.dominates(preds[1 - slot], wide_b)
+                                        && exit_matches_bound(preds[slot], iv)
+                                    {
+                                        return false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if s.conditional != kNoId {
                 let mut stores = 0u32;
                 let mut id = r!(body, blocks, s.conditional).first;
@@ -2072,6 +2166,7 @@ pub fn clone_counted_loop(
     member: &[u8],
     owned: &[u8],
     guard: &CountedUnrollGuard,
+    exact_header: bool,
 ) -> Result<(), BadAlloc> {
     let body = &mut *context.body;
     let cfg = &context.cfg;
@@ -2166,6 +2261,16 @@ pub fn clone_counted_loop(
                         if versioned && b == guard.block && inst.op == Opcode::Branch {
                             inst.ops[0] =
                                 crate::compat::cpp_try!(integer_value(body, integer_literal(1)));
+                        }
+                        // A proved header test visits its exit only on the
+                        // final copy. Leave other exits and effects in order.
+                        if exact_header && b == header && inst.op == Opcode::Branch {
+                            let in_loop = member[inst.ops[1].index as usize] != 0;
+                            let take = in_loop == (pass < trips);
+                            inst.ops[0] = crate::compat::cpp_try!(integer_value(
+                                body,
+                                integer_literal(if take { 1 } else { 0 })
+                            ));
                         }
                         let phi = inst.op == Opcode::Phi;
                         for v in &mut inst.ops {
@@ -2567,6 +2672,9 @@ pub fn indirect_word_reduction(body: &FunctionBody, lp: &Loop) -> bool {
     }
     multiply && indirect_load
 }
+
+#[path = "loop_unrolling/byte_copies.rs"]
+mod byte_copies;
 
 #[path = "loop_unrolling/search_loops.rs"]
 mod search_loops;

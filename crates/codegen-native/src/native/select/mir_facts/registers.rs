@@ -3,16 +3,23 @@ use super::lowir_types_h::TypeKind;
 use super::mir_h::*;
 
 pub fn flags_dead_after(insts: &[Inst], i: u32, end: u32) -> bool {
-    flags_dead((i.wrapping_add(1)..end).map(|k| &insts[k as usize]))
+    flags_dead((i.wrapping_add(1)..end).map(|k| &insts[k as usize]), false)
+}
+
+pub fn flags_dead_after_o2(insts: &[Inst], i: u32, end: u32, allow_fmov: bool) -> bool {
+    flags_dead(
+        (i.wrapping_add(1)..end).map(|k| &insts[k as usize]),
+        allow_fmov,
+    )
 }
 
 #[inline(always)]
 pub(super) fn flags_dead_in(suffix: &[Inst]) -> bool {
-    flags_dead(suffix.iter())
+    flags_dead(suffix.iter(), false)
 }
 
 #[inline(always)]
-fn flags_dead<'a>(insts: impl Iterator<Item = &'a Inst>) -> bool {
+fn flags_dead<'a>(insts: impl Iterator<Item = &'a Inst>, allow_fmov: bool) -> bool {
     for inst in insts {
         match inst.opcode() {
             Op::Mov
@@ -23,6 +30,7 @@ fn flags_dead<'a>(insts: impl Iterator<Item = &'a Inst>) -> bool {
             | Op::Sext
             | Op::Zext
             | Op::Nop => {}
+            Op::FMov if allow_fmov => {}
             Op::Cmp
             | Op::Test
             | Op::Bt

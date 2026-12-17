@@ -722,6 +722,8 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             address: Value,
             r#type: Type,
             bytes: u64,
+            covered: u64,
+            bulk: bool,
         }
         let mut pending: Vec<Pending> = Vec::new();
         let mut dead = Vec::new();
@@ -731,6 +733,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 at_block += 1;
                 pending.clear();
                 let mut found = false;
+                let mut copy_src_flushed = false;
                 let mut i = self
                     .c
                     .body
@@ -738,19 +741,48 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     .get(block as usize)
                     .map_or(kNoId, |blk| blk.first);
                 while i != kNoId {
-                    let mut load_info: Option<(AddressFacts, u64, InstId)> = None;
+                    let mut load_info: Option<(AddressFacts, u64, InstId, bool)> = None;
                     {
                         let b = &*self.c.body;
                         let address = &self.address;
                         let instructions = InstructionWindow::new(b);
                         while let Some(inst) = instructions.link(i) {
-                            if inst.op == Opcode::Store && inst.flags & IF_VOLATILE.0 == 0 {
-                                let at = Self::facts_in(address, b, inst.ops[1]);
-                                let bytes = storage_bytes(inst.r#type);
+                            let bulk_ok = self.c.level >= 3;
+                            let is_store =
+                                inst.op == Opcode::Store && inst.flags & IF_VOLATILE.0 == 0;
+                            let is_zero = bulk_ok
+                                && inst.op == Opcode::ZeroInit
+                                && inst.flags & IF_VOLATILE.0 == 0
+                                && inst.immediate > 0;
+                            let is_copy = bulk_ok
+                                && inst.op == Opcode::CopyObject
+                                && inst.flags & IF_VOLATILE.0 == 0
+                                && inst.immediate > 0;
+                            if is_copy && !copy_src_flushed && !pending.is_empty() {
+                                load_info = Some((
+                                    Self::facts_in(address, b, inst.ops[0]),
+                                    inst.immediate as u64,
+                                    i,
+                                    true,
+                                ));
+                                break;
+                            }
+                            copy_src_flushed = false;
+                            if is_store || is_zero || is_copy {
+                                let (addr, bytes, bulk) = if is_store {
+                                    (inst.ops[1], storage_bytes(inst.r#type), false)
+                                } else if is_zero {
+                                    (inst.ops[0], inst.immediate as u64, true)
+                                } else {
+                                    (inst.ops[1], inst.immediate as u64, true)
+                                };
+                                let at = Self::facts_in(address, b, addr);
                                 let known = at.base != ValueKind::None;
-                                if inst.r#type.is_object()
-                                    || inst.r#type.kind() == TypeKind::F80
-                                    || (!known && bytes > 8)
+                                if (is_store
+                                    && (inst.r#type.is_object()
+                                        || inst.r#type.kind() == TypeKind::F80
+                                        || (!known && bytes > 8)))
+                                    || (bulk && !known)
                                 {
                                     pending.clear();
                                     i = inst.next;
@@ -758,22 +790,60 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                 }
                                 let mut k = 0;
                                 while let Some(&p) = pending.get(k) {
-                                    let addr = inst.ops[1];
-                                    let equal = p.address == addr
-                                        || (p.address.is(ValueKind::Integer)
-                                            && addr.is(ValueKind::Integer)
-                                            && b.literals
-                                                .get(p.address.index as usize)
-                                                .zip(b.literals.get(addr.index as usize))
-                                                .is_some_and(|(a, b)| a.low == b.low));
+                                    let equal = !bulk
+                                        && !p.bulk
+                                        && (p.address == addr
+                                            || (p.address.is(ValueKind::Integer)
+                                                && addr.is(ValueKind::Integer)
+                                                && b.literals
+                                                    .get(p.address.index as usize)
+                                                    .zip(b.literals.get(addr.index as usize))
+                                                    .is_some_and(|(a, b)| a.low == b.low)));
                                     let same = equal && p.r#type == inst.r#type;
                                     let offset =
                                         (p.at.offset as u64).wrapping_sub(at.offset as u64);
-                                    let covered = known
+                                    let mut covered = known
                                         && p.at.base == at.base
                                         && p.at.index == at.index
                                         && offset <= bytes
                                         && p.bytes <= bytes - offset;
+                                    if bulk_ok
+                                        && !same
+                                        && !covered
+                                        && known
+                                        && p.at.base == at.base
+                                        && p.at.index == at.index
+                                        && p.bytes > 0
+                                        && p.bytes <= 64
+                                        && bytes > 0
+                                    {
+                                        let p0 = i128::from(p.at.offset);
+                                        let p1 = p0 + i128::from(p.bytes);
+                                        let w0 = i128::from(at.offset);
+                                        let w1 = w0 + i128::from(bytes);
+                                        let lo = w0.max(p0);
+                                        let hi = w1.min(p1);
+                                        if lo < hi {
+                                            let start = (lo - p0) as u32;
+                                            let len = (hi - lo) as u32;
+                                            let bits = if len >= 64 {
+                                                u64::MAX
+                                            } else {
+                                                ((1u64 << len) - 1) << start
+                                            };
+                                            let next_cov = p.covered | bits;
+                                            let full = if p.bytes == 64 {
+                                                u64::MAX
+                                            } else {
+                                                (1u64 << p.bytes) - 1
+                                            };
+                                            if next_cov == full {
+                                                covered = true;
+                                            } else if let Some(slot) = pending.get_mut(k) {
+                                                slot.covered = next_cov;
+                                            }
+                                        }
+                                    }
                                     if !same && !covered {
                                         k += 1;
                                         continue;
@@ -797,9 +867,11 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                         Pending {
                                             store: i,
                                             at,
-                                            address: inst.ops[1],
+                                            address: addr,
                                             r#type: inst.r#type,
                                             bytes,
+                                            covered: 0,
+                                            bulk,
                                         },
                                     ));
                                 }
@@ -809,6 +881,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                     Self::facts_in(address, b, inst.ops[0]),
                                     storage_bytes(inst.r#type),
                                     inst.next,
+                                    false,
                                 ));
                                 break;
                             } else {
@@ -817,7 +890,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                             i = inst.next;
                         }
                     }
-                    let Some((read, bytes, next)) = load_info else {
+                    let Some((read, bytes, next, reenter)) = load_info else {
                         break;
                     };
                     let mut kept = 0usize;
@@ -834,6 +907,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         }
                     }
                     pending.truncate(kept);
+                    copy_src_flushed = reenter;
                     i = next;
                 }
                 if !found {

@@ -1,0 +1,279 @@
+declare function @__cppgm_builtin_memmove(%arg0 : ptr, %arg1 : ptr, %arg2 : i64) -> ptr [unwind=no, binding=strong, object=cppgm_builtin_memmove]
+
+function @copy_dst_bound_u32(%dst : ptr, %src : ptr, %n : i64) -> ptr [no_inline=yes] {
+  block ^entry:
+    %bytes = binary shl i64 %n, 2
+    %t2 = copy i64 %dst
+    %t3 = copy i64 %src
+    %t4 = binary sub i64 %t2, %t3
+    %t5 = cmp uge i64 %t4, %bytes
+    branch %t5, ^loop_copy_1, ^loop_preheader_2
+
+  block ^loop_copy_1:
+    %t6 = call ptr @__cppgm_builtin_memmove(%dst, %src, %bytes)
+    jump ^done
+
+  block ^loop_preheader_2:
+    %t7 = copy ptr %bytes
+    %end = index i8 %dst, %bytes
+    %t9 = cmp ult ptr %dst, %end
+    %t10 = cmp uge ptr %t7, 32
+    %t11 = binary and i64 %t9, %t10
+    branch %t11, ^loop_preheader_3, ^loop_preheader_7
+
+  block ^loop_preheader_3:
+    %t12 = binary ushr i64 %t7, 2
+    %t13 = binary mul i64 %t12, 4
+    %t14 = index i8 %src, %t13
+    %t15 = index i8 %dst, %t13
+    %t16 = cmp ule ptr %t14, %dst
+    %t17 = cmp ule ptr %t15, %src
+    %t18 = binary or i64 %t16, %t17
+    branch %t18, ^loop_preheader_4, ^loop_preheader_7
+
+  block ^loop_preheader_4:
+    %t19 = index i8 %end, -32
+    jump ^wide_loop_5
+
+  block ^wide_loop_5:
+    %t20 = phi ptr [^loop_preheader_4: %dst, ^wide_loop_5: %t27]
+    %t21 = phi ptr [^loop_preheader_4: %src, ^wide_loop_5: %t26]
+    %t22 = load v128 %t21
+    store v128 %t22, %t20
+    %t23 = index i8 %t21, 16
+    %t24 = index i8 %t20, 16
+    %t25 = load v128 %t23
+    store v128 %t25, %t24
+    %t26 = index i8 %t21, 32
+    %t27 = index i8 %t20, 32
+    %t28 = cmp ule ptr %t27, %t19
+    branch %t28, ^wide_loop_5, ^loop_exit_6
+
+  block ^loop_exit_6:
+    %t29 = cmp ult ptr %t27, %end
+    branch %t29, ^loop_preheader_7, ^done
+
+  block ^loop_preheader_7:
+    %t30 = phi ptr [^loop_preheader_2: %dst, ^loop_preheader_3: %dst, ^loop_exit_6: %t27]
+    %t31 = phi ptr [^loop_preheader_2: %src, ^loop_preheader_3: %src, ^loop_exit_6: %t26]
+    jump ^body
+
+  block ^body:
+    %t32 = phi ptr [^body: %s1, ^loop_preheader_7: %t31]
+    %t33 = phi ptr [^body: %d1, ^loop_preheader_7: %t30]
+    %v = load u32 %t32
+    store u32 %v, %t33
+    %d1 = index i8 %t33, 4
+    %s1 = index i8 %t32, 4
+    %t37 = cmp ne ptr %end, %d1
+    branch %t37, ^body, ^done
+
+  block ^done:
+    %t38 = index i8 %src, %bytes
+    return ptr %t38
+}
+function @copy_dst_bound_f64(%dst : ptr, %src : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes = binary shl i64 %n, 3
+    %t2 = copy i64 %dst
+    %t3 = copy i64 %src
+    %t4 = binary sub i64 %t2, %t3
+    %t5 = cmp uge i64 %t4, %bytes
+    branch %t5, ^loop_copy_1, ^loop_preheader_2
+
+  block ^loop_copy_1:
+    %t6 = call ptr @__cppgm_builtin_memmove(%dst, %src, %bytes)
+    jump ^done
+
+  block ^loop_preheader_2:
+    %t7 = copy ptr %bytes
+    %end = index i8 %dst, %bytes
+    %t9 = cmp ult ptr %dst, %end
+    %t10 = cmp uge ptr %t7, 32
+    %t11 = binary and i64 %t9, %t10
+    branch %t11, ^loop_preheader_3, ^loop_preheader_7
+
+  block ^loop_preheader_3:
+    %t12 = binary ushr i64 %t7, 3
+    %t13 = binary mul i64 %t12, 8
+    %t14 = index i8 %src, %t13
+    %t15 = index i8 %dst, %t13
+    %t16 = cmp ule ptr %t14, %dst
+    %t17 = cmp ule ptr %t15, %src
+    %t18 = binary or i64 %t16, %t17
+    branch %t18, ^loop_preheader_4, ^loop_preheader_7
+
+  block ^loop_preheader_4:
+    %t19 = index i8 %end, -32
+    jump ^wide_loop_5
+
+  block ^wide_loop_5:
+    %t20 = phi ptr [^loop_preheader_4: %dst, ^wide_loop_5: %t27]
+    %t21 = phi ptr [^loop_preheader_4: %src, ^wide_loop_5: %t26]
+    %t22 = load v128 %t21
+    store v128 %t22, %t20
+    %t23 = index i8 %t21, 16
+    %t24 = index i8 %t20, 16
+    %t25 = load v128 %t23
+    store v128 %t25, %t24
+    %t26 = index i8 %t21, 32
+    %t27 = index i8 %t20, 32
+    %t28 = cmp ule ptr %t27, %t19
+    branch %t28, ^wide_loop_5, ^loop_exit_6
+
+  block ^loop_exit_6:
+    %t29 = cmp ult ptr %t27, %end
+    branch %t29, ^loop_preheader_7, ^done
+
+  block ^loop_preheader_7:
+    %t30 = phi ptr [^loop_preheader_2: %dst, ^loop_preheader_3: %dst, ^loop_exit_6: %t27]
+    %t31 = phi ptr [^loop_preheader_2: %src, ^loop_preheader_3: %src, ^loop_exit_6: %t26]
+    jump ^body
+
+  block ^body:
+    %t32 = phi ptr [^body: %s1, ^loop_preheader_7: %t31]
+    %t33 = phi ptr [^body: %d1, ^loop_preheader_7: %t30]
+    %v = load f64 %t32
+    store f64 %v, %t33
+    %d1 = index i8 %t33, 8
+    %s1 = index i8 %t32, 8
+    %t37 = cmp ne ptr %end, %d1
+    branch %t37, ^body, ^done
+
+  block ^done:
+    return void
+}
+function @volatile_copy_dst_bound(%dst : ptr, %src : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes = binary shl i64 %n, 2
+    branch %bytes, ^loop_preheader_1, ^done
+
+  block ^loop_preheader_1:
+    %t2 = binary and i64 %bytes, -32
+    %end = index i8 %dst, %bytes
+    branch %t2, ^loop_preheader_2, ^wide_tail_5
+
+  block ^loop_preheader_2:
+    %t4 = copy i64 %dst
+    %t5 = binary add i64 %t4, %t2
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t6 = phi ptr [^loop_preheader_2: %src, ^unrolled_3: %t31]
+    %t7 = phi ptr [^loop_preheader_2: %dst, ^unrolled_3: %t30]
+    %t8 = load volatile u32 %t6
+    store volatile u32 %t8, %t7
+    %t9 = index i8 %t7, 4
+    %t10 = index i8 %t6, 4
+    %t11 = load volatile u32 %t10
+    store volatile u32 %t11, %t9
+    %t12 = index i8 %t7, 8
+    %t13 = index i8 %t6, 8
+    %t14 = load volatile u32 %t13
+    store volatile u32 %t14, %t12
+    %t15 = index i8 %t7, 12
+    %t16 = index i8 %t6, 12
+    %t17 = load volatile u32 %t16
+    store volatile u32 %t17, %t15
+    %t18 = index i8 %t7, 16
+    %t19 = index i8 %t6, 16
+    %t20 = load volatile u32 %t19
+    store volatile u32 %t20, %t18
+    %t21 = index i8 %t7, 20
+    %t22 = index i8 %t6, 20
+    %t23 = load volatile u32 %t22
+    store volatile u32 %t23, %t21
+    %t24 = index i8 %t7, 24
+    %t25 = index i8 %t6, 24
+    %t26 = load volatile u32 %t25
+    store volatile u32 %t26, %t24
+    %t27 = index i8 %t7, 28
+    %t28 = index i8 %t6, 28
+    %t29 = load volatile u32 %t28
+    store volatile u32 %t29, %t27
+    %t30 = index i8 %t7, 32
+    %t31 = index i8 %t6, 32
+    %t32 = copy i64 %t30
+    %t33 = cmp ne i64 %t5, %t32
+    branch %t33, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t34 = cmp ne ptr %end, %t30
+    branch %t34, ^wide_tail_5, ^done
+
+  block ^wide_tail_5:
+    %t35 = phi ptr [^loop_preheader_1: %src, ^loop_exit_4: %t31]
+    %t36 = phi ptr [^loop_preheader_1: %dst, ^loop_exit_4: %t30]
+    jump ^body
+
+  block ^body:
+    %t37 = phi ptr [^body: %s1, ^wide_tail_5: %t35]
+    %t38 = phi ptr [^body: %d1, ^wide_tail_5: %t36]
+    %v = load volatile u32 %t37
+    store volatile u32 %v, %t38
+    %d1 = index i8 %t38, 4
+    %s1 = index i8 %t37, 4
+    %t42 = cmp ne ptr %end, %d1
+    branch %t42, ^body, ^done
+
+  block ^done:
+    return void
+}
+function @main() -> i32 [role=entry] {
+  slot $src : obj<64x8>
+  slot $dst : obj<64x8>
+  slot $fsrc : obj<64x8>
+  slot $fdst : obj<64x8>
+
+  block ^entry:
+    %sp = addr $src
+    %dp = addr $dst
+    store u32 11, %sp
+    %s1 = index u32 %sp, 1
+    store u32 22, %s1
+    %s2 = index u32 %sp, 2
+    store u32 33, %s2
+    %s3 = index u32 %sp, 3
+    store u32 44, %s3
+    %end_s = call ptr @copy_dst_bound_u32(%dp, %sp, 4)
+    %want_s = index u32 %sp, 4
+    %bad_s = cmp ne ptr %end_s, %want_s
+    branch %bad_s, ^fail, ^c1
+
+  block ^c1:
+    %d3 = index u32 %dp, 3
+    %v3 = load u32 %d3
+    %bad3 = cmp ne u32 %v3, 44
+    branch %bad3, ^fail, ^c2
+
+  block ^c2:
+    %t12 = index u32 %dp, 3
+    %dp1 = index u32 %dp, 1
+    %unused = call ptr @copy_dst_bound_u32(%dp1, %dp, 3)
+    %v_ov = load u32 %t12
+    %bad_ov = cmp ne u32 %v_ov, 11
+    branch %bad_ov, ^fail, ^c3
+
+  block ^c3:
+    %fsp = addr $fsrc
+    %fdp = addr $fdst
+    store f64 3.5, %fsp
+    %fs1 = index f64 %fsp, 1
+    store f64 7.25, %fs1
+    call void @copy_dst_bound_f64(%fdp, %fsp, 2)
+    %fd1 = index f64 %fdp, 1
+    %fv1 = load f64 %fd1
+    %bad_f = cmp ne f64 %fv1, 7.25
+    branch %bad_f, ^fail, ^c4
+
+  block ^c4:
+    %t23 = index u32 %dp, 3
+    call void @volatile_copy_dst_bound(%dp, %sp, 4)
+    %v4 = load u32 %t23
+    %bad4 = cmp ne u32 %v4, 44
+    %t26 = convert trunc i32 i64 %bad4
+    return i32 %t26
+
+  block ^fail:
+    return i32 1
+}

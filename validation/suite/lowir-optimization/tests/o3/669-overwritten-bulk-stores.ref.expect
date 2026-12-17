@@ -1,0 +1,12 @@
+# explicit-outcomes
+# Drop zeroinit and scalar stores fully overwritten by subsequent stores or
+# non-aliasing copyobj, fold init-less unrolled byte copies into a single
+# wide load, and keep stores read by a following copyobj.
+none(zeroinit) in @overwrite_zero
+none(store i64) in @overwrite_by_copy
+count(copyobj) == 1 in @overwrite_by_copy
+none(load u8) in @initless_byte_copy
+none(store u8) in @initless_byte_copy
+count(load i64) == 1 in @initless_byte_copy
+count(store i64) == 1 in @copy_reads_first
+count(copyobj) == 1 in @copy_reads_first

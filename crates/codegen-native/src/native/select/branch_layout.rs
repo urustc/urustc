@@ -373,6 +373,19 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
         {
             call = last - 1;
             ret = last;
+        } else if block.count >= 2
+            && opcode(&f.insts[last as usize]) == Op::Jmp
+            && f.insts[last as usize].ops[0].kind == OperandKind::Label
+            && opcode(&f.insts[(last - 1) as usize]) == Op::Call
+        {
+            let dest = f.insts[last as usize].ops[0].symbol as usize;
+            if dest < f.blocks.len()
+                && f.blocks[dest].count != 0
+                && opcode(&f.insts[f.blocks[dest].first as usize]) == Op::Ret
+            {
+                call = last - 1;
+                ret = f.blocks[dest].first;
+            }
         } else if opcode(&f.insts[last as usize]) == Op::Call
             && ((b + 1) as usize) < f.blocks.len()
             && f.blocks[(b + 1) as usize].count != 0
@@ -400,7 +413,7 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
             continue;
         }
         c.op = Op::TailJump;
-        if ret == last {
+        if call + 1 == last {
             f.blocks[b as usize].count -= 1;
         }
         formed = formed.wrapping_add(1);
@@ -483,10 +496,57 @@ fn coalesce_return(f: &mut Function, b: u32, object_in_rax: bool) {
 impl<'q> Selecting<'q> {
     pub fn layout_branches(&mut self) -> Result<u32, BadAlloc> {
         let addressed = !self.output().code_labels.is_empty();
+        let signature = self.signature();
+        let object_in_rax = signature.result.is_object()
+            && self.state_.entry_layout_.result == super::call_abi_h::ArgClass::Mixed
+            && self.state_.entry_layout_.result_parts() == 1
+            && self.state_.entry_layout_.result_parts_slice()[0].reg == RAX;
+        // A single returning block has no edges to place, thread or
+        // retarget. Keep the local simplifications and tail call checks.
+        let f = self.output();
+        if !addressed
+            && let [block] = f.blocks.as_slice()
+            && block.count != 0
+            && !block.landing
+            && f.eh.landings.is_empty()
+            && f.jump_targets.is_empty()
+            && f.assembly.is_null()
+            && opcode(&f.insts[(block.first + block.count - 1) as usize]) == Op::Ret
+        {
+            let host = self.state_.eh_model_ == EhModel::Host;
+            let f = self.out();
+            drop_redundant_tests(f, true);
+            let mut comparisons = 0;
+            let mut extensions = false;
+            for inst in &f.insts {
+                match opcode(inst) {
+                    Op::Cmp | Op::Test => comparisons += 1,
+                    Op::Sext | Op::Zext => extensions = true,
+                    _ => {}
+                }
+            }
+            if extensions {
+                drop_guarded_integer_extensions(f)?;
+            }
+            if comparisons >= 2 {
+                drop_repeated_compares(f)?;
+            }
+            coalesce_return(f, 0, object_in_rax);
+            f.branches_laid_out = true;
+            let block = f.blocks[0];
+            if host
+                && block.count > 1
+                && opcode(&f.insts[(block.first + block.count - 2) as usize]) == Op::Call
+            {
+                form_tail_jumps(f);
+            }
+            return Ok(f.blocks[0].count);
+        }
         let copies = if self.output().cold {
             TailCopies::default()
         } else {
-            crate::compat::cpp_try!(duplicate_short_tails(self.out(), addressed))
+            let forward_tests = self.state_.level_ >= 3 && !self.state_.i386_;
+            crate::compat::cpp_try!(duplicate_short_tails(self.out(), addressed, forward_tests))
         };
         #[cfg(not(feature = "telemetry-off"))]
         {
@@ -514,6 +574,9 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(thread_decided_tests(self.out(), program));
             crate::compat::cpp_try!(hoist_edge_moves(self.out()));
             crate::compat::cpp_try!(place_blocks(self.out()));
+            if self.state_.level_ >= 2 && self.state_.eh_model_ == EhModel::Host {
+                form_tail_jumps(self.out());
+            }
         } else {
             crate::compat::cpp_try!(place_cold_blocks(self.out()));
         }
@@ -525,7 +588,6 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(drop_guarded_integer_extensions(self.out()));
             crate::compat::cpp_try!(drop_repeated_compares(self.out()));
         }
-        let signature = self.signature();
         let (f, _, state) = self.out_stats_state();
         let blocks = f.blocks.len() as u32;
         let mut entries = Vec::new();
@@ -544,10 +606,6 @@ impl<'q> Selecting<'q> {
                 && block.count == 1
                 && opcode(&f.insts[block.first as usize]) == Op::Jmp
         };
-        let object_in_rax = signature.result.is_object()
-            && state.entry_layout_.result == super::call_abi_h::ArgClass::Mixed
-            && state.entry_layout_.result_parts() == 1
-            && state.entry_layout_.result_parts_slice()[0].reg == RAX;
         let bare_returns = f.preserve_mask == 0 && f.stack_size == 0;
         let saves_past_one = f.preserve_mask & f.preserve_mask.wrapping_sub(1);
         let short_returns = f.omit_frame_pointer

@@ -189,7 +189,6 @@ function @fill(%out : ptr) -> void [binding=strong, object=_Z4fillPi] {
 }
 function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
   slot $table__1 : obj<256x4>
-  slot $out : obj<256x4>
   slot $seen__2 : obj<1024x4>
   slot $saved__3 : obj<1024x4>
 
@@ -198,126 +197,113 @@ function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
     jump ^unrolled_1
 
   block ^unrolled_1:
-    %t2 = phi i64 [^unrolled_1: %t18, ^entry: 0]
+    %t2 = phi i64 [^unrolled_1: %t15, ^entry: 0]
     %t3 = convert trunc exact i32 i64 %t2
     %t4 = binary mul nowrap i32 %t3, 3
     %t5 = index inbounds i32 [projection=array_element] %t1, %t2
     store typed i32 %t4, %t5
     %t6 = binary add nowrap i32 %t3, 1
     %t7 = binary mul nowrap i32 %t6, 3
-    %t8 = index inbounds i32 [projection=array_element] %t1, %t2
-    %t9 = index inbounds i32 [projection=array_element] %t8, 1
-    store typed i32 %t7, %t9
-    %t10 = binary add nowrap i32 %t3, 2
-    %t11 = binary mul nowrap i32 %t10, 3
-    %t12 = index inbounds i32 [projection=array_element] %t1, %t2
-    %t13 = index inbounds i32 [projection=array_element] %t12, 2
-    store typed i32 %t11, %t13
-    %t14 = binary add nowrap i32 %t3, 3
-    %t15 = binary mul nowrap i32 %t14, 3
-    %t16 = index inbounds i32 [projection=array_element] %t1, %t2
-    %t17 = index inbounds i32 [projection=array_element] %t16, 3
-    store typed i32 %t15, %t17
-    %t18 = binary add nowrap i64 %t2, 4
-    %t19 = convert trunc exact i32 i64 %t18
-    %t20 = cmp ne i32 %t19, 64
-    branch %t20, ^unrolled_1, ^wide_tail_2
+    %t8 = index inbounds i32 [projection=array_element] %t5, 1
+    store typed i32 %t7, %t8
+    %t9 = binary add nowrap i32 %t3, 2
+    %t10 = binary mul nowrap i32 %t9, 3
+    %t11 = index inbounds i32 [projection=array_element] %t5, 2
+    store typed i32 %t10, %t11
+    %t12 = binary add nowrap i32 %t3, 3
+    %t13 = binary mul nowrap i32 %t12, 3
+    %t14 = index inbounds i32 [projection=array_element] %t5, 3
+    store typed i32 %t13, %t14
+    %t15 = binary add nowrap i64 %t2, 4
+    %t16 = convert trunc exact i32 i64 %t15
+    %t17 = cmp ne i32 %t16, 64
+    branch %t17, ^unrolled_1, ^wide_tail_2
 
   block ^wide_tail_2:
-    %t21 = phi i32 [^unrolled_1: %t19]
-    %t22 = convert sext i64 i32 %t21
     jump ^for_cond_3
 
   block ^for_cond_3:
-    %t23 = phi i64 [^for_body_4: %t28, ^wide_tail_2: %t22]
-    %t24 = convert trunc exact i32 i64 %t23
-    %t25 = cmp lt i32 %t24, 64
-    branch %t25, ^for_body_4, ^for_end_5
+    %t18 = phi i64 [^for_body_4: %t23, ^wide_tail_2: 64]
+    %t19 = convert trunc exact i32 i64 %t18
+    %t20 = cmp lt i32 %t19, 64
+    branch %t20, ^for_body_4, ^for_end_5
 
   block ^for_body_4:
-    %t26 = binary mul nowrap i32 %t24, 3
-    %t27 = index inbounds i32 [projection=array_element] %t1, %t23
-    store typed i32 %t26, %t27
-    %t28 = binary add nowrap i64 %t23, 1
+    %t21 = binary mul nowrap i32 %t19, 3
+    %t22 = index inbounds i32 [projection=array_element] %t1, %t18
+    store typed i32 %t21, %t22
+    %t23 = binary add nowrap i64 %t18, 1
     jump ^for_cond_3
 
   block ^for_end_5:
-    %t29 = addr $out
-    copyobj 256x1 %t1, %t29
-    %t30 = addr $seen__2
-    zeroinit 1024x1 %t30
-    %t31 = index inbounds i32 [projection=array_element] %t30, 97
-    %t32 = index inbounds i32 [projection=array_element] %t30, 98
-    %t33 = index inbounds i32 [projection=array_element] %t30, 114
-    %t34 = index inbounds i32 [projection=array_element] %t30, 99
-    store typed i32 1, %t34
-    %t35 = index inbounds i32 [projection=array_element] %t30, 100
-    store typed i32 1, %t35
-    store typed i32 2, %t32
-    store typed i32 2, %t33
-    store typed i32 5, %t31
-    %t36 = addr $saved__3
-    copyobj 1024x1 %t30, %t36
+    %t24 = index i8 %t1, 252
+    %t25 = load i32 %t24
+    %t26 = addr $seen__2
+    zeroinit 1024x1 %t26
+    %t27 = index inbounds i32 [projection=array_element] %t26, 97
+    %t28 = index inbounds i32 [projection=array_element] %t26, 98
+    %t29 = index inbounds i32 [projection=array_element] %t26, 114
+    %t30 = index inbounds i32 [projection=array_element] %t26, 99
+    store typed i32 1, %t30
+    %t31 = index inbounds i32 [projection=array_element] %t26, 100
+    store typed i32 1, %t31
+    store typed i32 2, %t28
+    store typed i32 2, %t29
+    store typed i32 5, %t27
+    %t32 = addr $saved__3
+    copyobj 1024x1 %t26, %t32
     jump ^unrolled_6
 
   block ^unrolled_6:
-    %t37 = phi i32 [^unrolled_6: %t61, ^for_end_5: 0]
-    %t38 = phi i64 [^unrolled_6: %t62, ^for_end_5: 0]
-    %t39 = index inbounds i32 [projection=array_element] %t36, %t38
-    %t40 = load typed i32 %t39
-    %t41 = cmp ne i32 %t40, 0
-    %t42 = convert trunc i32 i64 %t41
-    %t43 = binary add nowrap i32 %t37, %t42
-    %t44 = index inbounds i32 [projection=array_element] %t36, %t38
-    %t45 = index inbounds i32 [projection=array_element] %t44, 1
+    %t33 = phi i32 [^unrolled_6: %t54, ^for_end_5: 0]
+    %t34 = phi i64 [^unrolled_6: %t55, ^for_end_5: 0]
+    %t35 = index inbounds i32 [projection=array_element] %t32, %t34
+    %t36 = load typed i32 %t35
+    %t37 = cmp ne i32 %t36, 0
+    %t38 = convert trunc i32 i64 %t37
+    %t39 = binary add nowrap i32 %t33, %t38
+    %t40 = index inbounds i32 [projection=array_element] %t35, 1
+    %t41 = load typed i32 %t40
+    %t42 = cmp ne i32 %t41, 0
+    %t43 = convert trunc i32 i64 %t42
+    %t44 = binary add nowrap i32 %t39, %t43
+    %t45 = index inbounds i32 [projection=array_element] %t35, 2
     %t46 = load typed i32 %t45
     %t47 = cmp ne i32 %t46, 0
     %t48 = convert trunc i32 i64 %t47
-    %t49 = binary add nowrap i32 %t43, %t48
-    %t50 = index inbounds i32 [projection=array_element] %t36, %t38
-    %t51 = index inbounds i32 [projection=array_element] %t50, 2
-    %t52 = load typed i32 %t51
-    %t53 = cmp ne i32 %t52, 0
-    %t54 = convert trunc i32 i64 %t53
-    %t55 = binary add nowrap i32 %t49, %t54
-    %t56 = index inbounds i32 [projection=array_element] %t36, %t38
-    %t57 = index inbounds i32 [projection=array_element] %t56, 3
-    %t58 = load typed i32 %t57
-    %t59 = cmp ne i32 %t58, 0
-    %t60 = convert trunc i32 i64 %t59
-    %t61 = binary add nowrap i32 %t55, %t60
-    %t62 = binary add nowrap i64 %t38, 4
-    %t63 = convert trunc exact i32 i64 %t62
-    %t64 = cmp ne i32 %t63, 256
-    branch %t64, ^unrolled_6, ^wide_tail_7
+    %t49 = binary add nowrap i32 %t44, %t48
+    %t50 = index inbounds i32 [projection=array_element] %t35, 3
+    %t51 = load typed i32 %t50
+    %t52 = cmp ne i32 %t51, 0
+    %t53 = convert trunc i32 i64 %t52
+    %t54 = binary add nowrap i32 %t49, %t53
+    %t55 = binary add nowrap i64 %t34, 4
+    %t56 = convert trunc exact i32 i64 %t55
+    %t57 = cmp ne i32 %t56, 256
+    branch %t57, ^unrolled_6, ^wide_tail_7
 
   block ^wide_tail_7:
-    %t65 = phi i32 [^unrolled_6: %t61]
-    %t66 = phi i32 [^unrolled_6: %t63]
-    %t67 = convert sext i64 i32 %t66
     jump ^for_cond_8
 
   block ^for_cond_8:
-    %t68 = phi i32 [^wide_tail_7: %t65, ^for_body_9: %t76]
-    %t69 = phi i64 [^wide_tail_7: %t67, ^for_body_9: %t77]
-    %t70 = convert trunc exact i32 i64 %t69
-    %t71 = cmp lt i32 %t70, 256
-    branch %t71, ^for_body_9, ^inline_cont_10
+    %t58 = phi i32 [^wide_tail_7: %t54, ^for_body_9: %t66]
+    %t59 = phi i64 [^wide_tail_7: 256, ^for_body_9: %t67]
+    %t60 = convert trunc exact i32 i64 %t59
+    %t61 = cmp lt i32 %t60, 256
+    branch %t61, ^for_body_9, ^inline_cont_10
 
   block ^for_body_9:
-    %t72 = index inbounds i32 [projection=array_element] %t36, %t69
-    %t73 = load typed i32 %t72
-    %t74 = cmp ne i32 %t73, 0
-    %t75 = convert trunc i32 i64 %t74
-    %t76 = binary add nowrap i32 %t68, %t75
-    %t77 = binary add nowrap i64 %t69, 1
+    %t62 = index inbounds i32 [projection=array_element] %t32, %t59
+    %t63 = load typed i32 %t62
+    %t64 = cmp ne i32 %t63, 0
+    %t65 = convert trunc i32 i64 %t64
+    %t66 = binary add nowrap i32 %t58, %t65
+    %t67 = binary add nowrap i64 %t59, 1
     jump ^for_cond_8
 
   block ^inline_cont_10:
-    %t78 = binary sub nowrap i32 %t68, 5
-    %t79 = index inbounds i32 [projection=array_element] %t29, 63
-    %t80 = load typed i32 %t79
-    %t81 = binary add nowrap i32 %t78, %t80
-    %t82 = binary sub nowrap i32 %t81, 189
-    return i32 %t82
+    %t68 = binary sub nowrap i32 %t58, 5
+    %t69 = binary add nowrap i32 %t68, %t25
+    %t70 = binary sub nowrap i32 %t69, 189
+    return i32 %t70
 }

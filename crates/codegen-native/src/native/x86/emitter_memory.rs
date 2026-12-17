@@ -281,6 +281,23 @@ impl<'q> Emitting<'q> {
         crate::compat::cpp_try!(self.asm_.byte(0xa4));
         Ok(())
     }
+    // The bulk XMM register is fixed for this function. A preceding
+    // vector zero leaves it clear even across integer stores. Stop at
+    // every other instruction and never look beyond this basic block.
+    fn bulk_already_zero(&self) -> bool {
+        // Stop at the previous zero as well, so these walks never overlap.
+        let start = self.block_first_;
+        for index in (start..self.inst_index_).rev() {
+            let prior = &self.function().insts[index as usize];
+            match prior.opcode() {
+                Op::ZeroBytes => return (16..=256).contains(&prior.aux),
+                Op::Store | Op::Nop => {}
+                _ => break,
+            }
+        }
+        false
+    }
+
     pub(crate) fn zero_bytes(&mut self, inst: &Inst) -> Result<(), Error> {
         let bytes = inst.aux;
         let dst = &inst.ops[0];
@@ -294,7 +311,9 @@ impl<'q> Emitting<'q> {
             && self.code_options_.sse2
         {
             let x = self.bulk_register();
-            crate::compat::cpp_try!(self.asm_.sse(0, 0x57, x, &RM::r(x), false));
+            if !self.function().wide_bulk || !self.bulk_already_zero() {
+                crate::compat::cpp_try!(self.asm_.sse(0, 0x57, x, &RM::r(x), false));
+            }
             let mut offset = 0;
             while bytes - offset >= 16 {
                 crate::compat::cpp_try!(self.asm_.sse_store(

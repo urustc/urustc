@@ -69,7 +69,25 @@ fn frameless_inst(inst: &Inst) -> bool {
             }
         }
         Op::Ret => {
-            if inst.nops != 0 && !(inst.ops[0].kind == OperandKind::Reg && inst.ops[0].reg < 16) {
+            if inst.nops != 0 && !(inst.ops[0].kind == OperandKind::Reg && inst.ops[0].reg < 32) {
+                return false;
+            }
+        }
+        Op::TailJump => {
+            if inst.nops == 0 || inst.ops[0].kind != OperandKind::Symbol {
+                return false;
+            }
+        }
+        Op::FMov
+        | Op::Vector
+        | Op::FAdd
+        | Op::FSub
+        | Op::FMul
+        | Op::FDiv
+        | Op::FNeg
+        | Op::FAbs
+        | Op::FCmp => {
+            if inst.r#type == TypeKind::F80 {
                 return false;
             }
         }
@@ -77,7 +95,7 @@ fn frameless_inst(inst: &Inst) -> bool {
     }
     for k in 0..inst.nops as usize {
         let op = &inst.ops[k];
-        if op.kind == OperandKind::Reg && (op.reg >= 16 || op.reg == RSP) {
+        if op.kind == OperandKind::Reg && (op.reg >= 32 || op.reg == RSP) {
             return false;
         }
         if op.kind == OperandKind::Mem
@@ -140,6 +158,7 @@ fn terminated(f: &Function, block: &Block) -> bool {
     let op = f.insts[block.first.wrapping_add(block.count).wrapping_sub(1) as usize].opcode();
     op == Op::Jmp
         || op == Op::Ret
+        || op == Op::TailJump
         || op == Op::FRet
         || op == Op::Trap
         || op == Op::JumpTable
@@ -159,6 +178,30 @@ struct FrameMoves<'a> {
     rename: &'a [Reg; 16],
 }
 
+fn needs_call_alignment(f: &Function) -> bool {
+    if !f.assembly.is_null() {
+        return false;
+    }
+    for inst in &f.insts {
+        let op = inst.opcode();
+        if op == Op::Call
+            || op == Op::EhCatch
+            || op == Op::Resume
+            || op == Op::Throw
+            || (op == Op::Wide
+                && matches!(
+                    WideOp(inst.sub),
+                    WideOp::Div | WideOp::UDiv | WideOp::Mod | WideOp::UMod
+                ))
+            || (op == Op::Convert
+                && (inst.r#type == TypeKind::I128 || inst.type2 == TypeKind::I128))
+        {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn shrink_wrap(f: &mut Function) -> Result<bool, BadAlloc> {
     let n = f.blocks.len() as u32;
     if !f.omit_frame_pointer
@@ -166,7 +209,7 @@ pub fn shrink_wrap(f: &mut Function) -> Result<bool, BadAlloc> {
         || f.eh_records_pushed
         || (f.preserve_mask & kCallerSavedGprs) != 0
         || n < 2
-        || (f.preserve_mask == 0 && f.stack_size == 0)
+        || (f.preserve_mask == 0 && f.stack_size == 0 && !needs_call_alignment(f))
     {
         return Ok(false);
     }
@@ -211,15 +254,21 @@ pub fn shrink_wrap(f: &mut Function) -> Result<bool, BadAlloc> {
     let mut spare = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut spare, sunk.len(), 0 as Reg));
     let mut rename = [0 as Reg; 16];
+    let align_only = f.preserve_mask == 0 && f.stack_size == 0;
     let mut plan = |mode: ShrinkPlan, minimal_budget: u32| -> Result<bool, BadAlloc> {
+        let copy_budget = if align_only { 0 } else { kCopyBudget };
+        let min_budget = if align_only { 0 } else { minimal_budget };
         if !crate::compat::cpp_try!(shrink_region(
             &graph,
             &framed,
             mode,
-            kCopyBudget,
-            minimal_budget,
+            copy_budget,
+            min_budget,
             &mut shrink
         )) {
+            return Ok(false);
+        }
+        if shrink.exits.len() > 4 && (align_only || shrink.copied.iter().any(|&c| c != 0)) {
             return Ok(false);
         }
         let (region, copied) = (&shrink.region, &shrink.copied);
@@ -233,6 +282,9 @@ pub fn shrink_wrap(f: &mut Function) -> Result<bool, BadAlloc> {
                 let inst = &f.insts[i as usize];
                 for k in 0..inst.nops as usize {
                     names |= named(&inst.ops[k]);
+                }
+                if inst.opcode() == Op::TailJump {
+                    names |= inst.aux & 0xffff;
                 }
             }
         }
@@ -254,6 +306,9 @@ pub fn shrink_wrap(f: &mut Function) -> Result<bool, BadAlloc> {
                     for k in 0..inst.nops as usize {
                         leaf_names |= named(&inst.ops[k]);
                     }
+                    if inst.opcode() == Op::TailJump {
+                        leaf_names |= inst.aux & 0xffff;
+                    }
                 }
                 let op = inst.opcode();
                 if inst.nops > 0
@@ -263,9 +318,11 @@ pub fn shrink_wrap(f: &mut Function) -> Result<bool, BadAlloc> {
                     && op != Op::Cmp
                     && op != Op::Test
                     && op != Op::Bt
+                    && op != Op::FCmp
                     && op != Op::Jcc
                     && op != Op::Jmp
                     && op != Op::Ret
+                    && op != Op::TailJump
                     && op != Op::JumpTable
                 {
                     let r = inst.ops[0].reg as usize;
@@ -650,7 +707,7 @@ fn apply_shrink_region(
                 inst.ops[0] = Operand::default();
                 inst.ops[1] = Operand::default();
             }
-            if op == Op::Ret {
+            if op == Op::Ret || op == Op::TailJump {
                 inst.flags |= MF_FRAMELESS.0;
             }
             i = i.wrapping_add(1);
@@ -688,13 +745,17 @@ fn build_shrink_graph(
             i = i.wrapping_add(1);
         }
         for i in block.first..block.first + block.count {
-            graph.returns[b as usize] |= u8::from(f.insts[i as usize].opcode() == Op::Ret);
+            let op = f.insts[i as usize].opcode();
+            graph.returns[b as usize] |= u8::from(op == Op::Ret || op == Op::TailJump);
         }
         graph.counts[b as usize] = block.count;
         graph.short_return[b as usize] = u8::from(
             graph.needs[b as usize] == 0
                 && block.count <= kReturnCopyCap
-                && f.insts[(block.first + block.count - 1) as usize].opcode() == Op::Ret,
+                && matches!(
+                    f.insts[(block.first + block.count - 1) as usize].opcode(),
+                    Op::Ret | Op::TailJump
+                ),
         );
         let successors = successors(f, b, &mut graph.succs[b as usize]);
         crate::compat::cpp_try!(successors);

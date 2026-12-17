@@ -1,0 +1,6 @@
+# explicit-outcomes
+
+# The two disjoint fields fit in registers even with an unrelated asm template.
+none(load) in @read
+none(store) in @run
+none(load) in @run

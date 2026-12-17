@@ -1,0 +1,107 @@
+global @bytes : obj<7x1> = {
+  u8 129
+  u8 130
+  u8 3
+  u8 255
+  u8 129
+  u8 16
+  u8 0
+}
+
+function @scan(%p : ptr, %n : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    branch %n, ^unrolled_1, ^error
+
+  block ^unrolled_1:
+    %t1 = binary sub i32 %n, 1
+    %t2 = load u8 %p
+    %t3 = cmp ult u8 %t2, 128
+    branch %t3, ^done, ^unrolled_2
+
+  block ^unrolled_2:
+    branch %t1, ^unrolled_3, ^error
+
+  block ^unrolled_3:
+    %t4 = binary add i32 %n, -2
+    %t5 = index u8 %p, 1
+    %t6 = load u8 %t5
+    %t7 = cmp ult u8 %t6, 128
+    branch %t7, ^done, ^unrolled_4
+
+  block ^unrolled_4:
+    branch %t4, ^unrolled_5, ^error
+
+  block ^unrolled_5:
+    %t8 = binary add i32 %n, -3
+    %t9 = index i8 %p, 2
+    %t10 = load u8 %t9
+    %bad = cmp ugt u8 %t10, 15
+    branch %bad, ^error, ^done
+
+  block ^done:
+    %t12 = phi i32 [^unrolled_5: %t8, ^unrolled_1: %t1, ^unrolled_3: %t4]
+    %t13 = phi u8 [^unrolled_5: %t10, ^unrolled_1: %t2, ^unrolled_3: %t6]
+    %value = convert zext i32 u8 %t13
+    jump ^end
+
+  block ^error:
+    %unused = phi i32 [^unrolled_5: %t8, ^entry: 0, ^unrolled_2: 0, ^unrolled_4: 0]
+    %code = phi i32 [^unrolled_5: 200, ^entry: 100, ^unrolled_2: 100, ^unrolled_4: 100]
+    jump ^end
+
+  block ^end:
+    %result = phi i32 [^done: %value, ^error: %code]
+    %remaining = phi i32 [^done: %t12, ^error: %unused]
+    %used = binary sub i32 %n, %remaining
+    %total = binary add i32 %result, %used
+    return i32 %total
+}
+function @skip(%p : ptr, %n : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    branch %n, ^read, ^out
+
+  block ^read:
+    %t1 = phi i32 [^step: %next, ^entry: 0]
+    %at = index u8 %p, %t1
+    %b = load u8 %at
+    %low = cmp ult u8 %b, 128
+    branch %low, ^step, ^check
+
+  block ^check:
+    %limit = cmp eq i32 %t1, 2
+    branch %limit, ^out, ^step
+
+  block ^step:
+    %next = binary add i32 %t1, 1
+    %t7 = cmp ult i32 %next, %n
+    branch %t7, ^read, ^out
+
+  block ^out:
+    %t8 = phi i32 [^entry: 0, ^check: %t1, ^step: %next]
+    return i32 %t8
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %p = addr @bytes
+    %q = index u8 %p, 2
+    %a = call i32 @scan(%p, 4)
+    %b = call i32 @scan(%p, 2)
+    %c = call i32 @scan(%q, 2)
+    %d = call i32 @scan(0, 0)
+    %r = index u8 %p, 3
+    %e = call i32 @scan(%r, 4)
+    %f = call i32 @skip(%p, 5)
+    %x = cmp eq i32 %a, 6
+    %y = cmp eq i32 %b, 102
+    %z = cmp eq i32 %c, 4
+    %w = cmp eq i32 %d, 100
+    %xy = binary and i1 %x, %y
+    %zw = binary and i1 %z, %w
+    %u = cmp eq i32 %e, 203
+    %v = cmp eq i32 %f, 5
+    %uv = binary and i1 %u, %v
+    %both = binary and i1 %xy, %zw
+    %ok = binary and i1 %uv, %both
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}

@@ -1,0 +1,45 @@
+function @report(%n : u32) -> u32 [no_inline=yes, cold=yes] {
+  block ^entry:
+    %value = binary sub u32 0, %n
+    return u32 %value
+}
+function @fib(%n : u32) -> u32 [no_inline=yes] {
+  block ^0:
+    %bad = cmp ugt u32 %n, 30
+    branch unlikely %bad, ^reject, ^valid
+
+  block ^reject:
+    %t2 = phi u32 [^0: %n, ^sum: %two]
+    %t3 = phi u32 [^0: 0, ^sum: %t13]
+    %error = call u32 @report(%t2)
+    %t5 = binary add u32 %error, %t3
+    return u32 %t5
+
+  block ^valid:
+    %t6 = phi u32 [^sum: %two, ^0: %n]
+    %t7 = phi u32 [^sum: %t13, ^0: 0]
+    %small = cmp ult u32 %t6, 2
+    branch %small, ^base, ^sum
+
+  block ^base:
+    %t9 = binary add u32 %t7, %t6
+    return u32 %t9
+
+  block ^sum:
+    %one = binary sub u32 %t6, 1
+    %two = binary sub u32 %t6, 2
+    %a = call u32 @fib(%one)
+    %t13 = binary add u32 %a, %t7
+    %t14 = cmp ugt u32 %two, 30
+    branch %t14, ^reject, ^valid
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %result = call u32 @fib(10)
+    %error = call u32 @fib(31)
+    %bad = binary add u32 %error, 31
+    %x = binary xor u32 %result, 55
+    %status = binary or u32 %bad, %x
+    %exit = copy i32 %status
+    return i32 %exit
+}

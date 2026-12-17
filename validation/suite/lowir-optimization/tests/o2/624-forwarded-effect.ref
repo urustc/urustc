@@ -1,0 +1,50 @@
+global @calls : u32 = 0
+
+function @relay(%x : u32) -> u32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %v = call u32 @leaf(%x)
+    %sum = binary add u32 %v, 2
+    return u32 %sum
+}
+function @leaf(%x : u32) -> u32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %v = binary mul u32 %x, 3
+    return u32 %v
+}
+function @tick() -> u32 [no_inline=yes] {
+  block ^entry:
+    %old = load u32 @calls
+    %next = binary add u32 %old, 1
+    store u32 %next, @calls
+    return u32 %next
+}
+function @repeat() -> u32 [binding=internal, no_inline=yes] {
+  block ^0:
+    jump ^entry
+
+  block ^entry:
+    %t1 = phi u32 [^0: 0, ^more: %t6]
+    %t2 = phi u32 [^0: 2, ^more: %k]
+    %tag = call u32 @tick()
+    %v = call u32 @relay(%t2)
+    branch %t2, ^more, ^done
+
+  block ^more:
+    %k = binary sub u32 %t2, 1
+    %t6 = binary add u32 %t1, %v
+    jump ^entry
+
+  block ^done:
+    %t7 = binary add u32 %t1, %v
+    return u32 %t7
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %v = call u32 @repeat()
+    %n = load u32 @calls
+    %a = cmp eq u32 %v, 15
+    %b = cmp eq u32 %n, 3
+    %ok = binary and i1 %a, %b
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}

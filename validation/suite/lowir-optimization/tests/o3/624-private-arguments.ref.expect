@@ -1,0 +1,13 @@
+# explicit-outcomes
+
+# Both private calls only need the two live words, in either order.
+count(call @leaf) == 1 in @relay
+count(/call u32 @leaf\([^,()]+,[^,()]+\)/) == 1 in @relay
+count(call @relay) == 2 in @combine
+count(/call u32 @relay\([^,()]+,[^,()]+\)/) == 2 in @combine
+none(binary xor) in @relay
+none(branch) in @relay
+none(load) in @relay
+none(store) in @relay
+none(load) in @leaf
+none(store) in @combine

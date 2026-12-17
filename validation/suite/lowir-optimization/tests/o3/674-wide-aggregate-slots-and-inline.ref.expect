@@ -1,0 +1,13 @@
+# explicit-outcomes
+# Split 8-byte aligned i128 accesses on private aggregate slots, fold
+# split-and-repacked i128 round trips, and inline i128 pair helpers while
+# keeping volatile i128 slot accesses intact.
+none(/call i128 @slice_pair_inline/) in @call_slice_pair
+none(/slot /) in @call_slice_pair
+none(/copyobj/) in @call_slice_pair
+none(/branch /) in @call_slice_pair
+none(/slot /) in @repack_passthrough
+none(/binary shl i128/) in @repack_passthrough
+none(/call i128 @select_wide_inline/) in @call_select_wide
+none(/slot /) in @call_select_wide
+count(/store volatile i128/) >= 1 in @volatile_wide_kept

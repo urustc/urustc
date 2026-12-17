@@ -1,0 +1,2 @@
+# The caller checks the overwritten value. Any correct implementation may pass.
+count(return) >= 1 in @replace

@@ -199,6 +199,10 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 x,
                 qbits,
                 query,
+                pair_rhs,
+                pair_phi,
+                pair_ty,
+                pair_pred,
                 on_true,
                 on_false,
                 x_phi,
@@ -208,6 +212,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             else {
                 continue;
             };
+            let is_pair = !pair_rhs.is(ValueKind::None);
             let decide = {
                 #[inline(always)]
                 |g: ValueSet| -> BlockId {
@@ -245,6 +250,23 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 } else {
                     phi_incoming(body, &body.instructions[x_phi as usize], p)
                 };
+                if is_pair {
+                    let vy = if pair_phi == kNoId {
+                        pair_rhs
+                    } else {
+                        phi_incoming(body, &body.instructions[pair_phi as usize], p)
+                    };
+                    let outcome = self.pair_path_outcome(
+                        p,
+                        s,
+                        (v, vy, pair_ty, pair_pred),
+                        (on_true, on_false),
+                    );
+                    if outcome != kNoId {
+                        crate::compat::cpp_try!(vector::push(&mut redirects, (p, outcome),));
+                    }
+                    continue;
+                }
                 let outcome =
                     crate::compat::cpp_try!(self.compare_path_outcome(p, s, v, qbits, &decide));
                 if outcome != kNoId {
@@ -345,7 +367,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 continue;
             }
             mapped = mapped && phis == 0;
-            if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects)) {
+            if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects, false)) {
                 continue;
             }
             for &(p, target) in &redirects {
@@ -361,6 +383,102 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         }
         self.counted = false;
         Ok(changed)
+    }
+
+    fn pair_path_outcome(
+        &self,
+        p: BlockId,
+        into: BlockId,
+        query: (Value, Value, Type, ComparePredicate),
+        targets: (BlockId, BlockId),
+    ) -> BlockId {
+        let (vx, vy, ty, qpred) = query;
+        let (on_true, on_false) = targets;
+        if vx.is(ValueKind::None) || vy.is(ValueKind::None) {
+            return kNoId;
+        }
+        let body = &*self.c.body;
+        let cfg = &self.c.cfg;
+        if same_compare_value(&body.literals, ty, vx, vy) {
+            let dec = pair_decided_by(ComparePredicate::Eq, qpred);
+            if dec >= 0 {
+                return if dec != 0 { on_true } else { on_false };
+            }
+        }
+        let check_edge = |cur: BlockId, to: BlockId| -> i32 {
+            let last = body.blocks[cur as usize].last;
+            let Some(br) = body.instructions.get(last as usize) else {
+                return -1;
+            };
+            if br.op != Opcode::Branch
+                || br.ops[1].index == br.ops[2].index
+                || !br.ops[0].is(ValueKind::Temp)
+                || (br.ops[1].index != to && br.ops[2].index != to)
+            {
+                return -1;
+            }
+            let taken = br.ops[1].index == to;
+            let c = br.ops[0];
+            if c.index < body.parameter_count {
+                return -1;
+            }
+            let def = body.temps[c.index as usize].def;
+            let Some(cmp) = body.instructions.get(def as usize) else {
+                return -1;
+            };
+            if cmp.op != Opcode::Compare || cmp.r#type != ty {
+                return -1;
+            }
+            let fpred = if taken {
+                ComparePredicate(cmp.sub)
+            } else {
+                inverted(ComparePredicate(cmp.sub))
+            };
+            let (fa, fb) = (cmp.ops[0], cmp.ops[1]);
+            if same_compare_value(&body.literals, ty, fa, vx)
+                && same_compare_value(&body.literals, ty, fb, vy)
+            {
+                return pair_decided_by(fpred, qpred);
+            }
+            if same_compare_value(&body.literals, ty, fa, vy)
+                && same_compare_value(&body.literals, ty, fb, vx)
+            {
+                return pair_decided_by(swapped(fpred), qpred);
+            }
+            -1
+        };
+        let (mut cur, mut to) = (p, into);
+        for _ in 0..kFactDepth {
+            let dec = check_edge(cur, to);
+            if dec >= 0 {
+                return if dec != 0 { on_true } else { on_false };
+            }
+            let cur_preds = cfg.pred.row_slice(cur);
+            if cur_preds.len() != 1 {
+                break;
+            }
+            to = cur;
+            cur = cur_preds[0];
+        }
+        let mut d = p;
+        for _ in 0..kDominatorFactDepth {
+            if d == kNoId || (d as usize) >= cfg.block_count as usize {
+                break;
+            }
+            let d_preds = cfg.pred.row_slice(d);
+            if d_preds.len() == 1 {
+                let dec = check_edge(d_preds[0], d);
+                if dec >= 0 {
+                    return if dec != 0 { on_true } else { on_false };
+                }
+            }
+            let next = cfg.idom[d as usize];
+            if next == d {
+                break;
+            }
+            d = next;
+        }
+        kNoId
     }
 
     fn compare_path_outcome(
@@ -499,6 +617,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let mut x;
         let qbits;
         let query;
+        let mut pair_rhs = Value::none();
+        let mut pair_ty = Type::scalar(TypeKind::Void);
+        let mut pair_pred = ComparePredicate::Eq;
         if switching {
             x = term.ops[0];
             qbits = temps
@@ -618,25 +739,47 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 ..EMPTY
             };
             qbits = value_bits(ctype);
-            if qbits == 0
-                || !x.is(ValueKind::Temp)
-                || (!bare
-                    && (!literal_constant_in(&body.literals, k, &mut kc)
-                        || kc.kind != ValueKind::Integer))
-            {
+            if qbits == 0 || !x.is(ValueKind::Temp) {
                 return Ok(None);
             }
-            query = admitted(pred, kc.bits.low, qbits);
+            if !bare
+                && (!literal_constant_in(&body.literals, k, &mut kc)
+                    || kc.kind != ValueKind::Integer)
+            {
+                if self.c.level >= 2
+                    && !ctype.is_float()
+                    && ctype.kind() != TypeKind::I128
+                    && k.is(ValueKind::Temp)
+                    && x != k
+                {
+                    pair_rhs = k;
+                    pair_ty = ctype;
+                    pair_pred = pred;
+                    query = ValueSet::default();
+                } else {
+                    return Ok(None);
+                }
+            } else {
+                query = admitted(pred, kc.bits.low, qbits);
+            }
         }
         let on_true = if switching { kNoId } else { term.ops[1].index };
         let on_false = if switching { kNoId } else { term.ops[2].index };
         let mut x_phi = kNoId;
+        let mut pair_phi = kNoId;
         let mut redefined = false;
         let mut i = block.first;
         while !redefined && let Some(inst) = instructions.get(i as usize) {
             if inst.result == x.index {
                 if inst.op == Opcode::Phi {
                     x_phi = i;
+                } else {
+                    redefined = true;
+                }
+            }
+            if pair_rhs.is(ValueKind::Temp) && inst.result == pair_rhs.index {
+                if inst.op == Opcode::Phi {
+                    pair_phi = i;
                 } else {
                     redefined = true;
                 }
@@ -659,6 +802,10 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             x,
             qbits,
             query,
+            pair_rhs,
+            pair_phi,
+            pair_ty,
+            pair_pred,
             on_true,
             on_false,
             x_phi,
@@ -1375,6 +1522,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         &mut self,
         s: BlockId,
         redirects: &mut [(BlockId, BlockId)],
+        private_arm: bool,
     ) -> Result<bool, BadAlloc> {
         self.edits = self.edits.wrapping_add(1);
         if self.demoted == kDemotedBlocks {
@@ -1387,7 +1535,13 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 return Ok(false);
             }
         }
-        let mut computing = cfg.pred_count(s) == 2;
+        let mut phi_count = 0u32;
+        let mut pi = body.blocks[s as usize].first;
+        while pi != kNoId && body.instructions[pi as usize].op == Opcode::Phi {
+            phi_count += 1;
+            pi = body.instructions[pi as usize].next;
+        }
+        let mut computing = cfg.pred_count(s) == 2 && phi_count <= 2;
         let head = cfg.idom[s as usize];
         if computing {
             for &p in cfg.pred.row_slice(s) {
@@ -1433,11 +1587,23 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let mut phis = Vec::new();
         let mut i = body.blocks[s as usize].first;
         while i != kNoId && body.instructions[i as usize].op == Opcode::Phi {
-            crate::compat::cpp_try!(vector::push(&mut phis, i));
+            // A direct input to a successor phi is still read on the join
+            // edge. Only values read beyond that edge need SSA repair when
+            // redirecting to a private arm without phis.
+            if !private_arm || self.read_past[body.instructions[i as usize].result as usize] != 0 {
+                vector::push(&mut phis, i)?;
+            }
             i = body.instructions[i as usize].next;
         }
         let mut uses = Vec::new();
-        let scan_ok = crate::compat::cpp_try!(Self::scan_phi_uses(body, cfg, s, &phis, &mut uses));
+        let scan_ok = crate::compat::cpp_try!(Self::scan_phi_uses(
+            body,
+            cfg,
+            s,
+            &phis,
+            &mut uses,
+            private_arm
+        ));
         if !scan_ok {
             return Ok(false);
         }
@@ -1507,7 +1673,12 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                         Value::temp(body.instructions[id as usize].result);
                 }
             }
-            unlink_after(body, s, kNoId, i);
+            let prev = if private_arm {
+                previous_in_block(body, s, i)
+            } else {
+                kNoId
+            };
+            unlink_after(body, s, prev, i);
         }
         if split {
             self.c.invalidate_cfg();
@@ -1521,6 +1692,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         s: BlockId,
         phis: &[InstId],
         uses: &mut Vec<PhiUse>,
+        private_arm: bool,
     ) -> Result<bool, BadAlloc> {
         let scan_ok = crate::compat::cpp_try!(IndexSpace::with3(
             cfg.block_count as usize,
@@ -1592,7 +1764,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                                         {
                                             if of_s(pair[1]) {
                                                 let from = pair[0].index;
-                                                if from == s
+                                                // When bypassing to a phi-free arm, this
+                                                // edge still leaves the original join.
+                                                if (from == s && !private_arm)
                                                     || b_raw == s
                                                     || blks.get(from).is_some_and(|fi| {
                                                         flags[fi] & BF_HANDLER != 0

@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Keep fast floating and direct tail-call paths clean alongside cold noreturn
+# calls, while keeping an unconditional entry call framed.
+count(/fadd\.f64/) == 1 in @fast_ret_cold_call
+count(/call \@cold_fail/) == 1 in @fast_ret_cold_call
+count(/call \@tail_helper/) <= 1 in @fast_tail_cold_call
+count(/call \@tail_helper/) == 1 in @hot_entry_call

@@ -1,0 +1,12 @@
+# explicit-outcomes
+# Fold unsigned division and remainder-times-constant bounds checks and
+# cancel byte-index pointer-copy differences while keeping unbounded signed
+# division guards intact.
+none(call @trap_oob) in @ctz_udiv_bounds
+none(cmp) in @ctz_udiv_bounds
+none(call @trap_oob) in @umod_mul_bounds
+none(cmp) in @umod_mul_bounds
+none(binary sub) in @ptr_index_diff
+none(index) in @ptr_index_diff
+count(call @trap_oob) == 1 in @signed_div_guard
+count(cmp) == 1 in @signed_div_guard

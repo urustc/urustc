@@ -1,0 +1,10 @@
+# explicit-outcomes
+# Fold masked-index bounds checks, ctz range bounds, non-wrapping zext add
+# overflow tests and nonzero ctz sentinel ORs while keeping zero-safe ctz ORs.
+none(call @trap_oob) in @hash_ctz_bounds
+none(cmp) in @hash_ctz_bounds
+none(binary or) in @hash_ctz_bounds
+none(call @trap_oob) in @u32_add_no_wrap
+none(binary add) in @u32_add_no_wrap
+none(binary sub) in @u32_add_no_wrap
+count(binary or) == 1 in @zero_ctz_guard

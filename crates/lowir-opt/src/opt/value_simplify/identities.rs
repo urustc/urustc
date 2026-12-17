@@ -424,6 +424,54 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         }
         kNoId
     }
+    fn select_tagged(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<bool, BadAlloc> {
+        let seen = *self.inst(id);
+        let Some((x, shift, bias)) = tagged_payload(self.body(), &seen) else {
+            return Ok(false);
+        };
+        let add = self
+            .producer_view(seen.ops[1])
+            .expect("matched payload bias");
+        if self.uses[add.result as usize] != 1 || self.uses[add.ops[0].index as usize] != 1 {
+            return Ok(false);
+        }
+        // An arithmetic shift produces all ones for the tagged arm.
+        let mut operands = [Value::none(); 3];
+        for (i, (op, offset)) in [(BinaryOp::Shr, shift), (BinaryOp::Add, bias)]
+            .into_iter()
+            .enumerate()
+        {
+            let mut inst = make_instruction(Opcode::Binary, seen.r#type);
+            inst.sub = op.0;
+            inst.location = seen.location;
+            inst.ops[0] = x;
+            inst.ops[1] = self.literal(integer_constant(
+                seen.r#type,
+                Literal {
+                    low: offset,
+                    high: 0,
+                },
+            ))?;
+            let at = append_instruction(self.body_mut(), inst)?;
+            let temp = append_temp(self.body_mut(), seen.r#type, at)?;
+            self.c.body.instructions[at as usize].result = temp;
+            insert_after(self.body_mut(), block, *prev, at);
+            *prev = at;
+            operands[i] = Value::temp(temp);
+        }
+        let result = self.inst_mut(id);
+        result.op = Opcode::Binary;
+        result.sub = BinaryOp::And.0;
+        result.flags = 0;
+        result.ops = operands;
+        self.grow_facts()?;
+        Ok(true)
+    }
     pub(super) fn shifted_truth_mask(
         &mut self,
         block: BlockId,
@@ -444,6 +492,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             || self.uses[mask.result as usize] != 1
         {
             return Ok(false);
+        }
+        if seen.op == Opcode::Select && self.select_tagged(block, prev, id)? {
+            return Ok(true);
         }
         let t = mask.r#type;
         let mut zero = Constant {
@@ -686,9 +737,138 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     Ok(false)
                 }
             }
+            Opcode::Unary => {
+                if self.c.level >= 2
+                    && UnaryOp(inst.sub) == UnaryOp::CountTrailingZeros
+                    && inst.r#type.is_integer()
+                    && inst.r#type.kind() != TypeKind::I128
+                {
+                    let ty = inst.r#type;
+                    let width = super::super::lowir_types_h::integer_bits(ty.kind());
+                    let all = if width >= 64 {
+                        u64::MAX
+                    } else {
+                        (1u64 << width) - 1
+                    };
+                    let old_src = inst.ops[0];
+                    if let Some(or_def) = self.producer(old_src)
+                        && or_def.op == Opcode::Binary
+                        && BinaryOp(or_def.sub) == BinaryOp::Or
+                        && or_def.r#type == ty
+                    {
+                        let mut c = Constant {
+                            kind: ValueKind::None,
+                            float_kind: TypeKind::Void,
+                            bits: Literal { low: 0, high: 0 },
+                        };
+                        let mut bits = Literal { low: 0, high: 0 };
+                        let mut narrowed = Value::none();
+                        for side in 0..2 {
+                            let v = or_def.ops[side];
+                            let k = or_def.ops[1 - side];
+                            if v.is(ValueKind::Temp)
+                                && self.known_nonzero(v)
+                                && self.constant(k, ty, &mut c)
+                                && integer_bits(ty, &c, &mut bits)
+                            {
+                                let mask = bits.low & all;
+                                if mask != 0
+                                    && (self.possible_bits(v, ty, 0) >> mask.trailing_zeros()) <= 1
+                                {
+                                    narrowed = v;
+                                    break;
+                                }
+                            }
+                        }
+                        if !narrowed.is(ValueKind::None) {
+                            self.inst_mut(id).ops[0] = narrowed;
+                            if old_src.is(ValueKind::Temp)
+                                && let Some(u) = self.uses.get_mut(old_src.index as usize)
+                                && *u != kManyReaders
+                                && *u != 0
+                            {
+                                *u -= 1;
+                            }
+                            if let Some(u) = self.uses.get_mut(narrowed.index as usize)
+                                && *u != kManyReaders
+                            {
+                                *u = u.wrapping_add(1);
+                            }
+                            self.changed = true;
+                        }
+                    }
+                }
+                Ok(false)
+            }
             Opcode::Binary => {
                 let snapshot = *inst;
-                self.binary_identity(&snapshot, out)
+                if self.binary_identity(&snapshot, out)? {
+                    return Ok(true);
+                }
+                if self.c.level >= 2
+                    && snapshot.r#type.is_pointer()
+                    && BinaryOp(snapshot.sub) == BinaryOp::Sub
+                    && snapshot.result != kNoId
+                {
+                    let peel_ptr_copy = |mut v: Value| {
+                        for _ in 0..4 {
+                            let Some(def) = self.producer_view(v) else {
+                                break;
+                            };
+                            if def.op != Opcode::Copy || !def.r#type.is_pointer() {
+                                break;
+                            }
+                            v = def.ops[0];
+                        }
+                        v
+                    };
+                    let lhs = peel_ptr_copy(snapshot.ops[0]);
+                    let rhs = peel_ptr_copy(snapshot.ops[1]);
+                    if let Some(idx) = self.producer_view(lhs)
+                        && idx.op == Opcode::Index
+                        && storage_bytes(idx.r#type) == 1
+                        && peel_ptr_copy(idx.ops[0]) == rhs
+                        && idx.ops[1].is(ValueKind::Temp)
+                    {
+                        let off = idx.ops[1];
+                        let off_ty = self.c.body.temps[off.index as usize].r#type;
+                        let res_ty = self.c.body.temps[snapshot.result as usize].r#type;
+                        if off_ty == res_ty {
+                            *out = off;
+                            return Ok(true);
+                        }
+                        if (off_ty.is_integer() || off_ty.is_pointer())
+                            && storage_bytes(off_ty) == storage_bytes(res_ty)
+                        {
+                            let old0 = snapshot.ops[0];
+                            let old1 = snapshot.ops[1];
+                            let slot = self.inst_mut(id);
+                            slot.op = Opcode::Copy;
+                            slot.sub = 0;
+                            slot.r#type = res_ty;
+                            slot.flags = 0;
+                            slot.ops[0] = off;
+                            slot.ops[1] = Value::none();
+                            slot.ops[2] = Value::none();
+                            for old in [old0, old1] {
+                                if old.is(ValueKind::Temp)
+                                    && let Some(u) = self.uses.get_mut(old.index as usize)
+                                    && *u != kManyReaders
+                                    && *u != 0
+                                {
+                                    *u -= 1;
+                                }
+                            }
+                            if let Some(u) = self.uses.get_mut(off.index as usize)
+                                && *u != kManyReaders
+                            {
+                                *u = u.wrapping_add(1);
+                            }
+                            self.changed = true;
+                        }
+                    }
+                }
+                Ok(false)
             }
             Opcode::Compare => self.compare_identity(id, out),
             Opcode::Convert => Ok(self.convert_identity(id, out)),
@@ -1120,6 +1300,41 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         }
         let mut difference = 0;
         if op == BinaryOp::Sub {
+            if let Some(add_def) = self.producer(x)
+                && add_def.op == Opcode::Binary
+                && BinaryOp(add_def.sub) == BinaryOp::Add
+                && add_def.r#type == r#type
+            {
+                if add_def.ops[0] == y {
+                    *out = add_def.ops[1];
+                    return Ok(true);
+                }
+                if add_def.ops[1] == y {
+                    *out = add_def.ops[0];
+                    return Ok(true);
+                }
+            }
+            if storage_bytes(r#type) == u64::from(self.c.body.pointer_type().pointer_bytes())
+                && let Some(cx) = self.producer(x)
+                && let Some(cy) = self.producer(y)
+                && cx.op == Opcode::Copy
+                && cy.op == Opcode::Copy
+                && cx.r#type == r#type
+                && cy.r#type == r#type
+                && let Some(idx) = self.producer(cx.ops[0])
+                && idx.op == Opcode::Index
+                && storage_bytes(idx.r#type) == 1
+                && idx.ops[0] == cy.ops[0]
+            {
+                let off = idx.ops[1];
+                if off.is(ValueKind::Integer)
+                    || (off.is(ValueKind::Temp)
+                        && self.c.body.temps[off.index as usize].r#type == r#type)
+                {
+                    *out = off;
+                    return Ok(true);
+                }
+            }
             let (ir, _, mut facts) = self.pattern_parts();
             if affine_difference(ir, &mut facts, x, y, r#type, &mut difference) {
                 *out = self.literal(integer_constant(
@@ -1130,6 +1345,180 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     },
                 ))?;
                 return Ok(true);
+            }
+        }
+        if op == BinaryOp::Or
+            && r#type.kind() == TypeKind::I128
+            && x.is(ValueKind::Temp)
+            && y.is(ValueKind::Temp)
+        {
+            let strip_plain_copy = |mut v: Value| -> Value {
+                for _ in 0..4 {
+                    let Some(d) = self.producer(v) else {
+                        break;
+                    };
+                    if d.op == Opcode::Copy
+                        && d.flags == 0
+                        && storage_bytes(d.r#type) == 8
+                        && d.ops[0].is(ValueKind::Temp)
+                        && storage_bytes(self.c.body.temps[d.ops[0].index as usize].r#type) == 8
+                    {
+                        v = d.ops[0];
+                    } else {
+                        break;
+                    }
+                }
+                v
+            };
+            let wide_trunc_src = |v: Value| -> Option<Value> {
+                let d = self.producer(strip_plain_copy(v))?;
+                if d.op == Opcode::Convert
+                    && ConvertOp(d.sub) == ConvertOp::Trunc
+                    && storage_bytes(d.r#type) == 8
+                    && convert_source_type(&d).kind() == TypeKind::I128
+                {
+                    Some(d.ops[0])
+                } else {
+                    None
+                }
+            };
+            for (lo_side, hi_side) in [(x, y), (y, x)] {
+                let Some(lo_ext) = self.producer(lo_side) else {
+                    continue;
+                };
+                if lo_ext.op != Opcode::Convert
+                    || ConvertOp(lo_ext.sub) != ConvertOp::ZExt
+                    || storage_bytes(convert_source_type(&lo_ext)) != 8
+                {
+                    continue;
+                }
+                let Some(orig) = wide_trunc_src(lo_ext.ops[0]) else {
+                    continue;
+                };
+                let Some(hi_shl) = self.producer(hi_side) else {
+                    continue;
+                };
+                let mut shift = Constant {
+                    kind: ValueKind::None,
+                    float_kind: TypeKind::Void,
+                    bits: Literal { low: 0, high: 0 },
+                };
+                if hi_shl.op != Opcode::Binary
+                    || BinaryOp(hi_shl.sub) != BinaryOp::Shl
+                    || !self.constant(hi_shl.ops[1], r#type, &mut shift)
+                    || shift.bits.high != 0
+                    || shift.bits.low != 64
+                {
+                    continue;
+                }
+                let Some(hi_ext) = self.producer(hi_shl.ops[0]) else {
+                    continue;
+                };
+                if hi_ext.op != Opcode::Convert
+                    || ConvertOp(hi_ext.sub) != ConvertOp::ZExt
+                    || storage_bytes(convert_source_type(&hi_ext)) != 8
+                {
+                    continue;
+                }
+                let Some(hi_ushr_val) = wide_trunc_src(hi_ext.ops[0]) else {
+                    continue;
+                };
+                let Some(hi_ushr) = self.producer(hi_ushr_val) else {
+                    continue;
+                };
+                let mut rshift = Constant {
+                    kind: ValueKind::None,
+                    float_kind: TypeKind::Void,
+                    bits: Literal { low: 0, high: 0 },
+                };
+                if hi_ushr.op == Opcode::Binary
+                    && BinaryOp(hi_ushr.sub) == BinaryOp::UShr
+                    && hi_ushr.ops[0] == orig
+                    && self.constant(hi_ushr.ops[1], r#type, &mut rshift)
+                    && rshift.bits.high == 0
+                    && rshift.bits.low == 64
+                {
+                    *out = orig;
+                    return Ok(true);
+                }
+            }
+        }
+        if self.c.level >= 2
+            && matches!(op, BinaryOp::Or | BinaryOp::And)
+            && x.is(ValueKind::Temp)
+            && y.is(ValueKind::Temp)
+        {
+            let unwrap_cmp = |v: Value| -> Option<Instruction> {
+                let d = self.producer(v)?;
+                if d.op == Opcode::Compare {
+                    return Some(d);
+                }
+                if d.op == Opcode::Convert
+                    && ConvertOp(d.sub) == ConvertOp::Trunc
+                    && let Some(inner) = self.producer(d.ops[0])
+                    && inner.op == Opcode::Compare
+                {
+                    return Some(inner);
+                }
+                None
+            };
+            if let (Some(c1), Some(c2)) = (unwrap_cmp(x), unwrap_cmp(y))
+                && c1.r#type == c2.r#type
+                && !c1.r#type.is_float()
+            {
+                let (p1, p2_opt) = if c1.ops[0] == c2.ops[0] && c1.ops[1] == c2.ops[1] {
+                    (ComparePredicate(c1.sub), Some(ComparePredicate(c2.sub)))
+                } else if c1.ops[0] == c2.ops[1] && c1.ops[1] == c2.ops[0] {
+                    (
+                        ComparePredicate(c1.sub),
+                        Some(swapped(ComparePredicate(c2.sub))),
+                    )
+                } else {
+                    (ComparePredicate(c1.sub), None)
+                };
+                if let Some(p2) = p2_opt {
+                    let mask_of = |p: ComparePredicate, signed: bool| -> u8 {
+                        match (p, signed) {
+                            (ComparePredicate::Eq, _) => 0b010,
+                            (ComparePredicate::Ne, _) => 0b101,
+                            (ComparePredicate::Lt, true) | (ComparePredicate::Ult, false) => 0b001,
+                            (ComparePredicate::Le, true) | (ComparePredicate::Ule, false) => 0b011,
+                            (ComparePredicate::Gt, true) | (ComparePredicate::Ugt, false) => 0b100,
+                            (ComparePredicate::Ge, true) | (ComparePredicate::Uge, false) => 0b110,
+                            _ => 0,
+                        }
+                    };
+                    for signed in [false, true] {
+                        let m1 = mask_of(p1, signed);
+                        let m2 = mask_of(p2, signed);
+                        if m1 != 0 && m2 != 0 {
+                            let combined = if op == BinaryOp::Or {
+                                m1 | m2
+                            } else {
+                                m1 & m2
+                            };
+                            if combined == 0 || combined == 7 {
+                                *out = self.literal(integer_constant(
+                                    r#type,
+                                    Literal {
+                                        low: u64::from(combined == 7),
+                                        high: 0,
+                                    },
+                                ))?;
+                                return Ok(true);
+                            }
+                            if combined == m1 {
+                                *out = x;
+                                return Ok(true);
+                            }
+                            if combined == m2 {
+                                *out = y;
+                                return Ok(true);
+                            }
+                            break;
+                        }
+                    }
+                }
             }
         }
         Ok(false)
@@ -1161,13 +1550,30 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         let taken = term.ops[1].index == block;
         let mark = {
             #[inline(always)]
-            |this: &mut Self, v: Value| -> Result<(), BadAlloc> {
-                if v.is(ValueKind::Temp)
-                    && let Some(slot) = this.nonzero.get_mut(v.index as usize)
-                    && *slot == 0
-                {
-                    *slot = 1;
-                    crate::compat::cpp_try!(vector::push(&mut this.nonzero_undo, v.index,));
+            |this: &mut Self, mut v: Value| -> Result<(), BadAlloc> {
+                for _ in 0..4 {
+                    if !v.is(ValueKind::Temp) {
+                        break;
+                    }
+                    if let Some(slot) = this.nonzero.get_mut(v.index as usize)
+                        && *slot == 0
+                    {
+                        *slot = 1;
+                        crate::compat::cpp_try!(vector::push(&mut this.nonzero_undo, v.index,));
+                    }
+                    let Some(d) = this.producer(v) else {
+                        break;
+                    };
+                    if (d.op == Opcode::Convert
+                        && ConvertOp(d.sub) == ConvertOp::ZExt
+                        && d.r#type.is_integer())
+                        || (d.op == Opcode::Copy
+                            && (d.r#type.is_integer() || d.r#type.is_pointer()))
+                    {
+                        v = d.ops[0];
+                    } else {
+                        break;
+                    }
                 }
                 Ok(())
             }
@@ -1220,15 +1626,20 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         let Some(def) = def else {
             return Ok(());
         };
-        if def.op != Opcode::Compare
-            || !(def.r#type.is_integer() || def.r#type.is_pointer())
-            || !literal_constant(&self.c.body, def.ops[1], &mut zero)
-            || !is_integer(def.r#type, &{ zero }, 0)
-        {
+        if def.op != Opcode::Compare || !(def.r#type.is_integer() || def.r#type.is_pointer()) {
             return Ok(());
         }
         let pred = ComparePredicate(def.sub);
-        if (taken && pred == ComparePredicate::Ne) || (!taken && pred == ComparePredicate::Eq) {
+        let eff = if taken { pred } else { inverted(pred) };
+        if eff == ComparePredicate::Ugt {
+            crate::compat::cpp_try!(mark(self, def.ops[0]));
+        } else if eff == ComparePredicate::Ult {
+            crate::compat::cpp_try!(mark(self, def.ops[1]));
+        }
+        if literal_constant(&self.c.body, def.ops[1], &mut zero)
+            && is_integer(def.r#type, &{ zero }, 0)
+            && eff == ComparePredicate::Ne
+        {
             crate::compat::cpp_try!(mark(self, def.ops[0]));
         }
         Ok(())

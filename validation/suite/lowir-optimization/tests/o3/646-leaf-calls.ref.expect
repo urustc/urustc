@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Simplify the leaf and the known callback. Preserve the generic dispatcher.
+none(binary) in @isolated
+count(call i32) >= 1 in @dispatch
+none(call) in @main

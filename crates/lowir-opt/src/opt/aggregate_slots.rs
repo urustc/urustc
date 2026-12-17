@@ -14,7 +14,11 @@ use std::cell::Cell;
 use std::convert::Infallible;
 use std::mem;
 
-const kMaxFields: u32 = 16;
+// Field lists grow on demand. The per-eightbyte masks below cover 512 bytes.
+const kMaxFields: u32 = 64;
+// Keep the old expansion limit for copies with no scalar field accesses.
+// Splitting those into filler words can prevent whole-copy forwarding.
+const kMaxCopyFields: u32 = 16;
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct SlotAddress {
@@ -42,6 +46,7 @@ struct SlotFacts {
     partial: bool,
     call_written: bool,
     copied_out: bool,
+    parameter_copy: bool,
     zeroed: bool,
     fills: u32,
     read_apart: bool,
@@ -68,6 +73,7 @@ impl Default for SlotFacts {
             partial: false,
             call_written: false,
             copied_out: false,
+            parameter_copy: false,
             zeroed: false,
             fills: 0,
             read_apart: false,
@@ -110,11 +116,105 @@ fn scalar_zero(inst: &Instruction) -> bool {
         && inst.flags & IF_VOLATILE.0 == 0
         && matches!(inst.immediate, 1 | 2 | 4 | 8)
 }
+// An i64 at byte four straddles two packed words. Only allow this
+// when both whole words fit in the object and its packing mask.
+fn split_word(f: Field, size: u64) -> bool {
+    f.r#type.kind() == TypeKind::I64
+        && f.offset % 8 == 4
+        && f.offset / 8 < 63
+        && f.offset + 12 <= size
+}
+// An 8-byte aligned i128 spans two adjacent eightbyte chunks.
+fn split_wide(f: Field, size: u64) -> bool {
+    f.r#type.kind() == TypeKind::I128
+        && f.offset.is_multiple_of(8)
+        && f.offset / 8 < 63
+        && f.offset + 16 <= size
+}
+
+// A six-byte record, for example, can use a four-byte field and a
+// two-byte field. Keep the ordinary eightbyte masks for full chunks.
+// Never split a scalar or widen a copy beyond the bytes it covers.
+fn pack_short_tail(facts: &mut SlotFacts, size: u64) -> Result<(), BadAlloc> {
+    let tail = size % 8;
+    if !matches!(tail, 1 | 3 | 5 | 6 | 7) || facts.partial || !facts.indexed.is_empty() {
+        return Ok(());
+    }
+    // A one-byte tail only needs packing if distinct scalar views overlap.
+    // Fields are sorted and deduplicated before selecting the storage type.
+    if tail == 1
+        && (facts.fields.len() < 2 || facts.fields[facts.fields.len() - 2].offset != size - 1)
+    {
+        return Ok(());
+    }
+    let mut pack = 0;
+    for bytes in [4u64, 2, 1] {
+        if tail & bytes == 0 {
+            continue;
+        }
+        let end = size & !(bytes - 1);
+        let start = end - bytes;
+        let mut seen = start;
+        let mut overlap = false;
+        for f in &facts.fields {
+            let upper = f.offset.saturating_add(storage_bytes(f.r#type));
+            if f.offset >= end || upper <= start {
+                continue;
+            }
+            if f.offset < start || upper > end || !f.r#type.is_integer() {
+                return Ok(());
+            }
+            overlap |= f.offset < seen;
+            seen = upper;
+        }
+        let mut copied = false;
+        for &(left, right) in &facts.spans {
+            if left < end && right > start {
+                if left > start || right < end {
+                    return Ok(());
+                }
+                copied = true;
+            }
+        }
+        if overlap || (copied && seen > start) {
+            pack |= bytes;
+        }
+    }
+    if pack != 0 {
+        for bytes in [4u64, 2, 1] {
+            if pack & bytes == 0 {
+                continue;
+            }
+            let end = size & !(bytes - 1);
+            let start = end - bytes;
+            facts.fields.retain(|f| f.offset < start || f.offset >= end);
+            vector::push(
+                &mut facts.fields,
+                Field {
+                    offset: start,
+                    r#type: filler_type(bytes),
+                    packed: true,
+                },
+            )?;
+        }
+        sort::sort(&mut facts.fields, |x, y| x.offset < y.offset);
+    }
+    Ok(())
+}
+
 fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAlloc> {
+    pack_short_tail(facts, size)?;
     let mut needed = 0u64;
     for i in 0..facts.fields.len() {
         let f = facts.fields[i];
         let end = f.offset.wrapping_add(storage_bytes(f.r#type));
+        if (split_word(f, size) || split_wide(f, size))
+            && !facts.partial
+            && facts.indexed.is_empty()
+            && (!facts.spans.is_empty() || facts.forced != 0)
+        {
+            needed |= 3u64 << (f.offset / 8);
+        }
         let mut j = i + 1;
         while j < facts.fields.len() && facts.fields[j].offset < end {
             let g = facts.fields[j];
@@ -127,7 +227,16 @@ fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAll
                 if f.offset / 8 >= 64 || g.offset / 8 >= 64 {
                     return Ok(false);
                 }
-                needed |= (1u64 << (f.offset / 8)) | (1u64 << (g.offset / 8));
+                needed |= if split_word(f, size) || split_wide(f, size) {
+                    3u64 << (f.offset / 8)
+                } else {
+                    1u64 << (f.offset / 8)
+                };
+                needed |= if split_word(g, size) || split_wide(g, size) {
+                    3u64 << (g.offset / 8)
+                } else {
+                    1u64 << (g.offset / 8)
+                };
             }
             j += 1;
         }
@@ -148,6 +257,8 @@ fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAll
         for f in &facts.fields {
             if f.offset < end
                 && f.offset.wrapping_add(storage_bytes(f.r#type)) > start
+                && !((split_word(*f, size) || split_wide(*f, size))
+                    && (needed >> (f.offset / 8)) & 3 == 3)
                 && (!(f.r#type.is_integer()
                     || f.r#type.is_pointer()
                     || f.r#type.kind() == TypeKind::F32
@@ -667,6 +778,12 @@ impl SlotAnalysis {
                                 }
                                 if let Some(to) = to_addr {
                                     let sid = slots.expect(to.slot);
+                                    if inst.ops[0].is(ValueKind::Temp)
+                                        && inst.ops[0].index < b.parameter_count
+                                        && inst.flags & IF_VOLATILE.0 == 0
+                                    {
+                                        facts_d[sid].parameter_copy = true;
+                                    }
                                     let ext = extent_of(&self.extent, inst.ops[1]);
                                     crate::compat::cpp_try!(record_span(
                                         &mut facts_d[sid],
@@ -885,6 +1002,7 @@ impl SlotAnalysis {
                 f.partial = false;
                 f.call_written = false;
                 f.copied_out = false;
+                f.parameter_copy = false;
                 f.zeroed = false;
                 f.fills = 0;
                 f.read_apart = false;
@@ -1065,6 +1183,12 @@ impl SlotAnalysis {
     // facts without overlapping Rust mutable/shared references.
     fn settle(&mut self, size: u64, slot: SlotId) -> Result<bool, BadAlloc> {
         let s = slot as usize;
+        if self.facts[s].copied_out
+            && self.facts[s].fields.is_empty()
+            && size > 8 * u64::from(kMaxCopyFields)
+        {
+            return Ok(false);
+        }
         distinct(&mut self.facts[s].fields);
         self.facts[s].partial = !self.facts[s].spans.is_empty() && size > 8 * kMaxFields as u64;
         if self.facts[s].partial && self.facts[s].recurrent.is_empty() {
@@ -1559,6 +1683,67 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
             *prev = crate::compat::cpp_try!(self.emit(block, *prev, shift, wide));
             bits = Value::temp(self.function.body().instructions[*prev as usize].result);
         }
+        if original.r#type.kind() == TypeKind::I128 && offset == f.offset {
+            let wide128 = original.r#type;
+            let mut lo_ext = make_instruction(Opcode::Convert, wide128);
+            lo_ext.sub = ConvertOp::ZExt.0;
+            lo_ext.ops[0] = bits;
+            set_convert_source_type(&mut lo_ext, wide);
+            lo_ext.location = original.location;
+            *prev = self.emit(block, *prev, lo_ext, wide128)?;
+            let lo_w = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut high = make_instruction(Opcode::Load, wide);
+            high.ops[0] = Value::slot(self.first_field[slot as usize] + k + 1);
+            high.location = original.location;
+            *prev = self.emit(block, *prev, high, wide)?;
+            let hi_v = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut hi_ext = make_instruction(Opcode::Convert, wide128);
+            hi_ext.sub = ConvertOp::ZExt.0;
+            hi_ext.ops[0] = hi_v;
+            set_convert_source_type(&mut hi_ext, wide);
+            hi_ext.location = original.location;
+            *prev = self.emit(block, *prev, hi_ext, wide128)?;
+            let hi_w = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut shift = make_instruction(Opcode::Binary, wide128);
+            shift.sub = BinaryOp::Shl.0;
+            shift.ops[0] = hi_w;
+            shift.ops[1] = integer_value(self.function.body_mut(), integer_literal(64))?;
+            shift.location = original.location;
+            *prev = self.emit(block, *prev, shift, wide128)?;
+            let hi_s = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut merge = make_instruction(Opcode::Binary, wide128);
+            merge.sub = BinaryOp::Or.0;
+            merge.ops[0] = lo_w;
+            merge.ops[1] = hi_s;
+            merge.location = original.location;
+            merge.result = original.result;
+            merge.next = original.next;
+            self.function.body_mut().instructions[id as usize] = merge;
+            return Ok(());
+        }
+        // The shift above extracted the low half. Merge the low 32 bits
+        // of the next word into the upper half of the result.
+        if original.r#type.kind() == TypeKind::I64 && offset == f.offset + 4 {
+            let mut high = make_instruction(Opcode::Load, wide);
+            high.ops[0] = Value::slot(self.first_field[slot as usize] + k + 1);
+            high.location = original.location;
+            *prev = self.emit(block, *prev, high, wide)?;
+            let mut shift = make_instruction(Opcode::Binary, wide);
+            shift.sub = BinaryOp::Shl.0;
+            shift.ops[0] = Value::temp(self.function.body().instructions[*prev as usize].result);
+            shift.ops[1] = integer_value(self.function.body_mut(), integer_literal(32))?;
+            shift.location = original.location;
+            *prev = self.emit(block, *prev, shift, wide)?;
+            let mut merge = make_instruction(Opcode::Binary, wide);
+            merge.sub = BinaryOp::Or.0;
+            merge.ops[0] = bits;
+            merge.ops[1] = Value::temp(self.function.body().instructions[*prev as usize].result);
+            merge.location = original.location;
+            merge.result = original.result;
+            merge.next = original.next;
+            self.function.body_mut().instructions[id as usize] = merge;
+            return Ok(());
+        }
         let bit_view = original.r#type.is_pointer()
             || original.r#type.kind() == TypeKind::F32
             || original.r#type.kind() == TypeKind::F64;
@@ -1576,7 +1761,11 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         narrow.sub = ConvertOp::Trunc.0;
         narrow.ops[0] = bits;
         set_convert_source_type(&mut narrow, wide);
-        if bit_view || storage_bytes(original.r#type) == storage_bytes(wide) {
+        // An i1 occupies a full byte but a load observes only its low bit.
+        if bit_view
+            || (original.r#type.kind() != TypeKind::I1
+                && storage_bytes(original.r#type) == storage_bytes(wide))
+        {
             narrow.op = Opcode::Copy;
             narrow.sub = 0;
             narrow.immediate = 0;
@@ -1595,6 +1784,83 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         slot: SlotId,
         offset: u64,
     ) -> Result<(), BadAlloc> {
+        let original = self.function.body().instructions[id as usize];
+        if original.r#type.kind() == TypeKind::I128 && offset.is_multiple_of(8) {
+            let k = self.packed_field(slot, offset);
+            let word = self.analysis.facts[slot as usize].fields[k as usize].r#type;
+            let lo_slot = Value::slot(self.first_field[slot as usize].wrapping_add(k));
+            let hi_slot = Value::slot(self.first_field[slot as usize].wrapping_add(k + 1));
+            let (lo_val, hi_val) = if original.ops[0].is(ValueKind::Integer) {
+                let lit = self.function.body().literals[original.ops[0].index as usize];
+                let lo = integer_value(self.function.body_mut(), integer_literal(lit.low as i64))?;
+                let hi = integer_value(self.function.body_mut(), integer_literal(lit.high as i64))?;
+                (lo, hi)
+            } else {
+                let mut lo_tr = make_instruction(Opcode::Convert, word);
+                lo_tr.sub = ConvertOp::Trunc.0;
+                lo_tr.ops[0] = original.ops[0];
+                set_convert_source_type(&mut lo_tr, original.r#type);
+                lo_tr.location = original.location;
+                *prev = self.emit(block, *prev, lo_tr, word)?;
+                let lo = Value::temp(self.function.body().instructions[*prev as usize].result);
+                let mut shift = make_instruction(Opcode::Binary, original.r#type);
+                shift.sub = BinaryOp::UShr.0;
+                shift.ops[0] = original.ops[0];
+                shift.ops[1] = integer_value(self.function.body_mut(), integer_literal(64))?;
+                shift.location = original.location;
+                *prev = self.emit(block, *prev, shift, original.r#type)?;
+                let shifted = Value::temp(self.function.body().instructions[*prev as usize].result);
+                let mut hi_tr = make_instruction(Opcode::Convert, word);
+                hi_tr.sub = ConvertOp::Trunc.0;
+                hi_tr.ops[0] = shifted;
+                set_convert_source_type(&mut hi_tr, original.r#type);
+                hi_tr.location = original.location;
+                *prev = self.emit(block, *prev, hi_tr, word)?;
+                let hi = Value::temp(self.function.body().instructions[*prev as usize].result);
+                (lo, hi)
+            };
+            let mut lo_st = make_instruction(Opcode::Store, word);
+            lo_st.ops[0] = lo_val;
+            lo_st.ops[1] = lo_slot;
+            lo_st.location = original.location;
+            *prev = self.emit(block, *prev, lo_st, Type::scalar(TypeKind::Void))?;
+            let mut hi_st = make_instruction(Opcode::Store, word);
+            hi_st.ops[0] = hi_val;
+            hi_st.ops[1] = hi_slot;
+            hi_st.location = original.location;
+            hi_st.next = original.next;
+            self.function.body_mut().instructions[id as usize] = hi_st;
+            return Ok(());
+        }
+        if original.r#type.kind() == TypeKind::I64 && offset % 8 == 4 {
+            // Reuse the masked store for both halves. The first shift
+            // discards the high bits and the second zeroes them.
+            let low = self.emit(block, *prev, original, Type::scalar(TypeKind::Void))?;
+            self.store_packed_part(block, prev, low, slot, offset, 32)?;
+            *prev = low;
+            let mut shift = make_instruction(Opcode::Binary, original.r#type);
+            shift.sub = BinaryOp::UShr.0;
+            shift.ops[0] = original.ops[0];
+            shift.ops[1] = integer_value(self.function.body_mut(), integer_literal(32))?;
+            shift.location = original.location;
+            *prev = self.emit(block, *prev, shift, original.r#type)?;
+            let high = Value::temp(self.function.body().instructions[*prev as usize].result);
+            self.function.body_mut().instructions[id as usize].ops[0] = high;
+            return self.store_packed_part(block, prev, id, slot, offset + 4, 32);
+        }
+        let bits = 8u64.wrapping_mul(storage_bytes(original.r#type)) as u32;
+        self.store_packed_part(block, prev, id, slot, offset, bits)
+    }
+
+    fn store_packed_part(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+        slot: SlotId,
+        offset: u64,
+        bits: u32,
+    ) -> Result<(), BadAlloc> {
         // Retain only Copy records across literal/instruction growth. The
         // source binary lambda receives this pass and prev explicitly,
         // avoiding a captured mutable borrow that would overlap surrounding
@@ -1604,7 +1870,6 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         let f = self.analysis.facts[slot as usize].fields[k as usize];
         let wide = f.r#type;
         let shift = 8u64.wrapping_mul(offset.wrapping_sub(f.offset)) as u32;
-        let bits = 8u64.wrapping_mul(storage_bytes(original.r#type)) as u32;
         let mask = (if bits >= 64 {
             u64::MAX
         } else {
@@ -1651,7 +1916,13 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         }
         let v = original.ops[0];
         if v.is(ValueKind::Integer) {
-            let put = (self.function.body().literals[v.index as usize].low << shift) & mask;
+            let low = self.function.body().literals[v.index as usize].low;
+            let low = if original.r#type.kind() == TypeKind::I1 {
+                low & 1
+            } else {
+                low
+            };
+            let put = (low << shift) & mask;
             if merged.is(ValueKind::None) {
                 merged = crate::compat::cpp_try!(integer_value(
                     self.function.body_mut(),
@@ -1678,11 +1949,29 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
                 *prev = crate::compat::cpp_try!(self.emit(block, *prev, bits_copy, bits_type));
                 bits_value = Value::temp(self.function.body().instructions[*prev as usize].result);
             }
+            // A store can take an integer wider than its declared width.
+            // Preserve the truncation before zero-extending the stored bit.
+            if bits_type.kind() == TypeKind::I1 && v.is(ValueKind::Temp) {
+                let from = self.function.body().temps[v.index as usize].r#type;
+                if from != bits_type {
+                    let mut bit = make_instruction(Opcode::Convert, bits_type);
+                    bit.sub = ConvertOp::Trunc.0;
+                    bit.ops[0] = v;
+                    bit.location = original.location;
+                    set_convert_source_type(&mut bit, from);
+                    *prev = self.emit(block, *prev, bit, bits_type)?;
+                    bits_value =
+                        Value::temp(self.function.body().instructions[*prev as usize].result);
+                }
+            }
             let mut widen = make_instruction(Opcode::Convert, wide);
             widen.sub = ConvertOp::ZExt.0;
             widen.ops[0] = bits_value;
             set_convert_source_type(&mut widen, bits_type);
-            if storage_bytes(original.r#type) == storage_bytes(wide) {
+            // An i1 store overwrites the byte, including the upper seven bits.
+            if original.r#type.kind() != TypeKind::I1
+                && storage_bytes(original.r#type) == storage_bytes(wide)
+            {
                 widen.op = Opcode::Copy;
                 widen.sub = 0;
                 widen.immediate = 0;
@@ -2637,6 +2926,36 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
                 self.analysis
                     .analyze(self.function.context(), self.function.body())
             );
+        }
+        if self.function.context().level >= 3
+            && self.function.context().program().target == super::target_model_h::Target::Linux
+        {
+            // A whole argument staged for a slot that cannot be split
+            // (often indexed dynamically) should reach copy coalescing
+            // intact. Filler words would make it spill one register per
+            // word and hide the original argument.
+            for copy in &self.analysis.copies {
+                let dest = &self.analysis.facts[copy.to.slot as usize];
+                let from = &self.analysis.facts[copy.from.slot as usize];
+                if from.parameter_copy
+                    && !dest.candidate.get()
+                    && from.fields.is_empty()
+                    && from.candidate.get()
+                    && copy.bytes > 16
+                    && copy.from.offset == 0
+                    && copy.to.offset == 0
+                    && from.reads.len() == 1
+                    && copy.bytes
+                        == storage_bytes(self.function.body().slots[copy.from.slot as usize].r#type)
+                    && copy.bytes
+                        == storage_bytes(self.function.body().slots[copy.to.slot as usize].r#type)
+                    && from.writes.len() == 1
+                    && from.writes[0] == (0, copy.bytes)
+                    && !from.call_written
+                {
+                    from.candidate.set(false);
+                }
+            }
         }
         crate::compat::cpp_try!(self.mark_recurrent_fields());
         crate::compat::cpp_try!(vector::assign(

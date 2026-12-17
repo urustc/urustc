@@ -1,0 +1,203 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @sink_spill
+  abi
+    param %a -> rdi : i64
+    param %b -> rsi : i64
+    param %c -> rdx : i64
+    param %d -> rcx : i64
+    param %e -> r8 : i64
+    param %f -> r9 : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi]
+    add rdx, rcx
+    add r8, r9
+    xor rax, rdx
+    add rax, r8
+    ret rax
+
+function @home_across_xmm
+  abi
+    param %q -> rdi : ptr
+    param %a -> rsi : i64
+    param %b -> rdx : i64
+    param %c -> rcx : i64
+    param %d -> r8 : i64
+    param %e -> r9 : i64
+    param %p -> [rbp+<off0>] : ptr
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2> <gpr3> <gpr4>
+    param-slot %e -> [rbp-<off0>] : i64
+    param-slot %p -> [rbp-<off1>] : ptr
+    temp %r -> [rbp-<off2>] : i64
+
+  block ^entry
+    load.ptr rax, [rbp+<off0>]
+    store.ptr [rbp-<off1>], rax
+    mov <gpr0>, rdi
+    mov <gpr3>, rsi
+    mov <gpr4>, rdx
+    mov <gpr2>, rcx
+    mov <gpr1>, r8
+    store.i64 [rbp-<off0>], r9
+    mov rdi, <gpr3>
+    mov rsi, <gpr4>
+    mov rdx, <gpr2>
+    mov rcx, <gpr1>
+    mov r8, r9
+    mov r9, <gpr3>
+    call @sink_spill [args=(rcx,rdx,rsi,rdi,r8,r9)]
+    store.i64 [rbp-<off2>], rax
+    load.ptr <gpr5>, [rbp-<off1>]
+    load.i64 rax, [<gpr5>]
+    fmov.v128 xmm0, [<gpr0>]
+    vector.pmovmskb rcx, xmm0
+    mov <gpr6>, <gpr5>
+    add rax, [<gpr6>+<off0>]
+    add rax, rcx
+    add rax, [rbp-<off2>]
+    add rax, <gpr3>
+    add rax, <gpr4>
+    add rax, <gpr2>
+    add rax, <gpr1>
+    add rax, [rbp-<off0>]
+    add rax, <gpr3>
+    ret rax
+
+function @volatile_fmov_keeps_reload
+  abi
+    param %p -> rdi : ptr
+    param %q -> rsi : ptr
+    param %n -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.v128 xmm0, [rsi]
+    fmov.v128 [rdi], xmm0
+    mov rax, rdx
+    add rax, [rdi]
+    ret rax
+
+function @lea_add_fold
+  abi
+    param %base -> rdi : i64
+    param %idx -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi*8]
+    xor rax, rsi
+    ret rax
+
+function @live_lea_kept
+  abi
+    param %base -> rdi : ptr
+    param %idx -> rsi : i64
+    param %out -> rdx : ptr
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi*8+<off0>]
+    load.i64 rcx, [rax]
+    store.ptr [rdx], rax
+    ret rcx
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr3> <gpr4>
+    slot $arr -> [rbp-<off3>] : obj<64x16>
+    slot $vec -> [rbp-<off1>] : obj<16x16>
+    slot $out -> [rbp-<off2>] : obj<8x8>
+
+  block ^entry
+    store.i64 [rbp-<off3>], 11
+    store.i64 [rbp-<off4>], 22
+    store.i64 [rbp-<off5>], 33
+    store.i64 [rbp-<off6>], 44
+    store.i64 [rbp-<off1>], -1
+    store.i64 [rbp-<off0>], 0
+    sub rsp, 16
+    lea <gpr6>, [rbp-<off3>]
+    store.ptr [rsp], <gpr6>
+    lea rdi, [rbp-<off1>]
+    mov rsi, 1
+    mov rdx, 2
+    mov rcx, 3
+    mov r8, 4
+    mov r9, 5
+    call @home_across_xmm [args=(rcx,rdx,rsi,rdi,r8,r9), stack=16]
+    add rsp, 16
+    mov <gpr0>, rax
+    lea rdi, [rbp-<off1>]
+    lea rsi, [rbp-<off1>]
+    mov rdx, 5
+    call @volatile_fmov_keeps_reload [args=(rdx,rsi,rdi)]
+    mov <gpr3>, rax
+    mov rdi, 100
+    mov rsi, 3
+    call @lea_add_fold [args=(rsi,rdi)]
+    mov <gpr4>, rax
+    lea rdi, [rbp-<off3>]
+    mov rsi, 1
+    lea rdx, [rbp-<off2>]
+    call @live_lea_kept [args=(rdx,rsi,rdi)]
+    load.ptr rcx, [rbp-<off2>]
+    cmp.i64 <gpr0>, 314
+    setne <gpr0>
+    movzx <gpr0>, <gpr0>
+    cmp.i64 <gpr3>, 4
+    setne <gpr3>
+    movzx <gpr3>, <gpr3>
+    cmp.i64 <gpr4>, 127
+    setne <gpr4>
+    movzx <gpr4>, <gpr4>
+    cmp.i64 rax, 44
+    setne rax
+    movzx rax, rax
+    cmp.i64 [rcx], 44
+    setne rcx
+    movzx rcx, rcx
+    or.u32 <gpr0>, <gpr3>
+    or.u32 <gpr4>, rax
+    zext.i32 rax, <gpr0>
+    or.u32 rax, <gpr4>
+    or.u32 rax, rcx
+    ret rax

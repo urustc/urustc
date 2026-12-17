@@ -1,0 +1,6 @@
+# explicit-outcomes
+# Test the masked bits without first loading a register and clearing
+# its other bits. Preserve the input when the selection needs it.
+instructions <= 5 in @if_clear
+none(and) in @if_clear
+none(and) in @if_set

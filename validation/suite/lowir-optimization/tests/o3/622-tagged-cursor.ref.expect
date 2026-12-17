@@ -1,0 +1,6 @@
+# explicit-outcomes
+
+count(branch) <= 2 in @read
+none(store) in @read
+none(phi ptr) in @packed
+none(store) in @packed

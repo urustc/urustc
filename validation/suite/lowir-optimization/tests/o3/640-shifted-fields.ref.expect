@@ -1,0 +1,5 @@
+# explicit-outcomes
+# A direct low-field extraction suffices. Preserve the observed left shift.
+none(binary shl) in @word
+none(binary ushr) in @word
+none(binary shr) in @byte

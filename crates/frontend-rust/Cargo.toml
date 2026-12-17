@@ -14,3 +14,4 @@ telemetry-off = ["urc-common/telemetry-off", "urc-lowir/telemetry-off"]
 [dependencies]
 urc-common = { path = "../common" }
 urc-lowir = { path = "../lowir" }
+unicode-normalization = "=0.1.25"

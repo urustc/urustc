@@ -5,7 +5,7 @@ use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use crate::compat::BadAlloc;
 
-// Reassemble two adjacent unsigned halves with one little-endian load.
+// Reassemble adjacent zero-extended pieces with one little-endian load.
 fn combine_adjacent_loads(
     body: &mut FunctionBody,
     uses: &[u32],
@@ -14,7 +14,8 @@ fn combine_adjacent_loads(
     id: InstId,
 ) -> bool {
     let combine = body.instructions[id as usize];
-    // Keep the original narrow access types for field projection through a phi.
+    // Only combine a full-word use. A truncation can still be pushed
+    // through a phi and read just one of the original fields.
     if combine.next == kNoId {
         return false;
     }
@@ -22,6 +23,8 @@ fn combine_adjacent_loads(
     let joined = Value::temp(combine.result);
     let reads_word = if consumer.op == Opcode::Compare {
         consumer.ops[0] == joined || consumer.ops[1] == joined
+    } else if consumer.op == Opcode::Convert {
+        ConvertOp(consumer.sub) == ConvertOp::ZExt && consumer.ops[0] == joined
     } else {
         matches!(consumer.op, Opcode::Return | Opcode::Store) && consumer.ops[0] == joined
     };
@@ -46,77 +49,113 @@ fn combine_adjacent_loads(
             None
         }
     };
-    let mut high = producer(combine.ops[0]);
-    let mut low = producer(combine.ops[1]);
-    if !high.is_some_and(|inst| inst.op == Opcode::Binary) {
-        std::mem::swap(&mut high, &mut low);
-    }
-    let Some(shift) = high else {
-        return false;
-    };
-    if shift.op != Opcode::Binary
-        || BinaryOp(shift.sub) != BinaryOp::Shl
-        || shift.r#type != combine.r#type
-        || !shift.ops[1].is(ValueKind::Integer)
-        || body.literals[shift.ops[1].index as usize].low != u64::from(width / 2)
-    {
-        return false;
-    }
-    let half = |extend: Option<&Instruction>| -> Option<&Instruction> {
-        let extend = extend?;
+    let read = |value: Value| -> Option<&Instruction> {
+        let extend = producer(value)?;
         if extend.op != Opcode::Convert
             || ConvertOp(extend.sub) != ConvertOp::ZExt
             || extend.r#type != combine.r#type
-            || integer_bits(convert_source_type(extend).kind()) != width / 2
         {
             return None;
         }
-        producer(extend.ops[0])
-            .filter(|load| load.op == Opcode::Load && load.flags & IF_VOLATILE.0 == 0)
+        producer(extend.ops[0]).filter(|load| {
+            load.op == Opcode::Load
+                && load.flags & IF_VOLATILE.0 == 0
+                && load.r#type == convert_source_type(extend)
+                && matches!(integer_bits(load.r#type.kind()), 8 | 16 | 32)
+        })
     };
-    high = half(producer(shift.ops[0]));
-    low = half(low);
-    let (Some(high), Some(low)) = (high, low) else {
-        return false;
-    };
-    let Some(step) = producer(high.ops[0]) else {
-        return false;
-    };
-    if step.op != Opcode::Index || step.ops[0] != low.ops[0] || !step.ops[1].is(ValueKind::Integer)
-    {
-        return false;
+    // Peel the highest remaining piece at each OR. Both the shift and
+    // address must match its exact position, with no gaps or overlaps.
+    // A 64-bit word can contain at most eight byte loads.
+    let mut loads = [kNoId; 8];
+    let mut count = 0;
+    let mut remaining = width;
+    let mut base = Value::none();
+    let mut rest = &combine;
+    loop {
+        let mut next = rest.ops[0];
+        let mut high = producer(rest.ops[1]);
+        if !high.is_some_and(|i| i.op == Opcode::Binary && BinaryOp(i.sub) == BinaryOp::Shl) {
+            next = rest.ops[1];
+            high = producer(rest.ops[0]);
+        }
+        let Some(shift) = high else { return false };
+        if shift.op != Opcode::Binary
+            || BinaryOp(shift.sub) != BinaryOp::Shl
+            || shift.r#type != combine.r#type
+            || !shift.ops[1].is(ValueKind::Integer)
+        {
+            return false;
+        }
+        let Some(part) = read(shift.ops[0]) else {
+            return false;
+        };
+        let bits = integer_bits(part.r#type.kind());
+        if bits >= remaining {
+            return false;
+        }
+        remaining -= bits;
+        if body.literals[shift.ops[1].index as usize].low != u64::from(remaining) {
+            return false;
+        }
+        let Some(step) = producer(part.ops[0]) else {
+            return false;
+        };
+        if step.op != Opcode::Index || !step.ops[1].is(ValueKind::Integer) {
+            return false;
+        }
+        let offset = u64::from(remaining / 8);
+        let stride = storage_bytes(step.r#type);
+        if stride == 0
+            || offset % stride != 0
+            || body.literals[step.ops[1].index as usize].low != offset / stride
+            || (count != 0 && base != step.ops[0])
+        {
+            return false;
+        }
+        base = step.ops[0];
+        loads[count] = part.result;
+        count += 1;
+        let Some(lhs) = producer(next) else {
+            return false;
+        };
+        if lhs.op == Opcode::Binary
+            && BinaryOp(lhs.sub) == BinaryOp::Or
+            && lhs.r#type == combine.r#type
+        {
+            rest = lhs;
+            continue;
+        }
+        let Some(low) = read(next) else { return false };
+        if low.ops[0] != base || integer_bits(low.r#type.kind()) != remaining {
+            return false;
+        }
+        loads[count] = low.result;
+        count += 1;
+        break;
     }
-    let bytes = u64::from(width / 16);
-    let stride = storage_bytes(step.r#type);
-    if stride == 0
-        || stride > bytes
-        || bytes % stride != 0
-        || body.literals[step.ops[1].index as usize].low != bytes / stride
-    {
-        return false;
-    }
-    // Both loads must reach the consumer through pure operations.
-    let clear = |read: &Instruction| {
-        let mut next = read.next;
-        let mut steps = 0;
+    // The reads need not be in address order. Check each interval up
+    // to the next matched load or the OR so no memory effect is crossed.
+    let loads = &loads[..count];
+    for &temp in loads {
+        let def = body.temps[temp as usize].def;
+        let mut next = body.instructions[def as usize].next;
         while next != id {
-            if next == kNoId || steps == 16 {
+            if next == kNoId {
                 return false;
             }
             let inst = &body.instructions[next as usize];
-            if !std::ptr::eq(inst, high) && !std::ptr::eq(inst, low) && !is_pure(inst) {
+            if inst.op == Opcode::Load && loads.contains(&inst.result) {
+                break;
+            }
+            if !is_pure(inst) {
                 return false;
             }
             next = inst.next;
-            steps += 1;
         }
-        true
-    };
-    if !clear(high) || !clear(low) {
-        return false;
     }
     let mut load = make_instruction(Opcode::Load, combine.r#type);
-    load.ops[0] = low.ops[0];
+    load.ops[0] = base;
     load.result = combine.result;
     load.next = combine.next;
     load.location = combine.location;

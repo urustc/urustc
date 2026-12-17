@@ -1,4 +1,10 @@
 use super::*;
+
+fn set_back_edge(p: &mut FunctionBody, phi: Value, next: Value) {
+    let inst = r!(p, instructions, r!(p, temps, phi.index).def);
+    w!(p, operands, inst.extra_first + 3) = next;
+}
+
 impl LoopVectorizer<'_, '_> {
     pub(super) fn exact_scalar(&mut self, v: Value, from: Type) -> Result<Value, BadAlloc> {
         let kind = from.kind();
@@ -780,7 +786,9 @@ impl LoopVectorizer<'_, '_> {
         counters: &[Value],
         lane_counters: &[Value],
         cells: &mut [Vec<Value>],
-    ) -> Result<(), BadAlloc> {
+        extra_phi: Option<Value>,
+    ) -> Result<Option<Value>, BadAlloc> {
+        let mut first_sum = None;
         let lanes = self.lanes as i64;
         for copy in 0..self.copies {
             let group = |this: &Self, k: usize, cells: &[Vec<Value>]| {
@@ -788,6 +796,11 @@ impl LoopVectorizer<'_, '_> {
             };
             if copy != 0 {
                 self.advance_copy(counters, lane_counters, copy * lanes)?;
+                if let Some(extra) = extra_phi {
+                    let r = self.reductions[0];
+                    first_sum = Some(self.wides[r.next as usize]);
+                    self.wides[r.phi as usize] = extra;
+                }
             }
             for k in 0..self.lane_cells.len() {
                 self.wides[self.lane_cells[k].value as usize] = cells[k][group(self, k, cells)];
@@ -798,7 +811,13 @@ impl LoopVectorizer<'_, '_> {
                 cells[k][g] = self.wides[self.lane_cells[k].next as usize];
             }
         }
-        Ok(())
+        if let (Some(extra), Some(first)) = (extra_phi, first_sum) {
+            let next = self.wides[self.reductions[0].next as usize];
+            set_back_edge(self.body_mut(), extra, next);
+            self.wides[self.reductions[0].next as usize] = first;
+            return Ok(Some(next));
+        }
+        Ok(None)
     }
     pub(super) fn widen_reduction_select(
         &mut self,
@@ -1086,7 +1105,12 @@ impl LoopVectorizer<'_, '_> {
         }
         Ok(sum)
     }
-    pub(super) fn add_across(&mut self, r: &Reduction, v: Value) -> Result<Value, BadAlloc> {
+    pub(super) fn add_across(
+        &mut self,
+        r: &Reduction,
+        v: Value,
+        extra: Option<Value>,
+    ) -> Result<Value, BadAlloc> {
         let r#type = r.r#type;
         let bytes = lane_bytes(r#type);
         let mut op = VectorOp::Pzero;
@@ -1099,7 +1123,10 @@ impl LoopVectorizer<'_, '_> {
             r#type,
             &mut op,
         );
-        let mut sum = v;
+        let mut sum = match extra {
+            Some(other) => self.vector(op, v, other, -1)?,
+            None => v,
+        };
         let mut width = self.lanes * bytes;
         if width == 16 {
             let upper =
@@ -1779,6 +1806,39 @@ impl LoopVectorizer<'_, '_> {
             }
             let wide_counter = crate::compat::cpp_try!(self.counter_lanes());
             let mut cells = self.load_lane_cells()?;
+            // Two independent packed sums break the dependency between
+            // unrolled copies. Only the first chain receives the initial value.
+            // A store of the phi update can use the combined result on exit.
+            // Leave reductions with a separate memory input alone.
+            let extra_phi = if self.c.split_integer_reductions
+                && self.copies == 2
+                && self.lane_cells.is_empty()
+                && let [r] = self.reductions.as_slice()
+                && r.op == BinaryOp::Add
+                && r.r#type.is_integer()
+                && !r.conditional
+                && r.load == kNoId
+                && matches!((self.lanes, lane_bytes(r.r#type)), (4, 4) | (2, 8))
+            {
+                self.at(self.vector_pre, self.pre_tail);
+                let zero = self.vector(VectorOp::Pzero, Value::none(), Value::none(), -1)?;
+                self.pre_tail = self.tail;
+                let mut phi = Value::none();
+                self.make_phi(
+                    wide_loop,
+                    v128,
+                    &[
+                        Value::block(self.vector_pre),
+                        zero,
+                        Value::block(wide_loop),
+                        Value::none(),
+                    ],
+                    &mut phi,
+                )?;
+                Some(phi)
+            } else {
+                None
+            };
             self.at(wide_loop, kNoId);
             let mut counters = Vec::new();
             crate::compat::cpp_try!(vector::assign(
@@ -1814,7 +1874,7 @@ impl LoopVectorizer<'_, '_> {
                 cell_phis.push(sequence::copy(registers)?);
             }
             self.at(wide_loop, r!(self.body(), blocks, wide_loop).last);
-            self.emit_round(&counters, &lane_counters, &mut cells)?;
+            let extra_sum = self.emit_round(&counters, &lane_counters, &mut cells, extra_phi)?;
             let mut next_values = Vec::new();
             crate::compat::cpp_try!(vector::assign(
                 &mut next_values,
@@ -1833,7 +1893,7 @@ impl LoopVectorizer<'_, '_> {
                 (below, within),
                 (r#type, limit, bound),
                 &cells,
-                (next_counter, &next_values),
+                (next_counter, &next_values, extra_sum),
             )?;
             self.connect_scalar_loop(
                 (pre, scalar_pre, exit, guard),
@@ -1934,7 +1994,7 @@ impl LoopVectorizer<'_, '_> {
         (below, within): (ComparePredicate, ComparePredicate),
         (r#type, limit, bound): (Type, Value, Value),
         cells: &[Vec<Value>],
-        (next_counter, next_values): (Value, &[Value]),
+        (next_counter, next_values, extra_sum): (Value, &[Value], Option<Value>),
     ) -> Result<Vec<Value>, BadAlloc> {
         let keep_going = if drains { within } else { below };
         let more = if up {
@@ -1963,7 +2023,7 @@ impl LoopVectorizer<'_, '_> {
             *final_entry = if r.ordered {
                 r.next_sum
             } else {
-                crate::compat::cpp_try!(self.add_across(&r, self.wides[r.next as usize]))
+                self.add_across(&r, self.wides[r.next as usize], extra_sum)?
             };
             if r.store == kNoId || (r.load == kNoId && !drains) {
                 continue;
@@ -2016,11 +2076,6 @@ impl LoopVectorizer<'_, '_> {
         (cells, cell_phis): (&[Vec<Value>], &[Vec<Value>]),
         next_values: &mut [Value],
     ) -> Result<Value, BadAlloc> {
-        let set_back_edge = |p: &mut FunctionBody, phi: Value, next: Value| {
-            let inst = r!(p, instructions, r!(p, temps, phi.index).def);
-            w!(p, operands, inst.extra_first + 3) = next;
-        };
-
         let mut next_counter = Value::none();
         for k in 0..self.inductions.len() {
             let iv = self.inductions[k];

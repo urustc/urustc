@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Move both words together, and advance the byte offset directly.
+count(load v128) == 1 in @scan
+count(store v128) == 1 in @scan
+none(binary mul) in @scan
+# The first store may change the second load.
+none(load v128) in @slide

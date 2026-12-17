@@ -23,7 +23,7 @@ function @main
     store.i64 @observed, 1
     store.i64 @observed, 3
     store.i64 @observed, 6
+    mov rax, 0
     cmp.i64 @observed, 6
     setne rax
-    movzx rax, rax
     ret rax

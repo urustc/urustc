@@ -1,13 +1,14 @@
 use super::backend_lowir_c_module_h::{CppgmLowir, ErrorText, Text};
 use super::codegen_error::Error;
 use super::ir_symbol_model_h as ir;
-use super::lowir_instruction_h::{Constant, Literal, kNoId};
+use super::lowir_instruction_h::{Constant, Literal};
 use super::lowir_interface_h::*;
 use super::lowir_program_h::*;
 use super::lowir_types_h::{DataItemKind, GlobalInit, Type, TypeKind, ValueKind};
-use super::target_model_h::{Target, data_layout, has_gnu_sincos, is_aarch64, is_darwin, is_wasm};
-use crate::compat::{byte_string::ByteString, decimal, owned::Owned, vector};
-use crate::library_program::{LibraryNative, build_library_wasm_object};
+use super::target_model_h::{Target, data_layout, is_wasm};
+use crate::compat::{byte_string::ByteString, owned::Owned, vector};
+use crate::library_program::build_library_wasm_object;
+use urc_codegen_native::native_program;
 
 pub fn r#type(bits: CppgmType) -> Type {
     Type(bits)
@@ -275,65 +276,8 @@ impl CppgmLowir {
         if !self.records.is_empty() {
             self.state_record_facts()?;
         }
-        super::lowir_validator_cpp::apply_legacy_roles(&mut self.program);
-        let mut diagnostic = super::lowir_validator_h::Diagnostic::default();
-        if !super::lowir_validator_cpp::validate_constructed_program(
-            &self.program,
-            &mut diagnostic,
-            false,
-        )? {
-            // The pinned C++ evaluates the right-hand suffix before describe;
-            // keep that temporary alive through the final concatenation/fail.
-            let mut suffix = if diagnostic.inst == kNoId {
-                ByteString::new()
-            } else {
-                let mut text = decimal::unsigned(diagnostic.inst as u64)?;
-                text.insert_prefix(b" (instruction ")?;
-                text.append(b")")?;
-                text
-            };
-            let mut left = super::lowir_validator_cpp::describe(&self.program, &diagnostic)?;
-            let size = left.len() + suffix.len();
-            let message = if size > left.capacity() && size <= suffix.capacity() {
-                suffix.insert_prefix(left.as_bytes())?;
-                std::mem::replace(&mut suffix, ByteString::new())
-            } else {
-                left.append(suffix.as_bytes())?;
-                std::mem::replace(&mut left, ByteString::new())
-            };
+        if let Some(message) = native_program::validate(&mut self.program)? {
             return Ok(Self::fail(error, message.as_bytes()));
-        }
-        if !self.program.debug.is_null() {
-            super::lowir_debug_validation_cpp::link_debug_scopes(&mut self.program)?;
-            let mut debug = super::lowir_debug_validation_h::DebugDiagnostic::default();
-            if !super::lowir_debug_validation_cpp::validate_debug_info(&self.program, &mut debug)? {
-                // Preserve the right operand, left operand, result lifetimes of
-                // the pinned rvalue-string concatenation, including buffer reuse.
-                let mut suffix = if debug.r#type != 0 {
-                    let mut text = decimal::unsigned(debug.r#type as u64)?;
-                    text.insert_prefix(b" (debug type ")?;
-                    text.append(b")")?;
-                    text
-                } else {
-                    let name = self
-                        .program
-                        .spelling_cstr(self.program.symbols[debug.function as usize].name);
-                    let mut text = ByteString::from_bytes(name.to_bytes())?;
-                    text.insert_prefix(b" (function @")?;
-                    text.append(b")")?;
-                    text
-                };
-                let mut left = ByteString::from_bytes(debug.message.unwrap().to_bytes())?;
-                let size = left.len() + suffix.len();
-                let message = if size > left.capacity() && size <= suffix.capacity() {
-                    suffix.insert_prefix(left.as_bytes())?;
-                    std::mem::replace(&mut suffix, ByteString::new())
-                } else {
-                    left.append(suffix.as_bytes())?;
-                    std::mem::replace(&mut left, ByteString::new())
-                };
-                return Ok(Self::fail(error, message.as_bytes()));
-            }
         }
         self.validated = true;
         Ok(true)
@@ -376,10 +320,7 @@ impl CppgmLowir {
             return Ok(false);
         }
         self.consumed = true;
-        static BACKEND_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _lock = BACKEND_MUTEX
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lock = native_program::lock();
         let mut message = ByteString::new();
         if is_wasm(target) {
             let mut result = super::wasm_object_h::Object::default();
@@ -418,67 +359,10 @@ impl CppgmLowir {
             // write it. They invalidate validation before edits, and a
             // successful commit ends all foreign writes through the reserved
             // body pointers.
-            let native = LibraryNative::new(program);
-            Self::compile_native(native, output, error, level, pic != 0)
+            match native_program::emit_validated(program, output, level, pic != 0)? {
+                Some(message) => Ok(Self::fail(error, message.as_bytes())),
+                None => Ok(true),
+            }
         })
-    }
-
-    /// Runs with the process-wide backend lock held by compile. The library
-    /// boundary lends the same program after validation, while consumed.
-    pub(super) fn compile_native(
-        mut program: LibraryNative<'_>,
-        output: &mut Vec<u8>,
-        error: &mut ErrorText<'_>,
-        level: u32,
-        pic: bool,
-    ) -> Result<bool, Error> {
-        let target = program.target();
-        let arm = is_aarch64(target);
-        if !arm {
-            program.recover_jump_thunks()?;
-        }
-        if level != 0 {
-            let mut options = super::optimizer_h::OptimizerOptions {
-                level: level as i32,
-                has_gnu_sincos: has_gnu_sincos(target),
-                ..Default::default()
-            };
-            options.configure_function_merging(None);
-            program = program.optimize(&options)?;
-            program.clear_jump_thunks();
-            if !arm {
-                program.recover_jump_thunks()?;
-            }
-        }
-        let mut result = super::object_file_h::ObjectFile::new()?;
-        let mut message = ByteString::new();
-        if arm {
-            super::aarch64_backend_h::compile_object(
-                program.into_program(),
-                &mut result,
-                (level as i32, pic || is_darwin(target)),
-                None,
-                super::aarch64_backend_h::ObjectOptions {
-                    function_sections: false,
-                    host: true,
-                    minimize_size: false,
-                    contract_float: false,
-                    fixed_x18: false,
-                    general_regs_only: false,
-                    unwind_tables: true,
-                },
-            )?;
-        } else if !program.compile_x86(&mut result, &mut message, level as i32, pic, target)? {
-            return Ok(Self::fail(error, message.as_bytes()));
-        }
-        if is_darwin(target) {
-            if !super::macho_object_writer_cpp::encode_macho_object(&result, output, &mut message)?
-            {
-                return Ok(Self::fail(error, message.as_bytes()));
-            }
-        } else {
-            super::elf_object_writer_cpp::encode_elf_object(&result, output)?;
-        }
-        Ok(true)
     }
 }

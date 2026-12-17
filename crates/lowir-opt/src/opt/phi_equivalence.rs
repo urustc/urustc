@@ -14,7 +14,7 @@ impl Drop for PhiComparison {
 }
 pub use super::phi_equivalence_cpp::{
     convert_matching_phis, derive_matching_phis, diamond_at, phi_count, phi_signature,
-    retype_copy_phis, same_computation, write_free,
+    retype_copy_phis, same_computation, split_packed_phis, write_free,
 };
 
 pub struct Diamond {

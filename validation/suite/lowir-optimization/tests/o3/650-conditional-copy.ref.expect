@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Test the input record without writing a copy on the skip path.
+none(store) in @choose ^entry
+none(store) in @choose ^skip
+count(store v128) == 1 in @choose ^take

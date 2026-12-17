@@ -13,6 +13,26 @@ use crate::compat::{BadAlloc, vector};
 const kHeld: usize = 8;
 const kHeldAddresses: usize = 4;
 const kCheapHeldLoop: usize = 96;
+const kX64Held: usize = 2;
+
+fn x64_wide_literal(body: &FunctionBody, inst: &Instruction, k: u32, v: Value) -> bool {
+    if k >= 2 || !v.is(ValueKind::Integer) || integer_bits(inst.r#type.kind()) != 64 {
+        return false;
+    }
+    let raw = body.literals[v.index as usize].low;
+    if raw as i32 as u64 == raw {
+        return false;
+    }
+    match inst.op {
+        Opcode::Compare => true,
+        Opcode::Binary => match BinaryOp(inst.sub) {
+            BinaryOp::And => raw > u64::from(u32::MAX),
+            BinaryOp::Or | BinaryOp::Xor | BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => true,
+            _ => false,
+        },
+        _ => false,
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -338,7 +358,7 @@ impl LoopLiterals<'_, '_> {
         }
     }
 
-    fn run(&mut self) -> Result<bool, BadAlloc> {
+    fn run(&mut self, x64_wide: bool) -> Result<bool, BadAlloc> {
         if self.c.body.layout.len() == 1 {
             return Ok(false);
         }
@@ -401,8 +421,157 @@ impl LoopLiterals<'_, '_> {
                 changed = crate::compat::cpp_try!(self.hold_addresses(loop_id)) || changed;
             }
         }
+        if x64_wide {
+            let mut held_x64 = Vec::new();
+            crate::compat::cpp_try!(vector::assign(&mut held_x64, self.forest.loops.len(), 0u8));
+            for loop_id in 0..self.forest.loops.len() as u32 {
+                let parent = self.forest.loops[loop_id as usize].parent;
+                if parent != kNoId && held_x64[parent as usize] != 0 {
+                    held_x64[loop_id as usize] = 1;
+                    continue;
+                }
+                let (pre, ok) = {
+                    let l = &self.forest.loops[loop_id as usize];
+                    if l.preheader == kNoId || self.has_call(l) {
+                        (kNoId, false)
+                    } else {
+                        let body = &*self.c.body;
+                        let mut size = 0usize;
+                        for &b in &l.blocks {
+                            let mut i = body.blocks[b as usize].first;
+                            while i != kNoId && size <= kCheapHeldLoop {
+                                size += 1;
+                                i = body.instructions[i as usize].next;
+                            }
+                        }
+                        (l.preheader, size <= kCheapHeldLoop)
+                    }
+                };
+                if ok && crate::compat::cpp_try!(self.hold_x64_loop_literals(loop_id, pre)) {
+                    held_x64[loop_id as usize] = 1;
+                    changed = true;
+                }
+            }
+        }
         if changed {
             self.c.invalidate_block_of();
+        }
+        Ok(changed)
+    }
+
+    fn hold_x64_loop_literals(&mut self, loop_id: u32, pre: BlockId) -> Result<bool, BadAlloc> {
+        #[derive(Clone, Copy)]
+        struct Counted {
+            literal: Value,
+            r#type: Type,
+            raw: u64,
+            uses: u32,
+            temp: Value,
+        }
+        let mut counts = [Counted {
+            literal: Value::none(),
+            r#type: Type::scalar(TypeKind::Void),
+            raw: 0,
+            uses: 0,
+            temp: Value::none(),
+        }; 16];
+        let mut n = 0usize;
+        {
+            let body = &*self.c.body;
+            for &b in &self.forest.loops[loop_id as usize].blocks {
+                let mut i = body.blocks[b as usize].first;
+                while i != kNoId {
+                    let inst = &body.instructions[i as usize];
+                    if matches!(inst.op, Opcode::Binary | Opcode::Compare) {
+                        for k in 0..2 {
+                            let v = inst.ops[k];
+                            if !x64_wide_literal(body, inst, k as u32, v) {
+                                continue;
+                            }
+                            let raw = body.literals[v.index as usize].low;
+                            let mut found = false;
+                            for item in &mut counts[..n] {
+                                if item.r#type == inst.r#type && item.raw == raw {
+                                    item.uses = item.uses.wrapping_add(1);
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if !found && n < counts.len() {
+                                counts[n] = Counted {
+                                    literal: v,
+                                    r#type: inst.r#type,
+                                    raw,
+                                    uses: 1,
+                                    temp: Value::none(),
+                                };
+                                n += 1;
+                            }
+                        }
+                    }
+                    i = inst.next;
+                }
+            }
+        }
+        let mut picked = [usize::MAX; kX64Held];
+        let mut picked_n = 0usize;
+        for _ in 0..kX64Held {
+            let mut best = usize::MAX;
+            let mut best_uses = 1u32;
+            for (idx, item) in counts[..n].iter().enumerate() {
+                if item.uses > best_uses && !picked[..picked_n].contains(&idx) {
+                    best = idx;
+                    best_uses = item.uses;
+                }
+            }
+            if best == usize::MAX {
+                break;
+            }
+            picked[picked_n] = best;
+            picked_n += 1;
+        }
+        if picked_n == 0 {
+            return Ok(false);
+        }
+        let mut tail = previous_in_block(&self.c.body, pre, self.c.body.blocks[pre as usize].last);
+        for &idx in &picked[..picked_n] {
+            let item = &mut counts[idx];
+            let mut copy = make_instruction(Opcode::Copy, item.r#type);
+            copy.ops[0] = item.literal;
+            let id = append_instruction(&mut self.c.body, copy)?;
+            let result = append_temp(&mut self.c.body, item.r#type, id)?;
+            self.c.body.instructions[id as usize].result = result;
+            insert_after(&mut self.c.body, pre, tail, id);
+            tail = id;
+            item.temp = Value::temp(result);
+        }
+        let mut changed = false;
+        for bi in 0..self.forest.loops[loop_id as usize].blocks.len() {
+            let b = self.forest.loops[loop_id as usize].blocks[bi];
+            let mut i = self.c.body.blocks[b as usize].first;
+            while i != kNoId {
+                let op = self.c.body.instructions[i as usize].op;
+                if matches!(op, Opcode::Binary | Opcode::Compare) {
+                    for k in 0..2 {
+                        let inst = &self.c.body.instructions[i as usize];
+                        let v = inst.ops[k];
+                        if !x64_wide_literal(&self.c.body, inst, k as u32, v) {
+                            continue;
+                        }
+                        let ty = inst.r#type;
+                        let raw = self.c.body.literals[v.index as usize].low;
+                        for &idx in &picked[..picked_n] {
+                            let item = counts[idx];
+                            if item.r#type == ty && item.raw == raw {
+                                self.c.body.instructions[i as usize].ops[k] = item.temp;
+                                changed = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                i = self.c.body.instructions[i as usize].next;
+            }
         }
         Ok(changed)
     }
@@ -534,30 +703,142 @@ fn hold_arm_block_literals(body: &mut FunctionBody, block: BlockId) -> Result<bo
     Ok(true)
 }
 
+fn hold_x64_block_literals(body: &mut FunctionBody, block: BlockId) -> Result<bool, BadAlloc> {
+    #[derive(Clone, Copy)]
+    struct Repeated {
+        literal: Value,
+        replacement: Value,
+        r#type: Type,
+        raw: u64,
+        uses: u32,
+    }
+    let mut constants = [Repeated {
+        literal: Value::none(),
+        replacement: Value::none(),
+        r#type: Type::scalar(TypeKind::Void),
+        raw: 0,
+        uses: 0,
+    }; 8];
+    let mut count = 0usize;
+    let mut phis = kNoId;
+    let mut id = body.blocks[block as usize].first;
+    while id != kNoId {
+        let inst = &body.instructions[id as usize];
+        if inst.op == Opcode::Call {
+            return Ok(false);
+        }
+        if inst.op == Opcode::Phi {
+            phis = id;
+        }
+        if matches!(inst.op, Opcode::Binary | Opcode::Compare) {
+            for k in 0..2 {
+                let v = inst.ops[k];
+                if !x64_wide_literal(body, inst, k as u32, v) {
+                    continue;
+                }
+                let raw = body.literals[v.index as usize].low;
+                let mut found = false;
+                for item in &mut constants[..count] {
+                    if item.r#type == inst.r#type && item.raw == raw {
+                        item.uses = item.uses.wrapping_add(1);
+                        found = true;
+                        break;
+                    }
+                }
+                if !found && count < constants.len() {
+                    constants[count] = Repeated {
+                        literal: v,
+                        replacement: Value::none(),
+                        r#type: inst.r#type,
+                        raw,
+                        uses: 1,
+                    };
+                    count += 1;
+                }
+            }
+        }
+        id = inst.next;
+    }
+    let mut hoisted = 0usize;
+    for item in &mut constants[..count] {
+        if item.uses >= 2 && hoisted < kX64Held {
+            let mut copy = make_instruction(Opcode::Copy, item.r#type);
+            copy.ops[0] = item.literal;
+            let cid = append_instruction(body, copy)?;
+            item.replacement = Value::temp(append_temp(body, item.r#type, cid)?);
+            body.instructions[cid as usize].result = item.replacement.index;
+            insert_after(body, block, phis, cid);
+            phis = cid;
+            hoisted += 1;
+        }
+    }
+    if hoisted == 0 {
+        return Ok(false);
+    }
+    let mut id = body.blocks[block as usize].first;
+    while id != kNoId {
+        let op = body.instructions[id as usize].op;
+        if matches!(op, Opcode::Binary | Opcode::Compare) {
+            for k in 0..2 {
+                let inst = &body.instructions[id as usize];
+                let v = inst.ops[k];
+                if x64_wide_literal(body, inst, k as u32, v) {
+                    let ty = inst.r#type;
+                    let raw = body.literals[v.index as usize].low;
+                    for item in &constants[..count] {
+                        if !item.replacement.is(ValueKind::None)
+                            && item.r#type == ty
+                            && item.raw == raw
+                        {
+                            body.instructions[id as usize].ops[k] = item.replacement;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        id = body.instructions[id as usize].next;
+    }
+    Ok(true)
+}
+
 pub static HOLD_LOOP_LITERALS: PassFunction = PassFunction {
     run: hold_loop_literals,
 };
 
+pub static HOLD_LOOP_LITERALS_O3: PassFunction = PassFunction {
+    run: |context| hold_loop_literals_with(context, true),
+};
+
 pub fn hold_loop_literals(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    hold_loop_literals_with(context, false)
+}
+
+fn hold_loop_literals_with(context: &mut FunctionContext, o3: bool) -> Result<bool, BadAlloc> {
     let arm = target_model_h::is_aarch64(context.program().target);
-    if !context.costs.floating_literal_loads && !arm {
+    let x64_wide = !arm && o3 && context.program().target == target_model_h::Target::Linux;
+    if !context.costs.floating_literal_loads && !arm && !x64_wide {
         return Ok(false);
     }
     let mut pass = LoopLiterals::new(context);
-    let loops = pass.run()?;
-    {
-        if !arm || pass.c.level < 2 || pass.c.body.instructions.len() < 24 {
-            return Ok(loops);
-        }
+    let loops = pass.run(x64_wide)?;
+    let mut changed = false;
+    if arm && pass.c.level >= 2 && pass.c.body.instructions.len() >= 24 {
         let body = &mut *pass.c.body;
-        let mut changed = false;
         for at in 0..body.layout.len() {
             changed = hold_arm_block_literals(body, body.layout[at])? || changed;
         }
+    } else if x64_wide {
+        let body = &mut *pass.c.body;
+        for at in 0..body.layout.len() {
+            changed = hold_x64_block_literals(body, body.layout[at])? || changed;
+        }
+    }
+    if changed || loops {
         if changed {
             pass.c.invalidate_block_of();
-            pass.c.invalidate_uses();
         }
-        Ok(changed || loops)
+        pass.c.invalidate_uses();
     }
+    Ok(changed || loops)
 }

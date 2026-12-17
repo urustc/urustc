@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.25"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8"
+dependencies = [
+ "tinyvec",
+]
+
+[[package]]
 name = "urc-asm"
 version = "0.14.5"
 dependencies = [
@@ -71,6 +86,7 @@ dependencies = [
  "urc-codegen-wasm",
  "urc-common",
  "urc-frontend-cpp",
+ "urc-frontend-rust",
  "urc-lowir",
  "urc-lowir-opt",
  "urc-runtime",
@@ -92,6 +108,7 @@ dependencies = [
 name = "urc-frontend-rust"
 version = "0.14.5"
 dependencies = [
+ "unicode-normalization",
  "urc-common",
  "urc-lowir",
 ]

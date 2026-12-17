@@ -9,7 +9,7 @@ publish = false
 workspace = true
 
 [features]
-telemetry-off = ["urc-common/telemetry-off", "urc-asm/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt/telemetry-off", "urc-codegen-native/telemetry-off", "urc-codegen-wasm/telemetry-off", "urc-backend/telemetry-off", "urc-frontend-cpp/telemetry-off", "urc-runtime/telemetry-off"]
+telemetry-off = ["urc-common/telemetry-off", "urc-asm/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt/telemetry-off", "urc-codegen-native/telemetry-off", "urc-codegen-wasm/telemetry-off", "urc-backend/telemetry-off", "urc-frontend-cpp/telemetry-off", "urc-frontend-rust/telemetry-off", "urc-runtime/telemetry-off"]
 
 [dependencies]
 urc-common = { path = "../common" }
@@ -21,3 +21,4 @@ urc-codegen-wasm = { path = "../codegen-wasm" }
 urc-backend = { path = "../backend" }
 urc-frontend-cpp = { path = "../frontend-cpp" }
 urc-runtime = { path = "../runtime" }
+urc-frontend-rust = { path = "../frontend-rust" }

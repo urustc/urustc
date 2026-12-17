@@ -1,0 +1,61 @@
+function @read_word(%p : ptr, %n : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %base = index u8 %p, %n
+    %value = load i64 %base
+    return i64 %value
+}
+function @observe(%p : ptr, %n : i64) -> i64 [no_inline=yes] {
+  slot $word : i64
+
+  block ^entry:
+    store i64 0, $word
+    %base = index u8 %p, %n
+    %out = addr $word
+    %t3 = load volatile u8 %base
+    store u8 %t3, %out
+    %t4 = index u8 %base, 1
+    %t5 = index u8 %out, 1
+    %t6 = load volatile u8 %t4
+    store u8 %t6, %t5
+    %t7 = index u8 %base, 2
+    %t8 = index u8 %out, 2
+    %t9 = load volatile u8 %t7
+    store u8 %t9, %t8
+    %t10 = index u8 %base, 3
+    %t11 = index u8 %out, 3
+    %t12 = load volatile u8 %t10
+    store u8 %t12, %t11
+    %t13 = index u8 %base, 4
+    %t14 = index u8 %out, 4
+    %t15 = load volatile u8 %t13
+    store u8 %t15, %t14
+    %t16 = index u8 %base, 5
+    %t17 = index u8 %out, 5
+    %t18 = load volatile u8 %t16
+    store u8 %t18, %t17
+    %t19 = index u8 %base, 6
+    %t20 = index u8 %out, 6
+    %t21 = load volatile u8 %t19
+    store u8 %t21, %t20
+    %t22 = index u8 %base, 7
+    %t23 = index u8 %out, 7
+    %t24 = load volatile u8 %t22
+    store u8 %t24, %t23
+    %value = load i64 $word
+    return i64 %value
+}
+function @main() -> i32 [role=entry] {
+  slot $x : obj<16x8>
+
+  block ^entry:
+    %p = addr $x
+    store i64 256, %p
+    %q = index u8 %p, 8
+    store i64 2, %q
+    %a = call i64 @read_word(%p, 1)
+    %b = call i64 @observe(%p, 1)
+    %sum = binary add i64 %a, %b
+    %ok = cmp eq i64 %sum, 288230376151711746
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}

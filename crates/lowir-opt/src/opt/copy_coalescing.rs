@@ -390,28 +390,34 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
             if inst.op == Opcode::CopyObject
                 && inst.flags & IF_VOLATILE.0 == 0
                 && inst.next != kNoId
+                && b.instructions[inst.next as usize].op == Opcode::Load
                 && let Some(to) = rooted(b, inst.ops[1])
                 && to.root.is(ValueKind::Slot)
                 && to.offset == 0
                 && self.escaped[to.root.index as usize] == 0
             {
-                let ty = b.slots[to.root.index as usize].r#type;
+                let slot = b.slots[to.root.index as usize].r#type;
+                let next = inst.next;
+                let read = &b.instructions[next as usize];
+                // A whole object copied into a private slot and immediately
+                // read as a scalar can travel through the load's SSA value.
+                // Keep the store for later reads of the snapshot.
+                let object = self.c.level >= 3 && slot.is_object();
+                let ty = if object { read.r#type } else { slot };
                 let bits = if ty.is_pointer() {
                     64
                 } else {
                     integer_bits(ty.kind())
                 };
-                let next = inst.next;
-                let read = &b.instructions[next as usize];
                 let source = !inst.ops[0].is(ValueKind::Temp)
                     || b.temps[inst.ops[0].index as usize].r#type.is_pointer();
                 if source
                     && (8..=64).contains(&bits)
                     && u64::from(bits) == 8 * storage_bytes(ty)
                     && inst.immediate == storage_bytes(ty) as i64
-                    && read.op == Opcode::Load
                     && read.r#type == ty
-                    && read.ops[0] == to.root
+                    && (read.ops[0] == to.root || (object && read.ops[0] == inst.ops[1]))
+                    && (!object || storage_bytes(slot) == storage_bytes(ty))
                     && read.flags & IF_VOLATILE.0 == 0
                 {
                     let value = read.result;
@@ -423,7 +429,7 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
                     load.next = next;
                     let mut store = make_instruction(Opcode::Store, ty);
                     store.ops[0] = Value::temp(value);
-                    store.ops[1] = to.root;
+                    store.ops[1] = if object { inst.ops[1] } else { to.root };
                     store.location = location;
                     store.next = read.next;
                     let b = &mut *self.c.body;
@@ -477,9 +483,19 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
                         && (to.root.index as usize) < self.escaped.len()
                         && self.escaped[to.root.index as usize] == 0
                 });
+                // An incoming pointer cannot point into a local slot
+                // allocated by this invocation. Dynamic indexing of the
+                // destination can otherwise make it look escaped.
+                let incoming = self.c.level >= 3
+                    && source.is(ValueKind::Temp)
+                    && source.index < b.parameter_count
+                    && head.immediate == inst.immediate
+                    && self.c.program().target == super::target_model_h::Target::Linux
+                    && to_rooted.is_some_and(|to| to.offset == 0 && to.root.is(ValueKind::Slot));
                 if value
                     || (!self.pending[waiting].written
                         && (private_to
+                            || incoming
                             || to_rooted.is_some_and(|to| {
                                 rooted(b, source)
                                     .is_some_and(|origin| self.disjoint_rooted(&origin, &to, bytes))
@@ -1574,16 +1590,6 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
     let mut of_result = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut of_result, b.temps.len(), 0u8));
     of_result[ret as usize] = 1;
-    let mut block_of = Vec::new();
-    crate::compat::cpp_try!(vector::assign(&mut block_of, b.instructions.len(), kNoId,));
-    for bi in 0..b.layout.len() {
-        let block = b.layout[bi];
-        let mut i = b.blocks[block as usize].first;
-        while i != kNoId {
-            block_of[i as usize] = block;
-            i = b.instructions[i as usize].next;
-        }
-    }
     for bi in 0..b.layout.len() {
         let block = b.layout[bi];
         let mut i = b.blocks[block as usize].first;
@@ -1630,6 +1636,12 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
         while i != kNoId {
             let inst = b.instructions[i as usize];
             let copy = copies.contains(&i);
+            // The final copy overwrites any earlier result stores. Naming
+            // the slot as the result would make those stores visible and
+            // let earlier reads see bytes still private to the slot.
+            if copy && first_result[block as usize] != u32::MAX {
+                return Ok(false);
+            }
             let (mut ok, mut uses_slot, mut uses_result) = (true, false, false);
             let callee = if inst.op == Opcode::Call {
                 program
@@ -1745,3 +1757,15 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
     }
     Ok(true)
 }
+
+#[path = "copy_coalescing/result_copies.rs"]
+mod result_copies;
+pub(super) use result_copies::{FORWARD_RESULTS, initializes_result};
+
+#[path = "copy_coalescing/result_edges.rs"]
+mod result_edges;
+pub(super) use result_edges::SPLIT_RESULT_STORES;
+
+#[path = "copy_coalescing/entry_copy.rs"]
+mod entry_copy;
+pub(super) use entry_copy::FORWARD_ENTRY_COPY;

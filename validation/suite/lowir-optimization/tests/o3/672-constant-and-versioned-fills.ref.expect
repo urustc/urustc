@@ -1,0 +1,19 @@
+# explicit-outcomes
+# Collapse repeated-byte constant WideLoop + scalar tail into a single guarded
+# memset (including across cloned literals), version runtime WideLoop fills on
+# simplified entry guards without vectorizing the <16-byte scalar tail, and keep
+# non-repeated-byte constants and volatile stores off memset.
+count(/call ptr @__cppgm_builtin_memset/) == 1 in @const_fill_collapse
+none(store i64) in @const_fill_collapse
+none(store u32) in @const_fill_collapse
+none(store v128) in @const_fill_collapse
+count(/call ptr @__cppgm_builtin_memset/) == 1 in @const_fill_cloned_literals
+none(store i64) in @const_fill_cloned_literals
+none(store u32) in @const_fill_cloned_literals
+none(store v128) in @const_fill_cloned_literals
+count(/call ptr @__cppgm_builtin_memset/) == 1 in @runtime_fill_versioned
+none(store v128) in @runtime_fill_versioned
+none(/call ptr @__cppgm_builtin_memset/) in @non_repeated_const_fill
+none(store v128) in @non_repeated_const_fill
+none(/call ptr @__cppgm_builtin_memset/) in @volatile_fill_kept
+count(/store volatile i64/) >= 2 in @volatile_fill_kept

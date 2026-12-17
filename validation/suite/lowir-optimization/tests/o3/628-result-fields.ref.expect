@@ -1,0 +1,11 @@
+# explicit-outcomes
+
+# Keep both calls. The private reader can take the two selected words.
+count(call @produce) == 1 in @record
+count(call @sum) == 1 in @record
+none(load) in @sum
+
+# The second writer exposes its result pointer through another argument.
+count(call @publish) == 1 in @escaped
+count(call @read_saved) == 1 in @escaped
+count(load) == 1 in @read_saved

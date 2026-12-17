@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Use the input decisions to choose the arm. The inner success
+# values in outer no longer need to be packed just to read the tag.
+count(branch) <= 3 in @route
+count(cmp) <= 3 in @route
+none(binary shl) in @outer
+none(binary ushr) in @outer
+count(branch) <= 1 in @separate

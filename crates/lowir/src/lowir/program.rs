@@ -345,12 +345,15 @@ pub struct FunctionBinding {
 #[derive(Clone, Copy)]
 pub struct FunctionWrites {
     pub parameter: u32,
+    // Only writes the complete indirect result, without observing its address.
+    pub initializes_result: bool,
     pub bytes: u64,
 }
 impl Default for FunctionWrites {
     fn default() -> Self {
         Self {
             parameter: kNoId,
+            initializes_result: false,
             bytes: 0,
         }
     }

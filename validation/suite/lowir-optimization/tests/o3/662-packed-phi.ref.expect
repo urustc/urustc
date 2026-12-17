@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Split packed-word phis whose uses only extract slices, including
+# cascading byte-packed joins, while preserving escaped packed phis.
+none(binary shl) in @opt_u32
+none(binary ushr) in @opt_u32
+none(branch) in @opt_u32
+none(binary shl) in @byte_stages
+none(binary ushr) in @byte_stages
+count(binary or) >= 1 in @escape_packed

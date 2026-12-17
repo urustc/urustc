@@ -113,6 +113,22 @@ impl<'q> Selecting<'q> {
                         (1u64 << (8 * original)) - 1
                     };
                     let mask = b.imm as u64 & all;
+                    // A one-bit sign mask needs the same flags as a
+                    // comparison with zero. Keep that comparison explicit
+                    // so a preceding zero branch can supply them too.
+                    if self.state_.level_ >= 3
+                        && !self.state_.i386_
+                        && a.kind == OperandKind::Reg
+                        && mask == (all >> 1) + 1
+                    {
+                        crate::compat::cpp_try!(self.emit2(
+                            Op::Cmp,
+                            test_type.kind(),
+                            a,
+                            Operand::make_imm(0, 0)
+                        ));
+                        return Ok(if set { CC_S } else { CC_NS });
+                    }
                     if mask != 0 {
                         let mut offset = if a.kind == OperandKind::Mem && folded_memory {
                             mask.trailing_zeros() / 8
@@ -541,8 +557,10 @@ impl<'q> Selecting<'q> {
             merge_constant_stores(self.out());
             crate::compat::cpp_try!(forward_return_slots(self.out()));
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
-            fuse_copies_into_lea(self.out());
-            fuse_adds_and_extensions(self.out());
+            let o2_plus = self.state_.level_ >= 2;
+            fuse_copies_into_lea(self.out(), o2_plus);
+            let returns = self.state_.level_ >= 3 && !self.state_.i386_;
+            fuse_adds_and_extensions(self.out(), returns, o2_plus);
             drop_redundant_tests(self.out(), false);
             crate::compat::cpp_try!(drop_redundant_copies(self.out()));
             fold_call_targets(self.out());
@@ -574,8 +592,9 @@ impl<'q> Selecting<'q> {
                 let shared = if self.state_.returns_twice_ {
                     0
                 } else {
+                    let o3 = self.state_.level_ >= 3;
                     let (out, state) = self.out_state();
-                    share_frame_objects(out, &mut state.frame_objects_)?
+                    share_frame_objects(out, &mut state.frame_objects_, o3)?
                 };
                 #[cfg(not(feature = "telemetry-off"))]
                 {
@@ -604,7 +623,8 @@ impl<'q> Selecting<'q> {
         }
         if self.state_.level_ >= 1 && !self.body().code_labels.is_empty() {
             merge_constant_stores(self.out());
-            fuse_copies_into_lea(self.out());
+            let o2_plus = self.state_.level_ >= 2;
+            fuse_copies_into_lea(self.out(), o2_plus);
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
             drop_redundant_tests(self.out(), false);
             crate::compat::cpp_try!(drop_redundant_copies(self.out()));
@@ -1395,13 +1415,25 @@ impl<'q> Selecting<'q> {
             } else {
                 ty.kind()
             };
-            crate::compat::cpp_try!(self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0),));
+            // A live boolean needs its own register, but SETcc and MOVZX
+            // both leave the flags from its comparison intact.
+            let mut jump = CC_NE;
+            if boolean
+                && c.kind == OperandKind::Reg
+                && let Some(cc) = self.materialized_condition(c.reg)
+            {
+                jump = cc;
+            } else if ty.kind() == TypeKind::I1 && c.kind == OperandKind::Mem {
+                self.emit2(Op::Test, TypeKind::U8, c, Operand::make_imm(1, 0))?;
+            } else {
+                self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0))?;
+            }
             crate::compat::cpp_try!(self.emit1(
                 Op::Jcc,
                 TypeKind::Void,
                 Operand::make_label(on_true),
             ))
-            .sub = CC_NE.0;
+            .sub = jump.0;
             crate::compat::cpp_try!(self.emit1(
                 Op::Jmp,
                 TypeKind::Void,
@@ -1410,6 +1442,19 @@ impl<'q> Selecting<'q> {
             Ok(())
         }
     }
+    pub(super) fn materialized_condition(&self, reg: Reg) -> Option<Cond> {
+        let f = self.output();
+        let block = f.blocks.last()?;
+        let ops = &f.insts[block.first as usize..];
+        let (last, prefix) = ops.split_last()?;
+        let (set, source) = if last.opcode() == Op::Movzx && last.ops[0].reg == reg {
+            (prefix.last()?, last.ops[1].reg)
+        } else {
+            (last, reg)
+        };
+        (set.opcode() == Op::Setcc && set.ops[0].reg == source).then_some(Cond(set.sub))
+    }
+
     pub fn emit_compare_jump(
         &mut self,
         compare: &Instruction,

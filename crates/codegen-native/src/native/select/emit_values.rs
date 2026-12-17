@@ -146,17 +146,6 @@ impl<'q> Selecting<'q> {
                     0
                 ))
             };
-            let mut cond = int_cond(pred);
-            if tested {
-                cond = crate::compat::cpp_try!(self.emit_and_test(
-                    &body.instructions[body.temps[conj.index as usize].def as usize],
-                    pred == ComparePredicate::Ne
-                ));
-            } else {
-                crate::compat::cpp_try!(self.emit2(Op::Cmp, self.compare_width(inst, &a), a, b));
-            }
-            crate::compat::cpp_try!(self.emit1(Op::Setcc, TypeKind::Void, Operand::make_reg(d)))
-                .sub = cond.0;
             let t = self.state_.temps_[inst.result as usize];
             let byte_stored = self.state_.level_ >= 1
                 && user.is_some_and(|user| {
@@ -172,10 +161,38 @@ impl<'q> Selecting<'q> {
                 && t.flags & (TF_GLOBAL | TF_HOMED) == 0
                 && d != self.state_.select_scratch_
                 && d != self.state_.emit_scratch_;
-            if !returned
+            let wide = !returned
                 && !byte_stored
-                && !(self.state_.level_ >= 1 && self.state_.byte_only_[inst.result as usize] != 0)
-            {
+                && !(self.state_.level_ >= 1 && self.state_.byte_only_[inst.result as usize] != 0);
+            // SETcc writes only a byte. Clear the result before the compare
+            // when it cannot overwrite an operand or its address.
+            let clear = wide
+                && !tested
+                && self.state_.level_ >= 2
+                && !self.state_.i386_
+                && kAllocatableGprs & (1 << d) != 0
+                && !a.uses_reg(d)
+                && !b.uses_reg(d);
+            if clear {
+                self.emit2(
+                    Op::Mov,
+                    TypeKind::Void,
+                    Operand::make_reg(d),
+                    Operand::make_imm(0, 0),
+                )?;
+            }
+            let mut cond = int_cond(pred);
+            if tested {
+                cond = crate::compat::cpp_try!(self.emit_and_test(
+                    &body.instructions[body.temps[conj.index as usize].def as usize],
+                    pred == ComparePredicate::Ne
+                ));
+            } else {
+                crate::compat::cpp_try!(self.emit2(Op::Cmp, self.compare_width(inst, &a), a, b));
+            }
+            crate::compat::cpp_try!(self.emit1(Op::Setcc, TypeKind::Void, Operand::make_reg(d)))
+                .sub = cond.0;
+            if wide && !clear {
                 crate::compat::cpp_try!(self.emit2(
                     Op::Movzx,
                     TypeKind::Void,
@@ -257,9 +274,16 @@ impl<'q> Selecting<'q> {
                 && self.state_.temps_[cond.index as usize].flags & TF_FUSED != 0
             {
                 let body = self.body();
-                cc = crate::compat::cpp_try!(self.compare_flags(
-                    &body.instructions[body.temps[cond.index as usize].def as usize],
-                ));
+                let cmp = &body.instructions[body.temps[cond.index as usize].def as usize];
+                cc = if self.state_.temps_[cond.index as usize].flags & TF_TESTED != 0 {
+                    let x = self.resolve(cmp.ops[0]);
+                    self.emit_and_test(
+                        &body.instructions[body.temps[x.index as usize].def as usize],
+                        cmp.sub == ComparePredicate::Ne.0,
+                    )?
+                } else {
+                    self.compare_flags(cmp)?
+                };
             } else if cond.kind == ValueKind::Temp
                 && self.state_.temps_[cond.index as usize].flags & TF_TESTED != 0
             {
@@ -516,6 +540,70 @@ impl<'q> Selecting<'q> {
         }
     }
 
+    // A live comparison has already produced a byte. Scale that byte
+    // directly when the two constants fit one x86 address expression.
+    fn scaled_boolean(
+        &mut self,
+        inst: &Instruction,
+        cond: Value,
+        yes: Value,
+        no: Value,
+    ) -> Result<bool, Error> {
+        if cond.kind != ValueKind::Temp
+            || self.state_.level_ < 2
+            || self.state_.i386_
+            || !matches!(
+                inst.r#type.kind(),
+                TypeKind::I32 | TypeKind::U32 | TypeKind::I64
+            )
+            || self.state_.temps_[cond.index as usize].flags & (TF_FUSED | TF_TESTED) != 0
+        {
+            return Ok(false);
+        }
+        let src = self.state_.temps_[cond.index as usize].reg;
+        if src == kNoReg
+            || self.materialized_condition(src).is_none()
+            || !self.known_boolean(cond.index, 0)
+        {
+            return Ok(false);
+        }
+        let base = self.imm_for(no, inst.r#type)?.imm;
+        let value = self.imm_for(yes, inst.r#type)?.imm;
+        if base < 0 || value <= base || value > i32::MAX as i64 {
+            return Ok(false);
+        }
+        let step = value - base;
+        if !matches!(step, 1 | 2 | 3 | 5 | 9) {
+            return Ok(false);
+        }
+        let extended = self
+            .output()
+            .insts
+            .last()
+            .is_some_and(|i| i.opcode() == Op::Movzx);
+        let d = self.result_reg(inst, self.dying_reg(cond), kNoReg, 0)?;
+        let input = if extended && (step != 1 || base != 0) {
+            src
+        } else {
+            self.emit2(
+                Op::Movzx,
+                TypeKind::Void,
+                Operand::make_reg(d),
+                Operand::make_reg(src),
+            )?;
+            d
+        };
+        if step != 1 || base != 0 {
+            let address = if step == 1 {
+                Operand::make_mem(input, base as i32, kNoReg, 1)
+            } else {
+                Operand::make_mem(input, base as i32, input, (step - 1) as u8)
+            };
+            self.emit2(Op::Lea, TypeKind::U32, Operand::make_reg(d), address)?;
+        }
+        self.finish_result(inst, d)?;
+        Ok(true)
+    }
     pub fn emit_select(&mut self, inst: &Instruction) -> Result<(), Error> {
         {
             if inst.r#type.is_float() {
@@ -529,6 +617,12 @@ impl<'q> Selecting<'q> {
             } else {
                 inst.r#type.kind()
             };
+            if t.kind == ValueKind::Integer
+                && f.kind == ValueKind::Integer
+                && self.scaled_boolean(inst, cond, t, f)?
+            {
+                return Ok(());
+            }
             let (cc, known, taken) = crate::compat::cpp_try!(self.select_condition(cond));
             if cond.kind == ValueKind::Temp
                 && self.state_.temps_[cond.index as usize].flags & TF_FUSED != 0
@@ -1314,6 +1408,10 @@ impl<'q> Selecting<'q> {
             if inst.flags & IF_VOLATILE.0 != 0 {
                 mir.flags |= MF_VOLATILE.0;
             }
+            // The byte may have been written through a different view.
+            if kind == TypeKind::I1 {
+                self.normalize(d, kind)?;
+            }
             crate::compat::cpp_try!(self.finish_result(inst, d));
         }
         Ok(())
@@ -1465,9 +1563,12 @@ impl<'q> Selecting<'q> {
             let mem = crate::compat::cpp_try!(
                 self.address_operand(inst.ops[1], self.state_.select_scratch_)
             );
+            // Comparisons can have a wider result type while their low
+            // byte is already a canonical boolean.
             if kind == TypeKind::I1
                 && value.kind == ValueKind::Temp
                 && self.body().temps[value.index as usize].r#type.kind() != TypeKind::I1
+                && !(self.state_.level_ >= 1 && self.known_boolean(value.index, 0))
             {
                 crate::compat::cpp_try!(self.load_into(
                     self.state_.emit_scratch_,
@@ -1880,6 +1981,29 @@ impl<'q> Selecting<'q> {
         Ok(())
     }
 
+    // A carried value can arrive through a phi or through a previous
+    // multiply-add after unrolling. Leave independent products alone.
+    fn chained_product(&self, inst: &Instruction) -> bool {
+        let body = self.body();
+        let producer = |v| {
+            let v = self.resolve(v);
+            if v.kind != ValueKind::Temp || v.index < body.parameter_count {
+                return None;
+            }
+            let id = body.temps[v.index as usize].def;
+            (id != kNoId).then(|| &body.instructions[id as usize])
+        };
+        let Some(input) = producer(inst.ops[0]).or_else(|| producer(inst.ops[1])) else {
+            return false;
+        };
+        input.op == Opcode::Phi
+            || (input.op == Opcode::Binary
+                && input.ops[..2].iter().any(|&v| {
+                    producer(v)
+                        .is_some_and(|p| p.op == Opcode::Binary && BinaryOp(p.sub) == BinaryOp::Mul)
+                }))
+    }
+
     fn emit_integer_binary(
         &mut self,
         inst: &Instruction,
@@ -2002,6 +2126,37 @@ impl<'q> Selecting<'q> {
             exclude &= !(1u32 << dying_b);
         }
 
+        let scaled = self.state_.level_ >= 2
+            && !self.state_.i386_
+            && op == BinaryOp::Mul
+            && a.kind == OperandKind::Reg
+            && a.reg != RSP
+            && b.kind == OperandKind::Imm
+            && matches!(kind, TypeKind::I32 | TypeKind::U32 | TypeKind::I64);
+        // Multiplication by 2^k - 1 can shorten the dependency chain
+        // of a loop accumulator. Use a spare caller-saved register to
+        // preserve x for the subtraction, without forcing a spill.
+        let minus_one = scaled
+            && (b.imm == 7
+                || (self.state_.level_ >= 3 && b.imm > 7 && (b.imm as u64 + 1).is_power_of_two()))
+            && self
+                .state_
+                .ra_depth_
+                .get(self.state_.block_ as usize)
+                .is_some_and(|&n| n != 0)
+            && (b.imm == 7 || self.chained_product(inst));
+        if minus_one && dying_a != kNoReg {
+            let free = self.state_.allocatable_gprs_
+                & self.state_.caller_saved_gprs_
+                & !(self.state_.temps_[inst.result as usize].forbid
+                    | self.state_.occupied_
+                    | self.state_.pinned_
+                    | self.state_.excluded_
+                    | exclude);
+            if free != 0 {
+                exclude |= 1 << dying_a;
+            }
+        }
         let d = crate::compat::cpp_try!(self.result_reg(inst, dying_a, dying_b, exclude));
         const OPS: [Op; 10] = [
             Op::Add,
@@ -2034,7 +2189,46 @@ impl<'q> Selecting<'q> {
         } else {
             TypeKind::I64
         };
-        if a.kind == OperandKind::Reg && a.reg == d {
+        // A register mask that extracts a byte or word is a single
+        // zero extension even when the original value stays live.
+        if self.state_.level_ >= 3
+            && !self.state_.i386_
+            && op == BinaryOp::And
+            && a.kind == OperandKind::Reg
+            && b.kind == OperandKind::Imm
+            && matches!(b.imm, 255 | 65535)
+            && matches!(kind, TypeKind::I64 | TypeKind::I32 | TypeKind::U32)
+        {
+            let from = if b.imm == 255 {
+                TypeKind::U8
+            } else {
+                TypeKind::U16
+            };
+            self.emit2(Op::Zext, from, dst, a)?;
+        } else if minus_one && b.imm > 7 && a.reg != d {
+            let bits = (b.imm as u64 + 1).trailing_zeros();
+            self.load_into(d, a, TypeKind::I64)?;
+            self.emit2(Op::Shl, width, dst, Operand::make_imm(bits as i64, 0))?;
+            self.emit2(Op::Sub, width, dst, a)?;
+        } else if scaled && (matches!(b.imm, 3 | 5 | 9) || (minus_one && a.reg != d)) {
+            let seven = b.imm == 7;
+            let base = if seven { kNoReg } else { a.reg };
+            let scale = if seven { 8 } else { (b.imm - 1) as u8 };
+            let lea = if width == TypeKind::I64 {
+                width
+            } else {
+                TypeKind::I32
+            };
+            crate::compat::cpp_try!(self.emit2(
+                Op::Lea,
+                lea,
+                dst,
+                Operand::make_mem(base, 0, a.reg, scale),
+            ));
+            if seven {
+                crate::compat::cpp_try!(self.emit2(Op::Sub, width, dst, a));
+            }
+        } else if a.kind == OperandKind::Reg && a.reg == d {
             crate::compat::cpp_try!(self.emit2(mop, width, dst, b));
         } else if commutative && b.kind == OperandKind::Reg && b.reg == d {
             crate::compat::cpp_try!(self.emit2(mop, width, dst, a));
@@ -2241,10 +2435,35 @@ impl<'q> Selecting<'q> {
                 crate::compat::cpp_try!(self.finish_result(inst, d));
                 return Ok(());
             }
+            let bounded_u32_count = if self.state_.level_ >= 1
+                && kind == TypeKind::U32
+                && op == BinaryOp::Shl
+                && count.kind != OperandKind::Imm
+                && cv.kind == ValueKind::Temp
+                && cv.index >= self.body().parameter_count
+            {
+                let cdef = self.body().temps[cv.index as usize].def;
+                if cdef != kNoId {
+                    let ci = &self.body().instructions[cdef as usize];
+                    if ci.op == Opcode::Binary && ci.ops[1].kind == ValueKind::Integer {
+                        let lit = self.literal(ci.ops[1]);
+                        lit.high == 0
+                            && ((BinaryOp(ci.sub) == BinaryOp::And && lit.low <= 31)
+                                || (BinaryOp(ci.sub) == BinaryOp::UMod
+                                    && lit.low > 0
+                                    && lit.low <= 32))
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
             let short_u32 = self.state_.level_ >= 1
                 && kind == TypeKind::U32
-                && count.kind == OperandKind::Imm
-                && count.imm < 32;
+                && ((count.kind == OperandKind::Imm && count.imm < 32) || bounded_u32_count);
             if short_u32 && op != BinaryOp::UShr {
                 crate::compat::cpp_try!(self.emit2(
                     if op == BinaryOp::Shl {

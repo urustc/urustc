@@ -1,0 +1,5 @@
+# explicit-outcomes
+# The decrement can replace the unsigned test only on the guarded loop.
+none(cmp ult) in @fill
+count(binary sub) >= 1 in @fill
+count(cmp ult) >= 1 in @always

@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Two address calculations and a return suffice for the sum.
+# Allow other short sequences and different block arrangements.
+instructions <= 3 in @scaled
+instructions <= 8 in @checked
