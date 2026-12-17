@@ -1750,11 +1750,13 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
-    changed = crate::compat::cpp_try!(run_pass(
-        context,
-        &HOLD_LOOP_LITERALS,
-        c"hold_loop_literals",
-    )) || changed;
+    let hold_literals = if options.level >= 3 {
+        &super::loop_literals_cpp::HOLD_LOOP_LITERALS_O3
+    } else {
+        &HOLD_LOOP_LITERALS
+    };
+    changed = crate::compat::cpp_try!(run_pass(context, hold_literals, c"hold_loop_literals",))
+        || changed;
     changed = crate::compat::cpp_try!(run_pass(
         context,
         &ISSUE_LONG_LATENCY,
@@ -1819,6 +1821,26 @@ fn finish_optimization_passes(
         if let Some(uw) = context.unwritten_mut() {
             vector::resize(uw, sym_len, 0)?;
         }
+        changed = true;
+    }
+    if options.level >= 3
+        && run_pass(
+            context,
+            &super::cfg_cleanup_cpp::MERGE_COLD_TRAPS,
+            c"merge_cold_traps",
+        )?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        changed = true;
+    }
+    if options.level >= 3
+        && context.body.slots.len() >= 2
+        && run_pass(
+            context,
+            &super::slot_promotion_cpp::SHARE_NONESCAPING_SLOTS,
+            c"share_nonescaping_slots",
+        )?
+    {
         changed = true;
     }
     if !changed {
@@ -2104,6 +2126,11 @@ pub fn optimize_program(
             // a possible diagnostic string exception separately while the wave
             // unwinds, then propagate the original typed exception unchanged.
             let mut callback_error = None;
+            if level >= 3 {
+                crate::compat::cpp_try!(super::interprocedural_cpp::propagate_cold_functions(
+                    program
+                ));
+            }
             simplify_inline_wave(
                 program,
                 options,
@@ -2275,8 +2302,16 @@ pub fn optimize_program(
                     prune_unreachable(program, stats, false, true)?;
                 }
             }
+            if level >= 3 {
+                crate::compat::cpp_try!(super::interprocedural_cpp::propagate_cold_functions(
+                    program
+                ));
+            }
             if level >= 2 {
-                crate::compat::cpp_try!(super::interprocedural_cpp::infer_function_memory(program));
+                crate::compat::cpp_try!(super::interprocedural_cpp::infer_function_memory_with(
+                    program,
+                    level >= 3,
+                ));
             }
             let moved_late = level >= 2
                 && crate::compat::cpp_try!(super::static_init_cpp::initialize_statically(

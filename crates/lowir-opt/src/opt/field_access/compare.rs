@@ -330,7 +330,7 @@ fn join_field_tests(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
         let body = access.body();
         let first = body.layout[n];
         let last = body.blocks[first as usize].last;
-        let Some(branch) = body.instructions.get(last as usize) else {
+        let Some(&branch) = body.instructions.get(last as usize) else {
             continue;
         };
         if branch.op != Opcode::Branch {
@@ -343,13 +343,17 @@ fn join_field_tests(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
         let Some(cmp) = body
             .instructions
             .get(body.temps[condition.index as usize].def as usize)
+            .copied()
         else {
             continue;
         };
-        let Some(mut test) = access.field_test(cmp) else {
+        let Some(mut test) = access.field_test(&cmp) else {
+            if try_join_load_word_test(&mut access, first, branch, &cmp)? {
+                changed = true;
+            }
             continue;
         };
-        let (mut next, exit) = successors(branch, test.equal);
+        let (mut next, exit) = successors(&branch, test.equal);
         access.c.ensure_cfg_light()?;
         let mut end = first;
         let mut last_cmp = kNoId;
@@ -391,4 +395,332 @@ fn join_field_tests(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
         changed = true;
     }
     Ok(changed)
+}
+
+fn is_word32(ty: Type) -> bool {
+    matches!(ty.kind(), TypeKind::I32 | TypeKind::U32)
+}
+
+fn is_word64(ty: Type) -> bool {
+    ty.kind() == TypeKind::I64
+}
+
+fn match_load32_and_low_word(
+    access: &FieldAccess<'_, '_>,
+    cmp: &Instruction,
+) -> Option<(InstId, Instruction, Value, Type, bool)> {
+    if cmp.op != Opcode::Compare || !is_word32(cmp.r#type) {
+        return None;
+    }
+    let equal = match ComparePredicate(cmp.sub) {
+        ComparePredicate::Eq => true,
+        ComparePredicate::Ne => false,
+        _ => return None,
+    };
+    if !cmp.ops[0].is(ValueKind::Temp) || !cmp.ops[1].is(ValueKind::Temp) {
+        return None;
+    }
+    let body = access.body();
+    for (load_side, word_side) in [(0usize, 1usize), (1usize, 0usize)] {
+        let lv = cmp.ops[load_side];
+        let wv = cmp.ops[word_side];
+        if lv.index < body.parameter_count || wv.index < body.parameter_count {
+            continue;
+        }
+        let load_id = body.temps[lv.index as usize].def;
+        let trunc_id = body.temps[wv.index as usize].def;
+        if load_id == kNoId || trunc_id == kNoId {
+            continue;
+        }
+        let load = body.instructions[load_id as usize];
+        let trunc = body.instructions[trunc_id as usize];
+        if load.op != Opcode::Load || load.flags & IF_VOLATILE.0 != 0 || load.r#type != cmp.r#type {
+            continue;
+        }
+        if trunc.op != Opcode::Convert
+            || ConvertOp(trunc.sub) != ConvertOp::Trunc
+            || !is_word64(convert_source_type(&trunc))
+            || !trunc.ops[0].is(ValueKind::Temp)
+        {
+            continue;
+        }
+        return Some((
+            load_id,
+            load,
+            trunc.ops[0],
+            convert_source_type(&trunc),
+            equal,
+        ));
+    }
+    None
+}
+
+fn match_high_word_trunc(
+    access: &FieldAccess<'_, '_>,
+    v: Value,
+    word: Value,
+    word_ty: Type,
+) -> bool {
+    let Some(trunc) = access.producer(v) else {
+        return false;
+    };
+    if trunc.op != Opcode::Convert
+        || ConvertOp(trunc.sub) != ConvertOp::Trunc
+        || convert_source_type(&trunc) != word_ty
+    {
+        return false;
+    }
+    let mut shift = 0u64;
+    let mut signed = false;
+    let Some(sh) = access.right_shift(trunc.ops[0], word_ty, &mut shift, &mut signed) else {
+        return false;
+    };
+    shift == 32 && sh.ops[0] == word
+}
+
+fn load_in_block_without_later_writes(
+    program: &Program,
+    body: &FunctionBody,
+    block: BlockId,
+    load_id: InstId,
+) -> bool {
+    let mut i = body.blocks[block as usize].first;
+    let mut seen = false;
+    while i != kNoId {
+        let inst = &body.instructions[i as usize];
+        if seen && may_write_memory(program, inst) {
+            return false;
+        }
+        if i == load_id {
+            seen = true;
+        }
+        i = inst.next;
+    }
+    seen
+}
+
+fn safe_wide_load_8(
+    program: &Program,
+    symbol: SymbolId,
+    body: &FunctionBody,
+    block: BlockId,
+    ptr: Value,
+    loc1: &super::super::loops_h::Located,
+) -> bool {
+    let full = super::super::loops_cpp::locate(body, ptr);
+    if full.known && full.offset >= 0 {
+        let off = full.offset as u64;
+        if let Some(end) = off.checked_add(8) {
+            if full.root.is(ValueKind::Slot) {
+                let bytes = storage_bytes(body.slots[full.root.index as usize].r#type);
+                if end <= bytes {
+                    return true;
+                }
+            } else if full.root.is(ValueKind::Temp)
+                && full.root.index < body.parameter_count
+                && inside_larger_object(program, symbol, full.root.index, full.offset, 8)
+            {
+                return true;
+            } else if full.root.is(ValueKind::Symbol) {
+                let sym = &program.symbols[full.root.index as usize];
+                if sym.kind == SymbolKind::GlobalDefinition {
+                    let gbytes = storage_bytes(program.globals[sym.detail as usize].r#type);
+                    if end <= gbytes {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    // Also safe if block `block` already unconditionally accesses an address at
+    // offset >= loc1.offset + 4 from the same relative root within one page.
+    let mut i = body.blocks[block as usize].first;
+    while i != kNoId {
+        let inst = &body.instructions[i as usize];
+        let p = match inst.op {
+            Opcode::Load if inst.flags & IF_VOLATILE.0 == 0 => Some(inst.ops[0]),
+            Opcode::Store if inst.flags & IF_VOLATILE.0 == 0 => Some(inst.ops[1]),
+            _ => None,
+        };
+        if let Some(other_ptr) = p {
+            let loc = super::super::loops_cpp::locate_offset(body, other_ptr, true);
+            if loc.known && loc.root == loc1.root {
+                let delta = loc.offset.wrapping_sub(loc1.offset);
+                if (4..=4096).contains(&delta) {
+                    return true;
+                }
+            }
+        }
+        i = inst.next;
+    }
+    false
+}
+
+fn load_continuation(body: &FunctionBody, block: BlockId) -> Option<(InstId, InstId, Value)> {
+    let bb = &body.blocks[block as usize];
+    let mut i = bb.first;
+    let mut load = kNoId;
+    let mut cmp = kNoId;
+    let mut result = Value::none();
+    while i != bb.last {
+        let inst = &body.instructions[i as usize];
+        match inst.op {
+            Opcode::Index => {}
+            Opcode::Copy
+                if inst.flags == 0 && (inst.r#type.is_pointer() || inst.r#type.is_integer()) => {}
+            Opcode::Load
+                if load == kNoId
+                    && cmp == kNoId
+                    && inst.flags & IF_VOLATILE.0 == 0
+                    && is_word32(inst.r#type) =>
+            {
+                load = i;
+            }
+            Opcode::Binary
+                if inst.flags == 0
+                    && inst.r#type.is_integer()
+                    && inst.ops[1].is(ValueKind::Integer)
+                    && cmp == kNoId =>
+            {
+                match BinaryOp(inst.sub) {
+                    BinaryOp::And => {}
+                    BinaryOp::UShr | BinaryOp::Shr
+                        if body.literals[inst.ops[1].index as usize].low
+                            < u64::from(integer_bits(inst.r#type.kind())) => {}
+                    _ => return None,
+                }
+            }
+            Opcode::Convert
+                if inst.flags == 0
+                    && ConvertOp(inst.sub) == ConvertOp::Trunc
+                    && inst.r#type.is_integer()
+                    && convert_source_type(inst).is_integer()
+                    && cmp == kNoId => {}
+            Opcode::Compare if inst.flags == 0 && cmp == kNoId => {
+                cmp = i;
+                result = Value::temp(inst.result);
+            }
+            Opcode::Convert
+                if inst.flags == 0
+                    && cmp != kNoId
+                    && inst.ops[0] == result
+                    && ConvertOp(inst.sub) == ConvertOp::Trunc
+                    && inst.r#type.kind() == TypeKind::I1 =>
+            {
+                result = Value::temp(inst.result);
+            }
+            _ => return None,
+        }
+        i = inst.next;
+    }
+    (load != kNoId && cmp != kNoId).then_some((load, cmp, result))
+}
+
+fn try_join_load_word_test(
+    access: &mut FieldAccess<'_, '_>,
+    first: BlockId,
+    branch: Instruction,
+    cmp1: &Instruction,
+) -> Result<bool, BadAlloc> {
+    let Some((load1_id, load1, word, word_ty, equal1)) = match_load32_and_low_word(access, cmp1)
+    else {
+        return Ok(false);
+    };
+    let (next, exit) = successors(&branch, equal1);
+    access.c.ensure_cfg_light()?;
+    {
+        let body = access.body();
+        if next == exit
+            || next == first
+            || next == body.layout[0]
+            || access.c.context().cfg.pred_count(next) != 1
+        {
+            return Ok(false);
+        }
+        if !load_in_block_without_later_writes(access.c.context().program(), body, first, load1_id)
+        {
+            return Ok(false);
+        }
+    }
+    let Some((load2_id, cmp2_id, result)) = load_continuation(access.body(), next) else {
+        return Ok(false);
+    };
+    {
+        let body = access.body();
+        let load2 = body.instructions[load2_id as usize];
+        let cmp2 = body.instructions[cmp2_id as usize];
+        if !is_word32(cmp2.r#type) || load2.r#type != cmp2.r#type {
+            return Ok(false);
+        }
+        let equal2 = match ComparePredicate(cmp2.sub) {
+            ComparePredicate::Eq => true,
+            ComparePredicate::Ne => false,
+            _ => return Ok(false),
+        };
+        let load2_val = Value::temp(load2.result);
+        let high_ok = (cmp2.ops[0] == load2_val
+            && match_high_word_trunc(access, cmp2.ops[1], word, word_ty))
+            || (cmp2.ops[1] == load2_val
+                && match_high_word_trunc(access, cmp2.ops[0], word, word_ty));
+        if !high_ok {
+            return Ok(false);
+        }
+        let t = &body.instructions[body.blocks[next as usize].last as usize];
+        let exit_ok = match t.op {
+            Opcode::Branch if t.ops[0] == result => {
+                let (after, other) = successors(t, equal2);
+                other == exit && after != exit && same_exit(body, exit, first, next, None)
+            }
+            Opcode::Jump
+                if t.ops[0].index == exit
+                    && same_exit(body, exit, first, next, Some((result, equal2))) =>
+            {
+                true
+            }
+            _ => false,
+        };
+        if !exit_ok {
+            return Ok(false);
+        }
+        let loc1 = super::super::loops_cpp::locate_offset(body, load1.ops[0], true);
+        let loc2 = super::super::loops_cpp::locate_offset(body, load2.ops[0], true);
+        if !loc1.known
+            || !loc2.known
+            || loc1.root != loc2.root
+            || loc2.offset != loc1.offset.wrapping_add(4)
+        {
+            return Ok(false);
+        }
+        if !safe_wide_load_8(
+            access.c.context().program(),
+            access.c.context().symbol,
+            body,
+            first,
+            load1.ops[0],
+            &loc1,
+        ) {
+            return Ok(false);
+        }
+    }
+    let mut prev = previous_in_block(access.body(), next, cmp2_id);
+    let mut wide_load = make_instruction(Opcode::Load, word_ty);
+    wide_load.location = access.body().instructions[cmp2_id as usize].location;
+    wide_load.ops[0] = load1.ops[0];
+    let wide_id = access.emit(next, &mut prev, &wide_load)?;
+    let wide_val = Value::temp(access.body().instructions[wide_id as usize].result);
+    let body = access.body_mut();
+    let cmp2 = &mut body.instructions[cmp2_id as usize];
+    cmp2.r#type = word_ty;
+    cmp2.ops[0] = wide_val;
+    cmp2.ops[1] = word;
+    let at = body.blocks[first as usize].last as usize;
+    let take_true = body.instructions[at].ops[2].index == exit;
+    body.instructions[at].ops[0] = integer_value(
+        body,
+        Literal {
+            low: u64::from(take_true),
+            high: 0,
+        },
+    )?;
+    Ok(true)
 }

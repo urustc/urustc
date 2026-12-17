@@ -148,6 +148,11 @@ memory operands (`subfield_frame_share`) at O3, while preserving live
 addresses (`live_cross_block_lea`) and overlapping partial-write lifetimes
 (`overlapping_subfield_kept`).
 
+In `514-hold-wide-int-literals`, keep non-imm32 64-bit integer literals
+materialized via `copy` in registers at O3 (`hold_wide_pair`) instead of
+aliasing them back into repeated ALU immediates, while still folding small
+32-bit-encodable literals (`small_imm_still_folded`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

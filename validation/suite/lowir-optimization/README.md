@@ -779,6 +779,16 @@ accesses on private aggregate slots so wide register-pair slice helpers
 fold split-and-repacked `i128` round trips in `repack_passthrough`, and
 keep volatile `i128` slot accesses intact in `volatile_wide_kept`.
 
+In `675-slot-sharing-cold-traps-and-wide-literals`, propagate `cold=yes`
+across wrappers of cold callees (`cold_wrapper`) without marking warm
+callers (`warm_caller`), merge duplicate cold `abort()` tail blocks
+(`merge_abort_tails`), share non-escaping stack slots across unkept and
+builtin `memset` calls (`share_nonescaping_slots`) while keeping
+overlapping (`keep_overlapping_slots`) and escaped (`keep_escaped_slots`)
+slots distinct, hoist repeated 64-bit x86-64 loop literals
+(`wide_loop_literals`), and combine adjacent 32-bit loads compared against
+halves of a 64-bit word (`join_load_word_compare`).
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

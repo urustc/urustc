@@ -800,6 +800,66 @@ pub fn unkept_argument(program: &Program, call: &Instruction, k: u32) -> bool {
         && (call.ops[0].index as usize) < program.unkept_parameters.len()
         && ((program.unkept_parameters[call.ops[0].index as usize] >> k) & 1) != 0
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AliasArg0Builtin {
+    Copy,
+    Set,
+    Search,
+}
+pub fn alias_arg0_builtin(program: &Program, call: &Instruction) -> Option<AliasArg0Builtin> {
+    if call.op != Opcode::Call
+        || call.flags & IF_SIGNATURE.0 != 0
+        || call.extra_count == 0
+        || !call.ops[0].is(ValueKind::Symbol)
+    {
+        return None;
+    }
+    let sym = program.symbols.get(call.ops[0].index as usize)?;
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDeclaration {
+        return None;
+    }
+    match program.spelling_bytes(sym.name) {
+        b"memcpy" | b"memmove" | b"__cppgm_builtin_memcpy" | b"__cppgm_builtin_memmove" => {
+            Some(AliasArg0Builtin::Copy)
+        }
+        b"memset" | b"__cppgm_builtin_memset" => Some(AliasArg0Builtin::Set),
+        b"memchr" => Some(AliasArg0Builtin::Search),
+        _ => None,
+    }
+}
+pub fn builtin_unkept_mask(program: &Program, symbol: SymbolId) -> u64 {
+    let Some(sym) = program.symbols.get(symbol as usize) else {
+        return 0;
+    };
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDeclaration {
+        return 0;
+    }
+    if sym.metadata.facts.role == super::ir_symbol_model_h::SR_FREE_MEMORY {
+        return 1u64 << 0;
+    }
+    match program.spelling_bytes(sym.name) {
+        b"free" | b"strlen" | b"strnlen" => 1u64 << 0,
+        b"memcmp" | b"bcmp" | b"strcmp" | b"strncmp" => (1u64 << 0) | (1u64 << 1),
+        // Only the source operand (arg 1) is unkept without tracking the return value;
+        // arg 0 is returned by memcpy/memmove and tracked via alias_arg0_builtin.
+        b"memcpy" | b"memmove" | b"__cppgm_builtin_memcpy" | b"__cppgm_builtin_memmove" => {
+            1u64 << 1
+        }
+        _ => 0,
+    }
+}
+pub fn is_readonly_builtin(program: &Program, symbol: SymbolId) -> bool {
+    let Some(sym) = program.symbols.get(symbol as usize) else {
+        return false;
+    };
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDeclaration {
+        return false;
+    }
+    matches!(
+        program.spelling_bytes(sym.name),
+        b"memcmp" | b"bcmp" | b"strcmp" | b"strncmp" | b"strlen" | b"strnlen" | b"memchr"
+    )
+}
 pub fn bounded_call_writes<'a>(
     program: &'a Program,
     call: &Instruction,

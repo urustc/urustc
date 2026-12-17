@@ -573,7 +573,7 @@ fn bounded_writes(program: &Program, body: &FunctionBody) -> Result<FunctionWrit
     Ok(out)
 }
 
-fn uses_without_keeping(program: &Program, inst: &Instruction, at: u32) -> bool {
+fn uses_without_keeping(program: &Program, inst: &Instruction, at: u32, extended: bool) -> bool {
     match inst.op {
         Opcode::Load
         | Opcode::AtomicLoad
@@ -587,12 +587,31 @@ fn uses_without_keeping(program: &Program, inst: &Instruction, at: u32) -> bool 
         Opcode::Copy => inst.r#type.is_pointer(),
         Opcode::Select => at != 0,
         Opcode::Branch => at == 0,
-        Opcode::Call => at >= 3 && unkept_argument(program, inst, at - 3),
+        Opcode::Call => {
+            at >= 3
+                && (unkept_argument(program, inst, at - 3)
+                    || (extended && at == 3 && alias_arg0_builtin(program, inst).is_some()))
+        }
         _ => false,
     }
 }
 
-fn unkept_parameters(program: &Program, body: &FunctionBody) -> Result<u64, BadAlloc> {
+fn pointer_parameter_mask(body: &FunctionBody) -> u64 {
+    let count = body.parameter_count.min(64);
+    let mut mask = 0u64;
+    for p in 0..count {
+        if body.temps[p as usize].r#type.is_pointer() {
+            mask |= 1u64 << p;
+        }
+    }
+    mask
+}
+
+fn unkept_parameters(
+    program: &Program,
+    body: &FunctionBody,
+    extended: bool,
+) -> Result<u64, BadAlloc> {
     let count = body.parameter_count.min(64);
     let mut from = Vec::new();
     vector::assign(&mut from, body.temps.len(), 0u64)?;
@@ -640,6 +659,12 @@ fn unkept_parameters(program: &Program, body: &FunctionBody) -> Result<u64, BadA
                             || (inst.op == Opcode::Copy && inst.r#type.is_pointer())
                         {
                             bits = bits_of(temp_sp, inst.ops[0], from_d.as_ref());
+                        } else if extended && alias_arg0_builtin(program, inst).is_some() {
+                            bits = bits_of(
+                                temp_sp,
+                                body.operands[inst.extra_first as usize],
+                                from_d.as_ref(),
+                            );
                         } else if inst.op == Opcode::Select {
                             bits = bits_of(temp_sp, inst.ops[1], from_d.as_ref())
                                 | bits_of(temp_sp, inst.ops[2], from_d.as_ref());
@@ -671,7 +696,7 @@ fn unkept_parameters(program: &Program, body: &FunctionBody) -> Result<u64, BadA
                         let at = position;
                         position = position.wrapping_add(1);
                         let bits = bits_of(temp_sp, *v, from_s);
-                        if bits != 0 && !uses_without_keeping(program, inst, at) {
+                        if bits != 0 && !uses_without_keeping(program, inst, at, extended) {
                             unkept &= !bits;
                         }
                         Ok::<(), BadAlloc>(())
@@ -714,6 +739,10 @@ pub fn infer_optimized_readonly(program: &mut Program, id: SymbolId) -> Result<b
 }
 
 pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
+    infer_function_memory_with(program, false)
+}
+
+pub fn infer_function_memory_with(program: &mut Program, extended: bool) -> Result<bool, BadAlloc> {
     let mut graph = CallGraph::default();
     crate::compat::cpp_try!(build_call_graph(program, &mut graph, false));
     let n = graph.functions.len() as u32;
@@ -792,6 +821,94 @@ pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
         FunctionWrites::default(),
     )?;
     vector::assign(&mut program.unkept_parameters, program.symbols.len(), 0)?;
+    if extended {
+        for s in 0..program.symbols.len() as u32 {
+            let mask = builtin_unkept_mask(program, s);
+            if mask != 0 {
+                program.unkept_parameters[s as usize] = mask;
+                any = true;
+            }
+        }
+        for f in 0..n {
+            let s = graph.functions[f as usize];
+            let symbol = &program.symbols[s as usize];
+            if symbol.metadata.facts.flags & SF_REPLACEABLE.0 != 0 {
+                continue;
+            }
+            let body = program.functions[symbol.detail as usize]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            program.unkept_parameters[s as usize] = pointer_parameter_mask(body);
+        }
+        let mut queued = Vec::new();
+        vector::assign(&mut queued, n as usize, 0u8)?;
+        let mut visits = Vec::new();
+        vector::assign(&mut visits, n as usize, 0u8)?;
+        work.clear();
+        for &f in &graph.bottom_up {
+            let s = graph.functions[f as usize];
+            let symbol = &program.symbols[s as usize];
+            if symbol.metadata.facts.flags & SF_REPLACEABLE.0 != 0 {
+                continue;
+            }
+            let old = program.unkept_parameters[s as usize];
+            if old == 0 {
+                continue;
+            }
+            let body = program.functions[symbol.detail as usize]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            let updated = unkept_parameters(program, body, true)? & old;
+            if updated != old {
+                program.unkept_parameters[s as usize] = updated;
+                for k in caller_first[f as usize]..caller_first[f.wrapping_add(1) as usize] {
+                    let caller = callers[k as usize];
+                    let cs = graph.functions[caller as usize];
+                    if queued[caller as usize] == 0
+                        && program.unkept_parameters[cs as usize] != 0
+                        && program.symbols[cs as usize].metadata.facts.flags & SF_REPLACEABLE.0 == 0
+                    {
+                        queued[caller as usize] = 1;
+                        vector::push(&mut work, caller)?;
+                    }
+                }
+            }
+        }
+        while let Some(f) = work.pop() {
+            queued[f as usize] = 0;
+            let s = graph.functions[f as usize];
+            let old = program.unkept_parameters[s as usize];
+            if old == 0 {
+                continue;
+            }
+            let symbol = &program.symbols[s as usize];
+            let body = program.functions[symbol.detail as usize]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            let mut updated = unkept_parameters(program, body, true)? & old;
+            if updated != old {
+                visits[f as usize] = visits[f as usize].saturating_add(1);
+                if visits[f as usize] >= 6 {
+                    updated = 0;
+                }
+                program.unkept_parameters[s as usize] = updated;
+                for k in caller_first[f as usize]..caller_first[f.wrapping_add(1) as usize] {
+                    let caller = callers[k as usize];
+                    let cs = graph.functions[caller as usize];
+                    if queued[caller as usize] == 0
+                        && program.unkept_parameters[cs as usize] != 0
+                        && program.symbols[cs as usize].metadata.facts.flags & SF_REPLACEABLE.0 == 0
+                    {
+                        queued[caller as usize] = 1;
+                        vector::push(&mut work, caller)?;
+                    }
+                }
+            }
+        }
+    }
     for &f in &graph.bottom_up {
         let s = graph.functions[f as usize];
         let symbol = &program.symbols[s as usize];
@@ -804,7 +921,9 @@ pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
             .body
             .get()
             .expect("a call graph function has a body");
-        program.unkept_parameters[s as usize] = unkept_parameters(program, body)?;
+        if !extended {
+            program.unkept_parameters[s as usize] = unkept_parameters(program, body, false)?;
+        }
         any = any || program.unkept_parameters[s as usize] != 0;
         if writes[f as usize] == 0 || graph.recursive[f as usize] != 0 {
             continue;
@@ -822,6 +941,121 @@ pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
         any = any || program.function_writes[s as usize].bytes != 0;
     }
     Ok(any)
+}
+
+pub fn propagate_cold_functions(program: &mut Program) -> Result<bool, BadAlloc> {
+    let mut graph = CallGraph::default();
+    crate::compat::cpp_try!(build_call_graph(program, &mut graph, false));
+    let mut visited = Vec::new();
+    let mut queue = Vec::new();
+    let mut changed = false;
+    for &f in &graph.bottom_up {
+        let s = graph.functions[f as usize];
+        let symbol = &program.symbols[s as usize];
+        let facts = symbol.metadata.facts;
+        if facts.flags & (SF_COLD.0 | SF_FORCE_INLINE.0 | SF_REPLACEABLE.0) != 0
+            || facts.role == SR_ENTRY
+            || facts.role == SR_INIT
+            || facts.role == SR_FINI
+        {
+            continue;
+        }
+        let Some(body) = program.functions[symbol.detail as usize].body.get() else {
+            continue;
+        };
+        let sig = &program.signatures[program.functions[symbol.detail as usize].signature as usize];
+        if sig.boundary.returns == CRM_NORETURN
+            || body.layout.is_empty()
+            || !body.code_labels.is_empty()
+        {
+            continue;
+        }
+        let mut has_eh_region = false;
+        for &b in &body.layout {
+            let mut i = body.blocks[b as usize].first;
+            while i != kNoId {
+                let inst = &body.instructions[i as usize];
+                if matches!(
+                    inst.op,
+                    Opcode::EhTry
+                        | Opcode::EhCleanup
+                        | Opcode::EhCatch
+                        | Opcode::EhFilter
+                        | Opcode::EhCatchAll
+                ) {
+                    has_eh_region = true;
+                    break;
+                }
+                i = inst.next;
+            }
+            if has_eh_region {
+                break;
+            }
+        }
+        if has_eh_region {
+            continue;
+        }
+        vector::assign(&mut visited, body.blocks.len(), 0u8)?;
+        queue.clear();
+        let entry = body.layout[0];
+        visited[entry as usize] = 1;
+        vector::push(&mut queue, entry)?;
+        let mut head = 0usize;
+        let mut saw_cold = false;
+        let mut reached_normal = false;
+        while head < queue.len() && !reached_normal {
+            let b = queue[head];
+            head += 1;
+            let mut i = body.blocks[b as usize].first;
+            let mut stopped = false;
+            while i != kNoId {
+                let inst = &body.instructions[i as usize];
+                match inst.op {
+                    Opcode::Call => {
+                        if inst.flags & IF_SIGNATURE.0 == 0 && inst.ops[0].is(ValueKind::Symbol) {
+                            let callee = &program.symbols[inst.ops[0].index as usize];
+                            let is_cold = callee.metadata.facts.flags & SF_COLD.0 != 0
+                                || callee.metadata.facts.role == SR_TERMINATE
+                                || program
+                                    .call_signature(inst)
+                                    .is_some_and(|sig| sig.boundary.returns == CRM_NORETURN);
+                            if is_cold {
+                                saw_cold = true;
+                                stopped = true;
+                                break;
+                            }
+                        }
+                    }
+                    Opcode::Unreachable | Opcode::Throw | Opcode::Resume => {
+                        saw_cold = true;
+                        stopped = true;
+                        break;
+                    }
+                    Opcode::Return | Opcode::IndirectJump | Opcode::Asm => {
+                        reached_normal = true;
+                        break;
+                    }
+                    _ => {}
+                }
+                i = inst.next;
+            }
+            if !stopped && !reached_normal && body.blocks[b as usize].last != kNoId {
+                let term = &body.instructions[body.blocks[b as usize].last as usize];
+                for_each_successor_const(body, term, |target| {
+                    if (target as usize) < visited.len() && visited[target as usize] == 0 {
+                        visited[target as usize] = 1;
+                        vector::push(&mut queue, target)?;
+                    }
+                    Ok::<(), BadAlloc>(())
+                })?;
+            }
+        }
+        if saw_cold && !reached_normal {
+            program.symbols[s as usize].metadata.facts.flags |= SF_COLD.0;
+            changed = true;
+        }
+    }
+    Ok(changed)
 }
 const kCalleeCopyCap: u64 = 400;
 const kCalleeCopies: usize = 32;

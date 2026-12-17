@@ -3,7 +3,7 @@ use super::lowir_builder_cpp::make_instruction;
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::*;
-use super::passes_h::{ContextBody, FunctionContext};
+use super::passes_h::{ContextBody, FunctionContext, PassFunction};
 use super::scalar_fold_h::*;
 use crate::compat::indexed::{
     DenseSlice, DenseSliceMut, IndexSpace, OptIdx, OwnedCsr, ValidIdx, VerifiedCsr,
@@ -2086,4 +2086,142 @@ pub fn restore_definition_order(context: &mut FunctionContext) -> Result<bool, B
         return Ok(false);
     }
     restore_definition_order_slow(context)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ColdTailKey {
+    Unreachable,
+    Call {
+        callee: SymbolId,
+        flags: u8,
+        arg_count: u8,
+        args: [(u8, u64, u64); 4],
+    },
+}
+
+fn cold_tail_key(body: &FunctionBody, block: BlockId) -> Option<ColdTailKey> {
+    let bb = &body.blocks[block as usize];
+    if bb.first == kNoId || bb.last == kNoId {
+        return None;
+    }
+    let first = &body.instructions[bb.first as usize];
+    if first.op == Opcode::Phi {
+        return None;
+    }
+    if bb.first == bb.last {
+        if first.flags != 0 || first.op != Opcode::Unreachable {
+            return None;
+        }
+        return Some(ColdTailKey::Unreachable);
+    }
+    if first.next != bb.last {
+        return None;
+    }
+    let term = &body.instructions[bb.last as usize];
+    if term.flags != 0 || term.op != Opcode::Unreachable {
+        return None;
+    }
+    if first.op != Opcode::Call
+        || first.result != kNoId
+        || first.r#type.kind() != TypeKind::Void
+        || first.flags & IF_SIGNATURE.0 != 0
+        || !first.ops[0].is(ValueKind::Symbol)
+        || first.extra_count > 4
+    {
+        return None;
+    }
+    if !body.argument_facts.is_empty() && body.argument_facts.iter().any(|f| f.call == bb.first) {
+        return None;
+    }
+    let mut args = [(0u8, 0u64, 0u64); 4];
+    for k in 0..first.extra_count {
+        let v = body.operands[first.extra_first.wrapping_add(k) as usize];
+        args[k as usize] = if v.is(ValueKind::Symbol) {
+            (0, v.index as u64, 0)
+        } else if v.is(ValueKind::Integer) {
+            let lit = body.literals[v.index as usize];
+            (1, lit.low, lit.high)
+        } else {
+            return None;
+        };
+    }
+    Some(ColdTailKey::Call {
+        callee: first.ops[0].index,
+        flags: first.flags,
+        arg_count: first.extra_count as u8,
+        args,
+    })
+}
+
+pub static MERGE_COLD_TRAPS: PassFunction = PassFunction {
+    run: merge_cold_traps,
+};
+
+pub fn merge_cold_traps(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    if !context.body.code_labels.is_empty()
+        || !context.program().debug.is_null()
+        || context.body.layout.len() < 3
+    {
+        return Ok(false);
+    }
+    let body = &*context.body;
+    for &b in &body.layout {
+        let mut i = body.blocks[b as usize].first;
+        while i != kNoId {
+            if is_eh_instruction(body.instructions[i as usize].op) {
+                return Ok(false);
+            }
+            i = body.instructions[i as usize].next;
+        }
+    }
+    let entry = body.layout[0];
+    let mut seen: Vec<(ColdTailKey, BlockId)> = Vec::new();
+    let mut remap: Vec<BlockId> = Vec::new();
+    let mut any_dup = false;
+    for &b in &body.layout {
+        if b == entry {
+            continue;
+        }
+        let Some(key) = cold_tail_key(body, b) else {
+            continue;
+        };
+        if let Some(&(_, canon)) = seen.iter().find(|&&(k, _)| k == key) {
+            if remap.is_empty() {
+                vector::assign(&mut remap, body.blocks.len(), kNoId)?;
+            }
+            remap[b as usize] = canon;
+            any_dup = true;
+        } else if seen.len() < 64 {
+            vector::push(&mut seen, (key, b))?;
+        }
+    }
+    if !any_dup {
+        return Ok(false);
+    }
+    let body = &mut *context.body;
+    let mut changed = false;
+    for at in 0..body.layout.len() {
+        let b = body.layout[at];
+        if remap[b as usize] != kNoId {
+            continue;
+        }
+        let last = body.blocks[b as usize].last;
+        if last == kNoId {
+            continue;
+        }
+        let term = &mut body.instructions[last as usize];
+        let operands = &mut body.operands;
+        for_each_successor_mut(operands, term, |target| {
+            let mapped = remap[*target as usize];
+            if mapped != kNoId && mapped != *target {
+                *target = mapped;
+                changed = true;
+            }
+            Ok::<(), BadAlloc>(())
+        })?;
+    }
+    if changed {
+        context.invalidate_cfg();
+    }
+    Ok(changed)
 }

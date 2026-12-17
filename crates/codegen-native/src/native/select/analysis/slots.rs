@@ -761,7 +761,16 @@ impl<'q> Selecting<'q> {
                             return Ok(());
                         }
                         let src = this.resolve(inst.ops[0]);
-                        if src.kind == ValueKind::Integer
+                        let hold_wide_int = this.state_.level_ >= 3
+                            && !this.state_.i386_
+                            && src.kind == ValueKind::Integer
+                            && inst.r#type.kind() == TypeKind::I64
+                            && {
+                                let raw = this.literal(src).low;
+                                raw as i32 as u64 != raw
+                            };
+                        if !hold_wide_int
+                            && src.kind == ValueKind::Integer
                             && (inst.r#type.is_integer() || inst.r#type.is_pointer())
                             && inst.r#type.kind() != TypeKind::I128
                         {
