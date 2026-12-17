@@ -192,8 +192,7 @@ impl Lower<'_> {
                 signature.result,
                 signature.never,
             );
-            self.program.signatures[id.index()].result_bytes =
-                self.program.signatures[ordinary.index()].result_bytes;
+            self.program.copy_signature_facts(ordinary, id, None, None);
             id
         })
     }

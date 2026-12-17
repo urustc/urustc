@@ -101,11 +101,18 @@ impl ObjectWriter {
                 else {
                     continue;
                 };
-                hook.require(&hook_name, params, result, false)?;
                 let mut default_params = params.to_vec();
                 default_params[alignment] = I64;
+                let indirect_align = hook.require(&hook_name, params, result, false).is_ok();
+                if !indirect_align {
+                    hook.require(&hook_name, &default_params, result, false)?;
+                }
                 fallback.require(&default_name, &default_params, result, false)?;
-                let body = wrapper(hook, Some(fallback.symbol), Some(alignment as u32));
+                let body = wrapper(
+                    hook,
+                    Some(fallback.symbol),
+                    indirect_align.then_some(alignment as u32),
+                );
                 self.context.define_runtime(hook, binding, body)?;
                 self.definitions.insert(hook.symbol);
             }

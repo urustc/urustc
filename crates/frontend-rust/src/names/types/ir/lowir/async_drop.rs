@@ -61,13 +61,21 @@ impl Lower<'_> {
         let input = Operand::parameter(1);
         let field = output.offset(&mut build, self.layouts.tuple_offset(storage, 1));
         if self.wide_reference(reference) {
-            let layout = self.layouts.get(reference).unwrap();
-            build.copy_object(
-                layout.size,
-                layout.align(),
-                Memory::Pointer(input),
-                field.memory,
-            );
+            if self
+                .program
+                .params(&self.program.signatures[signature.index()])[1]
+                == Ty::I128
+            {
+                build.store_memory(Ty::I128, input, field.memory);
+            } else {
+                let layout = self.layouts.get(reference).unwrap();
+                build.copy_object(
+                    layout.size,
+                    layout.align(),
+                    Memory::Pointer(input),
+                    field.memory,
+                );
+            }
         } else {
             build.store_memory(Ty::Ptr, input, field.memory);
         }

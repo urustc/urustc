@@ -773,6 +773,12 @@ loops for both integer (`copy_dst_bound_u32`) and floating-point
 (`copy_dst_bound_f64`) elements with an overlap guard while keeping
 volatile copies intact in `volatile_copy_dst_bound`.
 
+In `674-wide-aggregate-slots-and-inline`, split 8-byte aligned `i128`
+accesses on private aggregate slots so wide register-pair slice helpers
+(`slice_pair_inline`, `select_wide_inline`) promote and inline cleanly,
+fold split-and-repacked `i128` round trips in `repack_passthrough`, and
+keep volatile `i128` slot accesses intact in `volatile_wide_kept`.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

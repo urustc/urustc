@@ -28,8 +28,8 @@ mod object;
 mod output;
 mod pointers;
 mod references;
-mod result_places;
 mod remainder;
+mod result_places;
 mod scalar;
 mod unsized_place;
 mod unwind;
@@ -1042,29 +1042,41 @@ impl Lower<'_> {
         };
         let parameters = prefix.iter().chain(tuple);
         let unsized_parameters = !self.source.types.function_io_sized(ty);
-        let id = if unsized_parameters
-            || self.source.types.has_aggregate_storage()
-            || self.indirect(result)
-            || parameters.clone().any(|&ty| self.indirect(ty))
-        {
+        let id = {
             let has_result = self.indirect(result);
             let mut scratch = std::mem::take(&mut self.parameter_types);
+            let start = self.program.parameters.len() as u32;
+            let rust_abi = matches!(abi, Abi::Rust | Abi::RustCall);
             scratch.extend(has_result.then_some(Ty::Ptr));
-            if unsized_parameters {
-                for &param in parameters {
-                    if self.source.types.sized(param) {
-                        let ty = self.abi_type(param);
-                        scratch.extend((ty != Ty::Void).then_some(ty));
-                    } else {
-                        scratch.extend([Ty::Ptr, self.unsized_metadata_type(param)]);
+            for &param in parameters {
+                if unsized_parameters && !self.source.types.sized(param) {
+                    scratch.extend([Ty::Ptr, self.unsized_metadata_type(param)]);
+                } else {
+                    let param_ty = self.abi_type(param);
+                    if param_ty != Ty::Void {
+                        if rust_abi && param_ty == Ty::Ptr {
+                            let bytes = if self.indirect(param) {
+                                self.object_layout(param).map_or(0, |layout| layout.size)
+                            } else {
+                                let revealed = self.source.types.revealed(param).unwrap_or(param);
+                                match self.source.types.get(revealed) {
+                                    Shape::Reference(_, _, target)
+                                        if !self.wide_pointer(revealed) =>
+                                    {
+                                        self.layouts.get(target).map_or(0, |layout| layout.size)
+                                    }
+                                    _ => 0,
+                                }
+                            };
+                            if bytes != 0 {
+                                self.program
+                                    .param_object_bytes
+                                    .insert(start + scratch.len() as u32, bytes);
+                            }
+                        }
+                        scratch.push(param_ty);
                     }
                 }
-            } else {
-                scratch.extend(
-                    parameters
-                        .map(|&param| self.abi_type(param))
-                        .filter(|&ty| ty != Ty::Void),
-                );
             }
             let result_ty = if has_result {
                 Ty::Void
@@ -1077,17 +1089,18 @@ impl Lower<'_> {
             self.parameter_types = scratch;
             // Ordinary Rust aggregate calls allocate a fresh output slot
             // and pass its address before the explicit arguments.
-            if has_result && matches!(abi, Abi::Rust | Abi::RustCall) {
-                self.program.signatures[id.index()].result_bytes =
-                    self.object_layout(result).unwrap().size;
+            if rust_abi {
+                if has_result {
+                    self.program.signatures[id.index()].result_bytes =
+                        self.object_layout(result).unwrap().size;
+                } else if result != NEVER
+                    && result_ty == Ty::Ptr
+                    && self.layouts.nonnull_pointer(&self.source.types, result)
+                {
+                    self.program.signatures[id.index()].returns_nonnull = true;
+                }
             }
             id
-        } else {
-            let params = parameters
-                .map(|param| self.native[param.index()].unwrap().0)
-                .filter(|&ty| ty != Ty::Void);
-            self.program
-                .signature(params, self.ty(result).0, result == NEVER)
         };
         self.signatures[ty.index()] = Some(id);
         id

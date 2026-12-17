@@ -83,39 +83,108 @@ impl Lower<'_> {
 
     // A register load must cover only initialized fields. In particular,
     // never read padding, a union's inactive bytes or an enum payload.
+    fn initialized_bits(&self, ty: TypeId) -> Option<u32> {
+        let types = &self.source.types;
+        let ty = types.revealed(ty).unwrap_or(ty);
+        if let Some(layout) = self.layouts.get(ty) {
+            if !layout.inhabited() {
+                return None;
+            }
+            if layout.size == 0 {
+                return Some(0);
+            }
+        }
+        if self.wide_pointer(ty) {
+            return Some(128);
+        }
+        let base = types.storage_base(ty);
+        match types.get(base) {
+            Shape::Primitive(Primitive::Integer(kind)) => Some(kind.width()),
+            Shape::Primitive(Primitive::Char) => Some(32),
+            Shape::Primitive(Primitive::Bool) => Some(8),
+            Shape::Pointer(..) | Shape::Reference(..) | Shape::Function { .. } => Some(64),
+            Shape::Array(element, length) => {
+                let layout = self.layouts.get(base)?;
+                let count = u32::try_from(array_length(length)).ok()?;
+                let elem_bits = self.initialized_bits(element)?;
+                let total = count.checked_mul(elem_bits)?;
+                (u64::from(total) == layout.size.checked_mul(8)?).then_some(total)
+            }
+            Shape::Aggregate(..) | Shape::Tuple(_) => {
+                if let Some(tag) = self.scalar_tag(base, true) {
+                    return Some(tag.width());
+                }
+                self.integer_record(base).map(Ty::width)
+            }
+            _ => None,
+        }
+    }
+
+    fn packed_nullable_16(
+        &self,
+        ty: TypeId,
+        nullable: crate::names::types::layout::Nullable,
+    ) -> bool {
+        let Shape::Aggregate(_, id, ..) = self.source.types.get(ty) else {
+            return false;
+        };
+        let aggregates = &self.source.aggregates;
+        let nominal = &aggregates.nominals[id as usize];
+        if !nominal.is_enum
+            || nominal.is_union
+            || nominal.repr.c
+            || (nominal.projected_fields && !aggregates.has_applied_fields(ty))
+        {
+            return false;
+        }
+        let fields = aggregates.variants[nullable.primary as usize]
+            .fields
+            .clone();
+        let bits = fields
+            .map(|field| aggregates.field_type(ty, field))
+            .try_fold(0u32, |acc, field| {
+                acc.checked_add(self.initialized_bits(field)?)
+            });
+        bits == Some(128)
+    }
+
     pub(super) fn integer_record(&self, ty: TypeId) -> Option<Ty> {
         let types = &self.source.types;
+        let ty = types.revealed(ty).unwrap_or(ty);
+        if self.wide_pointer(ty) {
+            return Some(Ty::I128);
+        }
         let shape = types.get(ty);
-        if !matches!(shape, Shape::Tuple(_) | Shape::Aggregate(..)) {
+        if !matches!(
+            shape,
+            Shape::Tuple(_) | Shape::Aggregate(..) | Shape::Array(..)
+        ) {
             return None;
         }
         let layout = self.layouts.get(ty)?;
+        if !layout.inhabited() {
+            return None;
+        }
         let word = match layout.size {
             1 => Ty::U8,
             2 => Ty::U16,
             4 => Ty::U32,
             8 => Ty::I64,
+            16 => Ty::I128,
             _ => return None,
         };
-        let add = |bits, field| {
-            let base = types.storage_base(field);
-            let width = match types.get(base) {
-                Shape::Primitive(Primitive::Integer(kind)) => kind.width(),
-                Shape::Primitive(Primitive::Char) => 32,
-                Shape::Primitive(Primitive::Bool) => 8,
-                Shape::Aggregate(..) | Shape::Tuple(_) => self.integer_record(base)?.width(),
-                _ => return None,
-            };
-            Some(bits + width)
-        };
+        let add = |bits: u32, field| bits.checked_add(self.initialized_bits(field)?);
         let bits = match shape {
             Shape::Tuple(fields) => types.lists.get(fields).iter().copied().try_fold(0, add)?,
+            Shape::Array(element, length) => {
+                let count = u32::try_from(array_length(length)).ok()?;
+                count.checked_mul(self.initialized_bits(element)?)?
+            }
             Shape::Aggregate(_, id, ..) => {
                 let aggregates = &self.source.aggregates;
                 let nominal = &aggregates.nominals[id as usize];
                 if nominal.is_enum
                     || nominal.is_union
-                    || nominal.repr.c
                     || nominal.projected_fields && !aggregates.has_applied_fields(ty)
                     || layout.vector()
                 {
@@ -135,12 +204,13 @@ impl Lower<'_> {
     }
 
     pub(super) fn abi_tag(&self, ty: TypeId) -> Option<Ty> {
-        if self.compact_layout
-            && let Some(word) = self.integer_record(ty)
-        {
-            return Some(word);
+        if let Some(tag) = self.scalar_tag(ty, self.compact_layout) {
+            return Some(tag);
         }
-        self.scalar_tag(ty, self.compact_layout)
+        if self.compact_layout {
+            return self.integer_record(ty);
+        }
+        None
     }
 
     pub(super) fn declared_tag(&self, ty: TypeId) -> Option<Ty> {
@@ -154,7 +224,13 @@ impl Lower<'_> {
         if let Some(nullable) = self.layouts.nullable.get(&ty) {
             let native = self.carrier_type(nullable.carrier.base);
             let layout = self.layouts.get(ty).unwrap();
-            return (layout.size == u64::from(native.width().div_ceil(8))).then_some(native);
+            if layout.size == u64::from(native.width().div_ceil(8)) {
+                return Some(native);
+            }
+            if compact && layout.size == 16 && self.packed_nullable_16(ty, *nullable) {
+                return Some(Ty::I128);
+            }
+            return None;
         }
         let Shape::Aggregate(_, id, _, _) = self.source.types.get(ty) else {
             return None;
@@ -712,6 +788,11 @@ impl Lower<'_> {
             return;
         };
         let _carrier = self.store_tag(build, slot, ty, layout, variant);
+        let nonnull_niche = self.layouts.nullable.get(&ty).is_some_and(|niche| {
+            variant == niche.primary
+                && niche.carrier.invalid() == 0
+                && self.carrier_type(niche.carrier.base) == Ty::Ptr
+        });
         let range = self.source.aggregates.variants[variant as usize]
             .fields
             .clone();
@@ -731,15 +812,45 @@ impl Lower<'_> {
             let value = self.field_values[ordinal].unwrap();
             if let Some(operand) = self.values[value.index()] {
                 self.require_nonzero(build, field, operand);
-                // Preserve the reference fact only on the active data arm.
+                // Preserve the non-null fact only on the active data arm.
                 // The same storage can hold a null discriminator on other arms.
-                if _carrier == Some(ty)
-                    && native == Ty::Ptr
-                    && matches!(self.source.types.get(ty), Shape::Reference(..))
-                {
+                if nonnull_niche && offset == 0 && native == Ty::Ptr {
                     let reference = build.nonnull(operand);
                     build.store_memory(native, reference, target.memory);
                     continue;
+                }
+            }
+            if nonnull_niche && offset == 0 && self.values[value.index()].is_none() {
+                if let Some(field_layout) = self.object_layout(ty) {
+                    let written = matches!(
+                        self.result_places.get(value.index()),
+                        Some(result_places::Destination::Written)
+                    );
+                    if !written && self.wide_pointer(ty) {
+                        let source = self.objects[&value];
+                        let ptr = build.load(Ty::Ptr, source);
+                        let ptr = build.nonnull(ptr);
+                        build.store_memory(Ty::Ptr, ptr, target.memory);
+                        let meta_src = Address::slot(source, 8).offset(build, 8);
+                        let meta = build.load_memory(Ty::I64, meta_src.memory);
+                        let meta_dst = target.offset(build, 8);
+                        build.store_memory(Ty::I64, meta, meta_dst.memory);
+                        continue;
+                    }
+                    if !written && field_layout.size == 8 {
+                        let source = self.objects[&value];
+                        let ptr = build.load(Ty::Ptr, source);
+                        let ptr = build.nonnull(ptr);
+                        build.store_memory(Ty::Ptr, ptr, target.memory);
+                        continue;
+                    }
+                    if field_layout.size >= 8 {
+                        self.store_value(build, ty, value, target);
+                        let ptr = build.load_memory(Ty::Ptr, target.memory);
+                        let ptr = build.nonnull(ptr);
+                        build.store_memory(Ty::Ptr, ptr, target.memory);
+                        continue;
+                    }
                 }
             }
             self.store_value(build, ty, value, target);
@@ -960,7 +1071,17 @@ impl Lower<'_> {
                 .start;
             if let Some(bits) = nullable.encoded(first, variant, native.width()) {
                 let invalid = build.niche_value(native, bits);
-                build.store(native, invalid, slot);
+                if self.compact_layout && layout.size == 16 && self.abi_tag(ty) == Some(Ty::I128) {
+                    let zero = build.int(0);
+                    if native.width() < 64 {
+                        build.store(Ty::I64, zero, slot);
+                    }
+                    build.store(native, invalid, slot);
+                    let tail = Address::slot(slot, layout.align()).offset(build, 8);
+                    build.store_memory(Ty::I64, zero, tail.memory);
+                } else {
+                    build.store(native, invalid, slot);
+                }
             } else {
                 carrier = Some(nullable.carrier.base);
             }

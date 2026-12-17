@@ -1280,7 +1280,7 @@ pub(super) fn inline_return(
         return Ok(true);
     }
     let mut value = returned.ops[0];
-    if !phi_type(call.r#type) {
+    if !inline_return_type(call.r#type) {
         return Ok(false);
     }
     if value.is(ValueKind::Temp) {
@@ -1332,7 +1332,7 @@ pub(super) fn clone_call(
         && kb.layout.len() == 1
         && last.op == Opcode::Return
         && (call.result == kNoId
-            || (phi_type(call.r#type)
+            || (inline_return_type(call.r#type)
                 && !last.ops[0].is(ValueKind::Slot)
                 && !last.ops[0].is(ValueKind::Symbol)
                 && (!last.ops[0].is(ValueKind::Temp)

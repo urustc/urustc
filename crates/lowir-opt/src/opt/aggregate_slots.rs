@@ -124,6 +124,13 @@ fn split_word(f: Field, size: u64) -> bool {
         && f.offset / 8 < 63
         && f.offset + 12 <= size
 }
+// An 8-byte aligned i128 spans two adjacent eightbyte chunks.
+fn split_wide(f: Field, size: u64) -> bool {
+    f.r#type.kind() == TypeKind::I128
+        && f.offset.is_multiple_of(8)
+        && f.offset / 8 < 63
+        && f.offset + 16 <= size
+}
 
 // A six-byte record, for example, can use a four-byte field and a
 // two-byte field. Keep the ordinary eightbyte masks for full chunks.
@@ -201,7 +208,7 @@ fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAll
     for i in 0..facts.fields.len() {
         let f = facts.fields[i];
         let end = f.offset.wrapping_add(storage_bytes(f.r#type));
-        if split_word(f, size)
+        if (split_word(f, size) || split_wide(f, size))
             && !facts.partial
             && facts.indexed.is_empty()
             && (!facts.spans.is_empty() || facts.forced != 0)
@@ -220,7 +227,16 @@ fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAll
                 if f.offset / 8 >= 64 || g.offset / 8 >= 64 {
                     return Ok(false);
                 }
-                needed |= (1u64 << (f.offset / 8)) | (1u64 << (g.offset / 8));
+                needed |= if split_word(f, size) || split_wide(f, size) {
+                    3u64 << (f.offset / 8)
+                } else {
+                    1u64 << (f.offset / 8)
+                };
+                needed |= if split_word(g, size) || split_wide(g, size) {
+                    3u64 << (g.offset / 8)
+                } else {
+                    1u64 << (g.offset / 8)
+                };
             }
             j += 1;
         }
@@ -241,7 +257,8 @@ fn widen_integer_fields(facts: &mut SlotFacts, size: u64) -> Result<bool, BadAll
         for f in &facts.fields {
             if f.offset < end
                 && f.offset.wrapping_add(storage_bytes(f.r#type)) > start
-                && !(split_word(*f, size) && (needed >> (f.offset / 8)) & 3 == 3)
+                && !((split_word(*f, size) || split_wide(*f, size))
+                    && (needed >> (f.offset / 8)) & 3 == 3)
                 && (!(f.r#type.is_integer()
                     || f.r#type.is_pointer()
                     || f.r#type.kind() == TypeKind::F32
@@ -1666,6 +1683,44 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
             *prev = crate::compat::cpp_try!(self.emit(block, *prev, shift, wide));
             bits = Value::temp(self.function.body().instructions[*prev as usize].result);
         }
+        if original.r#type.kind() == TypeKind::I128 && offset == f.offset {
+            let wide128 = original.r#type;
+            let mut lo_ext = make_instruction(Opcode::Convert, wide128);
+            lo_ext.sub = ConvertOp::ZExt.0;
+            lo_ext.ops[0] = bits;
+            set_convert_source_type(&mut lo_ext, wide);
+            lo_ext.location = original.location;
+            *prev = self.emit(block, *prev, lo_ext, wide128)?;
+            let lo_w = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut high = make_instruction(Opcode::Load, wide);
+            high.ops[0] = Value::slot(self.first_field[slot as usize] + k + 1);
+            high.location = original.location;
+            *prev = self.emit(block, *prev, high, wide)?;
+            let hi_v = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut hi_ext = make_instruction(Opcode::Convert, wide128);
+            hi_ext.sub = ConvertOp::ZExt.0;
+            hi_ext.ops[0] = hi_v;
+            set_convert_source_type(&mut hi_ext, wide);
+            hi_ext.location = original.location;
+            *prev = self.emit(block, *prev, hi_ext, wide128)?;
+            let hi_w = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut shift = make_instruction(Opcode::Binary, wide128);
+            shift.sub = BinaryOp::Shl.0;
+            shift.ops[0] = hi_w;
+            shift.ops[1] = integer_value(self.function.body_mut(), integer_literal(64))?;
+            shift.location = original.location;
+            *prev = self.emit(block, *prev, shift, wide128)?;
+            let hi_s = Value::temp(self.function.body().instructions[*prev as usize].result);
+            let mut merge = make_instruction(Opcode::Binary, wide128);
+            merge.sub = BinaryOp::Or.0;
+            merge.ops[0] = lo_w;
+            merge.ops[1] = hi_s;
+            merge.location = original.location;
+            merge.result = original.result;
+            merge.next = original.next;
+            self.function.body_mut().instructions[id as usize] = merge;
+            return Ok(());
+        }
         // The shift above extracted the low half. Merge the low 32 bits
         // of the next word into the upper half of the result.
         if original.r#type.kind() == TypeKind::I64 && offset == f.offset + 4 {
@@ -1730,6 +1785,53 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         offset: u64,
     ) -> Result<(), BadAlloc> {
         let original = self.function.body().instructions[id as usize];
+        if original.r#type.kind() == TypeKind::I128 && offset.is_multiple_of(8) {
+            let k = self.packed_field(slot, offset);
+            let word = self.analysis.facts[slot as usize].fields[k as usize].r#type;
+            let lo_slot = Value::slot(self.first_field[slot as usize].wrapping_add(k));
+            let hi_slot = Value::slot(self.first_field[slot as usize].wrapping_add(k + 1));
+            let (lo_val, hi_val) = if original.ops[0].is(ValueKind::Integer) {
+                let lit = self.function.body().literals[original.ops[0].index as usize];
+                let lo = integer_value(self.function.body_mut(), integer_literal(lit.low as i64))?;
+                let hi = integer_value(self.function.body_mut(), integer_literal(lit.high as i64))?;
+                (lo, hi)
+            } else {
+                let mut lo_tr = make_instruction(Opcode::Convert, word);
+                lo_tr.sub = ConvertOp::Trunc.0;
+                lo_tr.ops[0] = original.ops[0];
+                set_convert_source_type(&mut lo_tr, original.r#type);
+                lo_tr.location = original.location;
+                *prev = self.emit(block, *prev, lo_tr, word)?;
+                let lo = Value::temp(self.function.body().instructions[*prev as usize].result);
+                let mut shift = make_instruction(Opcode::Binary, original.r#type);
+                shift.sub = BinaryOp::UShr.0;
+                shift.ops[0] = original.ops[0];
+                shift.ops[1] = integer_value(self.function.body_mut(), integer_literal(64))?;
+                shift.location = original.location;
+                *prev = self.emit(block, *prev, shift, original.r#type)?;
+                let shifted = Value::temp(self.function.body().instructions[*prev as usize].result);
+                let mut hi_tr = make_instruction(Opcode::Convert, word);
+                hi_tr.sub = ConvertOp::Trunc.0;
+                hi_tr.ops[0] = shifted;
+                set_convert_source_type(&mut hi_tr, original.r#type);
+                hi_tr.location = original.location;
+                *prev = self.emit(block, *prev, hi_tr, word)?;
+                let hi = Value::temp(self.function.body().instructions[*prev as usize].result);
+                (lo, hi)
+            };
+            let mut lo_st = make_instruction(Opcode::Store, word);
+            lo_st.ops[0] = lo_val;
+            lo_st.ops[1] = lo_slot;
+            lo_st.location = original.location;
+            *prev = self.emit(block, *prev, lo_st, Type::scalar(TypeKind::Void))?;
+            let mut hi_st = make_instruction(Opcode::Store, word);
+            hi_st.ops[0] = hi_val;
+            hi_st.ops[1] = hi_slot;
+            hi_st.location = original.location;
+            hi_st.next = original.next;
+            self.function.body_mut().instructions[id as usize] = hi_st;
+            return Ok(());
+        }
         if original.r#type.kind() == TypeKind::I64 && offset % 8 == 4 {
             // Reuse the masked store for both halves. The first shift
             // discards the high bits and the second zeroes them.

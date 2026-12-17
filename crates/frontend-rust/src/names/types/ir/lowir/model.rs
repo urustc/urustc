@@ -77,6 +77,7 @@ impl SignatureId {
 
 pub(super) struct Signature {
     pub(super) result_bytes: u64,
+    pub(super) returns_nonnull: bool,
     pub(super) params: Range<u32>,
     pub(super) result: Ty,
     pub(super) never: bool,
@@ -167,6 +168,7 @@ pub(crate) struct Program {
     pub(super) parameters: Vec<Ty>,
     pub(super) object_params: HashMap<u32, ObjectAbi>,
     pub(super) object_results: HashMap<SignatureId, ObjectAbi>,
+    pub(super) param_object_bytes: HashMap<u32, u64>,
 }
 
 impl Program {
@@ -335,6 +337,7 @@ impl Program {
             SignatureId(NonZeroU32::new((self.signatures.len() + 1).try_into().unwrap()).unwrap());
         self.signatures.push(Signature {
             result_bytes: 0,
+            returns_nonnull: false,
             params: start..end,
             result,
             never,
@@ -342,6 +345,42 @@ impl Program {
             foreign_wide_float: false,
         });
         id
+    }
+
+    pub(super) fn copy_signature_facts(
+        &mut self,
+        from: SignatureId,
+        to: SignatureId,
+        skip_to: Option<usize>,
+        insert_at: Option<usize>,
+    ) {
+        let (result_bytes, returns_nonnull, from_params, to_start, to_len) = {
+            let src = &self.signatures[from.index()];
+            let dst = &self.signatures[to.index()];
+            (
+                src.result_bytes,
+                src.returns_nonnull,
+                src.params.clone(),
+                dst.params.start,
+                dst.params.len(),
+            )
+        };
+        let dst = &mut self.signatures[to.index()];
+        dst.result_bytes = result_bytes;
+        dst.returns_nonnull = returns_nonnull;
+        for (i, src_idx) in from_params.enumerate() {
+            let dst_offset = match insert_at {
+                Some(pos) if i >= pos => i + 1,
+                _ => i,
+            };
+            if skip_to == Some(dst_offset) || dst_offset >= to_len {
+                continue;
+            }
+            if let Some(&bytes) = self.param_object_bytes.get(&src_idx) {
+                self.param_object_bytes
+                    .insert(to_start + dst_offset as u32, bytes);
+            }
+        }
     }
 
     pub(super) fn params(&self, signature: &Signature) -> &[Ty] {
@@ -550,10 +589,7 @@ pub(super) enum Inst {
     Index(Operand, Ty, Operand, Operand),
     CopyObj(u32),
     Atomic(u32),
-    AtomicFence {
-        order: u8,
-        signal: bool,
-    },
+    AtomicFence { order: u8, signal: bool },
     BlackBox(Operand),
     StreamingMove(StreamingMove, Operand, Operand),
     AssemblyFlags(bool, Operand),

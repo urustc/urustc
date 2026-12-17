@@ -53,29 +53,50 @@ impl Symbols {
             let signature = format!("({params}) -> {result}");
             let default_params =
                 params.replace(&format!("%p{align} : ptr"), &format!("%p{align} : i64"));
+            let default_signature = format!("({default_params}) -> {result}");
+            let indirect_align = symbol.signature == signature;
             if symbol.kind != "function"
                 || default.kind != "function"
-                || symbol.signature != signature
-                || default.signature != format!("({default_params}) -> {result}")
+                || (!indirect_align && symbol.signature != default_signature)
+                || default.signature != default_signature
             {
                 return Err(io::Error::other(format!(
                     "incompatible Rust allocator signature for {hook}"
                 )));
             }
-            // The Rust ABI passes Alignment indirectly. The std defaults
-            // take its underlying alignment as a word.
-            writeln!(
-                out,
-                "function {hook}{signature}{binding} {{\n  block ^entry:"
-            )?;
-            writeln!(out, "    %alignment = load i64 %p{align}")?;
-            if result == "void" {
-                writeln!(out, "    call void {fallback}({args})\n    return void\n}}")?;
-            } else {
+            if indirect_align {
+                // Separate-crate Rust ABI passes Alignment indirectly. The std
+                // defaults take its underlying alignment as a word.
                 writeln!(
                     out,
-                    "    %result = call ptr {fallback}({args})\n    return ptr %result\n}}"
+                    "function {hook}{signature}{binding} {{\n  block ^entry:"
                 )?;
+                writeln!(out, "    %alignment = load i64 %p{align}")?;
+                if result == "void" {
+                    writeln!(out, "    call void {fallback}({args})\n    return void\n}}")?;
+                } else {
+                    writeln!(
+                        out,
+                        "    %result = call ptr {fallback}({args})\n    return ptr %result\n}}"
+                    )?;
+                }
+            } else {
+                let direct_args = args.replace("%alignment", &format!("%p{align}"));
+                writeln!(
+                    out,
+                    "function {hook}{default_signature}{binding} {{\n  block ^entry:"
+                )?;
+                if result == "void" {
+                    writeln!(
+                        out,
+                        "    call void {fallback}({direct_args})\n    return void\n}}"
+                    )?;
+                } else {
+                    writeln!(
+                        out,
+                        "    %result = call ptr {fallback}({direct_args})\n    return ptr %result\n}}"
+                    )?;
+                }
             }
             self.entries.get_mut(&hook).unwrap().defined = true;
         }

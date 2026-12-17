@@ -418,6 +418,7 @@ impl Lower<'_> {
         let arity = abi.params.len() as u32;
         let (result, never) = (abi.result, abi.never);
         let mut build = Builder::new(1);
+        let wide_receiver = !by_value && self.program.params(abi)[receiver as usize] == Ty::I128;
         let (data, table, target_signature) = if by_value {
             // An unsized value already supplies its address and vtable as
             // separate arguments. Only the address passes to the slot.
@@ -436,6 +437,22 @@ impl Lower<'_> {
                 Operand::parameter(receiver + 1),
                 target,
             )
+        } else if wide_receiver {
+            let mut parameters = std::mem::take(&mut self.parameter_types);
+            parameters.extend_from_slice(
+                &self.program.parameters[abi.params.start as usize..abi.params.end as usize],
+            );
+            parameters[receiver as usize] = Ty::Ptr;
+            let target = self.program.signature(parameters.drain(..), result, never);
+            self.program
+                .copy_signature_facts(signature, target, Some(receiver as usize), None);
+            self.parameter_types = parameters;
+            let slot = build.object(16, 8);
+            build.store(Ty::I128, Operand::parameter(receiver), slot);
+            let data = build.load(Ty::Ptr, slot);
+            let metadata = Address::slot(slot, 8).offset(&mut build, 8);
+            let table = build.load_memory(Ty::Ptr, metadata.memory);
+            (data, table, target)
         } else {
             let mut object = Operand::parameter(receiver);
             for _ in 0..method.callable_layers.unwrap_or(0) {
@@ -497,6 +514,12 @@ impl Lower<'_> {
             self.program.parameters[abi.params.start as usize..abi.params.end as usize].to_vec();
         params.insert(receiver as usize, Ty::Ptr);
         let body_signature = self.program.signature(params, result, never);
+        self.program.copy_signature_facts(
+            inner,
+            body_signature,
+            Some(receiver as usize),
+            Some(receiver as usize),
+        );
         let owned = match target.receiver {
             CallableReceiver::Owned { environment, .. } => {
                 Some(self.layouts.get(environment).unwrap())
@@ -584,6 +607,12 @@ impl Lower<'_> {
         }
         let arity = parameters.len() as u32;
         let signature = self.program.signature(parameters.drain(..), result, never);
+        self.program.copy_signature_facts(
+            inner,
+            signature,
+            Some(receiver as usize),
+            (receiver_abi == Ty::Void).then_some(receiver as usize),
+        );
         self.parameter_types = parameters;
         let mut build = Builder::new(1);
         let data = Operand::parameter(receiver);

@@ -53,7 +53,7 @@ impl Lower<'_> {
             unreachable!()
         };
         let capture = self.source.types.lists.get(parameters)[0];
-        if self.integer_record(capture).is_none() {
+        if self.abi_tag(capture).is_none() || self.declared_tag(capture).is_some() {
             return id;
         }
         let abi = &self.program.signatures[id.index()];
@@ -63,10 +63,8 @@ impl Lower<'_> {
         let adjusted =
             self.program
                 .signature(self.parameter_types.drain(..), abi.result, abi.never);
-        {
-            self.program.signatures[adjusted.index()].result_bytes =
-                self.program.signatures[id.index()].result_bytes;
-        }
+        self.program
+            .copy_signature_facts(id, adjusted, Some(receiver as usize), None);
         adjusted
     }
 

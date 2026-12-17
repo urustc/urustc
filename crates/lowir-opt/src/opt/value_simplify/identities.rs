@@ -1347,6 +1347,102 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 return Ok(true);
             }
         }
+        if op == BinaryOp::Or
+            && r#type.kind() == TypeKind::I128
+            && x.is(ValueKind::Temp)
+            && y.is(ValueKind::Temp)
+        {
+            let strip_plain_copy = |mut v: Value| -> Value {
+                for _ in 0..4 {
+                    let Some(d) = self.producer(v) else {
+                        break;
+                    };
+                    if d.op == Opcode::Copy
+                        && d.flags == 0
+                        && storage_bytes(d.r#type) == 8
+                        && d.ops[0].is(ValueKind::Temp)
+                        && storage_bytes(self.c.body.temps[d.ops[0].index as usize].r#type) == 8
+                    {
+                        v = d.ops[0];
+                    } else {
+                        break;
+                    }
+                }
+                v
+            };
+            let wide_trunc_src = |v: Value| -> Option<Value> {
+                let d = self.producer(strip_plain_copy(v))?;
+                if d.op == Opcode::Convert
+                    && ConvertOp(d.sub) == ConvertOp::Trunc
+                    && storage_bytes(d.r#type) == 8
+                    && convert_source_type(&d).kind() == TypeKind::I128
+                {
+                    Some(d.ops[0])
+                } else {
+                    None
+                }
+            };
+            for (lo_side, hi_side) in [(x, y), (y, x)] {
+                let Some(lo_ext) = self.producer(lo_side) else {
+                    continue;
+                };
+                if lo_ext.op != Opcode::Convert
+                    || ConvertOp(lo_ext.sub) != ConvertOp::ZExt
+                    || storage_bytes(convert_source_type(&lo_ext)) != 8
+                {
+                    continue;
+                }
+                let Some(orig) = wide_trunc_src(lo_ext.ops[0]) else {
+                    continue;
+                };
+                let Some(hi_shl) = self.producer(hi_side) else {
+                    continue;
+                };
+                let mut shift = Constant {
+                    kind: ValueKind::None,
+                    float_kind: TypeKind::Void,
+                    bits: Literal { low: 0, high: 0 },
+                };
+                if hi_shl.op != Opcode::Binary
+                    || BinaryOp(hi_shl.sub) != BinaryOp::Shl
+                    || !self.constant(hi_shl.ops[1], r#type, &mut shift)
+                    || shift.bits.high != 0
+                    || shift.bits.low != 64
+                {
+                    continue;
+                }
+                let Some(hi_ext) = self.producer(hi_shl.ops[0]) else {
+                    continue;
+                };
+                if hi_ext.op != Opcode::Convert
+                    || ConvertOp(hi_ext.sub) != ConvertOp::ZExt
+                    || storage_bytes(convert_source_type(&hi_ext)) != 8
+                {
+                    continue;
+                }
+                let Some(hi_ushr_val) = wide_trunc_src(hi_ext.ops[0]) else {
+                    continue;
+                };
+                let Some(hi_ushr) = self.producer(hi_ushr_val) else {
+                    continue;
+                };
+                let mut rshift = Constant {
+                    kind: ValueKind::None,
+                    float_kind: TypeKind::Void,
+                    bits: Literal { low: 0, high: 0 },
+                };
+                if hi_ushr.op == Opcode::Binary
+                    && BinaryOp(hi_ushr.sub) == BinaryOp::UShr
+                    && hi_ushr.ops[0] == orig
+                    && self.constant(hi_ushr.ops[1], r#type, &mut rshift)
+                    && rshift.bits.high == 0
+                    && rshift.bits.low == 64
+                {
+                    *out = orig;
+                    return Ok(true);
+                }
+            }
+        }
         if self.c.level >= 2
             && matches!(op, BinaryOp::Or | BinaryOp::And)
             && x.is(ValueKind::Temp)

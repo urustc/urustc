@@ -14,7 +14,7 @@ impl SourceFiles for Memory {
     fn is_file(&self, path: &Path) -> io::Result<bool> {
         Ok(matches!(
             path.to_str(),
-            Some("/book/main.rs" | "/book/math.rs")
+            Some("/book/main.rs" | "/book/math.rs" | "/book/facts.rs")
         ))
     }
 
@@ -26,6 +26,19 @@ impl SourceFiles for Memory {
             Some("/book/math.rs") => Ok(b"
                 fn split(n: u32) -> (u32, u32) { (n, n) }
                 pub fn double(n: u32) -> u32 { let (a, b) = split(n); a + b }
+            "
+            .to_vec()),
+            Some("/book/facts.rs") => Ok(b"
+                struct Pair { a: u64, b: u64 }
+                #[inline(never)]
+                fn read_ref(p: &Pair) -> &u64 { &p.b }
+                #[inline(never)]
+                fn read_raw(p: *const Pair) -> *const u64 { p as *const u64 }
+                fn main() {
+                    let p = Pair { a: 1, b: 2 };
+                    let _r = read_ref(&p);
+                    let _q = read_raw(&p as *const Pair);
+                }
             "
             .to_vec()),
             _ => Err(io::ErrorKind::NotFound.into()),
@@ -176,4 +189,35 @@ fn pa32_imported_inline_and_cold_hints() {
         }
     }
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reference_param_bytes_and_nonnull_returns() {
+    use urc_lowir::ir_symbol_model_h::{CRM_NONNULL, PPM_DIRECT};
+
+    let args = ["--emit-object", "--object-opt-level=0", "/book/facts.rs"];
+    let result = Request::parse(args.into_iter().map(OsString::from)).and_then(|request| {
+        request.run(&Memory, |program, _, _| {
+            let direct_16 = program
+                .parameters
+                .iter()
+                .filter(|p| p.metadata.pass == PPM_DIRECT && p.metadata.object_bytes == 16)
+                .count();
+            assert_eq!(direct_16, 1, "expected &Pair to state 16 object_bytes");
+            let nonnull_returns = program
+                .signatures
+                .iter()
+                .filter(|s| s.boundary.returns == CRM_NONNULL)
+                .count();
+            assert_eq!(
+                nonnull_returns, 1,
+                "expected &u64 return to state CRM_NONNULL and *const u64 not to"
+            );
+            Ok(())
+        })
+    });
+    if let Err(error) = result {
+        error.report();
+        panic!("failed to lower reference/nonnull facts");
+    }
 }

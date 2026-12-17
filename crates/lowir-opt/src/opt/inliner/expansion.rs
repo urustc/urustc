@@ -454,13 +454,49 @@ fn native_inline_instruction_cost(
         });
     }
     if inst.r#type.kind() == TypeKind::I128 {
+        let is_shift64 = |v: Value| -> bool {
+            v.is(ValueKind::Integer)
+                && body.literals[v.index as usize].low == 64
+                && body.literals[v.index as usize].high == 0
+        };
+        let is_low64 = |v: Value| -> bool {
+            if v.is(ValueKind::Integer) {
+                return body.literals[v.index as usize].high == 0;
+            }
+            if v.is(ValueKind::Temp)
+                && v.index >= body.parameter_count
+                && let Some(def) = linked(walk_extent(body), body.temps[v.index as usize].def)
+            {
+                return def.op == Opcode::Convert
+                    && ConvertOp(def.sub) == ConvertOp::ZExt
+                    && convert_source_type(def).is_integer()
+                    && storage_bytes(convert_source_type(def)) <= 8;
+            }
+            false
+        };
+        let is_high64 = |v: Value| -> bool {
+            if v.is(ValueKind::Integer) {
+                return body.literals[v.index as usize].low == 0;
+            }
+            if v.is(ValueKind::Temp)
+                && v.index >= body.parameter_count
+                && let Some(def) = linked(walk_extent(body), body.temps[v.index as usize].def)
+            {
+                return def.op == Opcode::Binary
+                    && BinaryOp(def.sub) == BinaryOp::Shl
+                    && is_shift64(def.ops[1]);
+            }
+            false
+        };
         return Ok(match inst.op {
             Opcode::Const | Opcode::Load | Opcode::Store => 2,
             Opcode::Compare => 4,
+            Opcode::Select => 4,
             Opcode::Convert => {
-                if convert_source_type(inst).is_integer()
-                    && matches!(ConvertOp(inst.sub), ConvertOp::ZExt | ConvertOp::SExt)
-                {
+                let from = convert_source_type(inst);
+                if from.is_integer() && ConvertOp(inst.sub) == ConvertOp::ZExt {
+                    if storage_bytes(from) == 8 { 0 } else { 1 }
+                } else if from.is_integer() && ConvertOp(inst.sub) == ConvertOp::SExt {
                     2
                 } else {
                     u32::MAX
@@ -468,8 +504,15 @@ fn native_inline_instruction_cost(
             }
             Opcode::Unary => 3,
             Opcode::Binary => match BinaryOp(inst.sub) {
+                BinaryOp::Or
+                    if (is_low64(inst.ops[0]) && is_high64(inst.ops[1]))
+                        || (is_low64(inst.ops[1]) && is_high64(inst.ops[0])) =>
+                {
+                    0
+                }
                 BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => 2,
                 BinaryOp::Add | BinaryOp::Sub => 3,
+                BinaryOp::Shl | BinaryOp::UShr if is_shift64(inst.ops[1]) => 0,
                 BinaryOp::Shl | BinaryOp::Shr | BinaryOp::UShr => 4,
                 BinaryOp::Mul => 8,
                 _ => 24,
@@ -514,6 +557,12 @@ fn native_inline_instruction_cost(
             if inst.r#type.is_pointer() && from.kind() == TypeKind::I64 {
                 return Ok(0);
             }
+            if ConvertOp(inst.sub) == ConvertOp::Trunc
+                && from.kind() == TypeKind::I128
+                && inst.r#type.kind() == TypeKind::I64
+            {
+                return Ok(0);
+            }
             if from.is_integer() {
                 1
             } else if matches!(from.kind(), TypeKind::F32 | TypeKind::F64) {
@@ -536,6 +585,9 @@ fn phi_type(r#type: Type) -> bool {
         || r#type.kind() == TypeKind::F32
         || r#type.kind() == TypeKind::F64
         || (r#type.is_integer() && r#type.kind() != TypeKind::I128)
+}
+fn inline_return_type(r#type: Type) -> bool {
+    phi_type(r#type) || r#type.kind() == TypeKind::I128
 }
 fn guard_landing(program: &Program, body: &FunctionBody, b: BlockId) -> bool {
     let instrs = walk_extent(body);
@@ -1434,7 +1486,7 @@ impl<
             || shape.r#unsafe
             || shape.eh
             || (handler_code && shape.unwinds)
-            || (call.result != kNoId && !phi_type(call.r#type))
+            || (call.result != kNoId && !inline_return_type(call.r#type))
         {
             return Ok(false);
         }

@@ -234,6 +234,12 @@ impl Unit<'_> {
                     param.classes = classes(object.classes);
                 } else {
                     param.ty = scalar(ty);
+                    if let Some(&bytes) = program
+                        .param_object_bytes
+                        .get(&(signature.params.start + index as u32))
+                    {
+                        param.object_bytes = bytes;
+                    }
                 }
                 param
             })
@@ -241,7 +247,13 @@ impl Unit<'_> {
         let mut boundary = abi::Boundary::default();
         boundary.result_bytes = signature.result_bytes;
         boundary.arity = signature.variadic.into();
-        boundary.returns = signature.never.into();
+        boundary.returns = if signature.never {
+            1
+        } else if signature.returns_nonnull {
+            2
+        } else {
+            0
+        };
         boundary.result_classes = classes(
             program
                 .object_results

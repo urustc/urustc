@@ -304,14 +304,26 @@ impl Lower<'_> {
             let plan = self.source.recipes.get(recipe);
             let input = Operand::parameter(0);
             let (pointer, metadata) = if let Some(metadata) = self.drop_metadata(&plan.kind) {
-                let pair = Address {
-                    memory: Memory::Pointer(input),
-                    align: 8,
-                    metadata: None,
-                };
-                let pointer = build.load_memory(Ty::Ptr, pair.memory);
-                let address = pair.offset(&mut build, 8);
-                (pointer, Some(build.load_memory(metadata, address.memory)))
+                if self
+                    .program
+                    .params(&self.program.signatures[signature.index()])[0]
+                    == Ty::I128
+                {
+                    let slot = build.object(16, 8);
+                    build.store(Ty::I128, input, slot);
+                    let pointer = build.load(Ty::Ptr, slot);
+                    let address = Address::slot(slot, 8).offset(&mut build, 8);
+                    (pointer, Some(build.load_memory(metadata, address.memory)))
+                } else {
+                    let pair = Address {
+                        memory: Memory::Pointer(input),
+                        align: 8,
+                        metadata: None,
+                    };
+                    let pointer = build.load_memory(Ty::Ptr, pair.memory);
+                    let address = pair.offset(&mut build, 8);
+                    (pointer, Some(build.load_memory(metadata, address.memory)))
+                }
             } else {
                 (input, None)
             };
@@ -392,16 +404,25 @@ impl Lower<'_> {
             }
             // Glue receives a split data address and metadata. A Rust Drop
             // implementation expects the ordinary &mut Self representation.
-            let pointer = if let Some(value) = metadata {
+            let (pointer, signature) = if let Some(value) = metadata {
                 let ty = self.drop_metadata(&recipe.kind).unwrap();
                 let slot = build.object(16, 8);
                 references::store_wide_with(slot, pointer, value, ty, build);
-                build.memory_address(Memory::Slot(slot))
+                if self.compact_layout {
+                    (
+                        build.load(Ty::I128, slot),
+                        self.program.signature([Ty::I128], Ty::Void, false),
+                    )
+                } else {
+                    (
+                        build.memory_address(Memory::Slot(slot)),
+                        self.drop_signature(),
+                    )
+                }
             } else {
-                pointer
+                (pointer, self.drop_signature())
             };
             let method = self.addressable_callable(method);
-            let signature = self.drop_signature();
             self.drop_call(
                 build,
                 Callee::Direct(Symbol::Rust(method)),

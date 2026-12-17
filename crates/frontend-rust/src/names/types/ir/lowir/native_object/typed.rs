@@ -86,6 +86,7 @@ pub(super) use urc_lowir::lowir_builder_h::BodyParts as Body;
 #[derive(Default)]
 pub(super) struct Parameter {
     pub(super) ty: u64,
+    pub(super) object_bytes: u64,
     pub(super) classes: u8,
 }
 
@@ -196,6 +197,7 @@ impl Context {
                 name: 0,
                 r#type: Type(p.ty),
                 metadata: ir::ParameterMetadata {
+                    object_bytes: p.object_bytes,
                     classes: p.classes,
                     ..Default::default()
                 },

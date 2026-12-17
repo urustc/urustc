@@ -1,0 +1,80 @@
+function @call_slice_pair(%p0 : ptr, %p1 : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %nn_1 = copy nonnull ptr %p0
+    %v0 = load i64 %nn_1
+    %s1 = binary add i64 %p1, %v0
+    %s2 = binary add i64 %v0, %s1
+    %out = binary add i64 %v0, %s2
+    return i64 %out
+}
+function @repack_passthrough(%p0 : i128) -> i128 [no_inline=yes] {
+  block ^entry:
+    return i128 %p0
+}
+function @call_select_wide(%c0 : i1, %c1 : i1, %a : i128, %b : i128) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = convert trunc i64 i128 %a
+    %t2 = binary ushr i128 %a, 64
+    %t3 = convert trunc i64 i128 %t2
+    %t4 = convert trunc i64 i128 %b
+    %t5 = binary ushr i128 %b, 64
+    %t6 = convert trunc i64 i128 %t5
+    %t7 = select i64 %c0, %t1, %t4
+    %t8 = select i64 %c0, %t3, %t6
+    %t9 = select i64 %c1, %t7, %t1
+    %t10 = select i64 %c1, %t8, %t3
+    %t11 = select i64 %c0, %t9, %t4
+    %t12 = select i64 %c0, %t10, %t6
+    %sum = binary add i64 %t11, %t12
+    return i64 %sum
+}
+function @volatile_wide_kept(%v : i128) -> i64 [no_inline=yes] {
+  slot $s : obj<16x8>
+
+  block ^entry:
+    store volatile i128 %v, $s
+    %a = addr $s
+    %hi = index u8 %a, 8
+    %lo = load volatile i64 $s
+    %up = load volatile i64 %hi
+    %sum = binary add i64 %lo, %up
+    return i64 %sum
+}
+function @main() -> i32 [role=entry] {
+  slot $cell : i64
+
+  block ^entry:
+    store i64 10, $cell
+    %cp = addr $cell
+    %r0 = call i64 @call_slice_pair(%cp, 5)
+    %b0 = cmp ne i64 %r0, 35
+    branch %b0, ^fail, ^c1
+
+  block ^c1:
+    %w2 = call i128 @repack_passthrough(461168601842738790417)
+    %t5 = convert trunc i64 i128 %w2
+    %t6 = binary ushr i128 %w2, 64
+    %t7 = convert trunc i64 i128 %t6
+    %s2 = binary add i64 %t5, %t7
+    %b1 = cmp ne i64 %s2, 42
+    branch %b1, ^fail, ^c2
+
+  block ^c2:
+    %s3 = call i64 @call_select_wide(1, 0, 461168601842738790417, 3689348814741910323300)
+    %b2 = cmp ne i64 %s3, 42
+    branch %b2, ^fail, ^c3
+
+  block ^c3:
+    %s4 = call i64 @call_select_wide(0, 1, 461168601842738790417, 3689348814741910323300)
+    %b3 = cmp ne i64 %s4, 300
+    branch %b3, ^fail, ^c4
+
+  block ^c4:
+    %s5 = call i64 @volatile_wide_kept(3689348814741910323300)
+    %b4 = cmp ne i64 %s5, 300
+    %t16 = convert trunc i32 i64 %b4
+    return i32 %t16
+
+  block ^fail:
+    return i32 1
+}
