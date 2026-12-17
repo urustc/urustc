@@ -1,0 +1,4 @@
+# explicit-outcomes
+# Absorb the private round into its sole caller without losing any steps.
+none(call @round) in @run
+count(call @step) == 1056 in @run

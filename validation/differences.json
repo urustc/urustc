@@ -222,5 +222,12 @@
     "before": "a95c0b87142b298336367595fd632c69daa7e644",
     "after": "455bc96f7276c2225e05c512c240263dd44eafea",
     "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/656-slot-cost.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/700-reference-forwarding-chain.ref",
+    "before": "3c57843fae490a16b95b4326f9d87d25f7f3af9c",
+    "after": "c15636b31a173909bbf251cdf7d715432b7bdfb3",
+    "reason": "At O3 both 13-step loops inline the helper and keep the address-taken accumulator in a phi. The 25-step loops still call their combined helper. All four sums agree with the scalar calculation."
   }
 ]

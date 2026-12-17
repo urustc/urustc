@@ -681,6 +681,23 @@ and return. At O3 select the byte and return value using the same
 comparison and issue the write once. In `separate`, only the chosen
 address may be written.
 
+In `656-slot-cost`, the caller fills a local record and passes its
+address to a hash function. At O3, compute the hash in `local` using
+the original inputs without writing and reloading the record. In
+`borrowed`, the record belongs to the caller of that function.
+
+In `657-inline-tags`, the tag in `small` can be either 2 or 5. Both
+choose the same arm of `dispatch`. At O3 remove the call and branch
+while writing the actual tag once. In `mixed`, tag 6 takes the other arm.
+
+In `658-cold-caller`, inline the ordinary helper inside `cold_caller`
+at O3. Keep the calls to `step` in order. The call from `ordinary`
+to the explicitly cold `rare` should stay out of line.
+
+In `659-single-use`, the expanded `round` is large, but private.
+At O3, move its work into `run`, its only caller. Preserve every
+step in the sequence.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

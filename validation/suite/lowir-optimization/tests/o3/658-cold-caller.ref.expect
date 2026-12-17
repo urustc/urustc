@@ -1,0 +1,4 @@
+# explicit-outcomes
+none(call @mix) in @cold_caller
+count(call @step) == 3 in @cold_caller
+count(call @rare) == 1 in @ordinary

@@ -12,7 +12,7 @@ use super::lowir_model_h::{VectorOp, VectorShape};
 use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use super::optimizer_h::{OptimizerOptions, OptimizerStats};
-use super::scalar_fold_h::{fold_compare, integer_constant, literal_constant};
+use super::scalar_fold_h::{fold_compare, fold_join_compare, integer_constant, literal_constant};
 use super::target_cost_h::{switch_runs, wasm_inline_instruction_cost};
 use super::target_model_h::{is_aarch64, is_wasm};
 use crate::compat::indexed::{BoundCsr, DenseSlice, DenseSliceMut, IndexSpace, OptIdx, ValidIdx};
@@ -685,6 +685,7 @@ fn call_cost_after_constants(
     shape: &Shape,
     caller: &FunctionBody,
     call: &Instruction,
+    consider_join: bool,
     hot: &mut u32,
     unpriced: &mut u32,
 ) -> Result<(), BadAlloc> {
@@ -697,28 +698,36 @@ fn call_cost_after_constants(
     // Valid zero-initialization replaces unread C++ automatic Constant storage.
     let mut argument = EntryCost::default().literal;
     let mut condition = argument;
-    if !literal_constant(
-        caller,
-        caller.operands[call.extra_first.wrapping_add(entry.parameter) as usize],
-        &mut argument,
-    ) {
-        return Ok(());
-    }
-    if !crate::compat::cpp_try!(fold_compare(
-        entry.predicate,
-        entry.r#type,
-        if entry.parameter_left {
-            &argument
+    let actual = caller.operands[call.extra_first.wrapping_add(entry.parameter) as usize];
+    if literal_constant(caller, actual, &mut argument) {
+        let (lhs, rhs) = if entry.parameter_left {
+            (&argument, &entry.literal)
         } else {
-            &entry.literal
-        },
-        if entry.parameter_left {
-            &entry.literal
+            (&entry.literal, &argument)
+        };
+        if !fold_compare(entry.predicate, entry.r#type, lhs, rhs, &mut condition)? {
+            return Ok(());
+        }
+    } else if consider_join && actual.is(ValueKind::Temp) {
+        // The tag may vary while every incoming value takes the same
+        // edge. Use exactly the test that scalar simplification will fold.
+        let Some(def) = caller
+            .instructions
+            .get(caller.temps[actual.index as usize].def as usize)
+        else {
+            return Ok(());
+        };
+        let pred = if entry.parameter_left {
+            entry.predicate
         } else {
-            &argument
-        },
-        &mut condition,
-    )) {
+            swapped(entry.predicate)
+        };
+        let Some(result) = fold_join_compare(caller, def, entry.r#type, pred, &entry.literal)?
+        else {
+            return Ok(());
+        };
+        condition = result;
+    } else {
         return Ok(());
     }
     let side = usize::from(condition.bits.low != 0);
@@ -1191,6 +1200,16 @@ impl<
             [self.program_.functions[symbol.detail as usize].signature as usize];
         sig.boundary.unwind != CUM_NO
     }
+    // Coldness of the caller says nothing about how frequently the
+    // call runs relative to its siblings. Keep checking cold sites and
+    // cold callees, even when optimizing inside a cold function.
+    fn cold_call(&self, caller_flags: u8, callee_flags: u8) -> bool {
+        callee_flags & SF_COLD.0 != 0
+            || (caller_flags & SF_COLD.0 != 0
+                && (self.options_.level < 3
+                    || self.options_.minimize_size
+                    || is_wasm(self.program_.target)))
+    }
     fn admit(
         &self,
         caller_body: &FunctionBody,
@@ -1249,13 +1268,13 @@ impl<
         }
         if !self.source_required_
             && shape.size > kTrivialLeaf
-            && ((m.flags
-                | self.program_.symbols[self.graph_.functions[self.caller_ as usize] as usize]
+            && self.cold_call(
+                self.program_.symbols[self.graph_.functions[self.caller_ as usize] as usize]
                     .metadata
                     .facts
-                    .flags)
-                & SF_COLD.0)
-                != 0
+                    .flags,
+                m.flags,
+            )
             && !self.hinted_slot_result(caller_body, callee, shape, call)
         {
             return Ok(false);
@@ -1294,11 +1313,14 @@ impl<
             })
             .wrapping_mul(if self.options_.level >= 3 { 5 } else { 4 })
                 / 4;
+            let limit = allowance.wrapping_add(if loop_site { removed } else { 0 });
             let (mut hot, mut unpriced) = (0, 0);
             crate::compat::cpp_try!(call_cost_after_constants(
                 shape,
                 caller_body,
                 call,
+                self.options_.level >= 3
+                    && (shape.hot_unpriced != 0 || shape.hot_cost.saturating_sub(removed) > limit),
                 &mut hot,
                 &mut unpriced
             ));
@@ -1312,11 +1334,31 @@ impl<
                 0
             };
             let judged = (*charge).saturating_sub(added).max(*charge / 8);
-            if unpriced == 0
-                && judged <= allowance.wrapping_add(if loop_site { removed } else { 0 })
-                && (u64::from(*charge) <= self.budget_ || past_budget)
-            {
-                return Ok(true);
+            if unpriced == 0 && (u64::from(*charge) <= self.budget_ || past_budget) {
+                if judged <= limit {
+                    return Ok(true);
+                }
+                // A promotion credit affects profitability only. Charge the
+                // full copy to the caller and compilation unit as usual.
+                if self.options_.level >= 3
+                    && !(hint
+                        && self.wave_ == InlineWave::Late
+                        && self.options_.limits.hint_late_cap != 0)
+                    && judged - limit <= slot_cost::MAX_CREDIT
+                    && !caller_body.slots.is_empty()
+                    && call.extra_count != 0
+                    && call.extra_count as usize <= slot_cost::MAX_ARGUMENTS
+                    && shape.size <= kSettledSize
+                    && !is_wasm(self.program_.target)
+                {
+                    let function = &self.program_.functions
+                        [self.program_.symbols[callee as usize].detail as usize];
+                    if let Some(body) = function.body.get()
+                        && slot_cost::covers(caller_body, call, body, judged - limit)
+                    {
+                        return Ok(true);
+                    }
+                }
             }
             if self.wave_ == InlineWave::Late {
                 return Ok(false);
@@ -1347,11 +1389,27 @@ impl<
             && discardable(self.program_, callee)
             && size.wrapping_mul(self.graph_.calls_in[g as usize]) <= once_cap;
         if !(single || (sole && !self.options_.minimize_size))
-            || size > once_cap
-            || u64::from(size) > self.once_budget_
             || u64::from(size) > self.budgets_.once_unit
         {
             return Ok(false);
+        }
+        if size > once_cap || u64::from(size) > self.once_budget_ {
+            // Moving a private body to its only use removes the original.
+            // Require a small side to avoid combining two large functions
+            // and driving up placement and register allocation costs.
+            let absorbs_wrapper = self.wave_ == InlineWave::Once
+                && self.options_.level >= 3
+                && !self.options_.minimize_size
+                && single
+                && m.binding == SBM_INTERNAL
+                && self.graph_.recursive[g as usize] == 0
+                && self.options_.limits.once_cap == 0
+                && self.options_.limits.once_caller_budget == 0
+                && (size <= kSettledSize
+                    || self.shapes_[self.caller_ as usize].size <= kSettledSize);
+            if !absorbs_wrapper {
+                return Ok(false);
+            }
         }
         *charge = size;
         *once = true;
@@ -2027,7 +2085,7 @@ impl<
             }
         }
         if once {
-            guard.runner.once_budget_ = guard.runner.once_budget_.wrapping_sub(u64::from(charge));
+            guard.runner.once_budget_ = guard.runner.once_budget_.saturating_sub(u64::from(charge));
             guard.runner.budgets_.once_unit = guard
                 .runner
                 .budgets_
@@ -2390,7 +2448,7 @@ impl<
         let mut partial = PartialCut::default();
         let (mut partly, mut fully) = (false, false);
         if !admitted {
-            if guard.runner.source_required_ || ((callee_flags | caller_flags) & SF_COLD.0) != 0 {
+            if guard.runner.source_required_ || guard.runner.cold_call(caller_flags, callee_flags) {
                 return Ok(None);
             }
             if guard.runner.wave_ == InlineWave::Late
@@ -2751,6 +2809,8 @@ pub fn run_source_inline_wave(
 
 #[path = "expansion/call_expansion.rs"]
 mod call_expansion;
+#[path = "expansion/slot_cost.rs"]
+mod slot_cost;
 use call_expansion::{
     clone_call, handler_paths, inline_return, partial_cut, predict_cold_calls,
     read_only_recursive_chain, shape_of,

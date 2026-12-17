@@ -1,0 +1,6 @@
+# explicit-outcomes
+# The hash of the local record can consume both inputs directly.
+none(call @hash) in @local
+none(store) in @local
+none(load) in @local
+count(call @hash) == 1 in @borrowed

@@ -98,43 +98,6 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         }
         Ok(false)
     }
-    // A comparison can be constant even when the value at the join
-    // is not. Check each literal with the original predicate and width.
-    fn compare_join(
-        &self,
-        def: &Instruction,
-        ty: Type,
-        pred: ComparePredicate,
-        right: &Constant,
-    ) -> Result<Option<Constant>, BadAlloc> {
-        if def.r#type != ty {
-            return Ok(None);
-        }
-        let inputs = match def.op {
-            Opcode::Select => [def.ops[1], def.ops[2]],
-            Opcode::Phi if def.extra_count == 4 => {
-                let first = def.extra_first as usize;
-                let pairs = &self.body().operands[first..first + 4];
-                [pairs[1], pairs[3]]
-            }
-            _ => return Ok(None),
-        };
-        let mut value = *right;
-        let mut a = *right;
-        let mut b = *right;
-        if inputs[1].is(ValueKind::Integer)
-            && literal_constant(self.body(), inputs[0], &mut value)
-            && fold_compare(pred, ty, &value, right, &mut a)?
-            && literal_constant(self.body(), inputs[1], &mut value)
-            && fold_compare(pred, ty, &value, right, &mut b)?
-            && a.bits.low == b.bits.low
-        {
-            Ok(Some(a))
-        } else {
-            Ok(None)
-        }
-    }
-
     // Recognize (a > b) - (a < b), possibly narrowed to a tag.
     // Equal operands include separate literal entries of the same type.
     fn order_inputs(&self, def: &Instruction) -> Option<(Type, ComparePredicate, [Value; 2])> {
@@ -349,7 +312,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.changed = true;
                 return Ok(false);
             }
-            if let Some(answer) = self.compare_join(def, r#type, pred, &cy)? {
+            if let Some(answer) = fold_join_compare(self.body(), def, r#type, pred, &cy)? {
                 *out = self.literal(answer)?;
                 return Ok(true);
             }
