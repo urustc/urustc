@@ -143,15 +143,47 @@ function @overlapping_subfield_kept
     add rax, rcx
     ret rax
 
+function @copybytes_subfield_offset_kept
+  abi
+    param %a -> rdi : u32
+    param %b -> rsi : u32
+    param %c -> rdx : u32
+    return i64 -> rax
+  frame
+    stack_size 48
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $src -> [rbp-16] : obj<16x4>
+    slot $dst -> [rbp-40] : obj<20x4>
+
+  block ^entry
+    store.u32 [rbp-16], rdi
+    store.u32 [rbp-12], rsi
+    store.u32 [rbp-8], rdx
+    store.u32 [rbp-4], 7
+    store.u32 [rbp-40], 1
+    copy_bytes 16x4, [rbp-36], [rbp-16]
+    mov rdi, 1
+    mov rsi, 2
+    call @sink [args=(rsi,rdi)]
+    load.u32 rcx, [rbp-36]
+    add.u32 rcx, [rbp-32]
+    load.u32 rdx, [rbp-28]
+    add.u32 rdx, [rbp-24]
+    add.u32 rcx, rdx
+    add rax, rcx
+    ret rax
+
 function @main
   abi
     return i32 -> rax
   frame
-    stack_size 64
+    stack_size 80
     scratch_bytes 0
     frame_pointer keep
     epilogues duplicated
-    preserve rbx r13 r14 r15
+    preserve rbx r12 r13 r14 r15
     slot $arr -> [rbp-32] : obj<32x8>
 
   block ^entry
@@ -179,6 +211,11 @@ function @main
     mov rdx, 30
     mov rcx, 40
     call @overlapping_subfield_kept [args=(rcx,rdx,rsi,rdi)]
+    mov r12, rax
+    mov rdi, 11
+    mov rsi, 22
+    mov rdx, 33
+    call @copybytes_subfield_offset_kept [args=(rdx,rsi,rdi)]
     cmp.i64 rbx, 19
     setne rbx
     movzx rbx, rbx
@@ -191,11 +228,15 @@ function @main
     cmp.i64 r13, 202
     setne r13
     movzx r13, r13
-    cmp.i64 rax, 202
+    cmp.i64 r12, 202
+    setne r12
+    movzx r12, r12
+    cmp.i64 rax, 91
     setne rax
     movzx rax, rax
     or.u32 rbx, r14
     or.u32 r15, r13
     or.u32 rbx, r15
+    or.u32 rbx, r12
     or.u32 rax, rbx
     ret rax

@@ -478,9 +478,11 @@ struct FrameScan {
     next: Vec<u32>,
     next_first: Vec<u32>,
     accesses: Vec<FrameAccess>,
+    conflicts: Vec<(u32, u32)>,
 }
 impl Drop for FrameScan {
     fn drop(&mut self) {
+        drop(std::mem::take(&mut self.conflicts));
         drop(std::mem::take(&mut self.accesses));
         drop(std::mem::take(&mut self.next_first));
         drop(std::mem::take(&mut self.next));
@@ -619,6 +621,26 @@ fn scan_frame<const WORD_BYTES: u32>(
                             bytes,
                         },
                     )?;
+                }
+            }
+            if op == Op::CopyBytes
+                && inst.flags & MF_COPY_DYNAMIC.0 == 0
+                && inst.nops >= 2
+                && frame_operand(&inst.ops[0])
+                && frame_operand(&inst.ops[1])
+                && inst.ops[0].reg == kFrame
+                && inst.ops[0].index == kNoReg
+                && inst.ops[1].reg == kFrame
+                && inst.ops[1].index == kNoReg
+            {
+                let o_dst = index.find(inst.ops[0].disp);
+                let o_src = index.find(inst.ops[1].disp);
+                if o_dst != kNoId && o_src != kNoId && o_dst != o_src {
+                    let dst_off = inst.ops[0].disp - objects[o_dst as usize].offset;
+                    let src_off = inst.ops[1].disp - objects[o_src as usize].offset;
+                    if dst_off != src_off {
+                        vector::push(&mut scan.conflicts, (o_dst, o_src))?;
+                    }
                 }
             }
             if inst.eh != 0 {
@@ -823,6 +845,14 @@ pub fn share_frame_objects(
             &mut dirty,
         )?;
     }
+    for &(o_dst, o_src) in &scan.conflicts {
+        let x_dst = number[o_dst as usize];
+        let x_src = number[o_src as usize];
+        if x_dst != kNoId && x_src != kNoId && x_dst != x_src {
+            meets[x_dst as usize * words as usize + (x_src / 64) as usize] |= 1u64 << (x_src % 64);
+            meets[x_src as usize * words as usize + (x_dst / 64) as usize] |= 1u64 << (x_dst % 64);
+        }
+    }
     for x in 0..count {
         for w in 0..words {
             let mut rest = meets[x as usize * words as usize + w as usize];
@@ -836,6 +866,14 @@ pub fn share_frame_objects(
     let mut order = Vec::new();
     vector::resize(&mut order, count as usize, 0u32)?;
     let mut leaders = Vec::new();
+    for &(o_dst, o_src) in &scan.conflicts {
+        let x_dst = number[o_dst as usize];
+        let x_src = number[o_src as usize];
+        if x_dst != kNoId && x_src != kNoId && x_dst != x_src {
+            meets[x_dst as usize * words as usize + (x_src / 64) as usize] |= 1u64 << (x_src % 64);
+            meets[x_src as usize * words as usize + (x_dst / 64) as usize] |= 1u64 << (x_dst % 64);
+        }
+    }
     for x in 0..count {
         order[x as usize] = x;
     }

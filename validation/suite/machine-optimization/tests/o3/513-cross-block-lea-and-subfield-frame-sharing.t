@@ -82,6 +82,38 @@ function @overlapping_subfield_kept(%a0 : i64, %a1 : i64, %b0 : i64, %b1 : i64) 
     return i64 %out
 }
 
+function @copybytes_subfield_offset_kept(%a : u32, %b : u32, %c : u32) -> i64 [no_inline=yes] {
+  slot $src : obj<16x4>
+  slot $dst : obj<20x4>
+  block ^entry:
+    %ps = addr $src
+    store u32 %a, %ps
+    %ps4 = index i8 %ps, 4
+    store u32 %b, %ps4
+    %ps8 = index i8 %ps, 8
+    store u32 %c, %ps8
+    %ps12 = index i8 %ps, 12
+    store u32 7, %ps12
+    %pd = addr $dst
+    store u32 1, %pd
+    %pd4 = index i8 %pd, 4
+    copyobj 16x4 %ps, %pd4
+    %k = call i64 @sink(1, 2)
+    %r0 = load u32 %pd4
+    %pd8 = index i8 %pd, 8
+    %r1 = load u32 %pd8
+    %pd12 = index i8 %pd, 12
+    %r2 = load u32 %pd12
+    %pd16 = index i8 %pd, 16
+    %r3 = load u32 %pd16
+    %s0 = binary add u32 %r0, %r1
+    %s1 = binary add u32 %r2, %r3
+    %s2 = binary add u32 %s0, %s1
+    %s3 = convert zext i64 u32 %s2
+    %out = binary add i64 %s3, %k
+    return i64 %out
+}
+
 function @main() -> i32 [role=entry] {
   slot $arr : obj<32x8>
   block ^entry:
@@ -94,15 +126,18 @@ function @main() -> i32 [role=entry] {
     %v1 = load u32 %p
     %r2 = call i64 @subfield_frame_share(10, 20, 30, 40)
     %r3 = call i64 @overlapping_subfield_kept(10, 20, 30, 40)
+    %r4 = call i64 @copybytes_subfield_offset_kept(11, 22, 33)
     %e0 = cmp ne i64 %r0, 19
     %e1 = cmp ne u32 %v0, 77
     %e2 = cmp ne u32 %v1, 99
     %e3 = cmp ne i64 %r2, 202
     %e4 = cmp ne i64 %r3, 202
+    %e5 = cmp ne i64 %r4, 91
     %b0 = binary or i64 %e0, %e1
     %b1 = binary or i64 %e2, %e3
     %b2 = binary or i64 %b0, %b1
-    %bad = binary or i64 %b2, %e4
+    %b3 = binary or i64 %b2, %e4
+    %bad = binary or i64 %b3, %e5
     %code = convert trunc i32 i64 %bad
     return i32 %code
 }

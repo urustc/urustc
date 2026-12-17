@@ -143,6 +143,38 @@ function @overlapping_subfield_kept
     add rax, rcx
     ret rax
 
+function @copybytes_subfield_offset_kept
+  abi
+    param %a -> rdi : u32
+    param %b -> rsi : u32
+    param %c -> rdx : u32
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $src -> [rbp-<off0>] : obj<16x4>
+    slot $dst -> [rbp-<off4>] : obj<20x4>
+
+  block ^entry
+    store.u32 [rbp-<off0>], rdi
+    store.u32 [rbp-<off5>], rsi
+    store.u32 [rbp-<off1>], rdx
+    store.u32 [rbp-<off6>], 7
+    store.u32 [rbp-<off4>], 1
+    copy_bytes 16x4, [rbp-<off7>], [rbp-<off0>]
+    mov rdi, 1
+    mov rsi, 2
+    call @sink [args=(rsi,rdi)]
+    load.u32 rcx, [rbp-<off7>]
+    add.u32 rcx, [rbp-<off2>]
+    load.u32 rdx, [rbp-<off8>]
+    add.u32 rdx, [rbp-<off3>]
+    add.u32 rcx, rdx
+    add rax, rcx
+    ret rax
+
 function @main
   abi
     return i32 -> rax
@@ -151,7 +183,7 @@ function @main
     scratch_bytes 0
     frame_pointer keep
     epilogues duplicated
-    preserve <gpr0> <gpr4> <gpr1> <gpr2>
+    preserve <gpr0> <gpr3> <gpr4> <gpr1> <gpr2>
     slot $arr -> [rbp-<off2>] : obj<32x8>
 
   block ^entry
@@ -162,7 +194,7 @@ function @main
     mov rcx, 1
     call @cross_block_lea_store [args=(rcx,rdx,rsi,rdi)]
     mov <gpr0>, rax
-    load.u32 <gpr1>, [rbp-<off4>]
+    load.u32 <gpr1>, [rbp-<off9>]
     lea rdi, [rbp-<off2>]
     mov rsi, 2
     mov rdx, 99
@@ -179,6 +211,11 @@ function @main
     mov rdx, 30
     mov rcx, 40
     call @overlapping_subfield_kept [args=(rcx,rdx,rsi,rdi)]
+    mov <gpr3>, rax
+    mov rdi, 11
+    mov rsi, 22
+    mov rdx, 33
+    call @copybytes_subfield_offset_kept [args=(rdx,rsi,rdi)]
     cmp.i64 <gpr0>, 19
     setne <gpr0>
     movzx <gpr0>, <gpr0>
@@ -191,11 +228,15 @@ function @main
     cmp.i64 <gpr4>, 202
     setne <gpr4>
     movzx <gpr4>, <gpr4>
-    cmp.i64 rax, 202
+    cmp.i64 <gpr3>, 202
+    setne <gpr3>
+    movzx <gpr3>, <gpr3>
+    cmp.i64 rax, 91
     setne rax
     movzx rax, rax
     or.u32 <gpr0>, <gpr1>
     or.u32 <gpr2>, <gpr4>
     or.u32 <gpr0>, <gpr2>
+    or.u32 <gpr0>, <gpr3>
     or.u32 rax, <gpr0>
     ret rax

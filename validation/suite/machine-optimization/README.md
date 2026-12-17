@@ -144,9 +144,10 @@ long-span outer reads (`tight_loop_over_outer_reads`).
 In `513-cross-block-lea-and-subfield-frame-sharing`, fold indexed `lea`
 operands whose result is dead at block exit (`cross_block_lea_store`) and
 share non-overlapping frame objects accessed through sub-field and ALU
-memory operands (`subfield_frame_share`) at O3, while preserving live
-addresses (`live_cross_block_lea`) and overlapping partial-write lifetimes
-(`overlapping_subfield_kept`).
+memory operands (`subfield_frame_share`) at O3, while preserving live addresses
+(`live_cross_block_lea`), overlapping partial-write lifetimes
+(`overlapping_subfield_kept`), and shifted `copyobj` source/destination
+objects (`copybytes_subfield_offset_kept`).
 
 In `514-hold-wide-int-literals`, keep non-imm32 64-bit integer literals
 materialized via `copy` in registers at O3 (`hold_wide_pair`) instead of
