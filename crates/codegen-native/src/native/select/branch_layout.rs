@@ -373,6 +373,19 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
         {
             call = last - 1;
             ret = last;
+        } else if block.count >= 2
+            && opcode(&f.insts[last as usize]) == Op::Jmp
+            && f.insts[last as usize].ops[0].kind == OperandKind::Label
+            && opcode(&f.insts[(last - 1) as usize]) == Op::Call
+        {
+            let dest = f.insts[last as usize].ops[0].symbol as usize;
+            if dest < f.blocks.len()
+                && f.blocks[dest].count != 0
+                && opcode(&f.insts[f.blocks[dest].first as usize]) == Op::Ret
+            {
+                call = last - 1;
+                ret = f.blocks[dest].first;
+            }
         } else if opcode(&f.insts[last as usize]) == Op::Call
             && ((b + 1) as usize) < f.blocks.len()
             && f.blocks[(b + 1) as usize].count != 0
@@ -400,7 +413,7 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
             continue;
         }
         c.op = Op::TailJump;
-        if ret == last {
+        if call + 1 == last {
             f.blocks[b as usize].count -= 1;
         }
         formed = formed.wrapping_add(1);
@@ -561,6 +574,9 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(thread_decided_tests(self.out(), program));
             crate::compat::cpp_try!(hoist_edge_moves(self.out()));
             crate::compat::cpp_try!(place_blocks(self.out()));
+            if self.state_.level_ >= 2 && self.state_.eh_model_ == EhModel::Host {
+                form_tail_jumps(self.out());
+            }
         } else {
             crate::compat::cpp_try!(place_cold_blocks(self.out()));
         }

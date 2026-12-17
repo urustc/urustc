@@ -1502,9 +1502,37 @@ impl<'q> Selecting<'q> {
                     + 1;
             }
         }
+        let level3 = self.state_.level_ >= 3;
+        let mut occ = Vec::new();
+        if level3 && m >= 2 {
+            crate::compat::cpp_try!(vector::resize(&mut occ, m, 1u64));
+            for c in 0..m {
+                let s = (span[c].max(1) as u64).saturating_mul(16);
+                let mut bit = 1u64 << ((63 - s.leading_zeros()) & !1);
+                let mut rem = s;
+                let mut root = 0u64;
+                while bit != 0 {
+                    let sum = root + bit;
+                    root >>= 1;
+                    if rem >= sum {
+                        rem -= sum;
+                        root += bit;
+                    }
+                    bit >>= 2;
+                }
+                occ[c] = root + 16;
+            }
+        }
         sort::sort(&mut order, |a, b| {
             let a = a as usize;
             let b = b as usize;
+            if level3 && m >= 2 {
+                let lhs = (self.state_.ra_freq_[a] as u128) * (occ[b] as u128);
+                let rhs = (self.state_.ra_freq_[b] as u128) * (occ[a] as u128);
+                if lhs != rhs {
+                    return lhs > rhs;
+                }
+            }
             if self.state_.ra_freq_[a] != self.state_.ra_freq_[b] {
                 self.state_.ra_freq_[a] > self.state_.ra_freq_[b]
             } else if span[a] != span[b] {

@@ -57,6 +57,9 @@ fn rotatable(f: &Function, b: u32) -> bool {
 fn flags_dead_after(insts: &[Inst], i: u32, end: u32) -> bool {
     super::mir_facts_h::flags_dead_after(insts, i, end)
 }
+fn flags_dead_after_o2(insts: &[Inst], i: u32, end: u32, allow_fmov: bool) -> bool {
+    super::mir_facts_h::flags_dead_after_o2(insts, i, end, allow_fmov)
+}
 fn plain_gpr(op: &Operand) -> bool {
     super::mir_facts_h::plain_gpr(op)
 }
@@ -280,7 +283,7 @@ pub fn duplicate_short_tails(
     }
     Ok(copies)
 }
-fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32) -> bool {
+fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32, o2_plus: bool) -> bool {
     if i + 1 >= end {
         return false;
     }
@@ -328,7 +331,7 @@ fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32) -> bool {
             mem.index = a;
         }
     } else {
-        if (!wide && !narrow) || !flags_dead_after(insts, i + 1, end) {
+        if (!wide && !narrow) || !flags_dead_after_o2(insts, i + 1, end, o2_plus) {
             return false;
         }
         if next_op == Op::Add
@@ -415,7 +418,7 @@ fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32) -> bool {
     copy_mut.ops[1] = Operand::default();
     true
 }
-pub fn fuse_copies_into_lea(function: &mut Function) -> u32 {
+pub fn fuse_copies_into_lea(function: &mut Function, o2_plus: bool) -> u32 {
     let insts = &mut function.insts;
     let mut fused = 0u32;
     for block in &function.blocks {
@@ -430,7 +433,7 @@ pub fn fuse_copies_into_lea(function: &mut Function) -> u32 {
             .position(|inst| opcode(inst) == Op::Mov)
         {
             i += rel as u32;
-            if fuse_copy_into_lea(insts, i, end) {
+            if fuse_copy_into_lea(insts, i, end, o2_plus) {
                 fused = fused.wrapping_add(1);
             }
             i += 1;
@@ -799,10 +802,18 @@ impl<'a> HomeForwarding<'a> {
                 continue;
             }
             if !simple_inst(next) {
-                if opcode(next) != Op::Jmp {
-                    return 0;
+                let op = opcode(next);
+                let ok_non_simple = next.flags & MF_VOLATILE.0 == 0
+                    && matches!(
+                        op,
+                        Op::FMov | Op::Bsf | Op::Bsr | Op::Popcnt | Op::Bswap
+                    );
+                if !ok_non_simple {
+                    if op != Op::Jmp {
+                        return 0;
+                    }
+                    break;
                 }
-                break;
             }
             let w = written_reg(next);
             if reads_reg(next, scratch) {
@@ -1182,21 +1193,25 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
         if run.is_empty() {
             continue;
         }
-        for inst in &mut insts[run.start as usize..run.end as usize] {
-            if opcode(inst) == Op::Nop || opcode(inst) == Op::Jcc {
+        let end = run.end;
+        for i in run {
+            let inst = insts[i as usize];
+            let op = opcode(&inst);
+            if op == Op::Nop || op == Op::Jcc {
                 continue;
             }
-            if opcode(inst) == Op::Mov
+            if op == Op::Mov
                 && inst.nops == 2
                 && plain_gpr(&inst.ops[0])
                 && inst.ops[1].kind == OperandKind::Imm
             {
                 let h = &mut held[inst.ops[0].reg as usize];
                 if h.known && h.r#type == inst.r#type && h.imm == inst.ops[1].imm {
-                    inst.op = Op::Nop;
-                    inst.nops = 0;
-                    inst.ops[0] = Operand::default();
-                    inst.ops[1] = Operand::default();
+                    let slot = &mut insts[i as usize];
+                    slot.op = Op::Nop;
+                    slot.nops = 0;
+                    slot.ops[0] = Operand::default();
+                    slot.ops[1] = Operand::default();
                     removed = removed.wrapping_add(1);
                     continue;
                 }
@@ -1205,13 +1220,88 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
                 h.imm = inst.ops[1].imm;
                 continue;
             }
-            if !simple_inst(inst) {
+            if matches!(op, Op::Mov | Op::Zext | Op::Sext)
+                && inst.nops == 2
+                && plain_gpr(&inst.ops[0])
+                && plain_gpr(&inst.ops[1])
+                && held[inst.ops[1].reg as usize].known
+                && held[inst.ops[1].reg as usize].imm == 0
+                && flags_dead_after(insts, i, end)
+            {
+                let dst = inst.ops[0].reg;
+                let src = inst.ops[1].reg;
+                let slot = &mut insts[i as usize];
+                slot.op = Op::Mov;
+                slot.r#type = TypeKind::Void;
+                slot.ops[1] = Operand::make_imm(0, 0);
+                held[dst as usize] = Held {
+                    known: true,
+                    r#type: TypeKind::Void,
+                    imm: 0,
+                };
+                if dst != src && src != RAX && src != RDX && src != RSP && src != RBP {
+                    let mut dead = false;
+                    let mut k = i + 1;
+                    while k < end && k - i <= 8 {
+                        let nxt = &insts[k as usize];
+                        if opcode(nxt) == Op::Nop {
+                            k += 1;
+                            continue;
+                        }
+                        if opcode(nxt) == Op::Ret
+                            && (nxt.nops == 0
+                                || (plain_gpr(&nxt.ops[0]) && nxt.ops[0].reg != src))
+                        {
+                            dead = true;
+                            break;
+                        }
+                        if !simple_inst(nxt) || reads_reg(nxt, src) {
+                            break;
+                        }
+                        if written_reg(nxt) == src {
+                            dead = true;
+                            break;
+                        }
+                        k += 1;
+                    }
+                    if dead && i > block.first {
+                        let mut p = i - 1;
+                        loop {
+                            let prev = &mut insts[p as usize];
+                            if opcode(prev) == Op::Nop {
+                                if p == block.first {
+                                    break;
+                                }
+                                p -= 1;
+                                continue;
+                            }
+                            if opcode(prev) == Op::Mov
+                                && prev.nops == 2
+                                && plain_gpr(&prev.ops[0])
+                                && prev.ops[0].reg == src
+                                && prev.ops[1].kind == OperandKind::Imm
+                                && prev.ops[1].imm == 0
+                            {
+                                prev.op = Op::Nop;
+                                prev.nops = 0;
+                                prev.ops[0] = Operand::default();
+                                prev.ops[1] = Operand::default();
+                                held[src as usize].known = false;
+                                removed = removed.wrapping_add(1);
+                            }
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+            if !simple_inst(&inst) {
                 for h in &mut held {
                     h.known = false;
                 }
                 continue;
             }
-            let w = written_reg(inst);
+            let w = written_reg(&inst);
             if w != kNoReg && w < 16 {
                 held[w as usize].known = false;
             }
@@ -1219,8 +1309,224 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
     }
     removed
 }
-fn fold_load_address(insts: &mut [Inst], i: u32, end: u32) -> bool {
-    let add = insts[i as usize];
+fn fold_load_address(
+    insts: &mut [Inst],
+    i: u32,
+    end: u32,
+    omit_fp: bool,
+    exits: &[Block],
+    fold_lea: bool,
+) -> bool {
+    let first = insts[i as usize];
+    if fold_lea
+        && opcode(&first) == Op::Lea
+        && wide_kind(first.r#type)
+        && plain_gpr(&first.ops[0])
+        && first.ops[1].kind == OperandKind::Mem
+        && first.ops[1].symbol == kNoId
+    {
+        let address = first.ops[0].reg;
+        let amem = first.ops[1];
+        if address == RSP
+            || (!omit_fp && address == RBP)
+            || !(amem.reg == kNoReg || amem.reg == kFrame || amem.reg < 16)
+            || !(amem.index == kNoReg || (amem.index < 16 && amem.index != RSP))
+        {
+            return false;
+        }
+        let mut j = i + 1;
+        let limit = end.min(i + 8);
+        while j < limit {
+            let mid = &insts[j as usize];
+            if opcode(mid) == Op::Nop {
+                j += 1;
+                continue;
+            }
+            if reads_or_writes(mid, address) {
+                break;
+            }
+            if !simple_inst(mid)
+                || matches!(opcode(mid), Op::Jcc | Op::Jmp | Op::Call | Op::Ret)
+            {
+                return false;
+            }
+            let w = written_reg(mid);
+            if (amem.reg < 16 && w == amem.reg)
+                || (amem.index < 16 && w == amem.index)
+                || (amem.reg == kFrame && w == RSP)
+            {
+                return false;
+            }
+            j += 1;
+        }
+        if j >= limit {
+            return false;
+        }
+        let use_inst = insts[j as usize];
+        if use_inst.flags & MF_VOLATILE.0 != 0 {
+            return false;
+        }
+        let dead_after_j = |insts: &[Inst], address: Reg, already_killed: bool| -> bool {
+            let mut killed = already_killed;
+            let mut k = j + 1;
+            while !killed && k < end && k - j <= 16 {
+                let next = &insts[k as usize];
+                if opcode(next) == Op::Nop {
+                    k += 1;
+                    continue;
+                }
+                if !exits.is_empty()
+                    && address != RAX
+                    && address != RDX
+                    && scalar_return(insts, exits, next)
+                {
+                    killed = true;
+                    break;
+                }
+                if opcode(next) == Op::Call
+                    && kCallerSavedGprs & (1u32 << address) != 0
+                    && (next.aux & (1u32 << address)) == 0
+                    && !next.ops[0].uses_reg(address)
+                {
+                    killed = true;
+                    break;
+                }
+                if address == RCX
+                    && matches!(
+                        opcode(next),
+                        Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror
+                    )
+                    && next.ops[1].kind != OperandKind::Imm
+                {
+                    return false;
+                }
+                if !simple_inst(next) || reads_reg(next, address) {
+                    return false;
+                }
+                killed = written_reg(next) == address;
+                k += 1;
+            }
+            killed
+        };
+        if opcode(&use_inst) == Op::Add
+            && use_inst.nops == 2
+            && wide_kind(use_inst.r#type)
+            && amem.reg != kFrame
+            && plain_gpr(&use_inst.ops[0])
+            && flags_dead_after_o2(insts, j, end, true)
+        {
+            let mut combined = None;
+            if use_inst.ops[0].reg == address && use_inst.ops[1].kind == OperandKind::Imm {
+                let disp = i64::from(amem.disp) + use_inst.ops[1].imm;
+                if disp >= i64::from(i32::MIN) && disp <= i64::from(i32::MAX) {
+                    combined = Some(Operand::make_mem(
+                        amem.reg,
+                        disp as i32,
+                        amem.index,
+                        amem.scale,
+                    ));
+                }
+            } else if plain_gpr(&use_inst.ops[1]) {
+                let dst = use_inst.ops[0].reg;
+                let rhs = use_inst.ops[1].reg;
+                let (other, killed) = if dst == address && rhs != address {
+                    (rhs, true)
+                } else if rhs == address && dst != address {
+                    (dst, dead_after_j(insts, address, false))
+                } else {
+                    (kNoReg, false)
+                };
+                if killed && other != kNoReg && other != RSP {
+                    if amem.reg == kNoReg && amem.index != kNoReg {
+                        combined = Some(Operand::make_mem(
+                            other,
+                            amem.disp,
+                            amem.index,
+                            amem.scale,
+                        ));
+                    } else if amem.reg != kNoReg && amem.index == kNoReg {
+                        combined = Some(Operand::make_mem(amem.reg, amem.disp, other, 1));
+                    }
+                }
+            }
+            if let Some(fused) = combined {
+                insts[j as usize].op = Op::Lea;
+                insts[j as usize].r#type = TypeKind::Void;
+                insts[j as usize].ops[1] = fused;
+                insts[i as usize].op = Op::Nop;
+                insts[i as usize].nops = 0;
+                insts[i as usize].ops[0] = Operand::default();
+                insts[i as usize].ops[1] = Operand::default();
+                return true;
+            }
+        }
+        let mem_idx = match opcode(&use_inst) {
+            Op::Load | Op::Movzx | Op::Sext => {
+                if !plain_gpr(&use_inst.ops[0]) || !simple_inst(&use_inst) {
+                    return false;
+                }
+                1usize
+            }
+            Op::FMov => {
+                if use_inst.ops[0].kind == OperandKind::Reg
+                    && is_xmm(use_inst.ops[0].reg)
+                    && use_inst.ops[1].kind == OperandKind::Mem
+                {
+                    1usize
+                } else if use_inst.ops[0].kind == OperandKind::Mem
+                    && !use_inst.ops[1].uses_reg(address)
+                {
+                    0usize
+                } else {
+                    return false;
+                }
+            }
+            Op::Store => {
+                if !simple_inst(&use_inst) || use_inst.ops[1].uses_reg(address) {
+                    return false;
+                }
+                0usize
+            }
+            Op::Cmp | Op::Test => {
+                if !simple_inst(&use_inst) {
+                    return false;
+                }
+                if use_inst.ops[0].kind == OperandKind::Mem && !use_inst.ops[1].uses_reg(address) {
+                    0usize
+                } else if use_inst.ops[1].kind == OperandKind::Mem
+                    && !use_inst.ops[0].uses_reg(address)
+                {
+                    1usize
+                } else {
+                    return false;
+                }
+            }
+            _ => return false,
+        };
+        let mem = use_inst.ops[mem_idx];
+        if mem.kind != OperandKind::Mem
+            || mem.reg != address
+            || mem.index != kNoReg
+            || mem.symbol != kNoId
+        {
+            return false;
+        }
+        let combined_disp = i64::from(amem.disp) + i64::from(mem.disp);
+        if combined_disp < i64::from(i32::MIN) || combined_disp > i64::from(i32::MAX) {
+            return false;
+        }
+        if !dead_after_j(insts, address, written_reg(&use_inst) == address) {
+            return false;
+        }
+        insts[j as usize].ops[mem_idx] =
+            Operand::make_mem(amem.reg, combined_disp as i32, amem.index, amem.scale);
+        insts[i as usize].op = Op::Nop;
+        insts[i as usize].nops = 0;
+        insts[i as usize].ops[0] = Operand::default();
+        insts[i as usize].ops[1] = Operand::default();
+        return true;
+    }
+    let add = first;
     if opcode(&add) != Op::Add
         || !wide_kind(add.r#type)
         || !plain_gpr(&add.ops[0])
@@ -1306,7 +1612,13 @@ fn scalar_return(insts: &[Inst], blocks: &[Block], tail: &Inst) -> bool {
     };
     opcode(ret) == Op::Ret && ret.nops == 1 && plain_gpr(&ret.ops[0]) && ret.ops[0].reg == RAX
 }
-fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32, exits: &[Block]) -> bool {
+fn fuse_scaled_add(
+    insts: &mut [Inst],
+    i: u32,
+    end: u32,
+    exits: &[Block],
+    o2_plus: bool,
+) -> bool {
     let inst = insts[i as usize];
     if (opcode(&inst) != Op::Shl && opcode(&inst) != Op::Imul)
         || inst.nops != 2
@@ -1353,7 +1665,7 @@ fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32, exits: &[Block]) -> boo
         } else {
             wide_kind(insts[k as usize].r#type)
         })
-        || !flags_dead_after(insts, k, limit)
+        || !flags_dead_after_o2(insts, k, limit, o2_plus)
     {
         return false;
     }
@@ -2120,7 +2432,7 @@ impl<'a> GuardedIntegerRanges<'a> {
         if tail[2].is_none_or(|i| {
             !matches!(
                 opcode(&i),
-                Op::Ret | Op::Jmp | Op::WideCmpBranch | Op::JumpTable
+                Op::Ret | Op::TailJump | Op::Jmp | Op::WideCmpBranch | Op::JumpTable
             )
         }) {
             self.push(b + 1, &IntegerState::default());

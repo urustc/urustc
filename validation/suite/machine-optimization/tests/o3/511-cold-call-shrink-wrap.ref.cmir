@@ -1,0 +1,166 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @cold_fail
+  abi
+    param %code -> rdi : i32
+    return void -> void
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    trap
+
+function @tail_helper
+  abi
+    param %p -> rdi : ptr
+    param %idx -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    load.i64 rax, [rdi+rsi*8]
+    add rax, 7
+    ret rax
+
+function @fast_ret_cold_call
+  abi
+    param %p -> rdi : ptr
+    param %len -> rsi : i64
+    param %idx -> rdx : i64
+    return f64 -> xmm0
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdx, rsi
+    jae ^fail
+
+  block ^hit
+    fadd.f64 xmm0, [rdi+rdx*8], 1.5
+    ret xmm0
+
+  block ^fail
+    mov rdi, 1
+    call @cold_fail [args=(rdi), returns=noreturn]
+    trap
+
+function @fast_tail_cold_call
+  abi
+    param %p -> rdi : ptr
+    param %len -> rsi : i64
+    param %idx -> rdx : i64
+    param %flag -> rcx : i32
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdx, rsi
+    jae ^fail
+
+  block ^check
+    cmp.i32 rcx, 0
+    jne ^tail
+
+  block ^fast
+    load.i64 rax, [rdi+rdx*8]
+    ret rax
+
+  block ^tail
+    mov rsi, rdx
+    call @tail_helper [args=(rsi,rdi)]
+    ret rax
+
+  block ^fail
+    mov rdi, 2
+    call @cold_fail [args=(rdi), returns=noreturn]
+    trap
+
+function @hot_entry_call
+  abi
+    param %p -> rdi : ptr
+    param %idx -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    call @tail_helper [args=(rsi,rdi)]
+    add rax, 1
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2>
+    slot $fs -> [rbp-<off0>] : obj<16x8>
+    slot $is -> [rbp-<off1>] : obj<16x8>
+
+  block ^entry
+    fmov.f64 [rbp-<off0>], 2.5
+    fmov.f64 [rbp-<off2>], 4.5
+    store.i64 [rbp-<off1>], 10
+    store.i64 [rbp-<off3>], 20
+    lea rdi, [rbp-<off0>]
+    mov rsi, 2
+    mov rdx, 1
+    call @fast_ret_cold_call [args=(rdx,rsi,rdi)]
+    fptosi.f64.i64 <gpr0>, xmm0
+    lea rdi, [rbp-<off1>]
+    mov rsi, 2
+    mov rdx, 1
+    mov rcx, 0
+    call @fast_tail_cold_call [args=(rcx,rdx,rsi,rdi)]
+    mov <gpr1>, rax
+    lea rdi, [rbp-<off1>]
+    mov rsi, 2
+    mov rdx, 1
+    mov rcx, 1
+    call @fast_tail_cold_call [args=(rcx,rdx,rsi,rdi)]
+    mov <gpr2>, rax
+    lea rdi, [rbp-<off1>]
+    mov rsi, 0
+    call @hot_entry_call [args=(rsi,rdi)]
+    cmp.i64 <gpr0>, 6
+    setne <gpr0>
+    movzx <gpr0>, <gpr0>
+    cmp.i64 <gpr1>, 20
+    setne <gpr1>
+    movzx <gpr1>, <gpr1>
+    cmp.i64 <gpr2>, 27
+    setne <gpr2>
+    movzx <gpr2>, <gpr2>
+    cmp.i64 rax, 18
+    setne rax
+    movzx rax, rax
+    or.u32 <gpr0>, <gpr1>
+    or.u32 <gpr2>, rax
+    zext.i32 rax, <gpr0>
+    or.u32 rax, <gpr2>
+    ret rax

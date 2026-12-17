@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Preserve home forwarding across vector moves/ops and fold scaled lea+add
+# at O3 while keeping volatile vector reloads and live lea addresses intact.
+count(/load\.ptr .*, \[rbp-\d+\]/) <= 1 in @home_across_xmm
+count(/fmov\.v128/) == 2 in @volatile_fmov_keeps_reload
+count(/lea /) == 1 in @lea_add_fold
+none(/^    add /) in @lea_add_fold
+count(/lea /) == 1 in @live_lea_kept
+count(/store\.ptr/) == 1 in @live_lea_kept

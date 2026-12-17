@@ -754,21 +754,26 @@ impl<'q> Emitting<'q> {
             let scratch = self.emit_scratch();
             crate::compat::cpp_try!(self.asm_.mov_load(scratch, &loc, 8, false));
         }
+        let frameless = inst.flags & MF_FRAMELESS.0 != 0;
         let mut ret = unwind_facts::Epilogue {
             leave_end: 0,
             ret_end: 0,
             thunk_capture: 0,
             pop_end: [0; 13],
         };
-        ret.leave_end = crate::compat::cpp_try!(self.epilogue_body(function, &mut ret.pop_end));
+        if !frameless {
+            ret.leave_end = crate::compat::cpp_try!(self.epilogue_body(function, &mut ret.pop_end));
+        }
         if target.kind == OperandKind::Symbol {
             crate::compat::cpp_try!(self.asm_.jmp_symbol(target.symbol));
         } else {
             let scratch = self.emit_scratch();
             ret.thunk_capture = self.indirect_transfer(&RM::r(scratch), false, true)?;
         }
-        ret.ret_end = self.asm_.size().wrapping_sub(self.base_ as u32);
-        crate::compat::cpp_try!(vector::push(&mut self.unwind_.returns, ret));
+        if !frameless {
+            ret.ret_end = self.asm_.size().wrapping_sub(self.base_ as u32);
+            crate::compat::cpp_try!(vector::push(&mut self.unwind_.returns, ret));
+        }
         if !self.relax_pass_ {
             #[cfg(not(feature = "telemetry-off"))]
             {

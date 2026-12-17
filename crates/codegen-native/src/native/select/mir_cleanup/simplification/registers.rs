@@ -1,5 +1,5 @@
 use super::*;
-pub(super) fn forward_register_copy(insts: &mut [Inst], i: u32, end: u32) -> bool {
+pub(super) fn forward_register_copy(insts: &mut [Inst], i: u32, end: u32, o2_plus: bool) -> bool {
     let d = insts[i as usize].ops[0].reg;
     let s = insts[i as usize].ops[1].reg;
     if d == s || d == RSP || d == RBP || s == RSP || s == RBP || s == R10 || s == R11 {
@@ -15,7 +15,20 @@ pub(super) fn forward_register_copy(insts: &mut [Inst], i: u32, end: u32) -> boo
             j += 1;
             continue;
         }
-        if !simple_inst(next) {
+        let ok_non_simple = o2_plus
+            && next.flags & MF_VOLATILE.0 == 0
+            && ((opcode(next) == Op::Mov
+                && next.nops == 2
+                && plain_gpr(&next.ops[0])
+                && next.ops[1].kind == OperandKind::Symbol
+                && matches!(
+                    next.ops[1].access,
+                    SymbolAccess::Direct | SymbolAccess::Got
+                ))
+                || (opcode(next) == Op::FMov
+                    && next.ops[0].kind == OperandKind::Reg
+                    && is_xmm(next.ops[0].reg)));
+        if !simple_inst(next) && !ok_non_simple {
             return false;
         }
         let counted = opcode(next) >= Op::Shl
@@ -109,14 +122,16 @@ pub(super) fn narrow_to_u32(insts: &mut [Inst], k: u32, r: Reg, end: u32) -> boo
         _ => false,
     }
 }
-pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool) -> u32 {
+pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool, o2_plus: bool) -> u32 {
+    let omit_fp = function.omit_frame_pointer;
     let insts = &mut function.insts;
+    let exits = if returns { &function.blocks[..] } else { &[] };
     let mut removed = 0u32;
     for block in &function.blocks {
         let end = block.first + block.count;
         let mut known = 0u32;
         for i in block.first..end {
-            if fold_load_address(insts, i, end) {
+            if fold_load_address(insts, i, end, omit_fp, exits, o2_plus) {
                 removed = removed.wrapping_add(1);
                 continue;
             }
@@ -125,7 +140,7 @@ pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool) -> u32 {
             } else {
                 kNoReg
             };
-            if fuse_scaled_add(insts, i, end, if returns { &function.blocks } else { &[] }) {
+            if fuse_scaled_add(insts, i, end, exits, o2_plus) {
                 known &= !(1u32 << scaled);
                 removed = removed.wrapping_add(1);
                 continue;
@@ -253,11 +268,11 @@ pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool) -> u32 {
                 && plain_gpr(&inst.ops[1])
                 && (opcode(&inst) == Op::Mov || (known >> inst.ops[1].reg) & 1 != 0)
             {
-                if forward_register_copy(insts, i, end) {
+                if forward_register_copy(insts, i, end, o2_plus) {
                     removed = removed.wrapping_add(1);
                     continue;
                 }
-                if opcode(&inst) == Op::Zext && fuse_copy_into_lea(insts, i, end) {
+                if opcode(&inst) == Op::Zext && fuse_copy_into_lea(insts, i, end, o2_plus) {
                     removed = removed.wrapping_add(1);
                 }
                 inst = insts[i as usize];

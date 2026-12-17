@@ -126,6 +126,21 @@ In `509-bitmask-zext-and-imm64`, omit redundant zero-extensions after
 shifts (`masked_u32_shl`) at O3, and reuse identical 64-bit scratch
 immediates within a basic block (`swar_imm64`).
 
+In `510-home-and-lea-folding`, preserve home-reload facts across
+non-volatile vector/bit operations (`home_across_xmm`) and fuse scaled
+`lea` + `add` (`lea_add_fold`) at O3, while keeping volatile vector
+accesses (`volatile_fmov_keeps_reload`) and live `lea` results
+(`live_lea_kept`) intact.
+
+In `511-cold-call-shrink-wrap`, keep hot floating returns
+(`fast_ret_cold_call`) and direct tail calls (`fast_tail_cold_call`)
+frameless in host objects when only cold calls require stack alignment,
+while keeping an unconditional entry call (`hot_entry_call`) framed.
+
+In `512-occupancy-spill-priority`, weight live-range spill priority by
+register occupancy at O3 so tight loop state stays in registers over
+long-span outer reads (`tight_loop_over_outer_reads`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

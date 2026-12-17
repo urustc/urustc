@@ -1,0 +1,218 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @tight_loop_over_outer_reads
+  abi
+    param %arr -> rdi : ptr
+    param %n -> rsi : i64
+    param %a0 -> rdx : i64
+    param %a1 -> rcx : i64
+    param %a2 -> r8 : i64
+    param %a3 -> r9 : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2> <gpr3> <gpr4>
+    temp %k4 -> [rbp-<off0>] : i64
+    temp %k5 -> [rbp-<off1>] : i64
+    temp %k6 -> [rbp-<off2>] : i64
+    temp %k7 -> [rbp-<off3>] : i64
+    temp %k1 -> [rbp-<off4>] : i64
+    temp %k2 -> [rbp-<off5>] : i64
+    temp %k3 -> [rbp-<off6>] : i64
+
+  block ^entry
+    mov <gpr4>, rdi
+    mov <gpr2>, rsi
+    lea <gpr1>, [rdx+<off0>]
+    lea rax, [rcx+<off0>]
+    lea rcx, [r8+<off0>]
+    lea rdx, [r9+<off0>]
+    mov rsi, <gpr1>
+    xor rsi, rax
+    store.i64 [rbp-<off0>], rsi
+    mov rsi, rcx
+    xor rsi, rdx
+    store.i64 [rbp-<off1>], rsi
+    lea rsi, [<gpr1>+rcx]
+    store.i64 [rbp-<off2>], rsi
+    lea rsi, [rax+rdx]
+    store.i64 [rbp-<off3>], rsi
+    cmp.i64 <gpr2>, 0
+    je ^entry~after
+
+  block ^entry~loop
+    mov rsi, 3
+    mov rdi, 4
+    mov r8, 5
+    mov r9, 6
+    mov <gpr0>, 7
+    mov <gpr3>, 8
+    store.i64 [rbp-<off4>], rax
+    mov rax, 0
+    store.i64 [rbp-<off5>], rcx
+    mov rcx, 1
+    store.i64 [rbp-<off6>], rdx
+    mov rdx, 2
+
+  block ^loop
+    add rcx, [<gpr4>+rax*8]
+    xor rdx, rcx
+    add rsi, rdx
+    xor rdi, rsi
+    add r8, rdi
+    xor r9, r8
+    add <gpr0>, r9
+    xor <gpr3>, <gpr0>
+    add rax, 1
+    cmp.i64 rax, <gpr2>
+    jb ^loop
+
+  block ^loop~after
+    mov <gpr4>, <gpr0>
+    mov <gpr0>, r8
+    mov r8, rsi
+    mov rsi, rcx
+    mov <gpr2>, <gpr3>
+    mov <gpr3>, r9
+    mov r9, rdi
+    mov rdi, rdx
+    load.i64 rax, [rbp-<off4>]
+    load.i64 rcx, [rbp-<off5>]
+    load.i64 rdx, [rbp-<off6>]
+    jmp ^after
+
+  block ^entry~after
+    mov rsi, 1
+    mov rdi, 2
+    mov r8, 3
+    mov r9, 4
+    mov <gpr0>, 5
+    mov <gpr3>, 6
+    mov <gpr4>, 7
+    mov <gpr2>, 8
+
+  block ^after
+    add rsi, rdi
+    add r8, r9
+    add <gpr0>, <gpr3>
+    add <gpr4>, <gpr2>
+    add rsi, r8
+    add <gpr0>, <gpr4>
+    add rsi, <gpr0>
+    lea rdi, [<gpr1>+rax]
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, <gpr1>
+    xor rdi, <gpr1>
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, [rbp-<off0>]
+    add rdi, [rbp-<off1>]
+    add rdi, [rbp-<off2>]
+    add rdi, [rbp-<off3>]
+    lea rax, [rsi+rdi]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0>
+    slot $buf -> [rbp-<off4>] : obj<32x8>
+    temp %zero -> [rbp-<off0>] : i64
+
+  block ^entry
+    store.i64 [rbp-<off4>], 5
+    store.i64 [rbp-<off3>], 7
+    store.i64 [rbp-<off2>], 11
+    store.i64 [rbp-<off1>], 13
+    lea rdi, [rbp-<off4>]
+    mov rsi, 4
+    mov rdx, 1
+    mov rcx, 2
+    mov r8, 3
+    mov r9, 4
+    call @tight_loop_over_outer_reads [args=(rcx,rdx,rsi,rdi,r8,r9)]
+    mov <gpr0>, rax
+    lea rdi, [rbp-<off4>]
+    mov rsi, 0
+    mov rdx, 1
+    mov rcx, 2
+    mov r8, 3
+    mov r9, 4
+    call @tight_loop_over_outer_reads [args=(rcx,rdx,rsi,rdi,r8,r9)]
+    store.i64 [rbp-<off0>], rax
+    sub <gpr0>, [rbp-<off0>]
+    mov rax, 0
+    cmp.i64 <gpr0>, 1498
+    setne rax
+    ret rax
