@@ -141,6 +141,13 @@ In `512-occupancy-spill-priority`, weight live-range spill priority by
 register occupancy at O3 so tight loop state stays in registers over
 long-span outer reads (`tight_loop_over_outer_reads`).
 
+In `513-cross-block-lea-and-subfield-frame-sharing`, fold indexed `lea`
+operands whose result is dead at block exit (`cross_block_lea_store`) and
+share non-overlapping frame objects accessed through sub-field and ALU
+memory operands (`subfield_frame_share`) at O3, while preserving live
+addresses (`live_cross_block_lea`) and overlapping partial-write lifetimes
+(`overlapping_subfield_kept`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

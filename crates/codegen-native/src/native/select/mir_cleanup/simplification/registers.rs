@@ -1,5 +1,278 @@
 use super::*;
-pub(super) fn forward_register_copy(insts: &mut [Inst], i: u32, end: u32, o2_plus: bool) -> bool {
+const kAllGprs: u32 = 0xffff;
+const kGprLivenessSweeps: u32 = 32;
+
+fn gpr_bit(r: Reg) -> u32 {
+    if r < 16 { 1u32 << r } else { 0 }
+}
+
+fn mem_gprs(op: &Operand) -> u32 {
+    if op.kind == OperandKind::Mem {
+        gpr_bit(op.reg) | gpr_bit(op.index)
+    } else {
+        0
+    }
+}
+
+fn inst_gprs_from(inst: &Inst, start: usize) -> u32 {
+    let mut regs = 0u32;
+    for k in start..inst.nops as usize {
+        let op = &inst.ops[k];
+        regs |= if op.kind == OperandKind::Reg {
+            gpr_bit(op.reg)
+        } else {
+            mem_gprs(op)
+        };
+    }
+    regs
+}
+
+fn live_entry(live_in: &[u32], block: u32) -> u32 {
+    if (block as usize) < live_in.len() {
+        live_in[block as usize]
+    } else {
+        kAllGprs
+    }
+}
+
+fn gpr_live_before(
+    inst: &Inst,
+    landings: &[EhLanding],
+    jump_targets: &[u32],
+    live_in: &[u32],
+    mut live: u32,
+) -> u32 {
+    let op = opcode(inst);
+    let a = inst.ops[0];
+    match op {
+        Op::Nop | Op::Prologue => live,
+        Op::Jmp => {
+            if inst.nops >= 1 && a.kind == OperandKind::Label {
+                live_entry(live_in, a.symbol)
+            } else {
+                kAllGprs
+            }
+        }
+        Op::Jcc => {
+            if inst.nops >= 1 && a.kind == OperandKind::Label {
+                live | live_entry(live_in, a.symbol)
+            } else {
+                kAllGprs
+            }
+        }
+        Op::WideCmpBranch => {
+            let t0 = if inst.nops >= 3 && inst.ops[2].kind == OperandKind::Label {
+                live_entry(live_in, inst.ops[2].symbol)
+            } else {
+                kAllGprs
+            };
+            live_entry(live_in, inst.aux) | t0 | inst_gprs_from(inst, 0)
+        }
+        Op::JumpTable | Op::IndirectJump => {
+            let mut out = inst_gprs_from(inst, 0);
+            for k in inst.aux..inst.aux.wrapping_add(inst.aux2) {
+                out |= if (k as usize) < jump_targets.len() {
+                    live_entry(live_in, jump_targets[k as usize])
+                } else {
+                    kAllGprs
+                };
+            }
+            out
+        }
+        Op::Ret => {
+            if inst.nops == 0 {
+                gpr_bit(RAX) | gpr_bit(RDX)
+            } else {
+                inst_gprs_from(inst, 0) | gpr_bit(RAX) | gpr_bit(RDX)
+            }
+        }
+        Op::FRet => inst_gprs_from(inst, 0),
+        Op::Trap => 0,
+        Op::Exit => inst_gprs_from(inst, 0) | gpr_bit(RDI),
+        Op::Mov | Op::Load | Op::Lea | Op::Movzx | Op::Popcnt | Op::Bsf | Op::Bsr => {
+            if inst.nops >= 2 && plain_gpr(&a) {
+                (live & !gpr_bit(a.reg)) | inst_gprs_from(inst, 1)
+            } else {
+                kAllGprs
+            }
+        }
+        Op::Sext | Op::Zext => {
+            if inst.nops >= 1 && plain_gpr(&a) {
+                if inst.nops == 1 {
+                    live | gpr_bit(a.reg)
+                } else {
+                    (live & !gpr_bit(a.reg)) | inst_gprs_from(inst, 1)
+                }
+            } else {
+                kAllGprs
+            }
+        }
+        Op::Imul => {
+            if inst.nops == 3 && plain_gpr(&a) {
+                (live & !gpr_bit(a.reg)) | inst_gprs_from(inst, 1)
+            } else {
+                live | inst_gprs_from(inst, 0)
+            }
+        }
+        Op::Setcc
+        | Op::Cmov
+        | Op::Store
+        | Op::Cmp
+        | Op::Test
+        | Op::Bt
+        | Op::Add
+        | Op::Sub
+        | Op::And
+        | Op::Or
+        | Op::Xor
+        | Op::Adc
+        | Op::Sbb
+        | Op::Neg
+        | Op::Not
+        | Op::Bswap
+        | Op::FAdd
+        | Op::FSub
+        | Op::FMul
+        | Op::FDiv
+        | Op::FNeg
+        | Op::FAbs
+        | Op::FCmp
+        | Op::Vector => live | inst_gprs_from(inst, 0),
+        Op::FMov => {
+            if inst.nops >= 2 && plain_gpr(&a) {
+                (live & !gpr_bit(a.reg)) | inst_gprs_from(inst, 1)
+            } else {
+                live | inst_gprs_from(inst, 0)
+            }
+        }
+        Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror => {
+            live | inst_gprs_from(inst, 0)
+                | if inst.nops >= 2 && inst.ops[1].kind != OperandKind::Imm {
+                    gpr_bit(RCX)
+                } else {
+                    0
+                }
+        }
+        Op::Cqo => (live & !gpr_bit(RDX)) | gpr_bit(RAX),
+        Op::Idiv | Op::Div => live | gpr_bit(RAX) | gpr_bit(RDX) | inst_gprs_from(inst, 0),
+        Op::MulWide | Op::ImulWide => live | gpr_bit(RAX) | inst_gprs_from(inst, 0),
+        Op::CopyBytes | Op::ZeroBytes => {
+            if inst.flags & MF_COPY_DYNAMIC.0 != 0 {
+                kAllGprs
+            } else {
+                live | inst_gprs_from(inst, 0)
+            }
+        }
+        Op::Call | Op::TailJump => {
+            if op == Op::TailJump || inst.flags & MF_NORETURN.0 != 0 {
+                live = 0;
+            }
+            if inst.eh != 0 {
+                if inst.eh as usize > landings.len() {
+                    return kAllGprs;
+                }
+                let landing = &landings[inst.eh as usize - 1];
+                if landing.pad != kNoId {
+                    live |= live_entry(live_in, landing.pad);
+                }
+                if landing.select != kNoId {
+                    live |= live_entry(live_in, landing.select);
+                }
+            }
+            (live & !kCallerSavedGprs) | (inst.aux & kAllGprs) | inst_gprs_from(inst, 0)
+        }
+        _ => kAllGprs,
+    }
+}
+
+fn block_falls_through(insts: &[Inst], block: &Block) -> bool {
+    let end = block.first.wrapping_add(block.count);
+    let last = insts[block.first as usize..end as usize]
+        .iter()
+        .rev()
+        .find(|inst| opcode(inst) != Op::Nop);
+    let Some(last) = last else {
+        return true;
+    };
+    !matches!(
+        opcode(last),
+        Op::Jmp
+            | Op::Ret
+            | Op::FRet
+            | Op::TailJump
+            | Op::JumpTable
+            | Op::IndirectJump
+            | Op::Trap
+            | Op::Resume
+            | Op::Throw
+            | Op::Exit
+            | Op::WideCmpBranch
+    ) && !(opcode(last) == Op::Call && last.flags & MF_NORETURN.0 != 0)
+}
+
+fn compute_gpr_live_in(function: &Function) -> Vec<u32> {
+    if function.word_bytes != 8
+        || !function.assembly.is_null()
+        || function.eh_records_pushed
+        || !function.code_labels.is_empty()
+        || function.blocks.is_empty()
+    {
+        return Vec::new();
+    }
+    let count = function.blocks.len();
+    let mut live_in = Vec::new();
+    if vector::resize(&mut live_in, count, 0u32).is_err() {
+        return Vec::new();
+    }
+    let held = gpr_bit(RSP)
+        | if function.omit_frame_pointer {
+            0
+        } else {
+            gpr_bit(RBP)
+        }
+        | reserved_gprs(function);
+    let mut sweeps = 0u32;
+    let mut changed = true;
+    while changed {
+        if sweeps >= kGprLivenessSweeps {
+            return Vec::new();
+        }
+        changed = false;
+        for b in (0..count).rev() {
+            let block = &function.blocks[b];
+            let end = block.first.wrapping_add(block.count);
+            let mut live = if block_falls_through(&function.insts, block) {
+                live_entry(&live_in, (b as u32).wrapping_add(1))
+            } else {
+                0
+            } | held;
+            for i in (block.first..end).rev() {
+                live = gpr_live_before(
+                    &function.insts[i as usize],
+                    &function.eh.landings,
+                    &function.jump_targets,
+                    &live_in,
+                    live,
+                ) | held;
+            }
+            if live & !live_in[b] != 0 {
+                live_in[b] |= live;
+                changed = true;
+            }
+        }
+        sweeps += 1;
+    }
+    live_in
+}
+
+pub(super) fn forward_register_copy(
+    insts: &mut [Inst],
+    i: u32,
+    end: u32,
+    o2_plus: bool,
+    live_in: &[u32],
+    live_out: u32,
+) -> bool {
     let d = insts[i as usize].ops[0].reg;
     let s = insts[i as usize].ops[1].reg;
     if d == s || d == RSP || d == RBP || s == RSP || s == RBP || s == R10 || s == R11 {
@@ -15,16 +288,61 @@ pub(super) fn forward_register_copy(insts: &mut [Inst], i: u32, end: u32, o2_plu
             j += 1;
             continue;
         }
+        if o2_plus && !live_in.is_empty() {
+            match opcode(next) {
+                Op::Jcc => {
+                    if next.ops[0].kind == OperandKind::Label
+                        && (live_entry(live_in, next.ops[0].symbol) & gpr_bit(d)) == 0
+                    {
+                        j += 1;
+                        continue;
+                    }
+                    return false;
+                }
+                Op::Jmp => {
+                    if next.ops[0].kind == OperandKind::Label
+                        && (live_entry(live_in, next.ops[0].symbol) & gpr_bit(d)) == 0
+                    {
+                        killed = true;
+                        break;
+                    }
+                    return false;
+                }
+                Op::Ret => {
+                    if d != RAX && d != RDX && !reads_reg(next, d) {
+                        killed = true;
+                        break;
+                    }
+                    return false;
+                }
+                Op::FRet | Op::Trap => {
+                    if !reads_reg(next, d) {
+                        killed = true;
+                        break;
+                    }
+                    return false;
+                }
+                Op::Call => {
+                    if next.eh == 0
+                        && kCallerSavedGprs & gpr_bit(d) != 0
+                        && (next.aux & gpr_bit(d)) == 0
+                        && !next.ops[0].uses_reg(d)
+                    {
+                        killed = true;
+                        break;
+                    }
+                    return false;
+                }
+                _ => {}
+            }
+        }
         let ok_non_simple = o2_plus
             && next.flags & MF_VOLATILE.0 == 0
             && ((opcode(next) == Op::Mov
                 && next.nops == 2
                 && plain_gpr(&next.ops[0])
                 && next.ops[1].kind == OperandKind::Symbol
-                && matches!(
-                    next.ops[1].access,
-                    SymbolAccess::Direct | SymbolAccess::Got
-                ))
+                && matches!(next.ops[1].access, SymbolAccess::Direct | SymbolAccess::Got))
                 || (opcode(next) == Op::FMov
                     && next.ops[0].kind == OperandKind::Reg
                     && is_xmm(next.ops[0].reg)));
@@ -44,6 +362,9 @@ pub(super) fn forward_register_copy(insts: &mut [Inst], i: u32, end: u32, o2_plu
         killed = w == d;
         dirty = dirty || w == s;
         j += 1;
+    }
+    if !killed && o2_plus && !live_in.is_empty() && j == end && (live_out & gpr_bit(d)) == 0 {
+        killed = true;
     }
     if !killed {
         return false;
@@ -124,14 +445,26 @@ pub(super) fn narrow_to_u32(insts: &mut [Inst], k: u32, r: Reg, end: u32) -> boo
 }
 pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool, o2_plus: bool) -> u32 {
     let omit_fp = function.omit_frame_pointer;
+    let live_in = if returns {
+        compute_gpr_live_in(function)
+    } else {
+        Vec::new()
+    };
     let insts = &mut function.insts;
     let exits = if returns { &function.blocks[..] } else { &[] };
     let mut removed = 0u32;
-    for block in &function.blocks {
+    for (b, block) in function.blocks.iter().enumerate() {
         let end = block.first + block.count;
+        let live_out = if live_in.is_empty() {
+            kAllGprs
+        } else if block_falls_through(insts, block) {
+            live_entry(&live_in, (b as u32).wrapping_add(1))
+        } else {
+            0
+        };
         let mut known = 0u32;
         for i in block.first..end {
-            if fold_load_address(insts, i, end, omit_fp, exits, o2_plus) {
+            if fold_load_address(insts, i, end, omit_fp, exits, o2_plus, &live_in, live_out) {
                 removed = removed.wrapping_add(1);
                 continue;
             }
@@ -268,7 +601,7 @@ pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool, o2_plus:
                 && plain_gpr(&inst.ops[1])
                 && (opcode(&inst) == Op::Mov || (known >> inst.ops[1].reg) & 1 != 0)
             {
-                if forward_register_copy(insts, i, end, o2_plus) {
+                if forward_register_copy(insts, i, end, o2_plus, &live_in, live_out) {
                     removed = removed.wrapping_add(1);
                     continue;
                 }

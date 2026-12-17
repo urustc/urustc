@@ -804,10 +804,7 @@ impl<'a> HomeForwarding<'a> {
             if !simple_inst(next) {
                 let op = opcode(next);
                 let ok_non_simple = next.flags & MF_VOLATILE.0 == 0
-                    && matches!(
-                        op,
-                        Op::FMov | Op::Bsf | Op::Bsr | Op::Popcnt | Op::Bswap
-                    );
+                    && matches!(op, Op::FMov | Op::Bsf | Op::Bsr | Op::Popcnt | Op::Bswap);
                 if !ok_non_simple {
                     if op != Op::Jmp {
                         return 0;
@@ -1249,8 +1246,7 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
                             continue;
                         }
                         if opcode(nxt) == Op::Ret
-                            && (nxt.nops == 0
-                                || (plain_gpr(&nxt.ops[0]) && nxt.ops[0].reg != src))
+                            && (nxt.nops == 0 || (plain_gpr(&nxt.ops[0]) && nxt.ops[0].reg != src))
                         {
                             dead = true;
                             break;
@@ -1309,6 +1305,7 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
     }
     removed
 }
+#[allow(clippy::too_many_arguments)]
 fn fold_load_address(
     insts: &mut [Inst],
     i: u32,
@@ -1316,6 +1313,8 @@ fn fold_load_address(
     omit_fp: bool,
     exits: &[Block],
     fold_lea: bool,
+    live_in: &[u32],
+    live_out: u32,
 ) -> bool {
     let first = insts[i as usize];
     if fold_lea
@@ -1345,9 +1344,7 @@ fn fold_load_address(
             if reads_or_writes(mid, address) {
                 break;
             }
-            if !simple_inst(mid)
-                || matches!(opcode(mid), Op::Jcc | Op::Jmp | Op::Call | Op::Ret)
-            {
+            if !simple_inst(mid) || matches!(opcode(mid), Op::Jcc | Op::Jmp | Op::Call | Op::Ret) {
                 return false;
             }
             let w = written_reg(mid);
@@ -1368,12 +1365,41 @@ fn fold_load_address(
         }
         let dead_after_j = |insts: &[Inst], address: Reg, already_killed: bool| -> bool {
             let mut killed = already_killed;
+            let addr_bit = 1u32 << address;
             let mut k = j + 1;
-            while !killed && k < end && k - j <= 16 {
+            let max_scan = if live_in.is_empty() { 16 } else { 32 };
+            while !killed && k < end && k - j <= max_scan {
                 let next = &insts[k as usize];
-                if opcode(next) == Op::Nop {
+                let nop = opcode(next);
+                if nop == Op::Nop {
                     k += 1;
                     continue;
+                }
+                if !live_in.is_empty() {
+                    match nop {
+                        Op::Jcc => {
+                            if next.ops[0].kind == OperandKind::Label
+                                && (next.ops[0].symbol as usize) < live_in.len()
+                                && (live_in[next.ops[0].symbol as usize] & addr_bit) == 0
+                            {
+                                k += 1;
+                                continue;
+                            }
+                            return false;
+                        }
+                        Op::Jmp => {
+                            return next.ops[0].kind == OperandKind::Label
+                                && (next.ops[0].symbol as usize) < live_in.len()
+                                && (live_in[next.ops[0].symbol as usize] & addr_bit) == 0;
+                        }
+                        Op::Ret => {
+                            return address != RAX && address != RDX && !reads_reg(next, address);
+                        }
+                        Op::FRet | Op::Trap => {
+                            return !reads_reg(next, address);
+                        }
+                        _ => {}
+                    }
                 }
                 if !exits.is_empty()
                     && address != RAX
@@ -1383,19 +1409,16 @@ fn fold_load_address(
                     killed = true;
                     break;
                 }
-                if opcode(next) == Op::Call
-                    && kCallerSavedGprs & (1u32 << address) != 0
-                    && (next.aux & (1u32 << address)) == 0
+                if nop == Op::Call
+                    && kCallerSavedGprs & addr_bit != 0
+                    && (next.aux & addr_bit) == 0
                     && !next.ops[0].uses_reg(address)
                 {
                     killed = true;
                     break;
                 }
                 if address == RCX
-                    && matches!(
-                        opcode(next),
-                        Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror
-                    )
+                    && matches!(nop, Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror)
                     && next.ops[1].kind != OperandKind::Imm
                 {
                     return false;
@@ -1405,6 +1428,9 @@ fn fold_load_address(
                 }
                 killed = written_reg(next) == address;
                 k += 1;
+            }
+            if !killed && !live_in.is_empty() && k == end && (live_out & addr_bit) == 0 {
+                killed = true;
             }
             killed
         };
@@ -1438,12 +1464,8 @@ fn fold_load_address(
                 };
                 if killed && other != kNoReg && other != RSP {
                     if amem.reg == kNoReg && amem.index != kNoReg {
-                        combined = Some(Operand::make_mem(
-                            other,
-                            amem.disp,
-                            amem.index,
-                            amem.scale,
-                        ));
+                        combined =
+                            Some(Operand::make_mem(other, amem.disp, amem.index, amem.scale));
                     } else if amem.reg != kNoReg && amem.index == kNoReg {
                         combined = Some(Operand::make_mem(amem.reg, amem.disp, other, 1));
                     }
@@ -1467,6 +1489,25 @@ fn fold_load_address(
                 }
                 1usize
             }
+            Op::Lea => {
+                if amem.reg == kFrame
+                    || !wide_kind(use_inst.r#type)
+                    || !plain_gpr(&use_inst.ops[0])
+                    || use_inst.ops[1].kind != OperandKind::Mem
+                {
+                    return false;
+                }
+                1usize
+            }
+            Op::Cmov => {
+                if !plain_gpr(&use_inst.ops[0])
+                    || !simple_inst(&use_inst)
+                    || use_inst.ops[0].uses_reg(address)
+                {
+                    return false;
+                }
+                1usize
+            }
             Op::FMov => {
                 if use_inst.ops[0].kind == OperandKind::Reg
                     && is_xmm(use_inst.ops[0].reg)
@@ -1481,13 +1522,24 @@ fn fold_load_address(
                     return false;
                 }
             }
+            Op::FAdd | Op::FSub | Op::FMul | Op::FDiv | Op::FCmp => {
+                if matches!(use_inst.r#type, TypeKind::F32 | TypeKind::F64)
+                    && use_inst.ops[0].kind == OperandKind::Reg
+                    && is_xmm(use_inst.ops[0].reg)
+                    && use_inst.ops[1].kind == OperandKind::Mem
+                {
+                    1usize
+                } else {
+                    return false;
+                }
+            }
             Op::Store => {
                 if !simple_inst(&use_inst) || use_inst.ops[1].uses_reg(address) {
                     return false;
                 }
                 0usize
             }
-            Op::Cmp | Op::Test => {
+            Op::Cmp | Op::Test | Op::Add | Op::Sub | Op::And | Op::Or | Op::Xor => {
                 if !simple_inst(&use_inst) {
                     return false;
                 }
@@ -1612,13 +1664,7 @@ fn scalar_return(insts: &[Inst], blocks: &[Block], tail: &Inst) -> bool {
     };
     opcode(ret) == Op::Ret && ret.nops == 1 && plain_gpr(&ret.ops[0]) && ret.ops[0].reg == RAX
 }
-fn fuse_scaled_add(
-    insts: &mut [Inst],
-    i: u32,
-    end: u32,
-    exits: &[Block],
-    o2_plus: bool,
-) -> bool {
+fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32, exits: &[Block], o2_plus: bool) -> bool {
     let inst = insts[i as usize];
     if (opcode(&inst) != Op::Shl && opcode(&inst) != Op::Imul)
         || inst.nops != 2

@@ -592,8 +592,9 @@ impl<'q> Selecting<'q> {
                 let shared = if self.state_.returns_twice_ {
                     0
                 } else {
+                    let o3 = self.state_.level_ >= 3;
                     let (out, state) = self.out_state();
-                    share_frame_objects(out, &mut state.frame_objects_)?
+                    share_frame_objects(out, &mut state.frame_objects_, o3)?
                 };
                 #[cfg(not(feature = "telemetry-off"))]
                 {
