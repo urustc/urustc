@@ -752,7 +752,10 @@ impl LoopVectorizer<'_, '_> {
                 }
                 false
             };
-            if from_wide_loop(self.inductions[self.counter as usize].start) {
+            let start = self.inductions[self.counter as usize].start;
+            if from_wide_loop(start)
+                || super::loop_passes_cpp::is_wide_fill_tail(body, start, bound)
+            {
                 return Ok(false);
             }
         }

@@ -223,6 +223,7 @@ impl ShortLoopUnrolling<'_, '_> {
             s.latch = l.latches[0];
             if r!(body, blocks, s.header).kind == BlockKind::UnrolledGroup
                 || r!(body, blocks, s.pre).kind == BlockKind::WideTail
+                || r!(body, blocks, s.pre).kind == BlockKind::FillSized
             {
                 return Ok(false);
             }
@@ -571,6 +572,9 @@ impl ShortLoopUnrolling<'_, '_> {
                 (a == iv_val && b == bnd) || (b == iv_val && a == bnd)
             };
             let init_v = strip_copy(s.init);
+            if super::loop_passes_cpp::is_wide_fill_tail(body, init_v, s.bound) {
+                return false;
+            }
             if init_v.is(ValueKind::Temp) && init_v.index >= body.parameter_count {
                 let def = r!(body, temps, init_v.index).def;
                 if def != kNoId {

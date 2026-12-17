@@ -760,6 +760,19 @@ scalar epilogue of a wide loop in `epilogue_no_revect` and keep cheap
 extracts inside non-latch-dominating rare loop blocks in `rare_extract_licm`
 while still hoisting latch-dominating extracts in `hot_extract_licm`.
 
+In `672-constant-and-versioned-fills`, collapse repeated-byte constant
+wide-fill loops together with their scalar tail into a guarded `memset`
+in `const_fill_collapse` and `const_fill_cloned_literals`, version runtime
+wide-fill loops through simplified entry guards without vectorizing their
+`< 16`-byte scalar tail in `runtime_fill_versioned`, and keep
+non-repeated-byte constants in `non_repeated_const_fill` and volatile
+stores in `volatile_fill_kept` out of `memset`.
+
+In `673-copy-loop-dst-bound`, recognize destination-bounded pointer copy
+loops for both integer (`copy_dst_bound_u32`) and floating-point
+(`copy_dst_bound_f64`) elements with an overlap guard while keeping
+volatile copies intact in `volatile_copy_dst_bound`.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

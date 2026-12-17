@@ -400,7 +400,7 @@ use super::loop_load_cache_cpp::{CACHE_LOOP_LOADS, FORWARD_ADJACENT_LOOP_LOADS};
 use super::loop_motion_cpp::HOIST_LOOP_INVARIANTS;
 use super::loop_passes_cpp::HOIST_LOOP_LOADS;
 use super::loop_passes_cpp::REMOVE_LOOPS;
-use super::loop_passes_cpp::VERSION_FILL_LOOPS;
+use super::loop_passes_cpp::{COLLAPSE_FILL_LOOPS, VERSION_FILL_LOOPS};
 use super::loop_passes_cpp::{UNROLL_LOOPS, UNROLL_VECTOR_LOOPS};
 use super::loop_rotation_cpp::MERGE_LOOP_ENTRIES;
 use super::loop_rotation_cpp::MERGE_LOOP_LATCHES;
@@ -1232,13 +1232,17 @@ fn finish_loops(
                 || changed;
         changed = crate::compat::cpp_try!(hoist_loops(context)) || changed;
         let copies = !options.minimize_size && copies_code(context);
-        changed = (copies
-            && crate::compat::cpp_try!(run_pass(
-                context,
-                &VERSION_FILL_LOOPS,
-                c"version_fill_loops",
-            )))
-            || changed;
+        let fill_pass = if copies {
+            &VERSION_FILL_LOOPS
+        } else {
+            &COLLAPSE_FILL_LOOPS
+        };
+        if crate::compat::cpp_try!(run_pass(context, fill_pass, c"version_fill_loops",)) {
+            crate::compat::cpp_try!(run_pass(context, &SIMPLIFY_VALUES, c"simplify_values",));
+            crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
+            crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code",));
+            changed = true;
+        }
         if level >= 3
             && crate::compat::cpp_try!(run_pass(
                 context,

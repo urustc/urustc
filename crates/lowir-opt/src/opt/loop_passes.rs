@@ -2223,6 +2223,9 @@ pub static HOIST_LOOP_LOADS: PassFunction = PassFunction {
 pub static VERSION_FILL_LOOPS: PassFunction = PassFunction {
     run: version_fill_loops,
 };
+pub static COLLAPSE_FILL_LOOPS: PassFunction = PassFunction {
+    run: collapse_fill_loops,
+};
 pub static UNROLL_VECTOR_LOOPS: PassFunction = PassFunction {
     run: unroll_vector_loops,
 };
@@ -2234,12 +2237,21 @@ pub fn hoist_loop_loads(context: &mut FunctionContext) -> Result<bool, BadAlloc>
 }
 pub fn version_fill_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = LoopPass::new(context);
-    let changed = crate::compat::cpp_try!(pass.version_fills());
+    let changed = crate::compat::cpp_try!(pass.version_fills(true));
     if changed {
         context.invalidate_cfg();
     }
     Ok(changed)
 }
+pub fn collapse_fill_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    let mut pass = LoopPass::new(context);
+    let changed = crate::compat::cpp_try!(pass.version_fills(false));
+    if changed {
+        context.invalidate_cfg();
+    }
+    Ok(changed)
+}
+pub(crate) use memory_loops::is_wide_fill_tail;
 pub fn unroll_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = LoopPass::new(context);
     let cold = pass.c.program().symbols[pass.c.symbol as usize]
