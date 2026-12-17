@@ -127,8 +127,9 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         if !cfg.dominates(from, lowest) {
             return from;
         }
+        let from_depth = Self::depth(forest, loop_depth, from);
         let mut best = from;
-        let mut best_depth = Self::depth(forest, loop_depth, from);
+        let mut best_depth = from_depth;
         let mut found = false;
         let mut step = 0u32;
         let mut x = lowest;
@@ -138,14 +139,18 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 return from;
             }
             // A load can follow a chain of private branch arms. Every
-            // intervening block must be transparent to memory. A join
-            // could introduce a write along another incoming path.
-            if !path.is_empty()
-                && (cfg.pred_count(x) != 1 || (x != lowest && path[x as usize] == 0))
-            {
-                return from;
+            // intervening block strictly between `from` and a chosen target
+            // must be single-predecessor and transparent to memory. If `x`
+            // breaks that chain, invalidate any deeper candidate and keep
+            // walking up: `x` itself can still receive the load on entry
+            // (before its first non-phi) if it has a single predecessor.
+            if !path.is_empty() && found && (cfg.pred_count(x) != 1 || path[x as usize] == 0) {
+                best = from;
+                best_depth = from_depth;
+                found = false;
             }
-            if cfg.flags[x as usize] & BF_HANDLER == 0
+            if (path.is_empty() || cfg.pred_count(x) == 1)
+                && cfg.flags[x as usize] & BF_HANDLER == 0
                 && forest.innermost.dropped[x as usize] == 0
                 && (if found {
                     Self::depth(forest, loop_depth, x) < best_depth
@@ -178,14 +183,18 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         // barriers in each dominated arm before we inspect its parent.
         // The suffix following a load must also be free of writes.
         let end = &body.instructions[body.blocks[b as usize].last as usize];
-        let mut clear = !path.is_empty() && end.op == Opcode::Branch;
+        let mut clear = !path.is_empty()
+            && matches!(end.op, Opcode::Branch | Opcode::Jump | Opcode::Switch);
         for (id, inst) in traversal.items().rev() {
             if inst.op == Opcode::Phi {
                 continue;
             }
             let mut at = b;
             let pure = is_pure(inst);
-            if clear && !pure && inst.op != Opcode::Branch {
+            if clear
+                && !pure
+                && !matches!(inst.op, Opcode::Branch | Opcode::Jump | Opcode::Switch)
+            {
                 clear = inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0;
             }
             if (pure || clear && inst.op == Opcode::Load)
@@ -196,8 +205,10 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 let user = lowest[inst.result as usize];
                 if pure {
                     at = Self::place(cfg, forest, loop_depth, b, user, &[]);
-                } else if (inst.r#type.is_integer() || inst.r#type.is_vector())
-                    && cfg.pred_count(user) == 1
+                } else if inst.r#type.is_integer()
+                    || inst.r#type.is_vector()
+                    || inst.r#type.is_pointer()
+                    || inst.r#type.is_float()
                 {
                     // Joining adjacent payload fields into a vector must
                     // still let a branch skip the entire load.
@@ -794,6 +805,9 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
         if inst.op == Opcode::Binary {
             return Self::stepped(inst);
         }
+        if inst.op == Opcode::Copy && inst.r#type.is_pointer() && inst.ops[0].is(ValueKind::Temp) {
+            return inst.ops[0];
+        }
         if inst.op != Opcode::Index {
             return Value::none();
         }
@@ -807,7 +821,14 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
         }
     }
     fn stepped(inst: &Instruction) -> Value {
-        if inst.r#type.is_integer()
+        if inst.op == Opcode::Index
+            && inst.ops[0].is(ValueKind::Temp)
+            && inst.ops[1].is(ValueKind::Integer)
+        {
+            return inst.ops[0];
+        }
+        if inst.op == Opcode::Binary
+            && inst.r#type.is_integer()
             && storage_bytes(inst.r#type) <= 8
             && matches!(BinaryOp(inst.sub), BinaryOp::Add | BinaryOp::Sub)
             && inst.ops[0].is(ValueKind::Temp)
@@ -821,7 +842,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
     fn folded(&self, inst: &Instruction) -> bool {
         let r = self.at[inst.result as usize];
         r.count == self.c.context().uses[inst.result as usize]
-            && (inst.op == Opcode::Index || r.parts == r.count)
+            && (matches!(inst.op, Opcode::Index | Opcode::Copy) || r.parts == r.count)
     }
     // The two members it reads and grows are passed apart, so a caller
     // walking the body's operands can touch them.
@@ -988,7 +1009,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
                 } else {
                     from.index.wrapping_add(1)
                 };
-            } else if inst.op == Opcode::Binary && !from.is(ValueKind::None) {
+            } else if !Self::stepped(&inst).is(ValueKind::None) {
                 self.at[from.index as usize].steps =
                     self.at[from.index as usize].steps.wrapping_add(1);
             }
@@ -1023,8 +1044,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
         let mut p = 0u32;
         while p.wrapping_add(1) < end {
             let inst = self.c.body().instructions[self.seq[p as usize] as usize];
-            if inst.op == Opcode::Binary
-                && inst.result != kNoId
+            if inst.result != kNoId
                 && !Self::stepped(&inst).is(ValueKind::None)
                 && !self.folded(&inst)
             {
@@ -1111,9 +1131,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
                         break;
                     };
                     if inst.op != Opcode::Phi {
-                        any = any
-                            || (inst.op == Opcode::Binary
-                                && !Self::stepped(inst).is(ValueKind::None));
+                        any = any || !Self::stepped(inst).is(ValueKind::None);
                         vector::push(&mut self.seq, i)?;
                     }
                     i = inst.next;

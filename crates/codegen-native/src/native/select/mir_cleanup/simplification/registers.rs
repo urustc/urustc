@@ -317,7 +317,12 @@ pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool) -> u32 {
                 | Op::Movzx
                 | Op::Sext
                 | Op::Zext
-                | Op::Setcc => {
+                | Op::Setcc
+                | Op::Bsf
+                | Op::Bsr
+                | Op::Popcnt
+                | Op::Bswap
+                | Op::Vector => {
                     if plain_gpr(&inst.ops[0]) {
                         let w = inst.ops[0].reg;
                         let zero = if opcode(&inst) == Op::Setcc {
@@ -330,7 +335,7 @@ pub fn fuse_adds_and_extensions(function: &mut Function, returns: bool) -> u32 {
                         } else {
                             known & !(1u32 << w)
                         };
-                    } else if inst.ops[0].kind == OperandKind::Reg {
+                    } else if inst.ops[0].kind == OperandKind::Reg && inst.ops[0].reg < 16 {
                         known = 0;
                     }
                 }

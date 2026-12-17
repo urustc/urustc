@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Sink constant-offset pointer index steps past local reads through pointer
+# copies while leaving loops whose base pointer stays live out unchanged.
+count(index u8) >= 1 in @sink_slice_step
+count(index u8) == 1 in @keep_live_base

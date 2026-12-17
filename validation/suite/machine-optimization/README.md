@@ -121,6 +121,11 @@ In `508-constant-zero-runs`, coalesce indexed constant zero stores in
 into a single `zero_bytes` operation at O3. Keep the volatile stores in
 `volatile_zeros` separate.
 
+In `509-bitmask-zext-and-imm64`, omit redundant zero-extensions after
+`bsf` (`ctz_zext`), `pmovmskb` (`pmovmskb_zext`), and masked 32-bit
+shifts (`masked_u32_shl`) at O3, and reuse identical 64-bit scratch
+immediates within a basic block (`swar_imm64`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

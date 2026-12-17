@@ -253,6 +253,7 @@ impl<'q> Emitting<'q> {
             ));
         }
         self.emitter_.carries_.clear();
+        self.emitter_.scratch_imm_reg_ = kNoReg;
         self.emitter_.block_first_ = block.first;
         let next = self
             .emitter_
@@ -275,6 +276,7 @@ impl<'q> Emitting<'q> {
                 crate::compat::cpp_try!(self.code_location(function, inst));
             }
             if crate::compat::cpp_try!(self.carried_reload(inst)) {
+                self.emitter_.scratch_imm_reg_ = kNoReg;
                 crate::compat::cpp_try!(self.track_carries(inst, after));
                 continue;
             }
@@ -320,17 +322,59 @@ impl<'q> Emitting<'q> {
                     !function.duplicate_epilogues || (is_last_block && last_in_block);
             }
             self.emitter_.inst_index_ = index;
+            let keeps_r11 = !self.i386()
+                && !(inst.nops >= 1
+                    && inst.ops[0].kind == OperandKind::Reg
+                    && inst.ops[0].reg == R11)
+                && match inst.opcode() {
+                    Op::Add
+                    | Op::Sub
+                    | Op::Or
+                    | Op::And
+                    | Op::Xor
+                    | Op::Adc
+                    | Op::Sbb
+                    | Op::Cmp
+                    | Op::Test
+                    | Op::Bt
+                    | Op::Store
+                    | Op::Load
+                    | Op::Neg
+                    | Op::Not
+                    | Op::Shl
+                    | Op::Shr
+                    | Op::Sar
+                    | Op::Rol
+                    | Op::Ror
+                    | Op::Movzx
+                    | Op::Sext
+                    | Op::Zext
+                    | Op::Setcc
+                    | Op::Cmov
+                    | Op::Bsf
+                    | Op::Bsr
+                    | Op::Popcnt
+                    | Op::Bswap
+                    | Op::Nop => true,
+                    Op::Mov => inst.ops[1].kind != OperandKind::Symbol,
+                    Op::Lea => inst.ops[1].symbol == kNoId,
+                    _ => false,
+                };
             crate::compat::cpp_try!(self.instruction(
                 function,
                 inst,
                 index,
                 is_last_block && last_in_block,
             ));
+            if !keeps_r11 {
+                self.emitter_.scratch_imm_reg_ = kNoReg;
+            }
             if self.emitter_.pending_copy_ != kNoReg {
                 let scratch = self.emit_scratch();
                 let pending = self.emitter_.pending_copy_;
                 crate::compat::cpp_try!(self.asm_.mov_rr(scratch, pending));
                 self.emitter_.pending_copy_ = kNoReg;
+                self.emitter_.scratch_imm_reg_ = kNoReg;
             }
         }
 
@@ -1586,7 +1630,7 @@ impl<'q> Emitting<'q> {
             return Ok(());
         }
         let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-        crate::compat::cpp_try!(self.asm_.mov_ri(s, src.imm));
+        crate::compat::cpp_try!(self.load_scratch_imm(s, src.imm));
         let loc = crate::compat::cpp_try!(self.rm(dst));
         crate::compat::cpp_try!(self.asm_.mov_store(&loc, s, 8));
         Ok(())
@@ -1614,7 +1658,7 @@ impl<'q> Emitting<'q> {
                 return Ok(());
             }
             let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-            crate::compat::cpp_try!(self.asm_.mov_ri(s, src.imm));
+            crate::compat::cpp_try!(self.load_scratch_imm(s, src.imm));
             if dst.kind == OperandKind::Reg {
                 crate::compat::cpp_try!(self.asm_.alu_rr(digit, dst.reg, &RM::r(s), w,));
             } else {
@@ -1683,7 +1727,7 @@ impl<'q> Emitting<'q> {
                 return Ok(());
             }
             let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-            crate::compat::cpp_try!(self.asm_.mov_ri(s, b.imm));
+            crate::compat::cpp_try!(self.load_scratch_imm(s, b.imm));
             let loc = crate::compat::cpp_try!(self.rm(a));
             crate::compat::cpp_try!(self.asm_.op(
                 prefix,
@@ -1713,7 +1757,7 @@ impl<'q> Emitting<'q> {
                 return Ok(());
             }
             let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-            crate::compat::cpp_try!(self.asm_.mov_ri(s, b.imm));
+            crate::compat::cpp_try!(self.load_scratch_imm(s, b.imm));
             if a.kind == OperandKind::Reg {
                 crate::compat::cpp_try!(self.asm_.alu_rr(7, a.reg, &RM::r(s), w));
             } else {

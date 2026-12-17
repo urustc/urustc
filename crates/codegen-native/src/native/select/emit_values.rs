@@ -2435,10 +2435,35 @@ impl<'q> Selecting<'q> {
                 crate::compat::cpp_try!(self.finish_result(inst, d));
                 return Ok(());
             }
+            let bounded_u32_count = if self.state_.level_ >= 1
+                && kind == TypeKind::U32
+                && op == BinaryOp::Shl
+                && count.kind != OperandKind::Imm
+                && cv.kind == ValueKind::Temp
+                && cv.index >= self.body().parameter_count
+            {
+                let cdef = self.body().temps[cv.index as usize].def;
+                if cdef != kNoId {
+                    let ci = &self.body().instructions[cdef as usize];
+                    if ci.op == Opcode::Binary && ci.ops[1].kind == ValueKind::Integer {
+                        let lit = self.literal(ci.ops[1]);
+                        lit.high == 0
+                            && ((BinaryOp(ci.sub) == BinaryOp::And && lit.low <= 31)
+                                || (BinaryOp(ci.sub) == BinaryOp::UMod
+                                    && lit.low > 0
+                                    && lit.low <= 32))
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
             let short_u32 = self.state_.level_ >= 1
                 && kind == TypeKind::U32
-                && count.kind == OperandKind::Imm
-                && count.imm < 32;
+                && ((count.kind == OperandKind::Imm && count.imm < 32) || bounded_u32_count);
             if short_u32 && op != BinaryOp::UShr {
                 crate::compat::cpp_try!(self.emit2(
                     if op == BinaryOp::Shl {

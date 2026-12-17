@@ -563,6 +563,72 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     ),)));
                     return Ok(true);
                 }
+                // (v & (base - 1)) <= base - 1 < base when base != 0.
+                if let Some(mask_inst) = dec
+                    && mask_inst.op == Opcode::Binary
+                    && BinaryOp(mask_inst.sub) == BinaryOp::And
+                    && mask_inst.r#type == r#type
+                    && self.known_nonzero(base)
+                    && matches!(
+                        p,
+                        ComparePredicate::Uge
+                            | ComparePredicate::Ugt
+                            | ComparePredicate::Ult
+                            | ComparePredicate::Ule
+                    )
+                {
+                    let mut is_base_minus_one = false;
+                    for arm in [mask_inst.ops[0], mask_inst.ops[1]] {
+                        if let Some(bm1) = self.producer(arm)
+                            && bm1.op == Opcode::Binary
+                            && bm1.r#type == r#type
+                            && bm1.ops[0] == base
+                        {
+                            let mut k = right;
+                            if (BinaryOp(bm1.sub) == BinaryOp::Sub
+                                && self.constant(bm1.ops[1], r#type, &mut k)
+                                && is_integer(r#type, &k, 1))
+                                || (BinaryOp(bm1.sub) == BinaryOp::Add
+                                    && self.constant(bm1.ops[1], r#type, &mut k)
+                                    && is_integer(r#type, &k, -1))
+                            {
+                                is_base_minus_one = true;
+                                break;
+                            }
+                        }
+                    }
+                    if is_base_minus_one {
+                        *out = crate::compat::cpp_try!(self.literal(truth_constant(matches!(
+                            p,
+                            ComparePredicate::Ult | ComparePredicate::Ule
+                        ))));
+                        return Ok(true);
+                    }
+                }
+                // Unsigned add overflow test: (a + b) < a is always false when
+                // possible_bits(a) + possible_bits(b) cannot exceed the type max.
+                if width <= 64
+                    && let Some(sum) = dec
+                    && sum.op == Opcode::Binary
+                    && BinaryOp(sum.sub) == BinaryOp::Add
+                    && sum.r#type == r#type
+                    && (sum.ops[0] == base || sum.ops[1] == base)
+                    && matches!(p, ComparePredicate::Ult | ComparePredicate::Uge)
+                {
+                    let all = if width == 64 {
+                        u64::MAX
+                    } else {
+                        (1u64 << width) - 1
+                    };
+                    let pa = self.possible_bits(sum.ops[0], r#type, 0);
+                    let pb = self.possible_bits(sum.ops[1], r#type, 0);
+                    if u128::from(pa) + u128::from(pb) <= u128::from(all) {
+                        *out = crate::compat::cpp_try!(self.literal(truth_constant(
+                            p == ComparePredicate::Uge
+                        )));
+                        return Ok(true);
+                    }
+                }
             }
         }
 

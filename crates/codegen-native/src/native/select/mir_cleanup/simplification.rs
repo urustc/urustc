@@ -510,6 +510,20 @@ fn zeroes_upper(inst: &Inst, known: u32) -> bool {
         }
         Op::Movzx => true,
         Op::Zext => register_bytes(inst.r#type) <= 4,
+        Op::Bsf | Op::Bsr | Op::Popcnt => true,
+        Op::Bswap => register_bytes(inst.r#type) == 4,
+        Op::Vector => {
+            super::lowir_types_h::shape_of(super::lowir_types_h::VectorOp(inst.sub))
+                == super::lowir_types_h::VectorShape::Mask
+        }
+        Op::Cmov => {
+            inst.ops[0].kind == OperandKind::Reg
+                && inst.ops[0].reg < 16
+                && ((known >> inst.ops[0].reg) & 1) != 0
+                && src.kind == OperandKind::Reg
+                && src.reg < 16
+                && ((known >> src.reg) & 1) != 0
+        }
         _ => false,
     }
 }
@@ -1797,6 +1811,48 @@ fn transfer_integer_interval(inst: &Inst, state: &mut IntegerState) {
     let op = opcode(inst);
     if matches!(op, Op::Nop | Op::Jcc | Op::Jmp | Op::Ret) {
         return;
+    }
+    if matches!(op, Op::Bsf | Op::Bsr | Op::Popcnt) {
+        if plain_gpr(&inst.ops[0]) {
+            let hi = (8 * register_bytes(inst.r#type)) as i64;
+            state[inst.ops[0].reg as usize] = IntegerInterval::make(0, hi);
+        }
+        return;
+    }
+    if op == Op::Bswap {
+        if plain_gpr(&inst.ops[0]) {
+            state[inst.ops[0].reg as usize] = if register_bytes(inst.r#type) == 4 {
+                IntegerInterval::make(0, u32::MAX as i64)
+            } else {
+                IntegerInterval::default()
+            };
+        }
+        return;
+    }
+    if op == Op::Vector {
+        let vop = super::lowir_types_h::VectorOp(inst.sub);
+        if super::lowir_types_h::shape_of(vop) == super::lowir_types_h::VectorShape::Mask {
+            if plain_gpr(&inst.ops[0]) {
+                let hi = if vop == super::lowir_types_h::VectorOp::Movmskps {
+                    15
+                } else if vop == super::lowir_types_h::VectorOp::Movmskpd {
+                    3
+                } else {
+                    65535
+                };
+                state[inst.ops[0].reg as usize] = IntegerInterval::make(0, hi);
+            }
+            return;
+        }
+        // Pure XMM vector ops do not write any GPR.
+        if inst.nops >= 1
+            && inst.ops[0].kind == OperandKind::Reg
+            && inst.ops[0].reg >= 16
+            && super::lowir_types_h::shape_of(vop) != super::lowir_types_h::VectorShape::ToScalar
+            && super::lowir_types_h::shape_of(vop) != super::lowir_types_h::VectorShape::Test
+        {
+            return;
+        }
     }
     let variable_shift = matches!(op, Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror)
         && inst.ops[1].kind != OperandKind::Imm;

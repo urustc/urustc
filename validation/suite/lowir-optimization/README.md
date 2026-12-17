@@ -718,6 +718,28 @@ In `663-branch-chains`, collapse unordered contiguous branch chains in
 guard plus bitmask test at O3. Keep `distinct_phis` separate when the
 shared target has differing phi values.
 
+In `664-sink-diamond-loads`, sink local-slot vector loads in
+`sink_past_diamond` out of the entry block into the single-predecessor
+error arm even when the error arm contains a cleanup diamond before its
+final use. Keep the load in `keep_multi_pred` before the multi-pred join.
+
+In `665-slice-index-step`, place constant-offset pointer index steps
+after local reads through pointer copies in `sink_slice_step` while
+leaving `keep_live_base` unchanged when the base pointer stays live out.
+
+In `666-pair-compare-threading`, thread duplicate variable-to-variable
+comparisons in `thread_vec_push`, fold dominating pair comparisons in
+`dom_pair_fold`, merge redundant same-pair `or` comparisons in
+`merge_or_cmp`, and cancel byte-index pointer-copy differences in
+`sub_index_diff`. Keep `cross_sign_guard` intact across signed and
+unsigned domains.
+
+In `667-bit-bounds-and-ctz`, fold masked-index bounds checks, `ctz`
+range bounds and nonzero `ctz` sentinel `or` masks in `hash_ctz_bounds`,
+and non-wrapping zero-extended `u32` addition overflow tests in
+`u32_add_no_wrap`. Keep the sentinel `or` in `zero_ctz_guard` when the
+input may be zero.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

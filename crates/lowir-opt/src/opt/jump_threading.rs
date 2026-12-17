@@ -257,6 +257,65 @@ fn unextended(s: ValueSet, from: u32, to: u32, sign_ext: bool) -> ValueSet {
     }
     r
 }
+fn signed_mask(p: ComparePredicate) -> u8 {
+    match p {
+        ComparePredicate::Eq => 0b010,
+        ComparePredicate::Ne => 0b101,
+        ComparePredicate::Lt => 0b001,
+        ComparePredicate::Le => 0b011,
+        ComparePredicate::Gt => 0b100,
+        ComparePredicate::Ge => 0b110,
+        _ => 0,
+    }
+}
+fn unsigned_mask(p: ComparePredicate) -> u8 {
+    match p {
+        ComparePredicate::Eq => 0b010,
+        ComparePredicate::Ne => 0b101,
+        ComparePredicate::Ult => 0b001,
+        ComparePredicate::Ule => 0b011,
+        ComparePredicate::Ugt => 0b100,
+        ComparePredicate::Uge => 0b110,
+        _ => 0,
+    }
+}
+fn pair_decided_by(fact: ComparePredicate, query: ComparePredicate) -> i32 {
+    for (fm, qm) in [
+        (unsigned_mask(fact), unsigned_mask(query)),
+        (signed_mask(fact), signed_mask(query)),
+    ] {
+        if fm != 0 && qm != 0 {
+            if fm & !qm == 0 {
+                return 1;
+            }
+            if fm & qm == 0 {
+                return 0;
+            }
+            return -1;
+        }
+    }
+    -1
+}
+fn same_compare_value(literals: &[Literal], ty: Type, a: Value, b: Value) -> bool {
+    if a == b {
+        return true;
+    }
+    let (mut ca, mut cb) = (EMPTY, EMPTY);
+    literal_constant_in(literals, a, &mut ca)
+        && literal_constant_in(literals, b, &mut cb)
+        && same_constant(ty, &ca, &cb)
+}
+fn canonical_pair(
+    a: TempId,
+    b: TempId,
+    pred: ComparePredicate,
+) -> (TempId, TempId, ComparePredicate) {
+    if a <= b {
+        (a, b, pred)
+    } else {
+        (b, a, swapped(pred))
+    }
+}
 fn decided_by(f: ValueSet, q: ValueSet) -> i32 {
     if f.lost || q.lost || f.n == 0 {
         return -1;
@@ -453,12 +512,22 @@ struct RangeFact<'t> {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+struct RelFact {
+    a: TempId,
+    b: TempId,
+    ty: Type,
+    pred: ComparePredicate,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 struct DomFrame<'b> {
     block: ValidIdx<'b>,
     child: u32,
     undo: usize,
     unequal: usize,
     ranges: usize,
+    rels: usize,
 }
 
 struct CompareCandidate {
@@ -471,6 +540,10 @@ struct CompareCandidate {
     x: Value,
     qbits: u32,
     query: ValueSet,
+    pair_rhs: Value,
+    pair_phi: InstId,
+    pair_ty: Type,
+    pair_pred: ComparePredicate,
     on_true: BlockId,
     on_false: BlockId,
     x_phi: InstId,
@@ -863,6 +936,8 @@ struct DomState<'b, 'i, 't, 'a> {
     undo: BoundedVec<'t, 'a>,
     ranges: &'a mut Vec<RangeFact<'t>>,
     range_head: DenseSliceMut<'t, 'a, i32>,
+    rels: &'a mut Vec<RelFact>,
+    track_rels: bool,
     chain: &'a mut Vec<Extension>,
     changed: bool,
 }
@@ -992,6 +1067,25 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
         crate::compat::cpp_try!(set_known(c_idx, taken_lit, &mut self.known, &mut self.undo));
         let cmp = &self.instructions[def_idx];
         let pred = ComparePredicate(cmp.sub);
+        if self.track_rels
+            && !cmp.r#type.is_float()
+            && cmp.r#type.kind() != TypeKind::I128
+            && cmp.ops[0].is(ValueKind::Temp)
+            && cmp.ops[1].is(ValueKind::Temp)
+            && cmp.ops[0].index != cmp.ops[1].index
+        {
+            let eff = if taken { pred } else { inverted(pred) };
+            let (a, b, p) = canonical_pair(cmp.ops[0].index, cmp.ops[1].index, eff);
+            crate::compat::cpp_try!(vector::push(
+                self.rels,
+                RelFact {
+                    a,
+                    b,
+                    ty: cmp.r#type,
+                    pred: p,
+                },
+            ));
+        }
         if (pred != ComparePredicate::Eq && pred != ComparePredicate::Ne)
             || cmp.r#type.is_float()
             || cmp.r#type.kind() == TypeKind::I128
@@ -1077,6 +1171,40 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
             let inst = *inst_ref;
             let mut pred = ComparePredicate(inst.sub);
             let (mut x, mut k) = (inst.ops[0], inst.ops[1]);
+            if !self.rels.is_empty()
+                && self.known[res_idx].is(ValueKind::None)
+                && x.is(ValueKind::Temp)
+                && k.is(ValueKind::Temp)
+                && x.index != k.index
+            {
+                let (qa, qb, qpred) = canonical_pair(x.index, k.index, pred);
+                let mut checked = 0u32;
+                for &f in self.rels.iter().rev() {
+                    checked += 1;
+                    if checked > 32 {
+                        break;
+                    }
+                    if f.a == qa && f.b == qb && f.ty == inst.r#type {
+                        let holds = pair_decided_by(f.pred, qpred);
+                        if holds >= 0 {
+                            let lit = crate::compat::cpp_try!(integer_value_in(
+                                self.literals,
+                                Literal {
+                                    low: u64::from(holds != 0),
+                                    high: 0,
+                                },
+                            ));
+                            crate::compat::cpp_try!(set_known(
+                                res_idx,
+                                lit,
+                                &mut self.known,
+                                &mut self.undo,
+                            ));
+                            break;
+                        }
+                    }
+                }
+            }
             if !x.is(ValueKind::Temp) {
                 mem::swap(&mut x, &mut k);
                 pred = swapped(pred);
@@ -1192,10 +1320,15 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                 undo: self.undo.len(),
                 unequal: self.unequal.len(),
                 ranges: self.ranges.len(),
+                rels: self.rels.len(),
             },
         ));
         crate::compat::cpp_try!(self.enter(b));
-        if !self.undo.is_empty() || !self.unequal.is_empty() || !self.ranges.is_empty() {
+        if !self.undo.is_empty()
+            || !self.unequal.is_empty()
+            || !self.ranges.is_empty()
+            || !self.rels.is_empty()
+        {
             crate::compat::cpp_try!(self.rewrite(b));
         }
         Ok(())
@@ -1310,6 +1443,8 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 let mut ranges = Vec::<RangeFact<'_>>::new();
                 let mut range_head_buf = Vec::new();
                 crate::compat::cpp_try!(vector::assign(&mut range_head_buf, tmps.len(), -1i32));
+                let mut rels = Vec::<RelFact>::new();
+                let track_rels = self.c.level >= 2;
                 let mut chain = Vec::new();
                 let cfg = &self.c.cfg;
                 let body = &mut self.c.body.0;
@@ -1408,6 +1543,8 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     undo: tmps.bounded_vec(&mut undo_buf),
                     ranges: &mut ranges,
                     range_head: tmps.slice_mut(&mut range_head_buf),
+                    rels: &mut rels,
+                    track_rels,
                     chain: &mut chain,
                     changed,
                 };
@@ -1431,6 +1568,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                             state.range_head[last.root] = last.prev;
                         }
                     }
+                    state.rels.truncate(top.rels);
                     stack.pop();
                 }
                 Ok(state.changed)

@@ -212,6 +212,49 @@ impl<'a, 'i, 't> BitsQuery<'a, 'i, 't> {
         if def.r#type != r#type {
             return all;
         }
+        if def.op == Opcode::Unary {
+            let uop = UnaryOp(def.sub);
+            if matches!(
+                uop,
+                UnaryOp::CountTrailingZeros | UnaryOp::CountLeadingZeros | UnaryOp::CountOnes
+            ) && (width == 32 || width == 64)
+            {
+                let mut max_val = if uop == UnaryOp::CountOnes {
+                    u64::from(width)
+                } else {
+                    u64::from(width - 1)
+                };
+                if uop != UnaryOp::CountOnes
+                    && let Some(src) = self.producer(def.ops[0])
+                    && src.op == Opcode::Binary
+                    && BinaryOp(src.sub) == BinaryOp::Or
+                    && src.r#type == r#type
+                {
+                    let mut oc = c;
+                    let mut ob = bits;
+                    for arm in [src.ops[0], src.ops[1]] {
+                        if literal_constant(self.body, arm, &mut oc)
+                            && integer_bits(r#type, &oc, &mut ob)
+                        {
+                            let k = ob.low & all;
+                            if k != 0 {
+                                let bound = if uop == UnaryOp::CountTrailingZeros {
+                                    u64::from(k.trailing_zeros())
+                                } else {
+                                    u64::from(k.leading_zeros() - (64 - width))
+                                };
+                                max_val = max_val.min(bound);
+                            }
+                        }
+                    }
+                }
+                return if max_val == 0 {
+                    0
+                } else {
+                    (u64::MAX >> max_val.leading_zeros()) & all
+                };
+            }
+        }
         if def.op == Opcode::Select {
             let yes = self.eval(def.ops[1], r#type, depth.wrapping_add(1));
             let no = if def.ops[0] == def.ops[2] {

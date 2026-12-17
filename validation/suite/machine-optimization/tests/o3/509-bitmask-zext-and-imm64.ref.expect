@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Drop redundant zero-extensions after bsf/tzcnt, pmovmskb and masked u32
+# shifts at O3.
+none(/zext\./) in @ctz_zext
+count(/bsf\./) == 1 in @ctz_zext
+none(/zext\./) in @pmovmskb_zext
+count(/vector\.pmovmskb/) == 1 in @pmovmskb_zext
+count(/shl\.u32/) == 1 in @masked_u32_shl
+none(/shl\.i64/) in @masked_u32_shl

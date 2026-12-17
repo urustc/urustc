@@ -405,6 +405,8 @@ impl FunctionEmitter {
             carries_: Vec::new(),
             temp_homes_: Vec::new(),
             pending_copy_: kNoReg,
+            scratch_imm_reg_: kNoReg,
+            scratch_imm_val_: 0,
             next_emitted_: Vec::new(),
             chain_end_: Vec::new(),
             chain_: Vec::new(),
@@ -517,6 +519,21 @@ impl<'q> Emitting<'q> {
             return Ok(());
         }
         crate::compat::cpp_try!(self.asm_.mov_ri(dst, value));
+        Ok(())
+    }
+    pub(crate) fn load_scratch_imm(&mut self, dst: Reg, value: i64) -> Result<(), Error> {
+        if !self.i386()
+            && dst == R11
+            && self.emitter_.scratch_imm_reg_ == R11
+            && self.emitter_.scratch_imm_val_ == value
+        {
+            return Ok(());
+        }
+        crate::compat::cpp_try!(self.asm_.mov_ri(dst, value));
+        if !self.i386() && dst == R11 {
+            self.emitter_.scratch_imm_reg_ = R11;
+            self.emitter_.scratch_imm_val_ = value;
+        }
         Ok(())
     }
     pub(crate) fn constant_rm(&mut self, fimm: &Operand) -> Result<RM, Error> {
