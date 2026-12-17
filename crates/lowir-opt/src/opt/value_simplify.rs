@@ -360,12 +360,49 @@ impl<'a, 'i, 't> BitsQuery<'a, 'i, 't> {
                 || (self.eval(def.ops[0], r#type, depth.wrapping_add(1)) & (all ^ (all >> 1))) == 0)
         {
             let mut mask = bits.low.wrapping_sub(1);
+            if op == BinaryOp::UMod {
+                let from = self.eval(def.ops[0], r#type, depth.wrapping_add(1));
+                mask = mask.min(from);
+            }
             let mut shift = 1u32;
             while shift < 64 {
                 mask |= mask >> shift;
                 shift *= 2;
             }
             return mask;
+        }
+        if matches!(op, BinaryOp::UDiv | BinaryOp::Div)
+            && literal_constant(self.body, def.ops[1], &mut c)
+            && integer_bits(r#type, &c, &mut bits)
+            && bits.high == 0
+            && bits.low != 0
+            && (op == BinaryOp::UDiv || (bits.low & (all ^ (all >> 1))) == 0)
+        {
+            let from = self.eval(def.ops[0], r#type, depth.wrapping_add(1));
+            if op == BinaryOp::UDiv || (from & (all ^ (all >> 1))) == 0 {
+                let limit = from / bits.low;
+                return if limit == 0 {
+                    0
+                } else {
+                    (u64::MAX >> limit.leading_zeros()) & all
+                };
+            }
+        }
+        if op == BinaryOp::Mul
+            && literal_constant(self.body, def.ops[1], &mut c)
+            && integer_bits(r#type, &c, &mut bits)
+            && bits.high == 0
+        {
+            let from = self.eval(def.ops[0], r#type, depth.wrapping_add(1));
+            let prod = u128::from(from) * u128::from(bits.low);
+            if prod <= u128::from(all) {
+                let limit = prod as u64;
+                return if limit == 0 {
+                    0
+                } else {
+                    (u64::MAX >> limit.leading_zeros()) & all
+                };
+            }
         }
         all
     }

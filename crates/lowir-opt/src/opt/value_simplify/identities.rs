@@ -802,7 +802,73 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             }
             Opcode::Binary => {
                 let snapshot = *inst;
-                self.binary_identity(&snapshot, out)
+                if self.binary_identity(&snapshot, out)? {
+                    return Ok(true);
+                }
+                if self.c.level >= 2
+                    && snapshot.r#type.is_pointer()
+                    && BinaryOp(snapshot.sub) == BinaryOp::Sub
+                    && snapshot.result != kNoId
+                {
+                    let peel_ptr_copy = |mut v: Value| {
+                        for _ in 0..4 {
+                            let Some(def) = self.producer_view(v) else {
+                                break;
+                            };
+                            if def.op != Opcode::Copy || !def.r#type.is_pointer() {
+                                break;
+                            }
+                            v = def.ops[0];
+                        }
+                        v
+                    };
+                    let lhs = peel_ptr_copy(snapshot.ops[0]);
+                    let rhs = peel_ptr_copy(snapshot.ops[1]);
+                    if let Some(idx) = self.producer_view(lhs)
+                        && idx.op == Opcode::Index
+                        && storage_bytes(idx.r#type) == 1
+                        && peel_ptr_copy(idx.ops[0]) == rhs
+                        && idx.ops[1].is(ValueKind::Temp)
+                    {
+                        let off = idx.ops[1];
+                        let off_ty = self.c.body.temps[off.index as usize].r#type;
+                        let res_ty = self.c.body.temps[snapshot.result as usize].r#type;
+                        if off_ty == res_ty {
+                            *out = off;
+                            return Ok(true);
+                        }
+                        if (off_ty.is_integer() || off_ty.is_pointer())
+                            && storage_bytes(off_ty) == storage_bytes(res_ty)
+                        {
+                            let old0 = snapshot.ops[0];
+                            let old1 = snapshot.ops[1];
+                            let slot = self.inst_mut(id);
+                            slot.op = Opcode::Copy;
+                            slot.sub = 0;
+                            slot.r#type = res_ty;
+                            slot.flags = 0;
+                            slot.ops[0] = off;
+                            slot.ops[1] = Value::none();
+                            slot.ops[2] = Value::none();
+                            for old in [old0, old1] {
+                                if old.is(ValueKind::Temp)
+                                    && let Some(u) = self.uses.get_mut(old.index as usize)
+                                    && *u != kManyReaders
+                                    && *u != 0
+                                {
+                                    *u -= 1;
+                                }
+                            }
+                            if let Some(u) = self.uses.get_mut(off.index as usize)
+                                && *u != kManyReaders
+                            {
+                                *u = u.wrapping_add(1);
+                            }
+                            self.changed = true;
+                        }
+                    }
+                }
+                Ok(false)
             }
             Opcode::Compare => self.compare_identity(id, out),
             Opcode::Convert => Ok(self.convert_identity(id, out)),

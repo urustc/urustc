@@ -1535,7 +1535,13 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 return Ok(false);
             }
         }
-        let mut computing = cfg.pred_count(s) == 2;
+        let mut phi_count = 0u32;
+        let mut pi = body.blocks[s as usize].first;
+        while pi != kNoId && body.instructions[pi as usize].op == Opcode::Phi {
+            phi_count += 1;
+            pi = body.instructions[pi as usize].next;
+        }
+        let mut computing = cfg.pred_count(s) == 2 && phi_count <= 2;
         let head = cfg.idom[s as usize];
         if computing {
             for &p in cfg.pred.row_slice(s) {

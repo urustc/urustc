@@ -953,6 +953,65 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         false
     }
+    fn threadable_phi_condition(&self, e: BlockId, mut cond: Value) -> bool {
+        let body = self.body();
+        let mut phi_count = 0u32;
+        let mut pi = body.blocks[e as usize].first;
+        while pi != kNoId && body.instructions[pi as usize].op == Opcode::Phi {
+            phi_count += 1;
+            pi = body.instructions[pi as usize].next;
+        }
+        if phi_count < 2 {
+            return false;
+        }
+        for _ in 0..4 {
+            let Some(def) = self.producer(cond) else {
+                return false;
+            };
+            match def.op {
+                Opcode::Copy | Opcode::Convert => {
+                    cond = def.ops[0];
+                }
+                Opcode::Unary if UnaryOp(def.sub) == UnaryOp::Not => {
+                    cond = def.ops[0];
+                }
+                Opcode::Compare => {
+                    if def.ops[0].is(ValueKind::Temp) && def.ops[1].is(ValueKind::Integer) {
+                        cond = def.ops[0];
+                    } else if def.ops[1].is(ValueKind::Temp) && def.ops[0].is(ValueKind::Integer) {
+                        cond = def.ops[1];
+                    } else {
+                        return false;
+                    }
+                }
+                Opcode::Phi => {
+                    let mut in_e = false;
+                    let mut cur = body.blocks[e as usize].first;
+                    while cur != kNoId && body.instructions[cur as usize].op == Opcode::Phi {
+                        if body.instructions[cur as usize].result == cond.index {
+                            in_e = true;
+                            break;
+                        }
+                        cur = body.instructions[cur as usize].next;
+                    }
+                    if !in_e || def.extra_count < 4 {
+                        return false;
+                    }
+                    let mut k = 1u32;
+                    while k < def.extra_count {
+                        if !body.operands[(def.extra_first + k) as usize].is(ValueKind::Integer) {
+                            return false;
+                        }
+                        k += 2;
+                    }
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
     fn form(&mut self, e: BlockId, term: InstId, br: Instruction) -> Result<bool, BadAlloc> {
         // Instruction and Value snapshots are Copy; the body is borrowed again
         // after each call that edits it. Failed allocations publish only the
@@ -964,6 +1023,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if !cond.is(ValueKind::Temp)
             || !selectable(body.temps[cond.index as usize].r#type)
             || t == f
+            || self.threadable_phi_condition(e, cond)
         {
             return Ok(false);
         }
@@ -1491,6 +1551,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if !cond.is(ValueKind::Temp)
             || !selectable(body.temps[cond.index as usize].r#type)
             || t == f
+            || self.threadable_phi_condition(e, cond)
         {
             return Ok(false);
         }

@@ -1083,6 +1083,12 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         i = rewritten;
                         continue;
                     }
+                    if self.c.level >= 3 && inst.flags & IF_VOLATILE.0 == 0 && inst.immediate > 0 {
+                        stores = stores.wrapping_add(1);
+                        if stores == 2 {
+                            crate::compat::cpp_try!(vector::push(&mut self.store_blocks, block));
+                        }
+                    }
                     if !self.store.is_live_empty() || !self.zeros.is_empty() {
                         crate::compat::cpp_try!(self.invalidate(
                             inst.ops[1],
@@ -1100,6 +1106,12 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                             prev = zero_prev;
                         }
                         inst = updated;
+                    }
+                    if self.c.level >= 3 && inst.flags & IF_VOLATILE.0 == 0 && inst.immediate > 0 {
+                        stores = stores.wrapping_add(1);
+                        if stores == 2 {
+                            crate::compat::cpp_try!(vector::push(&mut self.store_blocks, block));
+                        }
                     }
                     if !self.store.is_live_empty() || !self.zeros.is_empty() {
                         crate::compat::cpp_try!(self.invalidate(

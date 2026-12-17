@@ -740,6 +740,26 @@ and non-wrapping zero-extended `u32` addition overflow tests in
 `u32_add_no_wrap`. Keep the sentinel `or` in `zero_ctz_guard` when the
 input may be zero.
 
+In `668-cross-block-vector-load`, forward cross-block `v128` loads through
+a vector `phi` in `forward_vec` and partially forward across the clobbered
+arm in `clobbered_vec` while keeping the volatile load in `volatile_vec`.
+
+In `669-overwritten-bulk-stores`, remove `zeroinit` fully covered by
+subsequent stores in `overwrite_zero`, drop scalar stores overwritten by
+non-aliasing `copyobj` in `overwrite_by_copy`, and fold init-less unrolled
+byte copies in `initless_byte_copy`. Keep the store in `copy_reads_first`
+when the following `copyobj` reads from that address.
+
+In `670-udiv-bounds-and-ptr-diff`, fold unsigned division bounds on `ctz`
+in `ctz_udiv_bounds`, remainder-times-constant bounds in `umod_mul_bounds`,
+and byte-index pointer-copy differences in `ptr_index_diff`. Keep the
+unbounded signed division guard in `signed_div_guard`.
+
+In `671-wide-epilogue-and-licm`, avoid re-vectorizing or unrolling the
+scalar epilogue of a wide loop in `epilogue_no_revect` and keep cheap
+extracts inside non-latch-dominating rare loop blocks in `rare_extract_licm`
+while still hoisting latch-dominating extracts in `hot_extract_licm`.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

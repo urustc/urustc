@@ -874,13 +874,23 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
     fn copied_word(&mut self, block: BlockId, prev: InstId, first: InstId) -> Option<InstId> {
         let body = self.body();
         let init = &body.instructions[first as usize];
-        let slot = init.ops[1];
-        let bytes = storage_bytes(init.r#type);
-        if !slot.is(ValueKind::Slot)
-            || !matches!(bytes, 2 | 4 | 8)
-            || init.flags & IF_VOLATILE.0 != 0
-            || body.slots[slot.index as usize].r#type != init.r#type
-            || !init.r#type.is_integer()
+        let (slot, word_type, expected_refs, start_unlink, start_prev) = if init.op == Opcode::Store
+        {
+            if !init.ops[1].is(ValueKind::Slot) || init.flags & IF_VOLATILE.0 != 0 {
+                return None;
+            }
+            (init.ops[1], init.r#type, 3u32, first, prev)
+        } else if init.op == Opcode::Addr && init.ops[0].is(ValueKind::Slot) {
+            let slot = init.ops[0];
+            let ty = body.slots[slot.index as usize].r#type;
+            (slot, ty, 2u32, init.next, first)
+        } else {
+            return None;
+        };
+        let bytes = storage_bytes(word_type);
+        if !matches!(bytes, 2 | 4 | 8)
+            || body.slots[slot.index as usize].r#type != word_type
+            || !word_type.is_integer()
         {
             return None;
         }
@@ -949,12 +959,12 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         if read.op != Opcode::Load
             || read.flags & IF_VOLATILE.0 != 0
             || read.ops[0] != slot
-            || read.r#type != init.r#type
+            || read.r#type != word_type
         {
             return None;
         }
-        // The initializer, address and final read must account for every
-        // direct use. All uses of the address and offsets were checked above.
+        // The initializer (if present), address and final read must account
+        // for every direct use. All uses of the address and offsets were checked above.
         let mut refs = 0;
         for &b in &body.layout {
             let mut j = body.blocks[b as usize].first;
@@ -969,14 +979,14 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 j = inst.next;
             }
         }
-        if refs != 3 {
+        if refs != expected_refs {
             return None;
         }
         // Keep any other uses of the byte values. DCE removes unused
         // loads and address computations after this pass.
         let body = self.body_mut();
-        let mut j = first;
-        let mut previous = prev;
+        let mut j = start_unlink;
+        let mut previous = start_prev;
         while j != i {
             let next = body.instructions[j as usize].next;
             if body.instructions[j as usize].op == Opcode::Store {
@@ -999,7 +1009,8 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 || if loads {
                     inst.op == Opcode::Convert && ConvertOp(inst.sub) == ConvertOp::Trunc
                 } else {
-                    inst.op == Opcode::Store && inst.ops[1].is(ValueKind::Slot)
+                    (inst.op == Opcode::Store && inst.ops[1].is(ValueKind::Slot))
+                        || (inst.op == Opcode::Addr && inst.ops[0].is(ValueKind::Slot))
                 }
         }) {
             return Ok(false);
@@ -1068,6 +1079,13 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                         changed = true;
                     } else if equality && zero != 0 && self.shifted_compare(block, &mut prev, id)? {
                         changed = true;
+                    } else if seen.op == Opcode::Addr
+                        && seen.ops[0].is(ValueKind::Slot)
+                        && self.c.context().level >= 2
+                        && let Some(read) = self.copied_word(block, prev, id)
+                    {
+                        changed = true;
+                        id = read;
                     } else if seen.op == Opcode::Store {
                         if seen.ops[1].is(ValueKind::Slot)
                             && self.c.context().level >= 2

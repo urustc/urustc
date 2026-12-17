@@ -413,6 +413,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             0,
         ));
         let layout_len = self.body().layout.len();
+        let allow_vector = self.c.level >= 2;
         let mut at = 0;
         while at < layout_len {
             let mut b = kNoId;
@@ -454,6 +455,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                             inst.r#type.is_pointer()
                                                 || inst.r#type.kind() == TypeKind::F32
                                                 || inst.r#type.kind() == TypeKind::F64
+                                                || (allow_vector && inst.r#type.is_vector())
                                         }
                                     {
                                         let mut address = inst.ops[0];
@@ -525,6 +527,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                             inst.r#type.is_pointer()
                                 || inst.r#type.kind() == TypeKind::F32
                                 || inst.r#type.kind() == TypeKind::F64
+                                || (allow_vector && inst.r#type.is_vector())
                         }
                     {
                         let mut address = inst.ops[0];
