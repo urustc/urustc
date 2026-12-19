@@ -293,6 +293,9 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
             crate::compat::cpp_try!(self.abi_scratch_.push(param));
         }
         let mut qualifiers = 0;
+        if function.explicit_object().get() {
+            qualifiers |= ABI_QUALIFIER_EXPLICIT_OBJECT.0 as u32;
+        }
         if ty.function_cv & kConst != 0 {
             qualifiers |= ABI_QUALIFIER_CONST.0 as u32;
         }

@@ -1,6 +1,8 @@
 # C++ correctness and a partial C++23 profile
 
-**Proposal for urustc after v0.14.5.** Fix silent C++20 errors first. Land the library-independent language fixes in C++20 wherever they apply. Add an opt-in C++23 mode with an explicit feature list. Keep the default dialect, C modes and frozen compatibility inputs unchanged.
+**Plan written against v0.14.5.** See the [v0.14.6 user guide](cpp23.md) for the implemented profile and validation limits.
+
+Fix silent C++20 errors first. Land the library-independent language fixes in C++20 wherever they apply. Add an opt-in C++23 mode with an explicit feature list. Keep the default dialect, C modes and frozen compatibility inputs unchanged.
 
 The [Finite report](https://gist.github.com/anotherjesse/7e56b77de93e2b8babc51b0b15c0ca68/9dd9e170a34fe704a6a1ae589c4b4fee78f1e1fa) used CPPGM 0.13.12. Of 28 translation units, 15 passed its GCC 13 C++23 control. Two passed CPPGM C++20. Reaching 15 required disabling a large section of a system header and adding a deduction guide to the application. Our target is the same 15 **without source or header changes**. The generated CXX bridge is a separate milestone. No complete Finite build is implied.
 

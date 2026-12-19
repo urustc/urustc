@@ -1,0 +1,33 @@
+struct Point {
+    int x;
+    constexpr int get(this auto &self) { return self.x; }
+    int take(this const Point &p) { return p.x; }
+    int add(this Point &p, int n) { return p.x += n; }
+    int sign(this Point &) { return -1; }
+    int sign(this Point &&) { return 1; }
+    int implicit() { return get(); }
+};
+struct Derived : Point {
+    int x;
+};
+static_assert([] {
+    const Point p{7};
+    return p.get();
+}() == 7);
+int n;
+Point p{2};
+Point &ref() {
+    ++n;
+    return p;
+}
+int main() {
+    Derived d{{3}, 4};
+    const Point q{9};
+    if (d.get() != 4 || q.get() != 9 || ref().add(5) != 7 || n != 1)
+        return 1;
+    Point *ptr = &p;
+    if (ptr->get() != 7 || ptr->implicit() != 7 || p.sign() != -1 || Point{3}.sign() != 1)
+        return 2;
+    int (*f)(const Point &) = &Point::take;
+    return f(q) != 9;
+}

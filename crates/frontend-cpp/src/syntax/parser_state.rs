@@ -105,6 +105,7 @@ pub struct ParserState<'a, E = SourceFailure> {
     override_: *const Identifier,
     final_: *const Identifier,
     pub(super) cxx20_: bool,
+    pub(super) cxx23_: bool,
     pub(super) cxx17_: bool,
     pub(super) cxx14_: bool,
     pub(super) hosted_: bool,
@@ -1178,4 +1179,5 @@ pub struct ParserOptions {
     pub c_source: bool,
     pub lexical_hints: bool,
     pub cxx20: bool,
+    pub cxx23: bool,
 }

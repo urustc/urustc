@@ -163,6 +163,7 @@ fn with_parser_stream(
             c_source,
             lexical_hints: true,
             cxx20: false,
+            cxx23: false,
         },
     )
     .unwrap();

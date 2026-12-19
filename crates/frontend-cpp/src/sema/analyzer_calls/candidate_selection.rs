@@ -160,7 +160,10 @@ impl<'a> Analyzer<'a> {
             if i == 0 && object {
                 let lf = req(left.function);
                 let rf = req(right.function);
-                if lf.is_static.get() || rf.is_static.get() || !lf.member.get() || !rf.member.get()
+                if (lf.is_static.get() && !lf.explicit_object().get())
+                    || (rf.is_static.get() && !rf.explicit_object().get())
+                    || !lf.member.get()
+                    || !rf.member.get()
                 {
                     continue;
                 }
@@ -387,7 +390,7 @@ impl<'a> Analyzer<'a> {
         list_second_phase: bool,
     ) -> Result<Resolution, AnalyzerFailure> {
         self.resolve(
-            CallArgs::Nodes(call_arguments),
+            (CallArgs::Nodes(call_arguments), None),
             set,
             object,
             chosen,
@@ -406,7 +409,7 @@ impl<'a> Analyzer<'a> {
         constructed: Option<&'a ClassEntity>,
     ) -> Result<Resolution, AnalyzerFailure> {
         self.resolve(
-            CallArgs::Synthetic { r#type, category },
+            (CallArgs::Synthetic { r#type, category }, None),
             set,
             object,
             chosen,
@@ -417,7 +420,7 @@ impl<'a> Analyzer<'a> {
     #[inline(never)]
     pub(super) fn resolve(
         &self,
-        call_arguments: CallArgs<'_, 'a>,
+        (call_arguments, extended): (CallArgs<'_, 'a>, Option<&[Option<Node<'a, Expr>>]>),
         set: &[ArenaNode<'a, FunctionEntity>],
         object: Option<&DraftView<'a, ExprFacts>>,
         chosen: &mut Candidate<'a>,
@@ -485,6 +488,13 @@ impl<'a> Analyzer<'a> {
                 if explicit_arguments.is_some() && !is_templated {
                     continue;
                 }
+                let (call_arguments, arguments, object, with_object) =
+                    if candidate_ref.explicit_object().get() {
+                        let Some(args) = extended else { continue };
+                        (CallArgs::Nodes(args), arguments + 1, None, false)
+                    } else {
+                        (call_arguments, arguments, object, with_object)
+                    };
                 let declared = req(candidate_ref.base.r#type.get()).canonical_type();
                 let declared_params = declared.param_list();
                 let (declared_fixed, pack) = if is_templated
@@ -639,6 +649,15 @@ impl<'a> Analyzer<'a> {
             }
             pass += 1;
         }
+        self.select_call_candidate(slots, with_object, chosen)
+    }
+
+    fn select_call_candidate(
+        &self,
+        slots: u32,
+        with_object: bool,
+        chosen: &mut Candidate<'a>,
+    ) -> Result<Resolution, AnalyzerFailure> {
         if self.candidates_.is_empty() {
             return Ok(Resolution::NoViable);
         }

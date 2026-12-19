@@ -295,6 +295,7 @@ pub struct FunctionQualifier {
 
 #[repr(C)]
 pub struct ParameterClause {
+    pub explicit_object: bool,
     pub c_identifier_list: bool,
     pub c_prototype_star: bool,
     pub parameters: OptRefList<ParameterDeclaration>,
@@ -844,6 +845,7 @@ impl crate::compat::zeroed::Zeroed for Initializer {
 
 impl crate::compat::zeroed::Zeroed for ParameterClause {
     const ZEROED: Self = Self {
+        explicit_object: false,
         c_identifier_list: crate::compat::zeroed::Zeroed::ZEROED,
         c_prototype_star: crate::compat::zeroed::Zeroed::ZEROED,
         parameters: crate::compat::zeroed::Zeroed::ZEROED,
@@ -1085,6 +1087,7 @@ impl crate::compat::node::DraftCopy for ParameterClause {
     #[inline(always)]
     fn copy_plain(src: &Self) -> Self {
         Self {
+            explicit_object: src.explicit_object,
             c_identifier_list: src.c_identifier_list,
             c_prototype_star: src.c_prototype_star,
             parameters: crate::compat::arena_slice::OptRefList::none(),

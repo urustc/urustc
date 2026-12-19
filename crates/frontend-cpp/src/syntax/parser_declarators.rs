@@ -378,6 +378,12 @@ impl<'a, E: ParserThrown, G: DeclaratorDeps<'a, E>> Staged<'a, E, G> {
                             clause.set(|c| &c.ellipsis, true);
                             break;
                         }
+                        if this.st().cxx23_
+                            && parameters.size() == 0
+                            && this.st().accept(TokenKind::KW_THIS)?
+                        {
+                            clause.set(|c| &c.explicit_object, true);
+                        }
                         let mut late = None;
                         let parameter = if clause.c_identifier_list {
                             Self::parse_c_identifier_parameter(this.rb())?.map(
@@ -399,6 +405,17 @@ impl<'a, E: ParserThrown, G: DeclaratorDeps<'a, E>> Staged<'a, E, G> {
                             parsed = false;
                             break;
                         };
+                        if clause.explicit_object
+                            && parameters.size() == 0
+                            && (!parameter.default_argument.is_null()
+                                || parameter
+                                    .declarator
+                                    .get()
+                                    .is_some_and(|d| d.pack.get() != PackPosition::None))
+                        {
+                            this.st().fail()?;
+                            return Ok(None);
+                        }
                         definite = true;
                         if parameter.default_argument.get().is_some() {
                             clause.set(|c| &c.has_defaults, true);

@@ -185,11 +185,11 @@ impl<'a> Analyzer<'a> {
                 .entity
                 .get_as::<FunctionEntity>()
                 .must();
-            member = candidate.member.get() && !candidate.is_static.get();
+            member = candidate.requires_receiver();
             node = current.next.get();
         }
         if result.functions.is_none() {
-            member = function.member.get() && !function.is_static.get();
+            member = function.requires_receiver();
         }
         if member && let Some(this_type) = self.body_this_type() {
             let current = ClassOfRef(this_type.element_type().must());

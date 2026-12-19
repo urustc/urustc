@@ -410,6 +410,9 @@ impl Encoding<'_> {
         qualifiers: u32,
     ) -> Result<(), EncoderError> {
         crate::compat::cpp_try!(self.put_byte(b'N'));
+        if qualifiers & ABI_QUALIFIER_EXPLICIT_OBJECT.0 as u32 != 0 {
+            self.put_byte(b'H')?;
+        }
         crate::compat::cpp_try!(self.encode_qualifiers(qualifiers));
         if (qualifiers & ABI_QUALIFIER_LVALUE_REF.0 as u32) != 0 {
             crate::compat::cpp_try!(self.put_byte(b'R'));

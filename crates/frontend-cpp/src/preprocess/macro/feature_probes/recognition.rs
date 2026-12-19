@@ -445,6 +445,11 @@ const kLanguageMacros: &[LanguageFeature] = &[
         language: 20,
     },
     LanguageFeature {
+        name: b"explicit_this_parameter",
+        value: b"202110L",
+        language: 23,
+    },
+    LanguageFeature {
         name: b"auto_cast",
         value: b"202110L",
         language: 23,

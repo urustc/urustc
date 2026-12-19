@@ -1150,6 +1150,7 @@ pub const ABI_QUALIFIER_RESTRICT: AbiQualifier = AbiQualifier(4);
 pub const ABI_QUALIFIER_LVALUE_REF: AbiQualifier = AbiQualifier(8);
 
 pub const ABI_QUALIFIER_RVALUE_REF: AbiQualifier = AbiQualifier(16);
+pub const ABI_QUALIFIER_EXPLICIT_OBJECT: AbiQualifier = AbiQualifier(32);
 
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

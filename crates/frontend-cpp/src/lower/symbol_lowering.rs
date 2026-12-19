@@ -1036,37 +1036,7 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
     }
 
     pub fn copied_trivially(&self, entity: &'u ClassEntity) -> Result<bool, SymbolFailure> {
-        crate::compat::cpp_try!(self.analyzer().implicit_copy_members(entity));
-        let mut trivial = true;
-        let mut usable = false;
-        let admit =
-            |function: Option<&'u FunctionEntity>, trivial: &mut bool, usable: &mut bool| {
-                let Some(function) = function else {
-                    return;
-                };
-                if function.deleted.get() {
-                    return;
-                }
-                *trivial = *trivial && function.trivial.get();
-                *usable = true;
-            };
-        admit(entity.copy_constructor.get(), &mut trivial, &mut usable);
-        admit(entity.move_constructor.get(), &mut trivial, &mut usable);
-        let mut binding = entity.scope.get().and_then(|scope| scope.bindings.get());
-        while let Some(current) = binding
-            && trivial
-        {
-            if current.kind != BindingKind::Function || current.entity.is_null() {
-                binding = current.next.get();
-                continue;
-            }
-            let function = current.entity.get_as::<FunctionEntity>().must();
-            if function.constructor.get() && function.copy_kind.get() != CopyKind::None {
-                admit(Some(function), &mut trivial, &mut usable);
-            }
-            binding = current.next.get();
-        }
-        Ok(trivial && usable)
+        Ok(self.analyzer().trivially_passable_constructors(entity)?)
     }
 
     #[inline(never)]

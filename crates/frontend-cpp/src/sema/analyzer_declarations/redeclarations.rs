@@ -1788,6 +1788,42 @@ impl<'a> Analyzer<'a> {
         Ok(())
     }
     #[inline(never)]
+    fn set_function_receiver(
+        &self,
+        f_ref: &FunctionEntity,
+        s: &Specifiers<'a>,
+        info: &DeclaratorInfo<'a>,
+        name: &DeclaredName<'a>,
+        location: u32,
+    ) -> Result<(), AnalyzerFailure> {
+        let explicit = info.parameters.is_some_and(|p| p.explicit_object);
+        if explicit {
+            let ty = info.r#type.must().canonical_type();
+            if !f_ref.member.get()
+                || s.is_static
+                || s.is_virtual
+                || ty.function_cv != 0
+                || ty.r#ref != RefQualifier::None
+                || name
+                    .key
+                    .is_some_and(|key| std::ptr::eq(key, self.constructor_key_.get().must()))
+            {
+                return Err(Self::error(
+                    self,
+                    location,
+                    super::super::analyzer_h::Message::new(
+                        c"invalid declaration of an explicit object member function",
+                    ),
+                ));
+            }
+            f_ref.explicit_object().set(true);
+        }
+        f_ref
+            .is_static
+            .set(f_ref.member.get() && (s.is_static || explicit));
+        Ok(())
+    }
+
     pub(in super::super) fn new_function(
         &self,
         (s, info): (&Specifiers<'a>, &DeclaratorInfo<'a>),
@@ -1840,7 +1876,7 @@ impl<'a> Analyzer<'a> {
             ));
         }
         f_ref.member.set(where_ref.kind == ScopeKind::Class);
-        f_ref.is_static.set(f_ref.member.get() && s.is_static);
+        self.set_function_receiver(f_ref, s, info, name, location)?;
         f_ref.is_constexpr.set(s.is_constexpr);
         f_ref.is_consteval().set(s.is_consteval);
         f_ref.is_virtual.set(s.is_virtual);

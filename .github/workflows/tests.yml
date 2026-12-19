@@ -102,6 +102,12 @@ jobs:
           casefile=validation/suite/tokens-and-literals/tests/310-extended-range
           valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
             target/validation/dev/posttoken < "$casefile.t" | cmp "$casefile.ref" -
+      - name: Check C++23 headers and expected ABI with GCC 13
+        if: matrix.ubuntu == '24.04' && matrix.host == 'g++'
+        run: python3 tools/check_cpp23.py target/release/urc
+      - name: Check C++23 print and explicit object ABI with GCC 15 and Clang
+        if: matrix.ubuntu == '26.04' && matrix.host == 'clang++'
+        run: python3 tools/check_cpp23.py target/release/urc --print-only --clang clang++
       - name: Strict feature report
         working-directory: target/validation
         run: |

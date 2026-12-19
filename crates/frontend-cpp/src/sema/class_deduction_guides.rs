@@ -231,7 +231,7 @@ impl<'a> Analyzer<'a> {
             .and_then(|t| t.get_same_link(|t| &t.head));
         let mut remap = TypeList::new();
         let head = self.class_deduction_head(cls_node, inner, &mut remap)?;
-        let mut parameter_list = aggregate.unwrap_or_else(TypeList::new);
+        let mut parameter_list = aggregate.unwrap_or_default();
         let mut variadic = false;
         if copy {
             parameter_list.push(cls.base.r#type.get())?;

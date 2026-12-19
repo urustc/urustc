@@ -1,0 +1,12 @@
+#if __cpp_explicit_this_parameter != 202110L
+#error Missing feature-test macro
+#endif
+constexpr int sum(int k) {
+    auto times = [k](this auto &self, int n) -> int { return n ? self(n - 1) + k : 0; };
+    return times(5);
+}
+static_assert(sum(2) == 10);
+int main() {
+    auto fn = [](this auto &self, int n) -> int { return n ? self(n - 1) + 1 : 0; };
+    return fn(4) != 4 || sum(3) != 15;
+}

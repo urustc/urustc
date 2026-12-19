@@ -1598,8 +1598,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
     #[inline(never)]
     pub fn closure_captures(&self) -> Result<(), EmissionFailure> {
         let function = self.function().must();
-        let owner = if function.member.get()
-            && !function.is_static.get()
+        let owner = if function.requires_receiver()
             && let Some(owner_scope) = function.base.owner.get()
         {
             owner_scope
@@ -1630,6 +1629,34 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                 || function.primary.ptr().cast_const() != facts.call.ptr().cast_const())
         {
             return Ok(());
+        }
+        if function.explicit_object().get()
+            && (!facts.this_member.is_null() || !facts.captures.is_empty())
+        {
+            let local = self.locals_.at(0);
+            if local.reference {
+                self.this_slot_.set(local.slot);
+            } else {
+                let mut place: Place = crate::compat::zeroed::zeroed();
+                place.storage = Value::slot(local.slot);
+                let pointer = self.program_.pointer_type();
+                let address = if local.address.kind == ValueKind::None {
+                    self.address_of(&place)?
+                } else {
+                    local.address
+                };
+                let slot = self.new_slot(self.lowering_.this_name(), pointer)?;
+                self.this_slot_.set(slot);
+                place.storage = Value::slot(slot);
+                self.store(
+                    pointer,
+                    &RValue {
+                        value: address,
+                        r#type: pointer,
+                    },
+                    &place,
+                )?;
+            }
         }
         if let Some(this_member) = facts.this_member.get() {
             self.closure_this_.set(true);

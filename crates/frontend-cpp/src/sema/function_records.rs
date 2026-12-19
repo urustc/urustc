@@ -579,6 +579,18 @@ pub type FunctionEntity = EntityRecord<Entity, FunctionFields>;
 const _: () = assert!(size_of::<FunctionEntity>() == urc_memory::host_layout(188, 288));
 impl FunctionFields {
     #[inline(always)]
+    pub fn requires_receiver(&self) -> bool {
+        self.member.get() && (!self.is_static.get() || self.explicit_object().get())
+    }
+
+    /// The first written parameter supplies the receiver. Such a member
+    /// uses the ordinary function ABI and has no implicit this pointer.
+    #[inline(always)]
+    pub fn explicit_object(&self) -> BitFlag<'_, u16> {
+        BitFlag::new(&self.bits, 15)
+    }
+
+    #[inline(always)]
     pub fn always_inline(&self) -> BitFlag<'_, u16> {
         BitFlag::new(&self.bits, 0)
     }

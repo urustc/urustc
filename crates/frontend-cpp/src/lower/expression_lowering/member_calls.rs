@@ -2148,6 +2148,8 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         } else if function.member.get() && !function.is_static.get() {
             object = crate::compat::cpp_try!(self.call_object(expr, function));
             crate::compat::cpp_try!(self.arguments_.push(object));
+        } else if function.explicit_object().get() {
+            // Already present as the first converted argument.
         } else if callee_expr.kind == ExprKind::Member {
             crate::compat::cpp_try!(self.member_object(callee_expr.cast::<MemberExpr>()));
         } else if function.member.get()

@@ -789,6 +789,7 @@ impl<'a, 'env, 'tu> SyntaxUnit<'a, 'env, 'tu> {
                         c_source,
                         lexical_hints: syntax_only,
                         cxx20: options.cxx_edition >= 20,
+                        cxx23: options.cxx_edition >= 23,
                     },
                 )
                 .map_err(|err| E::from(SyntaxUnitFailure::from(err)))?;

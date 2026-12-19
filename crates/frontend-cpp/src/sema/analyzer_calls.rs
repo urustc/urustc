@@ -76,6 +76,7 @@ impl<T: Copy> Drop for RestoreVec<'_, T> {
     }
 }
 
+#[derive(Clone, Copy)]
 enum CallArgs<'s, 'a> {
     Nodes(&'s [Option<Node<'a, Expr>>]),
     Synthetic {
@@ -776,6 +777,99 @@ impl<'a> Analyzer<'a> {
     }
 
     #[inline(never)]
+    fn explicit_receiver(
+        &self,
+        expr: Node<'a, CallExpr>,
+        operator: bool,
+    ) -> Result<Option<Node<'a, Expr>>, AnalyzerFailure> {
+        let callee = req(expr.get().callee.node());
+        if operator {
+            return Ok(Some(callee));
+        }
+        let loc = expr.base_.location;
+        let scope = req(self.expression_scope_.get());
+        let pointer = if let Some(member) = WithoutParentheses(callee).downcast::<MemberExpr>() {
+            let base = req(member.get().base.node());
+            if member.op == TokenKind::OP_DOT {
+                return Ok(Some(base));
+            }
+            base
+        } else {
+            let mut this = self
+                .arena_
+                .as_discard_arena()
+                .alloc_zeroed::<super::ast_expressions_h::KeywordLiteralExpr>()?;
+            this.sub_mut(|t| &t.base_).set(|e| &e.location, loc);
+            this.sub_mut(|t| &t.base_)
+                .set(|e| &e.kind, ExprKind::KeywordLiteral);
+            this.set(|t| &t.keyword, TokenKind::KW_THIS);
+            this.publish_derived().upcast()
+        };
+        let mut dereference = self.arena_.as_discard_arena().alloc_zeroed::<UnaryExpr>()?;
+        dereference.sub_mut(|u| &u.base_).set(|e| &e.location, loc);
+        dereference
+            .sub_mut(|u| &u.base_)
+            .set(|e| &e.kind, ExprKind::Unary);
+        dereference.set(|u| &u.op, TokenKind::OP_STAR);
+        dereference.set_child(|u| &u.operand, Some(pointer));
+        let receiver = dereference.publish_derived().upcast();
+        Ok(self.typed(Some(receiver), scope)?.map(|_| receiver))
+    }
+
+    // Rank the receiver in the same slot for ordinary and explicit
+    // object members. Only a selected explicit receiver becomes a written
+    // argument for conversion, constant evaluation and code generation.
+    fn resolve_explicit_member(
+        &self,
+        expr: Node<'a, CallExpr>,
+        operator: bool,
+        object: &DraftView<'a, ExprFacts>,
+        set: &[ArenaNode<'a, FunctionEntity>],
+    ) -> Result<Candidate<'a>, AnalyzerFailure> {
+        let mut chosen = Candidate::zeroed();
+        let Some(receiver) = self.explicit_receiver(expr, operator)? else {
+            return Ok(chosen);
+        };
+        let args = expr.get().arguments.as_nodes();
+        let mut extended = super::small_list_h::SmallList::<Option<Node<'a, Expr>>, 8>::new();
+        extended.push(Some(receiver))?;
+        for &arg in args {
+            extended.push(arg)?;
+        }
+        let resolution = self.resolve(
+            (CallArgs::Nodes(args), Some(extended.as_slice())),
+            set,
+            Some(object),
+            &mut chosen,
+            None,
+            false,
+        )?;
+        if resolution != Resolution::Selected {
+            Self::substitution_error(
+                self,
+                expr.base_.location,
+                Message::new(if resolution == Resolution::Ambiguous {
+                    c"ambiguous call to overloaded function"
+                } else {
+                    c"no viable function for the call"
+                }),
+                false,
+            )?;
+            return Ok(Candidate::zeroed());
+        }
+        if req(chosen.function).explicit_object().get() {
+            let mut row = self
+                .arena_
+                .alloc_zeroed_draft_slice::<crate::compat::node::OptChild<Expr>>(extended.len())?;
+            for (i, &arg) in extended.as_slice().iter().enumerate() {
+                row.set_child(i, arg);
+            }
+            self.arena_
+                .set_ast_opt_child_list_cell(expr, |c| &c.arguments, row.publish());
+        }
+        Ok(chosen)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn resolved_call(
         &self,
@@ -807,23 +901,7 @@ impl<'a> Analyzer<'a> {
         crate::compat::cpp_try!(self.append_adl_candidates(mark));
         let callee_expr = req(expr.get().callee.node());
         if self.overload_set_.is_empty() {
-            let mut levels = 0;
-            let named = DesignatingName(callee_expr, &mut levels);
-            let callee = if let Some(named) = named
-                && let Some(named_facts) = named.get().base_.facts.get()
-            {
-                named_facts
-            } else {
-                req(callee_expr.get().facts.get())
-            };
-            if let Some(func) = callee.entity.get_as::<FunctionEntity>() {
-                let node = self
-                    .last_callee_function_
-                    .get()
-                    .filter(|n| ptr::eq(n.as_ref(), func))
-                    .unwrap_or_else(|| self.function_node(func));
-                crate::compat::cpp_try!(self.overload_set_.push(node));
-            }
+            self.add_named_callee(callee_expr)?;
         }
         let call_args = expr.get().arguments.as_nodes();
         let location = expr.get().base_.location;
@@ -836,7 +914,14 @@ impl<'a> Analyzer<'a> {
                 saved: set,
             };
             let mut resolved = false;
-            if let Some(move_argument) = move_argument {
+            if self.cxx_edition_.get() >= 23
+                && let Some(object) = object
+                && guard.saved.iter().any(|f| f.explicit_object().get())
+            {
+                chosen =
+                    self.resolve_explicit_member(expr, operator_object, object, &guard.saved)?;
+                resolved = true;
+            } else if let Some(move_argument) = move_argument {
                 // A deleted or inaccessible rvalue winner still wins resolution.
                 move_argument.set_category(ValueCategory::XValue);
                 if crate::compat::cpp_try!(self.resolve_nodes(
@@ -917,7 +1002,8 @@ impl<'a> Analyzer<'a> {
             crate::compat::cpp_try!(self.capture_this(location));
         }
         let ty: &'a Type = req(selected_ref.base.r#type.get()).canonical_type();
-        let object_slot = object.is_some();
+        let object_slot = object.is_some() && !selected_ref.explicit_object().get();
+        let call_args = expr.get().arguments.as_nodes();
         if let Some(object) = object
             && nonstatic_member
         {
@@ -1014,6 +1100,27 @@ impl<'a> Analyzer<'a> {
             }
         }
         Ok(Some(facts))
+    }
+
+    fn add_named_callee(&self, callee_expr: Node<'a, Expr>) -> Result<(), AnalyzerFailure> {
+        let mut levels = 0;
+        let named = DesignatingName(callee_expr, &mut levels);
+        let callee = if let Some(named) = named
+            && let Some(named_facts) = named.get().base_.facts.get()
+        {
+            named_facts
+        } else {
+            req(callee_expr.get().facts.get())
+        };
+        if let Some(func) = callee.entity.get_as::<FunctionEntity>() {
+            let node = self
+                .last_callee_function_
+                .get()
+                .filter(|n| ptr::eq(n.as_ref(), func))
+                .unwrap_or_else(|| self.function_node(func));
+            crate::compat::cpp_try!(self.overload_set_.push(node));
+        }
+        Ok(())
     }
 
     fn append_adl_candidates(&self, mark: u32) -> Result<(), AnalyzerFailure> {
@@ -1178,7 +1285,7 @@ impl<'a> Analyzer<'a> {
                 {
                     let candidate =
                         req(req(current.binding.get()).entity.get_as::<FunctionEntity>());
-                    member = candidate.member.get() && !candidate.is_static.get();
+                    member = candidate.requires_receiver();
                     node = current.next.get();
                 }
                 let current = if member && let Some(this_type) = self.body_this_type() {
@@ -1502,6 +1609,12 @@ impl<'a> Analyzer<'a> {
                     .cast::<FunctionEntity>();
                     crate::compat::cpp_try!(self.overload_set_.push(func));
                     node = current.get_same_link(|n| &n.next);
+                }
+                if self.cxx_edition_.get() >= 23
+                    && (0..self.overload_set_.len())
+                        .any(|i| self.overload_set_.at(i).explicit_object().get())
+                {
+                    break;
                 }
                 let mut chosen = Candidate::zeroed();
                 let resolved = {

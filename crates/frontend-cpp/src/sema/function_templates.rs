@@ -1721,6 +1721,9 @@ impl<'a> Analyzer<'a> {
             .public_special_access
             .set(primary_ref.public_special_access.get());
         function.is_static.set(primary_ref.is_static.get());
+        function
+            .explicit_object()
+            .set(primary_ref.explicit_object().get());
         function.constructor.set(primary_ref.constructor.get());
         function.conversion.set(primary_ref.conversion.get());
         function.is_operator.set(primary_ref.is_operator.get());

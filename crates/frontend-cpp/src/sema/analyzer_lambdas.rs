@@ -1204,6 +1204,14 @@ impl<'a> Analyzer<'a> {
         scope: ArenaNode<'a, Scope>,
     ) -> Result<Option<&'a ExprFacts>, AnalyzerFailure> {
         let expr_ref = expr.get();
+        if expr_ref.is_mutable() && expr_ref.parameters.get().is_some_and(|p| p.explicit_object) {
+            return Err(Self::error(
+                self,
+                expr_ref.base_.location,
+                super::analyzer_h::Message::new(c"an explicit object lambda cannot be mutable"),
+            ));
+        }
+
         let location = expr_ref.base_.location;
         if expr_ref.is_constexpr() && !self.cxx17_.get() {
             return Err(self.error(location, Message::new(c"a constexpr lambda requires C++17")));
@@ -1523,7 +1531,7 @@ impl<'a> Analyzer<'a> {
 
         let constraints = expr_ref.constraints.get();
         let mut q_count = 0usize;
-        if !expr_ref.is_mutable() {
+        if !expr_ref.is_mutable() && !expr_ref.parameters.get().is_some_and(|p| p.explicit_object) {
             q_count += 1;
         }
         if expr_ref.has_noexcept() {
@@ -1544,7 +1552,9 @@ impl<'a> Analyzer<'a> {
                 .alloc_zeroed_draft_slice::<FunctionQualifier>(q_count)?;
             let mut idx = 0usize;
             let buf = slice.as_mut_slice();
-            if !expr_ref.is_mutable() {
+            if !expr_ref.is_mutable()
+                && !expr_ref.parameters.get().is_some_and(|p| p.explicit_object)
+            {
                 buf[idx].set(|q| &q.kind, FunctionQualifierKind::Cv);
                 buf[idx].set(|q| &q.token, TokenKind::KW_CONST);
                 idx += 1;
@@ -2187,7 +2197,7 @@ impl<'a> Analyzer<'a> {
         let scope = scope.must();
         let mut arena = self.arena_.as_discard_arena();
         let mut q_count = 0usize;
-        if !expr_ref.is_mutable() {
+        if !expr_ref.is_mutable() && !expr_ref.parameters.get().is_some_and(|p| p.explicit_object) {
             q_count += 1;
         }
         if expr_ref.has_throw() {
@@ -2202,7 +2212,9 @@ impl<'a> Analyzer<'a> {
                 .alloc_zeroed_draft_slice::<FunctionQualifier>(q_count)?;
             let mut idx = 0usize;
             let buf = slice.as_mut_slice();
-            if !expr_ref.is_mutable() {
+            if !expr_ref.is_mutable()
+                && !expr_ref.parameters.get().is_some_and(|p| p.explicit_object)
+            {
                 buf[idx].set(|q| &q.kind, FunctionQualifierKind::Cv);
                 buf[idx].set(|q| &q.token, TokenKind::KW_CONST);
                 idx += 1;

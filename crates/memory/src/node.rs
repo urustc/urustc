@@ -5392,7 +5392,6 @@ copy_link! {
     [E] super::arena_slice::OptChildListCell<E>,
     // A late-filled list is copied as the list it holds now (see the trait).
     [T] super::arena_slice::ListLinkCell<T>,
-    [] super::arena_slice::StableSliceCell<u32>,
     [E, D] super::arena_slice::PairedOptChildListCell<E, D>,
     [E] super::arena_slice::LocatedChildList<E>,
     [A, B] super::arena_slice::EitherSlice<A, B>,
@@ -6301,6 +6300,9 @@ pub fn expect_u32_len(len: usize) -> u32 {
         Err(_) => slice_len_overflow(),
     }
 }
+
+// A resolved list of member ordinals is immutable and lives in the AST arena.
+copy_link! { [] super::arena_slice::StableSliceCell<u32> }
 
 mod draft;
 

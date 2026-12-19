@@ -194,7 +194,8 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                 {
                     return Ok(false);
                 }
-            } else if let Some(access) = callee.downcast::<MemberExpr>()
+            } else if !function.explicit_object().get()
+                && let Some(access) = callee.downcast::<MemberExpr>()
                 && !cpp_try!(self.member_object(access))
             {
                 return Ok(false);
@@ -898,8 +899,12 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         if !cpp_try!(self.bind_parameters(declaration, arguments, location)) {
             return Ok(false);
         }
-        if let Some(object) = object
-            && !cpp_try!(self.bind_closure_captures(invoked, object, location))
+        let closure = object.copied().or_else(|| {
+            (invoked.explicit_object().get() && self.locals_.len() > locals)
+                .then(|| self.locals_.at(locals).place)
+        });
+        if let Some(object) = closure
+            && !cpp_try!(self.bind_closure_captures(invoked, &object, location))
         {
             return Ok(false);
         }

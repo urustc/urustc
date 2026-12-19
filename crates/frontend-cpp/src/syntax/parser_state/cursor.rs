@@ -74,6 +74,7 @@ impl<'a, E: ParserThrown> ParserState<'a, E> {
             c_source,
             lexical_hints,
             cxx20,
+            cxx23,
         }: crate::parser_state_h::ParserOptions,
     ) -> Result<(Self, StageCore<'a>), ParserFailure<E>> {
         let core = StageCore::new(arena);
@@ -160,6 +161,7 @@ impl<'a, E: ParserThrown> ParserState<'a, E> {
             cxx14_: cxx14 || cxx17,
             cxx17_: cxx17,
             cxx20_: cxx20,
+            cxx23_: cxx23,
             final_: ptr::null(),
             override_: ptr::null(),
             function_body_syntax_: Cell::new(0),

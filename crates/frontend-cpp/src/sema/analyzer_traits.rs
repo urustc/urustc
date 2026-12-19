@@ -1588,6 +1588,26 @@ impl<'a> Analyzer<'a> {
         Ok(true)
     }
 
+    // Itanium non-triviality for calls depends only on usable copy/move
+    // constructors and destruction. Assignment does not affect the ABI.
+    pub(super) fn trivially_passable_constructors(
+        &self,
+        entity: &'a ClassEntity,
+    ) -> Result<bool, AnalyzerFailure> {
+        let mut constructors = SmallList::<&'a FunctionEntity, 8>::new();
+        self.copy_members(entity, false, &mut constructors)?;
+        let mut usable = false;
+        for f in constructors.as_slice() {
+            if !f.deleted.get() {
+                if !f.trivial.get() {
+                    return Ok(false);
+                }
+                usable = true;
+            }
+        }
+        Ok(usable)
+    }
+
     #[inline(never)]
     fn copy_members(
         &self,
@@ -1597,14 +1617,16 @@ impl<'a> Analyzer<'a> {
     ) -> Result<(), AnalyzerFailure> {
         let start = out.len();
         cpp_try!(self.implicit_copy_members(entity));
-        let entry = self.names_.find(
-            entity.scope.get().must(),
-            if assignment {
-                self.assign_key_.get().must()
-            } else {
-                self.constructor_key_.get().must()
-            },
-        );
+        let entry = entity.scope.get().and_then(|scope| {
+            self.names_.find(
+                scope,
+                if assignment {
+                    self.assign_key_.get().must()
+                } else {
+                    self.constructor_key_.get().must()
+                },
+            )
+        });
         let mut next = entry.and_then(|entry| entry.functions).map(|f| f.as_ref());
         while let Some(node) = next {
             let function = node

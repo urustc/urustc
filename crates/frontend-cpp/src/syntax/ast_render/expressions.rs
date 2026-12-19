@@ -476,6 +476,9 @@ impl<'out, 'ast> SyntaxRenderer<'out, 'ast> {
         {
             let clause = clause.get();
             crate::compat::cpp_try!(self.text(b"("));
+            if clause.explicit_object {
+                self.text(b"this ")?;
+            }
             for (i, parameter) in clause.parameters.iter().enumerate() {
                 let parameter = parameter.get().expect("parameter").get();
                 if i != 0 {
