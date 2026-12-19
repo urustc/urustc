@@ -1307,6 +1307,8 @@ impl<'a> Analyzer<'a> {
                     continue;
                 };
                 function = deduced;
+            } else if self.cxx20_.get() && !self.function_constraints_satisfied(Some(cand_ref))? {
+                continue;
             }
             let func_ref = function.as_ref();
             let ty = func_ref.base.r#type.get().must().canonical_type();

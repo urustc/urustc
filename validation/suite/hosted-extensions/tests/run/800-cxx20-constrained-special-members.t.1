@@ -1,0 +1,64 @@
+int count;
+template <bool Trivial> struct First {
+    ~First()
+        requires Trivial
+    = default;
+    ~First() { ++count; }
+};
+template <bool Trivial> struct Last {
+    ~Last() { ++count; }
+    ~Last()
+        requires Trivial
+    = default;
+};
+template <bool Trivial> struct Box {
+    int value = 7;
+    Box() = default;
+    Box(const Box &)
+        requires Trivial
+    = default;
+    Box(const Box &) : value(8) {}
+    Box(Box &&)
+        requires Trivial
+    = default;
+    Box(Box &&) : value(9) {}
+    Box &operator=(const Box &)
+        requires Trivial
+    = default;
+    Box &operator=(const Box &) {
+        value = 10;
+        return *this;
+    }
+    Box &operator=(Box &&)
+        requires Trivial
+    = default;
+    Box &operator=(Box &&) {
+        value = 11;
+        return *this;
+    }
+};
+static_assert(__is_trivially_copyable(Box<true>));
+static_assert(!__is_trivially_copyable(Box<false>));
+static_assert(__is_trivially_copyable(First<true>));
+static_assert(!__is_trivially_copyable(Last<false>));
+int main() {
+    {
+        First<true> a;
+        Last<true> b;
+    }
+    if (count)
+        return 1;
+    try {
+        First<false> c;
+        Last<false> d;
+        throw 1;
+    } catch (int) {
+    }
+    Box<true> a, b(a), c(static_cast<Box<true> &&>(b));
+    Box<false> d, e(d), f(static_cast<Box<false> &&>(e));
+    if (count != 2 || c.value != 7 || e.value != 8 || f.value != 9)
+        return 2;
+    e = d;
+    f = static_cast<Box<false> &&>(d);
+    return e.value != 10 || f.value != 11;
+}

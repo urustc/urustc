@@ -1,0 +1,41 @@
+template <class T> struct Box {
+    T v;
+    int m = 2;
+};
+template <class T, int N> struct Row {
+    T arr[N];
+};
+template <class T> struct More {
+    int m = 3;
+    T n;
+};
+struct Val {
+    int a;
+    int b;
+};
+template <class U> struct Init {
+    Val d;
+    U h;
+};
+template <class T> struct Base {
+    T x;
+};
+template <class T> struct Child : Base<T> {
+    T y;
+};
+int main() {
+    Box a{1};
+    Box b{1, 3};
+    Box c{a};
+    Box d{4};
+    Box e{1, 7};
+    Row x{{4, 5}};
+    Row y{{2, 8, 9}};
+    Row z{"hi"};
+    More g{.n = 7};
+    Init i{2, 4, 6};
+    Child k{Base<int>{7}, 8};
+    return a.m != 2 || b.m != 3 || c.v != 1 || d.v != 4 || e.m != 7 || x.arr[1] != 5 ||
+           y.arr[2] != 9 || z.arr[1] != 'i' || g.m != 3 || g.n != 7 || i.d.b != 4 ||
+           i.h != 6 || k.x != 7;
+}

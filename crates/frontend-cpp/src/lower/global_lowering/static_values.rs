@@ -619,6 +619,7 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
             };
             let variable = member.variable.handle().must().cast::<VariableEntity>();
 
+            let list = list.filter(|l| l.includes_member(*next, member));
             if (list.is_none() || *next >= list_len) && !variable.member_initializer.is_null() {
                 return Ok(false);
             }

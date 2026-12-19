@@ -402,7 +402,11 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
             crate::compat::cpp_try!(self.aggregate_item_from(
                 ty,
                 path,
-                list,
+                if list_node.is_some_and(|l| !l.member_ordinals.is_empty()) {
+                    InitListSource::None
+                } else {
+                    list
+                },
                 next,
                 value_first,
                 location
@@ -430,6 +434,11 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                     .types
                     .qualified(variable.get().base.r#type.get().must(), cv & kVolatile)
             );
+            let list = if list_node.is_some_and(|l| !l.includes_member(*next, member)) {
+                InitListSource::None
+            } else {
+                list
+            };
             if member.bit_field.get() {
                 let element = if *next < list.len() {
                     let element = list.get(*next);

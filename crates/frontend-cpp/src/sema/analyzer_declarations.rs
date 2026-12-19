@@ -1928,10 +1928,16 @@ pub(super) mod deduction_queries {
         pub(in super::super) fn candidates(
             &self,
             templ: Class<'arena, 'id>,
+            arguments: Arguments<'_, 'arena, 'id>,
+            list: Option<Braced<'arena, 'id>>,
         ) -> Result<Guides<'arena, 'id>, AnalyzerFailure> {
             let mut guides = Vec::new();
-            self.analyzer
-                .class_deduction_candidates(templ.0, &mut guides)?;
+            self.analyzer.class_deduction_candidates(
+                templ.0,
+                arguments.raw,
+                list.map(|l| l.0),
+                &mut guides,
+            )?;
             Ok(Guides(guides, PhantomData))
         }
 

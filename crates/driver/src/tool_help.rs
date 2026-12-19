@@ -16,6 +16,7 @@ pub fn cppgm_help_text() -> &'static CStr {
 
 emit-mode flags (every --emit-* mode):
   -x c++ / -x c      input language (optional C assignment)
+  -std=c++23 / -std=gnu++23  experimental partial C++23 support
   -std=c17 / -std=gnu17  C input profile
   -I <dir> / -I<dir>  user include search path
   -D <macro> / -D<macro>

@@ -34,6 +34,7 @@ use std::ffi::CStr;
 use std::ptr;
 
 struct DesignatedList<'a> {
+    ordinals: Vec<u32>,
     elements: ArenaSlice<'a, OptChild<Expr>>,
     union_member: Option<&'a DataMember>,
 }
@@ -759,7 +760,7 @@ impl<'a> Analyzer<'a> {
         let mut sequence = ConversionDraft::zeroed();
         sequence.form = ConversionForm::Standard;
         sequence.rank = ConversionRank::Exact;
-        if IsVoid(target) {
+        if IsVoid(target) || (list_ref.items.has_designators() && ClassOfRef(target).is_none()) {
             return Ok(false);
         }
         if target.kind == TypeKind::Array {
@@ -1005,6 +1006,7 @@ impl<'a> Analyzer<'a> {
             };
             return Ok(crate::compat::cpp_try!(self.members_accept(
                 ordered.elements.as_slice(),
+                &ordered.ordinals,
                 ordered.union_member,
                 &mut next,
                 cls,
@@ -1012,6 +1014,7 @@ impl<'a> Analyzer<'a> {
         }
         Ok(crate::compat::cpp_try!(self.members_accept(
             list_ref.elements.as_slice(),
+            list_ref.member_ordinals.as_slice(),
             list_ref.union_member.get(),
             &mut next,
             cls,
@@ -1027,6 +1030,7 @@ impl<'a> Analyzer<'a> {
     ) -> Result<Option<DesignatedList<'a>>, AnalyzerFailure> {
         let list_ref = list.get();
         let designators = list_ref.items.designators_slice().must();
+        let mut ordinals = Vec::new();
         let list_elements = list_ref.elements.as_slice();
         let mut elements: Vec<Node<'a, Expr>> = Vec::new();
         let mut union_member: Option<&'a DataMember> = None;
@@ -1078,25 +1082,7 @@ impl<'a> Analyzer<'a> {
                 return Ok(None);
             }
             let found = found.must();
-            let current_location = list_elements[i as usize].get().must().location;
-            while cls.key.get() != TokenKind::KW_UNION && !member.is_some_and(|m| ptr::eq(m, found))
-            {
-                let current = member.must();
-                if !(current.bit_field.get() && current.variable.get().must().name.is_null()) {
-                    let mut empty = DraftVal::<'a, BracedInitList>::zeroed();
-                    empty
-                        .sub_mut(|b| &b.base_)
-                        .set(|e| &e.kind, ExprKind::BracedInit);
-                    empty
-                        .sub_mut(|b| &b.base_)
-                        .set(|e| &e.location, current_location);
-                    let empty =
-                        crate::compat::cpp_try!(self.arena_.as_discard_arena().alloc_draft(empty))
-                            .publish_derived();
-                    crate::compat::cpp_try!(vector::push(&mut elements, empty.upcast()));
-                }
-                member = current.next.get();
-            }
+            vector::push(&mut ordinals, found.ordinal.get())?;
             let mut element = list_elements[i as usize].get().must();
             let ty = found.variable.get().must().r#type.get().must();
             if let Some(anonymous) = anonymous {
@@ -1183,6 +1169,7 @@ impl<'a> Analyzer<'a> {
             .publish()
         };
         Ok(Some(DesignatedList {
+            ordinals,
             elements: copied,
             union_member,
         }))
@@ -1191,12 +1178,13 @@ impl<'a> Analyzer<'a> {
     fn members_accept(
         &self,
         elements: &'a [OptChild<Expr>],
+        ordinals: &[u32],
         union_member: Option<&'a DataMember>,
         next: &mut u32,
         cls: &'a ClassEntity,
     ) -> Result<bool, AnalyzerFailure> {
         let len = elements.len() as u32;
-        let mut base = cls.bases.get();
+        let mut base = cls.bases.get().filter(|_| ordinals.is_empty());
         while let Some(current) = base
             && *next < len
         {
@@ -1226,6 +1214,10 @@ impl<'a> Analyzer<'a> {
             && *next < len
         {
             let variable = current.variable.get().must();
+            if !ordinals.is_empty() && ordinals[*next as usize] != current.ordinal.get() {
+                member = current.next.get();
+                continue;
+            }
             if !((variable.name.is_null() && current.bit_field.get())
                 || selected.is_some_and(|selected| !ptr::eq(current, selected)))
             {
@@ -1304,7 +1296,7 @@ impl<'a> Analyzer<'a> {
                 return if ty.kind == TypeKind::Array {
                     self.elements_accept(elements, union_member, next, ty)
                 } else {
-                    self.members_accept(elements, union_member, next, ClassOfRef(ty).must())
+                    self.members_accept(elements, &[], union_member, next, ClassOfRef(ty).must())
                 };
             }
             *next = (*next).wrapping_add(1);
@@ -1676,6 +1668,11 @@ impl<'a> Analyzer<'a> {
                 return Ok(());
             }
             let ordered = ordered.must();
+            self.arena_.set_ast_stable_slice(
+                list,
+                |b| &b.member_ordinals,
+                self.arena_.copy_slice(&ordered.ordinals)?,
+            );
             self.arena_
                 .set_ast_paired(list, |b| &b.items, ordered.elements, None);
             self.arena_
@@ -1720,10 +1717,11 @@ impl<'a> Analyzer<'a> {
         entity_ref: &'a ClassEntity,
         scope: ArenaNode<'a, Scope>,
     ) -> Result<(), AnalyzerFailure> {
+        let bases = list.filter(|l| l.member_ordinals.is_empty());
         let mut base = entity_ref.bases.get();
         while let Some(current) = base {
             crate::compat::cpp_try!(self.aggregate_element(
-                list,
+                bases,
                 next,
                 current.entity().r#type.get().must(),
                 Some(scope),
@@ -1754,6 +1752,8 @@ impl<'a> Analyzer<'a> {
                 member = current.next.get();
                 continue;
             }
+            let list = list.filter(|l| l.includes_member(*next, current));
+            let len = list.map_or(0, |l| l.elements.len());
             if *next >= len && crate::compat::cpp_try!(self.aggregate_default_member(current)) {
                 member = current.next.get();
                 continue;

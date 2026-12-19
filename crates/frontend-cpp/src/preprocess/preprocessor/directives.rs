@@ -65,6 +65,7 @@ fn AppendQuoted(text: &mut ByteString, contents: &ByteString) -> Result<(), Stri
 
 fn CxxVersionMacro(edition: u8) -> &'static [u8] {
     match edition {
+        23 => b"202302L",
         20 => b"202002L",
         17 => b"201703L",
         14 => b"201402L",

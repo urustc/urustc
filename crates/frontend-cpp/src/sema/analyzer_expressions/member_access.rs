@@ -203,11 +203,13 @@ impl<'a> Analyzer<'a> {
             return Ok(None);
         }
         if Self::variable_template_of(result.binding.map(ArenaNode::as_ref)).is_some() {
-            return Err(Self::error(
+            Self::substitution_error(
                 self,
                 name.location,
                 Message::new(c"a variable template named without template arguments"),
-            ));
+                false,
+            )?;
+            return Ok(None);
         }
         self.binding_expression(expr.upcast(), Some(name), result, Some(scope))
     }
@@ -404,6 +406,46 @@ impl<'a> Analyzer<'a> {
         }
         Ok(Some(facts))
     }
+    // A placeholder cast deduces one value type independently of any
+    // enclosing declaration that also happens to use auto.
+    fn auto_cast_type(
+        &self,
+        expr: &'a FunctionalCastExpr,
+        specifiers: &Specifiers<'a>,
+        scope: ArenaNode<'a, Scope>,
+    ) -> Result<Option<&'a Type>, AnalyzerFailure> {
+        let arguments = if let Some(list) = expr.braced.get() {
+            list.get().elements.as_nodes()
+        } else {
+            expr.arguments.as_nodes()
+        };
+        let [Some(operand)] = arguments else {
+            return Err(self.error(
+                expr.base_.location,
+                Message::new(c"auto cast requires one expression"),
+            ));
+        };
+        if operand.is::<BracedInitList>() {
+            return Err(self.error(
+                expr.base_.location,
+                Message::new(c"auto cast requires an expression"),
+            ));
+        }
+        let saved = self.auto_deduced_.get();
+        self.auto_deduced_.set(None);
+        let result = self.deduced_type(
+            specifiers,
+            self.auto_placeholder_ref().must(),
+            None,
+            Some(Some(*operand)),
+            scope,
+            expr.base_.location,
+            false,
+        );
+        self.auto_deduced_.set(saved);
+        result
+    }
+
     #[inline(never)]
     pub(in super::super) fn functional_cast(
         &self,
@@ -449,7 +491,16 @@ impl<'a> Analyzer<'a> {
         } else {
             let mut specifiers = Specifiers::zeroed();
             self.specifiers(expr_ref.r#type.view(), scope, &mut specifiers, false, false)?;
-            specifiers.r#type
+            if self.cxx_edition_.get() >= 23
+                && specifiers
+                    .r#type
+                    .is_some_and(|t| ptr::from_ref(t) == self.auto_placeholder())
+                && !self.failed()
+            {
+                self.auto_cast_type(expr_ref, &specifiers, scope)?
+            } else {
+                specifiers.r#type
+            }
         };
         if self.failed() {
             return Ok(None);

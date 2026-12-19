@@ -1,0 +1,61 @@
+int calls;
+int next() {
+    return ++calls;
+}
+struct Header {
+    int id = 17;
+};
+struct Other {
+    int y = 3;
+};
+struct Packet : Header, Other {
+    int code = 7;
+    int x;
+};
+struct Plain {
+    int id = 17;
+    int x;
+};
+struct Token {
+    int n;
+    Token() : n(4) {}
+};
+struct Record : Token {
+    int x;
+};
+struct Tagged {
+    int n = 9;
+    union {
+        int a;
+        unsigned b;
+    };
+    int y = 3;
+};
+struct Ordered {
+    int a = next();
+    int b;
+    int c = a + b;
+};
+constexpr Packet constant{.x = 9};
+static_assert(constant.id == 17 && constant.y == 3 && constant.code == 7 &&
+              constant.x == 9);
+constexpr Plain skipped{.x = 9};
+static_assert(skipped.id == 17 && skipped.x == 9);
+Packet global{.x = 9};
+Plain plain{.x = 9};
+int read(Plain p) {
+    return p.id + p.x;
+}
+int read(int);
+int main() {
+    Packet local{.x = 9};
+    Plain cleared{.id = {}, .x = 9};
+    Record r{.x = 5};
+    Tagged d{.b = 5};
+    Ordered order{.b = next()};
+    return local.id != 17 || local.y != 3 || local.code != 7 || local.x != 9 ||
+           global.id != 17 || global.x != 9 || plain.id != 17 || plain.x != 9 ||
+           cleared.id != 0 || cleared.x != 9 || r.n != 4 || r.x != 5 ||
+           read({.x = 9}) != 26 || d.n != 9 || d.b != 5 || d.y != 3 || calls != 2 ||
+           order.a != 1 || order.b != 2 || order.c != 3;
+}

@@ -1,0 +1,11 @@
+struct X {
+    int a;
+};
+struct Y {
+    int b;
+};
+template <class... Bases> struct Mix : Bases... {};
+int main() {
+    Mix m{X{1}, Y{2}};
+    return m.a + m.b != 3;
+}

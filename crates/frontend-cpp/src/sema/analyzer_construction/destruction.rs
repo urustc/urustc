@@ -56,6 +56,43 @@ impl<'a> Analyzer<'a> {
         }
         Ok(false)
     }
+    // [class.dtor] The class owns one selected destructor. Resolve the
+    // empty argument list here so cleanup, layout and traits use it alike.
+    fn select_destructor(
+        &self,
+        first: ArenaNode<'a, super::super::semantic_graph_h::FunctionList>,
+        location: u32,
+    ) -> Result<ArenaNode<'a, FunctionEntity>, AnalyzerFailure> {
+        let mut viable = SmallList::<Candidate<'a>, 2>::new();
+        let mut node = Some(first);
+        while let Some(entry) = node {
+            let function =
+                req(req(entry.get_same_link(|f| &f.binding)).get_same_link(|b| &b.entity))
+                    .cast::<FunctionEntity>();
+            node = entry.get_same_link(|e| &e.next);
+            if !self.cxx20_.get() {
+                return Ok(function);
+            }
+            if self.function_constraints_satisfied(Some(function.as_ref()))? {
+                if node.is_none() && viable.is_empty() {
+                    return Ok(function);
+                }
+                viable.push(Candidate {
+                    function: Some(function),
+                    ..Candidate::zeroed()
+                })?;
+            }
+        }
+        let mut selected = Candidate::zeroed();
+        match self.select_candidate(viable.as_slice(), 0, false, &mut selected)? {
+            Resolution::Selected => Ok(req(selected.function)),
+            Resolution::NoViable => {
+                Err(self.error(location, Message::new(c"no viable destructor")))
+            }
+            _ => Err(self.error(location, Message::new(c"ambiguous destructor"))),
+        }
+    }
+
     #[inline(never)]
     pub(in super::super) fn declare_destructor(
         &self,
@@ -66,10 +103,10 @@ impl<'a> Analyzer<'a> {
         let entry = self
             .names_
             .find(req(entity_ref.scope.get()), req(self.destructor_key_.get()));
-        let existing_dtor = entry.and_then(|entry| entry.functions).map(|functions| {
-            req(req(functions.get_same_link(|f| &f.binding)).get_same_link(|b| &b.entity))
-                .cast::<FunctionEntity>()
-        });
+        let existing_dtor = entry
+            .and_then(|entry| entry.functions)
+            .map(|first| self.select_destructor(first, location))
+            .transpose()?;
         let mut trivial = true;
         let mut base = entity_ref.bases.get();
         while let Some(current) = base {

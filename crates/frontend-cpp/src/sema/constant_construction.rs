@@ -1107,13 +1107,18 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             cpp_try!(self.zero_into(value));
             return Ok(true);
         }
+        // The first operation on a constexpr object can precede any
+        // other layout request. Base offsets require the complete layout.
+        if !entity.bases.is_null() && entity.size.get() == 0 {
+            self.size_of(entity.base.r#type.get().must(), location)?;
+        }
         let mut base = entity.bases.get();
         while let Some(current) = base {
             let mut place = *target;
             place.offset = place.offset.wrapping_add(current.offset.get() as i64);
             let base_ty = current.entity().r#type.get().must();
             place.set_type(Some(base_ty));
-            let ok = if let Some(list) = list {
+            let ok = if let Some(list) = list.filter(|l| l.member_ordinals.is_empty()) {
                 cpp_try!(self.aggregate_element(base_ty, &place, list, next, location))
             } else {
                 cpp_try!(self.aggregate_omitted_element(base_ty, &place, location))
@@ -1141,7 +1146,8 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                 }
                 let var = variable.get();
                 let var_ty = var.base.r#type.get().must();
-                if *next >= list_len
+                let list = list.filter(|l| l.includes_member(*next, current));
+                if (list.is_none() || *next >= list_len)
                     && let Some(default_init) = var.member_initializer.get()
                 {
                     let frame = Frame {

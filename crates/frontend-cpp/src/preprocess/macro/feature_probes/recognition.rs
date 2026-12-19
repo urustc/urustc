@@ -444,6 +444,16 @@ const kLanguageMacros: &[LanguageFeature] = &[
         value: b"201907L",
         language: 20,
     },
+    LanguageFeature {
+        name: b"auto_cast",
+        value: b"202110L",
+        language: 23,
+    },
+    LanguageFeature {
+        name: b"concepts",
+        value: b"202002L",
+        language: 23,
+    },
 ];
 
 pub fn LanguageFeatureMacros(modes: &FeatureModes) -> Result<ByteString, StringError> {

@@ -596,7 +596,19 @@ impl<'a> Analyzer<'a> {
         )) {
             return Ok(None);
         }
-        self.partial_of_arguments(templ, canonical.as_slice(), scope, true)
+        // A second template head belongs to the member. The enclosing
+        // head already selected its partial, including its constraints.
+        let enclosing = self.cxx20_.get()
+            && scope
+                .parent
+                .get()
+                .is_some_and(|s| s.kind == ScopeKind::TemplateParameters)
+            && self.template_owner_.get().is_some_and(|owner| {
+                owner.as_ref().templ.get().is_some_and(|facts| {
+                    facts.role.get() == TemplateRole::Partial && ptr::eq(facts.pattern.ptr(), templ)
+                })
+            });
+        self.partial_of_arguments(templ, canonical.as_slice(), scope, !enclosing)
     }
     #[inline(never)]
     pub(in super::super) fn declare_member_instance(

@@ -1,0 +1,29 @@
+template <class T>
+concept Large = sizeof(T) > 1;
+template <class T> struct A {};
+template <class T>
+    requires Large<T>
+struct A<T> {
+    template <bool> struct B;
+};
+template <class T>
+    requires Large<T>
+template <bool V>
+struct A<T>::B {
+    int x;
+};
+template <class T> struct Seq {
+    template <bool> using Item = T;
+    template <bool> struct Reader;
+};
+template <class T> template <bool V> struct Seq<T>::Reader {
+    using Item = Seq::Item<V>;
+    Item field;
+};
+int main() {
+    A<int>::B<true> b{7};
+    if (b.x != 7)
+        return 1;
+    Seq<int>::Reader<true> r{7};
+    return r.field != 7;
+}

@@ -1105,7 +1105,9 @@ impl<'a, E: ParserThrown, G: SpecifierDeps<'a, E>> Staged<'a, E, G> {
                 && name_info.prefix != PrefixState::Unqualified
                 && n.last_component().kind == NameComponentKind::Identifier
                 && (if r#type {
-                    name_info.prefix != PrefixState::Known || name_info.prefix_dependent
+                    name_info.prefix != PrefixState::Known
+                        || name_info.prefix_dependent
+                        || name_info.category == NameCategory::TypeTemplate
                 } else {
                     name_info.category == NameCategory::None
                 })

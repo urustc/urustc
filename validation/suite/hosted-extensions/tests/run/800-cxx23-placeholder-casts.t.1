@@ -1,0 +1,26 @@
+#if __cplusplus != 202302L || __cpp_auto_cast != 202110L || __cpp_concepts != 202002L
+#error Wrong C++23 feature macros
+#endif
+int g(int n) {
+    return n + 1;
+}
+struct C {
+    int i;
+    C(int n) : i(n) {}
+    C(const C &c) : i(c.i + 1) {}
+};
+template <class T> auto copy(T &v) {
+    return auto(v);
+}
+int main() {
+    int n = 0;
+    const int &v = n;
+    int a[2] = {7, 8};
+    C c(8);
+    static_assert(__is_same(decltype(auto(v)), int));
+    static_assert(__is_same(decltype(auto{a}), int *));
+    auto x = auto(++n);
+    auto y = auto{++n};
+    return n != 2 || x != 1 || y != 2 || auto(g)(2) != 3 || auto(a)[1] != 8 ||
+           copy(c).i != 9;
+}

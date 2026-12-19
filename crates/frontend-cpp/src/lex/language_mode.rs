@@ -26,7 +26,7 @@ impl LanguageMode {
 }
 
 pub fn ReadLanguageMode(standard: &ByteString) -> Result<LanguageMode, LanguageModeFailure> {
-    static modes: [([&[u8]; 4], u8, NumberDialect); 4] = [
+    static modes: [([&[u8]; 4], u8, NumberDialect); 5] = [
         (
             [b"c++11", b"gnu++11", b"c++0x", b"gnu++0x"],
             11,
@@ -45,6 +45,11 @@ pub fn ReadLanguageMode(standard: &ByteString) -> Result<LanguageMode, LanguageM
         (
             [b"c++20", b"gnu++20", b"c++2a", b"gnu++2a"],
             20,
+            NumberDialect::Cxx17,
+        ),
+        (
+            [b"c++23", b"gnu++23", b"c++2b", b"gnu++2b"],
+            23,
             NumberDialect::Cxx17,
         ),
     ];

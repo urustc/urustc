@@ -377,3 +377,6 @@ pub mod constant_frames_h;
 pub mod constant_interpreter_cpp;
 #[path = "constant_statements.rs"]
 pub mod constant_statements_cpp;
+
+#[path = "constant_virtual.rs"]
+mod constant_virtual;

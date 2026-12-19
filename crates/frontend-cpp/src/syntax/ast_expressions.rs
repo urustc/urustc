@@ -487,8 +487,19 @@ pub struct BracedInitList {
     // `designators` stays coupled to `elements.len()`.
     pub items: crate::compat::arena_slice::PairedOptChildListCell<Expr, OptIdent<Identifier>>,
     pub c_designators: ListLink<CDesignatedEntry>,
+    // Aligned with the explicit clauses after C++ designator resolution.
+    // Empty for a positional list. Bases are always omitted when nonempty.
+    pub member_ordinals: crate::compat::arena_slice::StableSliceCell<u32>,
     pub union_member: Link<sema::DataMember>,
     pub result_source: Link<Expr>,
+}
+
+impl BracedInitList {
+    #[inline]
+    pub fn includes_member(&self, clause: u32, member: &sema::DataMember) -> bool {
+        let ordinals = self.member_ordinals.as_slice();
+        ordinals.is_empty() || ordinals.get(clause as usize) == Some(&member.ordinal.get())
+    }
 }
 
 impl std::ops::Deref for BracedInitList {
@@ -908,6 +919,12 @@ impl CppDefault for BracedInitList {
             MaybeUninit::new(Link::null())
         );
         write_uninit_field!(Self, &mut storage, base_, Expr::cpp_default());
+        write_uninit_field!(
+            Self,
+            &mut storage,
+            member_ordinals,
+            MaybeUninit::new(crate::compat::arena_slice::StableSliceCell::none())
+        );
         write_uninit_field!(
             Self,
             &mut storage,
@@ -1331,6 +1348,7 @@ impl crate::compat::zeroed::Zeroed for BracedInitList {
         base_: crate::compat::zeroed::Zeroed::ZEROED,
         items: crate::compat::zeroed::Zeroed::ZEROED,
         c_designators: crate::compat::zeroed::Zeroed::ZEROED,
+        member_ordinals: crate::compat::zeroed::Zeroed::ZEROED,
         union_member: crate::compat::zeroed::Zeroed::ZEROED,
         result_source: crate::compat::zeroed::Zeroed::ZEROED,
     };
@@ -1484,6 +1502,7 @@ impl crate::compat::node::DraftCopy for BracedInitList {
             base_: crate::compat::node::DraftCopy::copy_plain(&src.base_),
             items: crate::compat::arena_slice::PairedOptChildListCell::empty(),
             c_designators: crate::compat::arena_slice::ListLink::none(),
+            member_ordinals: crate::compat::arena_slice::StableSliceCell::none(),
             union_member: crate::compat::arena_link::Link::null(),
             result_source: crate::compat::arena_link::Link::null(),
         }
@@ -1494,6 +1513,7 @@ impl crate::compat::node::DraftCopy for BracedInitList {
         links.record(|r| &r.base_);
         links.link(|r| &r.items);
         links.link(|r| &r.c_designators);
+        links.link(|r| &r.member_ordinals);
         links.link(|r| &r.union_member);
         links.link(|r| &r.result_source);
     }

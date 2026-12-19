@@ -1595,6 +1595,7 @@ impl<'a> Analyzer<'a> {
         assignment: bool,
         out: &mut SmallList<&'a FunctionEntity, 8>,
     ) -> Result<(), AnalyzerFailure> {
+        let start = out.len();
         cpp_try!(self.implicit_copy_members(entity));
         let entry = self.names_.find(
             entity.scope.get().must(),
@@ -1634,6 +1635,41 @@ impl<'a> Analyzer<'a> {
             if !out.iter().any(|&existing| ptr::eq(existing, function)) {
                 cpp_try!(out.push(function));
             }
+        }
+        if self.cxx20_.get()
+            && out.as_slice()[start..]
+                .iter()
+                .any(|f| self.function_constraint(Some(f)).is_some())
+        {
+            cpp_try!(self.eligible_copy_members(out, start));
+        }
+        Ok(())
+    }
+
+    fn eligible_copy_members(
+        &self,
+        out: &mut SmallList<&'a FunctionEntity, 8>,
+        start: usize,
+    ) -> Result<(), AnalyzerFailure> {
+        let mut viable = SmallList::<&'a FunctionEntity, 8>::new();
+        for &f in &out.as_slice()[start..] {
+            if cpp_try!(self.function_constraints_satisfied(Some(f))) {
+                cpp_try!(viable.push(f));
+            }
+        }
+        out.truncate(start);
+        'member: for &f in viable.as_slice() {
+            for &g in viable.as_slice() {
+                if !ptr::eq(f, g)
+                    && f.copy_kind.get() == g.copy_kind.get()
+                    && f.signature.ptr() == g.signature.ptr()
+                    && cpp_try!(self.function_constraints_subsume(Some(g), Some(f)))
+                    && !cpp_try!(self.function_constraints_subsume(Some(f), Some(g)))
+                {
+                    continue 'member;
+                }
+            }
+            cpp_try!(out.push(f));
         }
         Ok(())
     }

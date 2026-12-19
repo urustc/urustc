@@ -1,0 +1,28 @@
+struct Left {
+    virtual constexpr int first() const { return 3; }
+};
+struct Reader {
+    int x;
+    constexpr Reader() : x(read()) {}
+    virtual constexpr int read() const { return 7; }
+    constexpr int run() const { return read(); }
+};
+struct M : Left, Reader {
+    int v = 25;
+    constexpr int read() const override { return v; }
+};
+constexpr int call(const Reader &b) {
+    auto f = &Reader::read;
+    return (b.*f)();
+}
+struct Pair {
+    M a[2];
+};
+constexpr Pair p{};
+static_assert(p.a[1].run() == 25);
+static_assert(p.a[1].x == 7);
+static_assert(p.a[1].Reader::read() == 7);
+static_assert(call(p.a[1]) == 25);
+static_assert(M{}.run() == 25);
+int main() {
+}

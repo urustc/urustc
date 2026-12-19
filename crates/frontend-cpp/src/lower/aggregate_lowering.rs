@@ -975,7 +975,9 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         next: &mut u32,
         full: Option<&mut bool>,
     ) -> Result<bool, EmissionFailure> {
-        if entity.key.get() == TokenKind::KW_UNION {
+        if entity.key.get() == TokenKind::KW_UNION
+            || list.is_some_and(|l| !l.member_ordinals.is_empty())
+        {
             return Ok(false);
         }
         let empty = list.is_some_and(|list| list.get().elements.is_empty());
@@ -1112,7 +1114,9 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
     ) -> Result<bool, EmissionFailure> {
         if entity.key.get() == TokenKind::KW_UNION
             || !entity.bases.is_null()
-            || list.is_some_and(|list| !list.get().result_source.is_null())
+            || list.is_some_and(|list| {
+                !list.get().result_source.is_null() || !list.member_ordinals.is_empty()
+            })
         {
             return Ok(false);
         }

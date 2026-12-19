@@ -1,6 +1,7 @@
+use super::aggregates_h::{InitializesSubaggregate, IsAggregateClass};
 use super::analyzer_h::{Analyzer, AnalyzerFailure};
 use super::ast_declarations_h::DeductionGuideDecl;
-use super::ast_expressions_h::Expr;
+use super::ast_expressions_h::{BracedInitList, Expr, ExprKind};
 use super::ast_names_h::Name;
 use super::ast_types_h::{DeclSpecKind, TypeId};
 use super::entity_records_h::{
@@ -216,6 +217,7 @@ impl<'a> Analyzer<'a> {
         cls: &'a ClassEntity,
         constructor: Option<ArenaNode<'a, FunctionEntity>>,
         copy: bool,
+        aggregate: Option<TypeList<'a>>,
     ) -> Result<ArenaNode<'a, FunctionEntity>, AnalyzerFailure> {
         let cls_node = self.types_.class_node(cls.base.r#type.get().must()).must();
         let outer = cls_node
@@ -229,7 +231,7 @@ impl<'a> Analyzer<'a> {
             .and_then(|t| t.get_same_link(|t| &t.head));
         let mut remap = TypeList::new();
         let head = self.class_deduction_head(cls_node, inner, &mut remap)?;
-        let mut parameter_list = TypeList::new();
+        let mut parameter_list = aggregate.unwrap_or_else(TypeList::new);
         let mut variadic = false;
         if copy {
             parameter_list.push(cls.base.r#type.get())?;
@@ -363,6 +365,8 @@ impl<'a> Analyzer<'a> {
     pub(super) fn class_deduction_candidates(
         &self,
         cls: &'a ClassEntity,
+        arguments: &[Option<Node<'a, Expr>>],
+        list: Option<Node<'a, BracedInitList>>,
         out: &mut Vec<ArenaNode<'a, FunctionEntity>>,
     ) -> Result<(), AnalyzerFailure> {
         let index = self.class_deduction_set(cls)? as usize;
@@ -377,19 +381,185 @@ impl<'a> Analyzer<'a> {
                     .must()
                     .get_same_link(|b| &b.entity)
                     .and_then(ArenaNode::downcast::<FunctionEntity>);
-                let guide = self.class_deduction_guide(cls, constructor, false)?;
+                let guide = self.class_deduction_guide(cls, constructor, false, None)?;
                 self.class_deduction_sets_.second_push(index, guide)?;
                 node = current.get_same_link(|n| &n.next);
             }
             if self.class_deduction_sets_.second_is_empty(index) {
-                let guide = self.class_deduction_guide(cls, None, false)?;
+                let guide = self.class_deduction_guide(cls, None, false, None)?;
                 self.class_deduction_sets_.second_push(index, guide)?;
             }
-            let guide = self.class_deduction_guide(cls, None, true)?;
+            let guide = self.class_deduction_guide(cls, None, true, None)?;
             self.class_deduction_sets_.second_push(index, guide)?;
         }
         self.class_deduction_sets_.second_assign_to(index, out)?;
         self.class_deduction_sets_.first_insert_to(index, out)?;
+        if self.cxx20_.get()
+            && !arguments.is_empty()
+            && self.class_deduction_sets_.first_is_empty(index)
+            && IsAggregateClass(cls)
+        {
+            // Only this initializer determines the aggregate candidate.
+            let mut params = TypeList::new();
+            let pack = self.aggregate_guide_bases(cls, arguments, list, &mut params)?;
+            if !pack {
+                self.aggregate_guide_members(cls, arguments, list, &mut params)?;
+            }
+            if pack || params.as_slice().len() == arguments.len() {
+                let guide = self.class_deduction_guide(cls, None, false, Some(params))?;
+                crate::compat::vector::push(out, guide)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn aggregate_guide_bases(
+        &self,
+        cls: &'a ClassEntity,
+        args: &[Option<Node<'a, Expr>>],
+        list: Option<Node<'a, BracedInitList>>,
+        params: &mut TypeList<'a>,
+    ) -> Result<bool, AnalyzerFailure> {
+        if !cls.dependent_bases.get() || list.is_some_and(|l| l.items.designators_slice().is_some())
+        {
+            return Ok(false);
+        }
+        // A dependent base is absent from the concrete layout. Resolve
+        // its written type in the pattern's own parameter scope.
+        let facts = cls.templ.get().must();
+        let Some(def) = facts.definition.get() else {
+            return Ok(false);
+        };
+        let scope = self
+            .arena_
+            .own_graph(facts.definition_parameters.handle().must());
+        let mut bases = cls.bases.get();
+        for (i, b) in def.bases.as_slice().iter().enumerate() {
+            if params.len() == args.len() {
+                break;
+            }
+            if b.dependent.get() {
+                if b.is_virtual
+                    || (b.has_access && b.access != TokenKind::KW_PUBLIC)
+                    || (!b.has_access && cls.key.get() == TokenKind::KW_CLASS)
+                {
+                    return Ok(false);
+                }
+                let depth = self.template_depth_.get();
+                self.template_depth_.set(depth + 1);
+                let found =
+                    self.lookup_name(b.name.get().must().get(), scope, LookupFilter::Elaborated);
+                self.template_depth_.set(depth);
+                let Some(binding) = found?.binding else {
+                    return Ok(false);
+                };
+                let Some(ty) = self.binding_type(binding.as_ref(), b.location)? else {
+                    return Ok(false);
+                };
+                if b.pack {
+                    params.push(Some(self.types_.expansion(ty)?))?;
+                    if i + 1 == def.bases.as_slice().len() && cls.members.is_null() {
+                        return Ok(true);
+                    }
+                } else {
+                    params.push(Some(ty))?;
+                }
+            } else if let Some(base) = bases {
+                self.aggregate_guide_element(base.entity().r#type.get().must(), args, params)?;
+                bases = base.next.get();
+            }
+        }
+        Ok(false)
+    }
+
+    fn aggregate_guide_members(
+        &self,
+        cls: &'a ClassEntity,
+        args: &[Option<Node<'a, Expr>>],
+        list: Option<Node<'a, BracedInitList>>,
+        params: &mut TypeList<'a>,
+    ) -> Result<(), AnalyzerFailure> {
+        let names = list.and_then(|l| l.get().items.designators_slice());
+        let mut base = cls
+            .bases
+            .get()
+            .filter(|_| names.is_none() && !cls.dependent_bases.get());
+        while let Some(b) = base {
+            if params.as_slice().len() == args.len() {
+                return Ok(());
+            }
+            self.aggregate_guide_element(b.entity().r#type.get().must(), args, params)?;
+            base = b.next.get();
+        }
+        let mut member = cls.members.get();
+        while let Some(m) = member {
+            let i = params.as_slice().len();
+            if i == args.len() {
+                break;
+            }
+            member = m.next.get();
+            let var = m.variable.get().must();
+            if m.bit_field.get() && var.name.is_null() {
+                continue;
+            }
+            if let Some(names) = names
+                && !names[i]
+                    .get()
+                    .is_some_and(|name| ptr::eq(var.name.get(), name))
+            {
+                continue;
+            }
+            self.aggregate_guide_element(var.r#type.get().must(), args, params)?;
+            if cls.key.get() == TokenKind::KW_UNION {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn aggregate_guide_element(
+        &self,
+        ty: &'a Type,
+        args: &[Option<Node<'a, Expr>>],
+        params: &mut TypeList<'a>,
+    ) -> Result<(), AnalyzerFailure> {
+        let arg = args[params.as_slice().len()].must();
+        let mut param = ty;
+        if ty.kind == TypeKind::Array {
+            if arg.kind == ExprKind::BracedInit {
+                param = self.types_.reference(ty, true)?;
+            } else if arg.kind == ExprKind::Literal
+                && arg
+                    .get()
+                    .facts
+                    .get()
+                    .and_then(|f| f.r#type.get())
+                    .is_some_and(|t| t.kind == TypeKind::Array)
+            {
+                let cv = ty.cv | super::semantic_types_h::kConst;
+                param = self
+                    .types_
+                    .reference(self.types_.qualified(ty, cv)?, false)?;
+            } else if ty.has_array_bound() && ty.owner.is_null() {
+                for _ in 0..ty.bound.min(args.len() as u64) {
+                    if params.as_slice().len() == args.len() {
+                        break;
+                    }
+                    self.aggregate_guide_element(ty.element_type().must(), args, params)?;
+                }
+                return Ok(());
+            }
+        } else if arg.kind != ExprKind::BracedInit
+            && ty.kind == TypeKind::Class
+            && !self.dependent_type(ty)
+            && let Some(nested) = ty.class_entity()
+            && IsAggregateClass(nested)
+            && (!nested.bases.is_null() || !nested.members.is_null())
+            && !InitializesSubaggregate(ty, arg)
+        {
+            return self.aggregate_guide_members(nested, args, None, params);
+        }
+        params.push(Some(param))?;
         Ok(())
     }
 

@@ -112,7 +112,7 @@ pub(super) fn deduce_class_type<'a, 'id>(
     if query.failed() {
         return Ok(None);
     }
-    let mut candidates = query.candidates(templ)?;
+    let mut candidates = query.candidates(templ, arguments, list)?;
     if copy_initialization && list.is_none() {
         candidates.retain_implicit();
     }

@@ -142,12 +142,6 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         }
         if facts.flags() & kDirectCall != 0 {
             let function = facts.entity.get_as::<FunctionEntity>().must();
-            if facts.flags() & kVirtualCall != 0 {
-                return Ok(self.fail(
-                    location,
-                    Message::new(c"a virtual function call in a constant expression"),
-                ));
-            }
             let mut object = ConstPlace::zero();
             let member = function.member.get() && !function.is_static.get();
             if member {
@@ -205,6 +199,14 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             {
                 return Ok(false);
             }
+            let function = if facts.flags() & kVirtualCall != 0 {
+                let Some(target) = self.virtual_target(function, &mut object, location)? else {
+                    return Ok(false);
+                };
+                target
+            } else {
+                function
+            };
             if function.destructor.get() {
                 if self.cxx20_ {
                     return self.end_lifetime(&object, location);
@@ -239,12 +241,14 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
                 .must()
                 .cast::<FunctionEntity>()
                 .get();
-            if function.is_virtual.get() {
-                return Ok(self.fail(
-                    location,
-                    Message::new(c"a virtual function call in a constant expression"),
-                ));
-            }
+            let function = if function.is_virtual.get() {
+                let Some(target) = self.virtual_target(function, &mut object, location)? else {
+                    return Ok(false);
+                };
+                target
+            } else {
+                function
+            };
             return self.invoke(
                 function,
                 Some(&object),
@@ -302,12 +306,6 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         let facts = e.get().facts.get().must();
         let function = facts.entity.get_as::<FunctionEntity>().must();
         let location = e.location;
-        if facts.flags() & kVirtualCall != 0 {
-            return Ok(self.fail(
-                location,
-                Message::new(c"a virtual function call in a constant expression"),
-            ));
-        }
         if facts.flags() & kUserLiteral != 0 {
             return if let Some(literal) = e.downcast::<LiteralExpr>() {
                 self.user_literal(literal, result)
@@ -409,6 +407,14 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
             };
             cpp_try!(arguments.push(zero));
         }
+        let function = if facts.flags() & kVirtualCall != 0 {
+            let Some(target) = self.virtual_target(function, &mut object, location)? else {
+                return Ok(false);
+            };
+            target
+        } else {
+            function
+        };
         self.invoke(
             function,
             member.then_some(&object),
@@ -584,12 +590,14 @@ impl<'e, 'a> ConstantInterpreter<'e, 'a> {
         {
             return Ok(false);
         }
-        if function.is_virtual.get() {
-            return Ok(self.fail(
-                e.location,
-                Message::new(c"a virtual conversion function in a constant expression"),
-            ));
-        }
+        let function = if function.is_virtual.get() {
+            let Some(target) = self.virtual_target(function, &mut object, e.location)? else {
+                return Ok(false);
+            };
+            target
+        } else {
+            function
+        };
         self.invoke(function, Some(&object), &[], result, e.location)
     }
 
