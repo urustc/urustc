@@ -1,0 +1,11 @@
+# explicit-outcomes
+# The search is still a loop: the element read last keeps its phi, the test
+# of it against the next one stays in the header, and the back edge returns
+# to that test.
+count(phi) == 3 in @any_dup ^head
+has(/cmp eq u32 %prev, %next/) in @any_dup ^head
+has(/branch %done, \^no, \^head/) in @any_dup ^latch
+# Two inputs that are one value on an edge still decide the test there.
+has(/return u32 7/) in @same_inputs ^left
+none(cmp) in @same_inputs ^left
+count(cmp) == 1 in @same_inputs

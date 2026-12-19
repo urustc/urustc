@@ -1,0 +1,150 @@
+function @accumulate(%input : ptr, %state : ptr, %n : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_2, ^empty
+
+  block ^empty:
+    return i64 0
+
+  block ^loop_preheader_2:
+    %t1 = load i64 %state
+    %t2 = cmp uge i64 %n, 4
+    branch %t2, ^loop_preheader_3, ^loop_preheader_7
+
+  block ^loop_preheader_3:
+    %t3 = binary mul i64 %n, 8
+    %t4 = index i8 %input, %t3
+    %t5 = index i8 %state, 8
+    %t6 = cmp ule ptr %t4, %state
+    %t7 = cmp ule ptr %t5, %input
+    %t8 = binary or i64 %t6, %t7
+    branch %t8, ^loop_preheader_4, ^loop_preheader_7
+
+  block ^loop_preheader_4:
+    %t9 = binary add i64 %n, -4
+    %t10 = vector fromi64 %t1
+    jump ^wide_loop_5
+
+  block ^wide_loop_5:
+    %t11 = phi v128 [^loop_preheader_4: %t10, ^wide_loop_5: %t21]
+    %t12 = phi i64 [^loop_preheader_4: 0, ^wide_loop_5: %t22]
+    %t13 = binary mul i64 %t12, 8
+    %t14 = index u8 %input, %t13
+    %t15 = load v128 %t14
+    %t16 = vector paddq %t11, %t15
+    %t17 = binary add nowrap i64 %t12, 2
+    %t18 = binary mul i64 %t17, 8
+    %t19 = index u8 %input, %t18
+    %t20 = load v128 %t19
+    %t21 = vector paddq %t16, %t20
+    %t22 = binary add nowrap i64 %t12, 4
+    %t23 = cmp ule i64 %t22, %t9
+    branch %t23, ^wide_loop_5, ^loop_exit_6
+
+  block ^loop_exit_6:
+    %t24 = vector pshufd %t21, 78
+    %t25 = vector paddq %t21, %t24
+    %t26 = vector toi64 %t25
+    store i64 %t26, %state
+    %t27 = cmp ult i64 %t22, %n
+    branch %t27, ^loop_preheader_7, ^done
+
+  block ^loop_preheader_7:
+    %t28 = phi i64 [^loop_preheader_2: %t1, ^loop_preheader_3: %t1, ^loop_exit_6: %t26]
+    %t29 = phi i64 [^loop_preheader_2: 0, ^loop_preheader_3: 0, ^loop_exit_6: %t22]
+    jump ^outer
+
+  block ^outer:
+    %t30 = phi i64 [^outer: %sum, ^loop_preheader_7: %t28]
+    %j = phi i64 [^loop_preheader_7: %t29, ^outer: %jnext]
+    %offset = binary mul i64 %j, 8
+    %base = index u8 %input, %offset
+    %value = load i64 %base
+    %sum = binary add i64 %value, %t30
+    store i64 %sum, %state
+    %jnext = binary add i64 %j, 1
+    %again = cmp ult i64 %jnext, %n
+    branch %again, ^outer, ^done
+
+  block ^done:
+    %t38 = phi i64 [^outer: %sum, ^loop_exit_6: %t26]
+    return i64 %t38
+}
+function @replace(%p : ptr, %n : i64) -> i64 [no_inline=yes] {
+  slot $word : i64
+
+  block ^entry:
+    store i64 0, $word
+    %base = index u8 %p, %n
+    %out = addr $word
+    %t3 = load u8 %base
+    store u8 %t3, %out
+    %t4 = index u8 %base, 1
+    %t5 = index u8 %out, 1
+    %t6 = load u8 %t4
+    store u8 %t6, %t5
+    %t7 = index u8 %base, 2
+    %t8 = index u8 %out, 2
+    %t9 = load u8 %t7
+    store u8 %t9, %t8
+    %t10 = index u8 %base, 3
+    %t11 = index u8 %out, 3
+    %t12 = load u8 %t10
+    store u8 %t12, %t11
+    %t13 = index u8 %base, 4
+    %t14 = index u8 %out, 4
+    %t15 = load u8 %t13
+    store u8 %t15, %t14
+    %t16 = index u8 %base, 5
+    %t17 = index u8 %out, 5
+    %t18 = load u8 %t16
+    store u8 %t18, %t17
+    %t19 = index u8 %base, 6
+    %t20 = index u8 %out, 6
+    %t21 = load u8 %t19
+    store u8 %t21, %t20
+    %t22 = index u8 %base, 7
+    %t23 = index u8 %out, 7
+    %t24 = load u8 %t22
+    store u8 %t24, %t23
+    store i64 99, %base
+    %value = load i64 $word
+    return i64 %value
+}
+function @main() -> i32 [role=entry] {
+  slot $arr : obj<32x8>
+  slot $state : i64
+
+  block ^entry:
+    %zero = call i64 @accumulate(0, 0, 0)
+    %a = addr $arr
+    %b = index i64 %a, 1
+    %c = index i64 %a, 2
+    %d = index i64 %a, 3
+    store i64 1, %a
+    store i64 2, %b
+    store i64 3, %c
+    store i64 4, %d
+    %p = addr $state
+    store i64 4294967295, %p
+    %wide = call i64 @accumulate(%a, %p, 4)
+    %saved = load i64 %p
+    %aliased = call i64 @accumulate(%a, %c, 4)
+    %updated = load i64 %c
+    %old = call i64 @replace(%a, 0)
+    %new = load i64 %a
+    %ok0 = cmp eq i64 %zero, 0
+    %ok1 = cmp eq i64 %wide, 4294967305
+    %ok2 = cmp eq i64 %saved, 4294967305
+    %ok3 = cmp eq i64 %aliased, 16
+    %ok4 = cmp eq i64 %updated, 16
+    %ok5 = cmp eq i64 %old, 1
+    %ok6 = cmp eq i64 %new, 99
+    %plain = binary and i1 %ok1, %ok2
+    %overlap = binary and i1 %ok3, %ok4
+    %change = binary and i1 %ok5, %ok6
+    %both = binary and i1 %plain, %overlap
+    %other = binary and i1 %ok0, %change
+    %ok = binary and i1 %both, %other
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}

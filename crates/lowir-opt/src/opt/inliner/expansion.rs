@@ -12,7 +12,7 @@ use super::lowir_model_h::{VectorOp, VectorShape};
 use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use super::optimizer_h::{OptimizerOptions, OptimizerStats};
-use super::scalar_fold_h::{fold_compare, integer_constant, literal_constant};
+use super::scalar_fold_h::{fold_compare, fold_join_compare, integer_constant, literal_constant};
 use super::target_cost_h::{switch_runs, wasm_inline_instruction_cost};
 use super::target_model_h::{is_aarch64, is_wasm};
 use crate::compat::indexed::{BoundCsr, DenseSlice, DenseSliceMut, IndexSpace, OptIdx, ValidIdx};
@@ -32,8 +32,12 @@ const kSpentBudgetCharge: u32 = 8;
 const kSpentBudgetCaller: u32 = 2048;
 // Additional call-containing copies in an already large caller, outside
 // its loops. Small helpers retain ordinary admission: losing a setter or
-// accessor there can cost every activation of a hot wrapper.
+// accessor there can cost every activation of a hot wrapper. At O3 a caller
+// takes four times that: the straight-line code of a large function that is
+// entered again and again (a recursive walk, a dispatcher over a match) runs
+// as often as a loop body, and nothing here tells the two apart.
 const kOutsideLoopBudget: u32 = 40;
+const kOutsideLoopO3Scale: u32 = 4;
 // Loop sites get a fourfold allowance for small full callees and
 // bounded partial copies.
 const kLoopSiteScale: u32 = 4;
@@ -68,6 +72,11 @@ const kHintAllowance: u32 = 65;
 // Late copies of short reference-forwarding helpers can expose slots to
 // scalar promotion when their callers in turn go inline.
 const kReferenceHintAllowance: u32 = 76;
+// Inlining a callee whose indirect call target flows from a parameter (directly
+// or through a readonly vtable) devirtualizes the call and unlocks scalarizing
+// any captured closure state at the caller.
+const kDevirtBonus: u32 = 96;
+const kDevirtLoopBonus: u32 = 180;
 // At O3 revisit calls of copies in a loop of a loop through this many levels.
 const kNestLevels: u32 = 8;
 // On Wasm a callee without the hint may cost more: a call there costs more
@@ -144,6 +153,7 @@ struct Shape {
     entry_cost: EntryCost,
     constant_body: bool,
     constant_parameters: u64,
+    devirt_params: u64,
     cost: u32,
     hot_cost: u32,
     unpriced: u32,
@@ -454,13 +464,49 @@ fn native_inline_instruction_cost(
         });
     }
     if inst.r#type.kind() == TypeKind::I128 {
+        let is_shift64 = |v: Value| -> bool {
+            v.is(ValueKind::Integer)
+                && body.literals[v.index as usize].low == 64
+                && body.literals[v.index as usize].high == 0
+        };
+        let is_low64 = |v: Value| -> bool {
+            if v.is(ValueKind::Integer) {
+                return body.literals[v.index as usize].high == 0;
+            }
+            if v.is(ValueKind::Temp)
+                && v.index >= body.parameter_count
+                && let Some(def) = linked(walk_extent(body), body.temps[v.index as usize].def)
+            {
+                return def.op == Opcode::Convert
+                    && ConvertOp(def.sub) == ConvertOp::ZExt
+                    && convert_source_type(def).is_integer()
+                    && storage_bytes(convert_source_type(def)) <= 8;
+            }
+            false
+        };
+        let is_high64 = |v: Value| -> bool {
+            if v.is(ValueKind::Integer) {
+                return body.literals[v.index as usize].low == 0;
+            }
+            if v.is(ValueKind::Temp)
+                && v.index >= body.parameter_count
+                && let Some(def) = linked(walk_extent(body), body.temps[v.index as usize].def)
+            {
+                return def.op == Opcode::Binary
+                    && BinaryOp(def.sub) == BinaryOp::Shl
+                    && is_shift64(def.ops[1]);
+            }
+            false
+        };
         return Ok(match inst.op {
             Opcode::Const | Opcode::Load | Opcode::Store => 2,
             Opcode::Compare => 4,
+            Opcode::Select => 4,
             Opcode::Convert => {
-                if convert_source_type(inst).is_integer()
-                    && matches!(ConvertOp(inst.sub), ConvertOp::ZExt | ConvertOp::SExt)
-                {
+                let from = convert_source_type(inst);
+                if from.is_integer() && ConvertOp(inst.sub) == ConvertOp::ZExt {
+                    if storage_bytes(from) == 8 { 0 } else { 1 }
+                } else if from.is_integer() && ConvertOp(inst.sub) == ConvertOp::SExt {
                     2
                 } else {
                     u32::MAX
@@ -468,8 +514,15 @@ fn native_inline_instruction_cost(
             }
             Opcode::Unary => 3,
             Opcode::Binary => match BinaryOp(inst.sub) {
+                BinaryOp::Or
+                    if (is_low64(inst.ops[0]) && is_high64(inst.ops[1]))
+                        || (is_low64(inst.ops[1]) && is_high64(inst.ops[0])) =>
+                {
+                    0
+                }
                 BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => 2,
                 BinaryOp::Add | BinaryOp::Sub => 3,
+                BinaryOp::Shl | BinaryOp::UShr if is_shift64(inst.ops[1]) => 0,
                 BinaryOp::Shl | BinaryOp::Shr | BinaryOp::UShr => 4,
                 BinaryOp::Mul => 8,
                 _ => 24,
@@ -514,6 +567,12 @@ fn native_inline_instruction_cost(
             if inst.r#type.is_pointer() && from.kind() == TypeKind::I64 {
                 return Ok(0);
             }
+            if ConvertOp(inst.sub) == ConvertOp::Trunc
+                && from.kind() == TypeKind::I128
+                && inst.r#type.kind() == TypeKind::I64
+            {
+                return Ok(0);
+            }
             if from.is_integer() {
                 1
             } else if matches!(from.kind(), TypeKind::F32 | TypeKind::F64) {
@@ -536,6 +595,9 @@ fn phi_type(r#type: Type) -> bool {
         || r#type.kind() == TypeKind::F32
         || r#type.kind() == TypeKind::F64
         || (r#type.is_integer() && r#type.kind() != TypeKind::I128)
+}
+fn inline_return_type(r#type: Type) -> bool {
+    phi_type(r#type) || r#type.kind() == TypeKind::I128
 }
 fn guard_landing(program: &Program, body: &FunctionBody, b: BlockId) -> bool {
     let instrs = walk_extent(body);
@@ -685,6 +747,7 @@ fn call_cost_after_constants(
     shape: &Shape,
     caller: &FunctionBody,
     call: &Instruction,
+    consider_join: bool,
     hot: &mut u32,
     unpriced: &mut u32,
 ) -> Result<(), BadAlloc> {
@@ -697,28 +760,36 @@ fn call_cost_after_constants(
     // Valid zero-initialization replaces unread C++ automatic Constant storage.
     let mut argument = EntryCost::default().literal;
     let mut condition = argument;
-    if !literal_constant(
-        caller,
-        caller.operands[call.extra_first.wrapping_add(entry.parameter) as usize],
-        &mut argument,
-    ) {
-        return Ok(());
-    }
-    if !crate::compat::cpp_try!(fold_compare(
-        entry.predicate,
-        entry.r#type,
-        if entry.parameter_left {
-            &argument
+    let actual = caller.operands[call.extra_first.wrapping_add(entry.parameter) as usize];
+    if literal_constant(caller, actual, &mut argument) {
+        let (lhs, rhs) = if entry.parameter_left {
+            (&argument, &entry.literal)
         } else {
-            &entry.literal
-        },
-        if entry.parameter_left {
-            &entry.literal
+            (&entry.literal, &argument)
+        };
+        if !fold_compare(entry.predicate, entry.r#type, lhs, rhs, &mut condition)? {
+            return Ok(());
+        }
+    } else if consider_join && actual.is(ValueKind::Temp) {
+        // The tag may vary while every incoming value takes the same
+        // edge. Use exactly the test that scalar simplification will fold.
+        let Some(def) = caller
+            .instructions
+            .get(caller.temps[actual.index as usize].def as usize)
+        else {
+            return Ok(());
+        };
+        let pred = if entry.parameter_left {
+            entry.predicate
         } else {
-            &argument
-        },
-        &mut condition,
-    )) {
+            swapped(entry.predicate)
+        };
+        let Some(result) = fold_join_compare(caller, def, entry.r#type, pred, &entry.literal)?
+        else {
+            return Ok(());
+        };
+        condition = result;
+    } else {
         return Ok(());
     }
     let side = usize::from(condition.bits.low != 0);
@@ -1055,6 +1126,97 @@ impl<
         }
         true
     }
+    fn readonly_or_fn_symbol(&self, caller_body: &FunctionBody, mut v: Value) -> bool {
+        let mut c = Value::none();
+        if constant_argument(self.program_, caller_body, v, &mut c) && c.is(ValueKind::Symbol) {
+            return true;
+        }
+        for _ in 0..6 {
+            if !v.is(ValueKind::Temp) || v.index < caller_body.parameter_count {
+                break;
+            }
+            let def_id = caller_body.temps[v.index as usize].def;
+            if def_id == kNoId {
+                break;
+            }
+            let def = &caller_body.instructions[def_id as usize];
+            match def.op {
+                Opcode::Addr | Opcode::Copy => v = def.ops[0],
+                Opcode::Convert
+                    if def.r#type.is_pointer()
+                        || def.r#type.kind() == TypeKind::I64
+                        || def.r#type.kind() == TypeKind::I128 =>
+                {
+                    v = def.ops[0];
+                }
+                _ => break,
+            }
+        }
+        if !v.is(ValueKind::Symbol) {
+            return false;
+        }
+        let sym = &self.program_.symbols[v.index as usize];
+        sym.kind == SymbolKind::FunctionDefinition
+            || (sym.kind == SymbolKind::GlobalDefinition
+                && sym.metadata.facts.storage == GSM_READONLY
+                && (sym.metadata.facts.flags & SF_REPLACEABLE.0) == 0)
+    }
+
+    fn devirtualizes(&self, caller_body: &FunctionBody, shape: &Shape, call: &Instruction) -> bool {
+        if self.options_.level < 3
+            || self.options_.minimize_size
+            || is_wasm(self.program_.target)
+            || shape.devirt_params == 0
+            || shape.size > kSettledSize
+        {
+            return false;
+        }
+        let is_shl64_const_sym = |v: Value| -> bool {
+            if !v.is(ValueKind::Temp) || v.index < caller_body.parameter_count {
+                return false;
+            }
+            let def_id = caller_body.temps[v.index as usize].def;
+            if def_id == kNoId {
+                return false;
+            }
+            let def = &caller_body.instructions[def_id as usize];
+            def.op == Opcode::Binary
+                && BinaryOp(def.sub) == BinaryOp::Shl
+                && def.r#type.kind() == TypeKind::I128
+                && def.ops[1].is(ValueKind::Integer)
+                && caller_body.literals[def.ops[1].index as usize].low == 64
+                && caller_body.literals[def.ops[1].index as usize].high == 0
+                && self.readonly_or_fn_symbol(caller_body, def.ops[0])
+        };
+        let mut mask = shape.devirt_params;
+        let mut p = 0u32;
+        while mask != 0 {
+            if (mask & 1) != 0 && p < call.extra_count {
+                let actual = caller_body.operands[call.extra_first.wrapping_add(p) as usize];
+                if self.readonly_or_fn_symbol(caller_body, actual) || is_shl64_const_sym(actual) {
+                    return true;
+                }
+                // Check i128 wide-pointer packing: or(low_data, shl(zext(vtable), 64)).
+                if actual.is(ValueKind::Temp) && actual.index >= caller_body.parameter_count {
+                    let def_id = caller_body.temps[actual.index as usize].def;
+                    if def_id != kNoId {
+                        let def = &caller_body.instructions[def_id as usize];
+                        if def.op == Opcode::Binary
+                            && BinaryOp(def.sub) == BinaryOp::Or
+                            && def.r#type.kind() == TypeKind::I128
+                            && (is_shl64_const_sym(def.ops[0]) || is_shl64_const_sym(def.ops[1]))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            p = p.wrapping_add(1);
+            mask >>= 1;
+        }
+        false
+    }
+
     // Expose a hinted function's call-free guard to the caller on AArch64.
     fn arm_fast_return(&self, callee: SymbolId, shape: &Shape) -> bool {
         self.options_.level >= 3
@@ -1093,23 +1255,48 @@ impl<
         }
         true
     }
+    fn local_slot(body: &FunctionBody, v: Value) -> bool {
+        if v.is(ValueKind::Slot) {
+            return true;
+        }
+        if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+            return false;
+        }
+        let id = body.temps[v.index as usize].def;
+        if id == kNoId {
+            return false;
+        }
+        let def = &body.instructions[id as usize];
+        def.op == Opcode::Addr && def.ops[0].is(ValueKind::Slot)
+    }
+    // Cold callers often chain a checked operation and a test of its result.
+    // Let the normal cost model consider hinted leaves when promotion can
+    // remove the local result. Never relax the veto for a cold callee.
+    fn hinted_slot_result(
+        &self,
+        body: &FunctionBody,
+        callee: SymbolId,
+        shape: &Shape,
+        call: &Instruction,
+    ) -> bool {
+        let flags = self.program_.symbols[callee as usize].metadata.facts.flags;
+        self.options_.level >= 3
+            && !self.options_.minimize_size
+            && !shape.call
+            && !shape.r#loop
+            && !shape.eh
+            && call.extra_count != 0
+            && (flags & (SF_COLD.0 | SF_INLINE_HINT.0)) == SF_INLINE_HINT.0
+            && matches!(exclusive_result_bytes(self.program_, callee), 1..=32)
+            && Self::local_slot(body, body.operands[call.extra_first as usize])
+    }
     fn pins_slot(&self, body: &FunctionBody, shape: &Shape, call: &Instruction) -> bool {
         if shape.size > kSlotLeaf || shape.r#loop || shape.eh {
             return false;
         }
         for p in 0..call.extra_count {
             let v = body.operands[call.extra_first.wrapping_add(p) as usize];
-            if v.is(ValueKind::Slot) {
-                return true;
-            }
-            if !v.is(ValueKind::Temp)
-                || v.index < body.parameter_count
-                || body.temps[v.index as usize].def == kNoId
-            {
-                continue;
-            }
-            let def = &body.instructions[body.temps[v.index as usize].def as usize];
-            if def.op == Opcode::Addr && def.ops[0].is(ValueKind::Slot) {
+            if Self::local_slot(body, v) {
                 return true;
             }
         }
@@ -1165,6 +1352,16 @@ impl<
         let sig = &self.program_.signatures
             [self.program_.functions[symbol.detail as usize].signature as usize];
         sig.boundary.unwind != CUM_NO
+    }
+    // Coldness of the caller says nothing about how frequently the
+    // call runs relative to its siblings. Keep checking cold sites and
+    // cold callees, even when optimizing inside a cold function.
+    fn cold_call(&self, caller_flags: u8, callee_flags: u8) -> bool {
+        callee_flags & SF_COLD.0 != 0
+            || (caller_flags & SF_COLD.0 != 0
+                && (self.options_.level < 3
+                    || self.options_.minimize_size
+                    || is_wasm(self.program_.target)))
     }
     fn admit(
         &self,
@@ -1224,13 +1421,14 @@ impl<
         }
         if !self.source_required_
             && shape.size > kTrivialLeaf
-            && ((m.flags
-                | self.program_.symbols[self.graph_.functions[self.caller_ as usize] as usize]
+            && self.cold_call(
+                self.program_.symbols[self.graph_.functions[self.caller_ as usize] as usize]
                     .metadata
                     .facts
-                    .flags)
-                & SF_COLD.0)
-                != 0
+                    .flags,
+                m.flags,
+            )
+            && !self.hinted_slot_result(caller_body, callee, shape, call)
         {
             return Ok(false);
         }
@@ -1259,6 +1457,8 @@ impl<
             } else {
                 kAllowance
             };
+            // The allowance does not shrink with the caller's size: a call
+            // costs its site the same in a function of any length.
             let allowance = (if self.arm_fast_return(callee, shape) {
                 2u32.wrapping_mul(hinted)
             } else if hint {
@@ -1268,11 +1468,25 @@ impl<
             })
             .wrapping_mul(if self.options_.level >= 3 { 5 } else { 4 })
                 / 4;
+            let devirt_bonus = if self.devirtualizes(caller_body, shape, call) {
+                if hint || shape.r#loop {
+                    kDevirtLoopBonus
+                } else {
+                    kDevirtBonus
+                }
+            } else {
+                0
+            };
+            let limit = allowance
+                .wrapping_add(if loop_site { removed } else { 0 })
+                .wrapping_add(devirt_bonus);
             let (mut hot, mut unpriced) = (0, 0);
             crate::compat::cpp_try!(call_cost_after_constants(
                 shape,
                 caller_body,
                 call,
+                self.options_.level >= 3
+                    && (shape.hot_unpriced != 0 || shape.hot_cost.saturating_sub(removed) > limit),
                 &mut hot,
                 &mut unpriced
             ));
@@ -1286,11 +1500,31 @@ impl<
                 0
             };
             let judged = (*charge).saturating_sub(added).max(*charge / 8);
-            if unpriced == 0
-                && judged <= allowance.wrapping_add(if loop_site { removed } else { 0 })
-                && (u64::from(*charge) <= self.budget_ || past_budget)
-            {
-                return Ok(true);
+            if unpriced == 0 && (u64::from(*charge) <= self.budget_ || past_budget) {
+                if judged <= limit {
+                    return Ok(true);
+                }
+                // A promotion credit affects profitability only. Charge the
+                // full copy to the caller and compilation unit as usual.
+                if self.options_.level >= 3
+                    && !(hint
+                        && self.wave_ == InlineWave::Late
+                        && self.options_.limits.hint_late_cap != 0)
+                    && judged - limit <= slot_cost::MAX_CREDIT
+                    && !caller_body.slots.is_empty()
+                    && call.extra_count != 0
+                    && call.extra_count as usize <= slot_cost::MAX_ARGUMENTS
+                    && shape.size <= kSettledSize
+                    && !is_wasm(self.program_.target)
+                {
+                    let function = &self.program_.functions
+                        [self.program_.symbols[callee as usize].detail as usize];
+                    if let Some(body) = function.body.get()
+                        && slot_cost::covers(caller_body, call, body, judged - limit)
+                    {
+                        return Ok(true);
+                    }
+                }
             }
             if self.wave_ == InlineWave::Late {
                 return Ok(false);
@@ -1300,6 +1534,20 @@ impl<
         let single = discardable(self.program_, callee)
             && self.graph_.calls_in[g as usize] == 1
             && self.graph_.observed[g as usize] == 0;
+        if self.budgets_.absorb_single {
+            // The closing wave: a private body with one call left moves
+            // into it whatever the two sizes are, within the unit's budget.
+            if !single
+                || m.binding != SBM_INTERNAL
+                || self.graph_.recursive[g as usize] != 0
+                || u64::from(size) > self.budgets_.once_unit
+            {
+                return Ok(false);
+            }
+            *charge = size;
+            *once = true;
+            return Ok(true);
+        }
         let requested_once_cap = if self.options_.limits.once_cap != 0 {
             self.options_.limits.once_cap
         } else {
@@ -1321,11 +1569,28 @@ impl<
             && discardable(self.program_, callee)
             && size.wrapping_mul(self.graph_.calls_in[g as usize]) <= once_cap;
         if !(single || (sole && !self.options_.minimize_size))
-            || size > once_cap
-            || u64::from(size) > self.once_budget_
             || u64::from(size) > self.budgets_.once_unit
         {
             return Ok(false);
+        }
+        if size > once_cap || u64::from(size) > self.once_budget_ {
+            // Moving a private body to its only use removes the original.
+            // Require a small side to avoid combining two large functions
+            // and driving up placement and register allocation costs.
+            let caller_size = caller_body.instructions.len() as u32;
+            let absorbs_wrapper = self.wave_ == InlineWave::Once
+                && self.options_.level >= 3
+                && !self.options_.minimize_size
+                && single
+                && m.binding == SBM_INTERNAL
+                && self.graph_.recursive[g as usize] == 0
+                && self.options_.limits.once_cap == 0
+                && self.options_.limits.once_caller_budget == 0
+                && (caller_size <= kSettledSize
+                    || (size <= kSettledSize && caller_size.saturating_add(size) <= 2048));
+            if !absorbs_wrapper {
+                return Ok(false);
+            }
         }
         *charge = size;
         *once = true;
@@ -1350,7 +1615,7 @@ impl<
             || shape.r#unsafe
             || shape.eh
             || (handler_code && shape.unwinds)
-            || (call.result != kNoId && !phi_type(call.r#type))
+            || (call.result != kNoId && !inline_return_type(call.r#type))
         {
             return Ok(false);
         }
@@ -1673,6 +1938,7 @@ impl<
             || shape.eh
             || shape.r#unsafe
             || shape.size > kRecursiveCap
+            || (self.program_.symbols[caller as usize].metadata.facts.flags & SF_NO_INLINE.0) != 0
         {
             return Ok(());
         }
@@ -1712,6 +1978,27 @@ impl<
     fn process(&mut self, caller: SymbolId) -> Result<bool, BadAlloc> {
         self.caller_ = self.graph_.index_of[caller as usize];
         self.caller_cfg_changed_ = false;
+        // The existing cold-call scan also tells us whether any direct
+        // target permits inlining. Cold calls still need branch prediction.
+        let mut cold_callee = false;
+        if !self.source_required_ {
+            let f = self.caller_ as usize;
+            let start = self.graph_.callee_first[f] as usize;
+            let end = self.graph_.callee_first[f + 1] as usize;
+            let mut candidate = false;
+            for &g in &self.graph_.callees[start..end] {
+                let symbol = self.graph_.functions[g as usize];
+                let flags = self.program_.symbols[symbol as usize].metadata.facts.flags;
+                if flags & SF_COLD.0 != 0 {
+                    cold_callee = true;
+                    break;
+                }
+                candidate |= flags & SF_NO_INLINE.0 == 0;
+            }
+            if !candidate && !cold_callee {
+                return Ok(false);
+            }
+        }
         self.caller_loop_ = self.shapes_[self.caller_ as usize].r#loop;
         let default_budget = if self.options_.limits.caller_budget != 0 {
             self.options_.limits.caller_budget
@@ -1719,7 +2006,13 @@ impl<
             kCallerBudget
         };
         self.budget_ = u64::from(default_budget);
-        self.outside_loop_budget_ = u64::from(kOutsideLoopBudget);
+        self.outside_loop_budget_ = u64::from(kOutsideLoopBudget.wrapping_mul(
+            if self.options_.level >= 3 {
+                kOutsideLoopO3Scale
+            } else {
+                1
+            },
+        ));
         self.once_budget_ = u64::from(if self.options_.limits.once_caller_budget != 0 {
             self.options_.limits.once_caller_budget
         } else {
@@ -1751,18 +2044,6 @@ impl<
                 }
                 if !runner.source_required_ && runner.caller_loop_ {
                     crate::compat::cpp_try!(complete_cfg(cfg));
-                }
-                let mut cold_callee = false;
-                if !runner.source_required_ {
-                    let start = runner.graph_.callee_first[runner.caller_ as usize] as usize;
-                    let end = runner.graph_.callee_first[runner.caller_ as usize + 1] as usize;
-                    for &callee_idx in &runner.graph_.callees[start..end] {
-                        let sym = runner.graph_.functions[callee_idx as usize];
-                        cold_callee = cold_callee
-                            || (runner.program_.symbols[sym as usize].metadata.facts.flags
-                                & SF_COLD.0)
-                                != 0;
-                    }
                 }
                 if cold_callee {
                     predict_cold_calls(runner.program_, body, cfg);
@@ -1991,7 +2272,7 @@ impl<
             }
         }
         if once {
-            guard.runner.once_budget_ = guard.runner.once_budget_.wrapping_sub(u64::from(charge));
+            guard.runner.once_budget_ = guard.runner.once_budget_.saturating_sub(u64::from(charge));
             guard.runner.budgets_.once_unit = guard
                 .runner
                 .budgets_
@@ -2099,7 +2380,7 @@ impl<
         let source = if copy != kNoId { copy } else { callee };
         let callee_shape = &guard.runner.shapes_[g as usize];
         let mut snapshot = NullableOwned::default();
-        let (before, held, free_leaf, folds_result) = {
+        let (before, held, free_leaf, folds_result, devirt) = {
             let body = guard.owner.get().expect("a call graph function has a body");
             if partly && g == guard.runner.caller_ && guard.runner.original_.is_null() {
                 snapshot.reset(Some(crate::compat::cpp_try!(copy_body(body))));
@@ -2112,11 +2393,15 @@ impl<
                 && (callee as usize) < guard.runner.original_size_.len()
                 && guard.runner.original_size_[callee as usize] != 0
                 && guard.runner.original_size_[callee as usize] <= kWrapperCap;
+            let devirt = !partly
+                && copy == kNoId
+                && guard.runner.devirtualizes(body, callee_shape, call_inst);
             (
                 body.blocks.len(),
                 body.instructions.len(),
                 free_leaf,
                 folds_result,
+                devirt,
             )
         };
         let size = if copy != kNoId {
@@ -2137,6 +2422,7 @@ impl<
             && !forced
             && !free_leaf
             && !folds_result
+            && !devirt
             && copy == kNoId
             && !fully
             && !guard.runner.arm_fast_return(callee, callee_shape)
@@ -2315,7 +2601,7 @@ impl<
         let callee_shape = &guard.runner.shapes_[g as usize];
         let mut charge = 0;
         let mut once = false;
-        let (nest_site, level, copied_site, admitted) = {
+        let (cold_site, nest_site, level, copied_site, admitted) = {
             let body = guard.owner.get().expect("a call graph function has a body");
             let call_inst = &body.instructions[i as usize];
             if !guard.runner.compatible(body, call_inst, callee) {
@@ -2326,6 +2612,9 @@ impl<
                 && callee_shape.size > kTrivialLeaf
                 && !guard.runner.non_growing(body, callee_shape, call_inst)
                 && !guard.runner.pins_slot(body, callee_shape, call_inst)
+                && !guard
+                    .runner
+                    .hinted_slot_result(body, callee, callee_shape, call_inst)
                 && (callee_flags & SF_FORCE_INLINE.0) == 0;
             let nest_site = nests && b_in_loop >= 2;
             let level = copied.get(i as usize).copied().unwrap_or(0u8);
@@ -2342,7 +2631,7 @@ impl<
                     &mut charge,
                     &mut once,
                 ));
-            (nest_site, level, copied_site, admitted)
+            (cold_site, nest_site, level, copied_site, admitted)
         };
         if admitted && once && copied_site {
             return Ok(None);
@@ -2351,7 +2640,10 @@ impl<
         let mut partial = PartialCut::default();
         let (mut partly, mut fully) = (false, false);
         if !admitted {
-            if guard.runner.source_required_ || ((callee_flags | caller_flags) & SF_COLD.0) != 0 {
+            if guard.runner.source_required_
+                || guard.runner.cold_call(caller_flags, callee_flags)
+                || (guard.runner.options_.level >= 3 && cold_site)
+            {
                 return Ok(None);
             }
             if guard.runner.wave_ == InlineWave::Late
@@ -2377,7 +2669,14 @@ impl<
                     crate::compat::cpp_try!(guard.runner.settle(body, layout_next, repl,));
                 }
                 let body = guard.owner.get().expect("a call graph function has a body");
+                let skip_giant_partial = guard.runner.options_.level >= 3
+                    && b_in_loop == 0
+                    && !is_wasm(guard.runner.program_.target)
+                    && guard.runner.options_.limits.caller_budget == 0
+                    && callee_shape.calls > 0
+                    && body.instructions.len() as u32 >= 2048;
                 partly = guard.runner.wave_ == InlineWave::Late
+                    && !skip_giant_partial
                     && crate::compat::cpp_try!(guard.runner.admit_partial(
                         g,
                         &body.instructions[i as usize],
@@ -2484,6 +2783,27 @@ impl<
         }
         Ok(())
     }
+    fn has_sites(&self, f: usize) -> bool {
+        self.graph_.callee_first[f] != self.graph_.callee_first[f + 1]
+    }
+
+    #[inline]
+    fn refresh_shape(&mut self, f: usize) -> Result<(), BadAlloc> {
+        let symbol = self.graph_.functions[f];
+        self.shapes_[f] = if self.source_required_ {
+            shape_of::<true>(self.program_, symbol, self.nounwind_, None)?
+        } else {
+            // An isolated body cannot be a caller or a callee in this wave.
+            // Keep address-taken targets because an indirect call may fold.
+            if self.graph_.calls_in[f] == 0 && self.graph_.observed[f] == 0 && !self.has_sites(f) {
+                return Ok(());
+            }
+            let graph = (self.graph_.recursive[f] != 0).then_some(&self.graph_);
+            shape_of::<false>(self.program_, symbol, self.nounwind_, graph)?
+        };
+        Ok(())
+    }
+
     fn run(&mut self) -> Result<(), BadAlloc> {
         if self.source_required_ {
             for at in 0..self.program_.order.len() {
@@ -2522,36 +2842,15 @@ impl<
         }
         for f in 0..self.graph_.functions.len() {
             if !self.source_required_ || self.graph_.calls_in[f] != 0 {
-                let shape = {
-                    if self.source_required_ {
-                        shape_of::<true>(
-                            self.program_,
-                            self.graph_.functions[f],
-                            self.nounwind_,
-                            None,
-                        )
-                    } else {
-                        shape_of::<false>(
-                            self.program_,
-                            self.graph_.functions[f],
-                            self.nounwind_,
-                            if self.graph_.recursive[f] != 0 {
-                                Some(&self.graph_)
-                            } else {
-                                None
-                            },
-                        )
-                    }
-                };
-                self.shapes_[f] = crate::compat::cpp_try!(shape);
+                self.refresh_shape(f)?;
             }
         }
+        let ordinary = !self.source_required_ && self.wave_ == InlineWave::Ordinary;
         for at in 0..self.graph_.bottom_up.len() {
             let f = self.graph_.bottom_up[at] as usize;
             let caller = self.graph_.functions[f];
-            if self.source_required_
-                && self.graph_.callee_first[f] == self.graph_.callee_first[f + 1]
-            {
+            let sites = self.has_sites(f);
+            if !sites && !ordinary {
                 continue;
             }
             if this_adjusting_thunk(self.program_, caller)
@@ -2565,9 +2864,10 @@ impl<
             {
                 continue;
             }
-            let changed = self.process(caller);
-            let changed = crate::compat::cpp_try!(changed);
-            if changed || (!self.source_required_ && self.wave_ == InlineWave::Ordinary) {
+            // Only callers with direct targets need a CFG and loop analysis.
+            // The ordinary wave still simplifies leaves and infers readonly.
+            let changed = sites && self.process(caller)?;
+            if changed || ordinary {
                 if !self.source_required_ || self.caller_cfg_changed_ {
                     crate::compat::cpp_try!((self.simplify_)(
                         self.program_,
@@ -2582,23 +2882,7 @@ impl<
                         & SF_FORCE_INLINE.0)
                         != 0
                 {
-                    let shape = {
-                        if self.source_required_ {
-                            shape_of::<true>(self.program_, caller, self.nounwind_, None)
-                        } else {
-                            shape_of::<false>(
-                                self.program_,
-                                caller,
-                                self.nounwind_,
-                                if self.graph_.recursive[f] != 0 {
-                                    Some(&self.graph_)
-                                } else {
-                                    None
-                                },
-                            )
-                        }
-                    };
-                    self.shapes_[f] = crate::compat::cpp_try!(shape);
+                    self.refresh_shape(f)?;
                 }
                 if !self.source_required_ {
                     crate::compat::cpp_try!(infer_optimized_readonly(self.program_, caller));
@@ -2727,6 +3011,8 @@ pub fn run_source_inline_wave(
 
 #[path = "expansion/call_expansion.rs"]
 mod call_expansion;
+#[path = "expansion/slot_cost.rs"]
+mod slot_cost;
 use call_expansion::{
     clone_call, handler_paths, inline_return, partial_cut, predict_cold_calls,
     read_only_recursive_chain, shape_of,

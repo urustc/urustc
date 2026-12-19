@@ -1,0 +1,152 @@
+declare function @memmove(%dst : ptr, %src : ptr, %n : i64) -> ptr [linkage=c]
+
+global @__vector_literal_00000000000000010000000000000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+}
+global @__vector_literal_00000000000000010000000000000001 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 1
+  i64 1
+}
+global @__vector_literal_00000000000000020000000000000002 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 2
+  i64 2
+}
+
+function @shift_overlap_8(%p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %dst = index u8 %p, 3
+    %t2 = load i64 %p
+    store i64 %t2, %dst
+    return void
+}
+function @shift_overlap_24(%p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %dst = index u8 %p, 5
+    %t2 = load v128 %p
+    %t3 = index i8 %p, 16
+    %t4 = load i64 %t3
+    store v128 %t2, %dst
+    %t5 = index i8 %p, 21
+    store i64 %t4, %t5
+    return void
+}
+function @shift_overlap_12_back(%p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %src = index u8 %p, 4
+    %t2 = load i64 %src
+    %t3 = index i8 %p, 8
+    %t4 = load i64 %t3
+    store i64 %t2, %p
+    %t5 = index i8 %p, 4
+    store i64 %t4, %t5
+    return void
+}
+function @move_slot_40(%dst : ptr, %v : i64) -> void [no_inline=yes] {
+  block ^entry:
+    store i64 %v, %dst
+    %t1 = index i8 [projection=field] %dst, 8
+    store i64 77, %t1
+    %t2 = index i8 [projection=field] %dst, 16
+    store i64 0, %t2
+    %t3 = index i8 [projection=field] %dst, 24
+    store i64 0, %t3
+    %t4 = index i8 [projection=field] %dst, 32
+    store i64 0, %t4
+    return void
+}
+function @main() -> i32 [role=entry] {
+  slot $buf : obj<48x8>
+
+  block ^entry:
+    %base = addr $buf
+    %t2 = vector pzero
+    %t3 = addr @__vector_literal_00000000000000010000000000000000
+    %t4 = load v128 %t3
+    %t5 = vector paddq %t2, %t4
+    %t6 = addr @__vector_literal_00000000000000010000000000000001
+    %t7 = load v128 %t6
+    %t8 = vector fromi32 255
+    %t9 = vector pshuflw %t8, 0
+    %t10 = vector pshufd %t9, 0
+    %t11 = addr @__vector_literal_00000000000000020000000000000002
+    %t12 = load v128 %t11
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t13 = phi v128 [^unrolled_1: %t37, ^entry: %t5]
+    %t14 = phi i64 [^unrolled_1: %t36, ^entry: 0]
+    %t15 = index u8 %base, %t14
+    %t16 = vector paddq %t13, %t7
+    %t17 = vector pshufd %t16, 8
+    %t18 = vector pslldi %t17, 16
+    %t19 = vector psradi %t18, 16
+    %t20 = vector packssdw %t19, %t19
+    %t21 = vector pand %t20, %t10
+    %t22 = vector packuswb %t21, %t21
+    %t23 = vector toi32 %t22
+    %t24 = convert trunc i16 i32 %t23
+    store i16 %t24, %t15
+    %t25 = vector paddq %t13, %t12
+    %t26 = index u8 %t15, 2
+    %t27 = vector paddq %t25, %t7
+    %t28 = vector pshufd %t27, 8
+    %t29 = vector pslldi %t28, 16
+    %t30 = vector psradi %t29, 16
+    %t31 = vector packssdw %t30, %t30
+    %t32 = vector pand %t31, %t10
+    %t33 = vector packuswb %t32, %t32
+    %t34 = vector toi32 %t33
+    %t35 = convert trunc i16 i32 %t34
+    store i16 %t35, %t26
+    %t36 = binary add nowrap i64 %t14, 4
+    %t37 = vector paddq %t25, %t12
+    %t38 = cmp ne i64 %t36, 32
+    branch %t38, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    call void @shift_overlap_24(%base)
+    %p5 = index u8 %base, 5
+    %v5 = load u8 %p5
+    %p28 = index u8 %base, 28
+    %v28 = load u8 %p28
+    %ok1a = cmp eq u8 %v5, 1
+    %ok1b = cmp eq u8 %v28, 24
+    %ok1 = binary and i64 %ok1a, %ok1b
+    branch %ok1, ^test2, ^fail
+
+  block ^test2:
+    call void @shift_overlap_8(%base)
+    %p3 = index u8 %base, 3
+    %v3 = load u8 %p3
+    %p10 = index u8 %base, 10
+    %v10 = load u8 %p10
+    %ok2a = cmp eq u8 %v3, 1
+    %ok2b = cmp eq u8 %v10, 3
+    %ok2 = binary and i64 %ok2a, %ok2b
+    branch %ok2, ^test3, ^fail
+
+  block ^test3:
+    call void @shift_overlap_12_back(%base)
+    %v0 = load u8 %base
+    %p11 = index u8 %base, 11
+    %v11 = load u8 %p11
+    %ok3a = cmp eq u8 %v0, 2
+    %ok3b = cmp eq u8 %v11, 11
+    %ok3 = binary and i64 %ok3a, %ok3b
+    branch %ok3, ^test4, ^fail
+
+  block ^test4:
+    call void @move_slot_40(%base, 12345)
+    %w0 = load i64 %base
+    %p8 = index u8 %base, 8
+    %w1 = load i64 %p8
+    %ok4a = cmp eq i64 %w0, 12345
+    %ok4b = cmp eq i64 %w1, 77
+    %ok4 = binary and i64 %ok4a, %ok4b
+    %t65 = select i32 %ok4, 0, 1
+    return i32 %t65
+
+  block ^fail:
+    return i32 1
+}

@@ -1,0 +1,57 @@
+function @check(%x : u32, %limit : u32) -> u32 [no_inline=yes] {
+  block ^entry:
+    %bad = cmp eq u32 %x, 255
+    branch %bad, ^error, ^test
+
+  block ^test:
+    %lt = cmp ult u32 %x, %limit
+    %t3 = convert trunc u32 i64 %lt
+    %t4 = cmp eq u32 %x, 0
+    %t5 = select u32 %t4, 0, %t3
+    return u32 %t5
+
+  block ^error:
+    return u32 99
+}
+function @decode(%x : u8) -> u32 [no_inline=yes] {
+  block ^entry:
+    %bit = convert trunc i1 u8 %x
+    %low = convert zext u32 i1 %bit
+    %t3 = cmp eq u8 %x, 2
+    %result = select u32 %t3, 99, %low
+    return u32 %result
+}
+function @write_bit(%v : u32) -> u32 [no_inline=yes] {
+  block ^entry:
+    %t1 = convert trunc i1 u32 %v
+    %t2 = convert zext u8 i1 %t1
+    %r = convert zext u32 u8 %t2
+    return u32 %r
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %a = call u32 @check(0, 5)
+    %b = call u32 @check(4, 5)
+    %c = call u32 @check(5, 5)
+    %d = call u32 @check(255, 256)
+    %e = call u32 @decode(2)
+    %f = call u32 @decode(254)
+    %g = call u32 @decode(255)
+    %h = call u32 @write_bit(254)
+    %i = call u32 @write_bit(255)
+    %odd = binary xor u32 %i, 1
+    %stored = binary or u32 %h, %odd
+    %same = binary xor u32 %d, %e
+    %errors = binary xor u32 %d, 99
+    %low = binary xor u32 %g, 1
+    %high = binary xor u32 %b, 1
+    %ab = binary or u32 %a, %high
+    %cd = binary or u32 %c, %errors
+    %ef = binary or u32 %f, %same
+    %abcd = binary or u32 %ab, %cd
+    %efg = binary or u32 %low, %ef
+    %loaded = binary or u32 %abcd, %efg
+    %rc = binary or u32 %stored, %loaded
+    %status = copy i32 %rc
+    return i32 %status
+}

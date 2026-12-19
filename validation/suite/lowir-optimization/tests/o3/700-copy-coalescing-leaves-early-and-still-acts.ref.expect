@@ -1,0 +1,12 @@
+# explicit-outcomes
+# The stores of zero become one fill, made where the slot was copied to.
+count(zeroinit) == 1 in @zero_by_stores
+none(store i64) in @zero_by_stores
+none(copyobj) in @zero_by_stores
+# The slot a block copy filled from the constant global is read from the
+# global.
+none(copyobj) in @from_table
+has(/addr @pair/) in @from_table
+# The slot one memset filled is read as its byte, eight times over.
+none(/call ptr @memset/) in @uniform
+has(/return i64 72340172838076673/) in @uniform

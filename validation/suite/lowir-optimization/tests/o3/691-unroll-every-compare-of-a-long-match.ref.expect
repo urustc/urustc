@@ -1,0 +1,6 @@
+# explicit-outcomes
+# No byte compare keeps its loop: no counter is merged and no candidate
+# byte is loaded from its table.
+none(phi i64) in @classify
+none(index) in @classify ^entry
+count(phi) <= 1 in @classify

@@ -1,0 +1,7 @@
+# explicit-outcomes
+# The sign is its own i64 half; the unsigned whole is still one conversion.
+none(convert sext) in @widen
+has(binary shr) in @widen
+none(convert sext) in @scaled
+count(convert zext) == 1 in @unsigned
+none(binary shl) in @unsigned

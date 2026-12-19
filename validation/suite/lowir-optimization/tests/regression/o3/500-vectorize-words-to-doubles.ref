@@ -197,107 +197,106 @@ function @places(%d : ptr, %n : i64, %whole : f64) -> void [no_inline=yes] {
   block ^loop_preheader_1:
     %t2 = binary sub i64 %n, 1
     %t3 = cmp uge i64 %t2, 8
-    %t4 = binary and i64 %any, %t3
     %parts = convert uitofp f64 i64 %n
-    branch %t4, ^loop_preheader_2, ^loop_preheader_5
+    branch %t3, ^loop_preheader_2, ^loop_preheader_5
 
   block ^loop_preheader_2:
-    %t6 = binary add i64 %n, -8
-    %t7 = addr @__vector_literal_00000000000000010000000000000000
-    %t8 = load v128 %t7
-    %t9 = addr @__vector_literal_00000000000000010000000000000001
-    %t10 = load v128 %t9
-    %t11 = vector paddq %t10, %t8
-    %t12 = addr @__vector_literal_45300000000000004530000000000000
-    %t13 = load v128 %t12
-    %t14 = addr @__vector_literal_43300000000000004330000000000000
-    %t15 = load v128 %t14
-    %t16 = addr @__vector_literal_00000000ffffffff00000000ffffffff
-    %t17 = load v128 %t16
-    %t18 = addr @__vector_literal_45300000001000004530000000100000
-    %t19 = load v128 %t18
-    %t20 = vector fromf64 %whole
-    %t21 = vector pshufd %t20, 68
-    %t22 = vector fromf64 %parts
-    %t23 = vector pshufd %t22, 68
-    %t24 = addr @__vector_literal_00000000000000020000000000000002
-    %t25 = load v128 %t24
-    %t26 = addr @__vector_literal_00000000000000040000000000000004
-    %t27 = load v128 %t26
-    %t28 = addr @__vector_literal_00000000000000060000000000000006
-    %t29 = load v128 %t28
-    %t30 = addr @__vector_literal_00000000000000080000000000000008
-    %t31 = load v128 %t30
+    %t5 = binary add i64 %n, -8
+    %t6 = addr @__vector_literal_00000000000000010000000000000000
+    %t7 = load v128 %t6
+    %t8 = addr @__vector_literal_00000000000000010000000000000001
+    %t9 = load v128 %t8
+    %t10 = vector paddq %t9, %t7
+    %t11 = addr @__vector_literal_45300000000000004530000000000000
+    %t12 = load v128 %t11
+    %t13 = addr @__vector_literal_43300000000000004330000000000000
+    %t14 = load v128 %t13
+    %t15 = addr @__vector_literal_00000000ffffffff00000000ffffffff
+    %t16 = load v128 %t15
+    %t17 = addr @__vector_literal_45300000001000004530000000100000
+    %t18 = load v128 %t17
+    %t19 = vector fromf64 %whole
+    %t20 = vector pshufd %t19, 68
+    %t21 = vector fromf64 %parts
+    %t22 = vector pshufd %t21, 68
+    %t23 = addr @__vector_literal_00000000000000020000000000000002
+    %t24 = load v128 %t23
+    %t25 = addr @__vector_literal_00000000000000040000000000000004
+    %t26 = load v128 %t25
+    %t27 = addr @__vector_literal_00000000000000060000000000000006
+    %t28 = load v128 %t27
+    %t29 = addr @__vector_literal_00000000000000080000000000000008
+    %t30 = load v128 %t29
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t32 = phi v128 [^loop_preheader_2: %t11, ^wide_loop_3: %t81]
-    %t33 = phi i64 [^loop_preheader_2: 1, ^wide_loop_3: %t80]
-    %t34 = vector psubq %t32, %t10
-    %t35 = vector psrlqi %t34, 32
-    %t36 = vector por %t35, %t13
-    %t37 = vector pand %t34, %t17
-    %t38 = vector por %t37, %t15
-    %t39 = vector subpd %t36, %t19
-    %t40 = vector addpd %t39, %t38
-    %t41 = vector mulpd %t21, %t40
-    %t42 = vector divpd %t41, %t23
-    %t43 = index f64 %d, %t33
-    %t44 = vector paddq %t32, %t25
-    %t45 = vector psubq %t44, %t10
-    %t46 = vector pand %t45, %t17
-    %t47 = vector por %t46, %t15
-    %t48 = vector psrlqi %t45, 32
-    %t49 = vector por %t48, %t13
-    %t50 = vector subpd %t49, %t19
-    %t51 = vector addpd %t50, %t47
-    %t52 = vector mulpd %t21, %t51
-    %t53 = vector divpd %t52, %t23
-    %t54 = vector paddq %t32, %t27
-    %t55 = vector psubq %t54, %t10
-    %t56 = vector pand %t55, %t17
-    %t57 = vector por %t56, %t15
-    %t58 = vector psrlqi %t55, 32
-    %t59 = vector por %t58, %t13
-    %t60 = vector subpd %t59, %t19
-    %t61 = vector addpd %t60, %t57
-    %t62 = vector mulpd %t21, %t61
-    %t63 = vector divpd %t62, %t23
-    %t64 = vector paddq %t32, %t29
-    %t65 = vector psubq %t64, %t10
-    %t66 = vector pand %t65, %t17
-    %t67 = vector por %t66, %t15
-    %t68 = vector psrlqi %t65, 32
-    %t69 = vector por %t68, %t13
-    %t70 = vector subpd %t69, %t19
-    %t71 = vector addpd %t70, %t67
-    %t72 = vector mulpd %t21, %t71
-    %t73 = vector divpd %t72, %t23
-    store v128 %t42, %t43
-    %t74 = binary add nowrap i64 %t33, 2
-    %t75 = index f64 %d, %t74
-    store v128 %t53, %t75
-    %t76 = binary add nowrap i64 %t33, 4
-    %t77 = index f64 %d, %t76
-    store v128 %t63, %t77
-    %t78 = binary add nowrap i64 %t33, 6
-    %t79 = index f64 %d, %t78
-    store v128 %t73, %t79
-    %t80 = binary add nowrap i64 %t33, 8
-    %t81 = vector paddq %t32, %t31
-    %t82 = cmp ule i64 %t80, %t6
-    branch %t82, ^wide_loop_3, ^loop_exit_4
+    %t31 = phi v128 [^loop_preheader_2: %t10, ^wide_loop_3: %t80]
+    %t32 = phi i64 [^loop_preheader_2: 1, ^wide_loop_3: %t79]
+    %t33 = vector psubq %t31, %t9
+    %t34 = vector psrlqi %t33, 32
+    %t35 = vector por %t34, %t12
+    %t36 = vector pand %t33, %t16
+    %t37 = vector por %t36, %t14
+    %t38 = vector subpd %t35, %t18
+    %t39 = vector addpd %t38, %t37
+    %t40 = vector mulpd %t20, %t39
+    %t41 = vector divpd %t40, %t22
+    %t42 = index f64 %d, %t32
+    %t43 = vector paddq %t31, %t24
+    %t44 = vector psubq %t43, %t9
+    %t45 = vector pand %t44, %t16
+    %t46 = vector por %t45, %t14
+    %t47 = vector psrlqi %t44, 32
+    %t48 = vector por %t47, %t12
+    %t49 = vector subpd %t48, %t18
+    %t50 = vector addpd %t49, %t46
+    %t51 = vector mulpd %t20, %t50
+    %t52 = vector divpd %t51, %t22
+    %t53 = vector paddq %t31, %t26
+    %t54 = vector psubq %t53, %t9
+    %t55 = vector pand %t54, %t16
+    %t56 = vector por %t55, %t14
+    %t57 = vector psrlqi %t54, 32
+    %t58 = vector por %t57, %t12
+    %t59 = vector subpd %t58, %t18
+    %t60 = vector addpd %t59, %t56
+    %t61 = vector mulpd %t20, %t60
+    %t62 = vector divpd %t61, %t22
+    %t63 = vector paddq %t31, %t28
+    %t64 = vector psubq %t63, %t9
+    %t65 = vector pand %t64, %t16
+    %t66 = vector por %t65, %t14
+    %t67 = vector psrlqi %t64, 32
+    %t68 = vector por %t67, %t12
+    %t69 = vector subpd %t68, %t18
+    %t70 = vector addpd %t69, %t66
+    %t71 = vector mulpd %t20, %t70
+    %t72 = vector divpd %t71, %t22
+    store v128 %t41, %t42
+    %t73 = binary add nowrap i64 %t32, 2
+    %t74 = index f64 %d, %t73
+    store v128 %t52, %t74
+    %t75 = binary add nowrap i64 %t32, 4
+    %t76 = index f64 %d, %t75
+    store v128 %t62, %t76
+    %t77 = binary add nowrap i64 %t32, 6
+    %t78 = index f64 %d, %t77
+    store v128 %t72, %t78
+    %t79 = binary add nowrap i64 %t32, 8
+    %t80 = vector paddq %t31, %t30
+    %t81 = cmp ule i64 %t79, %t5
+    branch %t81, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t83 = cmp ult i64 %t80, %n
-    branch %t83, ^loop_preheader_5, ^done
+    %t82 = cmp ult i64 %t79, %n
+    branch %t82, ^loop_preheader_5, ^done
 
   block ^loop_preheader_5:
-    %t84 = phi i64 [^loop_preheader_1: 1, ^loop_exit_4: %t80]
+    %t83 = phi i64 [^loop_preheader_1: 1, ^loop_exit_4: %t79]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_5: %t84, ^body: %next]
+    %i = phi i64 [^loop_preheader_5: %t83, ^body: %next]
     %before = binary sub i64 %i, 1
     %place = convert uitofp f64 i64 %before
     %share = binary mul f64 %whole, %place

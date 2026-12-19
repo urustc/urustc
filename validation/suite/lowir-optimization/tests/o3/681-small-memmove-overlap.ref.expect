@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Constant small memmove calls and non-escaping local-slot memmove lower
+# without leaving @memmove calls in the optimized IR.
+none(/call .*@memmove/) in @shift_overlap_8
+none(/call .*@memmove/) in @shift_overlap_24
+none(/call .*@memmove/) in @shift_overlap_12_back
+none(/call .*@memmove/) in @move_slot_40

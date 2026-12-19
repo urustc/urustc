@@ -817,6 +817,11 @@ impl LoopMotion<'_, '_> {
                         for at in 0..loop_len {
                             let b = self.forest.loops[r#loop as usize].blocks[at];
                             let b_idx = blks.expect(b);
+                            let dom_latches = b == header
+                                || self.forest.loops[r#loop as usize]
+                                    .latches
+                                    .iter()
+                                    .all(|&latch| self.c.context().cfg.dominates(b, latch));
                             let mut certain = b == header;
                             let mut prev = OptIdx::NONE;
                             let mut i = self.body().blocks[b_idx.usize()].first;
@@ -835,10 +840,40 @@ impl LoopMotion<'_, '_> {
                                     loop {
                                         let inst = &insts_d[cur];
                                         let next = inst.next;
+                                        let cheap_conditional_extract = !dom_latches
+                                            && ctx.level >= 2
+                                            && !Self::costly(inst)
+                                            && match inst.op {
+                                                Opcode::Binary => {
+                                                    matches!(
+                                                        BinaryOp(inst.sub),
+                                                        BinaryOp::UShr
+                                                            | BinaryOp::Shr
+                                                            | BinaryOp::And
+                                                    ) && inst.ops[0].is(ValueKind::Temp)
+                                                        && inst.ops[1].is(ValueKind::Integer)
+                                                }
+                                                Opcode::Convert => {
+                                                    matches!(
+                                                        ConvertOp(inst.sub),
+                                                        ConvertOp::Trunc
+                                                            | ConvertOp::ZExt
+                                                            | ConvertOp::SExt
+                                                    ) && inst.ops[0].is(ValueKind::Temp)
+                                                }
+                                                Opcode::Copy => inst.ops[0].is(ValueKind::Temp),
+                                                _ => false,
+                                            }
+                                            && !crate::compat::cpp_try!(Self::one_reader(
+                                                body,
+                                                &mut self.uses,
+                                                inst.ops[0].index
+                                            ));
                                         let mut r#move = is_pure(inst)
                                             && inst.op != Opcode::Phi
                                             && !inst.r#type.is_object()
                                             && inst.r#type.kind() != TypeKind::F80
+                                            && !cheap_conditional_extract
                                             && (crate::compat::cpp_try!(Self::worth_moving(
                                                 ctx,
                                                 &self.in_register,

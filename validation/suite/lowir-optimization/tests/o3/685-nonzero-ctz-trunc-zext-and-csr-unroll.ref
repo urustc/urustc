@@ -1,0 +1,303 @@
+function @pmovmskb_ctz_nonzero(%v : v128) -> i32 {
+  block ^entry:
+    %m32 = vector pmovmskb %v
+    %tz = unary ctz i32 %m32
+    %t3 = select i32 %m32, %tz, 16
+    return i32 %t3
+}
+function @phi_u16_ctz_nonzero(%m16 : u16) -> i32 {
+  block ^entry:
+    %ext = convert zext i32 u16 %m16
+    %tz = unary ctz i32 %ext
+    %t3 = select i32 %m16, %tz, 16
+    return i32 %t3
+}
+function @pmovmskb_zext_i64(%v : v128) -> i64 {
+  block ^entry:
+    %m32 = vector pmovmskb %v
+    %ext64 = convert zext i64 i32 %m32
+    return i64 %ext64
+}
+function @nested_csr_inner_loop(%offsets : ptr, %edges : ptr, %counts : ptr, %n : i64) -> i64 {
+  block ^entry:
+    branch %n, ^outer, ^done
+
+  block ^outer:
+    %b = phi i64 [^entry: 0, ^outer_latch: %b_next]
+    %p_start = index u32 %offsets, %b
+    %start32 = load u32 %p_start
+    %b_next = binary add nowrap i64 %b, 1
+    %p_end = index u32 %offsets, %b_next
+    %end32 = load u32 %p_end
+    %has_inner = cmp ult u32 %start32, %end32
+    branch %has_inner, ^loop_preheader_2, ^outer_latch
+
+  block ^loop_preheader_2:
+    %start = convert zext i64 u32 %start32
+    %end = convert zext i64 u32 %end32
+    %t10 = binary sub i64 %end, %start
+    %t11 = binary and i64 %t10, -2
+    branch %t11, ^loop_preheader_3, ^wide_tail_6
+
+  block ^loop_preheader_3:
+    %t12 = binary add i64 %start, %t11
+    jump ^unrolled_4
+
+  block ^unrolled_4:
+    %t13 = phi i64 [^loop_preheader_3: %start, ^unrolled_4: %t26]
+    %t14 = index u32 %edges, %t13
+    %t15 = load u32 %t14
+    %t16 = convert zext i64 u32 %t15
+    %t17 = index u32 %counts, %t16
+    %t18 = load u32 %t17
+    %t19 = binary add u32 %t18, 1
+    store u32 %t19, %t17
+    %t20 = index u32 %t14, 1
+    %t21 = load u32 %t20
+    %t22 = convert zext i64 u32 %t21
+    %t23 = index u32 %counts, %t22
+    %t24 = load u32 %t23
+    %t25 = binary add u32 %t24, 1
+    store u32 %t25, %t23
+    %t26 = binary add nowrap i64 %t13, 2
+    %t27 = cmp ne i64 %t12, %t26
+    branch %t27, ^unrolled_4, ^loop_exit_5
+
+  block ^loop_exit_5:
+    %t28 = cmp ult i64 %t26, %end
+    branch %t28, ^wide_tail_6, ^outer_latch
+
+  block ^wide_tail_6:
+    %t29 = phi i64 [^loop_exit_5: %t26, ^loop_preheader_2: %start]
+    jump ^inner
+
+  block ^inner:
+    %k = phi i64 [^wide_tail_6: %t29, ^inner: %k_next]
+    %pe = index u32 %edges, %k
+    %dst32 = load u32 %pe
+    %dst = convert zext i64 u32 %dst32
+    %pc = index u32 %counts, %dst
+    %old = load u32 %pc
+    %inc = binary add u32 %old, 1
+    store u32 %inc, %pc
+    %k_next = binary add nowrap i64 %k, 1
+    %more = cmp ult i64 %k_next, %end
+    branch %more, ^inner, ^outer_latch
+
+  block ^outer_latch:
+    %more_outer = cmp ult i64 %b_next, %n
+    branch %more_outer, ^outer, ^done
+
+  block ^done:
+    return i64 0
+}
+function @nested_dense_inner_loop(%rows : ptr, %counts : ptr, %n : i64, %m : i64) -> i64 {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^done
+
+  block ^loop_preheader_1:
+    branch %m, ^outer, ^loop_preheader_7
+
+  block ^outer:
+    %i = phi i64 [^outer_latch: %i_next, ^loop_preheader_1: 0]
+    %pr = index ptr %rows, %i
+    %row = load ptr %pr
+    %t4 = binary and i64 %m, -2
+    branch %t4, ^unrolled_3, ^wide_tail_5
+
+  block ^unrolled_3:
+    %t5 = phi i64 [^unrolled_3: %t18, ^outer: 0]
+    %t6 = index u32 %row, %t5
+    %t7 = load u32 %t6
+    %t8 = convert zext i64 u32 %t7
+    %t9 = index u32 %counts, %t8
+    %t10 = load u32 %t9
+    %t11 = binary add u32 %t10, 1
+    store u32 %t11, %t9
+    %t12 = index u32 %t6, 1
+    %t13 = load u32 %t12
+    %t14 = convert zext i64 u32 %t13
+    %t15 = index u32 %counts, %t14
+    %t16 = load u32 %t15
+    %t17 = binary add u32 %t16, 1
+    store u32 %t17, %t15
+    %t18 = binary add nowrap i64 %t5, 2
+    %t19 = cmp ne i64 %t4, %t18
+    branch %t19, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t20 = cmp ult i64 %t18, %m
+    branch %t20, ^wide_tail_5, ^outer_latch
+
+  block ^wide_tail_5:
+    %t21 = phi i64 [^outer: 0, ^loop_exit_4: %t18]
+    jump ^inner
+
+  block ^inner:
+    %j = phi i64 [^wide_tail_5: %t21, ^inner: %j_next]
+    %pe = index u32 %row, %j
+    %dst32 = load u32 %pe
+    %dst = convert zext i64 u32 %dst32
+    %pc = index u32 %counts, %dst
+    %old = load u32 %pc
+    %inc = binary add u32 %old, 1
+    store u32 %inc, %pc
+    %j_next = binary add nowrap i64 %j, 1
+    %more = cmp ult i64 %j_next, %m
+    branch %more, ^inner, ^outer_latch
+
+  block ^loop_preheader_7:
+    %t31 = binary and i64 %n, -8
+    branch %t31, ^unrolled_8, ^wide_tail_10
+
+  block ^unrolled_8:
+    %t32 = phi i64 [^unrolled_8: %t33, ^loop_preheader_7: 0]
+    %t33 = binary add nowrap i64 %t32, 8
+    %t34 = cmp ne i64 %t31, %t33
+    branch %t34, ^unrolled_8, ^loop_exit_9
+
+  block ^loop_exit_9:
+    %t35 = cmp ult i64 %t33, %n
+    branch %t35, ^wide_tail_10, ^done
+
+  block ^wide_tail_10:
+    %t36 = phi i64 [^loop_preheader_7: 0, ^loop_exit_9: %t33]
+    jump ^loop_preheader_11
+
+  block ^loop_preheader_11:
+    %t37 = phi i64 [^loop_preheader_11: %t38, ^wide_tail_10: %t36]
+    %t38 = binary add nowrap i64 %t37, 1
+    %t39 = cmp ult i64 %t38, %n
+    branch %t39, ^loop_preheader_11, ^done
+
+  block ^outer_latch:
+    %i_next = binary add nowrap i64 %i, 1
+    %more_outer = cmp ult i64 %i_next, %n
+    branch %more_outer, ^outer, ^done
+
+  block ^done:
+    return i64 0
+}
+function @main() -> i32 [role=entry] {
+  slot $buf : obj<16x16>
+  slot $edges : obj<16x4>
+  slot $counts : obj<16x4>
+
+  block ^entry:
+    %bp = addr $buf
+    zeroinit 16x16 %bp
+    %b3 = index u8 %bp, 3
+    store u8 128, %b3
+    %v = load v128 %bp
+    store u32 0, %bp
+    %o1 = index u32 %bp, 1
+    store u32 1, %o1
+    %o2 = index u32 %bp, 2
+    store u32 3, %o2
+    %o3 = index u32 %bp, 3
+    store u32 3, %o3
+    %ep = addr $edges
+    store u32 1, %ep
+    %e1 = index u32 %ep, 1
+    store u32 0, %e1
+    %e2 = index u32 %ep, 2
+    store u32 1, %e2
+    %cp = addr $counts
+    zeroinit 16x4 %cp
+    jump ^outer_1
+
+  block ^outer_1:
+    %b_11 = phi i64 [^outer_latch_8: %b_next_14, ^entry: 0]
+    %p_start_12 = index u32 %bp, %b_11
+    %start32_13 = load u32 %p_start_12
+    %b_next_14 = binary add nowrap i64 %b_11, 1
+    %p_end_15 = index u32 %bp, %b_next_14
+    %end32_16 = load u32 %p_end_15
+    %has_inner_17 = cmp ult u32 %start32_13, %end32_16
+    branch %has_inner_17, ^loop_preheader_2, ^outer_latch_8
+
+  block ^loop_preheader_2:
+    %start_18 = convert zext i64 u32 %start32_13
+    %end_19 = convert zext i64 u32 %end32_16
+    %t20 = binary sub i64 %end_19, %start_18
+    %t21 = binary and i64 %t20, -2
+    branch %t21, ^loop_preheader_3, ^wide_tail_6
+
+  block ^loop_preheader_3:
+    %t22 = binary add i64 %start_18, %t21
+    jump ^unrolled_4
+
+  block ^unrolled_4:
+    %t23 = phi i64 [^loop_preheader_3: %start_18, ^unrolled_4: %t36]
+    %t24 = index u32 %ep, %t23
+    %t25 = load u32 %t24
+    %t26 = convert zext i64 u32 %t25
+    %t27 = index u32 %cp, %t26
+    %t28 = load u32 %t27
+    %t29 = binary add u32 %t28, 1
+    store u32 %t29, %t27
+    %t30 = index u32 %t24, 1
+    %t31 = load u32 %t30
+    %t32 = convert zext i64 u32 %t31
+    %t33 = index u32 %cp, %t32
+    %t34 = load u32 %t33
+    %t35 = binary add u32 %t34, 1
+    store u32 %t35, %t33
+    %t36 = binary add nowrap i64 %t23, 2
+    %t37 = cmp ne i64 %t22, %t36
+    branch %t37, ^unrolled_4, ^loop_exit_5
+
+  block ^loop_exit_5:
+    %t38 = cmp ult i64 %t36, %end_19
+    branch %t38, ^wide_tail_6, ^outer_latch_8
+
+  block ^wide_tail_6:
+    %t39 = phi i64 [^loop_exit_5: %t36, ^loop_preheader_2: %start_18]
+    jump ^inner_7
+
+  block ^inner_7:
+    %k_40 = phi i64 [^wide_tail_6: %t39, ^inner_7: %k_next_47]
+    %pe_41 = index u32 %ep, %k_40
+    %dst32_42 = load u32 %pe_41
+    %dst_43 = convert zext i64 u32 %dst32_42
+    %pc_44 = index u32 %cp, %dst_43
+    %old_45 = load u32 %pc_44
+    %inc_46 = binary add u32 %old_45, 1
+    store u32 %inc_46, %pc_44
+    %k_next_47 = binary add nowrap i64 %k_40, 1
+    %more_48 = cmp ult i64 %k_next_47, %end_19
+    branch %more_48, ^inner_7, ^outer_latch_8
+
+  block ^outer_latch_8:
+    %more_outer_49 = cmp ult i64 %b_next_14, 3
+    branch %more_outer_49, ^outer_1, ^inline_cont_9
+
+  block ^inline_cont_9:
+    %t50 = index u32 %cp, 1
+    %t51 = load u32 %t50
+    %t52 = binary add u32 %t51, 2
+    %t53 = load u32 %cp
+    store u32 %t52, %t50
+    %t54 = binary add u32 %t53, 2
+    store u32 %t54, %cp
+    %m32_55 = vector pmovmskb %v
+    %tz_56 = unary ctz i32 %m32_55
+    %t57 = select i32 %m32_55, %tz_56, 16
+    %c0 = convert zext i64 i32 %t57
+    %z = vector pzero
+    %m32_60 = vector pmovmskb %z
+    %tz_61 = unary ctz i32 %m32_60
+    %t62 = select i32 %m32_60, %tz_61, 16
+    %c1 = convert zext i64 i32 %t62
+    %c4 = convert zext i64 u32 %t54
+    %c5 = convert zext i64 u32 %t52
+    %s0 = binary add i64 %c0, %c1
+    %s2 = binary add i64 %s0, 19
+    %ext64_68 = convert zext i64 i32 %m32_55
+    %s3 = binary add i64 %ext64_68, %s2
+    %s4 = binary add i64 %c4, %s3
+    %s5 = binary add i64 %c5, %s4
+    %t72 = cmp ne i64 %s5, 53
+    %t73 = convert trunc i32 i64 %t72
+    return i32 %t73
+}

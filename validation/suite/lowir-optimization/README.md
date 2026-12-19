@@ -375,6 +375,420 @@ An object returned by value is a read of its storage, not an escape of its
 address. Preserve actual address captures, pointer returns, volatile reads
 and physical frame observations when combining field copies.
 
+In `610-read-only-pointer`, two fields are read through a private pointer.
+At O3, pass the field values directly and remove the caller's temporary
+stores. At O0, preserve the original pointer call. See
+`610-private-pointer-controls` for cases involving writes, escaping pointers,
+aliases, recursion, indirect calls, volatile loads and conditional reads.
+Keep their observable memory behavior. In `conditional`, read each word
+only on the branch that needs it.
+
+In `610-aggregate-field-limit`, only the two ends of a 64-word copy are
+read. Extract those words without copying the whole object. Keep the
+larger control compact. In `610-unrolled-byte-copy`, use one load for
+`read_word` and preserve the individual volatile reads in `observe`.
+
+In `620-byte-mask`, each lane of `0 > byte` has the sign bit of the
+original signed byte. Use a single vector operation and one load in
+`signs`. The same shortcut would mishandle zero in `less_than_one`.
+Preserve the volatile load in `observed`. In `both`, the caller reads
+the comparison lanes too. The first input byte is 128, so its output
+lane must be 255.
+
+In `620-cold-result`, `grow` reads a checked result from a local slot.
+At O3, eliminate the call to `pair` and the loads and stores in `grow`.
+Keep the two calls to `grow` in `main`. The control marks the helper
+`cold_pair` itself cold. Keep that call in `slow`. The executable checks
+both ordinary and overflowing inputs.
+
+In `621-byte-chain`, read the four adjacent bytes in `word` with one
+load. The pointer can have byte alignment and the high bit of the result
+can be set. Keep the volatile access in `observe` and read the original
+first byte in `overwrite` before replacing it. In `low_byte` only the low
+byte survives a merge. Return it without any conversions.
+
+In `621-short-record`, eliminate the local loads and stores in `layout`.
+Both paths initialize exactly six bytes. The last two bytes can arrive
+as one halfword or as two separate stores. The control `cross` writes a
+halfword at offset three. Its high byte must reach the result.
+
+In `622-tagged-cursor`, remove the repeated tag check in `read`. A bad
+byte still advances the cursor. In `packed`, the input path always carries
+a byte, but the fallback can carry a byte or a full error code. Eliminate
+the pointer phi and keep the fallback test. Keep both functions free of
+stores. Each call supplies a null pointer for the path it skips.
+
+In `622-interior-bound`, unroll `scan` through its third byte. Every trip
+that continues must have passed the limit check. Eliminate that comparison
+and the pointer phi. Preserve the length check before each read and the
+number of bytes consumed on each exit. In `skip`, a low byte can bypass
+the limit check. The sample skips it on the third byte and reads all five.
+
+In `623-small-snapshots`, `advance` reads the two words of a slice and
+`fields` reads a byte and a halfword from a six-byte record. At O3, pass
+the fields directly and remove the input stores in `tail` and `small`.
+Preserve the empty slice and read only the initialized fields. Keep
+the pointer parameter of `public_byte` and the calls to `mixed` with
+both local and nonlocal storage. At O0 keep the original calls.
+
+In `624-forwarded-effect`, `relay` forwards a tag to `leaf`, which
+ignores it. At O2, remove the tag from both private calls. Preserve
+the effects of evaluating the argument. Running `repeat(2)` must call
+`tick` three times and return 15.
+
+In `624-private-arguments`, `relay` appears before `leaf`. At O3, keep
+both calls to `relay` and its call to `leaf`. Pass only the two live
+words at each call. Once the common mode selects the fast arm and the
+unused argument of `leaf` is gone, `relay` has no use for its bias.
+Remove the branch, the XOR and the temporary records. Preserve the
+order of the words in each call and the wrapping subtraction. At O0
+keep the original calls.
+
+In `625-tagged-payload`, `decode` tests the high bit, strips it and
+adds one. The remaining 31 bits cannot overflow a 32-bit word when
+incremented. At O3 use integer operations without branches or selects
+in `decode`, `wide` and `forced`. In `forced`, bit 1 guarantees that
+the input to the subtraction is at least two. Keep the zero case in
+`wrap`, where the larger bias can wrap, and take the tag and payload
+from their respective words in `separate`.
+
+In `626-nested-fields`, three paths supply words through two joins.
+Only the second byte of the selected word reaches the result. At O3
+let `field` read the byte directly on each path. In `observed`, keep
+the volatile 32-bit access on the second path at its original width.
+Avoid reads on paths that the input did not take.
+
+In `627-word-accumulator`, each iteration copies eight bytes into a
+private word and adds it to a running sum. At O3, eliminate the byte
+loads and stores in `accumulate` and use packed 64-bit addition for
+disjoint ranges. Preserve carries across bit 31 and count the initial
+sum once. If the state overlaps the input, later iterations must see
+earlier writes. A zero count allows null pointers. In `replace`, return
+the word copied before the write and leave the new value in memory.
+
+In `628-result-fields`, the private function `produce` fills the last
+two words of a local record. At O3 keep both calls in `record` and pass
+the two words that `sum` reads by value. Check whether the writer can
+expose the result address. The `exclusive_result` promise alone allows
+`publish` to save the pointer. Keep the load in `read_saved` and observe
+the update through the saved pointer.
+
+In `629-array-copy`, a loop saves its cursor before copying a byte
+and reloads it after the write. Prove that the output cannot change
+the cursor or any unread bytes. At O3 use one four-byte store for
+`append` and one eight-byte store for `indirect`. Return the offset
+just past the last byte, including for unaligned output. In `slide`
+each write supplies the next byte to read. In `emit` preserve the
+four volatile byte writes in order.
+
+In `630-result-overwrite`, a producer fills a temporary and the caller
+writes 9 to the output before copying the temporary over it. At O2 the
+output must still contain the value from the producer.
+
+In `630-result-copies`, a private function writes a complete 20-byte
+result. At O3 have `wrap` pass its output buffer directly to the
+producer, even when the last word travels separately. In `tagged`
+keep the tag store and write the payload just past it. In `local`
+write the two results into separate fields of one record. Check that
+moving a write cannot change the program. In `overlap` and `replace`
+the payload must win over a prefix write, including when it starts at
+offset zero. In `observed` the volatile read must see the old value.
+In `escaped` a later write through the saved address
+must leave the output alone. In `partial` one return path leaves the
+first word untouched, so its initial value must survive.
+
+In `631-packed-comparisons`, `equal` checks two bytes and the remaining
+48 bits of each word. At O3 read each word once and compare the pair
+once. In `different`, either half differing leads to the same exit.
+Combine the tests without branches in both functions. Do the same for
+`gap` and `low40`, taking care to compare only the selected bits.
+In `sign`, the tested bit in each arithmetic shift is a copy of the
+sign bit. Combine this test with the low byte comparison too.
+
+Check what each path contributes to the result. In `score` the first
+mismatch determines the score. In `retained` the same predicate is
+false on one incoming edge and true on another. In `guarded` a mismatch
+on the first byte must skip the volatile store.
+
+In `632-boolean-ranges`, `name` recognizes digits, letters and underscore.
+At O2 and O3 use at most three comparisons and no branches or selects.
+Look for two equal-length ranges where setting one bit maps every
+element of one range to the corresponding element of the other.
+In `cross` only the starts have this property. Check all 256 byte
+values to see why the same rewrite would be wrong there.
+
+Use one comparison for the signed interval in `window`, including
+when the input is the smallest or largest signed integer. In `wide`
+the select tests whether the whole condition is nonzero. Even the
+value 2 must produce true.
+
+In `633-result-paths`, the short path through `make` writes two trailing
+zeros. At O3 let the native generator see those constant stores together
+by avoiding a separate phi for every field. Both branches must still
+write the complete result. The incoming edges are listed in different
+orders in the phis.
+
+In `read` load at most the tag and the common word before branching.
+Only one arm needs the last two words. If you delay those reads, they
+must still see the values from the call before the volatile overwrite.
+In `again` the second call replaces the result before the branch, so
+the first result's fields must be read before that call.
+
+In `634-record-reads`, the index in `pick` is known only at run time.
+At O3 read the selected word directly from the argument and keep
+the update to that argument. The temporary copies have no other use.
+In `tail` wait until both branches select the full record before
+reading the last word. The volatile overwrite must follow that read.
+
+In `repeat` each iteration writes the source word that the next
+iteration would read. That read must still return the saved value.
+Check every path between the copy and its uses, including backedges.
+
+In `635-branch-fields`, the same word is used whole on one arm of
+`pick` and as two fields on another. At O3 avoid reading it on entry
+and extract the flag and the upper half without shifting a full word.
+In `saved` the middle block overwrites the record. The later read
+must still see the original upper half. Check the entire path when
+moving a load across more than one branch.
+In `shared`, both arms use the same byte. The overwrite in the entry
+block forces the read to stay before the branch. Read the byte once
+and use its value on either arm.
+
+In `636-packed-fields`, consider the result of each comparison for
+both possible tags, even when the tag itself is unknown. At O3 only
+the input comparison in `choose` is needed. Check the predicate and
+width carefully. The two arms of `negative` have different signs.
+
+In `rank` and `flag`, recover the original scalar when the extracted
+bits all came from one input. Track the position of those bits across
+shifts and extensions. In `overlap`, a second input can set bits in
+the same byte. The result must include both inputs.
+
+In `637-tag-edges`, the tag occupies the low byte of a word.
+At O3, use the three input decisions in `route` to reach the
+correct arm. Each arm can still receive two different payloads.
+In `outer`, both the sum and the difference leave the low byte
+clear. Avoid packing those results just to test the tag. In
+`separate` each arm has its own payload and can return directly.
+
+In `live`, a shift by seven puts a variable bit in the tag. Test
+both odd and even inputs. Preserve the volatile store selected by
+the branch and the original word used after the paths meet.
+
+In `638-scalar-snapshot`, `decode` returns a flag or an error code.
+Its error arm copies one byte and immediately reads it. At O3,
+avoid leaving any copies, loads or stores in `decode`. Preserve the
+saved value in `snapshot` when the source changes. In `part`, a
+one-byte read leaves a second byte for a later volatile load.
+
+In `639-order-comparisons`, subtract two strict integer comparison
+results to encode less, equal and greater as −1, 0 and 1. At O3
+`missing` can return false directly. Both `edition` and `earlier`
+can test the original operands with one comparison. Account for
+the width and signedness of the outer test. Preserve the stored
+tag in `save`. In `mixed` the signedness differs, and in `other`
+the two comparisons use different operands.
+
+In `640-shifted-fields`, consider which bits the final truncation
+keeps. At O3, `word` can read its low 32 bits directly and `byte`
+needs only the left shift for the volatile store. Keep the sign
+fill in `signed`, where the result is wider than the surviving
+field. In `second` the two shift counts differ.
+
+In `641-record-iteration`, the row index is only known at run time.
+In `visit`, both endpoints use the same row. At O3, remove the loop
+and its pointer comparisons while preserving the three conditional
+increments in order. In `span`, the endpoints use independent indices.
+The example visits seven bytes there. Preserve every volatile read.
+
+In `642-spare-capacity`, a subtraction or XOR used only to test for
+zero can compare its operands directly at O3. In `reserve`, the first
+branch already proves that the unchanged length and capacity differ.
+Test the pair again only after reloading both fields. In `observed`,
+the volatile read must still run when the new pair is equal.
+
+In `643-countdown`, the entry guard in `fill` excludes a zero bound.
+At O3, carry the value being stored and decrement a separate remaining
+count. Both stores see the same value, including when it wraps. Keep
+the unsigned test in `always`, which runs once even for a zero bound.
+
+In `644-boolean-byte`, a one-bit store writes a byte containing zero or
+one, even for a wider input. A one-bit read sees only the low bit.
+In `check`, prove that both incoming values are booleans before removing
+the error test at the join. In `decode`, byte 2 can still occur and must
+return 99. At O3, eliminate the private memory round trips.
+
+In `645-select-feedback`, the pointer in `count` advances identically
+whether or not the count increases. Use a select for the count at O3.
+In `walk`, the choice of pointer feeds the next load. Keep that branch.
+
+In `646-leaf-calls`, simplify `isolated` even though it has no calls or
+callers. The only use of `bump` takes its address. At O3, fold the known
+callback in `main` and keep the indirect call in the public `dispatch`.
+
+In `647-recursive-no-inline`, the promise on `fib` also applies to calls
+from `fib` itself. Keep the error path through the cold `report` function.
+A tail call may become a loop. Avoid copying the recursive tree at O3.
+
+In `648-impossible-tag`, the missing layout in `recover` can only reach
+two unreachable exits. At O3, remove the tests and compute the result
+from the successful payloads. In `checked`, a missing layout has a real
+return value. Preserve the overflow and size checks there.
+
+In `649-record-stride`, the callback receives a private copy of a
+16-byte record. At O3, load and store the two adjacent words together
+and carry the byte offset through the loop. Prove that the final
+increment fits before scaling the exit bound. In `wrap`, the offsets
+repeat after four iterations. Include all six in the sum. The caller of `slide`
+passes overlapping ranges. Preserve the order of its reads and writes.
+
+In `650-conditional-copy`, `choose` reads just the tag and a few fields
+when it skips the callback. At O3, read those fields directly and make
+the private copy only on the call path. The callback may change its
+argument. In `observe`, it saves the address on the first iteration.
+The final load through that address must see the second record even
+though the second iteration skips the call.
+
+In `651-partition`, `search` probes the midpoint of a nonempty sorted
+slice. Each iteration chooses a base and removes half the remaining
+length. At O3, use a select for the base so the only branch in the
+loop tests the remaining length. In `walk`, the next load also depends
+on the previous result, but the step stays fixed. Keep that branch so
+the processor can speculate through predictable updates.
+
+In `652-order-guards`, `order` encodes the results of two strict
+comparisons. At O3, remove the redundant equality test and the branches
+that guard the greater-than result. If the arguments are equal or in
+ascending order, the greater-than result is already false. Check both
+outcomes of `mixed`. A signed and an unsigned test on the same bits can
+both be true.
+
+In `653-load-schedule`, `gap` has an independent load between a
+read and the addition that consumes it. The O3 reference schedules
+the addition next to its input. In `observe`, keep both volatile
+accesses in order and compute the answer from the original value.
+A straight-line function with no value that can move earlier can
+skip building the integer scheduling tables entirely.
+
+In `654-vector-payload`, a tag determines whether the caller needs
+a pair of fields. At O3, read the vector only on the copy arm of
+`forward`. Read it before the volatile overwrite so both original
+words reach the output. In `snapshot` the overwrite comes before
+the branch, so keep the load before the overwrite.
+
+In `655-return-store`, both arms of `classify` write a volatile byte
+and return. At O3 select the byte and return value using the same
+comparison and issue the write once. In `separate`, only the chosen
+address may be written.
+
+In `656-slot-cost`, the caller fills a local record and passes its
+address to a hash function. At O3, compute the hash in `local` using
+the original inputs without writing and reloading the record. In
+`borrowed`, the record belongs to the caller of that function.
+
+In `657-inline-tags`, the tag in `small` can be either 2 or 5. Both
+choose the same arm of `dispatch`. At O3 remove the call and branch
+while writing the actual tag once. In `mixed`, tag 6 takes the other arm.
+
+In `658-cold-caller`, inline the ordinary helper inside `cold_caller`
+at O3. Keep the calls to `step` in order. The call from `ordinary`
+to the explicitly cold `rare` should stay out of line.
+
+In `659-single-use`, the expanded `round` is large, but private.
+At O3, move its work into `run`, its only caller. Preserve every
+step in the sequence.
+
+In `660-narrow-load`, forward narrower integer loads from wider known
+loads, stored literals and private slots without emitting duplicate
+offset-zero loads. In `escaped_high`, keep the upper load while the
+passed slot must stay in memory.
+
+In `661-ptr-copy-null`, retype pointer-width integer equality compares
+through pointer copies to pointer compares at O3 so null selects and
+in-bounds address offsets fold directly. Keep `non_zero` intact.
+
+In `662-packed-phi`, split packed integer phis whose uses only extract
+bit slices, including cascading byte-packed joins in `byte_stages`, so
+constant tags and packing shifts disappear at O3. Keep `escape_packed`
+intact when the whole packed word escapes.
+
+In `663-branch-chains`, collapse unordered contiguous branch chains in
+`unordered_range` to one range test and sparse three-way chains in
+`sparse_mask` (including a pure fallthrough step block) to a range
+guard plus bitmask test at O3. Keep `distinct_phis` separate when the
+shared target has differing phi values.
+
+In `664-sink-diamond-loads`, sink local-slot vector loads in
+`sink_past_diamond` out of the entry block into the single-predecessor
+error arm even when the error arm contains a cleanup diamond before its
+final use. Keep the load in `keep_multi_pred` before the multi-pred join.
+
+In `665-slice-index-step`, place constant-offset pointer index steps
+after local reads through pointer copies in `sink_slice_step` while
+leaving `keep_live_base` unchanged when the base pointer stays live out.
+
+In `666-pair-compare-threading`, thread duplicate variable-to-variable
+comparisons in `thread_vec_push`, fold dominating pair comparisons in
+`dom_pair_fold`, merge redundant same-pair `or` comparisons in
+`merge_or_cmp`, and cancel byte-index pointer-copy differences in
+`sub_index_diff`. Keep `cross_sign_guard` intact across signed and
+unsigned domains.
+
+In `667-bit-bounds-and-ctz`, fold masked-index bounds checks, `ctz`
+range bounds and nonzero `ctz` sentinel `or` masks in `hash_ctz_bounds`,
+and non-wrapping zero-extended `u32` addition overflow tests in
+`u32_add_no_wrap`. Keep the sentinel `or` in `zero_ctz_guard` when the
+input may be zero.
+
+In `668-cross-block-vector-load`, forward cross-block `v128` loads through
+a vector `phi` in `forward_vec` and partially forward across the clobbered
+arm in `clobbered_vec` while keeping the volatile load in `volatile_vec`.
+
+In `669-overwritten-bulk-stores`, remove `zeroinit` fully covered by
+subsequent stores in `overwrite_zero`, drop scalar stores overwritten by
+non-aliasing `copyobj` in `overwrite_by_copy`, and fold init-less unrolled
+byte copies in `initless_byte_copy`. Keep the store in `copy_reads_first`
+when the following `copyobj` reads from that address.
+
+In `670-udiv-bounds-and-ptr-diff`, fold unsigned division bounds on `ctz`
+in `ctz_udiv_bounds`, remainder-times-constant bounds in `umod_mul_bounds`,
+and byte-index pointer-copy differences in `ptr_index_diff`. Keep the
+unbounded signed division guard in `signed_div_guard`.
+
+In `671-wide-epilogue-and-licm`, avoid re-vectorizing or unrolling the
+scalar epilogue of a wide loop in `epilogue_no_revect` and keep cheap
+extracts inside non-latch-dominating rare loop blocks in `rare_extract_licm`
+while still hoisting latch-dominating extracts in `hot_extract_licm`.
+
+In `672-constant-and-versioned-fills`, collapse repeated-byte constant
+wide-fill loops together with their scalar tail into a guarded `memset`
+in `const_fill_collapse` and `const_fill_cloned_literals`, version runtime
+wide-fill loops through simplified entry guards without vectorizing their
+`< 16`-byte scalar tail in `runtime_fill_versioned`, and keep
+non-repeated-byte constants in `non_repeated_const_fill` and volatile
+stores in `volatile_fill_kept` out of `memset`.
+
+In `673-copy-loop-dst-bound`, recognize destination-bounded pointer copy
+loops for both integer (`copy_dst_bound_u32`) and floating-point
+(`copy_dst_bound_f64`) elements with an overlap guard while keeping
+volatile copies intact in `volatile_copy_dst_bound`.
+
+In `674-wide-aggregate-slots-and-inline`, split 8-byte aligned `i128`
+accesses on private aggregate slots so wide register-pair slice helpers
+(`slice_pair_inline`, `select_wide_inline`) promote and inline cleanly,
+fold split-and-repacked `i128` round trips in `repack_passthrough`, and
+keep volatile `i128` slot accesses intact in `volatile_wide_kept`.
+
+In `675-slot-sharing-cold-traps-and-wide-literals`, propagate `cold=yes`
+across wrappers of cold callees (`cold_wrapper`) without marking warm
+callers (`warm_caller`), merge duplicate cold `abort()` tail blocks
+(`merge_abort_tails`), share non-escaping stack slots across unkept and
+builtin `memset` calls (`share_nonescaping_slots`) while keeping
+overlapping (`keep_overlapping_slots`) and escaped (`keep_escaped_slots`)
+slots distinct, hoist repeated 64-bit x86-64 loop literals
+(`wide_loop_literals`), and combine adjacent 32-bit loads compared against
+halves of a 64-bit word (`join_load_word_compare`).
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

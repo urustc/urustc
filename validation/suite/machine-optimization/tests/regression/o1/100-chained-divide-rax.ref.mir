@@ -64,14 +64,14 @@ function @through
   block ^entry
     load.ptr rdi, [rdi]
     cmp.ptr rdi, 0
-    jne ^some
-
-  block ^none
-    mov rax, 0
-    ret rax
+    je ^none
 
   block ^some
     call @seen [args=(rdi)]
+    ret rax
+
+  block ^none
+    mov rax, 0
     ret rax
 
 function @main

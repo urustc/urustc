@@ -13,19 +13,10 @@ function @pick(%c : i64, %a : i64, %b : i64) -> i128 {
 }
 function @words(%c : i64, %a : i64, %b : i64) -> i64 [no_inline=yes] {
   block ^entry:
-    branch %c, ^inline_cont_2, ^high_1
-
-  block ^high_1:
-    %y_1 = convert zext i128 i64 %b
-    %z_2 = binary shl i128 %y_1, 64
-    %t3 = convert trunc i64 i128 %z_2
-    jump ^inline_cont_2
-
-  block ^inline_cont_2:
-    %t4 = phi i64 [^high_1: %t3, ^entry: %a]
-    %t5 = phi i64 [^high_1: %b, ^entry: 0]
-    %scaled = binary mul i64 %t5, 10
-    %sum = binary add i64 %scaled, %t4
+    %t1 = select i64 %c, %a, %c
+    %t2 = select i64 %c, 0, %b
+    %scaled = binary mul i64 %t2, 10
+    %sum = binary add i64 %scaled, %t1
     return i64 %sum
 }
 function @main() -> i32 [role=entry] {

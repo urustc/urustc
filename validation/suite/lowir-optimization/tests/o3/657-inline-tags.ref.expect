@@ -1,0 +1,6 @@
+# explicit-outcomes
+# Both possible tags select the small arm. Preserve its observable store.
+none(call) in @small
+none(branch) in @small
+count(/store volatile u32/) == 1 in @small
+count(call @dispatch) == 1 in @mixed

@@ -1,19 +1,24 @@
 use super::function_ir_h::*;
+use super::ir_symbol_model_h::CRM_NONNULL;
+use super::jump_threading_cpp::{signed_mask, unsigned_mask};
 use super::loops_cpp::find_loops;
 use super::loops_cpp::in_loop;
 use super::loops_h::LoopForest;
 use super::lowir_builder_cpp::make_instruction;
 use super::lowir_instruction_h::*;
-use super::lowir_program_h::FunctionBody;
+use super::lowir_model_h::IF_NONNULL;
+use super::lowir_program_h::{FunctionBody, SymbolKind};
 use super::lowir_types_h::*;
 use super::passes_h::{FunctionContext, HeldBody, HeldFunction, PassFunction};
 use super::scalar_fold_h::{literal_constant, normalize_integer};
+use super::target_model_h::is_i386;
 use crate::compat::{BadAlloc, vector};
 const kTestInstructions: usize = 3;
 const kJoinInstructions: usize = 2;
 const kBitInstructions: u32 = 3;
 const kMaskTerms: usize = 8;
 const kMaskSteps: u32 = 4;
+const kChainBlocks: usize = 8;
 #[derive(Clone, Copy, PartialEq)]
 enum TestKind {
     Run,
@@ -192,6 +197,144 @@ fn unite(a: &Test, b: &Test, out: &mut Test) -> bool {
     out.differs = false;
     true
 }
+enum ChainPlan {
+    SingleRun(Test),
+    BitMask {
+        mask_ty: Type,
+        base: u64,
+        span: u64,
+        mask: u64,
+    },
+}
+
+fn analyze_run_chain(runs: &[Test], allow_64: bool) -> Option<ChainPlan> {
+    if runs.len() < 2 {
+        return None;
+    }
+    let all = runs[0].all;
+    let mut intervals = [(0u64, 0u64); kChainBlocks * 2];
+    let mut count = 0usize;
+    for t in runs {
+        if t.span >= all {
+            return None;
+        }
+        if t.low <= all - t.span {
+            intervals[count] = (t.low, t.low + t.span);
+            count += 1;
+        } else {
+            intervals[count] = (t.low, all);
+            count += 1;
+            intervals[count] = (0, t.low.wrapping_add(t.span) & all);
+            count += 1;
+        }
+    }
+    intervals[..count].sort_unstable_by_key(|&(lo, _)| lo);
+    let mut merged = [(0u64, 0u64); kChainBlocks * 2];
+    let mut m = 0usize;
+    for &(lo, hi) in &intervals[..count] {
+        if m > 0 && (merged[m - 1].1 == u64::MAX || lo <= merged[m - 1].1 + 1) {
+            merged[m - 1].1 = merged[m - 1].1.max(hi);
+        } else {
+            merged[m] = (lo, hi);
+            m += 1;
+        }
+    }
+    if m == 0 || (m == 1 && merged[0].0 == 0 && merged[0].1 == all) {
+        return None;
+    }
+    if m == 1 {
+        let mut single = runs[0];
+        single.kind = TestKind::Run;
+        single.low = merged[0].0;
+        single.span = merged[0].1 - merged[0].0;
+        return Some(ChainPlan::SingleRun(single));
+    }
+    if m == 2 && merged[0].0 == 0 && merged[1].1 == all {
+        let low = merged[1].0;
+        let span = (all - low) + 1 + merged[0].1;
+        if span < all {
+            let mut single = runs[0];
+            single.kind = TestKind::Run;
+            single.low = low;
+            single.span = span;
+            return Some(ChainPlan::SingleRun(single));
+        }
+        return None;
+    }
+    let min_v = merged[0].0;
+    let max_v = merged[m - 1].1;
+    let range = max_v - min_v;
+    if runs.len() == 2 && !(allow_64 && range < 32 && (runs[0].span > 0 || runs[1].span > 0)) {
+        return None;
+    }
+    let (mask_ty, base, span) = if max_v < 32 {
+        (Type::scalar(TypeKind::U32), 0, max_v)
+    } else if range < 32 {
+        (Type::scalar(TypeKind::U32), min_v, range)
+    } else if allow_64 && max_v < 64 {
+        (Type::scalar(TypeKind::I64), 0, max_v)
+    } else if allow_64 && range < 64 {
+        (Type::scalar(TypeKind::I64), min_v, range)
+    } else {
+        return None;
+    };
+    let mut mask = 0u64;
+    for &(lo, hi) in &merged[..m] {
+        for v in lo..=hi {
+            mask |= 1u64 << (v - base);
+        }
+    }
+    if mask == 0 {
+        return None;
+    }
+    Some(ChainPlan::BitMask {
+        mask_ty,
+        base,
+        span,
+        mask,
+    })
+}
+
+fn duplicate_phi_incoming(
+    body: &mut FunctionBody,
+    block: BlockId,
+    from: BlockId,
+    to1: BlockId,
+    to2: BlockId,
+) -> Result<(), BadAlloc> {
+    let mut pairs = Vec::new();
+    let mut i = body.blocks[block as usize].first;
+    while i != kNoId {
+        let phi = body.instructions[i as usize];
+        if phi.op != Opcode::Phi {
+            break;
+        }
+        let first = phi.extra_first as usize;
+        let count = (phi.extra_count & !1) as usize;
+        pairs.clear();
+        let mut extra_val = Value::none();
+        for pair in body.operands[first..first + count].as_chunks::<2>().0 {
+            if pair[0].index == from {
+                vector::push(&mut pairs, Value::block(to1))?;
+                vector::push(&mut pairs, pair[1])?;
+                extra_val = pair[1];
+            } else {
+                vector::push(&mut pairs, pair[0])?;
+                vector::push(&mut pairs, pair[1])?;
+            }
+        }
+        if !extra_val.is(ValueKind::None) {
+            vector::push(&mut pairs, Value::block(to2))?;
+            vector::push(&mut pairs, extra_val)?;
+            let new_first = append_operands(body, &pairs, pairs.len() as u32)?;
+            body.instructions[i as usize].extra_first = new_first;
+            body.instructions[i as usize].extra_count = pairs.len() as u32;
+        }
+        i = phi.next;
+    }
+    Ok(())
+}
+
 fn exits_mid_loop(forest: &LoopForest, e: BlockId, shared: BlockId, rest: BlockId) -> bool {
     if e as usize >= forest.innermost.len() || forest.innermost[e as usize] == kNoId {
         return false;
@@ -211,9 +354,26 @@ struct Term {
     lead: usize,
     members: u32,
 }
+// Index of the branch operand selected when the two integers are equal.
+fn equality_side(test: &Instruction, ty: Type, a: Value, b: Value) -> Option<usize> {
+    let [x, y, _] = test.ops;
+    if test.op != Opcode::Compare
+        || test.r#type != ty
+        || !((x == a && y == b) || (x == b && y == a))
+    {
+        return None;
+    }
+    match ComparePredicate(test.sub) {
+        ComparePredicate::Eq => Some(1),
+        ComparePredicate::Ne => Some(2),
+        _ => None,
+    }
+}
+
 struct TestMerging<'a, 'ctx> {
     c: HeldFunction<'a, 'ctx>,
     join: bool,
+    chains: bool,
     forest: LoopForest,
     def_block: Vec<BlockId>,
     uses: Vec<u32>,
@@ -231,10 +391,11 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
         self.c.body_mut()
     }
 
-    fn new(context: &'a mut FunctionContext<'ctx>, join: bool) -> Self {
+    fn new(context: &'a mut FunctionContext<'ctx>, join: bool, chains: bool) -> Self {
         Self {
             c: HeldFunction::new(context),
             join,
+            chains,
             forest: LoopForest::default(),
             def_block: Vec::new(),
             uses: Vec::new(),
@@ -766,6 +927,1060 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             }
         }
     }
+    // A branch into a join already proved that two incoming values differ.
+    // Only the other edge needs to test the replacement values. Move that
+    // test to the edge, retaining the original join on success.
+    fn move_recheck(&mut self, join: BlockId) -> Option<()> {
+        let body = self.body();
+        let insts = &body.instructions;
+        let first = insts.get(body.blocks[join as usize].first as usize)?;
+        if first.op != Opcode::Phi || first.extra_count != 4 || !first.r#type.is_integer() {
+            return None;
+        }
+        let second = insts.get(first.next as usize)?;
+        if second.op != Opcode::Phi || second.extra_count != 4 || second.r#type != first.r#type {
+            return None;
+        }
+
+        // On failure we can bypass address calculations and ordinary loads.
+        // Do not skip volatile reads, stores, calls, or exception handling.
+        let mut prev = first.next;
+        let mut id = second.next;
+        while let Some(i) = insts.get(id as usize) {
+            if i.op != Opcode::Index && !(i.op == Opcode::Load && i.flags & IF_VOLATILE.0 == 0) {
+                break;
+            }
+            prev = id;
+            id = i.next;
+        }
+        let test = *insts.get(id as usize)?;
+        let branch = *insts.get(test.next as usize)?;
+        let equal = equality_side(
+            &test,
+            first.r#type,
+            Value::temp(first.result),
+            Value::temp(second.result),
+        )?;
+        if branch.op != Opcode::Branch
+            || branch.ops[0] != Value::temp(test.result)
+            || !self.used_once(branch.ops[0])
+        {
+            return None;
+        }
+        let fail = branch.ops[equal].index;
+        let pass = branch.ops[3 - equal].index;
+        if fail == pass || pass == join || fail == join {
+            return None;
+        }
+        // The new failure edge cannot supply any definitions from the join.
+        let exit = &body.blocks[fail as usize];
+        let stop = insts.get(exit.first as usize)?;
+        match stop.op {
+            Opcode::Unreachable => {}
+            Opcode::Return if stop.ops[0].is_literal() || stop.r#type.is_void() => {}
+            Opcode::Call
+                if stop.ops[0].is(ValueKind::Symbol)
+                    && stop.extra_count == 0
+                    && stop.next == exit.last
+                    && insts[exit.last as usize].op == Opcode::Unreachable => {}
+            _ => return None,
+        }
+
+        let cfg = &self.c.context().cfg;
+        let &[mut fast, mut slow] = cfg.pred.row_slice(join) else {
+            return None;
+        };
+        if fast == slow || fast == join || slow == join {
+            return None;
+        }
+        for b in [fast, slow, join, fail] {
+            if self.touched[b as usize] != 0 || cfg.flags[b as usize] & (BF_HANDLER | BF_EH) != 0 {
+                return None;
+            }
+        }
+        if insts.get(body.blocks[fast as usize].last as usize)?.op == Opcode::Jump {
+            std::mem::swap(&mut fast, &mut slow);
+        }
+        let slow_end = body.blocks[slow as usize].last;
+        let jump = *insts.get(slow_end as usize)?;
+        let guard = insts.get(body.blocks[fast as usize].last as usize)?;
+        if jump.op != Opcode::Jump
+            || jump.ops[0] != Value::block(join)
+            || guard.op != Opcode::Branch
+            || guard.ops[1] == guard.ops[2]
+        {
+            return None;
+        }
+        let cmp = self.producer(guard.ops[0])?;
+        let equal_before = equality_side(
+            &cmp,
+            test.r#type,
+            phi_incoming(body, first, fast),
+            phi_incoming(body, second, fast),
+        )?;
+        if guard.ops[3 - equal_before] != Value::block(join) {
+            return None;
+        }
+
+        let left = phi_incoming(body, first, slow);
+        let right = phi_incoming(body, second, slow);
+        let before_jump = previous_in_block(body, slow, slow_end);
+        let body = self.body_mut();
+        unlink_after(body, join, prev, id);
+        insert_after(body, slow, before_jump, id);
+        body.instructions[id as usize].ops[0] = left;
+        body.instructions[id as usize].ops[1] = right;
+        body.instructions[slow_end as usize] = branch;
+        body.instructions[slow_end as usize].ops[3 - equal] = Value::block(join);
+        body.instructions[test.next as usize] = jump;
+        body.instructions[test.next as usize].ops[0] = Value::block(pass);
+        for b in [slow, join, fail] {
+            self.touched[b as usize] = 1;
+        }
+        Some(())
+    }
+
+    fn merge_run_chain(
+        &mut self,
+        head: (BlockId, InstId, Instruction),
+        pair: (Test, Test),
+        targets: (BlockId, BlockId, BlockId),
+    ) -> Result<bool, BadAlloc> {
+        let (e, _, _) = head;
+        let (first, second) = pair;
+        let (next, shared, rest) = targets;
+        if !self.chains
+            || first.kind != TestKind::Run
+            || second.kind != TestKind::Run
+            || first.value != second.value
+            || first.r#type != second.r#type
+        {
+            return Ok(false);
+        }
+        let mut blocks = [kNoId; kChainBlocks];
+        let mut runs = [Test::default(); kChainBlocks];
+        let mut tails = [kNoId; kChainBlocks];
+        blocks[0] = e;
+        runs[0] = first;
+        tails[0] = next;
+        blocks[1] = next;
+        runs[1] = second;
+        tails[1] = rest;
+        let mut n = 2usize;
+        let mut cur = rest;
+        let mut keep_last = false;
+        let mut last_jump_target = kNoId;
+        while n < kChainBlocks {
+            if cur == e || cur == shared || blocks[..n].contains(&cur) {
+                break;
+            }
+            let plain = self.second_block(cur, blocks[n - 1]);
+            if !plain {
+                let cfg = &self.c.context().cfg;
+                let body = self.body();
+                if self.touched[cur as usize] != 0
+                    || (cfg.flags[cur as usize] & (BF_HANDLER | BF_EH)) != 0
+                    || cfg.pred_count(cur) != 1
+                    || cfg.pred.targets()[cfg.pred.offsets()[cur as usize] as usize]
+                        != blocks[n - 1]
+                {
+                    break;
+                }
+                let last = body.blocks[cur as usize].last;
+                if last == kNoId || body.instructions[last as usize].op != Opcode::Branch {
+                    break;
+                }
+                let mut pure_ok = true;
+                let mut ii = body.blocks[cur as usize].first;
+                while ii != kNoId && ii != last {
+                    let inst = body.instructions[ii as usize];
+                    if inst.op == Opcode::Phi || !is_pure(&inst) || inst.flags & IF_VOLATILE.0 != 0
+                    {
+                        pure_ok = false;
+                        break;
+                    }
+                    ii = inst.next;
+                }
+                if !pure_ok {
+                    break;
+                }
+            }
+            let inner = self.body().instructions[self.body().blocks[cur as usize].last as usize];
+            if plain && !self.dies(inner.ops[0]) {
+                break;
+            }
+            let inner_true = inner.ops[1].index;
+            let inner_false = inner.ops[2].index;
+            if (inner_true != shared) == (inner_false != shared)
+                || inner_true == cur
+                || inner_false == cur
+            {
+                break;
+            }
+            let next_tail = if inner_true == shared {
+                inner_false
+            } else {
+                inner_true
+            };
+            if plain
+                && (next_tail == e
+                    || next_tail == shared
+                    || blocks[..n].contains(&next_tail)
+                    || self.touched[next_tail as usize] != 0
+                    || (self.c.context().cfg.flags[next_tail as usize] & BF_HANDLER) != 0)
+            {
+                break;
+            }
+            let mut agree = true;
+            let body = self.body();
+            let mut i = body.blocks[shared as usize].first;
+            while i != kNoId && body.instructions[i as usize].op == Opcode::Phi && agree {
+                let phi = body.instructions[i as usize];
+                agree = phi_incoming(body, &phi, e) == phi_incoming(body, &phi, cur);
+                i = phi.next;
+            }
+            if !agree {
+                break;
+            }
+            let mut t_cur = Test::default();
+            if !self.test_of(inner.ops[0], true, &mut t_cur) {
+                break;
+            }
+            if inner_true != shared {
+                t_cur = complement(t_cur);
+            }
+            if t_cur.kind != TestKind::Run
+                || t_cur.value != first.value
+                || t_cur.r#type != first.r#type
+            {
+                break;
+            }
+            blocks[n] = cur;
+            runs[n] = t_cur;
+            if !plain {
+                tails[n] = cur;
+                keep_last = true;
+                last_jump_target = next_tail;
+                n += 1;
+                break;
+            }
+            tails[n] = next_tail;
+            cur = next_tail;
+            n += 1;
+        }
+        if n < 2 {
+            return Ok(false);
+        }
+        let allow_64 = !is_i386(self.c.context().program().target);
+        let mut chosen: Option<(usize, ChainPlan)> = None;
+        for k in (2..=n).rev() {
+            if let Some(plan) = analyze_run_chain(&runs[..k], allow_64) {
+                chosen = Some((k, plan));
+                break;
+            }
+        }
+        let Some((k, plan)) = chosen else {
+            return Ok(false);
+        };
+        self.emit_run_chain(
+            head,
+            first,
+            &blocks[..k],
+            (shared, tails[k - 1]),
+            (keep_last && k == n).then_some(last_jump_target),
+            plan,
+        )
+    }
+    fn emit_run_chain(
+        &mut self,
+        head: (BlockId, InstId, Instruction),
+        first: Test,
+        blocks: &[BlockId],
+        exits: (BlockId, BlockId),
+        kept_jump: Option<BlockId>,
+        plan: ChainPlan,
+    ) -> Result<bool, BadAlloc> {
+        let (e, term, branch) = head;
+        let k = blocks.len();
+        let (shared, tail) = exits;
+        let dead_end = k - usize::from(kept_jump.is_some());
+        match plan {
+            ChainPlan::SingleRun(mut single) => {
+                let other = shorter(&mut single);
+                let mut at = previous_in_block(self.body(), e, term);
+                let test = self.emit(e, &mut at, &single, branch.location)?;
+                let condition = self.add(e, &mut at, test, Type::scalar(TypeKind::I64))?;
+                let body = self.body_mut();
+                let out = &mut body.instructions[term as usize];
+                out.ops[0] = condition;
+                out.ops[1] = Value::block(if other { tail } else { shared });
+                out.ops[2] = Value::block(if other { shared } else { tail });
+                out.sub = BranchPrediction::None.0;
+                for &b in &blocks[1..k] {
+                    remove_phi_incoming(body, shared, b);
+                }
+                if let Some(last_jump_target) = kept_jump {
+                    let last = body.blocks[tail as usize].last;
+                    let end = &mut body.instructions[last as usize];
+                    end.op = Opcode::Jump;
+                    end.sub = 0;
+                    end.ops = [Value::block(last_jump_target), Value::none(), Value::none()];
+                } else {
+                    rename_phi_incoming(body, tail, blocks[k - 1], e);
+                }
+                for &b in &blocks[1..dead_end] {
+                    let last = body.blocks[b as usize].last;
+                    let end = &mut body.instructions[last as usize];
+                    end.op = Opcode::Unreachable;
+                    end.ops = [Value::none(); 3];
+                }
+                for &b in &blocks[..k] {
+                    self.touched[b as usize] = 1;
+                }
+                self.touched[shared as usize] = 1;
+                self.touched[tail as usize] = 1;
+                #[cfg(not(feature = "telemetry-off"))]
+                {
+                    let stats = self.c.stats_mut();
+                    stats.branches_folded = stats.branches_folded.wrapping_add((k - 1) as u64);
+                }
+                #[cfg(feature = "telemetry-off")]
+                {
+                    for _ in 1..k {
+                        self.c.stats_mut().branches_folded.pre_increment();
+                    }
+                }
+                Ok(true)
+            }
+            ChainPlan::BitMask {
+                mask_ty,
+                base,
+                span,
+                mask,
+            } => {
+                let b1 = blocks[1];
+                let orig_ty = first.r#type;
+                let mut at = previous_in_block(self.body(), e, term);
+                let off = if base == 0 {
+                    first.value
+                } else {
+                    let mut sub = make_instruction(Opcode::Binary, orig_ty);
+                    sub.sub = BinaryOp::Sub.0;
+                    sub.location = branch.location;
+                    sub.ops[0] = first.value;
+                    sub.ops[1] = integer_value(
+                        self.body_mut(),
+                        normalize_integer(orig_ty, Literal { low: base, high: 0 }),
+                    )?;
+                    self.add(e, &mut at, sub, orig_ty)?
+                };
+                let mut guard_cmp = make_instruction(Opcode::Compare, orig_ty);
+                guard_cmp.sub = ComparePredicate::Ule.0;
+                guard_cmp.location = branch.location;
+                guard_cmp.ops[0] = off;
+                guard_cmp.ops[1] = integer_value(
+                    self.body_mut(),
+                    normalize_integer(orig_ty, Literal { low: span, high: 0 }),
+                )?;
+                let guard = self.add(e, &mut at, guard_cmp, Type::scalar(TypeKind::I64))?;
+                {
+                    let out = &mut self.body_mut().instructions[term as usize];
+                    out.ops[0] = guard;
+                    out.ops[1] = Value::block(b1);
+                    out.ops[2] = Value::block(tail);
+                    out.sub = BranchPrediction::None.0;
+                }
+
+                let b1_term = self.body().blocks[b1 as usize].last;
+                let b1_loc = self.body().instructions[b1_term as usize].location;
+                self.body_mut().blocks[b1 as usize].first = b1_term;
+                let mut b1_at = kNoId;
+                let orig_bytes = storage_bytes(orig_ty);
+                let mask_bytes = storage_bytes(mask_ty);
+                let idx = if orig_ty == mask_ty {
+                    off
+                } else if orig_bytes == mask_bytes {
+                    let mut cp = make_instruction(Opcode::Copy, mask_ty);
+                    cp.location = b1_loc;
+                    cp.ops[0] = off;
+                    self.add(b1, &mut b1_at, cp, mask_ty)?
+                } else {
+                    let mut cv = make_instruction(Opcode::Convert, mask_ty);
+                    cv.sub = if orig_bytes < mask_bytes {
+                        ConvertOp::ZExt.0
+                    } else {
+                        ConvertOp::Trunc.0
+                    };
+                    cv.location = b1_loc;
+                    cv.ops[0] = off;
+                    set_convert_source_type(&mut cv, orig_ty);
+                    self.add(b1, &mut b1_at, cv, mask_ty)?
+                };
+                let mut shl = make_instruction(Opcode::Binary, mask_ty);
+                shl.sub = BinaryOp::Shl.0;
+                shl.location = b1_loc;
+                shl.ops[0] = integer_value(
+                    self.body_mut(),
+                    normalize_integer(mask_ty, Literal { low: 1, high: 0 }),
+                )?;
+                shl.ops[1] = idx;
+                let bit = self.add(b1, &mut b1_at, shl, mask_ty)?;
+                let mut and = make_instruction(Opcode::Binary, mask_ty);
+                and.sub = BinaryOp::And.0;
+                and.location = b1_loc;
+                and.ops[0] = bit;
+                and.ops[1] = integer_value(
+                    self.body_mut(),
+                    normalize_integer(mask_ty, Literal { low: mask, high: 0 }),
+                )?;
+                let hit = self.add(b1, &mut b1_at, and, mask_ty)?;
+                {
+                    let b1_out = &mut self.body_mut().instructions[b1_term as usize];
+                    b1_out.ops[0] = hit;
+                    b1_out.ops[1] = Value::block(shared);
+                    b1_out.ops[2] = Value::block(tail);
+                    b1_out.sub = BranchPrediction::None.0;
+                }
+                let body = self.body_mut();
+                remove_phi_incoming(body, shared, e);
+                for &b in &blocks[2..k] {
+                    remove_phi_incoming(body, shared, b);
+                }
+                if let Some(last_jump_target) = kept_jump {
+                    let last = body.blocks[tail as usize].last;
+                    let end = &mut body.instructions[last as usize];
+                    end.op = Opcode::Jump;
+                    end.sub = 0;
+                    end.ops = [Value::block(last_jump_target), Value::none(), Value::none()];
+                } else {
+                    duplicate_phi_incoming(body, tail, blocks[k - 1], e, b1)?;
+                }
+                for &b in &blocks[2..dead_end] {
+                    let last = body.blocks[b as usize].last;
+                    let end = &mut body.instructions[last as usize];
+                    end.op = Opcode::Unreachable;
+                    end.ops = [Value::none(); 3];
+                }
+                for &b in &blocks[..k] {
+                    self.touched[b as usize] = 1;
+                }
+                self.touched[shared as usize] = 1;
+                self.touched[tail as usize] = 1;
+                #[cfg(not(feature = "telemetry-off"))]
+                {
+                    let stats = self.c.stats_mut();
+                    stats.branches_folded = stats.branches_folded.wrapping_add((k - 2) as u64);
+                }
+                #[cfg(feature = "telemetry-off")]
+                {
+                    for _ in 2..k {
+                        self.c.stats_mut().branches_folded.pre_increment();
+                    }
+                }
+                Ok(true)
+            }
+        }
+    }
+
+    fn known_nonzero_value(&self, mut v: Value) -> bool {
+        let body = self.body();
+        let program = self.c.context().program();
+        for _ in 0..8 {
+            if v.is(ValueKind::Integer) {
+                let lit = body.literals[v.index as usize];
+                return lit.low != 0 || lit.high != 0;
+            }
+            if v.is(ValueKind::Symbol) {
+                return matches!(
+                    program.symbols[v.index as usize].kind,
+                    SymbolKind::GlobalDefinition | SymbolKind::FunctionDefinition
+                );
+            }
+            if !v.is(ValueKind::Temp) {
+                return false;
+            }
+            if v.index < body.parameter_count {
+                let entry = &program.signatures[program.functions
+                    [program.symbols[self.c.context().symbol as usize].detail as usize]
+                    .signature as usize];
+                if v.index < entry.parameter_count
+                    && program.parameters[entry.first_parameter as usize + v.index as usize]
+                        .metadata
+                        .object_bytes
+                        != 0
+                {
+                    return true;
+                }
+                return false;
+            }
+            let def_id = body.temps[v.index as usize].def;
+            if def_id == kNoId {
+                return false;
+            }
+            let def = &body.instructions[def_id as usize];
+            if def.op == Opcode::Copy {
+                if (def.flags & IF_NONNULL.0) != 0 {
+                    return true;
+                }
+                v = def.ops[0];
+                continue;
+            }
+            if def.op == Opcode::Addr {
+                return def.ops[0].is(ValueKind::Slot)
+                    || (def.ops[0].is(ValueKind::Symbol)
+                        && matches!(
+                            program.symbols[def.ops[0].index as usize].kind,
+                            SymbolKind::GlobalDefinition | SymbolKind::FunctionDefinition
+                        ));
+            }
+            if def.op == Opcode::Call && def.r#type.is_pointer() {
+                return program
+                    .call_signature(def)
+                    .is_some_and(|sig| sig.boundary.returns == CRM_NONNULL);
+            }
+            return false;
+        }
+        false
+    }
+
+    // Fold (x != 0) && (x == y) -> (x == y) across two short-circuit branches
+    // when y is known nonzero (e.g. Option<&T>::is_some_and(|p| ptr::eq(p, y))).
+    fn merge_nonzero_equality(
+        &mut self,
+        e: BlockId,
+        term: InstId,
+        branch: Instruction,
+        side: usize,
+        next: BlockId,
+        shared: BlockId,
+    ) -> Result<bool, BadAlloc> {
+        let (cmp_ty, v, w, rest) = {
+            let cfg = &self.c.context().cfg;
+            if next == e
+                || self.touched[next as usize] != 0
+                || (cfg.flags[next as usize] & (BF_HANDLER | BF_EH)) != 0
+                || cfg.pred_count(next) != 1
+                || cfg.pred.targets()[cfg.pred.offsets()[next as usize] as usize] != e
+            {
+                return Ok(false);
+            }
+            let body = self.body();
+            let last = body.blocks[next as usize].last;
+            if last == kNoId || body.instructions[last as usize].op != Opcode::Branch {
+                return Ok(false);
+            }
+            let inner = body.instructions[last as usize];
+            let inner_true = inner.ops[1].index;
+            let inner_false = inner.ops[2].index;
+            if (inner_true != shared) == (inner_false != shared)
+                || inner_true == next
+                || inner_false == next
+            {
+                return Ok(false);
+            }
+            let rest = if inner_true == shared {
+                inner_false
+            } else {
+                inner_true
+            };
+            if rest == e
+                || self.touched[rest as usize] != 0
+                || (cfg.flags[shared as usize] & BF_HANDLER) != 0
+                || (cfg.flags[rest as usize] & BF_HANDLER) != 0
+            {
+                return Ok(false);
+            }
+            let mut phi_i = body.blocks[shared as usize].first;
+            while phi_i != kNoId && body.instructions[phi_i as usize].op == Opcode::Phi {
+                let phi = &body.instructions[phi_i as usize];
+                if phi_incoming(body, phi, e) != phi_incoming(body, phi, next) {
+                    return Ok(false);
+                }
+                phi_i = phi.next;
+            }
+            // Inspect next: allow optional single-use Copy, one Compare, and optional Trunc i1.
+            let mut copy_temp = kNoId;
+            let mut copy_src = Value::none();
+            let mut cmp_id = kNoId;
+            let mut cond_val = Value::none();
+            let mut cur = body.blocks[next as usize].first;
+            while cur != last {
+                let inst = &body.instructions[cur as usize];
+                if inst.result == kNoId || !self.used_once(Value::temp(inst.result)) {
+                    return Ok(false);
+                }
+                match inst.op {
+                    Opcode::Copy if copy_temp == kNoId && cmp_id == kNoId => {
+                        copy_temp = inst.result;
+                        copy_src = inst.ops[0];
+                    }
+                    Opcode::Compare if cmp_id == kNoId => {
+                        cmp_id = cur;
+                        cond_val = Value::temp(inst.result);
+                    }
+                    Opcode::Convert
+                        if cmp_id != kNoId
+                            && inst.ops[0] == cond_val
+                            && ConvertOp(inst.sub) == ConvertOp::Trunc
+                            && inst.r#type.kind() == TypeKind::I1 =>
+                    {
+                        cond_val = Value::temp(inst.result);
+                    }
+                    _ => return Ok(false),
+                }
+                cur = inst.next;
+            }
+            if cmp_id == kNoId || inner.ops[0] != cond_val {
+                return Ok(false);
+            }
+            let c2 = body.instructions[cmp_id as usize];
+            if !(c2.r#type.is_pointer() || test_type(c2.r#type)) {
+                return Ok(false);
+            }
+            let c2_eq_to_rest = match ComparePredicate(c2.sub) {
+                ComparePredicate::Eq => inner_false == shared,
+                ComparePredicate::Ne => inner_true == shared,
+                _ => return Ok(false),
+            };
+            if !c2_eq_to_rest {
+                return Ok(false);
+            }
+            // Extract first branch condition: must prove (v != 0) on edge e -> next.
+            let is_zero = |val: Value| -> bool {
+                val.is(ValueKind::Integer)
+                    && body.literals[val.index as usize].low == 0
+                    && body.literals[val.index as usize].high == 0
+            };
+            let unwrap_cmp = |val: Value| -> Option<Instruction> {
+                let d = self.producer(val)?;
+                if d.op == Opcode::Compare {
+                    return Some(d);
+                }
+                if d.op == Opcode::Convert
+                    && matches!(ConvertOp(d.sub), ConvertOp::Trunc | ConvertOp::ZExt)
+                    && let Some(inner_d) = self.producer(d.ops[0])
+                    && inner_d.op == Opcode::Compare
+                {
+                    return Some(inner_d);
+                }
+                None
+            };
+            let first_val = if let Some(c1) = unwrap_cmp(branch.ops[0]) {
+                if c1.r#type != c2.r#type {
+                    return Ok(false);
+                }
+                let nonzero_to_next = match ComparePredicate(c1.sub) {
+                    ComparePredicate::Eq => side == 1,
+                    ComparePredicate::Ne => side == 0,
+                    _ => return Ok(false),
+                };
+                if !nonzero_to_next {
+                    return Ok(false);
+                }
+                if is_zero(c1.ops[1]) {
+                    c1.ops[0]
+                } else if is_zero(c1.ops[0]) {
+                    c1.ops[1]
+                } else {
+                    return Ok(false);
+                }
+            } else if side == 0
+                && branch.ops[0].is(ValueKind::Temp)
+                && body.temps[branch.ops[0].index as usize].r#type == c2.r#type
+            {
+                branch.ops[0]
+            } else {
+                return Ok(false);
+            };
+            let resolve_copy = |val: Value| -> Value {
+                if copy_temp != kNoId && val == Value::temp(copy_temp) {
+                    copy_src
+                } else {
+                    val
+                }
+            };
+            let a = resolve_copy(c2.ops[0]);
+            let b = resolve_copy(c2.ops[1]);
+            let other = if a == first_val {
+                b
+            } else if b == first_val {
+                a
+            } else {
+                return Ok(false);
+            };
+            if copy_temp != kNoId && other == Value::temp(copy_temp) {
+                return Ok(false);
+            }
+            if other.is(ValueKind::Temp) && other.index >= body.parameter_count {
+                let def = body.temps[other.index as usize].def;
+                if def == kNoId || self.block_of[def as usize] == next {
+                    return Ok(false);
+                }
+            }
+            if !self.known_nonzero_value(other) {
+                return Ok(false);
+            }
+            (c2.r#type, first_val, other, rest)
+        };
+        let mut at = previous_in_block(self.body(), e, term);
+        let mut cmp = make_instruction(Opcode::Compare, cmp_ty);
+        cmp.sub = ComparePredicate::Eq.0;
+        cmp.ops[0] = v;
+        cmp.ops[1] = w;
+        cmp.location = branch.location;
+        let condition = self.add(e, &mut at, cmp, Type::scalar(TypeKind::I64))?;
+        let body = self.body_mut();
+        let out = &mut body.instructions[term as usize];
+        out.ops[0] = condition;
+        out.ops[1] = Value::block(rest);
+        out.ops[2] = Value::block(shared);
+        remove_phi_incoming(body, shared, next);
+        rename_phi_incoming(body, rest, next, e);
+        let last = body.blocks[next as usize].last;
+        let end = &mut body.instructions[last as usize];
+        end.op = Opcode::Unreachable;
+        end.ops = [Value::none(); 3];
+        for b in [e, next, shared, rest] {
+            self.touched[b as usize] = 1;
+        }
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            let stats = self.c.stats_mut();
+            stats.branches_folded = stats.branches_folded.wrapping_add(1);
+        }
+        #[cfg(feature = "telemetry-off")]
+        {
+            self.c.stats_mut().branches_folded.pre_increment();
+        }
+        Ok(true)
+    }
+
+    // Extract `(root, root_ty, mask, bits)` meaning `cond == want_truth` iff
+    // `(root & mask) == bits` on a proper bitfield of `root`.
+    fn extract_bitfield_eq(
+        &self,
+        cond: Value,
+        want_truth: bool,
+    ) -> Option<(Value, Type, u64, u64)> {
+        let body = self.body();
+        let mut cur_cond = cond;
+        for _ in 0..3 {
+            let Some(d) = self.producer(cur_cond) else {
+                break;
+            };
+            if d.op == Opcode::Copy {
+                cur_cond = d.ops[0];
+            } else if d.op == Opcode::Convert
+                && matches!(ConvertOp(d.sub), ConvertOp::Trunc | ConvertOp::ZExt)
+                && self
+                    .producer(d.ops[0])
+                    .is_some_and(|p| p.op == Opcode::Compare)
+            {
+                cur_cond = d.ops[0];
+                break;
+            } else {
+                break;
+            }
+        }
+        let (mut cur, mut cur_ty, mut bits, mut is_eq) =
+            if let Some(cmp) = self.producer(cur_cond).filter(|d| d.op == Opcode::Compare) {
+                if !test_type(cmp.r#type) {
+                    return None;
+                }
+                let all = all_bits(cmp.r#type);
+                let pred = ComparePredicate(cmp.sub);
+                let eq = match pred {
+                    ComparePredicate::Eq => want_truth,
+                    ComparePredicate::Ne => !want_truth,
+                    _ => return None,
+                };
+                let mut lit = 0u64;
+                if self.literal_bits(cmp.ops[1], all, &mut lit) {
+                    (cmp.ops[0], cmp.r#type, lit, eq)
+                } else if self.literal_bits(cmp.ops[0], all, &mut lit) {
+                    (cmp.ops[1], cmp.r#type, lit, eq)
+                } else {
+                    return None;
+                }
+            } else {
+                if !cur_cond.is(ValueKind::Temp) {
+                    return None;
+                }
+                let ty = body.temps[cur_cond.index as usize].r#type;
+                if !test_type(ty) {
+                    return None;
+                }
+                (cur_cond, ty, 0u64, !want_truth)
+            };
+        let mut mask = all_bits(cur_ty);
+        for _ in 0..4 {
+            let Some(def) = self.producer(cur) else {
+                break;
+            };
+            match def.op {
+                Opcode::Copy if def.r#type == cur_ty => {
+                    cur = def.ops[0];
+                }
+                Opcode::Binary if BinaryOp(def.sub) == BinaryOp::And && def.r#type == cur_ty => {
+                    let all = all_bits(cur_ty);
+                    let mut m = 0u64;
+                    if !self.literal_bits(def.ops[1], all, &mut m) || m == 0 {
+                        break;
+                    }
+                    if !is_eq {
+                        if (m & m.wrapping_sub(1)) == 0 && (bits == 0 || bits == m) {
+                            bits ^= m;
+                            is_eq = true;
+                        } else {
+                            return None;
+                        }
+                    }
+                    if (bits & !m) != 0 {
+                        return None;
+                    }
+                    mask &= m;
+                    cur = def.ops[0];
+                }
+                Opcode::Convert if ConvertOp(def.sub) == ConvertOp::Trunc => {
+                    let src_ty = convert_source_type(&def);
+                    if !test_type(src_ty) || storage_bytes(src_ty) <= storage_bytes(cur_ty) {
+                        break;
+                    }
+                    if !is_eq {
+                        return None;
+                    }
+                    cur_ty = src_ty;
+                    cur = def.ops[0];
+                }
+                Opcode::Binary if BinaryOp(def.sub) == BinaryOp::UShr && def.r#type == cur_ty => {
+                    let all = all_bits(cur_ty);
+                    let width = (8 * storage_bytes(cur_ty)) as u64;
+                    let mut s = 0u64;
+                    if !self.literal_bits(def.ops[1], all, &mut s) || s == 0 || s >= width {
+                        break;
+                    }
+                    if !is_eq {
+                        return None;
+                    }
+                    let top_zero = all >> s;
+                    if (bits & !top_zero) != 0 {
+                        return None;
+                    }
+                    mask = (mask & top_zero) << s;
+                    bits <<= s;
+                    cur = def.ops[0];
+                }
+                _ => break,
+            }
+        }
+        if !is_eq || !cur.is(ValueKind::Temp) || mask == 0 || mask == all_bits(cur_ty) {
+            return None;
+        }
+        Some((cur, cur_ty, mask, bits))
+    }
+
+    // Fold two short-circuit tests on disjoint bitfields of the same integer word:
+    //   ((x & m1) == b1) && ((x & m2) == b2) -> (x & (m1 | m2)) == (b1 | b2)
+    // and its De Morgan dual (e.g. `(trunc32(x) == 0) && ((x >> 32) == 0)` -> `x == 0`).
+    fn merge_disjoint_field_tests(
+        &mut self,
+        e: BlockId,
+        term: InstId,
+        branch: Instruction,
+        side: usize,
+        next: BlockId,
+        shared: BlockId,
+    ) -> Result<bool, BadAlloc> {
+        let (root, root_ty, cmask, cbits, rest) = {
+            let cfg = &self.c.context().cfg;
+            if next == e
+                || self.touched[next as usize] != 0
+                || (cfg.flags[next as usize] & (BF_HANDLER | BF_EH)) != 0
+                || cfg.pred_count(next) != 1
+                || cfg.pred.targets()[cfg.pred.offsets()[next as usize] as usize] != e
+            {
+                return Ok(false);
+            }
+            let body = self.body();
+            let last = body.blocks[next as usize].last;
+            if last == kNoId || body.instructions[last as usize].op != Opcode::Branch {
+                return Ok(false);
+            }
+            let inner = body.instructions[last as usize];
+            let inner_true = inner.ops[1].index;
+            let inner_false = inner.ops[2].index;
+            if (inner_true != shared) == (inner_false != shared)
+                || inner_true == next
+                || inner_false == next
+            {
+                return Ok(false);
+            }
+            let rest = if inner_true == shared {
+                inner_false
+            } else {
+                inner_true
+            };
+            if rest == e
+                || self.touched[rest as usize] != 0
+                || (cfg.flags[shared as usize] & BF_HANDLER) != 0
+                || (cfg.flags[rest as usize] & BF_HANDLER) != 0
+            {
+                return Ok(false);
+            }
+            let mut phi_i = body.blocks[shared as usize].first;
+            while phi_i != kNoId && body.instructions[phi_i as usize].op == Opcode::Phi {
+                let phi = &body.instructions[phi_i as usize];
+                if phi_incoming(body, phi, e) != phi_incoming(body, phi, next) {
+                    return Ok(false);
+                }
+                phi_i = phi.next;
+            }
+            // Verify `next` contains only pure single-use extraction/compare instructions.
+            let mut cur = body.blocks[next as usize].first;
+            let mut count = 0u32;
+            while cur != last {
+                let inst = &body.instructions[cur as usize];
+                if count >= 6
+                    || inst.result == kNoId
+                    || !self.used_once(Value::temp(inst.result))
+                    || (inst.flags & IF_VOLATILE.0) != 0
+                {
+                    return Ok(false);
+                }
+                let ok = match inst.op {
+                    Opcode::Copy => true,
+                    Opcode::Binary => {
+                        matches!(BinaryOp(inst.sub), BinaryOp::And | BinaryOp::UShr)
+                            && inst.ops[1].is(ValueKind::Integer)
+                            && test_type(inst.r#type)
+                    }
+                    Opcode::Convert => {
+                        matches!(ConvertOp(inst.sub), ConvertOp::Trunc | ConvertOp::ZExt)
+                            && (inst.r#type.kind() == TypeKind::I1 || test_type(inst.r#type))
+                    }
+                    Opcode::Compare => test_type(inst.r#type),
+                    _ => false,
+                };
+                if !ok {
+                    return Ok(false);
+                }
+                count += 1;
+                cur = inst.next;
+            }
+            let Some((r1, t1, m1, b1)) = self.extract_bitfield_eq(branch.ops[0], side == 0) else {
+                return Ok(false);
+            };
+            let Some((r2, t2, m2, b2)) =
+                self.extract_bitfield_eq(inner.ops[0], inner_false == shared)
+            else {
+                return Ok(false);
+            };
+            if r1 != r2 || t1 != t2 || (m1 & m2) != 0 {
+                return Ok(false);
+            }
+            if r1.is(ValueKind::Temp) && r1.index >= body.parameter_count {
+                let def = body.temps[r1.index as usize].def;
+                if def == kNoId || self.block_of[def as usize] == next {
+                    return Ok(false);
+                }
+            }
+            let cmask = m1 | m2;
+            let cbits = b1 | b2;
+            let all = all_bits(t1);
+            let full_word = cmask == all;
+            let fits_i32 = |v: u64| v <= u64::from(i32::MAX as u32);
+            let low_shift_zero = !full_word
+                && cbits == 0
+                && cmask > u64::from(u32::MAX)
+                && (cmask & cmask.wrapping_add(1)) == 0;
+            if !full_word
+                && !low_shift_zero
+                && !(storage_bytes(t1) <= 4 || (fits_i32(cmask) && fits_i32(cbits)))
+            {
+                return Ok(false);
+            }
+            (r1, t1, cmask, cbits, rest)
+        };
+        let mut at = previous_in_block(self.body(), e, term);
+        let all = all_bits(root_ty);
+        let (lhs, rhs_bits) = if cmask == all {
+            (root, cbits)
+        } else if cbits == 0 && cmask > u64::from(u32::MAX) && (cmask & (cmask + 1)) == 0 {
+            let shift = (8 * storage_bytes(root_ty)) as u64 - cmask.count_ones() as u64;
+            let mut shl = make_instruction(Opcode::Binary, root_ty);
+            shl.sub = BinaryOp::Shl.0;
+            shl.location = branch.location;
+            shl.ops[0] = root;
+            shl.ops[1] = integer_value(
+                self.body_mut(),
+                normalize_integer(
+                    root_ty,
+                    Literal {
+                        low: shift,
+                        high: 0,
+                    },
+                ),
+            )?;
+            (self.add(e, &mut at, shl, root_ty)?, 0u64)
+        } else {
+            let mut and = make_instruction(Opcode::Binary, root_ty);
+            and.sub = BinaryOp::And.0;
+            and.location = branch.location;
+            and.ops[0] = root;
+            and.ops[1] = integer_value(
+                self.body_mut(),
+                normalize_integer(
+                    root_ty,
+                    Literal {
+                        low: cmask,
+                        high: 0,
+                    },
+                ),
+            )?;
+            (self.add(e, &mut at, and, root_ty)?, cbits)
+        };
+        let mut cmp = make_instruction(Opcode::Compare, root_ty);
+        cmp.sub = ComparePredicate::Eq.0;
+        cmp.location = branch.location;
+        cmp.ops[0] = lhs;
+        cmp.ops[1] = integer_value(
+            self.body_mut(),
+            normalize_integer(
+                root_ty,
+                Literal {
+                    low: rhs_bits,
+                    high: 0,
+                },
+            ),
+        )?;
+        let condition = self.add(e, &mut at, cmp, Type::scalar(TypeKind::I64))?;
+        let body = self.body_mut();
+        let out = &mut body.instructions[term as usize];
+        out.ops[0] = condition;
+        out.ops[1] = Value::block(rest);
+        out.ops[2] = Value::block(shared);
+        out.sub = BranchPrediction::None.0;
+        remove_phi_incoming(body, shared, next);
+        rename_phi_incoming(body, rest, next, e);
+        let last = body.blocks[next as usize].last;
+        let end = &mut body.instructions[last as usize];
+        end.op = Opcode::Unreachable;
+        end.ops = [Value::none(); 3];
+        for b in [e, next, shared, rest] {
+            self.touched[b as usize] = 1;
+        }
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            let stats = self.c.stats_mut();
+            stats.branches_folded = stats.branches_folded.wrapping_add(1);
+        }
+        #[cfg(feature = "telemetry-off")]
+        {
+            self.c.stats_mut().branches_folded.pre_increment();
+        }
+        Ok(true)
+    }
+
     fn merge_branches(&mut self, e: BlockId) -> Result<bool, BadAlloc> {
         // All instructions and phi inputs are copied; the body is borrowed
         // again after each call that edits it.
@@ -784,6 +1999,12 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             let shared = branch.ops[2 - side].index;
             if shared == e || self.touched[shared as usize] != 0 {
                 continue;
+            }
+            if self.chains
+                && (self.merge_nonzero_equality(e, term, branch, side, next, shared)?
+                    || self.merge_disjoint_field_tests(e, term, branch, side, next, shared)?)
+            {
+                return Ok(true);
             }
             let tests = dying && self.second_block(next, e);
             if !tests && !(self.join && self.joined_block(next, e)) {
@@ -832,6 +2053,9 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 }
                 if inner_true != shared {
                     second = complement(second);
+                }
+                if self.merge_run_chain((e, term, branch), (first, second), (next, shared, rest))? {
+                    return Ok(true);
                 }
                 one = unite(&first, &second, &mut merged);
             }
@@ -1016,6 +2240,74 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 || (mask & mask.wrapping_sub(1)) != 0
         })
     }
+    /// The one compare that two joined tests of the same pair of values
+    /// amount to: `a < b` or `a == b` is `a <= b`.
+    fn pair_test(
+        &self,
+        conditions: [Value; 2],
+        truths: [bool; 2],
+        either: bool,
+    ) -> Option<Instruction> {
+        let first = self
+            .producer(conditions[0])
+            .filter(|d| d.op == Opcode::Compare)?;
+        let second = self
+            .producer(conditions[1])
+            .filter(|d| d.op == Opcode::Compare)?;
+        if first.r#type != second.r#type || !(test_type(first.r#type) || first.r#type.is_pointer())
+        {
+            return None;
+        }
+        let mut predicates = [ComparePredicate(first.sub), ComparePredicate(second.sub)];
+        if first.ops[0] != second.ops[0] || first.ops[1] != second.ops[1] {
+            if first.ops[0] != second.ops[1] || first.ops[1] != second.ops[0] {
+                return None;
+            }
+            predicates[1] = swapped(predicates[1]);
+        }
+        for k in 0..2 {
+            if truths[k] != either {
+                predicates[k] = inverted(predicates[k]);
+            }
+        }
+        const UNSIGNED: [ComparePredicate; 6] = [
+            ComparePredicate::Ult,
+            ComparePredicate::Eq,
+            ComparePredicate::Ule,
+            ComparePredicate::Ugt,
+            ComparePredicate::Ne,
+            ComparePredicate::Uge,
+        ];
+        const SIGNED: [ComparePredicate; 6] = [
+            ComparePredicate::Lt,
+            ComparePredicate::Eq,
+            ComparePredicate::Le,
+            ComparePredicate::Gt,
+            ComparePredicate::Ne,
+            ComparePredicate::Ge,
+        ];
+        // Orders as a mask of less, equal and greater; both tests must
+        // read the pair in one signedness.
+        for (mask, named) in [
+            (unsigned_mask as fn(ComparePredicate) -> u8, UNSIGNED),
+            (signed_mask, SIGNED),
+        ] {
+            let (a, b) = (mask(predicates[0]), mask(predicates[1]));
+            if a == 0 || b == 0 {
+                continue;
+            }
+            let orders = if either { a | b } else { a & b };
+            if orders == 0 || orders == 0b111 {
+                return None;
+            }
+            let mut compare = make_instruction(Opcode::Compare, first.r#type);
+            compare.sub = named[orders as usize - 1].0;
+            compare.ops[0] = first.ops[0];
+            compare.ops[1] = first.ops[1];
+            return Some(compare);
+        }
+        None
+    }
     fn join_branches(
         &mut self,
         e: BlockId,
@@ -1035,25 +2327,9 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             }
             let truths = [side == 1, inner.ops[1].index == shared];
             let conditions = [branch.ops[0], inner.ops[0]];
-            let mut chosen = -1;
-            let mut least = 3;
-            for either in (0..=1).rev() {
-                let mut flips = 0;
-                let mut can = true;
-                for k in 0..2 {
-                    let flip = truths[k] != (either == 1);
-                    can = can && self.joins(conditions[k], flip);
-                    flips += u32::from(flip);
-                }
-                if can && flips < least {
-                    least = flips;
-                    chosen = either;
-                }
-            }
-            if chosen < 0 {
+            let Some(either) = self.choose_join(conditions, truths) else {
                 return Ok(false);
-            }
-            let either = chosen == 1;
+            };
             let mut same = 0;
             for k in 0..2 {
                 let def = self.producer(conditions[k]);
@@ -1084,9 +2360,14 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                     }
                 }
             }
+            let pair = if self.chains {
+                self.pair_test(conditions, truths, either)
+            } else {
+                None
+            };
             let mut tested = [Value::none(); 2];
             let mut tested_type = Type::scalar(TypeKind::I64);
-            let mut or_form = true;
+            let mut or_form = pair.is_none();
             let mut k = 0;
             let body_ref = self.body();
             while k < 2 && or_form {
@@ -1118,7 +2399,7 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 k += 1;
             }
             let mut sign = ComparePredicate::Eq;
-            let mut sign_form = !or_form;
+            let mut sign_form = !or_form && pair.is_none();
             let mut k = 0;
             while k < 2 && sign_form {
                 let def = self.producer(conditions[k]);
@@ -1158,6 +2439,7 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             }
             if !or_form
                 && !sign_form
+                && pair.is_none()
                 && (self.mostly(conditions[0], truths[0])
                     || self.mostly(conditions[0], !truths[0])
                     || exits_mid_loop(&self.forest, e, shared, rest))
@@ -1177,6 +2459,12 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 }
                 at = i;
                 i = following;
+            }
+            if let Some(mut compare) = pair {
+                compare.location = branch.location;
+                let condition = self.add(e, &mut at, compare, Type::scalar(TypeKind::I64))?;
+                self.finish_join(e, next, shared, rest, condition, either);
+                return Ok(true);
             }
             if sign_form {
                 let mut joined = make_instruction(Opcode::Binary, tested_type);
@@ -1244,6 +2532,25 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             self.finish_join(e, next, shared, rest, condition, either);
             Ok(true)
         }
+    }
+    fn choose_join(&self, conditions: [Value; 2], truths: [bool; 2]) -> Option<bool> {
+        let mut chosen = -1;
+        let mut least = 3;
+        for either in (0..=1).rev() {
+            let mut flips = 0;
+            let mut can = true;
+            for k in 0..2 {
+                let flip = truths[k] != (either == 1);
+                can = can && self.joins(conditions[k], flip);
+                flips += u32::from(flip);
+            }
+            if can && flips < least {
+                least = flips;
+                chosen = either;
+            }
+        }
+
+        (chosen >= 0).then_some(chosen == 1)
     }
     fn invariant_value(&self, r#loop: u32, v: Value, depth: u32) -> bool {
         let body_ref = self.body();
@@ -1565,21 +2872,37 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                     self.block_of[i as usize] = b;
                 }
                 if !self.join {
+                    let o3_u8 = (self.chains || self.c.context().level >= 3)
+                        && inst.r#type.kind() == TypeKind::U8;
                     if inst.op == Opcode::Select {
-                        changed = (inst.r#type.kind() == TypeKind::I64
-                            && self.merge_select(b, before, i)?)
-                            || self.merge_nested(b, before, i)?
+                        changed = match inst.r#type.kind() {
+                            TypeKind::I1 => self.boolean_select(i),
+                            TypeKind::U8 if o3_u8 => {
+                                self.merge_u8_select(b, before, i)? || self.boolean_select(i)
+                            }
+                            TypeKind::I64 => self.merge_select(b, before, i)?,
+                            _ => false,
+                        } || self.merge_nested(b, before, i)?
                             || self.move_bit(b, before, i)?
                             || changed;
-                    } else if inst.op == Opcode::Binary && BinaryOp(inst.sub) == BinaryOp::Or {
-                        changed = self.unite_masks(b, before, i)? || changed;
+                    } else if inst.op == Opcode::Binary {
+                        let op = BinaryOp(inst.sub);
+                        if (inst.r#type.kind() == TypeKind::I1 || o3_u8)
+                            && matches!(op, BinaryOp::And | BinaryOp::Or)
+                        {
+                            changed = self.merge_boolean(b, before, i)? || changed;
+                        } else if op == BinaryOp::Or {
+                            changed = self.unite_masks(b, before, i)? || changed;
+                        }
                     }
                 }
                 before = i;
                 i = self.c.body().instructions[i as usize].next;
             }
             if self.touched[b as usize] == 0 {
-                changed = self.merge_branches(b)? || changed;
+                changed = (self.join && self.move_recheck(b).is_some())
+                    || self.merge_branches(b)?
+                    || changed;
             }
         }
         if changed {
@@ -1598,16 +2921,25 @@ impl Drop for TestMerging<'_, '_> {
     }
 }
 pub fn merge_value_tests(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    let mut merging = TestMerging::new(context, false);
+    let mut merging = TestMerging::new(context, false, false);
     merging.run()
 }
 pub fn join_branch_tests(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    let mut merging = TestMerging::new(context, true);
+    let mut merging = TestMerging::new(context, true, false);
     merging.run()
 }
 pub static MERGE_VALUE_TESTS: PassFunction = PassFunction {
     run: merge_value_tests,
 };
+pub(super) static MERGE_VALUE_TESTS_O3: PassFunction = PassFunction {
+    run: |context| TestMerging::new(context, false, true).run(),
+};
 pub static JOIN_BRANCH_TESTS: PassFunction = PassFunction {
     run: join_branch_tests,
 };
+pub(super) static JOIN_BRANCH_TESTS_O3: PassFunction = PassFunction {
+    run: |context| TestMerging::new(context, true, true).run(),
+};
+
+#[path = "test_merging/boolean.rs"]
+mod boolean;

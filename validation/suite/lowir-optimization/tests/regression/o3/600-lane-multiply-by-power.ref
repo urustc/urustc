@@ -5,51 +5,50 @@ function @scale(%x : ptr, %out : ptr, %n : i64) -> void [binding=strong] {
 
   block ^loop_preheader_1:
     %t2 = cmp uge i64 %n, 8
-    %t3 = binary and i64 %any, %t2
-    branch %t3, ^loop_preheader_2, ^loop_preheader_6
+    branch %t2, ^loop_preheader_2, ^loop_preheader_6
 
   block ^loop_preheader_2:
-    %t4 = binary mul i64 %n, 4
-    %t5 = index i8 %x, %t4
-    %t6 = index i8 %out, %t4
-    %t7 = cmp ule ptr %t5, %out
-    %t8 = cmp ule ptr %t6, %x
-    %t9 = binary or i64 %t7, %t8
-    branch %t9, ^loop_preheader_3, ^loop_preheader_6
+    %t3 = binary mul i64 %n, 4
+    %t4 = index i8 %x, %t3
+    %t5 = index i8 %out, %t3
+    %t6 = cmp ule ptr %t4, %out
+    %t7 = cmp ule ptr %t5, %x
+    %t8 = binary or i64 %t6, %t7
+    branch %t8, ^loop_preheader_3, ^loop_preheader_6
 
   block ^loop_preheader_3:
-    %t10 = binary add i64 %n, -8
+    %t9 = binary add i64 %n, -8
     jump ^wide_loop_4
 
   block ^wide_loop_4:
-    %t11 = phi i64 [^loop_preheader_3: 0, ^wide_loop_4: %t23]
-    %t12 = index i32 %x, %t11
-    %t13 = load v128 %t12
-    %t14 = vector pslldi %t13, 3
-    %t15 = vector paddd %t13, %t14
-    %t16 = index i32 %out, %t11
-    store v128 %t15, %t16
-    %t17 = binary add nowrap i64 %t11, 4
-    %t18 = index i32 %x, %t17
-    %t19 = load v128 %t18
-    %t20 = vector pslldi %t19, 3
-    %t21 = vector paddd %t19, %t20
-    %t22 = index i32 %out, %t17
-    store v128 %t21, %t22
-    %t23 = binary add nowrap i64 %t11, 8
-    %t24 = cmp le i64 %t23, %t10
-    branch %t24, ^wide_loop_4, ^loop_exit_5
+    %t10 = phi i64 [^loop_preheader_3: 0, ^wide_loop_4: %t22]
+    %t11 = index i32 %x, %t10
+    %t12 = load v128 %t11
+    %t13 = vector pslldi %t12, 3
+    %t14 = vector paddd %t12, %t13
+    %t15 = index i32 %out, %t10
+    store v128 %t14, %t15
+    %t16 = binary add nowrap i64 %t10, 4
+    %t17 = index i32 %x, %t16
+    %t18 = load v128 %t17
+    %t19 = vector pslldi %t18, 3
+    %t20 = vector paddd %t18, %t19
+    %t21 = index i32 %out, %t16
+    store v128 %t20, %t21
+    %t22 = binary add nowrap i64 %t10, 8
+    %t23 = cmp le i64 %t22, %t9
+    branch %t23, ^wide_loop_4, ^loop_exit_5
 
   block ^loop_exit_5:
-    %t25 = cmp lt i64 %t23, %n
-    branch %t25, ^loop_preheader_6, ^done
+    %t24 = cmp lt i64 %t22, %n
+    branch %t24, ^loop_preheader_6, ^done
 
   block ^loop_preheader_6:
-    %t26 = phi i64 [^loop_preheader_1: 0, ^loop_preheader_2: 0, ^loop_exit_5: %t23]
+    %t25 = phi i64 [^loop_preheader_1: 0, ^loop_preheader_2: 0, ^loop_exit_5: %t22]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_6: %t26, ^body: %next]
+    %i = phi i64 [^loop_preheader_6: %t25, ^body: %next]
     %a = index i32 %x, %i
     %c = load typed i32 %a
     %m = binary mul nowrap i32 %c, 8

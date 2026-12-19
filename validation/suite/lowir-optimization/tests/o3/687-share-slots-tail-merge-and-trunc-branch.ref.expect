@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Disjoint match-arm slots unified by SHARE_NONESCAPING_SLOTS should collapse
+# into a single shared drop + sret copyobj tail, and known-zero-upper narrow
+# truncations feeding Branch and Select should be widened away.
+count(/call void @drop_guard/) == 1 in @share_then_tail_merge
+count(/copyobj 72x8/) == 1 in @share_then_tail_merge
+none(/convert trunc u16/) in @branch_and_select_on_trunc_pmovmskb

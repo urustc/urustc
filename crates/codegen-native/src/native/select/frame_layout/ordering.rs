@@ -38,13 +38,73 @@ fn frame_step_applies(inst: &Inst) -> bool {
     false
 }
 
+fn plain_frame_access(inst: &Inst, k: usize) -> Option<(bool, bool)> {
+    match inst.opcode() {
+        Op::Cmp | Op::Test => Some((true, false)),
+        Op::Load | Op::Cmov | Op::Imul => (k == 1).then_some((true, false)),
+        Op::FAdd | Op::FSub | Op::FMul | Op::FDiv | Op::FCmp
+            if matches!(inst.r#type, TypeKind::F32 | TypeKind::F64) =>
+        {
+            (k == 1).then_some((true, false))
+        }
+        Op::Store => (k == 0).then_some((false, true)),
+        Op::FMov => Some(if k == 0 { (false, true) } else { (true, false) }),
+        Op::CopyBytes if inst.flags & MF_COPY_DYNAMIC.0 == 0 => {
+            Some(if k == 0 { (false, true) } else { (true, false) })
+        }
+        Op::ZeroBytes if inst.flags & MF_COPY_DYNAMIC.0 == 0 => (k == 0).then_some((false, true)),
+        Op::Add | Op::Sub | Op::And | Op::Or | Op::Xor | Op::Adc | Op::Sbb => {
+            Some(if k == 0 { (true, true) } else { (true, false) })
+        }
+        _ => None,
+    }
+}
+
+fn byte_mask(offset: u32, bytes: u32) -> u64 {
+    if offset >= 64 || bytes == 0 {
+        return 0;
+    }
+    let width = bytes.min(64 - offset);
+    let bits = if width == 64 {
+        u64::MAX
+    } else {
+        (1u64 << width) - 1
+    };
+    bits << offset
+}
+
 fn access_bytes<const WORD_BYTES: u32>(inst: &Inst) -> u32 {
     let op = inst.opcode();
     if (op == Op::CopyBytes || op == Op::ZeroBytes) && inst.flags & MF_COPY_DYNAMIC.0 == 0 {
         return inst.aux;
     }
-    if op == Op::Lea || inst.r#type == TypeKind::Void {
+    if op == Op::Lea {
         return 1;
+    }
+    if op == Op::Cmov {
+        return WORD_BYTES;
+    }
+    if inst.r#type == TypeKind::Void {
+        return if matches!(
+            op,
+            Op::Load
+                | Op::Store
+                | Op::Cmp
+                | Op::Test
+                | Op::Add
+                | Op::Sub
+                | Op::And
+                | Op::Or
+                | Op::Xor
+                | Op::Adc
+                | Op::Sbb
+                | Op::Imul
+                | Op::FMov
+        ) {
+            WORD_BYTES
+        } else {
+            1
+        };
     }
     if inst.r#type == TypeKind::F80 {
         return 10;
@@ -406,23 +466,28 @@ enum FrameAccessKind {
 struct FrameAccess {
     kind: FrameAccessKind,
     index: u32,
+    offset: u32,
     bytes: u32,
 }
 #[derive(Default)]
 struct FrameScan {
     whole: Vec<u8>,
     extent: Vec<u32>,
+    read_mask: Vec<u64>,
     first: Vec<u32>,
     next: Vec<u32>,
     next_first: Vec<u32>,
     accesses: Vec<FrameAccess>,
+    conflicts: Vec<(u32, u32)>,
 }
 impl Drop for FrameScan {
     fn drop(&mut self) {
+        drop(std::mem::take(&mut self.conflicts));
         drop(std::mem::take(&mut self.accesses));
         drop(std::mem::take(&mut self.next_first));
         drop(std::mem::take(&mut self.next));
         drop(std::mem::take(&mut self.first));
+        drop(std::mem::take(&mut self.read_mask));
         drop(std::mem::take(&mut self.extent));
         drop(std::mem::take(&mut self.whole));
     }
@@ -431,6 +496,7 @@ fn scan_frame<const WORD_BYTES: u32>(
     f: &Function,
     index: &FrameObjectIndex,
     scan: &mut FrameScan,
+    o2_plus: bool,
 ) -> Result<bool, BadAlloc> {
     let objects = index.objects();
     let blocks = f.blocks.len() as u32;
@@ -463,25 +529,41 @@ fn scan_frame<const WORD_BYTES: u32>(
                 continue;
             }
             add_successors(f, inst, &mut scan.next)?;
-            let plain = op == Op::Load
-                || op == Op::Store
-                || op == Op::Cmp
-                || op == Op::Test
-                || op == Op::FMov
-                || ((op == Op::CopyBytes || op == Op::ZeroBytes)
-                    && inst.flags & MF_COPY_DYNAMIC.0 == 0);
-            let writes = op != Op::Cmp && op != Op::Test && op != Op::Load;
             for k in (0..inst.nops as usize).rev() {
                 let operand = &inst.ops[k];
                 if !frame_operand(operand) {
                     continue;
                 }
                 let direct = operand.index == kNoReg && operand.reg == kFrame;
+                let access = if o2_plus {
+                    plain_frame_access(inst, k)
+                } else {
+                    match op {
+                        Op::Cmp | Op::Test => Some((true, false)),
+                        Op::Load => (k == 1).then_some((true, false)),
+                        Op::Store => (k == 0).then_some((false, true)),
+                        Op::FMov => Some(if k == 0 { (false, true) } else { (true, false) }),
+                        Op::CopyBytes if inst.flags & MF_COPY_DYNAMIC.0 == 0 => {
+                            Some(if k == 0 { (false, true) } else { (true, false) })
+                        }
+                        Op::ZeroBytes if inst.flags & MF_COPY_DYNAMIC.0 == 0 => {
+                            (k == 0).then_some((false, true))
+                        }
+                        _ => None,
+                    }
+                };
                 let o = index.find(operand.disp);
                 let bytes = access_bytes::<WORD_BYTES>(inst);
-                if o == kNoId || !direct || !plain {
+                let Some((reads, writes)) = access else {
                     leave(operand.disp, &mut scan.whole);
                     if (!direct || op == Op::Lea) && operand.disp > i32::MIN {
+                        leave(operand.disp - 1, &mut scan.whole);
+                    }
+                    continue;
+                };
+                if o == kNoId || !direct {
+                    leave(operand.disp, &mut scan.whole);
+                    if !direct && operand.disp > i32::MIN {
                         leave(operand.disp - 1, &mut scan.whole);
                     }
                     continue;
@@ -497,25 +579,69 @@ fn scan_frame<const WORD_BYTES: u32>(
                     scan.whole[past as usize] = 0;
                     at = end_of(past);
                 }
-                if operand.disp != objects[o as usize].offset || inst.flags & MF_VOLATILE.0 != 0 {
+                if (!o2_plus && operand.disp != objects[o as usize].offset)
+                    || inst.flags & MF_VOLATILE.0 != 0
+                {
                     scan.whole[o as usize] = 0;
                 }
                 if scan.whole[o as usize] == 0 {
                     continue;
                 }
-                scan.extent[o as usize] = scan.extent[o as usize].max(bytes);
-                vector::push(
-                    &mut scan.accesses,
-                    FrameAccess {
-                        kind: if writes && k == 0 {
-                            FrameAccessKind::Write
-                        } else {
-                            FrameAccessKind::Read
+                let offset = (operand.disp - objects[o as usize].offset) as u32;
+                if reads {
+                    scan.extent[o as usize] =
+                        scan.extent[o as usize].max(offset.wrapping_add(bytes));
+                    if o2_plus && objects[o as usize].bytes <= 64 {
+                        scan.read_mask[o as usize] |= byte_mask(offset, bytes);
+                    }
+                    vector::push(
+                        &mut scan.accesses,
+                        FrameAccess {
+                            kind: FrameAccessKind::Read,
+                            index: o,
+                            offset,
+                            bytes,
                         },
-                        index: o,
-                        bytes,
-                    },
-                )?;
+                    )?;
+                }
+                if writes {
+                    if !o2_plus {
+                        scan.extent[o as usize] = scan.extent[o as usize].max(bytes);
+                    }
+                    vector::push(
+                        &mut scan.accesses,
+                        FrameAccess {
+                            kind: if !reads && offset == 0 {
+                                FrameAccessKind::Write
+                            } else {
+                                FrameAccessKind::PartWrite
+                            },
+                            index: o,
+                            offset,
+                            bytes,
+                        },
+                    )?;
+                }
+            }
+            if op == Op::CopyBytes
+                && inst.flags & MF_COPY_DYNAMIC.0 == 0
+                && inst.nops >= 2
+                && frame_operand(&inst.ops[0])
+                && frame_operand(&inst.ops[1])
+                && inst.ops[0].reg == kFrame
+                && inst.ops[0].index == kNoReg
+                && inst.ops[1].reg == kFrame
+                && inst.ops[1].index == kNoReg
+            {
+                let o_dst = index.find(inst.ops[0].disp);
+                let o_src = index.find(inst.ops[1].disp);
+                if o_dst != kNoId && o_src != kNoId && o_dst != o_src {
+                    let dst_off = inst.ops[0].disp - objects[o_dst as usize].offset;
+                    let src_off = inst.ops[1].disp - objects[o_src as usize].offset;
+                    if dst_off != src_off {
+                        vector::push(&mut scan.conflicts, (o_dst, o_src))?;
+                    }
+                }
             }
             if inst.eh != 0 {
                 if inst.eh as usize > f.eh.landings.len()
@@ -528,6 +654,7 @@ fn scan_frame<const WORD_BYTES: u32>(
                     FrameAccess {
                         kind: FrameAccessKind::Landing,
                         index: f.eh.landings[(inst.eh - 1) as usize].pad,
+                        offset: 0,
                         bytes: 0,
                     },
                 )?;
@@ -541,6 +668,7 @@ fn scan_frame<const WORD_BYTES: u32>(
 pub fn share_frame_objects(
     f: &mut Function,
     objects: &mut Vec<FrameObject>,
+    o2_plus: bool,
 ) -> Result<u32, BadAlloc> {
     if objects.len() < 2 || f.stack_size == 0 || f.variadic || f.eh_records_pushed {
         return Ok(0);
@@ -552,12 +680,13 @@ pub fn share_frame_objects(
     let mut scan = FrameScan::default();
     vector::assign(&mut scan.whole, n as usize, 1)?;
     vector::assign(&mut scan.extent, n as usize, 0)?;
+    vector::assign(&mut scan.read_mask, n as usize, 0)?;
     vector::assign(&mut scan.first, blocks.wrapping_add(1) as usize, 0)?;
     vector::assign(&mut scan.next_first, blocks.wrapping_add(1) as usize, 0)?;
     if !if f.word_bytes == 4 {
-        scan_frame::<4>(f, &index, &mut scan)
+        scan_frame::<4>(f, &index, &mut scan, o2_plus)
     } else {
-        scan_frame::<8>(f, &index, &mut scan)
+        scan_frame::<8>(f, &index, &mut scan, o2_plus)
     }? {
         return Ok(0);
     }
@@ -589,7 +718,9 @@ pub fn share_frame_objects(
                 if scan.whole[a.index as usize] == 0 {
                     continue;
                 }
-                if a.kind == FrameAccessKind::Write && a.bytes < scan.extent[a.index as usize] {
+                if a.kind == FrameAccessKind::Write
+                    && (a.offset != 0 || a.bytes < scan.extent[a.index as usize])
+                {
                     a.kind = FrameAccessKind::PartWrite;
                 }
                 a.index = number[a.index as usize];
@@ -605,39 +736,79 @@ pub fn share_frame_objects(
     vector::resize(&mut live, words as usize, 0u64)?;
     let mut meets = Vec::new();
     vector::resize(&mut meets, count as usize * words as usize, 0u64)?;
-    let walk =
-        |b: usize, meet: bool, live: &mut Vec<u64>, live_in: &Vec<u64>, meets: &mut Vec<u64>| {
-            live.fill(0);
-            for k in scan.next_first[b]..scan.next_first[b + 1] {
-                if scan.next[k as usize] < blocks {
-                    for w in 0..words as usize {
-                        live[w] |= live_in[scan.next[k as usize] as usize * words as usize + w];
-                    }
+    let mut killed = Vec::new();
+    vector::resize(&mut killed, count as usize, 0u64)?;
+    let mut dirty = Vec::new();
+    let walk = |b: usize,
+                meet: bool,
+                live: &mut Vec<u64>,
+                live_in: &Vec<u64>,
+                meets: &mut Vec<u64>,
+                killed: &mut Vec<u64>,
+                dirty: &mut Vec<u32>|
+     -> Result<(), BadAlloc> {
+        live.fill(0);
+        for &x in dirty.iter() {
+            killed[x as usize] = 0;
+        }
+        dirty.clear();
+        for k in scan.next_first[b]..scan.next_first[b + 1] {
+            if scan.next[k as usize] < blocks {
+                for w in 0..words as usize {
+                    live[w] |= live_in[scan.next[k as usize] as usize * words as usize + w];
                 }
             }
-            for k in (first[b]..first[b + 1]).rev() {
-                let a = &accesses[k as usize];
-                if a.kind == FrameAccessKind::Landing {
-                    for w in 0..words as usize {
-                        live[w] |= live_in[a.index as usize * words as usize + w];
-                    }
-                    continue;
+        }
+        for k in (first[b]..first[b + 1]).rev() {
+            let a = &accesses[k as usize];
+            if a.kind == FrameAccessKind::Landing {
+                let pad = a.index as usize * words as usize;
+                for w in 0..words as usize {
+                    live[w] |= live_in[pad + w];
                 }
-                let bit = 1u64 << (a.index % 64);
-                if a.kind == FrameAccessKind::Read {
-                    live[(a.index / 64) as usize] |= bit;
-                    continue;
-                }
-                if meet {
-                    for w in 0..words as usize {
-                        meets[a.index as usize * words as usize + w] |= live[w];
+                for &x in dirty.iter() {
+                    if (live_in[pad + (x / 64) as usize] >> (x % 64)) & 1 != 0 {
+                        killed[x as usize] = 0;
                     }
                 }
-                if a.kind == FrameAccessKind::Write {
-                    live[(a.index / 64) as usize] &= !bit;
+                continue;
+            }
+            let x = a.index;
+            let orig = members[x as usize] as usize;
+            let bit = 1u64 << (x % 64);
+            if a.kind == FrameAccessKind::Read {
+                live[(x / 64) as usize] |= bit;
+                if killed[x as usize] != 0 && objects[orig].bytes <= 64 {
+                    killed[x as usize] &= !byte_mask(a.offset, a.bytes);
+                }
+                continue;
+            }
+            if meet {
+                for w in 0..words as usize {
+                    meets[x as usize * words as usize + w] |= live[w];
                 }
             }
-        };
+            if a.kind == FrameAccessKind::Write {
+                live[(x / 64) as usize] &= !bit;
+                if o2_plus && objects[orig].bytes <= 64 {
+                    if killed[x as usize] == 0 {
+                        vector::push(dirty, x)?;
+                    }
+                    killed[x as usize] |= byte_mask(a.offset, a.bytes);
+                }
+            } else if o2_plus && objects[orig].bytes <= 64 {
+                if killed[x as usize] == 0 {
+                    vector::push(dirty, x)?;
+                }
+                killed[x as usize] |= byte_mask(a.offset, a.bytes);
+                let need = scan.read_mask[orig];
+                if (killed[x as usize] & need) == need {
+                    live[(x / 64) as usize] &= !bit;
+                }
+            }
+        }
+        Ok(())
+    };
     let mut sweeps = 0;
     let mut changed = true;
     while changed {
@@ -646,7 +817,15 @@ pub fn share_frame_objects(
         }
         changed = false;
         for b in (0..blocks as usize).rev() {
-            walk(b, false, &mut live, &live_in, &mut meets);
+            walk(
+                b,
+                false,
+                &mut live,
+                &live_in,
+                &mut meets,
+                &mut killed,
+                &mut dirty,
+            )?;
             let row = &mut live_in[b * words as usize..(b + 1) * words as usize];
             if live.as_slice() != row {
                 row.copy_from_slice(&live);
@@ -656,18 +835,17 @@ pub fn share_frame_objects(
         sweeps += 1;
     }
     for b in 0..blocks as usize {
-        walk(b, true, &mut live, &live_in, &mut meets);
+        walk(
+            b,
+            true,
+            &mut live,
+            &live_in,
+            &mut meets,
+            &mut killed,
+            &mut dirty,
+        )?;
     }
-    for x in 0..count {
-        for w in 0..words {
-            let mut rest = meets[x as usize * words as usize + w as usize];
-            while rest != 0 {
-                let y = 64 * w + rest.trailing_zeros();
-                meets[y as usize * words as usize + (x / 64) as usize] |= 1u64 << (x % 64);
-                rest &= rest - 1;
-            }
-        }
-    }
+    complete_interference(&scan, &number, &mut meets, count, words);
     let mut order = Vec::new();
     vector::resize(&mut order, count as usize, 0u32)?;
     let mut leaders = Vec::new();
@@ -709,6 +887,54 @@ pub fn share_frame_objects(
     if shared == 0 {
         return Ok(0);
     }
+    relocate_frame_objects(f, objects, &index, &into, o2_plus);
+    compact_frame_objects(objects, &into);
+    Ok(shared)
+}
+fn compact_frame_objects(objects: &mut Vec<FrameObject>, into: &[u32]) {
+    let n = objects.len();
+    let mut left = 0usize;
+    for k in 0..n {
+        if into[k] == kNoId {
+            objects[left] = objects[k];
+            left += 1;
+        }
+    }
+    objects.truncate(left);
+}
+fn complete_interference(
+    scan: &FrameScan,
+    number: &[u32],
+    meets: &mut [u64],
+    count: u32,
+    words: u32,
+) {
+    for &(o_dst, o_src) in &scan.conflicts {
+        let x_dst = number[o_dst as usize];
+        let x_src = number[o_src as usize];
+        if x_dst != kNoId && x_src != kNoId && x_dst != x_src {
+            meets[x_dst as usize * words as usize + (x_src / 64) as usize] |= 1u64 << (x_src % 64);
+            meets[x_src as usize * words as usize + (x_dst / 64) as usize] |= 1u64 << (x_dst % 64);
+        }
+    }
+    for x in 0..count {
+        for w in 0..words {
+            let mut rest = meets[x as usize * words as usize + w as usize];
+            while rest != 0 {
+                let y = 64 * w + rest.trailing_zeros();
+                meets[y as usize * words as usize + (x / 64) as usize] |= 1u64 << (x % 64);
+                rest &= rest - 1;
+            }
+        }
+    }
+}
+fn relocate_frame_objects(
+    f: &mut Function,
+    objects: &[FrameObject],
+    index: &FrameObjectIndex,
+    into: &[u32],
+    o2_plus: bool,
+) {
     let relocate = |disp: &mut i32| {
         let o = index.find(*disp);
         if o != kNoId && into[o as usize] != kNoId {
@@ -727,21 +953,29 @@ pub fn share_frame_objects(
             }
             k += 1;
         }
+        if o2_plus
+            && inst.opcode() == Op::CopyBytes
+            && inst.flags & (MF_COPY_DYNAMIC.0 | MF_VOLATILE.0) == 0
+            && inst.nops >= 2
+            && frame_operand(&inst.ops[0])
+            && frame_operand(&inst.ops[1])
+            && inst.ops[0].reg == kFrame
+            && inst.ops[1].reg == kFrame
+            && inst.ops[0].index == kNoReg
+            && inst.ops[1].index == kNoReg
+            && inst.ops[0].disp == inst.ops[1].disp
+        {
+            inst.op = Op::Nop;
+            inst.nops = 0;
+            inst.ops[0] = Operand::default();
+            inst.ops[1] = Operand::default();
+        }
     }
     for binding in &mut f.bindings {
         if binding.offset < 0 {
             relocate(&mut binding.offset);
         }
     }
-    let mut left = 0usize;
-    for k in 0..n as usize {
-        if into[k] == kNoId {
-            objects[left] = objects[k];
-            left += 1;
-        }
-    }
-    objects.truncate(left);
-    Ok(shared)
 }
 
 fn order_frame_at_width<const WORD_BYTES: u32>(

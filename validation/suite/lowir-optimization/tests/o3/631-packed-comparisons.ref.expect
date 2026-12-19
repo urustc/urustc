@@ -1,0 +1,21 @@
+# explicit-outcomes
+
+# Compare the two loaded words once. The high bits are significant too.
+count(load) == 2 in @equal
+count(cmp) == 1 in @equal
+none(branch) in @equal
+none(binary ushr) in @equal
+
+# Both halves lead to the same result when they differ.
+count(cmp) == 1 in @different
+none(branch) in @different
+
+# Leave the reserved byte and the high 24 bits out of their respective tests.
+count(cmp) == 1 in @gap
+none(branch) in @gap
+count(cmp) == 1 in @low40
+none(branch) in @low40
+
+# Only the sign and the low byte matter, including for negative inputs.
+count(cmp) == 1 in @sign
+none(branch) in @sign

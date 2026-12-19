@@ -1,0 +1,12 @@
+# explicit-outcomes
+# Thread duplicate pair comparisons, fold dominating pair comparisons,
+# merge redundant same-pair OR compares and cancel index-copy differences
+# while keeping cross-sign comparisons distinct.
+count(cmp) == 2 in @thread_vec_push
+none(call @trap_hook) in @dom_pair_fold
+count(cmp) == 1 in @dom_pair_fold
+count(cmp) == 1 in @merge_or_cmp
+none(binary or) in @merge_or_cmp
+none(binary sub) in @sub_index_diff
+none(index) in @sub_index_diff
+count(cmp) == 2 in @cross_sign_guard

@@ -1,0 +1,2059 @@
+global @word0 : obj<3x1> [storage=readonly, binding=internal] = {
+  u8 97
+  u8 97
+  u8 97
+}
+global @word1 : obj<4x1> [storage=readonly, binding=internal] = {
+  u8 104
+  u8 107
+  u8 98
+  u8 97
+}
+global @word2 : obj<5x1> [storage=readonly, binding=internal] = {
+  u8 111
+  u8 114
+  u8 117
+  u8 99
+  u8 97
+}
+global @word3 : obj<6x1> [storage=readonly, binding=internal] = {
+  u8 118
+  u8 121
+  u8 98
+  u8 101
+  u8 100
+  u8 97
+}
+global @word4 : obj<7x1> [storage=readonly, binding=internal] = {
+  u8 99
+  u8 102
+  u8 105
+  u8 108
+  u8 111
+  u8 101
+  u8 97
+}
+global @word5 : obj<8x1> [storage=readonly, binding=internal] = {
+  u8 106
+  u8 109
+  u8 112
+  u8 115
+  u8 118
+  u8 121
+  u8 102
+  u8 97
+}
+global @word6 : obj<9x1> [storage=readonly, binding=internal] = {
+  u8 113
+  u8 116
+  u8 119
+  u8 122
+  u8 99
+  u8 102
+  u8 105
+  u8 103
+  u8 97
+}
+global @word7 : obj<10x1> [storage=readonly, binding=internal] = {
+  u8 120
+  u8 97
+  u8 100
+  u8 103
+  u8 106
+  u8 109
+  u8 112
+  u8 115
+  u8 104
+  u8 97
+}
+global @word8 : obj<3x1> [storage=readonly, binding=internal] = {
+  u8 101
+  u8 105
+  u8 97
+}
+global @word9 : obj<4x1> [storage=readonly, binding=internal] = {
+  u8 108
+  u8 111
+  u8 106
+  u8 97
+}
+global @word10 : obj<5x1> [storage=readonly, binding=internal] = {
+  u8 115
+  u8 118
+  u8 121
+  u8 107
+  u8 97
+}
+global @word11 : obj<6x1> [storage=readonly, binding=internal] = {
+  u8 122
+  u8 99
+  u8 102
+  u8 105
+  u8 108
+  u8 97
+}
+global @word12 : obj<7x1> [storage=readonly, binding=internal] = {
+  u8 103
+  u8 106
+  u8 109
+  u8 112
+  u8 115
+  u8 109
+  u8 97
+}
+global @word13 : obj<8x1> [storage=readonly, binding=internal] = {
+  u8 110
+  u8 113
+  u8 116
+  u8 119
+  u8 122
+  u8 99
+  u8 110
+  u8 97
+}
+global @word14 : obj<9x1> [storage=readonly, binding=internal] = {
+  u8 117
+  u8 120
+  u8 97
+  u8 100
+  u8 103
+  u8 106
+  u8 109
+  u8 111
+  u8 97
+}
+global @word15 : obj<10x1> [storage=readonly, binding=internal] = {
+  u8 98
+  u8 101
+  u8 104
+  u8 107
+  u8 110
+  u8 113
+  u8 116
+  u8 119
+  u8 112
+  u8 97
+}
+global @word16 : obj<3x1> [storage=readonly, binding=internal] = {
+  u8 105
+  u8 113
+  u8 97
+}
+global @word17 : obj<4x1> [storage=readonly, binding=internal] = {
+  u8 112
+  u8 115
+  u8 114
+  u8 97
+}
+global @word18 : obj<5x1> [storage=readonly, binding=internal] = {
+  u8 119
+  u8 122
+  u8 99
+  u8 115
+  u8 97
+}
+global @word19 : obj<6x1> [storage=readonly, binding=internal] = {
+  u8 100
+  u8 103
+  u8 106
+  u8 109
+  u8 116
+  u8 97
+}
+global @word20 : obj<7x1> [storage=readonly, binding=internal] = {
+  u8 107
+  u8 110
+  u8 113
+  u8 116
+  u8 119
+  u8 117
+  u8 97
+}
+global @word21 : obj<8x1> [storage=readonly, binding=internal] = {
+  u8 114
+  u8 117
+  u8 120
+  u8 97
+  u8 100
+  u8 103
+  u8 118
+  u8 97
+}
+global @word22 : obj<9x1> [storage=readonly, binding=internal] = {
+  u8 121
+  u8 98
+  u8 101
+  u8 104
+  u8 107
+  u8 110
+  u8 113
+  u8 119
+  u8 97
+}
+global @word23 : obj<10x1> [storage=readonly, binding=internal] = {
+  u8 102
+  u8 105
+  u8 108
+  u8 111
+  u8 114
+  u8 117
+  u8 120
+  u8 97
+  u8 120
+  u8 97
+}
+global @word24 : obj<3x1> [storage=readonly, binding=internal] = {
+  u8 109
+  u8 121
+  u8 97
+}
+global @word25 : obj<4x1> [storage=readonly, binding=internal] = {
+  u8 116
+  u8 119
+  u8 122
+  u8 97
+}
+global @word26 : obj<5x1> [storage=readonly, binding=internal] = {
+  u8 97
+  u8 100
+  u8 103
+  u8 97
+  u8 98
+}
+global @word27 : obj<6x1> [storage=readonly, binding=internal] = {
+  u8 104
+  u8 107
+  u8 110
+  u8 113
+  u8 98
+  u8 98
+}
+global @word28 : obj<7x1> [storage=readonly, binding=internal] = {
+  u8 111
+  u8 114
+  u8 117
+  u8 120
+  u8 97
+  u8 99
+  u8 98
+}
+global @word29 : obj<8x1> [storage=readonly, binding=internal] = {
+  u8 118
+  u8 121
+  u8 98
+  u8 101
+  u8 104
+  u8 107
+  u8 100
+  u8 98
+}
+global @word30 : obj<9x1> [storage=readonly, binding=internal] = {
+  u8 99
+  u8 102
+  u8 105
+  u8 108
+  u8 111
+  u8 114
+  u8 117
+  u8 101
+  u8 98
+}
+global @word31 : obj<10x1> [storage=readonly, binding=internal] = {
+  u8 106
+  u8 109
+  u8 112
+  u8 115
+  u8 118
+  u8 121
+  u8 98
+  u8 101
+  u8 102
+  u8 98
+}
+global @word32 : obj<3x1> [storage=readonly, binding=internal] = {
+  u8 113
+  u8 103
+  u8 98
+}
+global @word33 : obj<4x1> [storage=readonly, binding=internal] = {
+  u8 120
+  u8 97
+  u8 104
+  u8 98
+}
+global @word34 : obj<5x1> [storage=readonly, binding=internal] = {
+  u8 101
+  u8 104
+  u8 107
+  u8 105
+  u8 98
+}
+global @word35 : obj<6x1> [storage=readonly, binding=internal] = {
+  u8 108
+  u8 111
+  u8 114
+  u8 117
+  u8 106
+  u8 98
+}
+global @word36 : obj<7x1> [storage=readonly, binding=internal] = {
+  u8 115
+  u8 118
+  u8 121
+  u8 98
+  u8 101
+  u8 107
+  u8 98
+}
+global @word37 : obj<8x1> [storage=readonly, binding=internal] = {
+  u8 122
+  u8 99
+  u8 102
+  u8 105
+  u8 108
+  u8 111
+  u8 108
+  u8 98
+}
+global @word38 : obj<9x1> [storage=readonly, binding=internal] = {
+  u8 103
+  u8 106
+  u8 109
+  u8 112
+  u8 115
+  u8 118
+  u8 121
+  u8 109
+  u8 98
+}
+global @word39 : obj<10x1> [storage=readonly, binding=internal] = {
+  u8 110
+  u8 113
+  u8 116
+  u8 119
+  u8 122
+  u8 99
+  u8 102
+  u8 105
+  u8 110
+  u8 98
+}
+
+function @classify(%text : ptr, %length : i64) -> i32 {
+  block ^entry:
+    %is0 = cmp eq i64 %length, 3
+    branch %is0, ^unrolled_1, ^try1
+
+  block ^unrolled_1:
+    %t2 = load u8 %text
+    %t3 = cmp eq u8 %t2, 97
+    branch %t3, ^unrolled_2, ^try1
+
+  block ^unrolled_2:
+    %t4 = index u8 %text, 1
+    %t5 = load u8 %t4
+    %t6 = cmp eq u8 %t5, 97
+    branch %t6, ^unrolled_3, ^try1
+
+  block ^unrolled_3:
+    %t7 = index u8 %text, 2
+    %t8 = load u8 %t7
+    %t9 = cmp eq u8 %t8, 97
+    branch %t9, ^unrolled_4, ^try1
+
+  block ^unrolled_4:
+    jump ^exit
+
+  block ^try1:
+    %is1 = cmp eq i64 %length, 4
+    branch %is1, ^unrolled_6, ^try2
+
+  block ^unrolled_6:
+    %t11 = load u8 %text
+    %t12 = cmp eq u8 %t11, 104
+    branch %t12, ^unrolled_7, ^try2
+
+  block ^unrolled_7:
+    %t13 = index u8 %text, 1
+    %t14 = load u8 %t13
+    %t15 = cmp eq u8 %t14, 107
+    branch %t15, ^unrolled_8, ^try2
+
+  block ^unrolled_8:
+    %t16 = index u8 %text, 2
+    %t17 = load u8 %t16
+    %t18 = cmp eq u8 %t17, 98
+    branch %t18, ^unrolled_9, ^try2
+
+  block ^unrolled_9:
+    %t19 = index u8 %text, 3
+    %t20 = load u8 %t19
+    %t21 = cmp eq u8 %t20, 97
+    branch %t21, ^unrolled_10, ^try2
+
+  block ^unrolled_10:
+    jump ^exit
+
+  block ^try2:
+    %is2 = cmp eq i64 %length, 5
+    branch %is2, ^unrolled_12, ^try3
+
+  block ^unrolled_12:
+    %t23 = load u8 %text
+    %t24 = cmp eq u8 %t23, 111
+    branch %t24, ^unrolled_13, ^try3
+
+  block ^unrolled_13:
+    %t25 = index u8 %text, 1
+    %t26 = load u8 %t25
+    %t27 = cmp eq u8 %t26, 114
+    branch %t27, ^unrolled_14, ^try3
+
+  block ^unrolled_14:
+    %t28 = index u8 %text, 2
+    %t29 = load u8 %t28
+    %t30 = cmp eq u8 %t29, 117
+    branch %t30, ^unrolled_15, ^try3
+
+  block ^unrolled_15:
+    %t31 = index u8 %text, 3
+    %t32 = load u8 %t31
+    %t33 = cmp eq u8 %t32, 99
+    branch %t33, ^unrolled_16, ^try3
+
+  block ^unrolled_16:
+    %t34 = index u8 %text, 4
+    %t35 = load u8 %t34
+    %t36 = cmp eq u8 %t35, 97
+    branch %t36, ^unrolled_17, ^try3
+
+  block ^unrolled_17:
+    jump ^exit
+
+  block ^try3:
+    %is3 = cmp eq i64 %length, 6
+    branch %is3, ^unrolled_19, ^try4
+
+  block ^unrolled_19:
+    %t38 = load u8 %text
+    %t39 = cmp eq u8 %t38, 118
+    branch %t39, ^unrolled_20, ^try4
+
+  block ^unrolled_20:
+    %t40 = index u8 %text, 1
+    %t41 = load u8 %t40
+    %t42 = cmp eq u8 %t41, 121
+    branch %t42, ^unrolled_21, ^try4
+
+  block ^unrolled_21:
+    %t43 = index u8 %text, 2
+    %t44 = load u8 %t43
+    %t45 = cmp eq u8 %t44, 98
+    branch %t45, ^unrolled_22, ^try4
+
+  block ^unrolled_22:
+    %t46 = index u8 %text, 3
+    %t47 = load u8 %t46
+    %t48 = cmp eq u8 %t47, 101
+    branch %t48, ^unrolled_23, ^try4
+
+  block ^unrolled_23:
+    %t49 = index u8 %text, 4
+    %t50 = load u8 %t49
+    %t51 = cmp eq u8 %t50, 100
+    branch %t51, ^unrolled_24, ^try4
+
+  block ^unrolled_24:
+    %t52 = index u8 %text, 5
+    %t53 = load u8 %t52
+    %t54 = cmp eq u8 %t53, 97
+    branch %t54, ^unrolled_25, ^try4
+
+  block ^unrolled_25:
+    jump ^exit
+
+  block ^try4:
+    %is4 = cmp eq i64 %length, 7
+    branch %is4, ^unrolled_27, ^try5
+
+  block ^unrolled_27:
+    %t56 = load u8 %text
+    %t57 = cmp eq u8 %t56, 99
+    branch %t57, ^unrolled_28, ^try5
+
+  block ^unrolled_28:
+    %t58 = index u8 %text, 1
+    %t59 = load u8 %t58
+    %t60 = cmp eq u8 %t59, 102
+    branch %t60, ^unrolled_29, ^try5
+
+  block ^unrolled_29:
+    %t61 = index u8 %text, 2
+    %t62 = load u8 %t61
+    %t63 = cmp eq u8 %t62, 105
+    branch %t63, ^unrolled_30, ^try5
+
+  block ^unrolled_30:
+    %t64 = index u8 %text, 3
+    %t65 = load u8 %t64
+    %t66 = cmp eq u8 %t65, 108
+    branch %t66, ^unrolled_31, ^try5
+
+  block ^unrolled_31:
+    %t67 = index u8 %text, 4
+    %t68 = load u8 %t67
+    %t69 = cmp eq u8 %t68, 111
+    branch %t69, ^unrolled_32, ^try5
+
+  block ^unrolled_32:
+    %t70 = index u8 %text, 5
+    %t71 = load u8 %t70
+    %t72 = cmp eq u8 %t71, 101
+    branch %t72, ^unrolled_33, ^try5
+
+  block ^unrolled_33:
+    %t73 = index u8 %text, 6
+    %t74 = load u8 %t73
+    %t75 = cmp eq u8 %t74, 97
+    branch %t75, ^unrolled_34, ^try5
+
+  block ^unrolled_34:
+    jump ^exit
+
+  block ^try5:
+    %is5 = cmp eq i64 %length, 8
+    branch %is5, ^unrolled_36, ^try6
+
+  block ^unrolled_36:
+    %t77 = load u8 %text
+    %t78 = cmp eq u8 %t77, 106
+    branch %t78, ^unrolled_37, ^try6
+
+  block ^unrolled_37:
+    %t79 = index u8 %text, 1
+    %t80 = load u8 %t79
+    %t81 = cmp eq u8 %t80, 109
+    branch %t81, ^unrolled_38, ^try6
+
+  block ^unrolled_38:
+    %t82 = index u8 %text, 2
+    %t83 = load u8 %t82
+    %t84 = cmp eq u8 %t83, 112
+    branch %t84, ^unrolled_39, ^try6
+
+  block ^unrolled_39:
+    %t85 = index u8 %text, 3
+    %t86 = load u8 %t85
+    %t87 = cmp eq u8 %t86, 115
+    branch %t87, ^unrolled_40, ^try6
+
+  block ^unrolled_40:
+    %t88 = index u8 %text, 4
+    %t89 = load u8 %t88
+    %t90 = cmp eq u8 %t89, 118
+    branch %t90, ^unrolled_41, ^try6
+
+  block ^unrolled_41:
+    %t91 = index u8 %text, 5
+    %t92 = load u8 %t91
+    %t93 = cmp eq u8 %t92, 121
+    branch %t93, ^unrolled_42, ^try6
+
+  block ^unrolled_42:
+    %t94 = index u8 %text, 6
+    %t95 = load u8 %t94
+    %t96 = cmp eq u8 %t95, 102
+    branch %t96, ^unrolled_43, ^try6
+
+  block ^unrolled_43:
+    %t97 = index u8 %text, 7
+    %t98 = load u8 %t97
+    %t99 = cmp eq u8 %t98, 97
+    branch %t99, ^unrolled_44, ^try6
+
+  block ^unrolled_44:
+    jump ^exit
+
+  block ^try6:
+    %is6 = cmp eq i64 %length, 9
+    branch %is6, ^unrolled_46, ^try7
+
+  block ^unrolled_46:
+    %t101 = load u8 %text
+    %t102 = cmp eq u8 %t101, 113
+    branch %t102, ^unrolled_47, ^try7
+
+  block ^unrolled_47:
+    %t103 = index u8 %text, 1
+    %t104 = load u8 %t103
+    %t105 = cmp eq u8 %t104, 116
+    branch %t105, ^unrolled_48, ^try7
+
+  block ^unrolled_48:
+    %t106 = index u8 %text, 2
+    %t107 = load u8 %t106
+    %t108 = cmp eq u8 %t107, 119
+    branch %t108, ^unrolled_49, ^try7
+
+  block ^unrolled_49:
+    %t109 = index u8 %text, 3
+    %t110 = load u8 %t109
+    %t111 = cmp eq u8 %t110, 122
+    branch %t111, ^unrolled_50, ^try7
+
+  block ^unrolled_50:
+    %t112 = index u8 %text, 4
+    %t113 = load u8 %t112
+    %t114 = cmp eq u8 %t113, 99
+    branch %t114, ^unrolled_51, ^try7
+
+  block ^unrolled_51:
+    %t115 = index u8 %text, 5
+    %t116 = load u8 %t115
+    %t117 = cmp eq u8 %t116, 102
+    branch %t117, ^unrolled_52, ^try7
+
+  block ^unrolled_52:
+    %t118 = index u8 %text, 6
+    %t119 = load u8 %t118
+    %t120 = cmp eq u8 %t119, 105
+    branch %t120, ^unrolled_53, ^try7
+
+  block ^unrolled_53:
+    %t121 = index u8 %text, 7
+    %t122 = load u8 %t121
+    %t123 = cmp eq u8 %t122, 103
+    branch %t123, ^unrolled_54, ^try7
+
+  block ^unrolled_54:
+    %t124 = index u8 %text, 8
+    %t125 = load u8 %t124
+    %t126 = cmp eq u8 %t125, 97
+    branch %t126, ^unrolled_55, ^try7
+
+  block ^unrolled_55:
+    jump ^exit
+
+  block ^try7:
+    %is7 = cmp eq i64 %length, 10
+    branch %is7, ^unrolled_57, ^try8
+
+  block ^unrolled_57:
+    %t128 = load u8 %text
+    %t129 = cmp eq u8 %t128, 120
+    branch %t129, ^unrolled_58, ^unrolled_130
+
+  block ^unrolled_58:
+    %t130 = index u8 %text, 1
+    %t131 = load u8 %t130
+    %t132 = cmp eq u8 %t131, 97
+    branch %t132, ^unrolled_59, ^unrolled_130
+
+  block ^unrolled_59:
+    %t133 = index u8 %text, 2
+    %t134 = load u8 %t133
+    %t135 = cmp eq u8 %t134, 100
+    branch %t135, ^unrolled_60, ^unrolled_130
+
+  block ^unrolled_60:
+    %t136 = index u8 %text, 3
+    %t137 = load u8 %t136
+    %t138 = cmp eq u8 %t137, 103
+    branch %t138, ^unrolled_61, ^unrolled_130
+
+  block ^unrolled_61:
+    %t139 = index u8 %text, 4
+    %t140 = load u8 %t139
+    %t141 = cmp eq u8 %t140, 106
+    branch %t141, ^unrolled_62, ^unrolled_130
+
+  block ^unrolled_62:
+    %t142 = index u8 %text, 5
+    %t143 = load u8 %t142
+    %t144 = cmp eq u8 %t143, 109
+    branch %t144, ^unrolled_63, ^unrolled_130
+
+  block ^unrolled_63:
+    %t145 = index u8 %text, 6
+    %t146 = load u8 %t145
+    %t147 = cmp eq u8 %t146, 112
+    branch %t147, ^unrolled_64, ^unrolled_130
+
+  block ^unrolled_64:
+    %t148 = index u8 %text, 7
+    %t149 = load u8 %t148
+    %t150 = cmp eq u8 %t149, 115
+    branch %t150, ^unrolled_65, ^unrolled_130
+
+  block ^unrolled_65:
+    %t151 = index u8 %text, 8
+    %t152 = load u8 %t151
+    %t153 = cmp eq u8 %t152, 104
+    branch %t153, ^unrolled_66, ^try8
+
+  block ^unrolled_66:
+    %t154 = index u8 %text, 9
+    %t155 = load u8 %t154
+    %t156 = cmp eq u8 %t155, 97
+    branch %t156, ^unrolled_67, ^try8
+
+  block ^unrolled_67:
+    jump ^exit
+
+  block ^try8:
+    %t157 = cmp eq i64 %length, 3
+    branch %t157, ^unrolled_69, ^try9
+
+  block ^unrolled_69:
+    %t158 = load u8 %text
+    %t159 = cmp eq u8 %t158, 101
+    branch %t159, ^unrolled_71, ^split_70
+
+  block ^split_70:
+    %t160 = cmp eq u8 %t158, 105
+    branch %t160, ^unrolled_142, ^split_141
+
+  block ^unrolled_71:
+    %t161 = index u8 %text, 1
+    %t162 = load u8 %t161
+    %t163 = cmp eq u8 %t162, 105
+    branch %t163, ^unrolled_72, ^none
+
+  block ^unrolled_72:
+    %t164 = index u8 %text, 2
+    %t165 = load u8 %t164
+    %t166 = cmp eq u8 %t165, 97
+    branch %t166, ^unrolled_73, ^none
+
+  block ^unrolled_73:
+    jump ^exit
+
+  block ^try9:
+    %t167 = cmp eq i64 %length, 4
+    branch %t167, ^unrolled_75, ^try10
+
+  block ^unrolled_75:
+    %t168 = load u8 %text
+    %t169 = cmp eq u8 %t168, 108
+    branch %t169, ^unrolled_77, ^split_76
+
+  block ^split_76:
+    %t170 = cmp eq u8 %t168, 112
+    branch %t170, ^unrolled_146, ^split_145
+
+  block ^unrolled_77:
+    %t171 = index u8 %text, 1
+    %t172 = load u8 %t171
+    %t173 = cmp eq u8 %t172, 111
+    branch %t173, ^unrolled_78, ^none
+
+  block ^unrolled_78:
+    %t174 = index u8 %text, 2
+    %t175 = load u8 %t174
+    %t176 = cmp eq u8 %t175, 106
+    branch %t176, ^unrolled_79, ^none
+
+  block ^unrolled_79:
+    %t177 = index u8 %text, 3
+    %t178 = load u8 %t177
+    %t179 = cmp eq u8 %t178, 97
+    branch %t179, ^unrolled_80, ^none
+
+  block ^unrolled_80:
+    jump ^exit
+
+  block ^try10:
+    %t180 = cmp eq i64 %length, 5
+    branch %t180, ^unrolled_82, ^try11
+
+  block ^unrolled_82:
+    %t181 = load u8 %text
+    %t182 = cmp eq u8 %t181, 115
+    branch %t182, ^unrolled_84, ^split_83
+
+  block ^split_83:
+    %t183 = cmp eq u8 %t181, 119
+    branch %t183, ^unrolled_151, ^split_150
+
+  block ^unrolled_84:
+    %t184 = index u8 %text, 1
+    %t185 = load u8 %t184
+    %t186 = cmp eq u8 %t185, 118
+    branch %t186, ^unrolled_85, ^none
+
+  block ^unrolled_85:
+    %t187 = index u8 %text, 2
+    %t188 = load u8 %t187
+    %t189 = cmp eq u8 %t188, 121
+    branch %t189, ^unrolled_86, ^none
+
+  block ^unrolled_86:
+    %t190 = index u8 %text, 3
+    %t191 = load u8 %t190
+    %t192 = cmp eq u8 %t191, 107
+    branch %t192, ^unrolled_87, ^none
+
+  block ^unrolled_87:
+    %t193 = index u8 %text, 4
+    %t194 = load u8 %t193
+    %t195 = cmp eq u8 %t194, 97
+    branch %t195, ^unrolled_88, ^none
+
+  block ^unrolled_88:
+    jump ^exit
+
+  block ^try11:
+    %t196 = cmp eq i64 %length, 6
+    branch %t196, ^unrolled_90, ^try12
+
+  block ^unrolled_90:
+    %t197 = load u8 %text
+    %t198 = cmp eq u8 %t197, 122
+    branch %t198, ^unrolled_92, ^split_91
+
+  block ^split_91:
+    %t199 = cmp eq u8 %t197, 100
+    branch %t199, ^unrolled_157, ^split_156
+
+  block ^unrolled_92:
+    %t200 = index u8 %text, 1
+    %t201 = load u8 %t200
+    %t202 = cmp eq u8 %t201, 99
+    branch %t202, ^unrolled_93, ^none
+
+  block ^unrolled_93:
+    %t203 = index u8 %text, 2
+    %t204 = load u8 %t203
+    %t205 = cmp eq u8 %t204, 102
+    branch %t205, ^unrolled_94, ^none
+
+  block ^unrolled_94:
+    %t206 = index u8 %text, 3
+    %t207 = load u8 %t206
+    %t208 = cmp eq u8 %t207, 105
+    branch %t208, ^unrolled_95, ^none
+
+  block ^unrolled_95:
+    %t209 = index u8 %text, 4
+    %t210 = load u8 %t209
+    %t211 = cmp eq u8 %t210, 108
+    branch %t211, ^unrolled_96, ^none
+
+  block ^unrolled_96:
+    %t212 = index u8 %text, 5
+    %t213 = load u8 %t212
+    %t214 = cmp eq u8 %t213, 97
+    branch %t214, ^unrolled_97, ^none
+
+  block ^unrolled_97:
+    jump ^exit
+
+  block ^try12:
+    %t215 = cmp eq i64 %length, 7
+    branch %t215, ^unrolled_99, ^try13
+
+  block ^unrolled_99:
+    %t216 = load u8 %text
+    %t217 = cmp eq u8 %t216, 103
+    branch %t217, ^unrolled_101, ^split_100
+
+  block ^split_100:
+    %t218 = cmp eq u8 %t216, 107
+    branch %t218, ^unrolled_164, ^split_163
+
+  block ^unrolled_101:
+    %t219 = index u8 %text, 1
+    %t220 = load u8 %t219
+    %t221 = cmp eq u8 %t220, 106
+    branch %t221, ^unrolled_102, ^none
+
+  block ^unrolled_102:
+    %t222 = index u8 %text, 2
+    %t223 = load u8 %t222
+    %t224 = cmp eq u8 %t223, 109
+    branch %t224, ^unrolled_103, ^none
+
+  block ^unrolled_103:
+    %t225 = index u8 %text, 3
+    %t226 = load u8 %t225
+    %t227 = cmp eq u8 %t226, 112
+    branch %t227, ^unrolled_104, ^none
+
+  block ^unrolled_104:
+    %t228 = index u8 %text, 4
+    %t229 = load u8 %t228
+    %t230 = cmp eq u8 %t229, 115
+    branch %t230, ^unrolled_105, ^none
+
+  block ^unrolled_105:
+    %t231 = index u8 %text, 5
+    %t232 = load u8 %t231
+    %t233 = cmp eq u8 %t232, 109
+    branch %t233, ^unrolled_106, ^none
+
+  block ^unrolled_106:
+    %t234 = index u8 %text, 6
+    %t235 = load u8 %t234
+    %t236 = cmp eq u8 %t235, 97
+    branch %t236, ^unrolled_107, ^none
+
+  block ^unrolled_107:
+    jump ^exit
+
+  block ^try13:
+    %t237 = cmp eq i64 %length, 8
+    branch %t237, ^unrolled_109, ^try14
+
+  block ^unrolled_109:
+    %t238 = load u8 %text
+    %t239 = cmp eq u8 %t238, 110
+    branch %t239, ^unrolled_110, ^unrolled_171
+
+  block ^unrolled_110:
+    %t240 = index u8 %text, 1
+    %t241 = load u8 %t240
+    %t242 = cmp eq u8 %t241, 113
+    branch %t242, ^unrolled_111, ^none
+
+  block ^unrolled_111:
+    %t243 = index u8 %text, 2
+    %t244 = load u8 %t243
+    %t245 = cmp eq u8 %t244, 116
+    branch %t245, ^unrolled_112, ^none
+
+  block ^unrolled_112:
+    %t246 = index u8 %text, 3
+    %t247 = load u8 %t246
+    %t248 = cmp eq u8 %t247, 119
+    branch %t248, ^unrolled_113, ^none
+
+  block ^unrolled_113:
+    %t249 = index u8 %text, 4
+    %t250 = load u8 %t249
+    %t251 = cmp eq u8 %t250, 122
+    branch %t251, ^unrolled_114, ^none
+
+  block ^unrolled_114:
+    %t252 = index u8 %text, 5
+    %t253 = load u8 %t252
+    %t254 = cmp eq u8 %t253, 99
+    branch %t254, ^unrolled_115, ^none
+
+  block ^unrolled_115:
+    %t255 = index u8 %text, 6
+    %t256 = load u8 %t255
+    %t257 = cmp eq u8 %t256, 110
+    branch %t257, ^unrolled_116, ^none
+
+  block ^unrolled_116:
+    %t258 = index u8 %text, 7
+    %t259 = load u8 %t258
+    %t260 = cmp eq u8 %t259, 97
+    branch %t260, ^unrolled_117, ^none
+
+  block ^unrolled_117:
+    jump ^exit
+
+  block ^try14:
+    %t261 = cmp eq i64 %length, 9
+    branch %t261, ^unrolled_119, ^try15
+
+  block ^unrolled_119:
+    %t262 = load u8 %text
+    %t263 = cmp eq u8 %t262, 117
+    branch %t263, ^unrolled_120, ^unrolled_181
+
+  block ^unrolled_120:
+    %t264 = index u8 %text, 1
+    %t265 = load u8 %t264
+    %t266 = cmp eq u8 %t265, 120
+    branch %t266, ^unrolled_121, ^unrolled_181
+
+  block ^unrolled_121:
+    %t267 = index u8 %text, 2
+    %t268 = load u8 %t267
+    %t269 = cmp eq u8 %t268, 97
+    branch %t269, ^unrolled_122, ^unrolled_181
+
+  block ^unrolled_122:
+    %t270 = index u8 %text, 3
+    %t271 = load u8 %t270
+    %t272 = cmp eq u8 %t271, 100
+    branch %t272, ^unrolled_123, ^unrolled_181
+
+  block ^unrolled_123:
+    %t273 = index u8 %text, 4
+    %t274 = load u8 %t273
+    %t275 = cmp eq u8 %t274, 103
+    branch %t275, ^unrolled_124, ^unrolled_181
+
+  block ^unrolled_124:
+    %t276 = index u8 %text, 5
+    %t277 = load u8 %t276
+    %t278 = cmp eq u8 %t277, 106
+    branch %t278, ^unrolled_125, ^unrolled_181
+
+  block ^unrolled_125:
+    %t279 = index u8 %text, 6
+    %t280 = load u8 %t279
+    %t281 = cmp eq u8 %t280, 109
+    branch %t281, ^unrolled_126, ^unrolled_181
+
+  block ^unrolled_126:
+    %t282 = index u8 %text, 7
+    %t283 = load u8 %t282
+    %t284 = cmp eq u8 %t283, 111
+    branch %t284, ^unrolled_127, ^unrolled_181
+
+  block ^unrolled_127:
+    %t285 = index u8 %text, 8
+    %t286 = load u8 %t285
+    %t287 = cmp eq u8 %t286, 97
+    branch %t287, ^unrolled_128, ^try15
+
+  block ^unrolled_128:
+    jump ^exit
+
+  block ^try15:
+    %t288 = cmp eq i64 %length, 10
+    branch %t288, ^unrolled_130, ^try22
+
+  block ^unrolled_130:
+    %t289 = load u8 %text
+    %t290 = cmp eq u8 %t289, 98
+    branch %t290, ^unrolled_131, ^unrolled_192
+
+  block ^unrolled_131:
+    %t291 = index u8 %text, 1
+    %t292 = load u8 %t291
+    %t293 = cmp eq u8 %t292, 101
+    branch %t293, ^unrolled_132, ^unrolled_192
+
+  block ^unrolled_132:
+    %t294 = index u8 %text, 2
+    %t295 = load u8 %t294
+    %t296 = cmp eq u8 %t295, 104
+    branch %t296, ^unrolled_133, ^unrolled_192
+
+  block ^unrolled_133:
+    %t297 = index u8 %text, 3
+    %t298 = load u8 %t297
+    %t299 = cmp eq u8 %t298, 107
+    branch %t299, ^unrolled_134, ^unrolled_192
+
+  block ^unrolled_134:
+    %t300 = index u8 %text, 4
+    %t301 = load u8 %t300
+    %t302 = cmp eq u8 %t301, 110
+    branch %t302, ^unrolled_135, ^unrolled_192
+
+  block ^unrolled_135:
+    %t303 = index u8 %text, 5
+    %t304 = load u8 %t303
+    %t305 = cmp eq u8 %t304, 113
+    branch %t305, ^unrolled_136, ^unrolled_192
+
+  block ^unrolled_136:
+    %t306 = index u8 %text, 6
+    %t307 = load u8 %t306
+    %t308 = cmp eq u8 %t307, 116
+    branch %t308, ^unrolled_137, ^unrolled_192
+
+  block ^unrolled_137:
+    %t309 = index u8 %text, 7
+    %t310 = load u8 %t309
+    %t311 = cmp eq u8 %t310, 119
+    branch %t311, ^unrolled_138, ^unrolled_192
+
+  block ^unrolled_138:
+    %t312 = index u8 %text, 8
+    %t313 = load u8 %t312
+    %t314 = cmp eq u8 %t313, 112
+    branch %t314, ^unrolled_139, ^try22
+
+  block ^unrolled_139:
+    %t315 = index u8 %text, 9
+    %t316 = load u8 %t315
+    %t317 = cmp eq u8 %t316, 97
+    branch %t317, ^unrolled_140, ^try22
+
+  block ^unrolled_140:
+    jump ^exit
+
+  block ^split_141:
+    %t318 = cmp eq u8 %t158, 109
+    branch %t318, ^unrolled_204, ^split_203
+
+  block ^unrolled_142:
+    %t319 = index u8 %text, 1
+    %t320 = load u8 %t319
+    %t321 = cmp eq u8 %t320, 113
+    branch %t321, ^unrolled_143, ^none
+
+  block ^unrolled_143:
+    %t322 = index u8 %text, 2
+    %t323 = load u8 %t322
+    %t324 = cmp eq u8 %t323, 97
+    branch %t324, ^unrolled_144, ^none
+
+  block ^unrolled_144:
+    jump ^exit
+
+  block ^split_145:
+    %t325 = cmp eq u8 %t168, 116
+    branch %t325, ^unrolled_208, ^split_207
+
+  block ^unrolled_146:
+    %t326 = index u8 %text, 1
+    %t327 = load u8 %t326
+    %t328 = cmp eq u8 %t327, 115
+    branch %t328, ^unrolled_147, ^none
+
+  block ^unrolled_147:
+    %t329 = index u8 %text, 2
+    %t330 = load u8 %t329
+    %t331 = cmp eq u8 %t330, 114
+    branch %t331, ^unrolled_148, ^none
+
+  block ^unrolled_148:
+    %t332 = index u8 %text, 3
+    %t333 = load u8 %t332
+    %t334 = cmp eq u8 %t333, 97
+    branch %t334, ^unrolled_149, ^none
+
+  block ^unrolled_149:
+    jump ^exit
+
+  block ^split_150:
+    %t335 = cmp eq u8 %t181, 97
+    branch %t335, ^unrolled_213, ^split_212
+
+  block ^unrolled_151:
+    %t336 = index u8 %text, 1
+    %t337 = load u8 %t336
+    %t338 = cmp eq u8 %t337, 122
+    branch %t338, ^unrolled_152, ^none
+
+  block ^unrolled_152:
+    %t339 = index u8 %text, 2
+    %t340 = load u8 %t339
+    %t341 = cmp eq u8 %t340, 99
+    branch %t341, ^unrolled_153, ^none
+
+  block ^unrolled_153:
+    %t342 = index u8 %text, 3
+    %t343 = load u8 %t342
+    %t344 = cmp eq u8 %t343, 115
+    branch %t344, ^unrolled_154, ^none
+
+  block ^unrolled_154:
+    %t345 = index u8 %text, 4
+    %t346 = load u8 %t345
+    %t347 = cmp eq u8 %t346, 97
+    branch %t347, ^unrolled_155, ^none
+
+  block ^unrolled_155:
+    jump ^exit
+
+  block ^split_156:
+    %t348 = cmp eq u8 %t197, 104
+    branch %t348, ^unrolled_219, ^split_218
+
+  block ^unrolled_157:
+    %t349 = index u8 %text, 1
+    %t350 = load u8 %t349
+    %t351 = cmp eq u8 %t350, 103
+    branch %t351, ^unrolled_158, ^none
+
+  block ^unrolled_158:
+    %t352 = index u8 %text, 2
+    %t353 = load u8 %t352
+    %t354 = cmp eq u8 %t353, 106
+    branch %t354, ^unrolled_159, ^none
+
+  block ^unrolled_159:
+    %t355 = index u8 %text, 3
+    %t356 = load u8 %t355
+    %t357 = cmp eq u8 %t356, 109
+    branch %t357, ^unrolled_160, ^none
+
+  block ^unrolled_160:
+    %t358 = index u8 %text, 4
+    %t359 = load u8 %t358
+    %t360 = cmp eq u8 %t359, 116
+    branch %t360, ^unrolled_161, ^none
+
+  block ^unrolled_161:
+    %t361 = index u8 %text, 5
+    %t362 = load u8 %t361
+    %t363 = cmp eq u8 %t362, 97
+    branch %t363, ^unrolled_162, ^none
+
+  block ^unrolled_162:
+    jump ^exit
+
+  block ^split_163:
+    %t364 = cmp eq u8 %t216, 111
+    branch %t364, ^unrolled_226, ^split_225
+
+  block ^unrolled_164:
+    %t365 = index u8 %text, 1
+    %t366 = load u8 %t365
+    %t367 = cmp eq u8 %t366, 110
+    branch %t367, ^unrolled_165, ^none
+
+  block ^unrolled_165:
+    %t368 = index u8 %text, 2
+    %t369 = load u8 %t368
+    %t370 = cmp eq u8 %t369, 113
+    branch %t370, ^unrolled_166, ^none
+
+  block ^unrolled_166:
+    %t371 = index u8 %text, 3
+    %t372 = load u8 %t371
+    %t373 = cmp eq u8 %t372, 116
+    branch %t373, ^unrolled_167, ^none
+
+  block ^unrolled_167:
+    %t374 = index u8 %text, 4
+    %t375 = load u8 %t374
+    %t376 = cmp eq u8 %t375, 119
+    branch %t376, ^unrolled_168, ^none
+
+  block ^unrolled_168:
+    %t377 = index u8 %text, 5
+    %t378 = load u8 %t377
+    %t379 = cmp eq u8 %t378, 117
+    branch %t379, ^unrolled_169, ^none
+
+  block ^unrolled_169:
+    %t380 = index u8 %text, 6
+    %t381 = load u8 %t380
+    %t382 = cmp eq u8 %t381, 97
+    branch %t382, ^unrolled_170, ^none
+
+  block ^unrolled_170:
+    jump ^exit
+
+  block ^unrolled_171:
+    %t383 = cmp eq u8 %t238, 114
+    branch %t383, ^unrolled_172, ^unrolled_233
+
+  block ^unrolled_172:
+    %t384 = index u8 %text, 1
+    %t385 = load u8 %t384
+    %t386 = cmp eq u8 %t385, 117
+    branch %t386, ^unrolled_173, ^none
+
+  block ^unrolled_173:
+    %t387 = index u8 %text, 2
+    %t388 = load u8 %t387
+    %t389 = cmp eq u8 %t388, 120
+    branch %t389, ^unrolled_174, ^none
+
+  block ^unrolled_174:
+    %t390 = index u8 %text, 3
+    %t391 = load u8 %t390
+    %t392 = cmp eq u8 %t391, 97
+    branch %t392, ^unrolled_175, ^none
+
+  block ^unrolled_175:
+    %t393 = index u8 %text, 4
+    %t394 = load u8 %t393
+    %t395 = cmp eq u8 %t394, 100
+    branch %t395, ^unrolled_176, ^none
+
+  block ^unrolled_176:
+    %t396 = index u8 %text, 5
+    %t397 = load u8 %t396
+    %t398 = cmp eq u8 %t397, 103
+    branch %t398, ^unrolled_177, ^none
+
+  block ^unrolled_177:
+    %t399 = index u8 %text, 6
+    %t400 = load u8 %t399
+    %t401 = cmp eq u8 %t400, 118
+    branch %t401, ^unrolled_178, ^none
+
+  block ^unrolled_178:
+    %t402 = index u8 %text, 7
+    %t403 = load u8 %t402
+    %t404 = cmp eq u8 %t403, 97
+    branch %t404, ^unrolled_179, ^none
+
+  block ^unrolled_179:
+    jump ^exit
+
+  block ^try22:
+    %t405 = cmp eq i64 %length, 9
+    branch %t405, ^unrolled_181, ^try23
+
+  block ^unrolled_181:
+    %t406 = load u8 %text
+    %t407 = cmp eq u8 %t406, 121
+    branch %t407, ^unrolled_182, ^unrolled_243
+
+  block ^unrolled_182:
+    %t408 = index u8 %text, 1
+    %t409 = load u8 %t408
+    %t410 = cmp eq u8 %t409, 98
+    branch %t410, ^unrolled_183, ^unrolled_243
+
+  block ^unrolled_183:
+    %t411 = index u8 %text, 2
+    %t412 = load u8 %t411
+    %t413 = cmp eq u8 %t412, 101
+    branch %t413, ^unrolled_184, ^unrolled_243
+
+  block ^unrolled_184:
+    %t414 = index u8 %text, 3
+    %t415 = load u8 %t414
+    %t416 = cmp eq u8 %t415, 104
+    branch %t416, ^unrolled_185, ^unrolled_243
+
+  block ^unrolled_185:
+    %t417 = index u8 %text, 4
+    %t418 = load u8 %t417
+    %t419 = cmp eq u8 %t418, 107
+    branch %t419, ^unrolled_186, ^unrolled_243
+
+  block ^unrolled_186:
+    %t420 = index u8 %text, 5
+    %t421 = load u8 %t420
+    %t422 = cmp eq u8 %t421, 110
+    branch %t422, ^unrolled_187, ^unrolled_243
+
+  block ^unrolled_187:
+    %t423 = index u8 %text, 6
+    %t424 = load u8 %t423
+    %t425 = cmp eq u8 %t424, 113
+    branch %t425, ^unrolled_188, ^unrolled_243
+
+  block ^unrolled_188:
+    %t426 = index u8 %text, 7
+    %t427 = load u8 %t426
+    %t428 = cmp eq u8 %t427, 119
+    branch %t428, ^unrolled_189, ^unrolled_243
+
+  block ^unrolled_189:
+    %t429 = index u8 %text, 8
+    %t430 = load u8 %t429
+    %t431 = cmp eq u8 %t430, 97
+    branch %t431, ^unrolled_190, ^try23
+
+  block ^unrolled_190:
+    jump ^exit
+
+  block ^try23:
+    %t432 = cmp eq i64 %length, 10
+    branch %t432, ^unrolled_192, ^try30
+
+  block ^unrolled_192:
+    %t433 = load u8 %text
+    %t434 = cmp eq u8 %t433, 102
+    branch %t434, ^unrolled_193, ^unrolled_254
+
+  block ^unrolled_193:
+    %t435 = index u8 %text, 1
+    %t436 = load u8 %t435
+    %t437 = cmp eq u8 %t436, 105
+    branch %t437, ^unrolled_194, ^unrolled_254
+
+  block ^unrolled_194:
+    %t438 = index u8 %text, 2
+    %t439 = load u8 %t438
+    %t440 = cmp eq u8 %t439, 108
+    branch %t440, ^unrolled_195, ^unrolled_254
+
+  block ^unrolled_195:
+    %t441 = index u8 %text, 3
+    %t442 = load u8 %t441
+    %t443 = cmp eq u8 %t442, 111
+    branch %t443, ^unrolled_196, ^unrolled_254
+
+  block ^unrolled_196:
+    %t444 = index u8 %text, 4
+    %t445 = load u8 %t444
+    %t446 = cmp eq u8 %t445, 114
+    branch %t446, ^unrolled_197, ^unrolled_254
+
+  block ^unrolled_197:
+    %t447 = index u8 %text, 5
+    %t448 = load u8 %t447
+    %t449 = cmp eq u8 %t448, 117
+    branch %t449, ^unrolled_198, ^unrolled_254
+
+  block ^unrolled_198:
+    %t450 = index u8 %text, 6
+    %t451 = load u8 %t450
+    %t452 = cmp eq u8 %t451, 120
+    branch %t452, ^unrolled_199, ^unrolled_254
+
+  block ^unrolled_199:
+    %t453 = index u8 %text, 7
+    %t454 = load u8 %t453
+    %t455 = cmp eq u8 %t454, 97
+    branch %t455, ^unrolled_200, ^unrolled_254
+
+  block ^unrolled_200:
+    %t456 = index u8 %text, 8
+    %t457 = load u8 %t456
+    %t458 = cmp eq u8 %t457, 120
+    branch %t458, ^unrolled_201, ^try30
+
+  block ^unrolled_201:
+    %t459 = index u8 %text, 9
+    %t460 = load u8 %t459
+    %t461 = cmp eq u8 %t460, 97
+    branch %t461, ^unrolled_202, ^try30
+
+  block ^unrolled_202:
+    jump ^exit
+
+  block ^split_203:
+    %t462 = cmp eq u8 %t158, 113
+    branch %t462, ^unrolled_265, ^none
+
+  block ^unrolled_204:
+    %t463 = index u8 %text, 1
+    %t464 = load u8 %t463
+    %t465 = cmp eq u8 %t464, 121
+    branch %t465, ^unrolled_205, ^none
+
+  block ^unrolled_205:
+    %t466 = index u8 %text, 2
+    %t467 = load u8 %t466
+    %t468 = cmp eq u8 %t467, 97
+    branch %t468, ^unrolled_206, ^none
+
+  block ^unrolled_206:
+    jump ^exit
+
+  block ^split_207:
+    %t469 = cmp eq u8 %t168, 120
+    branch %t469, ^unrolled_268, ^none
+
+  block ^unrolled_208:
+    %t470 = index u8 %text, 1
+    %t471 = load u8 %t470
+    %t472 = cmp eq u8 %t471, 119
+    branch %t472, ^unrolled_209, ^none
+
+  block ^unrolled_209:
+    %t473 = index u8 %text, 2
+    %t474 = load u8 %t473
+    %t475 = cmp eq u8 %t474, 122
+    branch %t475, ^unrolled_210, ^none
+
+  block ^unrolled_210:
+    %t476 = index u8 %text, 3
+    %t477 = load u8 %t476
+    %t478 = cmp eq u8 %t477, 97
+    branch %t478, ^unrolled_211, ^none
+
+  block ^unrolled_211:
+    jump ^exit
+
+  block ^split_212:
+    %t479 = cmp eq u8 %t181, 101
+    branch %t479, ^unrolled_272, ^none
+
+  block ^unrolled_213:
+    %t480 = index u8 %text, 1
+    %t481 = load u8 %t480
+    %t482 = cmp eq u8 %t481, 100
+    branch %t482, ^unrolled_214, ^none
+
+  block ^unrolled_214:
+    %t483 = index u8 %text, 2
+    %t484 = load u8 %t483
+    %t485 = cmp eq u8 %t484, 103
+    branch %t485, ^unrolled_215, ^none
+
+  block ^unrolled_215:
+    %t486 = index u8 %text, 3
+    %t487 = load u8 %t486
+    %t488 = cmp eq u8 %t487, 97
+    branch %t488, ^unrolled_216, ^none
+
+  block ^unrolled_216:
+    %t489 = index u8 %text, 4
+    %t490 = load u8 %t489
+    %t491 = cmp eq u8 %t490, 98
+    branch %t491, ^unrolled_217, ^none
+
+  block ^unrolled_217:
+    jump ^exit
+
+  block ^split_218:
+    %t492 = cmp eq u8 %t197, 108
+    branch %t492, ^unrolled_277, ^none
+
+  block ^unrolled_219:
+    %t493 = index u8 %text, 1
+    %t494 = load u8 %t493
+    %t495 = cmp eq u8 %t494, 107
+    branch %t495, ^unrolled_220, ^none
+
+  block ^unrolled_220:
+    %t496 = index u8 %text, 2
+    %t497 = load u8 %t496
+    %t498 = cmp eq u8 %t497, 110
+    branch %t498, ^unrolled_221, ^none
+
+  block ^unrolled_221:
+    %t499 = index u8 %text, 3
+    %t500 = load u8 %t499
+    %t501 = cmp eq u8 %t500, 113
+    branch %t501, ^unrolled_222, ^none
+
+  block ^unrolled_222:
+    %t502 = index u8 %text, 4
+    %t503 = load u8 %t502
+    %t504 = cmp eq u8 %t503, 98
+    branch %t504, ^unrolled_223, ^none
+
+  block ^unrolled_223:
+    %t505 = index u8 %text, 5
+    %t506 = load u8 %t505
+    %t507 = cmp eq u8 %t506, 98
+    branch %t507, ^unrolled_224, ^none
+
+  block ^unrolled_224:
+    jump ^exit
+
+  block ^split_225:
+    %t508 = cmp eq u8 %t216, 115
+    branch %t508, ^unrolled_283, ^none
+
+  block ^unrolled_226:
+    %t509 = index u8 %text, 1
+    %t510 = load u8 %t509
+    %t511 = cmp eq u8 %t510, 114
+    branch %t511, ^unrolled_227, ^none
+
+  block ^unrolled_227:
+    %t512 = index u8 %text, 2
+    %t513 = load u8 %t512
+    %t514 = cmp eq u8 %t513, 117
+    branch %t514, ^unrolled_228, ^none
+
+  block ^unrolled_228:
+    %t515 = index u8 %text, 3
+    %t516 = load u8 %t515
+    %t517 = cmp eq u8 %t516, 120
+    branch %t517, ^unrolled_229, ^none
+
+  block ^unrolled_229:
+    %t518 = index u8 %text, 4
+    %t519 = load u8 %t518
+    %t520 = cmp eq u8 %t519, 97
+    branch %t520, ^unrolled_230, ^none
+
+  block ^unrolled_230:
+    %t521 = index u8 %text, 5
+    %t522 = load u8 %t521
+    %t523 = cmp eq u8 %t522, 99
+    branch %t523, ^unrolled_231, ^none
+
+  block ^unrolled_231:
+    %t524 = index u8 %text, 6
+    %t525 = load u8 %t524
+    %t526 = cmp eq u8 %t525, 98
+    branch %t526, ^unrolled_232, ^none
+
+  block ^unrolled_232:
+    jump ^exit
+
+  block ^unrolled_233:
+    %t527 = cmp eq u8 %t238, 118
+    branch %t527, ^unrolled_234, ^unrolled_290
+
+  block ^unrolled_234:
+    %t528 = index u8 %text, 1
+    %t529 = load u8 %t528
+    %t530 = cmp eq u8 %t529, 121
+    branch %t530, ^unrolled_235, ^none
+
+  block ^unrolled_235:
+    %t531 = index u8 %text, 2
+    %t532 = load u8 %t531
+    %t533 = cmp eq u8 %t532, 98
+    branch %t533, ^unrolled_236, ^none
+
+  block ^unrolled_236:
+    %t534 = index u8 %text, 3
+    %t535 = load u8 %t534
+    %t536 = cmp eq u8 %t535, 101
+    branch %t536, ^unrolled_237, ^none
+
+  block ^unrolled_237:
+    %t537 = index u8 %text, 4
+    %t538 = load u8 %t537
+    %t539 = cmp eq u8 %t538, 104
+    branch %t539, ^unrolled_238, ^none
+
+  block ^unrolled_238:
+    %t540 = index u8 %text, 5
+    %t541 = load u8 %t540
+    %t542 = cmp eq u8 %t541, 107
+    branch %t542, ^unrolled_239, ^none
+
+  block ^unrolled_239:
+    %t543 = index u8 %text, 6
+    %t544 = load u8 %t543
+    %t545 = cmp eq u8 %t544, 100
+    branch %t545, ^unrolled_240, ^none
+
+  block ^unrolled_240:
+    %t546 = index u8 %text, 7
+    %t547 = load u8 %t546
+    %t548 = cmp eq u8 %t547, 98
+    branch %t548, ^unrolled_241, ^none
+
+  block ^unrolled_241:
+    jump ^exit
+
+  block ^try30:
+    %t549 = cmp eq i64 %length, 9
+    branch %t549, ^unrolled_243, ^try31
+
+  block ^unrolled_243:
+    %t550 = load u8 %text
+    %t551 = cmp eq u8 %t550, 99
+    branch %t551, ^unrolled_244, ^unrolled_300
+
+  block ^unrolled_244:
+    %t552 = index u8 %text, 1
+    %t553 = load u8 %t552
+    %t554 = cmp eq u8 %t553, 102
+    branch %t554, ^unrolled_245, ^unrolled_300
+
+  block ^unrolled_245:
+    %t555 = index u8 %text, 2
+    %t556 = load u8 %t555
+    %t557 = cmp eq u8 %t556, 105
+    branch %t557, ^unrolled_246, ^unrolled_300
+
+  block ^unrolled_246:
+    %t558 = index u8 %text, 3
+    %t559 = load u8 %t558
+    %t560 = cmp eq u8 %t559, 108
+    branch %t560, ^unrolled_247, ^unrolled_300
+
+  block ^unrolled_247:
+    %t561 = index u8 %text, 4
+    %t562 = load u8 %t561
+    %t563 = cmp eq u8 %t562, 111
+    branch %t563, ^unrolled_248, ^unrolled_300
+
+  block ^unrolled_248:
+    %t564 = index u8 %text, 5
+    %t565 = load u8 %t564
+    %t566 = cmp eq u8 %t565, 114
+    branch %t566, ^unrolled_249, ^unrolled_300
+
+  block ^unrolled_249:
+    %t567 = index u8 %text, 6
+    %t568 = load u8 %t567
+    %t569 = cmp eq u8 %t568, 117
+    branch %t569, ^unrolled_250, ^unrolled_300
+
+  block ^unrolled_250:
+    %t570 = index u8 %text, 7
+    %t571 = load u8 %t570
+    %t572 = cmp eq u8 %t571, 101
+    branch %t572, ^unrolled_251, ^unrolled_300
+
+  block ^unrolled_251:
+    %t573 = index u8 %text, 8
+    %t574 = load u8 %t573
+    %t575 = cmp eq u8 %t574, 98
+    branch %t575, ^unrolled_252, ^try31
+
+  block ^unrolled_252:
+    jump ^exit
+
+  block ^try31:
+    %t576 = cmp eq i64 %length, 10
+    branch %t576, ^unrolled_254, ^try38
+
+  block ^unrolled_254:
+    %t577 = load u8 %text
+    %t578 = cmp eq u8 %t577, 106
+    branch %t578, ^unrolled_255, ^unrolled_311
+
+  block ^unrolled_255:
+    %t579 = index u8 %text, 1
+    %t580 = load u8 %t579
+    %t581 = cmp eq u8 %t580, 109
+    branch %t581, ^unrolled_256, ^unrolled_311
+
+  block ^unrolled_256:
+    %t582 = index u8 %text, 2
+    %t583 = load u8 %t582
+    %t584 = cmp eq u8 %t583, 112
+    branch %t584, ^unrolled_257, ^unrolled_311
+
+  block ^unrolled_257:
+    %t585 = index u8 %text, 3
+    %t586 = load u8 %t585
+    %t587 = cmp eq u8 %t586, 115
+    branch %t587, ^unrolled_258, ^unrolled_311
+
+  block ^unrolled_258:
+    %t588 = index u8 %text, 4
+    %t589 = load u8 %t588
+    %t590 = cmp eq u8 %t589, 118
+    branch %t590, ^unrolled_259, ^unrolled_311
+
+  block ^unrolled_259:
+    %t591 = index u8 %text, 5
+    %t592 = load u8 %t591
+    %t593 = cmp eq u8 %t592, 121
+    branch %t593, ^unrolled_260, ^unrolled_311
+
+  block ^unrolled_260:
+    %t594 = index u8 %text, 6
+    %t595 = load u8 %t594
+    %t596 = cmp eq u8 %t595, 98
+    branch %t596, ^unrolled_261, ^unrolled_311
+
+  block ^unrolled_261:
+    %t597 = index u8 %text, 7
+    %t598 = load u8 %t597
+    %t599 = cmp eq u8 %t598, 101
+    branch %t599, ^unrolled_262, ^unrolled_311
+
+  block ^unrolled_262:
+    %t600 = index u8 %text, 8
+    %t601 = load u8 %t600
+    %t602 = cmp eq u8 %t601, 102
+    branch %t602, ^unrolled_263, ^try38
+
+  block ^unrolled_263:
+    %t603 = index u8 %text, 9
+    %t604 = load u8 %t603
+    %t605 = cmp eq u8 %t604, 98
+    branch %t605, ^unrolled_264, ^try38
+
+  block ^unrolled_264:
+    jump ^exit
+
+  block ^unrolled_265:
+    %t606 = index u8 %text, 1
+    %t607 = load u8 %t606
+    %t608 = cmp eq u8 %t607, 103
+    branch %t608, ^unrolled_266, ^none
+
+  block ^unrolled_266:
+    %t609 = index u8 %text, 2
+    %t610 = load u8 %t609
+    %t611 = cmp eq u8 %t610, 98
+    branch %t611, ^unrolled_267, ^none
+
+  block ^unrolled_267:
+    jump ^exit
+
+  block ^unrolled_268:
+    %t612 = index u8 %text, 1
+    %t613 = load u8 %t612
+    %t614 = cmp eq u8 %t613, 97
+    branch %t614, ^unrolled_269, ^none
+
+  block ^unrolled_269:
+    %t615 = index u8 %text, 2
+    %t616 = load u8 %t615
+    %t617 = cmp eq u8 %t616, 104
+    branch %t617, ^unrolled_270, ^none
+
+  block ^unrolled_270:
+    %t618 = index u8 %text, 3
+    %t619 = load u8 %t618
+    %t620 = cmp eq u8 %t619, 98
+    branch %t620, ^unrolled_271, ^none
+
+  block ^unrolled_271:
+    jump ^exit
+
+  block ^unrolled_272:
+    %t621 = index u8 %text, 1
+    %t622 = load u8 %t621
+    %t623 = cmp eq u8 %t622, 104
+    branch %t623, ^unrolled_273, ^none
+
+  block ^unrolled_273:
+    %t624 = index u8 %text, 2
+    %t625 = load u8 %t624
+    %t626 = cmp eq u8 %t625, 107
+    branch %t626, ^unrolled_274, ^none
+
+  block ^unrolled_274:
+    %t627 = index u8 %text, 3
+    %t628 = load u8 %t627
+    %t629 = cmp eq u8 %t628, 105
+    branch %t629, ^unrolled_275, ^none
+
+  block ^unrolled_275:
+    %t630 = index u8 %text, 4
+    %t631 = load u8 %t630
+    %t632 = cmp eq u8 %t631, 98
+    branch %t632, ^unrolled_276, ^none
+
+  block ^unrolled_276:
+    jump ^exit
+
+  block ^unrolled_277:
+    %t633 = index u8 %text, 1
+    %t634 = load u8 %t633
+    %t635 = cmp eq u8 %t634, 111
+    branch %t635, ^unrolled_278, ^none
+
+  block ^unrolled_278:
+    %t636 = index u8 %text, 2
+    %t637 = load u8 %t636
+    %t638 = cmp eq u8 %t637, 114
+    branch %t638, ^unrolled_279, ^none
+
+  block ^unrolled_279:
+    %t639 = index u8 %text, 3
+    %t640 = load u8 %t639
+    %t641 = cmp eq u8 %t640, 117
+    branch %t641, ^unrolled_280, ^none
+
+  block ^unrolled_280:
+    %t642 = index u8 %text, 4
+    %t643 = load u8 %t642
+    %t644 = cmp eq u8 %t643, 106
+    branch %t644, ^unrolled_281, ^none
+
+  block ^unrolled_281:
+    %t645 = index u8 %text, 5
+    %t646 = load u8 %t645
+    %t647 = cmp eq u8 %t646, 98
+    branch %t647, ^unrolled_282, ^none
+
+  block ^unrolled_282:
+    jump ^exit
+
+  block ^unrolled_283:
+    %t648 = index u8 %text, 1
+    %t649 = load u8 %t648
+    %t650 = cmp eq u8 %t649, 118
+    branch %t650, ^unrolled_284, ^none
+
+  block ^unrolled_284:
+    %t651 = index u8 %text, 2
+    %t652 = load u8 %t651
+    %t653 = cmp eq u8 %t652, 121
+    branch %t653, ^unrolled_285, ^none
+
+  block ^unrolled_285:
+    %t654 = index u8 %text, 3
+    %t655 = load u8 %t654
+    %t656 = cmp eq u8 %t655, 98
+    branch %t656, ^unrolled_286, ^none
+
+  block ^unrolled_286:
+    %t657 = index u8 %text, 4
+    %t658 = load u8 %t657
+    %t659 = cmp eq u8 %t658, 101
+    branch %t659, ^unrolled_287, ^none
+
+  block ^unrolled_287:
+    %t660 = index u8 %text, 5
+    %t661 = load u8 %t660
+    %t662 = cmp eq u8 %t661, 107
+    branch %t662, ^unrolled_288, ^none
+
+  block ^unrolled_288:
+    %t663 = index u8 %text, 6
+    %t664 = load u8 %t663
+    %t665 = cmp eq u8 %t664, 98
+    branch %t665, ^unrolled_289, ^none
+
+  block ^unrolled_289:
+    jump ^exit
+
+  block ^unrolled_290:
+    %t666 = cmp eq u8 %t238, 122
+    branch %t666, ^unrolled_291, ^none
+
+  block ^unrolled_291:
+    %t667 = index u8 %text, 1
+    %t668 = load u8 %t667
+    %t669 = cmp eq u8 %t668, 99
+    branch %t669, ^unrolled_292, ^none
+
+  block ^unrolled_292:
+    %t670 = index u8 %text, 2
+    %t671 = load u8 %t670
+    %t672 = cmp eq u8 %t671, 102
+    branch %t672, ^unrolled_293, ^none
+
+  block ^unrolled_293:
+    %t673 = index u8 %text, 3
+    %t674 = load u8 %t673
+    %t675 = cmp eq u8 %t674, 105
+    branch %t675, ^unrolled_294, ^none
+
+  block ^unrolled_294:
+    %t676 = index u8 %text, 4
+    %t677 = load u8 %t676
+    %t678 = cmp eq u8 %t677, 108
+    branch %t678, ^unrolled_295, ^none
+
+  block ^unrolled_295:
+    %t679 = index u8 %text, 5
+    %t680 = load u8 %t679
+    %t681 = cmp eq u8 %t680, 111
+    branch %t681, ^unrolled_296, ^none
+
+  block ^unrolled_296:
+    %t682 = index u8 %text, 6
+    %t683 = load u8 %t682
+    %t684 = cmp eq u8 %t683, 108
+    branch %t684, ^unrolled_297, ^none
+
+  block ^unrolled_297:
+    %t685 = index u8 %text, 7
+    %t686 = load u8 %t685
+    %t687 = cmp eq u8 %t686, 98
+    branch %t687, ^unrolled_298, ^none
+
+  block ^unrolled_298:
+    jump ^exit
+
+  block ^try38:
+    %t688 = cmp eq i64 %length, 9
+    branch %t688, ^unrolled_300, ^try39
+
+  block ^unrolled_300:
+    %t689 = load u8 %text
+    %t690 = cmp eq u8 %t689, 103
+    branch %t690, ^unrolled_301, ^none
+
+  block ^unrolled_301:
+    %t691 = index u8 %text, 1
+    %t692 = load u8 %t691
+    %t693 = cmp eq u8 %t692, 106
+    branch %t693, ^unrolled_302, ^none
+
+  block ^unrolled_302:
+    %t694 = index u8 %text, 2
+    %t695 = load u8 %t694
+    %t696 = cmp eq u8 %t695, 109
+    branch %t696, ^unrolled_303, ^none
+
+  block ^unrolled_303:
+    %t697 = index u8 %text, 3
+    %t698 = load u8 %t697
+    %t699 = cmp eq u8 %t698, 112
+    branch %t699, ^unrolled_304, ^none
+
+  block ^unrolled_304:
+    %t700 = index u8 %text, 4
+    %t701 = load u8 %t700
+    %t702 = cmp eq u8 %t701, 115
+    branch %t702, ^unrolled_305, ^none
+
+  block ^unrolled_305:
+    %t703 = index u8 %text, 5
+    %t704 = load u8 %t703
+    %t705 = cmp eq u8 %t704, 118
+    branch %t705, ^unrolled_306, ^none
+
+  block ^unrolled_306:
+    %t706 = index u8 %text, 6
+    %t707 = load u8 %t706
+    %t708 = cmp eq u8 %t707, 121
+    branch %t708, ^unrolled_307, ^none
+
+  block ^unrolled_307:
+    %t709 = index u8 %text, 7
+    %t710 = load u8 %t709
+    %t711 = cmp eq u8 %t710, 109
+    branch %t711, ^unrolled_308, ^none
+
+  block ^unrolled_308:
+    %t712 = index u8 %text, 8
+    %t713 = load u8 %t712
+    %t714 = cmp eq u8 %t713, 98
+    branch %t714, ^unrolled_309, ^try39
+
+  block ^unrolled_309:
+    jump ^exit
+
+  block ^try39:
+    %t715 = cmp eq i64 %length, 10
+    branch %t715, ^unrolled_311, ^none
+
+  block ^unrolled_311:
+    %t716 = load u8 %text
+    %t717 = cmp eq u8 %t716, 110
+    branch %t717, ^unrolled_312, ^none
+
+  block ^unrolled_312:
+    %t718 = index u8 %text, 1
+    %t719 = load u8 %t718
+    %t720 = cmp eq u8 %t719, 113
+    branch %t720, ^unrolled_313, ^none
+
+  block ^unrolled_313:
+    %t721 = index u8 %text, 2
+    %t722 = load u8 %t721
+    %t723 = cmp eq u8 %t722, 116
+    branch %t723, ^unrolled_314, ^none
+
+  block ^unrolled_314:
+    %t724 = index u8 %text, 3
+    %t725 = load u8 %t724
+    %t726 = cmp eq u8 %t725, 119
+    branch %t726, ^unrolled_315, ^none
+
+  block ^unrolled_315:
+    %t727 = index u8 %text, 4
+    %t728 = load u8 %t727
+    %t729 = cmp eq u8 %t728, 122
+    branch %t729, ^unrolled_316, ^none
+
+  block ^unrolled_316:
+    %t730 = index u8 %text, 5
+    %t731 = load u8 %t730
+    %t732 = cmp eq u8 %t731, 99
+    branch %t732, ^unrolled_317, ^none
+
+  block ^unrolled_317:
+    %t733 = index u8 %text, 6
+    %t734 = load u8 %t733
+    %t735 = cmp eq u8 %t734, 102
+    branch %t735, ^unrolled_318, ^none
+
+  block ^unrolled_318:
+    %t736 = index u8 %text, 7
+    %t737 = load u8 %t736
+    %t738 = cmp eq u8 %t737, 105
+    branch %t738, ^unrolled_319, ^none
+
+  block ^unrolled_319:
+    %t739 = index u8 %text, 8
+    %t740 = load u8 %t739
+    %t741 = cmp eq u8 %t740, 110
+    branch %t741, ^unrolled_320, ^none
+
+  block ^unrolled_320:
+    %t742 = index u8 %text, 9
+    %t743 = load u8 %t742
+    %t744 = cmp eq u8 %t743, 98
+    branch %t744, ^unrolled_321, ^none
+
+  block ^unrolled_321:
+    jump ^exit
+
+  block ^none:
+    jump ^exit
+
+  block ^exit:
+    %t745 = phi i32 [^unrolled_4: 1, ^unrolled_10: 2, ^unrolled_17: 3, ^unrolled_25: 4, ^unrolled_34: 5, ^unrolled_44: 6, ^unrolled_55: 7, ^unrolled_67: 8, ^unrolled_73: 9, ^unrolled_80: 10, ^unrolled_88: 11, ^unrolled_97: 12, ^unrolled_107: 13, ^unrolled_117: 14, ^unrolled_128: 15, ^unrolled_140: 16, ^unrolled_144: 17, ^unrolled_149: 18, ^unrolled_155: 19, ^unrolled_162: 20, ^unrolled_170: 21, ^unrolled_179: 22, ^unrolled_190: 23, ^unrolled_202: 24, ^unrolled_206: 25, ^unrolled_211: 26, ^unrolled_217: 27, ^unrolled_224: 28, ^unrolled_232: 29, ^unrolled_241: 30, ^unrolled_252: 31, ^unrolled_264: 32, ^unrolled_267: 33, ^unrolled_271: 34, ^unrolled_276: 35, ^unrolled_282: 36, ^unrolled_289: 37, ^unrolled_298: 38, ^unrolled_309: 39, ^unrolled_321: 40, ^none: 0]
+    return i32 %t745
+}

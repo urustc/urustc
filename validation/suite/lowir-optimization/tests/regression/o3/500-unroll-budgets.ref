@@ -87,7 +87,7 @@ function @nine_passes(%k : i64) -> i64 [no_inline=yes] {
 
   block ^body:
     %t22 = phi i64 [^body: %out, ^unrolled_1: %t19]
-    %t23 = phi i64 [^body: %next, ^unrolled_1: %t20]
+    %t23 = phi i64 [^body: %next, ^unrolled_1: 8]
     %v0 = binary mul i64 %k, %t22
     %v1 = binary sub i64 %v0, %k
     %v2 = binary mul i64 %k, %v1
@@ -97,10 +97,8 @@ function @nine_passes(%k : i64) -> i64 [no_inline=yes] {
     branch %t29, ^body, ^loop_exit_3
 
   block ^loop_exit_3:
-    %t30 = phi i64 [^body: %t22]
-    %t31 = phi i64 [^body: %out]
-    store i64 %t30, %p
-    %r = binary add i64 %t30, %t31
+    store i64 %t22, %p
+    %r = binary add i64 %out, %t22
     return i64 %r
 }
 function @five_passes_within_size(%k : i64) -> i64 [no_inline=yes] {

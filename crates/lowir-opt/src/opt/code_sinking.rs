@@ -122,12 +122,14 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         loop_depth: &[u32],
         from: BlockId,
         lowest: BlockId,
+        path: &[u8],
     ) -> BlockId {
         if !cfg.dominates(from, lowest) {
             return from;
         }
+        let from_depth = Self::depth(forest, loop_depth, from);
         let mut best = from;
-        let mut best_depth = Self::depth(forest, loop_depth, from);
+        let mut best_depth = from_depth;
         let mut found = false;
         let mut step = 0u32;
         let mut x = lowest;
@@ -136,7 +138,19 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
             if step > kWalk {
                 return from;
             }
-            if cfg.flags[x as usize] & BF_HANDLER == 0
+            // A load can follow a chain of private branch arms. Every
+            // intervening block strictly between `from` and a chosen target
+            // must be single-predecessor and transparent to memory. If `x`
+            // breaks that chain, invalidate any deeper candidate and keep
+            // walking up: `x` itself can still receive the load on entry
+            // (before its first non-phi) if it has a single predecessor.
+            if !path.is_empty() && found && (cfg.pred_count(x) != 1 || path[x as usize] == 0) {
+                best = from;
+                best_depth = from_depth;
+                found = false;
+            }
+            if (path.is_empty() || cfg.pred_count(x) == 1)
+                && cfg.flags[x as usize] & BF_HANDLER == 0
                 && forest.innermost.dropped[x as usize] == 0
                 && (if found {
                     Self::depth(forest, loop_depth, x) < best_depth
@@ -160,22 +174,57 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         handler_reader: &mut [BlockId],
         lowest: &mut [BlockId],
         (moves, moved): (&mut Vec<Move>, &mut [u8]),
-        (order, b): (&mut Vec<InstId>, BlockId),
+        (order, b, path): (&mut Vec<InstId>, BlockId, &mut [u8]),
     ) -> Result<(), BadAlloc> {
         let traversal = crate::compat::cpp_try!(
             InstructionWindow::new(body).collect_order(body.blocks[b as usize].first, order)
         );
+        // Reverse postorder visited backwards gives us the memory
+        // barriers in each dominated arm before we inspect its parent.
+        // The suffix following a load must also be free of writes.
+        let end = &body.instructions[body.blocks[b as usize].last as usize];
+        let mut clear =
+            !path.is_empty() && matches!(end.op, Opcode::Branch | Opcode::Jump | Opcode::Switch);
         for (id, inst) in traversal.items().rev() {
             if inst.op == Opcode::Phi {
                 continue;
             }
             let mut at = b;
-            if is_pure(inst)
+            let pure = is_pure(inst);
+            if clear && !pure && !matches!(inst.op, Opcode::Branch | Opcode::Jump | Opcode::Switch)
+            {
+                clear = inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0;
+            }
+            if (pure || clear && inst.op == Opcode::Load)
                 && inst.result != kNoId
                 && lowest[inst.result as usize] != kNoId
                 && lowest[inst.result as usize] != b
             {
-                at = Self::place(cfg, forest, loop_depth, b, lowest[inst.result as usize]);
+                let user = lowest[inst.result as usize];
+                if pure {
+                    at = Self::place(cfg, forest, loop_depth, b, user, &[]);
+                } else if inst.r#type.is_integer()
+                    || inst.r#type.is_vector()
+                    || inst.r#type.is_pointer()
+                    || inst.r#type.is_float()
+                {
+                    // Joining adjacent payload fields into a vector must
+                    // still let a branch skip the entire load.
+                    let addr = super::loops_cpp::locate(body, inst.ops[0]);
+                    let local = if addr.root.is(ValueKind::Slot) && addr.offset >= 0 {
+                        let slot = body.slots[addr.root.index as usize].r#type;
+                        slot.is_object()
+                            && addr.offset as u64 + storage_bytes(inst.r#type)
+                                <= storage_bytes(slot)
+                    } else {
+                        false
+                    };
+                    let parameter =
+                        addr.root.is(ValueKind::Temp) && addr.root.index < body.parameter_count;
+                    if addr.known && addr.offset >= 0 && (local || parameter) {
+                        at = Self::place(cfg, forest, loop_depth, b, user, path);
+                    }
+                }
             }
             if at != b {
                 crate::compat::cpp_try!(vector::push(
@@ -195,6 +244,9 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 });
                 crate::compat::cpp_try!(tried)
             };
+        }
+        if clear {
+            path[b as usize] = 1;
         }
         Ok(())
     }
@@ -236,10 +288,12 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         for m in first..last {
             self.first_read[body.instructions[self.moves[m].inst as usize].result as usize] = end;
         }
+        let mut after_phis = 0;
         for k in (0..end.wrapping_add(1)).rev() {
             let inst = &body.instructions[self.order[k as usize] as usize];
             if inst.op == Opcode::Phi {
-                continue;
+                after_phis = k + 1;
+                break;
             }
             crate::compat::cpp_try!(for_each_operand_const(body, inst, |v| {
                 if v.kind == ValueKind::Temp && self.first_read[v.index as usize] != kNoId {
@@ -250,7 +304,13 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         }
         for m in first..last {
             let inst = &body.instructions[self.moves[m].inst as usize];
-            let mut position = self.first_read[inst.result as usize];
+            // A store or call in the successor can change the source
+            // memory. Read on entry, before its first non-phi instruction.
+            let mut position = if inst.op == Opcode::Load {
+                after_phis
+            } else {
+                self.first_read[inst.result as usize]
+            };
             let reader = if exit_at == kNoId {
                 kNoId
             } else {
@@ -286,7 +346,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
         Ok(())
     }
 
-    fn run(&mut self) -> Result<bool, BadAlloc> {
+    fn run(&mut self, defer: bool) -> Result<bool, BadAlloc> {
         if self.c.body().layout.len() == 1 {
             return Ok(false);
         }
@@ -332,11 +392,14 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                 kNoId,
             ));
         }
-        crate::compat::cpp_try!(vector::assign(
-            &mut self.moved,
-            self.c.lent_body().instructions.len(),
-            0,
-        ));
+        // The instruction and block marks have the same lifetime.
+        let instructions = self.c.lent_body().instructions.len();
+        let blocks = if defer && self.reached.is_empty() {
+            self.c.lent_body().blocks.len()
+        } else {
+            0
+        };
+        crate::compat::cpp_try!(vector::assign(&mut self.moved, instructions + blocks, 0,));
         self.moves.clear();
         if let Some(dominance) = dominance {
             for bi in 0..cfg.rpo.len() {
@@ -369,6 +432,7 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                     i = self.c.body().instructions[i as usize].next;
                 }
             }
+            let (moved, path) = self.moved.split_at_mut(instructions);
             for &block in cfg.rpo.iter().rev() {
                 let settled = Self::settle(
                     self.c.lent_body(),
@@ -376,12 +440,13 @@ impl<'a, 'ctx> CodeSinking<'a, 'ctx> {
                     &self.reached,
                     &mut self.handler_reader,
                     &mut self.lowest,
-                    (&mut self.moves, &mut self.moved),
-                    (&mut self.order, block),
+                    (&mut self.moves, moved),
+                    (&mut self.order, block, path),
                 );
                 crate::compat::cpp_try!(settled);
             }
         }
+        self.moved.truncate(instructions);
         if self.moves.is_empty() {
             return Ok(false);
         }
@@ -490,6 +555,31 @@ impl<'a> IntegerSchedule<'a> {
         })
     }
 
+    fn load_source(inst: &Instruction) -> bool {
+        inst.op == Opcode::Load
+            && inst.flags & IF_VOLATILE.0 == 0
+            && (inst.r#type.is_integer() || inst.r#type.is_pointer())
+            && storage_bytes(inst.r#type) <= 8
+    }
+
+    // A step can only move if it consumes a value derived from a load.
+    // With no intervening instruction the step is already at its anchor.
+    fn can_reschedule(body: &FunctionBody, b: BlockId) -> bool {
+        let mut distance = 0;
+        let mut id = body.blocks[b as usize].first;
+        while let Some(inst) = body.instructions.get(id as usize) {
+            if distance == 0 {
+                distance = u32::from(Self::load_source(inst));
+            } else if distance == 1 {
+                distance = 2;
+            } else if integer_step(inst) {
+                return true;
+            }
+            id = inst.next;
+        }
+        false
+    }
+
     fn loaded(body: &FunctionBody, block: &[BlockId], loaded: &[u8], v: Value, b: BlockId) -> bool {
         if !v.is(ValueKind::Temp) || loaded[v.index as usize] == 0 {
             return false;
@@ -538,10 +628,7 @@ impl<'a> IntegerSchedule<'a> {
         for (p, (i, inst)) in (0..length as u32).zip(traversal.items()) {
             let integer = integer_step(inst);
             if inst.result != kNoId {
-                let mut from_load = inst.op == Opcode::Load
-                    && inst.flags & IF_VOLATILE.0 == 0
-                    && (inst.r#type.is_integer() || inst.r#type.is_pointer())
-                    && storage_bytes(inst.r#type) <= 8;
+                let mut from_load = Self::load_source(inst);
                 for v in inst.ops {
                     from_load = from_load
                         || (integer && Self::loaded(body, self.block, &self.loaded, v, b));
@@ -634,11 +721,22 @@ pub static SCHEDULE_INTEGER_VALUES: PassFunction = PassFunction {
 
 pub fn sink_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = CodeSinking::new(context);
-    pass.run()
+    pass.run(false)
+}
+pub static SINK_BRANCH_VALUES: PassFunction = PassFunction {
+    run: sink_branch_values,
+};
+fn sink_branch_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    CodeSinking::new(context).run(true)
 }
 
 pub fn schedule_integer_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     if context.body.temps.len() < 3 {
+        return Ok(false);
+    }
+    if let &[b] = context.body.layout.as_slice()
+        && !IntegerSchedule::can_reschedule(&context.body, b)
+    {
         return Ok(false);
     }
     let mut pass = crate::compat::cpp_try!(IntegerSchedule::new(context));
@@ -705,6 +803,9 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
         if inst.op == Opcode::Binary {
             return Self::stepped(inst);
         }
+        if inst.op == Opcode::Copy && inst.r#type.is_pointer() && inst.ops[0].is(ValueKind::Temp) {
+            return inst.ops[0];
+        }
         if inst.op != Opcode::Index {
             return Value::none();
         }
@@ -718,7 +819,14 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
         }
     }
     fn stepped(inst: &Instruction) -> Value {
-        if inst.r#type.is_integer()
+        if inst.op == Opcode::Index
+            && inst.ops[0].is(ValueKind::Temp)
+            && inst.ops[1].is(ValueKind::Integer)
+        {
+            return inst.ops[0];
+        }
+        if inst.op == Opcode::Binary
+            && inst.r#type.is_integer()
             && storage_bytes(inst.r#type) <= 8
             && matches!(BinaryOp(inst.sub), BinaryOp::Add | BinaryOp::Sub)
             && inst.ops[0].is(ValueKind::Temp)
@@ -732,7 +840,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
     fn folded(&self, inst: &Instruction) -> bool {
         let r = self.at[inst.result as usize];
         r.count == self.c.context().uses[inst.result as usize]
-            && (inst.op == Opcode::Index || r.parts == r.count)
+            && (matches!(inst.op, Opcode::Index | Opcode::Copy) || r.parts == r.count)
     }
     // The two members it reads and grows are passed apart, so a caller
     // walking the body's operands can touch them.
@@ -899,7 +1007,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
                 } else {
                     from.index.wrapping_add(1)
                 };
-            } else if inst.op == Opcode::Binary && !from.is(ValueKind::None) {
+            } else if !Self::stepped(&inst).is(ValueKind::None) {
                 self.at[from.index as usize].steps =
                     self.at[from.index as usize].steps.wrapping_add(1);
             }
@@ -934,8 +1042,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
         let mut p = 0u32;
         while p.wrapping_add(1) < end {
             let inst = self.c.body().instructions[self.seq[p as usize] as usize];
-            if inst.op == Opcode::Binary
-                && inst.result != kNoId
+            if inst.result != kNoId
                 && !Self::stepped(&inst).is(ValueKind::None)
                 && !self.folded(&inst)
             {
@@ -1022,9 +1129,7 @@ impl<'a, 'ctx> StepPlacement<'a, 'ctx> {
                         break;
                     };
                     if inst.op != Opcode::Phi {
-                        any = any
-                            || (inst.op == Opcode::Binary
-                                && !Self::stepped(inst).is(ValueKind::None));
+                        any = any || !Self::stepped(inst).is(ValueKind::None);
                         vector::push(&mut self.seq, i)?;
                     }
                     i = inst.next;

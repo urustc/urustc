@@ -1,0 +1,4 @@
+# explicit-outcomes
+# The row address varies, but the end is exactly three bytes past the start.
+none(phi ptr) in @visit
+count(cmp) <= 3 in @visit

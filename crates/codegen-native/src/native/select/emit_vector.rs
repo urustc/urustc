@@ -52,7 +52,9 @@ impl<'q> Selecting<'q> {
             if a.kind != OperandKind::Reg && a.kind != OperandKind::Mem {
                 a = crate::compat::cpp_try!(self.vector_register(inst.ops[0], kX14));
             }
-            let exclude = (if vector_commutes(op) {
+            let same_input =
+                self.state_.level_ >= 1 && a.kind == OperandKind::Reg && a.reg == b.reg;
+            let exclude = (if vector_commutes(op) || same_input {
                 0
             } else {
                 1u32 << b.reg

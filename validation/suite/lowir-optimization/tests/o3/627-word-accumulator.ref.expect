@@ -1,0 +1,6 @@
+# explicit-outcomes
+
+# A single unaligned word load exposes a packed sum on disjoint inputs.
+none(load u8) in @accumulate
+none(store u8) in @accumulate
+count(vector paddq) >= 1 in @accumulate

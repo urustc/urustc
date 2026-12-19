@@ -1,0 +1,11 @@
+# explicit-outcomes
+# Each edge whose tag is a constant reaches its arm directly, past the
+# payload merged beside the tag; only the unknown input is still tested.
+has(jump ^yes) in @pick ^left
+has(jump ^no) in @pick ^right
+has(cmp eq) in @pick ^other
+none(phi) in @pick ^other
+has(jump ^no) in @flag ^left
+has(jump ^yes) in @flag ^right
+has(branch) in @flag ^other
+none(phi) in @flag ^other

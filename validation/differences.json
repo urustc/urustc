@@ -5,5 +5,586 @@
     "before": null,
     "after": "c2e1194756f2c1cc9d74da9ba6bb9c94fd0e0227",
     "reason": "cppgm v0.13.10 rejects sizeof...(outer) after a callback declares its own parameter pack. The inner pack belongs to the callback. GCC and Clang both return two for the enclosing pack. The expected LowIR matches cppgm compiling the equivalent sizeof...(T) expression."
+  },
+  {
+    "test": "lowir-optimization/tests/regression/o1/300-inline-branching-wide-return-merge.t",
+    "path": "lowir-optimization/tests/regression/o1/300-inline-branching-wide-return-merge.ref",
+    "before": "5e484312c0c22d2abfd027e21119237294671580",
+    "after": "5dfa170d2eaed684f195c2a96e49f25166ac4d91",
+    "reason": "The high arm shifts an i128 left by 64. Truncating that value to the low word yields zero. Both word joins then become selects. The false input of the first select is the zero condition itself. The low arm still returns a and the high arm returns ten times b."
+  },
+  {
+    "test": "lowir-optimization/tests/regression/o2/500-narrow-truncation.t",
+    "path": "lowir-optimization/tests/regression/o2/500-narrow-truncation.ref",
+    "before": "c62736fc1d5dc3d5bbcc15a3edcab7e9e9cf89e4",
+    "after": "be81a280c7aa370ee29eb9a19cc5962620ea57fe",
+    "reason": "Shifting an i32 left by nine clears all eight bits retained by truncation to i8. The shift_out function therefore returns zero for every input. The other truncation cases keep their original LowIR."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/610-aggregate-field-limit.t",
+    "path": "lowir-optimization/tests/regression/driver/o2/600-large-slot-clears.ref",
+    "before": "2853b3137134949014d7db06e065fcdded5c8a66",
+    "after": "aa9dba248d263aeb7f8463841af35088ab4aa537",
+    "reason": "The 64-field limit lets the inlined fill in main forward out[63] directly from table. The 256-byte out slot and its copy disappear. The externally visible fill still copies to the caller's pointer."
+  },
+  {
+    "test": "x86-64/tests/behavior/110-boolean-load-byte-representation.t",
+    "path": "x86-64/tests/regression/structural/200-baseline-operand-and-frame-policy.ref.mir",
+    "before": "4320a6f344b8d33bc5d9f11da32f51bef0ac1364",
+    "after": "20a3e6cfb4970b35f522685703f078c53bc1f072",
+    "reason": "A folded i1 branch tests bit zero in memory. A volatile i1 load still reads once and now masks the byte before the comparison. The earlier whole-byte comparison treated 254 as true."
+  },
+  {
+    "test": "x86-64/tests/behavior/110-boolean-load-byte-representation.t",
+    "path": "x86-64/tests/regression/structural/200-baseline-operand-and-frame-policy.ref.cmir",
+    "before": "281921f75db633486155890bbbf664c8156ae1f2",
+    "after": "e86914a26c18c9031b0dec0921cddd067afe6cc6",
+    "reason": "A folded i1 branch tests bit zero in memory. A volatile i1 load still reads once and now masks the byte before the comparison. The earlier whole-byte comparison treated 254 as true."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-eh-edge-placement-barrier.ref.mir",
+    "before": "06d3ab7f79657ee5c10fdeebcc25947714d6aed9",
+    "after": "c37469910d43e23cf3ca1309b021c75844b734e2",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-eh-edge-placement-barrier.ref.cmir",
+    "before": "f7b463699bba2a61e2e5f3e6cc37753dcaad40b8",
+    "after": "57e6b67384e636b42417a52c226cc3bd7eddde81",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-invariant-call-crossing-placement.ref.mir",
+    "before": "2306f0248331307968c4a6189527aeb108a23605",
+    "after": "56d8a42768067158ac9c3d0ea36ae25323336f98",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-invariant-call-crossing-placement.ref.cmir",
+    "before": "b0d736a21d190d1e8d4e67d93569d14bbbc57c82",
+    "after": "a2d4792e1b5fbb8dbd998d26e518e36b379cb856",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-iteration-phi-groups.ref.mir",
+    "before": "9a3bcdf12665f8d6e7074209453369cef9a408e0",
+    "after": "6dbd8a707a71e48e7391e72583783b8883fec271",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-loop-iteration-phi-groups.ref.cmir",
+    "before": "b213d7a3c1bc41a53e42f843fc07f1322abba2fc",
+    "after": "d27b8fa57424a71cc405628a6207b513b7ba7a99",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-switch-prefix-boundaries.ref.mir",
+    "before": "e3d302a7328f40fb0edebd3799903c7a48e7f088",
+    "after": "6f06fc1437faa8539ab910f42aad953e840845d2",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o2/400-switch-prefix-boundaries.ref.cmir",
+    "before": "4b70268caca5084f53fdc212b6b4166018fd19ad",
+    "after": "5584c05db2c7fda4d1bfbbb060c8c5a04463adbc",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-eh-edge-placement-barrier.ref.mir",
+    "before": "06d3ab7f79657ee5c10fdeebcc25947714d6aed9",
+    "after": "c37469910d43e23cf3ca1309b021c75844b734e2",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-eh-edge-placement-barrier.ref.cmir",
+    "before": "f7b463699bba2a61e2e5f3e6cc37753dcaad40b8",
+    "after": "57e6b67384e636b42417a52c226cc3bd7eddde81",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-joined-tests-in-bytes.ref.mir",
+    "before": "27786550cdbf2a95b4070998d38342ab06c9f56a",
+    "after": "a76f6caf12e953fb0d529808faf09712b09b4fb0",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-joined-tests-in-bytes.ref.cmir",
+    "before": "2fb6cd9eca80ee6920b6c06a7beb7f41b36f3a0a",
+    "after": "d98f1454ec738771fa73b4ab7f27c2b5ca0178c4",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-loop-invariant-call-crossing-placement.ref.mir",
+    "before": "2306f0248331307968c4a6189527aeb108a23605",
+    "after": "56d8a42768067158ac9c3d0ea36ae25323336f98",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/400-loop-invariant-call-crossing-placement.ref.cmir",
+    "before": "b0d736a21d190d1e8d4e67d93569d14bbbc57c82",
+    "after": "a2d4792e1b5fbb8dbd998d26e518e36b379cb856",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/500-classified-object-halves.ref.mir",
+    "before": "b8199d1ce0a44579ca035bcc6c1d0249a500a231",
+    "after": "742b5fcf3703d72e5e99d09e24b3877187816c23",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o2/500-classified-object-halves.ref.cmir",
+    "before": "114ff3b5e35562adb2312f8fbdac223755dc7a4d",
+    "after": "e8fc19154a5c02059d078d3a0e5f2b9abe5e5bb1",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o3/500-o3-machine-pipeline.ref.mir",
+    "before": "798f3f951dbf27c54e9d6da61d3cba6ce0e30718",
+    "after": "c65fbb1871d15363e5adff43068137068f749b71",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/o3/500-o3-machine-pipeline.ref.cmir",
+    "before": "c4f0197180b4ae5de7149e2925c2b53099ed7e94",
+    "after": "d9a3b2b57bdbf49247e521420dbe5aa6c4038986",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o3/500-o3-machine-pipeline.ref.mir",
+    "before": "798f3f951dbf27c54e9d6da61d3cba6ce0e30718",
+    "after": "c65fbb1871d15363e5adff43068137068f749b71",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/o3/500-o3-machine-pipeline.ref.cmir",
+    "before": "c4f0197180b4ae5de7149e2925c2b53099ed7e94",
+    "after": "d9a3b2b57bdbf49247e521420dbe5aa6c4038986",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-cyclic-edge-register-pressure.ref.mir",
+    "before": "1330a173ca6a1e2b51997b3bad0c69705ca13e87",
+    "after": "db2027bc17a98193b7ff47f4e66e5b86cfe0836b",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-cyclic-edge-register-pressure.ref.cmir",
+    "before": "37b176d4640efc95db282d6e20278032847b0bec",
+    "after": "d35f28e9e248459c20bd68797ea547d1fc636fc3",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-retained-loop-invariant-reactive-pressure.ref.mir",
+    "before": "8f1243d18b622c673bfa5c0fcb15e760f62470e9",
+    "after": "137a87093948cb4037826690cb6db3b8c3387665",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/400-retained-loop-invariant-reactive-pressure.ref.cmir",
+    "before": "e904841028bbc5358608898a35f700ef26a1843a",
+    "after": "b5e89e6b782b62c89de57bd6ea6cc2a035994735",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o3/500-o3-unrolled-lowir-behavior.ref.mir",
+    "before": "f058c8a2dbf80d9efcaaf319b613de6e7448cd01",
+    "after": "d53683403646668ac13d0c75ca65ffb8ba2ce995",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/o3/507-boolean-values.t",
+    "path": "machine-optimization/tests/regression/behavior/o3/500-o3-unrolled-lowir-behavior.ref.cmir",
+    "before": "a95c0b87142b298336367595fd632c69daa7e644",
+    "after": "455bc96f7276c2225e05c512c240263dd44eafea",
+    "reason": "Clear the independent result register before the comparison. SETcc then produces the complete zero or one without a following MOVZX. The comparison inputs and the observed result are unchanged."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/656-slot-cost.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/700-reference-forwarding-chain.ref",
+    "before": "3c57843fae490a16b95b4326f9d87d25f7f3af9c",
+    "after": "bf35f9a3fded57b4024eb841e8787181db8b7c51",
+    "reason": "At O3 both 13-step loops inline the helper and keep the address-taken accumulator in a phi. The 25-step loops still call their combined helper. All four sums agree with the scalar calculation. Batch 106: jump threading after the loop passes drops the rotated guard from the wide-loop entry tests and folds the empty preheaders into those branches."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
+    "path": "lowir-optimization/tests/regression/o3/500-inner-loop-store-before-outer-header.ref",
+    "before": "24383cbf6a7d8b2ac924686f60897ae12db7354d",
+    "after": "0ed9a0c9f3f4a867ec42c85491a255cc16845e34",
+    "reason": "At O3 conditional-latch loop rotation rotates the outer header test into the split latch edge while keeping the inner-loop store ordering and observed results identical."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
+    "path": "lowir-optimization/tests/regression/o3/500-store-motion.ref",
+    "before": "f75e187b4272e2a2d320193d3ceb3b1f4012038b",
+    "after": "533044628990d074020938f4dbe22d753cda53c3",
+    "reason": "At O3 conditional-latch loop rotation splits the exit-before-store backedge so every body pass reaches the store before either exit, enabling safe store motion to the loop exit with identical observed results."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
+    "path": "lowir-optimization/tests/regression/o3/500-unroll-several-back-edges.ref",
+    "before": "233bc817572a6bc7273233f2c6849672dd95f24b",
+    "after": "2af5e091f690c00eac2dd276e9053e908fc6509b",
+    "reason": "At O3 conditional-latch loop rotation rotates the multi-latch loop header into its three latches and sinks the induction step out of the body while keeping observed counts identical."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
+    "path": "lowir-optimization/tests/regression/o3/500-unswitch-loops.ref",
+    "before": "58a0619562932b076ab64065b274246cefb5999c",
+    "after": "c402505fb3fa62173eecaf8a44f873d24f3d28d4",
+    "reason": "At O3 conditional-latch loop rotation rotates the guarded latch in @keep_exit_test, exposing the loop-invariant flag for unswitching and vectorization while preserving the early exit and return value. Batch 106: jump threading after the loop passes drops the rotated guard from the three wide-loop entry tests, which branch on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/700-conditional-float-fields.ref",
+    "before": "0ecf11cad74b8f95e50a7ca77f7124affd8ef9ad",
+    "after": "a63f01e0a6f0470485c786ef75692525c2534006",
+    "reason": "At O3 conditional-latch loop rotation rotates the limit check out of the loop header into the conditional active-mask latch while keeping the four lane updates and observed results identical."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-floating-choice-in-loops.ref",
+    "before": "e16302543d33f79f56bc299aa6bf2cc7303c915d",
+    "after": "5ae126717a31f82233b5d22bf3ee21e7f3566cdb",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-interchange-rows.ref",
+    "before": "5ea37c90d6454dcc7964bb16b07b555c2cd98c19",
+    "after": "97b7a9fb60b9f6412c3b136403c84e0740fd50f7",
+    "reason": "At O3 jump threading runs again after the loop passes, and the values it leaves are simplified: the index the exactly unrolled row copy ends at is the literal 32 on its only edge, and the add after it takes the literal."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-loop-entries.ref",
+    "before": "412f2de876297b88bcfb78484ecbf7b13d26cd36",
+    "after": "4bf2ae94e72bc4026d4ed6877605200f747a97be",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-many-loops.ref",
+    "before": "0211cac82b4ffeeeca630605f656abfd51054a74",
+    "after": "f5e3c200fa220e7bba8759302c55dc9c00e60f6b",
+    "reason": "At O3 jump threading runs again after the loop passes. The first `n > 0` guard decides the same guard in front of each later loop: an empty range leaves for the end at once, each loop is entered from the one before it without the guard, and the per-loop setup is copied onto the two edges that reach it. 28 fewer conditional branches; the vector loops are unchanged."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-narrow-outside.ref",
+    "before": "442f1ef530cb25cad6a670a1bbbbb537669b4f5a",
+    "after": "45e6a090e22bc71ee838ec7c7eeb4e20eb2993bd",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone. The empty preheader in front of each unrolled copy is folded into that branch."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-overlapping-fills.ref",
+    "before": "e2f556fae3983689b8593ac5ee2f1bf8bdad7cce",
+    "after": "0dbf2c47e4ddfdc58a5d390d9308347106b9478f",
+    "reason": "At O3 jump threading runs again after the loop passes, and the values it leaves are simplified: the index an exactly unrolled fill ends at is known on its exit edge, so the phis of the remainder take the literals 24 and 28 and a single-input phi is dropped."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-rotate-adjacent-loops.ref",
+    "before": "63ba5632134476ef01bb671eedc66dfbab2f4561",
+    "after": "458872c358eb1e6ae52a8d320a257f2704b30db4",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone. Both adjacent loops lose the guard from their entry tests."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-rotate-apart-loops.ref",
+    "before": "ef271a1edaee5b7b288f548b8b90fd543f8eee22",
+    "after": "f82bdc8db718a3c0a47cf827d5a77e5c1b6d3d67",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-rotated-loop-entries-from-a-later-latch.ref",
+    "before": "73f28deed4da1cf2b38f758c52708c28050da447",
+    "after": "d479c83cf3e306583638dd9abad678ade6bd1948",
+    "reason": "At O3 jump threading runs again after the loop passes. The entry guard `lim > 0` decides the first test of the second loop on both of its edges, so the false edge returns at once and the true edge enters the first loop directly; the wide-loop entry test loses the anded guard."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-unroll-budgets.ref",
+    "before": "819d5bc7aa7ed7ce0a21eeb7532c22a2d878c22b",
+    "after": "fc8d3513379b6b5208ad17e79d764bddc7775aee",
+    "reason": "At O3 jump threading runs again after the loop passes, and the values it leaves are simplified: the index the unrolled copy ends at is the literal 8 on its exit edge, and two single-input phis after the remainder are dropped."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-fixed-reads.ref",
+    "before": "74883a8efe3c984ecd1bd5a814ecdbee8c60393d",
+    "after": "abdbc452b8c7b34ae43a56484e76e51dd1962c46",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-lane-cells.ref",
+    "before": "24471edc7e7c45c430c82f7c2c1186a604a376b1",
+    "after": "939896fb1b9d1c448caffd75aca1aaae2e564438",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-paired-rounds.ref",
+    "before": "6f1add9de0341fa0666f4a26e8ffeb149b0d96d7",
+    "after": "0e7f8c28a05289d5799f17b09f27e52632247b15",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-sum-in-its-lanes.ref",
+    "before": "e3ece94430c99e313d922f344d153fd337bf40b9",
+    "after": "0bafcdf5b3e6c8feb416461b4eebf0c0378ef691",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-words-to-doubles.ref",
+    "before": "bc4c236a6e35256d0804782ebddb9998c3b44964",
+    "after": "227dc125af87b4fdf4223f30b6a73f6e1f01515b",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/600-lane-multiply-by-power.ref",
+    "before": "335a9ad8a102b56b5e5b85f94a4d912bb260fdb4",
+    "after": "71d149bf4ae877128b9a323ca54e1b6899efe355",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/o3/600-two-lane-multiply.ref",
+    "before": "64624082812f9447fce8c41cecb6c83259cdb122",
+    "after": "800885277fafa3758a01146061bf2f9b2fa0e683",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/500-source-pair-sums.ref",
+    "before": "ef034cff72bc745a22c963359e3784450f16d5ec",
+    "after": "0abe635867e5a038a5fb5832aaa74f73380e052b",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/500-source-saturating-packs.ref",
+    "before": "38605925d44281a581b3869f9725aa41d44fcbc1",
+    "after": "8a0e0a214794aa3acb8d3fb7767012c6c0fd0390",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/700-packed-counter-lanes.ref",
+    "before": "52dc465340f87fb08b11d4d329b60f47849565b8",
+    "after": "b9980baa9c51385741728eb03ef2c440ff58974d",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/300-reused-frame-home-layout-lifetime.ref.cmir",
+    "before": "2c49b8c908ea8b748a7544856a11c4540b91469d",
+    "after": "6c2c0f8fe11ddb60be5ab3035bc02be2ca5128a0",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once, so the tests' equal arms are the less likely ones: `^constant_value`, `^merge` and `^return_zero` move behind the blocks that the tests now fall into. Behaviour is unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/behavior/o2/300-reused-frame-home-layout-lifetime.ref.mir",
+    "before": "97cb98b532838484a9182261a2b10aa0f82e3701",
+    "after": "7da153f4b8f156d1a52a6b58ffe83c20e1cbbea5",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once, so the tests' equal arms are the less likely ones: `^constant_value`, `^merge` and `^return_zero` move behind the blocks that the tests now fall into. Behaviour is unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/100-chained-divide-rax.ref.cmir",
+    "before": "7a3aff2112133bb5b7a271d7f4220f91a4057995",
+    "after": "31055a17dc75dd83310268cdee16ff3cd891c573",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@through` both sides return, so the null test decides: its equal arm is the less likely one, `^some` follows the test and `^none` sits behind it."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/100-chained-divide-rax.ref.mir",
+    "before": "67dff79afb2cd1663afa4ad7edbe7e96fb1fad99",
+    "after": "13939c724603dfd073167cd9a0432d31a18f5de6",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@through` both sides return, so the null test decides: its equal arm is the less likely one, `^some` follows the test and `^none` sits behind it."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/100-narrow-negate-and-select.ref.cmir",
+    "before": "0b5536189ecaa82f6e55ddea0d78cf2b634db97f",
+    "after": "a2d9996e6bc80b0934899c3348feb3f7cae1da60",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@main` the side that goes on to the next call is no longer the unlikely one: the side that returns is, so each check falls into the next and `^bad` sits behind the last of them."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/100-narrow-negate-and-select.ref.mir",
+    "before": "b445578c033b1f3a6b1b6c4cd40dc9ded24a5d9b",
+    "after": "8f86a079f0d13a07b2d9d847c530f23ea2321cc2",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@main` the side that goes on to the next call is no longer the unlikely one: the side that returns is, so each check falls into the next and `^bad` sits behind the last of them."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/400-cycle-entered-twice-placed-as-loop.ref.cmir",
+    "before": "43c7837a4cce3e0a5c0ab40abcf4913a6c0039cd",
+    "after": "2ec02de6bf46afe0eb1185e25b88be17c883f2bf",
+    "reason": "A compare with a nonzero constant takes its equal arm 3 times in 20 (was 3 in 10), and a call on one side decides only between two sides that rejoin at once. `^rare` (the call) no longer weighs less than `^b` from `^a`: it is placed behind `^b` and takes the copy of `^b`'s test, and `^a`, placed after both, ends in its branch and a jump. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/400-cycle-entered-twice-placed-as-loop.ref.mir",
+    "before": "03c6992bd63af2484feced8187f1c1762471e6a3",
+    "after": "291150346bed05a98097251c408ece6bb4248fd7",
+    "reason": "A compare with a nonzero constant takes its equal arm 3 times in 20 (was 3 in 10), and a call on one side decides only between two sides that rejoin at once. `^rare` (the call) no longer weighs less than `^b` from `^a`: it is placed behind `^b` and takes the copy of `^b`'s test, and `^a`, placed after both, ends in its branch and a jump. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/400-cycle-entered-twice-placed-as-loop.t",
+    "before": "338f80e0afbbc6a74bc14097afde257c9de634a0",
+    "after": "10239d5dd6c372d7d588a499c8dbe9be34ca3722",
+    "reason": "The header comment describes the layout the fixture now gets. A compare with a nonzero constant takes its equal arm 3 times in 20 (was 3 in 10), and a call on one side decides only between two sides that rejoin at once. `^rare` (the call) no longer weighs less than `^b` from `^a`: it is placed behind `^b` and takes the copy of `^b`'s test, and `^a`, placed after both, ends in its branch and a jump. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/400-phi-sets-reloaded-register.ref.cmir",
+    "before": "b6fd7a79262d627ea1e0313e1303c0a3103e5034",
+    "after": "9259102ddc738f74a588d3dd7a86b3b5327f64e1",
+    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: `^done` moves up behind the outer loop's test, which loses its jump."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/400-phi-sets-reloaded-register.ref.mir",
+    "before": "3741ab19ea06fe4a8e932fdf5bc1bc766f04bd6f",
+    "after": "352922bba98b42ed4f4e4e561d60eaba30deda31",
+    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: `^done` moves up behind the outer loop's test, which loses its jump."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o1/400-stepped-pointer-end-is-unlikely.ref.mir",
+    "before": "c51d07d95d1c4ff5d548c6a48c3d73d3ffdb36bb",
+    "after": "ab65cfc1730d97b68d4212317d81470c0d80b211",
+    "reason": "A loop is left on one pass in five (was about one in eight), so a loop weighs less against the code around it; the frame's homes are ordered by those weights, and `$map` and `$flat` change places in `@main`. The canonical dump is unchanged."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-compare-chain-runs-into-its-last-case.ref.cmir",
+    "before": "5b1a45572b600c18df43eb1c49d90378955b4ca6",
+    "after": "dc1587df4053f1afd7de28c26bff1e7ead5022ab",
+    "reason": "A compare with a nonzero constant takes its arm 3 times in 20 (was 3 in 10). The default, the loop's latch, now weighs most by far and no case makes it wait: the walk follows it from the chain, it moves above the chain as the latch, and the chain's last test, left with both targets elsewhere, takes its last case from below. The chain still ends in one conditional branch; the cases jump to the latch and take no copy of its test. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-compare-chain-runs-into-its-last-case.ref.mir",
+    "before": "1e50f102e5b372c77990b03be464f77eff083714",
+    "after": "8728330df2b122c3f414bfd1470263549dfb3739",
+    "reason": "A compare with a nonzero constant takes its arm 3 times in 20 (was 3 in 10). The default, the loop's latch, now weighs most by far and no case makes it wait: the walk follows it from the chain, it moves above the chain as the latch, and the chain's last test, left with both targets elsewhere, takes its last case from below. The chain still ends in one conditional branch; the cases jump to the latch and take no copy of its test. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-compare-chain-runs-into-its-last-case.t",
+    "before": "0265ac17645976ccdf3ced40e249b13a2296aeeb",
+    "after": "db3f2aa8fd8365b7b80208d049999d6793fd5e20",
+    "reason": "The header comment describes the layout the fixture now gets. A compare with a nonzero constant takes its arm 3 times in 20 (was 3 in 10). The default, the loop's latch, now weighs most by far and no case makes it wait: the walk follows it from the chain, it moves above the chain as the latch, and the chain's last test, left with both targets elsewhere, takes its last case from below. The chain still ends in one conditional branch; the cases jump to the latch and take no copy of its test. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-floating-compare-selects.ref.cmir",
+    "before": "976d17bd052c245b627bcec9f861300c536dc1e9",
+    "after": "e07343938e8366262995e959762c7b67f18b39a3",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@main` the side of each check that returns is now the less likely one: the checks fall into one another, and the blocks that report a failure sit behind them."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-floating-compare-selects.ref.mir",
+    "before": "52bb30ad89f3bf42d14aeefe665598a4a0d6b28c",
+    "after": "8d3c11d52a2007fe2549f271f3fb4596b6b3d1f2",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@main` the side of each check that returns is now the less likely one: the checks fall into one another, and the blocks that report a failure sit behind them."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-floating-selects.ref.cmir",
+    "before": "0bdc18401238103191bc77d4853d7758c6e9bb77",
+    "after": "1b6494c82b4af2ef58411228b122f5552c0b7c2c",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@main` the side of each check that returns is now the less likely one: the checks fall into one another, and the blocks that report a failure sit behind them."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-floating-selects.ref.mir",
+    "before": "b77d3fad9059a159ac0176bfc0fe98e6165b0aa4",
+    "after": "cca001625fcd694e0912d965fd89500f92f89789",
+    "reason": "Block placement no longer gives a side a small share for the call in it unless the two sides rejoin at once. In `@main` the side of each check that returns is now the less likely one: the checks fall into one another, and the blocks that report a failure sit behind them."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-latch-above-its-header.ref.cmir",
+    "before": "7b1f739c28770582369f1dd6fc9a6137599ca2f3",
+    "after": "1fff9cf9d125bc160fa965bc1b3ccc9e8ac7c949",
+    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: in `@settle`, `^done` moves up behind the loop's test, which loses its jump."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-latch-above-its-header.ref.mir",
+    "before": "0615b843ad8634449331a2aad697193f2cd1e742",
+    "after": "34bab5f87aad4e50f3d0f3800563d1d8fa09b8d5",
+    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: in `@settle`, `^done` moves up behind the loop's test, which loses its jump."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-split-value-keeps-its-home.ref.cmir",
+    "before": "221bcf6e7f22cb270de10eae8c307efd7fc74852",
+    "after": "0bca7cc85af603b28294ffe5f47c51acad56b6e5",
+    "reason": "A loop is left on one pass in five (was about one in eight). With that share the latch of `@walk` moves above the head, which calls and holds the loop's test: the entry jumps to the head once, the latch runs into it, and a pass runs one branch instead of a branch and a jump. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-split-value-keeps-its-home.ref.mir",
+    "before": "10114294614b990c65fbb7be16fcf980af103a25",
+    "after": "5f0c29aa01526433f4faa38914089e2d11acf1a9",
+    "reason": "A loop is left on one pass in five (was about one in eight). With that share the latch of `@walk` moves above the head, which calls and holds the loop's test: the entry jumps to the head once, the latch runs into it, and a pass runs one branch instead of a branch and a jump. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-split-value-keeps-its-home.t",
+    "before": "bfe7d3085a1c77d388c7684889f2f397bc056ed3",
+    "after": "55ae544dab9c668fbeb7aece2227a72f6a579d7a",
+    "reason": "The header comment describes the layout the fixture now gets. A loop is left on one pass in five (was about one in eight). With that share the latch of `@walk` moves above the head, which calls and holds the loop's test: the entry jumps to the head once, the latch runs into it, and a pass runs one branch instead of a branch and a jump. The header comment says so."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-waiting-loop-test-copy-and-kept-entry-test.ref.cmir",
+    "before": "b5dbad228a41361b5b59a6ad8d944d0a69c6ecb0",
+    "after": "06c7ad57846dd2e6cbdc6792a4a279107e94a171",
+    "reason": "A loop is left on one pass in five (was about one in eight), and a call on one side decides only between two sides that rejoin at once. In `@walk` the inner loop follows the outer test, `^outer~step` sits below it and ends in one branch back, and `^bump` (the call) is placed behind the return."
+  },
+  {
+    "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
+    "path": "machine-optimization/tests/regression/o2/400-waiting-loop-test-copy-and-kept-entry-test.ref.mir",
+    "before": "9c8a2e7896147152e7db468aa3ac065c208d9af8",
+    "after": "1795ceeb6a5bbca7d197327ad21e39039b489c4b",
+    "reason": "A loop is left on one pass in five (was about one in eight), and a call on one side decides only between two sides that rejoin at once. In `@walk` the inner loop follows the outer test, `^outer~step` sits below it and ends in one branch back, and `^bump` (the call) is placed behind the return."
   }
 ]

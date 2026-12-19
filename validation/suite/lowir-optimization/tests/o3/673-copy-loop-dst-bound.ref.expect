@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Recognize pointer copy loops bounded by the destination pointer for both
+# integer and floating-point elements while keeping volatile copies intact.
+count(/call ptr @__cppgm_builtin_memmove/) == 1 in @copy_dst_bound_u32
+count(/call ptr @__cppgm_builtin_memmove/) == 1 in @copy_dst_bound_f64
+none(/call ptr @__cppgm_builtin_memmove/) in @volatile_copy_dst_bound
+count(/store volatile u32/) >= 1 in @volatile_copy_dst_bound

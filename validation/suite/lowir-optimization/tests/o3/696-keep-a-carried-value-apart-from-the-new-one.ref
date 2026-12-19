@@ -1,0 +1,149 @@
+function @any_dup(%p : ptr, %n : i64) -> u32 [no_inline=yes] {
+  block ^entry:
+    %short = cmp ult i64 %n, 2
+    branch %short, ^no, ^pre
+
+  block ^pre:
+    %first = load u32 %p
+    jump ^head
+
+  block ^head:
+    %prev = phi u32 [^pre: %first, ^latch: %next]
+    %q = phi ptr [^latch: %q1, ^pre: %p]
+    %left = phi i64 [^latch: %left1, ^pre: %n]
+    %np = index obj<8x4> %q, 1
+    %next = load u32 %np
+    %same = cmp eq u32 %prev, %next
+    branch %same, ^yes, ^latch
+
+  block ^latch:
+    %left1 = binary sub i64 %left, 1
+    %done = cmp ult i64 %left1, 2
+    %q1 = index u8 %q, 8
+    branch %done, ^no, ^head
+
+  block ^yes:
+    return u32 1
+
+  block ^no:
+    return u32 0
+}
+function @same_inputs(%a : u32, %b : u32, %c : u32, %out : ptr) -> u32 [no_inline=yes] {
+  block ^entry:
+    branch %c, ^left, ^right
+
+  block ^left:
+    store u32 1, %out
+    return u32 7
+
+  block ^right:
+    store u32 2, %out
+    %same = cmp eq u32 %a, %b
+    %t2 = select u32 %same, 7, 9
+    return u32 %t2
+}
+function @main() -> i32 [role=entry] {
+  slot $v : obj<32x4>
+
+  block ^entry:
+    %vp = addr $v
+    %v1 = index u8 %vp, 8
+    %v2 = index u8 %vp, 16
+    %v3 = index u8 %vp, 24
+    zeroinit 32x4 %vp
+    store u32 1, %vp
+    store u32 2, %v1
+    store u32 3, %v2
+    store u32 4, %v3
+    %r0 = call u32 @any_dup(%vp, 4)
+    branch %r0, ^bad1, ^n1
+
+  block ^n1:
+    %t6 = index u8 %vp, 16
+    store u32 2, %t6
+    %r1 = call u32 @any_dup(%vp, 4)
+    %k1 = cmp ne u32 %r1, 1
+    branch %k1, ^bad2, ^n2
+
+  block ^n2:
+    %t9 = index u8 %vp, 16
+    %t10 = index u8 %vp, 24
+    store u32 3, %t9
+    store u32 3, %t10
+    %r2 = call u32 @any_dup(%vp, 4)
+    %k2 = cmp ne u32 %r2, 1
+    branch %k2, ^bad3, ^n3
+
+  block ^n3:
+    %r3 = call u32 @any_dup(%vp, 3)
+    branch %r3, ^bad4, ^n4
+
+  block ^n4:
+    %t14 = index u8 %vp, 24
+    store u32 1, %t9
+    store u32 2, %t14
+    %r4 = call u32 @any_dup(%vp, 4)
+    branch %r4, ^bad5, ^n5
+
+  block ^n5:
+    %r5 = call u32 @any_dup(%vp, 1)
+    %r6 = call u32 @any_dup(%t9, 0)
+    %r56 = binary or u32 %r5, %r6
+    branch %r56, ^bad6, ^n6
+
+  block ^n6:
+    %t19 = index u8 %vp, 8
+    store u32 1, %t19
+    %r7 = call u32 @any_dup(%vp, 2)
+    %k7 = cmp ne u32 %r7, 1
+    branch %k7, ^bad7, ^n7
+
+  block ^n7:
+    %s0 = call u32 @same_inputs(5, 6, 1, %vp)
+    %c0 = load u32 %vp
+    %k8 = cmp ne u32 %s0, 7
+    %k9 = cmp ne u32 %c0, 1
+    %k89 = binary or i1 %k8, %k9
+    branch %k89, ^bad8, ^n8
+
+  block ^n8:
+    %s1 = call u32 @same_inputs(5, 6, 0, %vp)
+    %c1 = load u32 %vp
+    %k10 = cmp ne u32 %s1, 9
+    %k11 = cmp ne u32 %c1, 2
+    %k1011 = binary or i1 %k10, %k11
+    branch %k1011, ^bad9, ^n9
+
+  block ^n9:
+    %s2 = call u32 @same_inputs(6, 6, 0, %vp)
+    %k12 = cmp ne u32 %s2, 7
+    %t34 = select i32 %k12, 10, 0
+    return i32 %t34
+
+  block ^bad1:
+    return i32 1
+
+  block ^bad2:
+    return i32 2
+
+  block ^bad3:
+    return i32 3
+
+  block ^bad4:
+    return i32 4
+
+  block ^bad5:
+    return i32 5
+
+  block ^bad6:
+    return i32 6
+
+  block ^bad7:
+    return i32 7
+
+  block ^bad8:
+    return i32 8
+
+  block ^bad9:
+    return i32 9
+}

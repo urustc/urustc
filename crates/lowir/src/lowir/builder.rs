@@ -1,3 +1,4 @@
+pub use super::lowir_body_construction_cpp::BodyParts;
 use super::lowir_builder_cpp::integer_literal;
 use super::lowir_instruction_h::*;
 use super::lowir_name_table_h::{NameId, NameTable};

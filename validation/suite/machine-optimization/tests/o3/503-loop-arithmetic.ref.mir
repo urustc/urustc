@@ -1,0 +1,146 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @hash
+  abi
+    param %seed -> rdi : u32
+    param %limit -> rsi : i32
+    return u32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i32 rax, rdi
+    mov rcx, 0
+
+  block ^body
+    zext.i32 rdx, rax
+    shl.u32 rdx, 5
+    sub.u32 rdx, rax
+    lea.i32 rax, [rdx+17]
+    add.i32 rcx, 1
+    cmp.i32 rcx, rsi
+    jl ^body
+    ret rax
+
+  block ^exit
+    ret rax
+
+function @step
+  abi
+    param %seed -> rdi : u32
+    param %limit -> rsi : i32
+    return u32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i32 rax, rdi
+    mov rcx, 0
+
+  block ^body
+    zext.i8 rdx, rax
+    add.u32 rax, rdx
+    rol.u32 rax, 7
+    add.i32 rcx, 1
+    cmp.i32 rcx, rsi
+    jl ^body
+    ret rax
+
+  block ^exit
+    ret rax
+
+function @save
+  abi
+    param %x -> rdi : i64
+    param %out -> rsi : ptr
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    zext.i16 rax, rdi
+    store.i64 [rsi], rdi
+    ret rax
+
+function @both
+  abi
+    param %x -> rdi : u32
+    param %out -> rsi : ptr
+    return u32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    add.u32 rdi, 17
+    zext.i32 rax, rdi
+    rol.u32 rax, 7
+    store.u32 [rsi], rdi
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 48
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r13 r14 r15
+    slot $saved -> [rbp-8] : i64
+    slot $unrotated -> [rbp-16] : u32
+
+  block ^entry
+    mov rdi, 4294967295
+    mov rsi, 7
+    call @hash [args=(rsi,rdi)]
+    zext.i32 rbx, rax
+    mov rdi, 2147483903
+    mov rsi, 9
+    call @step [args=(rsi,rdi)]
+    zext.i32 r14, rax
+    mov rdi, -2
+    lea rsi, [rbp-8]
+    call @save [args=(rsi,rdi)]
+    mov r15, rax
+    load.i64 r13, [rbp-8]
+    mov rdi, 2147483647
+    lea rsi, [rbp-16]
+    call @both [args=(rsi,rdi)]
+    load.u32 rcx, [rbp-16]
+    cmp.u32 rbx, 962769106
+    sete rbx
+    cmp.u32 r14, 895
+    sete r14
+    cmp.i64 r15, 65534
+    sete r15
+    cmp.i64 r13, -2
+    sete r13
+    cmp.u32 rax, 2112
+    sete rax
+    cmp.u32 rcx, 2147483664
+    sete rcx
+    and.u8 rbx, r14
+    and.u8 r15, r13
+    and.u8 rax, rcx
+    and.u8 rbx, r15
+    test.u8 rbx, rax
+    sete rax
+    movzx rax, rax
+    ret rax

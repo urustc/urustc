@@ -3,7 +3,7 @@ use super::lowir_builder_cpp::make_instruction;
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::FunctionBody;
 use super::lowir_types_h::*;
-use super::passes_h::{ContextBody, FunctionContext};
+use super::passes_h::{ContextBody, FunctionContext, PassFunction};
 use super::scalar_fold_h::*;
 use crate::compat::indexed::{
     DenseSlice, DenseSliceMut, IndexSpace, OptIdx, OwnedCsr, ValidIdx, VerifiedCsr,
@@ -201,6 +201,15 @@ fn preserve_movable<'b, 'i, 't>(
         stack.pop();
     }
     Ok(result)
+}
+
+// Record candidates while folding terminators. These facts belong to one
+// walk only. A rewrite can introduce jumps or expose an empty block.
+#[derive(Default)]
+struct Terminators {
+    bare_unreachable: bool,
+    jump: bool,
+    bare_jump: bool,
 }
 
 struct CfgCleanup<'a, 'ctx> {
@@ -545,7 +554,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         Ok(changed)
     }
 
-    fn fold_terminators(&mut self) -> Result<bool, BadAlloc> {
+    fn fold_terminators(&mut self, seen: &mut Terminators) -> Result<bool, BadAlloc> {
         let mut changed = false;
         let mut retained = Vec::new();
         let layout_len = self.body().layout.len();
@@ -584,6 +593,11 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                     } else if term.op == Opcode::Switch {
                         found = Some((offset + 1, b, id, Opcode::Switch, kNoId, kNoId, kNoId));
                         break;
+                    } else if term.op == Opcode::Jump {
+                        seen.jump = true;
+                        seen.bare_jump |= blk.first == id;
+                    } else if term.op == Opcode::Unreachable && blk.first == id {
+                        seen.bare_unreachable = true;
                     }
                 }
                 match found {
@@ -936,6 +950,11 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
 
     fn remove_unreachable(&mut self) -> Result<bool, BadAlloc> {
         crate::compat::cpp_try!(self.ensure_cfg());
+        // The DFS visits each reachable layout block once. When it saw
+        // them all there is no dead set to allocate or populate.
+        if self.c.cfg.rpo.len() == self.c.body.layout.len() {
+            return Ok(false);
+        }
         let n = self.c.cfg.block_count as usize;
         let mut dead = Vec::new();
         crate::compat::cpp_try!(vector::assign(&mut dead, n, 0u8));
@@ -985,6 +1004,89 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         Ok(())
     }
 
+    // Both exits of check are bare unreachable blocks. A phi in its
+    // predecessor can prove that specific inputs have no valid continuation.
+    // Remove those edges before folding the tag test loses that information.
+    #[inline(never)]
+    fn prune_impossible_inputs(
+        body: &mut FunctionBody,
+        join: BlockId,
+        check: BlockId,
+        dead: BlockId,
+    ) -> bool {
+        let term = &body.instructions[body.blocks[join as usize].last as usize];
+        if term.op != Opcode::Branch
+            || !term.ops[0].is(ValueKind::Temp)
+            || term.ops[1] == term.ops[2]
+        {
+            return false;
+        }
+        let on_true = term.ops[1].index == check;
+        if !on_true && term.ops[2].index != check {
+            return false;
+        }
+
+        // A truncation feeding the second test can be in either block.
+        // Never bypass a call, memory access or any other observable effect.
+        let mut selector = kNoId;
+        for b in [join, check] {
+            let block = body.blocks[b as usize];
+            let mut i = block.first;
+            while i != block.last {
+                let inst = &body.instructions[i as usize];
+                match inst.op {
+                    Opcode::Phi if b == join => {
+                        if inst.result == term.ops[0].index {
+                            selector = i;
+                        }
+                    }
+                    Opcode::Compare if inst.r#type.is_integer() => {}
+                    Opcode::Convert if ConvertOp(inst.sub) == ConvertOp::Trunc => {}
+                    _ => return false,
+                }
+                i = inst.next;
+            }
+        }
+        let Some(&phi) = body.instructions.get(selector as usize) else {
+            return false;
+        };
+        if !phi.r#type.is_integer() || phi.extra_count / 2 > kBypassPreds {
+            return false;
+        }
+
+        // Removing an input shifts later operands in place. Walk backwards
+        // and leave at least one input for the regular phi simplifier.
+        let mut changed = false;
+        for k in (0..phi.extra_count / 2).rev() {
+            if body.instructions[selector as usize].extra_count <= 2 {
+                break;
+            }
+            let at = (phi.extra_first + 2 * k) as usize;
+            let input = body.operands[at + 1];
+            if !input.is(ValueKind::Integer) {
+                continue;
+            }
+            let bits = normalize_integer(phi.r#type, body.literals[input.index as usize]);
+            if ((bits.low | bits.high) != 0) != on_true {
+                continue;
+            }
+            let pred = body.operands[at].index;
+            let last = body.blocks[pred as usize].last;
+            if pred == join
+                || !matches!(
+                    body.instructions[last as usize].op,
+                    Opcode::Jump | Opcode::Branch
+                )
+            {
+                continue;
+            }
+            redirect_successors(body, last, join, dead);
+            remove_phi_incoming(body, join, pred);
+            changed = true;
+        }
+        changed
+    }
+
     fn drop_unreachable_edges(&mut self) -> Result<bool, BadAlloc> {
         let mut changed = false;
         let n = self.c.cfg.block_count as usize;
@@ -1031,6 +1133,15 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                         let dead_t = only_unreach(t);
                         let dead_f = only_unreach(f);
                         if dead_t == dead_f {
+                            if dead_t
+                                && self.c.level >= 3
+                                && self.c.cfg.pred_count(b_raw) == 1
+                                && flags[b] & BF_HANDLER == 0
+                            {
+                                // No surviving successor to jump to.
+                                hit = Some((offset + 1, b_raw, id, t_raw, kNoId));
+                                break;
+                            }
                             continue;
                         }
                         hit = Some(if dead_t {
@@ -1046,6 +1157,13 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                     }
                 };
                 k += step;
+                if f_raw == kNoId {
+                    let join = self.c.cfg.pred.row_slice(b_raw)[0];
+                    if self.c.cfg.flags[join as usize] & BF_HANDLER == 0 {
+                        changed |= Self::prune_impossible_inputs(body, join, b_raw, t_raw);
+                    }
+                    continue;
+                }
                 remove_phi_incoming(body, t_raw, b_raw);
                 let inst = &mut insts.slice_mut(&mut body.instructions)[id];
                 inst.op = Opcode::Jump;
@@ -1474,16 +1592,29 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         for round in 0..kCfgRounds {
             let mut changed =
                 round == 0 && step(crate::compat::cpp_try!(self.truncate_noreturn()), self.c);
-            changed = step(crate::compat::cpp_try!(self.fold_terminators()), self.c) || changed;
-            changed = crate::compat::cpp_try!(self.remove_unreachable()) || changed;
-            crate::compat::cpp_try!(self.ensure_cfg());
+            let mut seen = Terminators::default();
             changed = step(
-                crate::compat::cpp_try!(self.drop_unreachable_edges()),
+                crate::compat::cpp_try!(self.fold_terminators(&mut seen)),
                 self.c,
             ) || changed;
-            changed = step(crate::compat::cpp_try!(self.bypass_empty_blocks()), self.c) || changed;
             changed = crate::compat::cpp_try!(self.remove_unreachable()) || changed;
-            changed = step(crate::compat::cpp_try!(self.merge_blocks()), self.c) || changed;
+            if changed || seen.bare_unreachable {
+                crate::compat::cpp_try!(self.ensure_cfg());
+                changed = step(
+                    crate::compat::cpp_try!(self.drop_unreachable_edges()),
+                    self.c,
+                ) || changed;
+            }
+            if changed || seen.bare_jump {
+                changed =
+                    step(crate::compat::cpp_try!(self.bypass_empty_blocks()), self.c) || changed;
+            }
+            if changed {
+                crate::compat::cpp_try!(self.remove_unreachable());
+            }
+            if changed || seen.jump {
+                changed = step(crate::compat::cpp_try!(self.merge_blocks()), self.c) || changed;
+            }
             if !changed {
                 break;
             }
@@ -1955,4 +2086,146 @@ pub fn restore_definition_order(context: &mut FunctionContext) -> Result<bool, B
         return Ok(false);
     }
     restore_definition_order_slow(context)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ColdTailKey {
+    Unreachable,
+    Call {
+        callee: SymbolId,
+        flags: u8,
+        arg_count: u8,
+        args: [(u8, u64, u64); 4],
+    },
+}
+
+fn cold_tail_key(body: &FunctionBody, block: BlockId) -> Option<ColdTailKey> {
+    let bb = &body.blocks[block as usize];
+    if bb.first == kNoId || bb.last == kNoId {
+        return None;
+    }
+    let first = &body.instructions[bb.first as usize];
+    if first.op == Opcode::Phi {
+        return None;
+    }
+    if bb.first == bb.last {
+        if first.flags != 0 || first.op != Opcode::Unreachable {
+            return None;
+        }
+        return Some(ColdTailKey::Unreachable);
+    }
+    if first.next != bb.last {
+        return None;
+    }
+    let term = &body.instructions[bb.last as usize];
+    if term.flags != 0 || term.op != Opcode::Unreachable {
+        return None;
+    }
+    if first.op != Opcode::Call
+        || first.result != kNoId
+        || first.r#type.kind() != TypeKind::Void
+        || first.flags & IF_SIGNATURE.0 != 0
+        || !first.ops[0].is(ValueKind::Symbol)
+        || first.extra_count > 4
+    {
+        return None;
+    }
+    if !body.argument_facts.is_empty() && body.argument_facts.iter().any(|f| f.call == bb.first) {
+        return None;
+    }
+    let mut args = [(0u8, 0u64, 0u64); 4];
+    for k in 0..first.extra_count {
+        let v = body.operands[first.extra_first.wrapping_add(k) as usize];
+        args[k as usize] = if v.is(ValueKind::Symbol) {
+            (0, v.index as u64, 0)
+        } else if v.is(ValueKind::Integer) {
+            let lit = body.literals[v.index as usize];
+            (1, lit.low, lit.high)
+        } else {
+            return None;
+        };
+    }
+    Some(ColdTailKey::Call {
+        callee: first.ops[0].index,
+        flags: first.flags,
+        arg_count: first.extra_count as u8,
+        args,
+    })
+}
+
+#[path = "cfg_cleanup/tail_merge.rs"]
+mod tail_merge;
+pub use tail_merge::{TAIL_MERGE, tail_merge, tail_merge_pre_inline};
+
+pub static MERGE_COLD_TRAPS: PassFunction = PassFunction {
+    run: merge_cold_traps,
+};
+
+pub fn merge_cold_traps(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    if !context.body.code_labels.is_empty()
+        || !context.program().debug.is_null()
+        || context.body.layout.len() < 3
+    {
+        return Ok(false);
+    }
+    let body = &*context.body;
+    for &b in &body.layout {
+        let mut i = body.blocks[b as usize].first;
+        while i != kNoId {
+            if is_eh_instruction(body.instructions[i as usize].op) {
+                return Ok(false);
+            }
+            i = body.instructions[i as usize].next;
+        }
+    }
+    let entry = body.layout[0];
+    let mut seen: Vec<(ColdTailKey, BlockId)> = Vec::new();
+    let mut remap: Vec<BlockId> = Vec::new();
+    let mut any_dup = false;
+    for &b in &body.layout {
+        if b == entry {
+            continue;
+        }
+        let Some(key) = cold_tail_key(body, b) else {
+            continue;
+        };
+        if let Some(&(_, canon)) = seen.iter().find(|&&(k, _)| k == key) {
+            if remap.is_empty() {
+                vector::assign(&mut remap, body.blocks.len(), kNoId)?;
+            }
+            remap[b as usize] = canon;
+            any_dup = true;
+        } else if seen.len() < 64 {
+            vector::push(&mut seen, (key, b))?;
+        }
+    }
+    if !any_dup {
+        return Ok(false);
+    }
+    let body = &mut *context.body;
+    let mut changed = false;
+    for at in 0..body.layout.len() {
+        let b = body.layout[at];
+        if remap[b as usize] != kNoId {
+            continue;
+        }
+        let last = body.blocks[b as usize].last;
+        if last == kNoId {
+            continue;
+        }
+        let term = &mut body.instructions[last as usize];
+        let operands = &mut body.operands;
+        for_each_successor_mut(operands, term, |target| {
+            let mapped = remap[*target as usize];
+            if mapped != kNoId && mapped != *target {
+                *target = mapped;
+                changed = true;
+            }
+            Ok::<(), BadAlloc>(())
+        })?;
+    }
+    if changed {
+        context.invalidate_cfg();
+    }
+    Ok(changed)
 }

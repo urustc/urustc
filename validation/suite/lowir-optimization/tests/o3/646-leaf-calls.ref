@@ -1,0 +1,13 @@
+function @isolated(%x : i32) -> i32 {
+  block ^entry:
+    return i32 %x
+}
+function @dispatch(%f : ptr, %v : i32) -> i32 {
+  block ^entry:
+    %value = call i32 %f(%v) as (%x : i32) -> i32 [unwind=no]
+    return i32 %value
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    return i32 0
+}

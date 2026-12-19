@@ -178,6 +178,9 @@ pub struct SelectorState {
     pub(super) frame_size_: u32,
     pub(super) frame_objects_: Vec<FrameObject>,
     pub(super) frame_pinned_: bool,
+    /// Bytes of the frame object of a slot that was given a spare word
+    /// because its end address is formed; zero for any other slot.
+    pub(super) slot_room_: Vec<u64>,
     pub(super) returns_twice_: bool,
     pub(super) block_: u32,
     pub(super) position_: i32,
@@ -373,6 +376,7 @@ impl Default for SelectorState {
             frame_size_: 0,
             frame_objects_: Vec::new(),
             frame_pinned_: false,
+            slot_room_: Vec::new(),
             returns_twice_: false,
             block_: 0,
             position_: 0,
@@ -536,6 +540,7 @@ impl Drop for SelectorState {
         drop(std::mem::take(&mut self.clobber_));
         drop(std::mem::take(&mut self.dying_));
         drop(std::mem::take(&mut self.frame_objects_));
+        drop(std::mem::take(&mut self.slot_room_));
         drop(std::mem::take(&mut self.arg_classes_));
         drop(std::mem::take(&mut self.arg_types_));
         drop(std::mem::take(&mut self.joined_halves_));

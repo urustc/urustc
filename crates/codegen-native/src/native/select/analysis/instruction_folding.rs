@@ -58,7 +58,7 @@ impl<'i, 't, 'a> FoldCtx<'i, 't, 'a> {
     fn literal(&self, v: Value) -> Literal {
         Selecting::literal_from(self.body, self.extra_literals, v)
     }
-    #[inline(always)]
+    #[inline(never)]
     fn sunk_compare(&self, temp_info: &DenseSliceMut<'t, '_, TempInfo>, id: ValidIdx<'i>) -> bool {
         let inst = &self.body_insts[id];
         let Some(res) = self.temps.next_link(inst.result) else {
@@ -309,7 +309,26 @@ impl<'i, 't, 'a> FoldCtx<'i, 't, 'a> {
         else {
             return Ok(());
         };
-        let next = self.next_work_until(temp_info, conj.next, Some(branch_id));
+        let mut next = self.next_work_until(temp_info, conj.next, Some(branch_id));
+        // Independent integer arithmetic often computes a select arm
+        // between the mask and the condition. It cannot change the load.
+        while let Some(n) = next {
+            if n == branch_id || self.pos[n] - self.pos[conj_id] > kFoldDistance {
+                break;
+            }
+            let op = &self.body_insts[n];
+            if op.op != Opcode::Binary
+                || !op.r#type.is_integer()
+                || op.r#type.kind() == TypeKind::I128
+                || !matches!(
+                    BinaryOp(op.sub),
+                    BinaryOp::Add | BinaryOp::Sub | BinaryOp::And | BinaryOp::Or | BinaryOp::Xor
+                )
+            {
+                break;
+            }
+            next = self.next_work_until(temp_info, op.next, Some(branch_id));
+        }
         let adjacent = if next == Some(branch_id) {
             true
         } else if let Some(n) = next {
@@ -637,24 +656,22 @@ impl<'i, 't, 'a> FoldCtx<'i, 't, 'a> {
                 && inst.r#type.kind() != TypeKind::F80
                 && ComparePredicate(inst.sub) != ComparePredicate::Eq
                 && ComparePredicate(inst.sub) != ComparePredicate::Ne);
-        if (inst.op == Opcode::Compare || logical_not)
-            && user.op == Opcode::Select
+        let select = user.op == Opcode::Select
             && left
+            && (inst.op == Opcode::Compare || logical_not)
             && self.resolve(user.ops[1]) != myself
             && self.resolve(user.ops[2]) != myself
             && inst.r#type.kind() != TypeKind::I128
-            && one_condition
+            && one_condition;
+        if select
+            || (user.op == Opcode::Branch && left && (inst.op == Opcode::Compare || logical_not))
         {
-            mark_fused_compare(&mut temp_info[res], stats);
-            if inst.op == Opcode::Compare {
-                self.absorb_count(temp_info, user, b);
-            }
-            return Ok(());
-        }
-        if (inst.op == Opcode::Compare || logical_not) && user.op == Opcode::Branch && left {
             let k = inst.r#type.kind();
             if k != TypeKind::F80 {
                 mark_fused_compare(&mut temp_info[res], stats);
+                if select && inst.op == Opcode::Compare {
+                    self.absorb_count(temp_info, user, b);
+                }
                 let cmp = inst;
                 let zero = if cmp.op == Opcode::Compare {
                     self.resolve(cmp.ops[1])
@@ -666,13 +683,16 @@ impl<'i, 't, 'a> FoldCtx<'i, 't, 'a> {
                     && (self.literal(zero).low | self.literal(zero).high) == 0
                     && (pred == ComparePredicate::Eq || pred == ComparePredicate::Ne)
                 {
-                    crate::compat::cpp_try!(self.test_fold(
-                        temp_info,
-                        stats,
-                        self.resolve(cmp.ops[0]),
-                        user_id,
-                        cmp.r#type,
-                    ));
+                    let x = self.resolve(cmp.ops[0]);
+                    self.test_fold(temp_info, stats, x, user_id, cmp.r#type)?;
+                    // Record the successful fold on the fused condition.
+                    // Other selects need no second lookup of the input.
+                    if select
+                        && x.kind == ValueKind::Temp
+                        && temp_info[temps.expect(x.index)].flags & TF_TESTED != 0
+                    {
+                        temp_info[res].flags |= TF_TESTED;
+                    }
                 }
             }
             return Ok(());
@@ -714,6 +734,11 @@ impl<'i, 't, 'a> FoldCtx<'i, 't, 'a> {
             return Ok(());
         }
         let k = inst.r#type.kind();
+        // Only a direct branch can test a raw boolean byte in memory.
+        // Other users need the normalized one-bit value.
+        if k == TypeKind::I1 && (user.op != Opcode::Branch || user.ops[0] != myself) {
+            return Ok(());
+        }
         let mut ok = (branch_test && k != TypeKind::I128 && !floating) || jump_target;
         if floating {
             let pred = ComparePredicate(user.sub);
@@ -796,6 +821,22 @@ impl<'q> Selecting<'q> {
                     while let Some(id) = insts.next_link(cur_i) {
                         let inst = &ctx.body_insts[id];
                         cur_i = inst.next;
+                        // Only these producers have folding rules. An AND feeding
+                        // a comparison is handled when visiting the comparison.
+                        match inst.op {
+                            Opcode::Load
+                            | Opcode::Compare
+                            | Opcode::AtomicCompareExchange
+                            | Opcode::AtomicAddFetch => {}
+                            Opcode::Binary if BinaryOp(inst.sub) == BinaryOp::And => {}
+                            Opcode::Unary if UnaryOp(inst.sub) == UnaryOp::Not => {}
+                            Opcode::Convert
+                                if matches!(
+                                    ConvertOp(inst.sub),
+                                    ConvertOp::SExt | ConvertOp::ZExt
+                                ) => {}
+                            _ => continue,
+                        }
                         if ctx.marks[id] & IM_DEAD != 0 {
                             continue;
                         }
@@ -815,9 +856,21 @@ impl<'q> Selecting<'q> {
                             ctx.fuse_atomic(&mut temp_info, id, res);
                             continue;
                         }
-                        if ctx.sunk_compare(&temp_info, id) {
+                        let user = &ctx.body_insts[user_id];
+                        if inst.op == Opcode::Binary
+                            && !matches!(user.op, Opcode::Branch | Opcode::Select)
+                        {
+                            continue;
+                        }
+                        // Adjacent consumers need no sinking. Reuse the
+                        // positions below before resolving any aliases.
+                        let user_pos = ctx.pos[user_id];
+                        let id_pos = ctx.pos[id];
+                        if matches!(inst.op, Opcode::Compare | Opcode::Unary)
+                            && user_pos > id_pos + 1
+                            && ctx.sunk_compare(&temp_info, id)
+                        {
                             mark_fused_compare(&mut temp_info[res], stats);
-                            let user_pos = ctx.pos[user_id];
                             for k in 0..2 {
                                 if inst.ops[k].kind == ValueKind::None {
                                     continue;
@@ -858,12 +911,9 @@ impl<'q> Selecting<'q> {
                                 continue;
                             }
                         }
-                        let user_pos = ctx.pos[user_id];
-                        let id_pos = ctx.pos[id];
                         if ctx.inst_block[user_id] != b || user_pos <= id_pos {
                             continue;
                         }
-                        let user = &ctx.body_insts[user_id];
                         let myself = Value::temp(res.raw());
                         if ctx.level >= 2
                             && inst.op == Opcode::Binary

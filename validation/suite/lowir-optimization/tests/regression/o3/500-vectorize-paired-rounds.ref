@@ -6,53 +6,52 @@ function @two_lanes(%d : ptr, %x : ptr, %from : i64, %n : i64) -> void [no_inlin
   block ^loop_preheader_1:
     %t2 = binary sub i64 %n, %from
     %t3 = cmp uge i64 %t2, 4
-    %t4 = binary and i64 %any, %t3
-    branch %t4, ^loop_preheader_2, ^loop_preheader_6
+    branch %t3, ^loop_preheader_2, ^loop_preheader_6
 
   block ^loop_preheader_2:
-    %t5 = index f64 %x, %from
-    %t6 = index f64 %d, %from
-    %t7 = binary mul i64 %t2, 8
-    %t8 = index i8 %t5, %t7
-    %t9 = index i8 %t6, %t7
-    %t10 = cmp ule ptr %t8, %t6
-    %t11 = cmp ule ptr %t9, %t5
-    %t12 = binary or i64 %t10, %t11
-    branch %t12, ^loop_preheader_3, ^loop_preheader_6
+    %t4 = index f64 %x, %from
+    %t5 = index f64 %d, %from
+    %t6 = binary mul i64 %t2, 8
+    %t7 = index i8 %t4, %t6
+    %t8 = index i8 %t5, %t6
+    %t9 = cmp ule ptr %t7, %t5
+    %t10 = cmp ule ptr %t8, %t4
+    %t11 = binary or i64 %t9, %t10
+    branch %t11, ^loop_preheader_3, ^loop_preheader_6
 
   block ^loop_preheader_3:
-    %t13 = binary add i64 %n, -4
+    %t12 = binary add i64 %n, -4
     jump ^wide_loop_4
 
   block ^wide_loop_4:
-    %t14 = phi i64 [^loop_preheader_3: %from, ^wide_loop_4: %t26]
-    %t15 = index f64 %x, %t14
-    %t16 = load v128 %t15
-    %t17 = index f64 %d, %t14
-    %t18 = load v128 %t17
-    %t19 = vector addpd %t16, %t18
-    store v128 %t19, %t17
-    %t20 = binary add nowrap i64 %t14, 2
-    %t21 = index f64 %x, %t20
-    %t22 = load v128 %t21
-    %t23 = index f64 %d, %t20
-    %t24 = load v128 %t23
-    %t25 = vector addpd %t22, %t24
-    store v128 %t25, %t23
-    %t26 = binary add nowrap i64 %t14, 4
-    %t27 = cmp ule i64 %t26, %t13
-    branch %t27, ^wide_loop_4, ^loop_exit_5
+    %t13 = phi i64 [^loop_preheader_3: %from, ^wide_loop_4: %t25]
+    %t14 = index f64 %x, %t13
+    %t15 = load v128 %t14
+    %t16 = index f64 %d, %t13
+    %t17 = load v128 %t16
+    %t18 = vector addpd %t15, %t17
+    store v128 %t18, %t16
+    %t19 = binary add nowrap i64 %t13, 2
+    %t20 = index f64 %x, %t19
+    %t21 = load v128 %t20
+    %t22 = index f64 %d, %t19
+    %t23 = load v128 %t22
+    %t24 = vector addpd %t21, %t23
+    store v128 %t24, %t22
+    %t25 = binary add nowrap i64 %t13, 4
+    %t26 = cmp ule i64 %t25, %t12
+    branch %t26, ^wide_loop_4, ^loop_exit_5
 
   block ^loop_exit_5:
-    %t28 = cmp ult i64 %t26, %n
-    branch %t28, ^loop_preheader_6, ^done
+    %t27 = cmp ult i64 %t25, %n
+    branch %t27, ^loop_preheader_6, ^done
 
   block ^loop_preheader_6:
-    %t29 = phi i64 [^loop_preheader_1: %from, ^loop_preheader_2: %from, ^loop_exit_5: %t26]
+    %t28 = phi i64 [^loop_preheader_1: %from, ^loop_preheader_2: %from, ^loop_exit_5: %t25]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_6: %t29, ^body: %next]
+    %i = phi i64 [^loop_preheader_6: %t28, ^body: %next]
     %p = index f64 %x, %i
     %v = load typed f64 %p
     %o = index f64 %d, %i
@@ -73,43 +72,42 @@ function @sum_of_words(%x : ptr, %n : i64) -> i64 [no_inline=yes] {
 
   block ^loop_preheader_1:
     %t2 = cmp uge i64 %n, 4
-    %t3 = binary and i64 %any, %t2
-    branch %t3, ^loop_preheader_2, ^loop_preheader_5
+    branch %t2, ^loop_preheader_2, ^loop_preheader_5
 
   block ^loop_preheader_2:
-    %t4 = binary add i64 %n, -4
-    %t5 = vector pzero
+    %t3 = binary add i64 %n, -4
+    %t4 = vector pzero
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t6 = phi v128 [^loop_preheader_2: %t5, ^wide_loop_3: %t14]
-    %t7 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t15]
-    %t8 = index i64 %x, %t7
-    %t9 = load v128 %t8
-    %t10 = vector paddq %t6, %t9
-    %t11 = binary add nowrap i64 %t7, 2
-    %t12 = index i64 %x, %t11
-    %t13 = load v128 %t12
-    %t14 = vector paddq %t10, %t13
-    %t15 = binary add nowrap i64 %t7, 4
-    %t16 = cmp le i64 %t15, %t4
-    branch %t16, ^wide_loop_3, ^loop_exit_4
+    %t5 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t13]
+    %t6 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t14]
+    %t7 = index i64 %x, %t6
+    %t8 = load v128 %t7
+    %t9 = vector paddq %t5, %t8
+    %t10 = binary add nowrap i64 %t6, 2
+    %t11 = index i64 %x, %t10
+    %t12 = load v128 %t11
+    %t13 = vector paddq %t9, %t12
+    %t14 = binary add nowrap i64 %t6, 4
+    %t15 = cmp le i64 %t14, %t3
+    branch %t15, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t17 = vector pshufd %t14, 78
-    %t18 = vector paddq %t14, %t17
-    %t19 = vector toi64 %t18
-    %t20 = cmp lt i64 %t15, %n
-    branch %t20, ^loop_preheader_5, ^done
+    %t16 = vector pshufd %t13, 78
+    %t17 = vector paddq %t13, %t16
+    %t18 = vector toi64 %t17
+    %t19 = cmp lt i64 %t14, %n
+    branch %t19, ^loop_preheader_5, ^done
 
   block ^loop_preheader_5:
-    %t21 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t19]
-    %t22 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t15]
+    %t20 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t18]
+    %t21 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t14]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_5: %t22, ^body: %next]
-    %s = phi i64 [^loop_preheader_5: %t21, ^body: %sum]
+    %i = phi i64 [^loop_preheader_5: %t21, ^body: %next]
+    %s = phi i64 [^loop_preheader_5: %t20, ^body: %sum]
     %p = index i64 %x, %i
     %v = load typed i64 %p
     %sum = binary add i64 %s, %v
@@ -118,7 +116,7 @@ function @sum_of_words(%x : ptr, %n : i64) -> i64 [no_inline=yes] {
     branch %c, ^body, ^done
 
   block ^done:
-    %out = phi i64 [^entry: 0, ^body: %sum, ^loop_exit_4: %t19]
+    %out = phi i64 [^entry: 0, ^body: %sum, ^loop_exit_4: %t18]
     return i64 %out
 }
 function @four_lanes(%d : ptr, %x : ptr, %n : i64) -> void [no_inline=yes] {
@@ -239,53 +237,52 @@ function @ordered_sum(%x : ptr, %y : ptr, %n : i64) -> f64 [no_inline=yes] {
 
   block ^loop_preheader_1:
     %t2 = cmp uge i64 %n, 4
-    %t3 = binary and i64 %any, %t2
-    branch %t3, ^loop_preheader_2, ^loop_preheader_5
+    branch %t2, ^loop_preheader_2, ^loop_preheader_5
 
   block ^loop_preheader_2:
-    %t4 = binary add i64 %n, -4
+    %t3 = binary add i64 %n, -4
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t5 = phi f64 [^loop_preheader_2: 0, ^wide_loop_3: %t27]
-    %t6 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t28]
-    %t7 = index f64 %x, %t6
-    %t8 = load v128 %t7
-    %t9 = index f64 %y, %t6
-    %t10 = load v128 %t9
-    %t11 = vector mulpd %t8, %t10
-    %t12 = vector tof64 %t11
-    %t13 = binary add f64 %t5, %t12
-    %t14 = vector pshufd %t11, 238
-    %t15 = vector tof64 %t14
-    %t16 = binary add f64 %t13, %t15
-    %t17 = binary add nowrap i64 %t6, 2
-    %t18 = index f64 %x, %t17
-    %t19 = load v128 %t18
-    %t20 = index f64 %y, %t17
-    %t21 = load v128 %t20
-    %t22 = vector mulpd %t19, %t21
-    %t23 = vector tof64 %t22
-    %t24 = binary add f64 %t16, %t23
-    %t25 = vector pshufd %t22, 238
-    %t26 = vector tof64 %t25
-    %t27 = binary add f64 %t24, %t26
-    %t28 = binary add nowrap i64 %t6, 4
-    %t29 = cmp le i64 %t28, %t4
-    branch %t29, ^wide_loop_3, ^loop_exit_4
+    %t4 = phi f64 [^loop_preheader_2: 0, ^wide_loop_3: %t26]
+    %t5 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t27]
+    %t6 = index f64 %x, %t5
+    %t7 = load v128 %t6
+    %t8 = index f64 %y, %t5
+    %t9 = load v128 %t8
+    %t10 = vector mulpd %t7, %t9
+    %t11 = vector tof64 %t10
+    %t12 = binary add f64 %t4, %t11
+    %t13 = vector pshufd %t10, 238
+    %t14 = vector tof64 %t13
+    %t15 = binary add f64 %t12, %t14
+    %t16 = binary add nowrap i64 %t5, 2
+    %t17 = index f64 %x, %t16
+    %t18 = load v128 %t17
+    %t19 = index f64 %y, %t16
+    %t20 = load v128 %t19
+    %t21 = vector mulpd %t18, %t20
+    %t22 = vector tof64 %t21
+    %t23 = binary add f64 %t15, %t22
+    %t24 = vector pshufd %t21, 238
+    %t25 = vector tof64 %t24
+    %t26 = binary add f64 %t23, %t25
+    %t27 = binary add nowrap i64 %t5, 4
+    %t28 = cmp le i64 %t27, %t3
+    branch %t28, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t30 = cmp lt i64 %t28, %n
-    branch %t30, ^loop_preheader_5, ^done
+    %t29 = cmp lt i64 %t27, %n
+    branch %t29, ^loop_preheader_5, ^done
 
   block ^loop_preheader_5:
-    %t31 = phi f64 [^loop_preheader_1: 0, ^loop_exit_4: %t27]
-    %t32 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t28]
+    %t30 = phi f64 [^loop_preheader_1: 0, ^loop_exit_4: %t26]
+    %t31 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t27]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_5: %t32, ^body: %next]
-    %s = phi f64 [^loop_preheader_5: %t31, ^body: %sum]
+    %i = phi i64 [^loop_preheader_5: %t31, ^body: %next]
+    %s = phi f64 [^loop_preheader_5: %t30, ^body: %sum]
     %p = index f64 %x, %i
     %v = load typed f64 %p
     %q = index f64 %y, %i
@@ -297,6 +294,6 @@ function @ordered_sum(%x : ptr, %y : ptr, %n : i64) -> f64 [no_inline=yes] {
     branch %c, ^body, ^done
 
   block ^done:
-    %out = phi f64 [^entry: 0, ^body: %sum, ^loop_exit_4: %t27]
+    %out = phi f64 [^entry: 0, ^body: %sum, ^loop_exit_4: %t26]
     return f64 %out
 }

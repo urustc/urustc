@@ -10,7 +10,7 @@ use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use super::passes_h::ContextBody;
 use super::passes_h::{FunctionContext, PassFunction};
-use super::target_model_h::is_aarch64;
+use super::target_model_h::{is_aarch64, is_wasm};
 use crate::compat::{BadAlloc, sequence, vector};
 use std::mem;
 
@@ -44,6 +44,11 @@ macro_rules! w {
     };
 }
 const kRotateCopy: u32 = 4;
+// A latch that ends in a branch takes its own copy of the header's test.
+// Loops written with several `continue`s (a filter over a list) have a
+// handful of such latches; past this many the copies outgrow the jumps
+// they remove.
+const kConditionalLatches: usize = 8;
 const kRotateRounds: u32 = 16;
 
 fn rotation_copyable(inst: &Instruction) -> bool {
@@ -101,6 +106,7 @@ struct Entry {
 
 struct LoopRotation<'a, 'ctx> {
     c: &'a mut FunctionContext<'ctx>,
+    allow_conditional_latches: bool,
     // body_ and cfg_ are projected from c at each use, without a retained borrow.
     forest: LoopForest,
     candidates: Vec<Candidate>,
@@ -123,9 +129,10 @@ impl<'ctx> ContextBody<'ctx> for LoopRotation<'_, 'ctx> {
 }
 
 impl<'a, 'ctx> LoopRotation<'a, 'ctx> {
-    fn new(context: &'a mut FunctionContext<'ctx>) -> Self {
+    fn new(context: &'a mut FunctionContext<'ctx>, allow_conditional_latches: bool) -> Self {
         Self {
             c: context,
+            allow_conditional_latches,
             forest: LoopForest::default(),
             candidates: Vec::new(),
             owner: Vec::new(),
@@ -216,12 +223,20 @@ impl LoopRotation<'_, '_> {
             }
             for &lt in &l.latches {
                 let last = r!(body, blocks, lt).last;
-                if lt == h
-                    || last == kNoId
-                    || (r!(body, instructions, last).op != Opcode::Jump
-                        && !self.conditional_latch(l, inside, outside, term, last))
-                {
+                if lt == h || last == kNoId {
                     return Ok(false);
+                }
+                let last_inst = r!(body, instructions, last);
+                if last_inst.op != Opcode::Jump {
+                    // Whatever the loop holds: the exit of an inner loop
+                    // is the usual latch of the loop around it.
+                    let o3_cond = self.allow_conditional_latches
+                        && last_inst.op == Opcode::Branch
+                        && l.latches.len() <= kConditionalLatches
+                        && (last_inst.ops[1].index == h) != (last_inst.ops[2].index == h);
+                    if !o3_cond && !self.conditional_latch(l, inside, outside, term, last) {
+                        return Ok(false);
+                    }
                 }
             }
             for k in r!(cfg, pred_first, h)..r!(cfg, pred_first, h + 1) {
@@ -895,7 +910,17 @@ pub fn merge_loop_latches(context: &mut FunctionContext) -> Result<bool, BadAllo
 }
 
 pub static ROTATE_LOOPS: PassFunction = PassFunction { run: rotate_loops };
+pub static ROTATE_LOOPS_O3: PassFunction = PassFunction {
+    run: rotate_loops_o3,
+};
 pub fn rotate_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    let mut pass = LoopRotation::new(context);
+    let mut pass = LoopRotation::new(context, false);
+    pass.run()
+}
+pub fn rotate_loops_o3(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    // Splitting a conditional back edge in Wasm duplicates the test and
+    // adds moves for the value leaving the structured loop.
+    let conditional = !is_wasm(context.program().target);
+    let mut pass = LoopRotation::new(context, conditional);
     pass.run()
 }

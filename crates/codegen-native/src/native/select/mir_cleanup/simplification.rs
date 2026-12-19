@@ -16,9 +16,19 @@ fn opcode(inst: &Inst) -> Op {
 }
 
 const kRotateCap: u32 = 12;
+// At -O3 the loops were rotated before selection, and a test is copied to
+// the block that jumps to it only when it is one instruction and its two
+// jumps.  A longer copy runs no fewer instructions there, and every copy is
+// one more branch for the predictor to learn.
+const kRotateCapO3: u32 = 3;
 fn rotatable(f: &Function, b: u32) -> bool {
     let block = &f.blocks[b as usize];
-    if b == 0 || block.landing || block.count < 2 || block.count > kRotateCap {
+    let cap = if f.o3_layout {
+        kRotateCapO3
+    } else {
+        kRotateCap
+    };
+    if b == 0 || block.landing || block.count < 2 || block.count > cap {
         return false;
     }
     let count = block.count as usize;
@@ -56,6 +66,9 @@ fn rotatable(f: &Function, b: u32) -> bool {
 }
 fn flags_dead_after(insts: &[Inst], i: u32, end: u32) -> bool {
     super::mir_facts_h::flags_dead_after(insts, i, end)
+}
+fn flags_dead_after_o2(insts: &[Inst], i: u32, end: u32, allow_fmov: bool) -> bool {
+    super::mir_facts_h::flags_dead_after_o2(insts, i, end, allow_fmov)
 }
 fn plain_gpr(op: &Operand) -> bool {
     super::mir_facts_h::plain_gpr(op)
@@ -175,6 +188,7 @@ fn passed_over(f: &Function, b: u32) -> bool {
 pub fn duplicate_short_tails(
     f: &mut Function,
     addressed: bool,
+    forward_tests: bool,
 ) -> Result<super::mir_cleanup_h::TailCopies, BadAlloc> {
     let mut copies = super::mir_cleanup_h::TailCopies::default();
     let blocks = f.blocks.len() as u32;
@@ -200,8 +214,30 @@ pub fn duplicate_short_tails(
         let dispatch = target != b
             && (!addressed || (target != next && !falls_below && !passed_over(f, b)))
             && dispatch_tail(f, target, addressed);
-        if !dispatch && (addressed || target >= b || !rotatable(f, target)) {
-            continue;
+        if !dispatch {
+            if addressed || target == b {
+                continue;
+            }
+            // A conditional update often rejoins a chain of field tests.
+            // Layout can place the updates together if each ends with the
+            // next test. Bound growth to a compare and two setup operations.
+            if target > b
+                && !(forward_tests
+                    && target == next
+                    && before.ops[0].kind == OperandKind::Mem
+                    && matches!(
+                        opcode(before),
+                        Op::Add | Op::Sub | Op::And | Op::Or | Op::Xor | Op::Store
+                    )
+                    && f.blocks[target as usize].count <= 5)
+            {
+                continue;
+            }
+            if !rotatable(f, target)
+                || (target > b && !loaded_condition(f, &f.blocks[target as usize]))
+            {
+                continue;
+            }
         }
         let tail = f.blocks[target as usize];
         let hint = if dispatch {
@@ -257,7 +293,7 @@ pub fn duplicate_short_tails(
     }
     Ok(copies)
 }
-fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32) -> bool {
+fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32, o2_plus: bool) -> bool {
     if i + 1 >= end {
         return false;
     }
@@ -305,7 +341,7 @@ fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32) -> bool {
             mem.index = a;
         }
     } else {
-        if (!wide && !narrow) || !flags_dead_after(insts, i + 1, end) {
+        if (!wide && !narrow) || !flags_dead_after_o2(insts, i + 1, end, o2_plus) {
             return false;
         }
         if next_op == Op::Add
@@ -392,7 +428,7 @@ fn fuse_copy_into_lea(insts: &mut [Inst], i: u32, end: u32) -> bool {
     copy_mut.ops[1] = Operand::default();
     true
 }
-pub fn fuse_copies_into_lea(function: &mut Function) -> u32 {
+pub fn fuse_copies_into_lea(function: &mut Function, o2_plus: bool) -> u32 {
     let insts = &mut function.insts;
     let mut fused = 0u32;
     for block in &function.blocks {
@@ -407,7 +443,7 @@ pub fn fuse_copies_into_lea(function: &mut Function) -> u32 {
             .position(|inst| opcode(inst) == Op::Mov)
         {
             i += rel as u32;
-            if fuse_copy_into_lea(insts, i, end) {
+            if fuse_copy_into_lea(insts, i, end, o2_plus) {
                 fused = fused.wrapping_add(1);
             }
             i += 1;
@@ -487,6 +523,20 @@ fn zeroes_upper(inst: &Inst, known: u32) -> bool {
         }
         Op::Movzx => true,
         Op::Zext => register_bytes(inst.r#type) <= 4,
+        Op::Bsf | Op::Bsr | Op::Popcnt => true,
+        Op::Bswap => register_bytes(inst.r#type) == 4,
+        Op::Vector => {
+            super::lowir_types_h::shape_of(super::lowir_types_h::VectorOp(inst.sub))
+                == super::lowir_types_h::VectorShape::Mask
+        }
+        Op::Cmov => {
+            inst.ops[0].kind == OperandKind::Reg
+                && inst.ops[0].reg < 16
+                && ((known >> inst.ops[0].reg) & 1) != 0
+                && src.kind == OperandKind::Reg
+                && src.reg < 16
+                && ((known >> src.reg) & 1) != 0
+        }
         _ => false,
     }
 }
@@ -523,16 +573,16 @@ fn reads_reg(inst: &Inst, r: Reg) -> bool {
     false
 }
 
-const kHoldsNothing: i32 = i32::MIN;
-const kHoldsAny: i32 = i32::MAX;
-fn held(offset: i32, bytes: u32) -> i32 {
-    offset | if bytes >= 8 { 0 } else { bytes as i32 }
+const kHoldsNothing: i64 = i64::MIN;
+const kHoldsAny: i64 = i64::MAX;
+fn held(offset: i32, bytes: u32) -> i64 {
+    ((offset as i64) << 4) | (bytes.min(8) as i64)
 }
-fn held_home(h: i32) -> i32 {
-    h & !7
+fn held_home(h: i64) -> i32 {
+    (h >> 4) as i32
 }
-fn held_bytes(h: i32) -> u32 {
-    if h & 7 == 0 { 8 } else { (h & 7) as u32 }
+fn held_bytes(h: i64) -> u32 {
+    (h & 15) as u32
 }
 struct HomeForwarding<'a> {
     f_: &'a mut Function,
@@ -762,10 +812,15 @@ impl<'a> HomeForwarding<'a> {
                 continue;
             }
             if !simple_inst(next) {
-                if opcode(next) != Op::Jmp {
-                    return 0;
+                let op = opcode(next);
+                let ok_non_simple = next.flags & MF_VOLATILE.0 == 0
+                    && matches!(op, Op::FMov | Op::Bsf | Op::Bsr | Op::Popcnt | Op::Bswap);
+                if !ok_non_simple {
+                    if op != Op::Jmp {
+                        return 0;
+                    }
+                    break;
                 }
-                break;
             }
             let w = written_reg(next);
             if reads_reg(next, scratch) {
@@ -1145,21 +1200,25 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
         if run.is_empty() {
             continue;
         }
-        for inst in &mut insts[run.start as usize..run.end as usize] {
-            if opcode(inst) == Op::Nop || opcode(inst) == Op::Jcc {
+        let end = run.end;
+        for i in run {
+            let inst = insts[i as usize];
+            let op = opcode(&inst);
+            if op == Op::Nop || op == Op::Jcc {
                 continue;
             }
-            if opcode(inst) == Op::Mov
+            if op == Op::Mov
                 && inst.nops == 2
                 && plain_gpr(&inst.ops[0])
                 && inst.ops[1].kind == OperandKind::Imm
             {
                 let h = &mut held[inst.ops[0].reg as usize];
                 if h.known && h.r#type == inst.r#type && h.imm == inst.ops[1].imm {
-                    inst.op = Op::Nop;
-                    inst.nops = 0;
-                    inst.ops[0] = Operand::default();
-                    inst.ops[1] = Operand::default();
+                    let slot = &mut insts[i as usize];
+                    slot.op = Op::Nop;
+                    slot.nops = 0;
+                    slot.ops[0] = Operand::default();
+                    slot.ops[1] = Operand::default();
                     removed = removed.wrapping_add(1);
                     continue;
                 }
@@ -1168,13 +1227,87 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
                 h.imm = inst.ops[1].imm;
                 continue;
             }
-            if !simple_inst(inst) {
+            if matches!(op, Op::Mov | Op::Zext | Op::Sext)
+                && inst.nops == 2
+                && plain_gpr(&inst.ops[0])
+                && plain_gpr(&inst.ops[1])
+                && held[inst.ops[1].reg as usize].known
+                && held[inst.ops[1].reg as usize].imm == 0
+                && flags_dead_after(insts, i, end)
+            {
+                let dst = inst.ops[0].reg;
+                let src = inst.ops[1].reg;
+                let slot = &mut insts[i as usize];
+                slot.op = Op::Mov;
+                slot.r#type = TypeKind::Void;
+                slot.ops[1] = Operand::make_imm(0, 0);
+                held[dst as usize] = Held {
+                    known: true,
+                    r#type: TypeKind::Void,
+                    imm: 0,
+                };
+                if dst != src && src != RAX && src != RDX && src != RSP && src != RBP {
+                    let mut dead = false;
+                    let mut k = i + 1;
+                    while k < end && k - i <= 8 {
+                        let nxt = &insts[k as usize];
+                        if opcode(nxt) == Op::Nop {
+                            k += 1;
+                            continue;
+                        }
+                        if opcode(nxt) == Op::Ret
+                            && (nxt.nops == 0 || (plain_gpr(&nxt.ops[0]) && nxt.ops[0].reg != src))
+                        {
+                            dead = true;
+                            break;
+                        }
+                        if !simple_inst(nxt) || reads_reg(nxt, src) {
+                            break;
+                        }
+                        if written_reg(nxt) == src {
+                            dead = true;
+                            break;
+                        }
+                        k += 1;
+                    }
+                    if dead && i > block.first {
+                        let mut p = i - 1;
+                        loop {
+                            let prev = &mut insts[p as usize];
+                            if opcode(prev) == Op::Nop {
+                                if p == block.first {
+                                    break;
+                                }
+                                p -= 1;
+                                continue;
+                            }
+                            if opcode(prev) == Op::Mov
+                                && prev.nops == 2
+                                && plain_gpr(&prev.ops[0])
+                                && prev.ops[0].reg == src
+                                && prev.ops[1].kind == OperandKind::Imm
+                                && prev.ops[1].imm == 0
+                            {
+                                prev.op = Op::Nop;
+                                prev.nops = 0;
+                                prev.ops[0] = Operand::default();
+                                prev.ops[1] = Operand::default();
+                                held[src as usize].known = false;
+                                removed = removed.wrapping_add(1);
+                            }
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+            if !simple_inst(&inst) {
                 for h in &mut held {
                     h.known = false;
                 }
                 continue;
             }
-            let w = written_reg(inst);
+            let w = written_reg(&inst);
             if w != kNoReg && w < 16 {
                 held[w as usize].known = false;
             }
@@ -1182,8 +1315,280 @@ pub fn drop_redundant_constants(function: &mut Function) -> u32 {
     }
     removed
 }
-fn fold_load_address(insts: &mut [Inst], i: u32, end: u32) -> bool {
-    let add = insts[i as usize];
+#[allow(clippy::too_many_arguments)]
+fn fold_load_address(
+    insts: &mut [Inst],
+    i: u32,
+    end: u32,
+    omit_fp: bool,
+    exits: &[Block],
+    fold_lea: bool,
+    live_in: &[u32],
+    live_out: u32,
+) -> bool {
+    let first = insts[i as usize];
+    if fold_lea
+        && opcode(&first) == Op::Lea
+        && wide_kind(first.r#type)
+        && plain_gpr(&first.ops[0])
+        && first.ops[1].kind == OperandKind::Mem
+        && first.ops[1].symbol == kNoId
+    {
+        let address = first.ops[0].reg;
+        let amem = first.ops[1];
+        if address == RSP
+            || (!omit_fp && address == RBP)
+            || !(amem.reg == kNoReg || amem.reg == kFrame || amem.reg < 16)
+            || !(amem.index == kNoReg || (amem.index < 16 && amem.index != RSP))
+        {
+            return false;
+        }
+        let mut j = i + 1;
+        let limit = end.min(i + 8);
+        while j < limit {
+            let mid = &insts[j as usize];
+            if opcode(mid) == Op::Nop {
+                j += 1;
+                continue;
+            }
+            if reads_or_writes(mid, address) {
+                break;
+            }
+            if !simple_inst(mid) || matches!(opcode(mid), Op::Jcc | Op::Jmp | Op::Call | Op::Ret) {
+                return false;
+            }
+            let w = written_reg(mid);
+            if (amem.reg < 16 && w == amem.reg)
+                || (amem.index < 16 && w == amem.index)
+                || (amem.reg == kFrame && w == RSP)
+            {
+                return false;
+            }
+            j += 1;
+        }
+        if j >= limit {
+            return false;
+        }
+        let use_inst = insts[j as usize];
+        if use_inst.flags & MF_VOLATILE.0 != 0 {
+            return false;
+        }
+        let dead_after_j = |insts: &[Inst], address: Reg, already_killed: bool| -> bool {
+            let mut killed = already_killed;
+            let addr_bit = 1u32 << address;
+            let mut k = j + 1;
+            let max_scan = if live_in.is_empty() { 16 } else { 32 };
+            while !killed && k < end && k - j <= max_scan {
+                let next = &insts[k as usize];
+                let nop = opcode(next);
+                if nop == Op::Nop {
+                    k += 1;
+                    continue;
+                }
+                if !live_in.is_empty() {
+                    match nop {
+                        Op::Jcc => {
+                            if next.ops[0].kind == OperandKind::Label
+                                && (next.ops[0].symbol as usize) < live_in.len()
+                                && (live_in[next.ops[0].symbol as usize] & addr_bit) == 0
+                            {
+                                k += 1;
+                                continue;
+                            }
+                            return false;
+                        }
+                        Op::Jmp => {
+                            return next.ops[0].kind == OperandKind::Label
+                                && (next.ops[0].symbol as usize) < live_in.len()
+                                && (live_in[next.ops[0].symbol as usize] & addr_bit) == 0;
+                        }
+                        Op::Ret => {
+                            return address != RAX && address != RDX && !reads_reg(next, address);
+                        }
+                        Op::FRet | Op::Trap => {
+                            return !reads_reg(next, address);
+                        }
+                        _ => {}
+                    }
+                }
+                if !exits.is_empty()
+                    && address != RAX
+                    && address != RDX
+                    && scalar_return(insts, exits, next)
+                {
+                    killed = true;
+                    break;
+                }
+                if nop == Op::Call
+                    && kCallerSavedGprs & addr_bit != 0
+                    && (next.aux & addr_bit) == 0
+                    && !next.ops[0].uses_reg(address)
+                {
+                    killed = true;
+                    break;
+                }
+                if address == RCX
+                    && matches!(nop, Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror)
+                    && next.ops[1].kind != OperandKind::Imm
+                {
+                    return false;
+                }
+                if !simple_inst(next) || reads_reg(next, address) {
+                    return false;
+                }
+                killed = written_reg(next) == address;
+                k += 1;
+            }
+            if !killed && !live_in.is_empty() && k == end && (live_out & addr_bit) == 0 {
+                killed = true;
+            }
+            killed
+        };
+        if opcode(&use_inst) == Op::Add
+            && use_inst.nops == 2
+            && wide_kind(use_inst.r#type)
+            && amem.reg != kFrame
+            && plain_gpr(&use_inst.ops[0])
+            && flags_dead_after_o2(insts, j, end, true)
+        {
+            let mut combined = None;
+            if use_inst.ops[0].reg == address && use_inst.ops[1].kind == OperandKind::Imm {
+                let disp = i64::from(amem.disp) + use_inst.ops[1].imm;
+                if disp >= i64::from(i32::MIN) && disp <= i64::from(i32::MAX) {
+                    combined = Some(Operand::make_mem(
+                        amem.reg,
+                        disp as i32,
+                        amem.index,
+                        amem.scale,
+                    ));
+                }
+            } else if plain_gpr(&use_inst.ops[1]) {
+                let dst = use_inst.ops[0].reg;
+                let rhs = use_inst.ops[1].reg;
+                let (other, killed) = if dst == address && rhs != address {
+                    (rhs, true)
+                } else if rhs == address && dst != address {
+                    (dst, dead_after_j(insts, address, false))
+                } else {
+                    (kNoReg, false)
+                };
+                if killed && other != kNoReg && other != RSP {
+                    if amem.reg == kNoReg && amem.index != kNoReg {
+                        combined =
+                            Some(Operand::make_mem(other, amem.disp, amem.index, amem.scale));
+                    } else if amem.reg != kNoReg && amem.index == kNoReg {
+                        combined = Some(Operand::make_mem(amem.reg, amem.disp, other, 1));
+                    }
+                }
+            }
+            if let Some(fused) = combined {
+                insts[j as usize].op = Op::Lea;
+                insts[j as usize].r#type = TypeKind::Void;
+                insts[j as usize].ops[1] = fused;
+                insts[i as usize].op = Op::Nop;
+                insts[i as usize].nops = 0;
+                insts[i as usize].ops[0] = Operand::default();
+                insts[i as usize].ops[1] = Operand::default();
+                return true;
+            }
+        }
+        let mem_idx = match opcode(&use_inst) {
+            Op::Load | Op::Movzx | Op::Sext => {
+                if !plain_gpr(&use_inst.ops[0]) || !simple_inst(&use_inst) {
+                    return false;
+                }
+                1usize
+            }
+            Op::Lea => {
+                if amem.reg == kFrame
+                    || !wide_kind(use_inst.r#type)
+                    || !plain_gpr(&use_inst.ops[0])
+                    || use_inst.ops[1].kind != OperandKind::Mem
+                {
+                    return false;
+                }
+                1usize
+            }
+            Op::Cmov => {
+                if !plain_gpr(&use_inst.ops[0])
+                    || !simple_inst(&use_inst)
+                    || use_inst.ops[0].uses_reg(address)
+                {
+                    return false;
+                }
+                1usize
+            }
+            Op::FMov => {
+                if use_inst.ops[0].kind == OperandKind::Reg
+                    && is_xmm(use_inst.ops[0].reg)
+                    && use_inst.ops[1].kind == OperandKind::Mem
+                {
+                    1usize
+                } else if use_inst.ops[0].kind == OperandKind::Mem
+                    && !use_inst.ops[1].uses_reg(address)
+                {
+                    0usize
+                } else {
+                    return false;
+                }
+            }
+            Op::FAdd | Op::FSub | Op::FMul | Op::FDiv | Op::FCmp => {
+                if matches!(use_inst.r#type, TypeKind::F32 | TypeKind::F64)
+                    && use_inst.ops[0].kind == OperandKind::Reg
+                    && is_xmm(use_inst.ops[0].reg)
+                    && use_inst.ops[1].kind == OperandKind::Mem
+                {
+                    1usize
+                } else {
+                    return false;
+                }
+            }
+            Op::Store => {
+                if !simple_inst(&use_inst) || use_inst.ops[1].uses_reg(address) {
+                    return false;
+                }
+                0usize
+            }
+            Op::Cmp | Op::Test | Op::Add | Op::Sub | Op::And | Op::Or | Op::Xor => {
+                if !simple_inst(&use_inst) {
+                    return false;
+                }
+                if use_inst.ops[0].kind == OperandKind::Mem && !use_inst.ops[1].uses_reg(address) {
+                    0usize
+                } else if use_inst.ops[1].kind == OperandKind::Mem
+                    && !use_inst.ops[0].uses_reg(address)
+                {
+                    1usize
+                } else {
+                    return false;
+                }
+            }
+            _ => return false,
+        };
+        let mem = use_inst.ops[mem_idx];
+        if mem.kind != OperandKind::Mem
+            || mem.reg != address
+            || mem.index != kNoReg
+            || mem.symbol != kNoId
+        {
+            return false;
+        }
+        let combined_disp = i64::from(amem.disp) + i64::from(mem.disp);
+        if combined_disp < i64::from(i32::MIN) || combined_disp > i64::from(i32::MAX) {
+            return false;
+        }
+        if !dead_after_j(insts, address, written_reg(&use_inst) == address) {
+            return false;
+        }
+        insts[j as usize].ops[mem_idx] =
+            Operand::make_mem(amem.reg, combined_disp as i32, amem.index, amem.scale);
+        insts[i as usize].op = Op::Nop;
+        insts[i as usize].nops = 0;
+        insts[i as usize].ops[0] = Operand::default();
+        insts[i as usize].ops[1] = Operand::default();
+        return true;
+    }
+    let add = first;
     if opcode(&add) != Op::Add
         || !wide_kind(add.r#type)
         || !plain_gpr(&add.ops[0])
@@ -1255,7 +1660,21 @@ fn consumes_low32(inst: &Inst, r: Reg) -> bool {
         _ => false,
     }
 }
-fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32) -> bool {
+fn scalar_return(insts: &[Inst], blocks: &[Block], tail: &Inst) -> bool {
+    let ret = if opcode(tail) == Op::Jmp && tail.ops[0].kind == OperandKind::Label {
+        let Some(dest) = blocks.get(tail.ops[0].symbol as usize) else {
+            return false;
+        };
+        if dest.count != 1 || dest.landing {
+            return false;
+        }
+        &insts[dest.first as usize]
+    } else {
+        tail
+    };
+    opcode(ret) == Op::Ret && ret.nops == 1 && plain_gpr(&ret.ops[0]) && ret.ops[0].reg == RAX
+}
+fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32, exits: &[Block], o2_plus: bool) -> bool {
     let inst = insts[i as usize];
     if (opcode(&inst) != Op::Shl && opcode(&inst) != Op::Imul)
         || inst.nops != 2
@@ -1302,7 +1721,7 @@ fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32) -> bool {
         } else {
             wide_kind(insts[k as usize].r#type)
         })
-        || !flags_dead_after(insts, k, limit)
+        || !flags_dead_after_o2(insts, k, limit, o2_plus)
     {
         return false;
     }
@@ -1315,6 +1734,23 @@ fn fuse_scaled_add(insts: &mut [Inst], i: u32, end: u32) -> bool {
         let mut killed = false;
         for j in k + 1..end.min(k + 16) {
             let next = &insts[j as usize];
+            // A scalar return ends the scaled value's lifetime even
+            // if there is no later definition. MIR may still jump to a
+            // separate return block until branch layout runs.
+            if !exits.is_empty() && b != RAX && b != RDX && scalar_return(insts, exits, next) {
+                killed = true;
+                break;
+            }
+            // A variable shift may read CL without naming it.
+            if b == RCX
+                && matches!(
+                    opcode(next),
+                    Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror
+                )
+                && next.ops[1].kind != OperandKind::Imm
+            {
+                break;
+            }
             if !simple_inst(next) || reads_reg(next, b) {
                 break;
             }
@@ -1739,9 +2175,58 @@ fn interval_extension(inst: &Inst) -> IntegerInterval {
     }
     IntegerInterval::make(0, (1i64 << bits) - 1)
 }
-fn transfer_integer_interval(inst: &Inst, state: &mut IntegerState) {
+fn transfer_integer_interval(inst: &Inst, state: &mut IntegerState, word_bytes: u8) {
     let op = opcode(inst);
     if matches!(op, Op::Nop | Op::Jcc | Op::Jmp | Op::Ret) {
+        return;
+    }
+    if matches!(op, Op::Bsf | Op::Bsr | Op::Popcnt) {
+        if plain_gpr(&inst.ops[0]) {
+            let hi = (8 * register_bytes(inst.r#type)) as i64;
+            state[inst.ops[0].reg as usize] = IntegerInterval::make(0, hi);
+        }
+        return;
+    }
+    if op == Op::Bswap {
+        if plain_gpr(&inst.ops[0]) {
+            state[inst.ops[0].reg as usize] = if register_bytes(inst.r#type) == 4 {
+                IntegerInterval::make(0, u32::MAX as i64)
+            } else {
+                IntegerInterval::default()
+            };
+        }
+        return;
+    }
+    if op == Op::Vector {
+        let vop = super::lowir_types_h::VectorOp(inst.sub);
+        if super::lowir_types_h::shape_of(vop) == super::lowir_types_h::VectorShape::Mask {
+            if plain_gpr(&inst.ops[0]) {
+                let hi = if vop == super::lowir_types_h::VectorOp::Movmskps {
+                    15
+                } else if vop == super::lowir_types_h::VectorOp::Movmskpd {
+                    3
+                } else {
+                    65535
+                };
+                state[inst.ops[0].reg as usize] = IntegerInterval::make(0, hi);
+            }
+            return;
+        }
+        // Pure XMM vector ops do not write any GPR.
+        if inst.nops >= 1
+            && inst.ops[0].kind == OperandKind::Reg
+            && inst.ops[0].reg >= 16
+            && super::lowir_types_h::shape_of(vop) != super::lowir_types_h::VectorShape::ToScalar
+            && super::lowir_types_h::shape_of(vop) != super::lowir_types_h::VectorShape::Test
+        {
+            return;
+        }
+    }
+    if matches!(
+        op,
+        Op::FAdd | Op::FSub | Op::FMul | Op::FDiv | Op::FNeg | Op::FAbs | Op::FCmp
+    ) || (op == Op::FMov && !(inst.nops >= 1 && plain_gpr(&inst.ops[0])))
+    {
         return;
     }
     let variable_shift = matches!(op, Op::Shl | Op::Shr | Op::Sar | Op::Rol | Op::Ror)
@@ -1760,6 +2245,13 @@ fn transfer_integer_interval(inst: &Inst, state: &mut IntegerState) {
         Op::Mov => {
             if wide_kind(inst.r#type) {
                 value = interval_operand(&inst.ops[1], state);
+            } else if word_bytes == 8 && matches!(inst.r#type, TypeKind::I32 | TypeKind::U32) {
+                let src = interval_operand(&inst.ops[1], state);
+                value = if src.known && src.lo >= 0 && src.hi <= u32::MAX as i64 {
+                    src
+                } else {
+                    IntegerInterval::make(0, u32::MAX as i64)
+                };
             }
         }
         Op::Load => match inst.r#type {
@@ -1805,13 +2297,25 @@ fn transfer_integer_interval(inst: &Inst, state: &mut IntegerState) {
             }
         }
         Op::And => {
-            if inst.ops[1].kind == OperandKind::Imm
-                && inst.ops[1].imm >= 0
-                && (wide_kind(inst.r#type)
-                    || inst.r#type == TypeKind::I32
-                    || inst.r#type == TypeKind::U32)
+            if wide_kind(inst.r#type)
+                || inst.r#type == TypeKind::I32
+                || inst.r#type == TypeKind::U32
             {
-                value = IntegerInterval::make(0, inst.ops[1].imm);
+                let lim = if wide_kind(inst.r#type) {
+                    i64::MAX
+                } else {
+                    u32::MAX as i64
+                };
+                let rhs = interval_operand(&inst.ops[1], state);
+                let lhs_ok = old.known && old.lo >= 0 && old.hi <= lim;
+                let rhs_ok = rhs.known && rhs.lo >= 0 && rhs.hi <= lim;
+                if lhs_ok && rhs_ok {
+                    value = IntegerInterval::make(0, old.hi.min(rhs.hi));
+                } else if lhs_ok {
+                    value = IntegerInterval::make(0, old.hi);
+                } else if rhs_ok {
+                    value = IntegerInterval::make(0, rhs.hi);
+                }
             }
         }
         Op::Add | Op::Sub
@@ -1899,31 +2403,48 @@ impl<'a> GuardedIntegerRanges<'a> {
             reached_: reached,
         })
     }
-    fn push(&mut self, b: u32, state: &IntegerState) {
+    fn push(&mut self, b: u32, state: &IntegerState, widen: bool) -> bool {
         let b = b as usize;
         if b >= self.inputs_.len() {
-            return;
+            return false;
         }
         if self.reached_[b] == 0 {
             self.inputs_[b] = *state;
-            self.reached_[b] = 1;
-            return;
+            self.reached_[b] = 2;
+            return true;
         }
-        for (r, register_state) in state[..16].iter().enumerate() {
+        let mut changed = false;
+        for (r, incoming) in state[..16].iter().enumerate() {
             let old = &mut self.inputs_[b][r];
-            let incoming = register_state;
             if !old.known {
                 continue;
             }
             if !incoming.known {
                 *old = IntegerInterval::default();
-            } else {
-                old.lo = old.lo.min(incoming.lo);
-                old.hi = old.hi.max(incoming.hi);
+                changed = true;
+            } else if incoming.lo < old.lo || incoming.hi > old.hi {
+                if widen {
+                    *old = IntegerInterval::default();
+                } else {
+                    old.lo = old.lo.min(incoming.lo);
+                    old.hi = old.hi.max(incoming.hi);
+                }
+                changed = true;
             }
         }
+        if changed {
+            self.reached_[b] = 2;
+        }
+        changed
     }
-    fn edge(&mut self, target: u32, state: &IntegerState, cmp: Option<Inst>, cond: Cond) {
+    fn edge(
+        &mut self,
+        target: u32,
+        state: &IntegerState,
+        cmp: Option<Inst>,
+        cond: Cond,
+        widen: bool,
+    ) -> bool {
         let mut refined = *state;
         if let Some(cmp) = cmp
             && opcode(&cmp) == Op::Cmp
@@ -1953,9 +2474,9 @@ impl<'a> GuardedIntegerRanges<'a> {
                 }
             }
         }
-        self.push(target, &refined);
+        self.push(target, &refined, widen)
     }
-    fn successors(&mut self, b: u32, state: &IntegerState) {
+    fn successors(&mut self, b: u32, state: &IntegerState, widen: bool) -> bool {
         let block = self.f_.blocks[b as usize];
         let mut tail = [None; 3];
         let (mut n, mut branches) = (0, 0);
@@ -1965,7 +2486,7 @@ impl<'a> GuardedIntegerRanges<'a> {
             let inst = self.f_.insts[i as usize];
             if matches!(
                 opcode(&inst),
-                Op::Jcc | Op::Jmp | Op::WideCmpBranch | Op::JumpTable
+                Op::Jcc | Op::Jmp | Op::WideCmpBranch | Op::JumpTable | Op::IndirectJump
             ) {
                 branches += 1;
             }
@@ -1981,9 +2502,42 @@ impl<'a> GuardedIntegerRanges<'a> {
             && j.ops[0].kind == OperandKind::Label
             && end.ops[0].kind == OperandKind::Label
         {
-            self.edge(j.ops[0].symbol, state, tail[0], Cond(j.sub));
-            self.edge(end.ops[0].symbol, state, tail[0], invert(Cond(j.sub)));
-            return;
+            let a = self.edge(j.ops[0].symbol, state, tail[0], Cond(j.sub), widen);
+            let c = self.edge(
+                end.ops[0].symbol,
+                state,
+                tail[0],
+                invert(Cond(j.sub)),
+                widen,
+            );
+            return a || c;
+        }
+        if branches == 1
+            && let Some(j) = tail[2]
+            && opcode(&j) == Op::Jcc
+            && j.ops[0].kind == OperandKind::Label
+        {
+            let a = self.edge(j.ops[0].symbol, state, tail[1], Cond(j.sub), widen);
+            let c = self.edge(b + 1, state, tail[1], invert(Cond(j.sub)), widen);
+            return a || c;
+        }
+        let no_fallthrough = tail[2].is_some_and(|i| {
+            matches!(
+                opcode(&i),
+                Op::Ret
+                    | Op::FRet
+                    | Op::TailJump
+                    | Op::Jmp
+                    | Op::WideCmpBranch
+                    | Op::JumpTable
+                    | Op::IndirectJump
+                    | Op::Trap
+                    | Op::Resume
+                    | Op::Throw
+            )
+        });
+        if branches == 0 {
+            return !no_fallthrough && self.push(b + 1, state, widen);
         }
         let one_terminal = branches == 1
             && tail[2]
@@ -1993,47 +2547,33 @@ impl<'a> GuardedIntegerRanges<'a> {
         } else {
             IntegerState::default()
         };
+        let mut changed = false;
         for i in block.first..block.first + block.count {
             let inst = self.f_.insts[i as usize];
             if matches!(opcode(&inst), Op::Jcc | Op::Jmp) && inst.ops[0].kind == OperandKind::Label
             {
-                self.push(inst.ops[0].symbol, &outgoing);
+                changed |= self.push(inst.ops[0].symbol, &outgoing, widen);
             } else if opcode(&inst) == Op::WideCmpBranch {
-                self.push(inst.ops[2].symbol, &outgoing);
-                self.push(inst.aux, &outgoing);
+                changed |= self.push(inst.ops[2].symbol, &outgoing, widen);
+                changed |= self.push(inst.aux, &outgoing, widen);
             } else if opcode(&inst) == Op::JumpTable {
                 for k in inst.aux..inst.aux + inst.aux2 {
-                    self.push(self.f_.jump_targets[k as usize], &outgoing);
+                    changed |= self.push(self.f_.jump_targets[k as usize], &outgoing, widen);
                 }
             }
         }
-        if tail[2].is_none_or(|i| {
-            !matches!(
-                opcode(&i),
-                Op::Ret | Op::Jmp | Op::WideCmpBranch | Op::JumpTable
-            )
-        }) {
-            self.push(b + 1, &IntegerState::default());
+        if !no_fallthrough {
+            changed |= self.push(b + 1, &IntegerState::default(), widen);
         }
+        changed
     }
     fn run(&mut self) -> u32 {
         if self.f_.blocks.is_empty() {
             return 0;
         }
-        self.push(0, &IntegerState::default());
-        for b in 0..self.f_.blocks.len() as u32 {
-            if self.f_.blocks[b as usize].landing {
-                self.push(b, &IntegerState::default());
-            }
-        }
-        for b in 0..self.f_.blocks.len() as u32 {
-            let mut state = IntegerState::default();
-            let block = self.f_.blocks[b as usize];
-            for i in block.first..block.first + block.count {
-                transfer_integer_interval(&self.f_.insts[i as usize], &mut state);
-            }
-            self.successors(b, &state);
-        }
+        let word_bytes = self.f_.word_bytes;
+        let o3_layout = self.f_.o3_layout;
+        self.propagate_intervals();
         let mut removed = 0u32;
         for b in 0..self.f_.blocks.len() {
             if self.reached_[b] == 0 {
@@ -2041,20 +2581,22 @@ impl<'a> GuardedIntegerRanges<'a> {
             }
             let mut state = self.inputs_[b];
             let block = self.f_.blocks[b];
-            for i in block.first..block.first + block.count {
-                let inst = &mut self.f_.insts[i as usize];
-                if matches!(opcode(inst), Op::Sext | Op::Zext)
-                    && inst.r#type >= TypeKind::I8
-                    && inst.r#type <= TypeKind::U32
-                    && plain_gpr(&inst.ops[0])
+            let end = block.first + block.count;
+            for i in block.first..end {
+                let op = opcode(&self.f_.insts[i as usize]);
+                if matches!(op, Op::Sext | Op::Zext)
+                    && self.f_.insts[i as usize].r#type >= TypeKind::I8
+                    && self.f_.insts[i as usize].r#type <= TypeKind::U32
+                    && plain_gpr(&self.f_.insts[i as usize].ops[0])
                 {
+                    let inst = self.f_.insts[i as usize];
                     let source = if inst.nops == 1 {
                         inst.ops[0]
                     } else {
                         inst.ops[1]
                     };
                     let value = interval_operand(&source, &state);
-                    let range = interval_extension(inst);
+                    let range = interval_extension(&inst);
                     if plain_gpr(&source)
                         && value.known
                         && range.known
@@ -2062,23 +2604,232 @@ impl<'a> GuardedIntegerRanges<'a> {
                         && value.hi <= range.hi
                     {
                         if source == inst.ops[0] {
-                            inst.op = Op::Nop;
-                            inst.nops = 0;
-                            inst.ops[1] = Operand::default();
-                            inst.ops[0] = inst.ops[1];
+                            let slot = &mut self.f_.insts[i as usize];
+                            slot.op = Op::Nop;
+                            slot.nops = 0;
+                            slot.ops[1] = Operand::default();
+                            slot.ops[0] = slot.ops[1];
                         } else {
-                            inst.op = Op::Mov;
-                            inst.r#type = TypeKind::Void;
-                            inst.nops = 2;
-                            inst.ops[1] = source;
+                            let mut folded = false;
+                            if o3_layout {
+                                let dst = inst.ops[0].reg;
+                                let mut next = i + 1;
+                                while next < end && opcode(&self.f_.insts[next as usize]) == Op::Nop
+                                {
+                                    next += 1;
+                                }
+                                if next < end {
+                                    let consumer = &mut self.f_.insts[next as usize];
+                                    if matches!(opcode(consumer), Op::Bsf | Op::Bsr | Op::Popcnt)
+                                        && consumer.nops == 2
+                                        && plain_gpr(&consumer.ops[0])
+                                        && plain_gpr(&consumer.ops[1])
+                                        && consumer.ops[0].reg == dst
+                                        && consumer.ops[1].reg == dst
+                                    {
+                                        consumer.ops[1] = source;
+                                        let slot = &mut self.f_.insts[i as usize];
+                                        slot.op = Op::Nop;
+                                        slot.nops = 0;
+                                        slot.ops[1] = Operand::default();
+                                        slot.ops[0] = slot.ops[1];
+                                        folded = true;
+                                    }
+                                }
+                            }
+                            if !folded {
+                                let slot = &mut self.f_.insts[i as usize];
+                                slot.op = Op::Mov;
+                                slot.r#type = TypeKind::Void;
+                                slot.nops = 2;
+                                slot.ops[1] = source;
+                            }
                         }
                         removed = removed.wrapping_add(1);
                     }
+                } else if o3_layout
+                    && word_bytes == 8
+                    && ((op == Op::Test
+                        && self.f_.insts[i as usize].nops == 2
+                        && plain_gpr(&self.f_.insts[i as usize].ops[0])
+                        && plain_gpr(&self.f_.insts[i as usize].ops[1])
+                        && self.f_.insts[i as usize].ops[0].reg
+                            == self.f_.insts[i as usize].ops[1].reg)
+                        || (op == Op::Cmp
+                            && self.f_.insts[i as usize].nops == 2
+                            && plain_gpr(&self.f_.insts[i as usize].ops[0])
+                            && self.f_.insts[i as usize].ops[1].kind == OperandKind::Imm
+                            && self.f_.insts[i as usize].ops[1].imm == 0))
+                {
+                    let inst = self.f_.insts[i as usize];
+                    let bytes = register_bytes(inst.r#type);
+                    if bytes > 0 && bytes < 8 {
+                        let r = inst.ops[0].reg;
+                        let value = state[r as usize];
+                        let max_val = (1i64 << (8 * bytes)) - 1;
+                        if value.known && value.lo >= 0 && value.hi <= max_val {
+                            let mut only_zf = true;
+                            let mut k = i + 1;
+                            while k < end {
+                                let reader = &self.f_.insts[k as usize];
+                                let rop = opcode(reader);
+                                if matches!(rop, Op::Jcc | Op::Setcc | Op::Cmov) {
+                                    let cond = Cond(reader.sub);
+                                    if cond != CC_E && cond != CC_NE {
+                                        only_zf = false;
+                                        break;
+                                    }
+                                    k += 1;
+                                    continue;
+                                }
+                                if matches!(
+                                    rop,
+                                    Op::Nop | Op::Load | Op::Store | Op::Lea | Op::Movzx | Op::Sext
+                                ) || (rop == Op::Zext && reader.r#type != TypeKind::I1)
+                                    || (rop == Op::Mov
+                                        && !(reader.ops[1].kind == OperandKind::Imm
+                                            && reader.ops[1].imm == 0))
+                                {
+                                    k += 1;
+                                    continue;
+                                }
+                                if flags_dead_after(&self.f_.insts, k - 1, k + 1) {
+                                    break;
+                                }
+                                only_zf = false;
+                                break;
+                            }
+                            if only_zf {
+                                let mut drop_test = false;
+                                if i > block.first {
+                                    let mut at = i - 1;
+                                    while at > block.first
+                                        && simple_inst(&self.f_.insts[at as usize])
+                                        && (opcode(&self.f_.insts[at as usize]) == Op::Nop
+                                            || opcode(&self.f_.insts[at as usize]) == Op::Store
+                                            || opcode(&self.f_.insts[at as usize]) == Op::Lea
+                                            || opcode(&self.f_.insts[at as usize]) == Op::Load
+                                            || (opcode(&self.f_.insts[at as usize]) == Op::Mov
+                                                && !(self.f_.insts[at as usize].ops[1].kind
+                                                    == OperandKind::Imm
+                                                    && self.f_.insts[at as usize].ops[1].imm == 0)))
+                                        && written_reg(&self.f_.insts[at as usize]) != r
+                                    {
+                                        at -= 1;
+                                    }
+                                    let prior = self.f_.insts[at as usize];
+                                    if prior.nops >= 2
+                                        && plain_gpr(&prior.ops[0])
+                                        && prior.ops[0].reg == r
+                                        && matches!(
+                                            opcode(&prior),
+                                            Op::And | Op::Or | Op::Xor | Op::Add | Op::Sub
+                                        )
+                                    {
+                                        let alu_width = if prior.r#type == TypeKind::Void
+                                            || prior.r#type == TypeKind::Ptr
+                                        {
+                                            8
+                                        } else {
+                                            register_bytes(prior.r#type)
+                                        };
+                                        if alu_width == bytes || alu_width >= 4 {
+                                            drop_test = true;
+                                        }
+                                    }
+                                }
+                                if drop_test {
+                                    let slot = &mut self.f_.insts[i as usize];
+                                    slot.op = Op::Nop;
+                                    slot.nops = 0;
+                                    slot.ops[0] = Operand::default();
+                                    slot.ops[1] = Operand::default();
+                                    removed = removed.wrapping_add(1);
+                                } else if bytes == 2 {
+                                    self.f_.insts[i as usize].r#type = TypeKind::U32;
+                                    removed = removed.wrapping_add(1);
+                                }
+                            }
+                        }
+                    }
                 }
-                transfer_integer_interval(inst, &mut state);
+                transfer_integer_interval(&self.f_.insts[i as usize], &mut state, word_bytes);
             }
         }
         removed
+    }
+    fn propagate_intervals(&mut self) {
+        let word_bytes = self.f_.word_bytes;
+        let o3_layout = self.f_.o3_layout;
+
+        self.push(0, &IntegerState::default(), false);
+        for b in 0..self.f_.blocks.len() as u32 {
+            if self.f_.blocks[b as usize].landing {
+                self.push(b, &IntegerState::default(), false);
+            }
+        }
+        if o3_layout {
+            if self.f_.blocks.len() > 1 {
+                let mut converged = false;
+                for sweep in 0..16u32 {
+                    let widen = sweep >= 2;
+                    let mut changed = false;
+                    for b in 0..self.f_.blocks.len() as u32 {
+                        if self.reached_[b as usize] != 2 {
+                            continue;
+                        }
+                        self.reached_[b as usize] = 1;
+                        let mut state = self.inputs_[b as usize];
+                        let block = self.f_.blocks[b as usize];
+                        for i in block.first..block.first + block.count {
+                            transfer_integer_interval(
+                                &self.f_.insts[i as usize],
+                                &mut state,
+                                word_bytes,
+                            );
+                        }
+                        if self.successors(b, &state, widen) {
+                            changed = true;
+                        }
+                    }
+                    if !changed {
+                        converged = true;
+                        break;
+                    }
+                }
+                if !converged {
+                    self.inputs_.fill(IntegerState::default());
+                    self.reached_.fill(0);
+                    self.push(0, &IntegerState::default(), false);
+                    for b in 0..self.f_.blocks.len() as u32 {
+                        if self.f_.blocks[b as usize].landing {
+                            self.push(b, &IntegerState::default(), false);
+                        }
+                    }
+                    for b in 0..self.f_.blocks.len() as u32 {
+                        let mut state = IntegerState::default();
+                        let block = self.f_.blocks[b as usize];
+                        for i in block.first..block.first + block.count {
+                            transfer_integer_interval(
+                                &self.f_.insts[i as usize],
+                                &mut state,
+                                word_bytes,
+                            );
+                        }
+                        self.successors(b, &state, false);
+                    }
+                }
+            }
+        } else {
+            for b in 0..self.f_.blocks.len() as u32 {
+                let mut state = IntegerState::default();
+                let block = self.f_.blocks[b as usize];
+                for i in block.first..block.first + block.count {
+                    transfer_integer_interval(&self.f_.insts[i as usize], &mut state, word_bytes);
+                }
+                self.successors(b, &state, false);
+            }
+        }
     }
 }
 impl Drop for GuardedIntegerRanges<'_> {
@@ -2090,10 +2841,16 @@ impl Drop for GuardedIntegerRanges<'_> {
 pub fn drop_guarded_integer_extensions(f: &mut Function) -> Result<u32, BadAlloc> {
     let mut any = false;
     for inst in &f.insts {
-        if opcode(inst) == Op::Jmp && inst.ops[0].kind != OperandKind::Label {
+        if opcode(inst) == Op::IndirectJump
+            || (opcode(inst) == Op::Jmp && inst.ops[0].kind != OperandKind::Label)
+        {
             return Ok(0);
         }
-        any |= matches!(opcode(inst), Op::Sext | Op::Zext);
+        any |= matches!(opcode(inst), Op::Sext | Op::Zext)
+            || (f.word_bytes == 8
+                && f.o3_layout
+                && matches!(opcode(inst), Op::Test | Op::Cmp)
+                && matches!(inst.r#type, TypeKind::I16 | TypeKind::U16));
     }
     if !any || f.blocks.len() > 65536 {
         return Ok(0);
@@ -2150,4 +2907,6 @@ pub use frame_copies::{forward_float_homes, forward_frame_copies, forward_home_r
 #[path = "simplification/registers.rs"]
 mod registers;
 use registers::{copy_through, decided_condition, fixed_frame, frame_based, left_value};
-pub use registers::{drop_unused_frame, forward_return_slots, fuse_adds_and_extensions};
+pub use registers::{
+    drop_dead_gpr_writes, drop_unused_frame, forward_return_slots, fuse_adds_and_extensions,
+};

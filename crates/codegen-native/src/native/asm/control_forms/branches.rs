@@ -497,6 +497,49 @@ pub fn encode_system_form(
     if form.encoding == E::X87Word {
         return x87_word(out, inst, form);
     }
+    if form.encoding == E::X87Integer {
+        if inst.operands.len() != 1 {
+            return fail(inst, b"x87 integer transfer requires one memory operand");
+        }
+        let (opcode, digit) = match (x87_memory_width(inst, form)?, form.opcode) {
+            (16, digit) => (0xdf, digit),
+            (32, digit) => (0xdb, digit),
+            (64, 0) => (0xdf, 5),
+            (64, 1) => (0xdd, 1),
+            _ => {
+                return fail(
+                    inst,
+                    b"x87 integer transfer requires 16-, 32- or 64-bit memory",
+                );
+            }
+        };
+        return out.op(
+            0,
+            false,
+            (opcode, 1),
+            digit,
+            &rm(&inst.operands[0], inst)?,
+            (false, 0),
+        );
+    }
+    if form.encoding == E::X87ComparePop {
+        let source = match inst.operands.as_slice() {
+            [source] => source,
+            [top, source] if x87_register(top) && top.reg.number == 0 => source,
+            _ => {
+                return fail(
+                    inst,
+                    b"x87 compare/pop requires ST(0) and an x87 stack source",
+                );
+            }
+        };
+        if !x87_register(source) {
+            return fail(inst, b"x87 compare/pop requires an x87 stack source");
+        }
+        out.byte((form.opcode >> 8) as u8)?;
+        out.byte(form.opcode as u8 | source.reg.number)?;
+        return Ok(());
+    }
     if form.encoding == E::X87Transfer {
         return x87_transfer(out, inst, form);
     }
@@ -509,18 +552,18 @@ pub fn encode_system_form(
     if form.encoding == E::X87StackPop {
         let operands = &inst.operands;
         if operands.len() != 2
-            || operands[0].kind != OperandKind::Register
-            || operands[1].kind != OperandKind::Register
-            || operands[0].reg.bank != RegisterBank::X87
-            || operands[1].reg.bank != RegisterBank::X87
+            || !x87_register(&operands[0])
+            || !x87_register(&operands[1])
             || operands[1].reg.number != 0
         {
             return fail(
                 inst,
-                b"x87 subtract/pop requires an x87 stack destination and ST(0) source",
+                b"x87 arithmetic/pop requires an x87 stack destination and ST(0) source",
             );
         }
-        let opcode = form.opcode as u8 ^ if inst.dialect == Dialect::Intel { 8 } else { 0 };
+        // Intel and AT&T reverse the sub/div pop mnemonics only.
+        let reverse = inst.dialect == Dialect::Intel && form.opcode >= 0xe0;
+        let opcode = form.opcode as u8 ^ if reverse { 8 } else { 0 };
         out.byte(0xde)?;
         out.byte(opcode | operands[0].reg.number)?;
         return Ok(());

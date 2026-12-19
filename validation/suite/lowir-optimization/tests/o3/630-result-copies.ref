@@ -1,0 +1,186 @@
+function @make(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=20], %x : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    store i64 %x, %out
+    %p = index u8 %out, 8
+    %y = binary add i64 %x, 1
+    store i64 %y, %p
+    %q = index u8 %out, 16
+    store u32 42, %q
+    return void
+}
+function @wrap(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=20], %x : i64) -> void [no_inline=yes] {
+  block ^entry:
+    call void @make(%out, %x)
+    return void
+}
+function @tagged(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=28], %x : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %field = index u8 %out, 8
+    call void @make(%field, %x)
+    store i64 7, %out
+    return void
+}
+function @overlap(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=24], %x : i64) -> void [no_inline=yes] {
+  slot $tmp : obj<20x4>
+
+  block ^entry:
+    %p = addr $tmp
+    call void @make(%p, %x)
+    store i64 9, %out
+    %field = index u8 %out, 4
+    copyobj 20x4 %p, %field
+    return void
+}
+function @replace(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=20], %x : i64) -> void [no_inline=yes] {
+  slot $tmp : obj<20x4>
+
+  block ^entry:
+    %p = addr $tmp
+    call void @make(%p, %x)
+    store i64 9, %out
+    copyobj 20x4 %p, %out
+    return void
+}
+function @save(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=16], %address : ptr, %x : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    store i64 %x, %out
+    %q = index u8 %out, 8
+    store i64 2, %q
+    store ptr %out, %address
+    return void
+}
+function @escaped(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=16], %x : i64) -> void [no_inline=yes] {
+  slot $address : ptr
+  slot $tmp : obj<16x8>
+
+  block ^entry:
+    %a = addr $address
+    %p = addr $tmp
+    call void @save(%p, %a, %x)
+    copyobj 16x8 %p, %out
+    %saved = load ptr %a
+    store i64 99, %saved
+    return void
+}
+function @maybe(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=16], %x : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    branch %x, ^both, ^last
+
+  block ^both:
+    store i64 %x, %out
+    jump ^last
+
+  block ^last:
+    %q = index u8 %out, 8
+    store i64 21, %q
+    return void
+}
+function @partial(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=16], %x : i64) -> void [no_inline=yes] {
+  block ^entry:
+    store i64 11, %out
+    call void @maybe(%out, %x)
+    return void
+}
+function @local(%x : i64) -> i64 [no_inline=yes] {
+  slot $pair : obj<40x4>
+
+  block ^entry:
+    %first = addr $pair
+    call void @make(%first, %x)
+    %second = index u8 %first, 20
+    call void @make(%second, 61)
+    %field = index i8 %first, 28
+    %a = load volatile i64 %first
+    %b = load volatile i64 %field
+    %sum = binary add i64 %a, %b
+    return i64 %sum
+}
+function @observed(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=20], %x : i64) -> void [no_inline=yes] {
+  slot $tmp : obj<20x4>
+
+  block ^entry:
+    store i64 37, %out
+    %p = addr $tmp
+    call void @make(%p, %x)
+    %old = load volatile i64 %out
+    copyobj 20x4 %p, %out
+    %tail = index u8 %out, 8
+    store i64 %old, %tail
+    return void
+}
+function @main() -> i32 [role=entry] {
+  slot $aggregate__1 : obj<32x8>
+  slot $aggregate__2 : obj<32x8>
+  slot $aggregate__3 : obj<32x8>
+  slot $aggregate__4 : obj<32x8>
+  slot $aggregate__5 : obj<32x8>
+  slot $aggregate__6 : obj<32x8>
+  slot $aggregate__7 : obj<32x8>
+
+  block ^entry:
+    %t1 = addr $aggregate__1
+    call void @wrap(%t1, 17)
+    %t2 = load i64 %t1
+    %t3 = index i8 [projection=field] %t1, 8
+    %t4 = load i64 %t3
+    %t5 = index i8 [projection=field] %t1, 16
+    %t6 = load u32 %t5
+    %a = cmp eq i64 %t2, 17
+    %b = cmp eq i64 %t4, 18
+    %c = cmp eq u32 %t6, 42
+    %t10 = addr $aggregate__2
+    call void @tagged(%t10, 51)
+    %t11 = load i64 %t10
+    %t12 = index i8 [projection=field] %t10, 8
+    %t13 = load i64 %t12
+    %t14 = index i8 [projection=field] %t10, 16
+    %t15 = load i64 %t14
+    %t16 = index i8 [projection=field] %t10, 24
+    %t17 = load u32 %t16
+    %d = cmp eq i64 %t11, 7
+    %e = cmp eq i64 %t13, 51
+    %f = cmp eq i64 %t15, 52
+    %g = cmp eq u32 %t17, 42
+    %t22 = addr $aggregate__3
+    call void @overlap(%t22, 33)
+    %t23 = load i64 %t22
+    %t24 = binary ushr i64 %t23, 32
+    %t25 = index i8 [projection=field] %t22, 8
+    %t26 = load i64 %t25
+    %t27 = binary shl i64 %t26, 32
+    %data = binary or i64 %t24, %t27
+    %h = cmp eq i64 %data, 33
+    %t30 = addr $aggregate__4
+    call void @escaped(%t30, 77)
+    %t31 = load i64 %t30
+    %i = cmp eq i64 %t31, 77
+    %t33 = addr $aggregate__5
+    call void @partial(%t33, 0)
+    %t34 = load i64 %t33
+    %j = cmp eq i64 %t34, 11
+    %sum = call i64 @local(5)
+    %k = cmp eq i64 %sum, 67
+    %t38 = addr $aggregate__6
+    call void @observed(%t38, 73)
+    %t39 = index i8 [projection=field] %t38, 8
+    %t40 = load i64 %t39
+    %l = cmp eq i64 %t40, 37
+    %t42 = addr $aggregate__7
+    call void @replace(%t42, 53)
+    %t43 = load i64 %t42
+    %m = cmp eq i64 %t43, 53
+    %ab = binary and i1 %a, %b
+    %cd = binary and i1 %c, %d
+    %ef = binary and i1 %e, %f
+    %gh = binary and i1 %g, %h
+    %ij = binary and i1 %i, %j
+    %ad = binary and i1 %ab, %cd
+    %eh = binary and i1 %ef, %gh
+    %ah = binary and i1 %ad, %eh
+    %kl = binary and i1 %k, %l
+    %il = binary and i1 %ij, %kl
+    %am = binary and i1 %ah, %il
+    %ok = binary and i1 %m, %am
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}

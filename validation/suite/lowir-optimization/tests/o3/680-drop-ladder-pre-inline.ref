@@ -1,0 +1,169 @@
+global @freed_sum : i64 [binding=internal] = 0
+
+function @record_free(%tag : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %cur = load i64 @freed_sum
+    %next = binary add i64 %tag, %cur
+    store i64 %next, @freed_sum
+    return void
+}
+function @init_step(%p : ptr, %tag : i64, %fail_at : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    store i64 %tag, %p
+    %cap_p = index u8 %p, 8
+    store i64 1, %cap_p
+    %eq = cmp eq i64 %tag, %fail_at
+    return i64 %eq
+}
+function @scalar_ladder(%fail_at : i64) -> i64 [no_inline=yes] {
+  slot $v1 : obj<16x8>
+  slot $v2 : obj<16x8>
+  slot $v3 : obj<16x8>
+
+  block ^entry:
+    %p1 = addr $v1
+    %s1 = call i64 @init_step(%p1, 10, %fail_at)
+    branch %s1, ^split_3, ^n1
+
+  block ^n1:
+    %p2 = addr $v2
+    %s2 = call i64 @init_step(%p2, 20, %fail_at)
+    branch %s2, ^split_6, ^n2
+
+  block ^n2:
+    %p3 = addr $v3
+    %s3 = call i64 @init_step(%p3, 30, %fail_at)
+    %t7 = select i64 %s3, 3, 99
+    %cap_p_8 = index u8 %p3, 8
+    %cap_9 = load i64 %cap_p_8
+    branch %cap_9, ^do_free_8, ^split_6
+
+  block ^split_3:
+    %t10 = phi i64 [^entry: 1, ^split_6: %t14, ^do_free_7: %t14]
+    %cap_p_11 = index u8 %p1, 8
+    %cap_12 = load i64 %cap_p_11
+    branch %cap_12, ^do_free_4, ^inline_cont_5
+
+  block ^do_free_4:
+    %tag_13 = load i64 %p1
+    call void @record_free(%tag_13)
+    jump ^inline_cont_5
+
+  block ^inline_cont_5:
+    return i64 %t10
+
+  block ^split_6:
+    %t14 = phi i64 [^n1: 2, ^n2: %t7, ^do_free_8: %t7]
+    %cap_p_15 = index u8 %p2, 8
+    %cap_16 = load i64 %cap_p_15
+    branch %cap_16, ^do_free_7, ^split_3
+
+  block ^do_free_7:
+    %tag_17 = load i64 %p2
+    call void @record_free(%tag_17)
+    jump ^split_3
+
+  block ^do_free_8:
+    %tag_18 = load i64 %p3
+    call void @record_free(%tag_18)
+    jump ^split_6
+}
+function @indirect_ladder(%out : ptr [pass=indirect_result], %fail_at : i64) -> void [no_inline=yes] {
+  slot $v1 : obj<16x8>
+  slot $v2 : obj<16x8>
+  slot $v3 : obj<16x8>
+
+  block ^entry:
+    %p1 = addr $v1
+    %s1 = call i64 @init_step(%p1, 100, %fail_at)
+    branch %s1, ^e1, ^n1
+
+  block ^n1:
+    %p2 = addr $v2
+    %s2 = call i64 @init_step(%p2, 200, %fail_at)
+    branch %s2, ^e2, ^n2
+
+  block ^n2:
+    %p3 = addr $v3
+    %s3 = call i64 @init_step(%p3, 300, %fail_at)
+    store i64 %s3, %out
+    %t7 = index i8 [projection=field] %out, 8
+    store i64 0, %t7
+    %t8 = index i8 [projection=field] %out, 16
+    store i64 0, %t8
+    %cap_p_9 = index u8 %p3, 8
+    %cap_10 = load i64 %cap_p_9
+    branch %cap_10, ^do_free_3, ^split_9
+
+  block ^do_free_3:
+    %tag_11 = load i64 %p3
+    call void @record_free(%tag_11)
+    jump ^split_9
+
+  block ^e2:
+    store i64 2, %out
+    %t12 = index i8 [projection=field] %out, 8
+    store i64 0, %t12
+    %t13 = index i8 [projection=field] %out, 16
+    store i64 0, %t13
+    jump ^split_9
+
+  block ^e1:
+    store i64 1, %out
+    %t14 = index i8 [projection=field] %out, 8
+    store i64 0, %t14
+    %t15 = index i8 [projection=field] %out, 16
+    store i64 0, %t15
+    jump ^split_6
+
+  block ^split_6:
+    %cap_p_16 = index u8 %p1, 8
+    %cap_17 = load i64 %cap_p_16
+    branch %cap_17, ^do_free_7, ^inline_cont_8
+
+  block ^do_free_7:
+    %tag_18 = load i64 %p1
+    call void @record_free(%tag_18)
+    jump ^inline_cont_8
+
+  block ^inline_cont_8:
+    return void
+
+  block ^split_9:
+    %cap_p_19 = index u8 %p2, 8
+    %cap_20 = load i64 %cap_p_19
+    branch %cap_20, ^do_free_10, ^split_6
+
+  block ^do_free_10:
+    %tag_21 = load i64 %p2
+    call void @record_free(%tag_21)
+    jump ^split_6
+}
+function @main() -> i32 [role=entry] {
+  slot $out : obj<24x8>
+
+  block ^entry:
+    %a = call i64 @scalar_ladder(10)
+    %b = call i64 @scalar_ladder(20)
+    %c = call i64 @scalar_ladder(30)
+    %d = call i64 @scalar_ladder(0)
+    %op = addr $out
+    call void @indirect_ladder(%op, 100)
+    %i1 = load i64 %op
+    call void @indirect_ladder(%op, 200)
+    %i2 = load i64 %op
+    call void @indirect_ladder(%op, 0)
+    %i3 = load i64 %op
+    %f = load i64 @freed_sum
+    %s1 = binary add i64 %a, %b
+    %s2 = binary add i64 %c, %s1
+    %s3 = binary add i64 %d, %s2
+    %s4 = binary add i64 %i1, %s3
+    %s5 = binary add i64 %i2, %s4
+    %s6 = binary add i64 %i3, %s5
+    %ok1 = cmp eq i64 %s6, 108
+    %ok2 = cmp eq i64 %f, 1160
+    %both = binary and i64 %ok1, %ok2
+    %t19 = select i32 %both, 0, 1
+    return i32 %t19
+}

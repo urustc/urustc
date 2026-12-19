@@ -1,0 +1,203 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @sink_spill
+  abi
+    param %a -> rdi : i64
+    param %b -> rsi : i64
+    param %c -> rdx : i64
+    param %d -> rcx : i64
+    param %e -> r8 : i64
+    param %f -> r9 : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi]
+    add rdx, rcx
+    add r8, r9
+    xor rax, rdx
+    add rax, r8
+    ret rax
+
+function @home_across_xmm
+  abi
+    param %q -> rdi : ptr
+    param %a -> rsi : i64
+    param %b -> rdx : i64
+    param %c -> rcx : i64
+    param %d -> r8 : i64
+    param %e -> r9 : i64
+    param %p -> [rbp+16] : ptr
+    return i64 -> rax
+  frame
+    stack_size 64
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r12 r13 r14 r15
+    param-slot %e -> [rbp-8] : i64
+    param-slot %p -> [rbp-16] : ptr
+    temp %r -> [rbp-24] : i64
+
+  block ^entry
+    load.ptr rax, [rbp+16]
+    store.ptr [rbp-16], rax
+    mov rbx, rdi
+    mov r14, rsi
+    mov r15, rdx
+    mov r13, rcx
+    mov r12, r8
+    store.i64 [rbp-8], r9
+    mov rdi, r14
+    mov rsi, r15
+    mov rdx, r13
+    mov rcx, r12
+    mov r8, r9
+    mov r9, r14
+    call @sink_spill [args=(rcx,rdx,rsi,rdi,r8,r9)]
+    store.i64 [rbp-24], rax
+    load.ptr r10, [rbp-16]
+    load.i64 rax, [r10]
+    fmov.v128 xmm0, [rbx]
+    vector.pmovmskb rcx, xmm0
+    mov r11, r10
+    add rax, [r11+8]
+    add rax, rcx
+    add rax, [rbp-24]
+    add rax, r14
+    add rax, r15
+    add rax, r13
+    add rax, r12
+    add rax, [rbp-8]
+    add rax, r14
+    ret rax
+
+function @volatile_fmov_keeps_reload
+  abi
+    param %p -> rdi : ptr
+    param %q -> rsi : ptr
+    param %n -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.v128 xmm0, [rsi]
+    fmov.v128 [rdi], xmm0
+    mov rax, rdx
+    add rax, [rdi]
+    ret rax
+
+function @lea_add_fold
+  abi
+    param %base -> rdi : i64
+    param %idx -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi*8]
+    xor rax, rsi
+    ret rax
+
+function @live_lea_kept
+  abi
+    param %base -> rdi : ptr
+    param %idx -> rsi : i64
+    param %out -> rdx : ptr
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi*8+16]
+    load.i64 rcx, [rax]
+    store.ptr [rdx], rax
+    ret rcx
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 128
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r14 r15
+    slot $arr -> [rbp-96] : obj<64x16>
+    slot $vec -> [rbp-16] : obj<16x16>
+    slot $out -> [rbp-24] : obj<8x8>
+
+  block ^entry
+    store.i64 [rbp-96], 11
+    store.i64 [rbp-88], 22
+    store.i64 [rbp-80], 33
+    store.i64 [rbp-72], 44
+    store.i64 [rbp-16], -1
+    store.i64 [rbp-8], 0
+    sub rsp, 16
+    lea r11, [rbp-96]
+    store.ptr [rsp], r11
+    lea rdi, [rbp-16]
+    mov rsi, 1
+    mov rdx, 2
+    mov rcx, 3
+    mov r8, 4
+    mov r9, 5
+    call @home_across_xmm [args=(rcx,rdx,rsi,rdi,r8,r9), stack=16]
+    add rsp, 16
+    mov rbx, rax
+    lea rdi, [rbp-16]
+    lea rsi, [rbp-16]
+    mov rdx, 5
+    call @volatile_fmov_keeps_reload [args=(rdx,rsi,rdi)]
+    mov r14, rax
+    mov rdi, 100
+    mov rsi, 3
+    call @lea_add_fold [args=(rsi,rdi)]
+    mov r15, rax
+    lea rdi, [rbp-96]
+    mov rsi, 1
+    lea rdx, [rbp-24]
+    call @live_lea_kept [args=(rdx,rsi,rdi)]
+    load.ptr rcx, [rbp-24]
+    cmp.i64 rbx, 314
+    setne rbx
+    movzx rbx, rbx
+    cmp.i64 r14, 4
+    setne r14
+    movzx r14, r14
+    cmp.i64 r15, 127
+    setne r15
+    movzx r15, r15
+    cmp.i64 rax, 44
+    setne rax
+    movzx rax, rax
+    cmp.i64 [rcx], 44
+    setne rcx
+    movzx rcx, rcx
+    or.u32 rbx, r14
+    or.u32 r15, rax
+    zext.i32 rax, rbx
+    or.u32 rax, r15
+    or.u32 rax, rcx
+    ret rax

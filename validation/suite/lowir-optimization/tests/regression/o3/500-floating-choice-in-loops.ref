@@ -204,76 +204,75 @@ function @floats(%v : ptr, %lim : ptr, %n : i64) -> void [binding=strong, object
 
   block ^loop_preheader_1:
     %t8 = cmp uge i64 %n, 8
-    %t10 = binary and i64 %t2, %t8
-    branch %t10, ^loop_preheader_2, ^loop_preheader_6
+    branch %t8, ^loop_preheader_2, ^loop_preheader_6
 
   block ^loop_preheader_2:
-    %t12 = binary mul i64 %n, 4
-    %t13 = index i8 %v, %t12
-    %t14 = index i8 %lim, %t12
-    %t15 = cmp ule ptr %t13, %lim
-    %t16 = cmp ule ptr %t14, %v
-    %t17 = binary or i64 %t15, %t16
-    branch %t17, ^loop_preheader_3, ^loop_preheader_6
+    %t10 = binary mul i64 %n, 4
+    %t12 = index i8 %v, %t10
+    %t13 = index i8 %lim, %t10
+    %t14 = cmp ule ptr %t12, %lim
+    %t15 = cmp ule ptr %t13, %v
+    %t16 = binary or i64 %t14, %t15
+    branch %t16, ^loop_preheader_3, ^loop_preheader_6
 
   block ^loop_preheader_3:
-    %t18 = binary add i64 %n, -8
-    %t19 = addr @__vector_literal_3fc000003fc000003fc000003fc00000
-    %t20 = load v128 %t19
+    %t17 = binary add i64 %n, -8
+    %t18 = addr @__vector_literal_3fc000003fc000003fc000003fc00000
+    %t19 = load v128 %t18
     jump ^wide_loop_4
 
   block ^wide_loop_4:
-    %t21 = phi i64 [^loop_preheader_3: 0, ^wide_loop_4: %t43]
-    %t22 = index inbounds f32 [projection=array_element] %v, %t21
-    %t23 = load v128 %t22
-    %t24 = vector mulps %t23, %t20
-    %t25 = index inbounds f32 [projection=array_element] %lim, %t21
-    %t26 = load v128 %t25
-    %t27 = vector subps %t24, %t26
-    %t28 = vector cmpps %t26, %t24, 1
-    %t29 = vector pand %t28, %t27
-    %t30 = vector pandn %t28, %t24
-    %t31 = vector por %t29, %t30
-    store v128 %t31, %t22
-    %t32 = binary add nowrap i64 %t21, 4
-    %t33 = index inbounds f32 [projection=array_element] %v, %t32
-    %t34 = load v128 %t33
-    %t35 = vector mulps %t34, %t20
-    %t36 = index inbounds f32 [projection=array_element] %lim, %t32
-    %t37 = load v128 %t36
-    %t38 = vector subps %t35, %t37
-    %t39 = vector cmpps %t37, %t35, 1
-    %t40 = vector pand %t39, %t38
-    %t41 = vector pandn %t39, %t35
-    %t42 = vector por %t40, %t41
-    store v128 %t42, %t33
-    %t43 = binary add nowrap i64 %t21, 8
-    %t44 = cmp le i64 %t43, %t18
-    branch %t44, ^wide_loop_4, ^loop_exit_5
+    %t20 = phi i64 [^loop_preheader_3: 0, ^wide_loop_4: %t42]
+    %t21 = index inbounds f32 [projection=array_element] %v, %t20
+    %t22 = load v128 %t21
+    %t23 = vector mulps %t22, %t19
+    %t24 = index inbounds f32 [projection=array_element] %lim, %t20
+    %t25 = load v128 %t24
+    %t26 = vector subps %t23, %t25
+    %t27 = vector cmpps %t25, %t23, 1
+    %t28 = vector pand %t27, %t26
+    %t29 = vector pandn %t27, %t23
+    %t30 = vector por %t28, %t29
+    store v128 %t30, %t21
+    %t31 = binary add nowrap i64 %t20, 4
+    %t32 = index inbounds f32 [projection=array_element] %v, %t31
+    %t33 = load v128 %t32
+    %t34 = vector mulps %t33, %t19
+    %t35 = index inbounds f32 [projection=array_element] %lim, %t31
+    %t36 = load v128 %t35
+    %t37 = vector subps %t34, %t36
+    %t38 = vector cmpps %t36, %t34, 1
+    %t39 = vector pand %t38, %t37
+    %t40 = vector pandn %t38, %t34
+    %t41 = vector por %t39, %t40
+    store v128 %t41, %t32
+    %t42 = binary add nowrap i64 %t20, 8
+    %t43 = cmp le i64 %t42, %t17
+    branch %t43, ^wide_loop_4, ^loop_exit_5
 
   block ^loop_exit_5:
-    %t45 = cmp lt i64 %t43, %n
-    branch %t45, ^loop_preheader_6, ^for_end_5
+    %t44 = cmp lt i64 %t42, %n
+    branch %t44, ^loop_preheader_6, ^for_end_5
 
   block ^loop_preheader_6:
-    %t46 = phi i64 [^loop_preheader_1: 0, ^loop_preheader_2: 0, ^loop_exit_5: %t43]
-    %t47 = copy f32 1.5f
+    %t45 = phi i64 [^loop_preheader_1: 0, ^loop_preheader_2: 0, ^loop_exit_5: %t42]
+    %t46 = copy f32 1.5f
     jump ^for_body_2
 
   block ^for_body_2:
-    %t48 = phi i64 [^for_body_2: %t11, ^loop_preheader_6: %t46]
-    %t3 = index inbounds f32 [projection=array_element] %v, %t48
+    %t47 = phi i64 [^for_body_2: %t11, ^loop_preheader_6: %t45]
+    %t3 = index inbounds f32 [projection=array_element] %v, %t47
     %t4 = load typed f32 %t3
-    %t5 = binary mul f32 %t4, %t47
-    %t6 = index inbounds f32 [projection=array_element] %lim, %t48
+    %t5 = binary mul f32 %t4, %t46
+    %t6 = index inbounds f32 [projection=array_element] %lim, %t47
     %t7 = load typed f32 %t6
     %t9 = binary sub f32 %t5, %t7
-    %t55 = cmp gt f32 %t5, %t7
-    %t56 = select f32 %t55, %t9, %t5
-    store typed f32 %t56, %t3
-    %t11 = binary add nowrap i64 %t48, 1
-    %t58 = cmp lt i64 %t11, %n
-    branch %t58, ^for_body_2, ^for_end_5
+    %t54 = cmp gt f32 %t5, %t7
+    %t55 = select f32 %t54, %t9, %t5
+    store typed f32 %t55, %t3
+    %t11 = binary add nowrap i64 %t47, 1
+    %t57 = cmp lt i64 %t11, %n
+    branch %t57, ^for_body_2, ^for_end_5
 
   block ^for_end_5:
     return void

@@ -1,0 +1,9 @@
+# explicit-outcomes
+# The out-of-range sentinel never matches. Test the underlying values
+# directly when the tag has no other uses.
+none(cmp) in @missing
+none(binary sub) in @missing
+count(cmp) <= 1 in @edition
+none(binary sub) in @edition
+count(cmp) <= 1 in @earlier
+none(binary sub) in @earlier

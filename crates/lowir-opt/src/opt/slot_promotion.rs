@@ -2220,3 +2220,7 @@ pub fn promote_late_float_fields(context: &mut FunctionContext) -> Result<bool, 
     context.conditional_float_fields_from = saved;
     Ok(changed)
 }
+
+#[path = "slot_promotion/sharing.rs"]
+mod sharing;
+pub use sharing::{SHARE_NONESCAPING_SLOTS, share_nonescaping_slots};

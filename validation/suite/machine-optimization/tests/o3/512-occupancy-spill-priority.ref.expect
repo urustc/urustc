@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Prioritize tight loop state over long-span outer straight-line uses at O3 so
+# the inner loop compares against a register without reloading from the frame.
+none(/\[rbp-/) in @tight_loop_over_outer_reads ^loop
+count(/cmp\.i64/) == 1 in @tight_loop_over_outer_reads ^loop

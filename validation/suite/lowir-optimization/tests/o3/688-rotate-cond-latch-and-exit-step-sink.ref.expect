@@ -1,0 +1,14 @@
+# explicit-outcomes
+# Conditional-latch loops should rotate at -O3 and sink IV steps out of ^body
+# into the rotated latch (and dominated loop-exit blocks when used on exit).
+none(binary sub) in @find_pair_cond_latch ^body
+none(index u8) in @find_pair_cond_latch ^body
+has(binary sub) in @find_pair_cond_latch ^split_2
+has(index u8) in @find_pair_cond_latch ^split_2
+none(index u8) in @scan_exit_uses_next ^body
+has(/index u8 .*, 24/) in @scan_exit_uses_next ^split_2
+has(/index u8 .*, 24/) in @scan_exit_uses_next ^found
+none(binary add) in @multi_latch_cond_scan ^body
+none(index u8) in @multi_latch_cond_scan ^body
+has(binary add) in @multi_latch_cond_scan ^loop_preheader_4
+has(index u8) in @multi_latch_cond_scan ^loop_preheader_4

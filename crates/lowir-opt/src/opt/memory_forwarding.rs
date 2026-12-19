@@ -199,6 +199,7 @@ struct MemoryForwarding<'a, 'ctx> {
     repl: Vec<Value>,
     saved_zeros: Vec<ZeroRange>,
     result_bytes: u64,
+    noalias_params: NoaliasParams,
     errno_name: NameId,
     darwin_errno_name: NameId,
     zeros_scratch: Vec<ZeroRange>,
@@ -334,6 +335,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         // The source initializes result_bytes after address and strided, whose
         // empty vectors make no request, so the query may read the context first.
         let result_bytes = exclusive_result_bytes(context.program(), context.symbol);
+        let noalias_params = noalias_param_mask(context.program(), context.symbol);
         Self {
             c: context,
             address: Vec::new(),
@@ -341,6 +343,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             object: Vec::new(),
             object_asked: Vec::new(),
             result_bytes,
+            noalias_params,
             errno_name: kNoId,
             darwin_errno_name: 0,
             opened: Vec::new(),
@@ -566,6 +569,241 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         }
     }
     #[inline(never)]
+    fn forward_narrow_load(
+        &mut self,
+        block: BlockId,
+        prev: InstId,
+        i: InstId,
+        inst: Instruction,
+        at: AddressFacts,
+        key: Key,
+    ) -> Result<Option<LoadAction>, BadAlloc> {
+        let bytes = storage_bytes(inst.r#type);
+        if self.c.level < 2
+            || self.store.is_live_empty()
+            || at.base == ValueKind::None
+            || !matches!(
+                inst.r#type.kind(),
+                TypeKind::I8
+                    | TypeKind::U8
+                    | TypeKind::I16
+                    | TypeKind::U16
+                    | TypeKind::I32
+                    | TypeKind::U32
+            )
+        {
+            return Ok(None);
+        }
+        let generation = self.generation;
+        let private = (at.base == ValueKind::Slot
+            && self.escaped.get(at.index as usize).copied() == Some(0)
+            && self.passed.get(at.index as usize).copied().unwrap_or(0) == 0)
+            || self.private_allocation(at);
+        let resolve = |repl: &[Value], mut v: Value| {
+            while v.is(ValueKind::Temp) {
+                let Some(&r) = repl.get(v.index as usize) else {
+                    break;
+                };
+                if r.is(ValueKind::None) {
+                    break;
+                }
+                v = r;
+            }
+            v
+        };
+        let consider = |known: &Known,
+                        body: &FunctionBody,
+                        repl: &[Value],
+                        best: &mut Option<(u8, Known, Value, u64)>| {
+            if known.generation != generation
+                || known.value.is(ValueKind::None)
+                || (known.typed && !private)
+                || known.at.base != at.base
+                || known.at.index != at.index
+                || known.bytes <= bytes
+                || known.bytes > 8
+                || !known.r#type.is_integer()
+                || known.r#type.kind() == TypeKind::I1
+                || known.r#type.kind() == TypeKind::I128
+            {
+                return;
+            }
+            let Some(delta) = at.offset.checked_sub(known.at.offset) else {
+                return;
+            };
+            if delta < 0 || (delta as u64) + bytes > known.bytes {
+                return;
+            }
+            let delta = delta as u64;
+            let val = resolve(repl, known.value);
+            let rank = if val.is(ValueKind::Integer) {
+                3u8
+            } else if val.is(ValueKind::Temp)
+                && body
+                    .temps
+                    .get(val.index as usize)
+                    .is_some_and(|t| t.r#type == known.r#type)
+            {
+                if delta == 0 {
+                    2u8
+                } else if !known.written || private {
+                    1u8
+                } else {
+                    return;
+                }
+            } else {
+                return;
+            };
+            if best.is_none_or(|(b, ..)| rank > b) {
+                *best = Some((rank, *known, val, delta));
+            }
+        };
+
+        let mut best: Option<(u8, Known, Value, u64)> = None;
+        if self.store.live_len() <= 16 {
+            let body = &*self.c.body;
+            let repl = &self.repl;
+            for entry in self.store.live_values() {
+                consider(&entry.known, body, repl, &mut best);
+                if best.is_some_and(|(r, ..)| r == 3) {
+                    break;
+                }
+            }
+        } else {
+            let mut probe =
+                |offset: i64, kind: TypeKind, best: &mut Option<(u8, Known, Value, u64)>| {
+                    let k = Key {
+                        kind: at.base,
+                        index: at.index,
+                        offset,
+                        r#type: type_key(Type::scalar(kind)),
+                    };
+                    if let Some(found) = self.store.find(&k).map(|f| f.known) {
+                        consider(&found, &self.c.body, &self.repl, best);
+                    }
+                };
+            for kind in [
+                TypeKind::I16,
+                TypeKind::U16,
+                TypeKind::I32,
+                TypeKind::U32,
+                TypeKind::I64,
+            ] {
+                if storage_bytes(Type::scalar(kind)) > bytes {
+                    probe(at.offset, kind, &mut best);
+                }
+            }
+            if best.is_none_or(|(r, ..)| r < 2) {
+                let aligned8 = at.offset & !7;
+                if aligned8 < at.offset {
+                    probe(aligned8, TypeKind::I64, &mut best);
+                }
+                if bytes <= 4
+                    && let Some(sub4) = at.offset.checked_sub(4)
+                    && sub4 != aligned8
+                {
+                    probe(sub4, TypeKind::I64, &mut best);
+                }
+                if bytes < 4 {
+                    let aligned4 = at.offset & !3;
+                    if aligned4 < at.offset {
+                        probe(aligned4, TypeKind::I32, &mut best);
+                        probe(aligned4, TypeKind::U32, &mut best);
+                    }
+                }
+                if bytes < 2 {
+                    let aligned2 = at.offset & !1;
+                    if aligned2 < at.offset {
+                        probe(aligned2, TypeKind::I16, &mut best);
+                        probe(aligned2, TypeKind::U16, &mut best);
+                    }
+                }
+            }
+        }
+
+        let Some((_, found, val, delta)) = best else {
+            return Ok(None);
+        };
+        if val.is(ValueKind::Integer) {
+            let Some(&lit) = self.body().literals.get(val.index as usize) else {
+                return Ok(None);
+            };
+            let shifted = Literal {
+                low: lit.low >> (8 * delta),
+                high: 0,
+            };
+            let replacement = crate::compat::cpp_try!(integer_value(
+                self.body_mut(),
+                normalize_integer(inst.r#type, shifted),
+            ));
+            if let Some(slot) = self.repl.get_mut(inst.result as usize) {
+                *slot = replacement;
+            }
+            unlink_after(self.body_mut(), block, prev, i);
+            increment_loads(self.c.stats);
+            self.changed = true;
+            self.replaced = true;
+            return Ok(Some(LoadAction::Removed));
+        }
+
+        let src = if delta == 0 {
+            val
+        } else {
+            let shift_lit = crate::compat::cpp_try!(integer_value(
+                self.body_mut(),
+                normalize_integer(
+                    found.r#type,
+                    Literal {
+                        low: 8 * delta,
+                        high: 0,
+                    },
+                ),
+            ));
+            let mut shift = make_instruction(Opcode::Binary, found.r#type);
+            shift.sub = BinaryOp::UShr.0;
+            shift.location = inst.location;
+            shift.ops[0] = val;
+            shift.ops[1] = shift_lit;
+            let shift_id = crate::compat::cpp_try!(append_instruction(self.body_mut(), shift));
+            let shift_tmp =
+                crate::compat::cpp_try!(append_temp(self.body_mut(), found.r#type, shift_id));
+            self.body_mut().instructions[shift_id as usize].result = shift_tmp;
+            insert_after(self.body_mut(), block, prev, shift_id);
+            let temps_len = self.body().temps.len();
+            crate::compat::cpp_try!(vector::resize(&mut self.repl, temps_len, Value::none()));
+            crate::compat::cpp_try!(vector::resize(
+                &mut self.address,
+                temps_len,
+                AddressFacts::default(),
+            ));
+            self.uses_counted = false;
+            Value::temp(shift_tmp)
+        };
+
+        let mut conv = make_instruction(Opcode::Convert, inst.r#type);
+        conv.sub = ConvertOp::Trunc.0;
+        conv.result = inst.result;
+        conv.next = inst.next;
+        conv.location = inst.location;
+        conv.ops[0] = src;
+        set_convert_source_type(&mut conv, found.r#type);
+        if let Some(inst_mut) = self.body_mut().instructions.get_mut(i as usize) {
+            *inst_mut = conv;
+        }
+        crate::compat::cpp_try!(self.remember_at(
+            at,
+            key,
+            inst.r#type,
+            Value::temp(inst.result),
+            inst.flags & IF_TYPED.0 != 0,
+            false,
+        ));
+        increment_loads(self.c.stats);
+        self.changed = true;
+        Ok(Some(LoadAction::Copied))
+    }
+
+    #[inline(never)]
     fn process_load(
         &mut self,
         block: BlockId,
@@ -641,6 +879,11 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     self.changed = true;
                     return Ok(LoadAction::Copied);
                 }
+                if let Some(action) =
+                    crate::compat::cpp_try!(self.forward_narrow_load(block, prev, i, inst, at, key))
+                {
+                    return Ok(action);
+                }
                 if arm && at.base == ValueKind::Slot && inst.r#type.is_integer() {
                     replacement = crate::compat::cpp_try!(self.packed_literal(&inst, at));
                 }
@@ -678,6 +921,26 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             Ok(LoadAction::Retained)
         }
     }
+    #[inline]
+    fn replace_operands(repl: &[Value], operands: &mut [Value], inst_mut: &mut Instruction) {
+        let Ok(()) = for_each_operand_mut(
+            operands,
+            inst_mut,
+            #[inline(always)]
+            |v| {
+                while v.is(ValueKind::Temp) {
+                    let Some(&r) = repl.get(v.index as usize) else {
+                        break;
+                    };
+                    if r.is(ValueKind::None) {
+                        break;
+                    }
+                    *v = r;
+                }
+                Ok::<(), std::convert::Infallible>(())
+            },
+        );
+    }
     #[inline(never)]
     fn process(&mut self, block: BlockId) -> Result<(), BadAlloc> {
         // Instruction fields are copied before edits; fresh slots are
@@ -703,24 +966,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 };
                 let next = inst_mut.next;
                 if self.replaced {
-                    let repl = &self.repl;
-                    let Ok(()) = for_each_operand_mut(
-                        &mut body.operands,
-                        inst_mut,
-                        #[inline(always)]
-                        |v| {
-                            while v.is(ValueKind::Temp) {
-                                let Some(&r) = repl.get(v.index as usize) else {
-                                    break;
-                                };
-                                if r.is(ValueKind::None) {
-                                    break;
-                                }
-                                *v = r;
-                            }
-                            Ok::<(), std::convert::Infallible>(())
-                        },
-                    );
+                    Self::replace_operands(&self.repl, &mut body.operands, inst_mut);
                 }
                 let instruction = &*inst_mut;
                 // Pure instructions leave the call and zero-store state alone.
@@ -844,6 +1090,12 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         i = rewritten;
                         continue;
                     }
+                    if self.c.level >= 3 && inst.flags & IF_VOLATILE.0 == 0 && inst.immediate > 0 {
+                        stores = stores.wrapping_add(1);
+                        if stores == 2 {
+                            crate::compat::cpp_try!(vector::push(&mut self.store_blocks, block));
+                        }
+                    }
                     if !self.store.is_live_empty() || !self.zeros.is_empty() {
                         crate::compat::cpp_try!(self.invalidate(
                             inst.ops[1],
@@ -861,6 +1113,12 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                             prev = zero_prev;
                         }
                         inst = updated;
+                    }
+                    if self.c.level >= 3 && inst.flags & IF_VOLATILE.0 == 0 && inst.immediate > 0 {
+                        stores = stores.wrapping_add(1);
+                        if stores == 2 {
+                            crate::compat::cpp_try!(vector::push(&mut self.store_blocks, block));
+                        }
                     }
                     if !self.store.is_live_empty() || !self.zeros.is_empty() {
                         crate::compat::cpp_try!(self.invalidate(

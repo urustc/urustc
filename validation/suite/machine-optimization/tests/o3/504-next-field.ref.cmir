@@ -1,0 +1,87 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @tally
+  abi
+    param %row -> rdi : ptr
+    param %counter -> rsi : ptr
+    return void -> void
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.u32 [rdi], 1
+    je ^hit1
+
+  block ^second
+    cmp.u32 [rdi+<off0>], 1
+    je ^hit2
+
+  block ^third
+    cmp.u32 [rdi+<off1>], 1
+    jne ^done
+
+  block ^hit3
+    add.u32 [rsi], 1
+    ret
+
+  block ^done
+    ret
+
+  block ^hit1
+    add.u32 [rsi], 1
+    cmp.u32 [rdi+<off0>], 1
+    jne ^third
+
+  block ^hit2
+    add.u32 [rsi], 1
+    cmp.u32 [rdi+<off1>], 1
+    je ^hit3
+    ret
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1>
+    slot $row -> [rbp-<off0>] : obj<12x4>
+    slot $n -> [rbp-<off1>] : u32
+
+  block ^entry
+    store.i32 [rbp-<off1>], 0
+    store.i64 [rbp-<off0>], 1
+    store.i32 [rbp-<off2>], 1
+    lea rdi, [rbp-<off0>]
+    lea rsi, [rbp-<off1>]
+    call @tally [args=(rsi,rdi)]
+    load.u32 <gpr0>, [rbp-<off1>]
+    lea rdi, [rbp-<off0>]
+    lea rsi, [rbp-<off3>]
+    call @tally [args=(rsi,rdi)]
+    load.u32 <gpr1>, [rbp-<off3>]
+    store.u32 [rbp-<off0>], 0
+    lea rdi, [rbp-<off0>]
+    lea rsi, [rbp-<off2>]
+    call @tally [args=(rsi,rdi)]
+    cmp.u32 <gpr0>, 2
+    sete <gpr0>
+    cmp.u32 <gpr1>, 3
+    sete <gpr1>
+    cmp.u32 [rbp-<off2>], 2
+    sete rax
+    and.u8 <gpr0>, <gpr1>
+    test.u8 <gpr0>, rax
+    sete rax
+    movzx rax, rax
+    ret rax

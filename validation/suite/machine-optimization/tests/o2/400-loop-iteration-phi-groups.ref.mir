@@ -310,9 +310,9 @@ function @main
     mov rcx, 13
     lea r8, [rbp-16]
     call @walk [args=(rcx,rdx,rsi,rdi,r8)]
+    mov rbx, 0
     cmp.i64 rax, 13
     setne rbx
-    movzx rbx, rbx
     mov rax, 0
     mov rcx, 0
 
@@ -324,18 +324,18 @@ function @main
     jb ^sum
 
   block ^finish
+    mov r14, 0
     cmp.i64 rcx, 66
     setne r14
-    movzx r14, r14
     lea rdi, [rbp-48]
     lea rsi, [rbp-24]
     mov rdx, 2
     mov rcx, 0
     lea r8, [rbp-16]
     call @walk [args=(rcx,rdx,rsi,rdi,r8)]
+    mov r15, 0
     cmp.i64 rax, 0
     setne r15
-    movzx r15, r15
     store.ptr [rbp-32], 0
     lea rdi, [rbp-48]
     lea rsi, [rbp-24]

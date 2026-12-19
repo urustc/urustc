@@ -438,7 +438,7 @@ impl Halves<'_> {
                 let (current, suffix) = tail.split_first_mut().unwrap();
                 wanted = demand.before(current, suffix, wanted | held, rewrite) | held;
             }
-            if wanted & !self.r#in[b] != 0 {
+            if !rewrite && wanted & !self.r#in[b] != 0 {
                 self.r#in[b] |= wanted;
                 grew = true;
             }
@@ -450,14 +450,34 @@ pub fn narrow_unread_halves(function: &mut Function) -> Result<u32, BadAlloc> {
     if !function.assembly.is_null() || function.eh_records_pushed || function.blocks.is_empty() {
         return Ok(0);
     }
+    // Without a successor, no instruction can demand the entry mask.
+    // A single block can still loop via a label, jump table or landing.
+    let mut straight = function.blocks.len() == 1
+        && function.jump_targets.is_empty()
+        && function.eh.landings.is_empty();
     for inst in &function.insts {
         let op = inst.opcode();
         if op == Op::EhPush || op == Op::Asm || op == Op::WideCmpBranch {
             return Ok(0);
         }
+        if straight
+            && inst.ops[..inst.nops as usize]
+                .iter()
+                .any(|arg| arg.kind == OperandKind::Label)
+        {
+            straight = false;
+        }
     }
-    let mut halves = Halves::new(function)?;
-    while halves.sweep(false) {}
+    let mut halves = if straight {
+        Halves {
+            f: function,
+            r#in: Vec::new(),
+            narrowed: 0,
+        }
+    } else {
+        Halves::new(function)?
+    };
+    while !straight && halves.sweep(false) {}
     halves.sweep(true);
     Ok(halves.narrowed)
 }

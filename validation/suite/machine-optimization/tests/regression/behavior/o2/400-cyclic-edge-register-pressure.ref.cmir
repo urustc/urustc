@@ -82,9 +82,9 @@ function @probe
     ret rax
 
   block ^done
+    mov rax, 0
     cmp.i64 [<gpr3>+<off0>], 1
     setne rax
-    movzx rax, rax
     ret rax
 
 function @main

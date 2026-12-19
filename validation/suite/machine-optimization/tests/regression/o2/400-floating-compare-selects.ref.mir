@@ -484,11 +484,7 @@ function @main
     fmov.f64 xmm1, 2.0
     call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 11
-    je ^b1
-
-  block ^bad0
-    mov rax, 2
-    ret rax
+    jne ^bad0
 
   block ^b1
     mov rdi, 11
@@ -497,11 +493,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b2
-
-  block ^bad1
-    mov rax, 3
-    ret rax
+    jne ^bad1
 
   block ^b2
     mov rdi, 11
@@ -510,11 +502,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b3
-
-  block ^bad2
-    mov rax, 4
-    ret rax
+    jne ^bad2
 
   block ^b3
     mov rdi, 11
@@ -523,11 +511,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @lt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b4
-
-  block ^bad3
-    mov rax, 5
-    ret rax
+    jne ^bad3
 
   block ^b4
     mov rdi, 11
@@ -536,11 +520,7 @@ function @main
     fmov.f64 xmm1, 2.0
     call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 11
-    je ^b5
-
-  block ^bad4
-    mov rax, 6
-    ret rax
+    jne ^bad4
 
   block ^b5
     mov rdi, 11
@@ -549,11 +529,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b6
-
-  block ^bad5
-    mov rax, 7
-    ret rax
+    jne ^bad5
 
   block ^b6
     mov rdi, 11
@@ -562,11 +538,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 11
-    je ^b7
-
-  block ^bad6
-    mov rax, 8
-    ret rax
+    jne ^bad6
 
   block ^b7
     mov rdi, 11
@@ -575,11 +547,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @le_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b8
-
-  block ^bad7
-    mov rax, 9
-    ret rax
+    jne ^bad7
 
   block ^b8
     mov rdi, 11
@@ -588,11 +556,7 @@ function @main
     fmov.f64 xmm1, 2.0
     call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b9
-
-  block ^bad8
-    mov rax, 10
-    ret rax
+    jne ^bad8
 
   block ^b9
     mov rdi, 11
@@ -601,11 +565,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 11
-    je ^b10
-
-  block ^bad9
-    mov rax, 11
-    ret rax
+    jne ^bad9
 
   block ^b10
     mov rdi, 11
@@ -614,11 +574,7 @@ function @main
     fmov.f64 xmm1, 1.0
     call @gt_f64 [args=(rsi,rdi,xmm0,xmm1)]
     cmp.i64 rax, 22
-    je ^b11
-
-  block ^bad10
-    mov rax, 12
-    ret rax
+    jne ^bad10
 
   block ^b11
     mov rdi, 11
@@ -1577,4 +1533,48 @@ function @main
 
   block ^bad11
     mov rax, 13
+    ret rax
+
+  block ^bad10
+    mov rax, 12
+    ret rax
+
+  block ^bad9
+    mov rax, 11
+    ret rax
+
+  block ^bad8
+    mov rax, 10
+    ret rax
+
+  block ^bad7
+    mov rax, 9
+    ret rax
+
+  block ^bad6
+    mov rax, 8
+    ret rax
+
+  block ^bad5
+    mov rax, 7
+    ret rax
+
+  block ^bad4
+    mov rax, 6
+    ret rax
+
+  block ^bad3
+    mov rax, 5
+    ret rax
+
+  block ^bad2
+    mov rax, 4
+    ret rax
+
+  block ^bad1
+    mov rax, 3
+    ret rax
+
+  block ^bad0
+    mov rax, 2
     ret rax

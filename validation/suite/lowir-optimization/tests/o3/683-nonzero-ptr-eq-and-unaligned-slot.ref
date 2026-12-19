@@ -1,0 +1,137 @@
+function @sink_hit(%acc : ptr, %idx : i64, %p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %cur = load i64 %acc
+    %s1 = binary add i64 %idx, %cur
+    %tag = load u8 %p
+    %tag64 = convert zext i64 u8 %tag
+    %s2 = binary add i64 %tag64, %s1
+    store i64 %s2, %acc
+    return void
+}
+function @scan_rotated_body(%base : ptr, %end : ptr, %acc : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %empty = cmp eq ptr %base, %end
+    branch %empty, ^done, ^loop
+
+  block ^loop:
+    %tag = load u8 %base
+    %is_zero = cmp eq u8 %tag, 0
+    branch %is_zero, ^done, ^body
+
+  block ^body:
+    %t4 = phi ptr [^loop_preheader_6: %t16, ^loop: %base]
+    %t5 = phi i64 [^loop_preheader_6: %t15, ^loop: 0]
+    %t6 = phi u8 [^loop_preheader_6: %t17, ^loop: %tag]
+    %is_hit = cmp eq u8 %t6, 3
+    branch %is_hit, ^slow_latch, ^fast_latch
+
+  block ^slow_latch:
+    call void @sink_hit(%acc, %t5, %t4)
+    %t8 = index u8 %t4, 8
+    %more_s = cmp ne ptr %end, %t8
+    %t10 = binary add nowrap i64 %t5, 1
+    branch %more_s, ^loop_preheader_6, ^done
+
+  block ^fast_latch:
+    %t11 = index u8 %t4, 8
+    %more_f = cmp ne ptr %end, %t11
+    %t13 = binary add nowrap i64 %t5, 1
+    branch %more_f, ^loop_preheader_6, ^done
+
+  block ^done:
+    %res = phi i64 [^entry: 0, ^loop: 0, ^slow_latch: %t10, ^fast_latch: %t13, ^loop_preheader_6: %t15]
+    return i64 %res
+
+  block ^loop_preheader_6:
+    %t15 = phi i64 [^slow_latch: %t10, ^fast_latch: %t13]
+    %t16 = phi ptr [^slow_latch: %t8, ^fast_latch: %t11]
+    %t17 = load u8 %t16
+    %t18 = cmp eq u8 %t17, 0
+    branch %t18, ^done, ^body
+}
+function @find_nonnull_entry(%entries : ptr, %n : i64, %target_raw : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %target = copy nonnull ptr %target_raw
+    %empty = cmp eq i64 %n, 0
+    branch %empty, ^miss, ^loop
+
+  block ^loop:
+    %i = phi i64 [^entry: 0, ^cont: %ni]
+    %ep = index ptr %entries, %i
+    %p = load ptr %ep
+    %t6 = cmp eq ptr %target, %p
+    branch %t6, ^hit, ^cont
+
+  block ^cont:
+    %ni = binary add nowrap i64 %i, 1
+    %more = cmp ult i64 %ni, %n
+    branch %more, ^loop, ^miss
+
+  block ^hit:
+    return i64 %i
+
+  block ^miss:
+    return i64 -1
+}
+function @option_unaligned_word(%x : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    return i64 %x
+}
+function @main() -> i32 [role=entry] {
+  slot $buf : obj<40x8>
+  slot $acc : obj<8x8>
+  slot $a : obj<8x8>
+  slot $b : obj<8x8>
+
+  block ^entry:
+    %base = addr $buf
+    %accp = addr $acc
+    store i64 0, %accp
+    store u8 1, %base
+    %b1 = index u8 %base, 8
+    store u8 3, %b1
+    %b2 = index u8 %base, 16
+    store u8 3, %b2
+    %b3 = index u8 %base, 24
+    store u8 0, %b3
+    %b4 = index u8 %base, 32
+    store u8 3, %b4
+    %end5 = index u8 %base, 40
+    %r1 = call i64 @scan_rotated_body(%base, %end5, %accp)
+    %acv = load i64 %accp
+    %ok1a = cmp eq i64 %r1, 3
+    %ok1b = cmp eq i64 %acv, 9
+    %ok1 = binary and i64 %ok1a, %ok1b
+    branch %ok1, ^test_ptr, ^fail
+
+  block ^test_ptr:
+    %arr = addr $buf
+    %pa = addr $a
+    %pb = addr $b
+    store ptr 0, %arr
+    %e1 = index ptr %arr, 1
+    store ptr %pa, %e1
+    %e2 = index ptr %arr, 2
+    store ptr 0, %e2
+    %e3 = index ptr %arr, 3
+    store ptr %pb, %e3
+    %f1 = call i64 @find_nonnull_entry(%arr, 4, %pb)
+    %f2 = call i64 @find_nonnull_entry(%arr, 4, %pa)
+    %f3 = call i64 @find_nonnull_entry(%arr, 4, %accp)
+    %ok2a = cmp eq i64 %f1, 3
+    %ok2b = cmp eq i64 %f2, 1
+    %ok2c = cmp eq i64 %f3, -1
+    %ok2ab = binary and i64 %ok2a, %ok2b
+    %ok2 = binary and i64 %ok2c, %ok2ab
+    branch %ok2, ^test_opt, ^fail
+
+  block ^test_opt:
+    %got = call i64 @option_unaligned_word(-9141386507638288913)
+    %ok3 = cmp eq i64 %got, -9141386507638288913
+    %t29 = cmp eq i64 %ok3, 0
+    %t30 = convert trunc i32 i64 %t29
+    return i32 %t30
+
+  block ^fail:
+    return i32 1
+}

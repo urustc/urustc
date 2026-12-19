@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Share sequentially live sub-field frame objects and fold dead cross-block
+# indexed lea+store at O3 while preserving live addresses and overlapping slots.
+none(/lea /) in @cross_block_lea_store ^store_it
+count(/lea /) == 1 in @live_cross_block_lea
+stack_size <= 48 in @subfield_frame_share
+stack_size >= 64 in @overlapping_subfield_kept
+stack_size >= 40 in @copybytes_subfield_offset_kept

@@ -1,5 +1,98 @@
 use super::*;
 impl<'q> Emitting<'q> {
+    fn prepare_fragment(&mut self, function: &Function, cold_pass: bool) -> Result<(), Error> {
+        self.epilogue_ = crate::compat::cpp_try!(self.asm_.new_label());
+        self.terminal_ = crate::compat::cpp_try!(self.asm_.new_label());
+        self.terminal_used_ = false;
+        self.tables_.clear();
+        self.table_cursor_ = self.rodata_tables_.len();
+        if !cold_pass {
+            self.unwind_.saves.clear();
+            self.unwind_.cold_entry = false;
+            self.unwind_.push_end = 0;
+            self.unwind_.frame_end = 0;
+            self.unwind_.reserve_end = 0;
+        } else if function.shrink_wrapped && !self.unwind_.cold_entry {
+            self.unwind_.saves.clear();
+            self.unwind_.reserve_end = 0;
+        }
+        self.unwind_.calls.clear();
+        self.unwind_.pads.clear();
+        self.unwind_.returns.clear();
+        self.unwind_.prologues.clear();
+        if cold_pass && function.shrink_wrapped && self.unwind_.cold_entry {
+            crate::compat::cpp_try!(vector::push(
+                &mut self.unwind_.prologues,
+                unwind_facts::Prologue {
+                    start: 0,
+                    reserve_end: 0,
+                    save_end: [0; 13],
+                },
+            ));
+        }
+        self.unwind_.adjusts.clear();
+        self.unwind_.leave_end = 0;
+        self.unwind_.pop_end = [0; 13];
+        self.unwind_.ret_end = 0;
+        self.rsp_shift_ = 0;
+        let mut dynamic_stack = function.eh_records_pushed;
+        let mut has_int_vec = false;
+        let mut has_fp_vec = false;
+        for inst in &function.insts {
+            match inst.opcode() {
+                Op::StackAlloc | Op::StackSave | Op::StackRestore => {
+                    dynamic_stack = true;
+                }
+                Op::Vector if function.o3_layout => {
+                    let vop = super::super::lowir_types_h::VectorOp(inst.sub);
+                    if super::super::emitter_vector_cpp::vector_integer_domain(vop) {
+                        has_int_vec = true;
+                    } else if !matches!(
+                        vop,
+                        super::super::lowir_types_h::VectorOp::Pzero
+                            | super::super::lowir_types_h::VectorOp::Fromi32
+                            | super::super::lowir_types_h::VectorOp::Fromi64
+                            | super::super::lowir_types_h::VectorOp::Toi32
+                            | super::super::lowir_types_h::VectorOp::Toi64
+                    ) {
+                        has_fp_vec = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.dynamic_stack_ = dynamic_stack;
+        self.v128_int_domain_ = function.o3_layout && has_int_vec && !has_fp_vec;
+        self.omit_fp_ =
+            function.omit_frame_pointer && !self.dynamic_stack_ && self.eh_model_ == EhModel::Host;
+        self.unwind_.frameless = self.omit_fp_;
+        self.current_ = 0;
+        if !self.relax_pass_ {
+            self.branch_offset_.clear();
+            self.branch_label_.clear();
+            self.loop_barriers_.clear();
+        }
+        self.frame_reserve(function);
+        if !cold_pass && !function.shrink_wrapped {
+            crate::compat::cpp_try!(self.prologue(function));
+        }
+        self.temp_homes_.clear();
+        for binding in &function.bindings {
+            if binding.kind != BindingKind::Slot
+                && !binding.r#type.is_object()
+                && binding.r#type.kind() != TypeKind::F80
+                && binding.r#type.kind() != TypeKind::I128
+            {
+                crate::compat::cpp_try!(vector::push(
+                    &mut self.emitter_.temp_homes_,
+                    binding.offset,
+                ));
+            }
+        }
+        sort::sort(&mut self.temp_homes_, |a, b| a < b);
+
+        Ok(())
+    }
     pub(crate) fn encode(&mut self, function: &Function) -> Result<(), Error> {
         IndexSpace::with2(
             function.blocks.len(),
@@ -10,68 +103,36 @@ impl<'q> Emitting<'q> {
                 self.locations_.clear();
                 self.inline_modules_.clear();
                 self.asm_.reset_labels();
+                let frag_start = if self.split_active_ && self.split_cold_pass_ {
+                    self.split_block_ as usize
+                } else {
+                    0
+                };
+                let frag_end = if self.split_active_ && !self.split_cold_pass_ {
+                    self.split_block_ as usize
+                } else {
+                    blks.len()
+                };
+                let cold_pass = self.split_active_ && self.split_cold_pass_;
                 crate::compat::cpp_try!(vector::assign(&mut self.emitter_.labels_, blks.len(), 0,));
+                crate::compat::cpp_try!(vector::assign(
+                    &mut self.emitter_.label_block_,
+                    blks.len() + 2,
+                    kNoId,
+                ));
                 {
                     let mut labels = blks.slice_mut(&mut self.emitter_.labels_);
                     for b in blks.iter() {
-                        labels[b] = crate::compat::cpp_try!(self.asm_.new_label());
-                    }
-                }
-                self.epilogue_ = crate::compat::cpp_try!(self.asm_.new_label());
-                self.terminal_ = crate::compat::cpp_try!(self.asm_.new_label());
-                self.terminal_used_ = false;
-                self.tables_.clear();
-                self.unwind_.saves.clear();
-                self.unwind_.calls.clear();
-                self.unwind_.pads.clear();
-                self.unwind_.returns.clear();
-                self.unwind_.prologues.clear();
-                self.unwind_.adjusts.clear();
-                self.unwind_.ret_end = 0;
-                let mut shared_epilogue = false;
-                let mut falls_through = true;
-                self.rsp_shift_ = 0;
-                let mut dynamic_stack = function.eh_records_pushed;
-                if !dynamic_stack {
-                    for inst in f_insts.iter() {
-                        if matches!(
-                            inst.opcode(),
-                            Op::StackAlloc | Op::StackSave | Op::StackRestore
-                        ) {
-                            dynamic_stack = true;
-                            break;
+                        let lbl = crate::compat::cpp_try!(self.asm_.new_label());
+                        labels[b] = lbl;
+                        if (lbl as usize) < self.emitter_.label_block_.len() {
+                            self.emitter_.label_block_[lbl as usize] = b.raw();
                         }
                     }
                 }
-                self.dynamic_stack_ = dynamic_stack;
-                self.omit_fp_ = function.omit_frame_pointer
-                    && !self.dynamic_stack_
-                    && self.eh_model_ == EhModel::Host;
-                self.unwind_.frameless = self.omit_fp_;
-                self.current_ = 0;
-                if !self.relax_pass_ {
-                    self.branch_offset_.clear();
-                    self.branch_label_.clear();
-                    self.loop_barriers_.clear();
-                }
-                self.frame_reserve(function);
-                if !function.shrink_wrapped {
-                    crate::compat::cpp_try!(self.prologue(function));
-                }
-                self.temp_homes_.clear();
-                for binding in &function.bindings {
-                    if binding.kind != BindingKind::Slot
-                        && !binding.r#type.is_object()
-                        && binding.r#type.kind() != TypeKind::F80
-                        && binding.r#type.kind() != TypeKind::I128
-                    {
-                        crate::compat::cpp_try!(vector::push(
-                            &mut self.emitter_.temp_homes_,
-                            binding.offset,
-                        ));
-                    }
-                }
-                sort::sort(&mut self.temp_homes_, |a, b| a < b);
+                self.prepare_fragment(function, cold_pass)?;
+                let mut shared_epilogue = false;
+                let mut falls_through = true;
                 let blocks = blks.len();
                 const kUnresolved: u32 = 0xffff_ffff;
                 const kWalking: u32 = 0xffff_fffe;
@@ -83,12 +144,12 @@ impl<'q> Emitting<'q> {
                 {
                     let mut chain_end = blks.slice_mut(&mut self.emitter_.chain_end_);
                     let mut chain = blks.bounded_vec(&mut self.emitter_.chain_);
-                    for b in blks.iter() {
+                    for b in blks.range(frag_start as u32, frag_end as u32) {
                         let mut t = b;
                         chain.clear();
                         while chain_end[t] == kUnresolved
                             && !function.branches_laid_out
-                            && t.raw() != 0
+                            && t.raw() != frag_start as u32
                         {
                             let block = &f_blocks[t];
                             if block.count != 1 {
@@ -98,9 +159,13 @@ impl<'q> Emitting<'q> {
                             if first_inst.opcode() != Op::Jmp {
                                 break;
                             }
+                            let target = first_inst.ops[0].symbol;
+                            if target < frag_start as u32 || target >= frag_end as u32 {
+                                break;
+                            }
                             chain_end[t] = kWalking;
                             crate::compat::cpp_try!(chain.push(t));
-                            t = blks.get(first_inst.ops[0].symbol).must();
+                            t = blks.get(target).must();
                         }
                         let cur = chain_end[t];
                         let end = if cur == kUnresolved {
@@ -120,14 +185,14 @@ impl<'q> Emitting<'q> {
                 crate::compat::cpp_try!(vector::assign(
                     &mut self.emitter_.next_emitted_,
                     blocks + 1,
-                    blocks as u32,
+                    frag_end as u32,
                 ));
                 {
                     let chain_end = blks.slice(&self.emitter_.chain_end_);
                     let mut labels = blks.slice_mut(&mut self.emitter_.labels_);
                     let mut next_emitted = blks.slice_mut(&mut self.emitter_.next_emitted_);
-                    let mut next_b = blocks as u32;
-                    for b in blks.iter().rev() {
+                    let mut next_b = frag_end as u32;
+                    for b in blks.range(frag_start as u32, frag_end as u32).rev() {
                         let ce = chain_end[b];
                         if ce != b.raw() && ce != kNoChainEnd {
                             let target_label = labels[blks.get(ce).must()];
@@ -140,7 +205,7 @@ impl<'q> Emitting<'q> {
                 }
                 let f_insts_slice = f_insts.as_slice();
                 let mut aligned_head = -1;
-                for b in blks.iter() {
+                for b in blks.range(frag_start as u32, frag_end as u32) {
                     let block = &f_blocks[b];
                     let ce = blks.slice(&self.emitter_.chain_end_)[b];
                     if ce != b.raw() && ce != kNoChainEnd {
@@ -157,6 +222,7 @@ impl<'q> Emitting<'q> {
                             &|a, b| a < b,
                         );
                         if self.emitter_.loop_heads_.get(head).copied() == Some(block_start)
+                            && self.emitter_.loop_padded_.get(head).copied() == Some(1)
                             && aligned_head != block_start
                         {
                             let pad = self.loop_pad(head, self.asm_.size() as u64);
@@ -164,7 +230,7 @@ impl<'q> Emitting<'q> {
                             let chain_end = blks.slice(&self.emitter_.chain_end_);
                             let block_starts = blks.slice(&self.emitter_.block_start_);
                             let labels = blks.slice(&self.emitter_.labels_);
-                            for prior in blks.range(0, b.raw()).rev() {
+                            for prior in blks.range(frag_start as u32, b.raw()).rev() {
                                 let pce = chain_end[prior];
                                 if pce != prior.raw() && pce != kNoChainEnd {
                                     continue;
@@ -201,9 +267,15 @@ impl<'q> Emitting<'q> {
                         (blks, b),
                         block,
                         block_insts,
-                        blocks,
+                        frag_end,
                         shared_epilogue
                     ));
+                }
+                if self.split_active_ && !self.split_cold_pass_ && falls_through {
+                    let target =
+                        blks.slice(&self.emitter_.labels_)[blks.get(self.split_block_).must()];
+                    crate::compat::cpp_try!(self.branch(CC_O, false, target));
+                    falls_through = false;
                 }
                 let epilogue = self.epilogue_;
                 self.asm_.bind(epilogue);
@@ -253,6 +325,7 @@ impl<'q> Emitting<'q> {
             ));
         }
         self.emitter_.carries_.clear();
+        self.emitter_.scratch_imm_reg_ = kNoReg;
         self.emitter_.block_first_ = block.first;
         let next = self
             .emitter_
@@ -261,9 +334,10 @@ impl<'q> Emitting<'q> {
             .copied()
             .must();
         let is_last_block = next as usize == blocks;
-        let next_label = match blks.get(next) {
-            Some(nb) => blks.slice(&self.emitter_.labels_)[nb],
-            None => self.emitter_.epilogue_,
+        let next_label = if is_last_block {
+            self.emitter_.epilogue_
+        } else {
+            blks.slice(&self.emitter_.labels_)[blks.get(next).must()]
         };
         let mut rem = block_insts;
         let mut inst_index = block.first;
@@ -275,6 +349,7 @@ impl<'q> Emitting<'q> {
                 crate::compat::cpp_try!(self.code_location(function, inst));
             }
             if crate::compat::cpp_try!(self.carried_reload(inst)) {
+                self.emitter_.scratch_imm_reg_ = kNoReg;
                 crate::compat::cpp_try!(self.track_carries(inst, after));
                 continue;
             }
@@ -320,17 +395,59 @@ impl<'q> Emitting<'q> {
                     !function.duplicate_epilogues || (is_last_block && last_in_block);
             }
             self.emitter_.inst_index_ = index;
+            let keeps_r11 = !self.i386()
+                && !(inst.nops >= 1
+                    && inst.ops[0].kind == OperandKind::Reg
+                    && inst.ops[0].reg == R11)
+                && match inst.opcode() {
+                    Op::Add
+                    | Op::Sub
+                    | Op::Or
+                    | Op::And
+                    | Op::Xor
+                    | Op::Adc
+                    | Op::Sbb
+                    | Op::Cmp
+                    | Op::Test
+                    | Op::Bt
+                    | Op::Store
+                    | Op::Load
+                    | Op::Neg
+                    | Op::Not
+                    | Op::Shl
+                    | Op::Shr
+                    | Op::Sar
+                    | Op::Rol
+                    | Op::Ror
+                    | Op::Movzx
+                    | Op::Sext
+                    | Op::Zext
+                    | Op::Setcc
+                    | Op::Cmov
+                    | Op::Bsf
+                    | Op::Bsr
+                    | Op::Popcnt
+                    | Op::Bswap
+                    | Op::Nop => true,
+                    Op::Mov => inst.ops[1].kind != OperandKind::Symbol,
+                    Op::Lea => inst.ops[1].symbol == kNoId,
+                    _ => false,
+                };
             crate::compat::cpp_try!(self.instruction(
                 function,
                 inst,
                 index,
                 is_last_block && last_in_block,
             ));
+            if !keeps_r11 {
+                self.emitter_.scratch_imm_reg_ = kNoReg;
+            }
             if self.emitter_.pending_copy_ != kNoReg {
                 let scratch = self.emit_scratch();
                 let pending = self.emitter_.pending_copy_;
                 crate::compat::cpp_try!(self.asm_.mov_rr(scratch, pending));
                 self.emitter_.pending_copy_ = kNoReg;
+                self.emitter_.scratch_imm_reg_ = kNoReg;
             }
         }
 
@@ -340,18 +457,40 @@ impl<'q> Emitting<'q> {
     pub(crate) fn jump_table(&mut self, inst: &Inst) -> Result<(), Error> {
         let idx = inst.ops[0].reg;
         let table = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-        let pending = PendingTable {
-            label: crate::compat::cpp_try!(self.asm_.new_label()),
-            first: inst.aux,
-            count: inst.aux2,
+        let (pending, at) = if self.rodata_tables_active_ {
+            let sym = if self.table_cursor_ < self.table_syms_.len() {
+                self.table_syms_[self.table_cursor_]
+            } else {
+                let s = crate::compat::cpp_try!(self.image().add_symbol());
+                crate::compat::cpp_try!(vector::push(&mut self.emitter_.table_syms_, s));
+                s
+            };
+            self.table_cursor_ += 1;
+            (
+                PendingTable {
+                    label: sym,
+                    first: inst.aux,
+                    count: inst.aux2,
+                },
+                RM::rip(sym, 0),
+            )
+        } else {
+            let lbl = crate::compat::cpp_try!(self.asm_.new_label());
+            let defaults = RM::default();
+            (
+                PendingTable {
+                    label: lbl,
+                    first: inst.aux,
+                    count: inst.aux2,
+                },
+                RM {
+                    is_reg: false,
+                    label: lbl,
+                    ..defaults
+                },
+            )
         };
         crate::compat::cpp_try!(vector::push(&mut self.tables_, pending));
-        let defaults = RM::default();
-        let at = RM {
-            is_reg: false,
-            label: pending.label,
-            ..defaults
-        };
         let target = if idx == self.select_scratch() || idx == self.emit_scratch() {
             idx
         } else {
@@ -367,7 +506,7 @@ impl<'q> Emitting<'q> {
         Ok(())
     }
     pub(crate) fn emit_tables(&mut self, function: &Function) -> Result<(), Error> {
-        if self.tables_.is_empty() {
+        if self.tables_.is_empty() || self.rodata_tables_active_ {
             return Ok(());
         }
         while !self.asm_.size().is_multiple_of(4) {
@@ -710,21 +849,26 @@ impl<'q> Emitting<'q> {
             let scratch = self.emit_scratch();
             crate::compat::cpp_try!(self.asm_.mov_load(scratch, &loc, 8, false));
         }
+        let frameless = inst.flags & MF_FRAMELESS.0 != 0;
         let mut ret = unwind_facts::Epilogue {
             leave_end: 0,
             ret_end: 0,
             thunk_capture: 0,
             pop_end: [0; 13],
         };
-        ret.leave_end = crate::compat::cpp_try!(self.epilogue_body(function, &mut ret.pop_end));
+        if !frameless {
+            ret.leave_end = crate::compat::cpp_try!(self.epilogue_body(function, &mut ret.pop_end));
+        }
         if target.kind == OperandKind::Symbol {
             crate::compat::cpp_try!(self.asm_.jmp_symbol(target.symbol));
         } else {
             let scratch = self.emit_scratch();
             ret.thunk_capture = self.indirect_transfer(&RM::r(scratch), false, true)?;
         }
-        ret.ret_end = self.asm_.size().wrapping_sub(self.base_ as u32);
-        crate::compat::cpp_try!(vector::push(&mut self.unwind_.returns, ret));
+        if !frameless {
+            ret.ret_end = self.asm_.size().wrapping_sub(self.base_ as u32);
+            crate::compat::cpp_try!(vector::push(&mut self.unwind_.returns, ret));
+        }
         if !self.relax_pass_ {
             #[cfg(not(feature = "telemetry-off"))]
             {
@@ -1021,7 +1165,16 @@ impl<'q> Emitting<'q> {
                     crate::compat::cpp_try!(self.emit_load_address(function, inst, index, a, b));
                 }
                 op @ (Op::Add | Op::Sub) => {
-                    if b.kind == OperandKind::Imm
+                    if function.o3_layout
+                        && !self.i386()
+                        && a.kind == OperandKind::Reg
+                        && b.kind == OperandKind::Imm
+                        && b.imm == 0
+                        && self.operand_bytes(inst.r#type) == 8
+                        && !flags_read_after(function, index)
+                    {
+                        // Identity 64-bit add/sub by 0 when flags are dead.
+                    } else if b.kind == OperandKind::Imm
                         && (b.imm == 1 || b.imm == -1)
                         && !flags_read_after(function, index)
                     {
@@ -1037,9 +1190,31 @@ impl<'q> Emitting<'q> {
                     }
                     crate::compat::cpp_try!(self.argument_area(inst));
                 }
-                Op::Or => crate::compat::cpp_try!(self.alu(1, inst)),
+                Op::Or => {
+                    if !(function.o3_layout
+                        && !self.i386()
+                        && a.kind == OperandKind::Reg
+                        && b.kind == OperandKind::Imm
+                        && b.imm == 0
+                        && self.operand_bytes(inst.r#type) == 8
+                        && !flags_read_after(function, index))
+                    {
+                        crate::compat::cpp_try!(self.alu(1, inst));
+                    }
+                }
                 Op::And => crate::compat::cpp_try!(self.alu(4, inst)),
-                Op::Xor => crate::compat::cpp_try!(self.alu(6, inst)),
+                Op::Xor => {
+                    if !(function.o3_layout
+                        && !self.i386()
+                        && a.kind == OperandKind::Reg
+                        && b.kind == OperandKind::Imm
+                        && b.imm == 0
+                        && self.operand_bytes(inst.r#type) == 8
+                        && !flags_read_after(function, index))
+                    {
+                        crate::compat::cpp_try!(self.alu(6, inst));
+                    }
+                }
                 Op::Adc => crate::compat::cpp_try!(self.alu(2, inst)),
                 Op::Sbb => crate::compat::cpp_try!(self.alu(3, inst)),
                 Op::Cmp => crate::compat::cpp_try!(self.compare(inst)),
@@ -1586,7 +1761,7 @@ impl<'q> Emitting<'q> {
             return Ok(());
         }
         let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-        crate::compat::cpp_try!(self.asm_.mov_ri(s, src.imm));
+        crate::compat::cpp_try!(self.load_scratch_imm(s, src.imm));
         let loc = crate::compat::cpp_try!(self.rm(dst));
         crate::compat::cpp_try!(self.asm_.mov_store(&loc, s, 8));
         Ok(())
@@ -1614,7 +1789,7 @@ impl<'q> Emitting<'q> {
                 return Ok(());
             }
             let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-            crate::compat::cpp_try!(self.asm_.mov_ri(s, src.imm));
+            crate::compat::cpp_try!(self.load_scratch_imm(s, src.imm));
             if dst.kind == OperandKind::Reg {
                 crate::compat::cpp_try!(self.asm_.alu_rr(digit, dst.reg, &RM::r(s), w,));
             } else {
@@ -1683,7 +1858,7 @@ impl<'q> Emitting<'q> {
                 return Ok(());
             }
             let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-            crate::compat::cpp_try!(self.asm_.mov_ri(s, b.imm));
+            crate::compat::cpp_try!(self.load_scratch_imm(s, b.imm));
             let loc = crate::compat::cpp_try!(self.rm(a));
             crate::compat::cpp_try!(self.asm_.op(
                 prefix,
@@ -1713,7 +1888,7 @@ impl<'q> Emitting<'q> {
                 return Ok(());
             }
             let s = crate::compat::cpp_try!(self.scratch(inst, kNoReg));
-            crate::compat::cpp_try!(self.asm_.mov_ri(s, b.imm));
+            crate::compat::cpp_try!(self.load_scratch_imm(s, b.imm));
             if a.kind == OperandKind::Reg {
                 crate::compat::cpp_try!(self.asm_.alu_rr(7, a.reg, &RM::r(s), w));
             } else {

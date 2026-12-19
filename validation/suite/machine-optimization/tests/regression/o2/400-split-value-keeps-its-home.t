@@ -3,7 +3,8 @@
 # split: a caller-saved register in the latch, the home in the head. Each
 # split value is stored once before the loop and reloaded on the edge into
 # the latch. Its home never changes, so the edge back to the head stores
-# nothing: the latch ends with the counter's step and the jump.
+# nothing: the latch ends with the counter's step and runs into the head,
+# which is placed below it.
 global @seen : i64 = 0
 
 function @step(%v : i64) -> i64 [binding=strong, no_inline=yes] {

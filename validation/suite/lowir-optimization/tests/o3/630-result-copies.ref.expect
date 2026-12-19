@@ -1,0 +1,17 @@
+# explicit-outcomes
+
+# The result of make can go directly into the caller's buffer.
+count(call @make) == 1 in @wrap
+none(load) in @wrap
+none(copyobj) in @wrap
+none(store) in @wrap
+
+# The tagged wrapper only needs to store its tag.
+count(call @make) == 1 in @tagged
+none(load) in @tagged
+none(copyobj) in @tagged
+count(store) == 1 in @tagged
+
+# Both calls can use separate fields of the same destination.
+count(call @make) == 2 in @local
+none(copyobj) in @local

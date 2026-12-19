@@ -1,0 +1,102 @@
+function @unordered_range(%x : u8) -> i32 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary sub u8 %x, 3
+    %t2 = cmp ult u8 %t1, 4
+    %t3 = convert trunc i32 i64 %t2
+    return i32 %t3
+}
+function @sparse_mask(%p : ptr, %n : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %end = index u8 %p, %n
+    %done = cmp eq i64 %n, 0
+    branch %done, ^miss, ^c0
+
+  block ^c0:
+    %t3 = phi ptr [^step: %next, ^entry: %p]
+    %v = load u8 %t3
+    %t5 = binary sub u8 %v, 56
+    %t6 = cmp ule u8 %t5, 31
+    branch %t6, ^c1, ^step
+
+  block ^c1:
+    %t7 = convert zext u32 u8 %t5
+    %t8 = binary shl u32 1, %t7
+    %t9 = binary and u32 %t8, 2147500033
+    branch %t9, ^hit, ^step
+
+  block ^step:
+    %next = index u8 %t3, 1
+    %t11 = cmp eq ptr %end, %next
+    branch %t11, ^miss, ^c0
+
+  block ^hit:
+    return i64 1
+
+  block ^miss:
+    return i64 0
+}
+function @distinct_phis(%x : u8) -> i32 [no_inline=yes] {
+  block ^entry:
+    %c0 = cmp eq u8 %x, 1
+    branch %c0, ^join, ^b1
+
+  block ^b1:
+    %c2 = cmp eq u8 %x, 3
+    %t3 = select i32 %c2, 30, 40
+    %t4 = cmp eq u8 %x, 2
+    %t5 = select i32 %t4, 20, %t3
+    jump ^join
+
+  block ^join:
+    %r = phi i32 [^entry: 10, ^b1: %t5]
+    return i32 %r
+}
+function @main() -> i32 [role=entry] {
+  slot $arr : obj<8x8>
+
+  block ^entry:
+    %p = addr $arr
+    store i64 0, %p
+    %a0 = call i32 @unordered_range(2)
+    %a1 = call i32 @unordered_range(3)
+    %a2 = call i32 @unordered_range(6)
+    %a3 = call i32 @unordered_range(7)
+    %p2 = index i8 %p, 2
+    store u8 56, %p2
+    %s0 = call i64 @sparse_mask(%p, 8)
+    store u8 87, %p2
+    %s1 = call i64 @sparse_mask(%p, 8)
+    store u8 70, %p2
+    %s2 = call i64 @sparse_mask(%p, 8)
+    store u8 71, %p2
+    %s3 = call i64 @sparse_mask(%p, 8)
+    %d0 = call i32 @distinct_phis(1)
+    %d1 = call i32 @distinct_phis(2)
+    %d2 = call i32 @distinct_phis(3)
+    %d3 = call i32 @distinct_phis(4)
+    %e0 = cmp ne i32 %a0, 0
+    %e1 = cmp ne i32 %a1, 1
+    %e2 = cmp ne i32 %a2, 1
+    %e3 = cmp ne i32 %a3, 0
+    %e4 = cmp ne i64 %s0, 1
+    %e5 = cmp ne i64 %s1, 1
+    %e6 = cmp ne i64 %s2, 1
+    %e7 = cmp ne i64 %s3, 0
+    %e8 = cmp ne i32 %d0, 10
+    %e9 = cmp ne i32 %d1, 20
+    %e10 = cmp ne i32 %d2, 30
+    %e11 = cmp ne i32 %d3, 40
+    %x0 = binary or i1 %e0, %e1
+    %x1 = binary or i1 %e2, %e3
+    %x2 = binary or i1 %e4, %e5
+    %x3 = binary or i1 %e6, %e7
+    %x4 = binary or i1 %e8, %e9
+    %x5 = binary or i1 %e10, %e11
+    %y0 = binary or i1 %x0, %x1
+    %y1 = binary or i1 %x2, %x3
+    %y2 = binary or i1 %x4, %x5
+    %z0 = binary or i1 %y0, %y1
+    %bad = binary or i1 %y2, %z0
+    %code = select i32 %bad, 1, 0
+    return i32 %code
+}

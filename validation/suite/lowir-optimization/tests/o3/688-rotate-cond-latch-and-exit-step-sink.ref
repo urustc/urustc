@@ -1,0 +1,140 @@
+function @on_hit(%idx : i64, %p : ptr, %acc : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %cur = load i64 %acc
+    %s = binary add i64 %idx, %cur
+    %v = load i64 %p
+    %s2 = binary add i64 %v, %s
+    store i64 %s2, %acc
+    return void
+}
+function @find_pair_cond_latch(%base : ptr, %len : i64, %target : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %done = cmp eq i64 %len, 0
+    branch %done, ^not_found, ^body
+
+  block ^body:
+    %t2 = phi ptr [^split_2: %p_next, ^entry: %base]
+    %t3 = phi i64 [^split_2: %rem_next, ^entry: %len]
+    %p_nn = copy nonnull ptr %t2
+    %k = load i64 %p_nn
+    %hit = cmp eq i64 %target, %k
+    branch %hit, ^found, ^split_2
+
+  block ^split_2:
+    %rem_next = binary sub i64 %t3, 1
+    %t8 = cmp eq i64 %rem_next, 0
+    %p_next = index u8 %t2, 16
+    branch %t8, ^not_found, ^body
+
+  block ^found:
+    %vp = index u8 %p_nn, 8
+    %v = load i64 %vp
+    return i64 %v
+
+  block ^not_found:
+    return i64 -1
+}
+function @scan_exit_uses_next(%base : ptr, %end : ptr, %out_val : ptr) -> ptr [no_inline=yes] {
+  block ^entry:
+    %done = cmp eq ptr %base, %end
+    branch %done, ^miss, ^body
+
+  block ^body:
+    %t2 = phi ptr [^split_2: %t5, ^entry: %base]
+    %tag = load u8 %t2
+    %hit = cmp eq u8 %tag, 255
+    branch %hit, ^found, ^split_2
+
+  block ^split_2:
+    %t5 = index u8 %t2, 24
+    %t6 = cmp eq ptr %end, %t5
+    branch %t6, ^miss, ^body
+
+  block ^found:
+    %vp = index u8 %t2, 4
+    %v = load u32 %vp
+    store u32 %v, %out_val
+    %t9 = index u8 %t2, 24
+    return ptr %t9
+
+  block ^miss:
+    return ptr 0
+}
+function @multi_latch_cond_scan(%base : ptr, %end : ptr, %acc : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %done = cmp eq ptr %base, %end
+    branch %done, ^exit, ^body
+
+  block ^body:
+    %t2 = phi ptr [^loop_preheader_4: %p_next, ^entry: %base]
+    %t3 = phi i64 [^loop_preheader_4: %i_next, ^entry: 0]
+    %tag = load u8 %t2
+    %is_hit = cmp eq u8 %tag, 3
+    branch %is_hit, ^hit, ^loop_preheader_4
+
+  block ^hit:
+    call void @on_hit(%t3, %t2, %acc)
+    jump ^loop_preheader_4
+
+  block ^exit:
+    return void
+
+  block ^loop_preheader_4:
+    %p_next = index u8 %t2, 8
+    %t7 = cmp eq ptr %end, %p_next
+    %i_next = binary add i64 %t3, 1
+    branch %t7, ^exit, ^body
+}
+function @main() -> i32 [role=entry] {
+  slot $pairs : obj<64x8>
+  slot $recs : obj<72x8>
+  slot $acc : i64
+
+  block ^entry:
+    %pp = addr $pairs
+    zeroinit 64x8 %pp
+    store i64 10, %pp
+    %p0v = index u8 %pp, 8
+    store i64 100, %p0v
+    %p1k = index u8 %pp, 16
+    store i64 20, %p1k
+    %p1v = index u8 %pp, 24
+    store i64 200, %p1v
+    %p2k = index u8 %pp, 32
+    store i64 30, %p2k
+    %p2v = index u8 %pp, 40
+    store i64 300, %p2v
+    %f0 = call i64 @find_pair_cond_latch(%pp, 4, 20)
+    %f1 = call i64 @find_pair_cond_latch(%pp, 4, 99)
+    %rp = addr $recs
+    zeroinit 72x8 %rp
+    %r1 = index u8 %rp, 24
+    store u8 255, %r1
+    %r1v = index i8 %rp, 28
+    store u32 777, %r1v
+    %rend = index u8 %rp, 72
+    %op = addr $acc
+    store u32 0, %op
+    %nextp = call ptr @scan_exit_uses_next(%rp, %rend, %op)
+    %wantp = index u8 %rp, 48
+    %gotv = load u32 %op
+    zeroinit 32x8 %pp
+    store i64 3, %pp
+    %w2 = index u8 %pp, 16
+    store i64 3, %w2
+    %wend = index u8 %pp, 32
+    store i64 0, %op
+    call void @multi_latch_cond_scan(%pp, %wend, %op)
+    %got_acc = load i64 %op
+    %e0 = cmp ne i64 %f0, 200
+    %e1 = cmp ne i64 %f1, -1
+    %e2 = cmp ne ptr %nextp, %wantp
+    %e3 = cmp ne u32 %gotv, 777
+    %e4 = cmp ne i64 %got_acc, 8
+    %o0 = binary or i1 %e0, %e1
+    %o1 = binary or i1 %e2, %e3
+    %o2 = binary or i1 %o0, %o1
+    %err = binary or i1 %e4, %o2
+    %rc = convert zext i32 i1 %err
+    return i32 %rc
+}

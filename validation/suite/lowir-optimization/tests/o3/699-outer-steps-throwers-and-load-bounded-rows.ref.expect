@@ -1,0 +1,11 @@
+# explicit-outcomes
+# The two offsets the outer loop carries for its own record step once a
+# record: of the three steps of 96, the inner loop keeps only the one for
+# the record it walks.
+count(/binary add i64 %\w+, 96/) == 1 in @advance ^inner_body
+count(/binary add i64 %\w+, 96/) == 3 in @advance
+# The function that only throws joins the try block that catches it.
+none(/call void @blowup/) in @attempt
+has(/call void @__external_runtime____cxa_throw/) in @attempt
+# The rows are unrolled.
+has(/unrolled_/) in @sparse_rows

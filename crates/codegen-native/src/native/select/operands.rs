@@ -521,15 +521,13 @@ impl<'q> Selecting<'q> {
                         expr.disp,
                     );
                     self.state_.frame_pinned_ = self.state_.frame_pinned_
-                        || expr.disp < 0
-                        || expr.disp as u64
-                            >= 8u64.max(
-                                (crate::compat::cpp_try!(value_bytes(
-                                    (&self.body().slots)[expr.base as usize].r#type,
-                                ))
-                                .wrapping_add(7) as u64)
-                                    & !7u64,
-                            );
+                        || leaves_frame_object(
+                            expr.disp,
+                            crate::compat::cpp_try!(value_bytes(
+                                (&self.body().slots)[expr.base as usize].r#type,
+                            )) as u64,
+                            self.state_.slot_room_[expr.base as usize],
+                        );
                 }
                 AddrKind::Symbol => {
                     op = crate::compat::cpp_try!(self.symbol_memory(
@@ -575,15 +573,13 @@ impl<'q> Selecting<'q> {
                     let home = crate::compat::cpp_try!(self.home_of(expr.base));
                     op = self.frame_home_operand(home, expr.disp);
                     self.state_.frame_pinned_ = self.state_.frame_pinned_
-                        || expr.disp < 0
-                        || expr.disp as u64
-                            >= 8u64.max(
-                                (crate::compat::cpp_try!(value_bytes(
-                                    (&self.body().temps)[expr.base as usize].r#type,
-                                ))
-                                .wrapping_add(7) as u64)
-                                    & !7u64,
-                            );
+                        || leaves_frame_object(
+                            expr.disp,
+                            crate::compat::cpp_try!(value_bytes(
+                                (&self.body().temps)[expr.base as usize].r#type,
+                            )) as u64,
+                            0,
+                        );
                 }
                 _ => {}
             }
@@ -1315,5 +1311,54 @@ impl<'q> Selecting<'q> {
         }
         external.unwrap_or(&mut self.state_.moves_).clear();
         Ok(())
+    }
+}
+
+/// Bytes a frame object takes when a spare word follows its `bytes` of
+/// contents.  The address one past the end of the contents (the end of a walk
+/// over them) then still lies inside the object's own space.
+pub(super) fn spare_word_room(bytes: u64) -> u64 {
+    (bytes.wrapping_add(7) & !7u64).wrapping_add(8)
+}
+
+/// Whether the address `disp` bytes into a frame object of `bytes` bytes lies
+/// outside the object.  The frame passes find an object by the offset an
+/// operand names, so they would take such an address for a neighbouring
+/// object, and a frame that holds one has to stay as it was laid out.
+/// `room` is what `spare_word_room` gave the object, or zero without a spare
+/// word.
+pub(super) fn leaves_frame_object(disp: i64, bytes: u64, room: u64) -> bool {
+    disp < 0 || disp as u64 >= 8u64.max(bytes.wrapping_add(7) & !7u64).max(room)
+}
+
+#[cfg(test)]
+mod frame_address_tests {
+    use super::{leaves_frame_object, spare_word_room};
+
+    #[test]
+    fn the_end_address_of_an_object_stays_inside_only_with_a_spare_word() {
+        // `[u64; 4]`: the end of a walk over it is 32 bytes in.
+        assert!(leaves_frame_object(32, 32, 0));
+        assert!(!leaves_frame_object(32, 32, spare_word_room(32)));
+        // The spare word is one word: anything further still leaves.
+        assert!(leaves_frame_object(40, 32, spare_word_room(32)));
+        assert!(leaves_frame_object(-8, 32, spare_word_room(32)));
+        // Interior addresses never did.
+        assert!(!leaves_frame_object(0, 32, 0));
+        assert!(!leaves_frame_object(24, 32, 0));
+    }
+
+    #[test]
+    fn the_spare_word_follows_the_rounded_contents() {
+        assert_eq!(spare_word_room(32), 40);
+        assert_eq!(spare_word_room(12), 24);
+        assert_eq!(spare_word_room(1), 16);
+        // Contents that do not fill their last word end inside it, so only
+        // the end of the rounded contents needs the spare word.
+        assert!(!leaves_frame_object(4, 4, 0));
+        assert!(leaves_frame_object(8, 4, 0));
+        assert!(!leaves_frame_object(12, 12, 0));
+        assert!(leaves_frame_object(16, 12, 0));
+        assert!(!leaves_frame_object(16, 12, spare_word_room(12)));
     }
 }

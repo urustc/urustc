@@ -1,0 +1,162 @@
+function @sum_hot(%base : ptr, %n : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %n, ^loop_preheader_1, ^exit
+
+  block ^loop_preheader_1:
+    %t1 = binary and i64 %n, -4
+    branch %t1, ^unrolled_2, ^wide_tail_4
+
+  block ^unrolled_2:
+    %t2 = phi i64 [^unrolled_2: %t19, ^loop_preheader_1: 0]
+    %t3 = phi i64 [^unrolled_2: %t20, ^loop_preheader_1: 0]
+    %t4 = index u8 %base, %t3
+    %t5 = load volatile u8 %t4
+    %t6 = convert zext i64 u8 %t5
+    %t7 = binary add i64 %t2, %t6
+    %t8 = index u8 %t4, 1
+    %t9 = load volatile u8 %t8
+    %t10 = convert zext i64 u8 %t9
+    %t11 = binary add i64 %t7, %t10
+    %t12 = index u8 %t4, 2
+    %t13 = load volatile u8 %t12
+    %t14 = convert zext i64 u8 %t13
+    %t15 = binary add i64 %t11, %t14
+    %t16 = index u8 %t4, 3
+    %t17 = load volatile u8 %t16
+    %t18 = convert zext i64 u8 %t17
+    %t19 = binary add i64 %t15, %t18
+    %t20 = binary add i64 %t3, 4
+    %t21 = cmp ne i64 %t1, %t20
+    branch %t21, ^unrolled_2, ^loop_exit_3
+
+  block ^loop_exit_3:
+    %t22 = cmp ult i64 %t20, %n
+    branch %t22, ^wide_tail_4, ^exit
+
+  block ^wide_tail_4:
+    %t23 = phi i64 [^loop_preheader_1: 0, ^loop_exit_3: %t19]
+    %t24 = phi i64 [^loop_preheader_1: 0, ^loop_exit_3: %t20]
+    jump ^body
+
+  block ^body:
+    %t25 = phi i64 [^body: %acc, ^wide_tail_4: %t23]
+    %t26 = phi i64 [^body: %next, ^wide_tail_4: %t24]
+    %p = index u8 %base, %t26
+    %v = load volatile u8 %p
+    %w = convert zext i64 u8 %v
+    %acc = binary add i64 %w, %t25
+    %next = binary add i64 %t26, 1
+    %t32 = cmp ult i64 %next, %n
+    branch %t32, ^body, ^exit
+
+  block ^exit:
+    %t33 = phi i64 [^entry: 0, ^body: %acc, ^loop_exit_3: %t19]
+    return i64 %t33
+}
+function @sum_cold(%base : ptr, %n : i64) -> i64 [no_inline=yes, cold=yes] {
+  block ^entry:
+    branch %n, ^body, ^exit
+
+  block ^body:
+    %t1 = phi i64 [^body: %acc, ^entry: 0]
+    %t2 = phi i64 [^body: %next, ^entry: 0]
+    %p = index u8 %base, %t2
+    %v = load volatile u8 %p
+    %w = convert zext i64 u8 %v
+    %acc = binary add i64 %w, %t1
+    %next = binary add i64 %t2, 1
+    %t8 = cmp ult i64 %next, %n
+    branch %t8, ^body, ^exit
+
+  block ^exit:
+    %t9 = phi i64 [^entry: 0, ^body: %acc]
+    return i64 %t9
+}
+function @find_cold(%base : ptr, %stop : u8, %steps : ptr) -> i64 [no_inline=yes, cold=yes] {
+  block ^entry:
+    jump ^header
+
+  block ^header:
+    %i = phi i64 [^entry: 0, ^step: %next]
+    %p = index u8 %base, %i
+    %v = load volatile u8 %p
+    %hit = cmp eq u8 %stop, %v
+    branch %hit, ^exit, ^step
+
+  block ^step:
+    %next = binary add i64 %i, 1
+    jump ^header
+
+  block ^exit:
+    store i64 %i, %steps
+    %r = binary mul i64 %i, 3
+    return i64 %r
+}
+function @main() -> i32 [role=entry] {
+  slot $bytes : obj<8x1>
+  slot $steps : i64
+
+  block ^entry:
+    %bp = addr $bytes
+    %b1 = index u8 %bp, 1
+    %b2 = index u8 %bp, 2
+    %b3 = index u8 %bp, 3
+    %b4 = index u8 %bp, 4
+    zeroinit 8x1 %bp
+    store u8 3, %bp
+    store u8 5, %b1
+    store u8 250, %b2
+    store u8 7, %b3
+    store u8 9, %b4
+    %h = call i64 @sum_hot(%bp, 5)
+    %k1 = cmp ne i64 %h, 274
+    branch likely %k1, ^bad1, ^n1
+
+  block ^n1:
+    %c = call i64 @sum_cold(%bp, 5)
+    %k2 = cmp ne i64 %c, 274
+    branch likely %k2, ^bad2, ^n2
+
+  block ^n2:
+    %c0 = call i64 @sum_cold(%bp, 0)
+    %h0 = call i64 @sum_hot(%bp, 0)
+    %z = binary or i64 %c0, %h0
+    branch likely %z, ^bad3, ^n3
+
+  block ^n3:
+    %t13 = index u8 %bp, 2
+    %c1 = call i64 @sum_cold(%t13, 1)
+    %k4 = cmp ne i64 %c1, 250
+    branch likely %k4, ^bad4, ^n4
+
+  block ^n4:
+    %sp = addr $steps
+    %f = call i64 @find_cold(%bp, 7, %sp)
+    %s = load i64 %sp
+    %k5 = cmp ne i64 %f, 9
+    %k6 = cmp ne i64 %s, 3
+    %k56 = binary or i1 %k5, %k6
+    branch likely %k56, ^bad5, ^n5
+
+  block ^n5:
+    %f0 = call i64 @find_cold(%bp, 3, %sp)
+    %s0 = load i64 %sp
+    %fs = binary or i64 %f0, %s0
+    %t25 = select i32 %fs, 6, 0
+    return i32 %t25
+
+  block ^bad1:
+    return i32 1
+
+  block ^bad2:
+    return i32 2
+
+  block ^bad3:
+    return i32 3
+
+  block ^bad4:
+    return i32 4
+
+  block ^bad5:
+    return i32 5
+}

@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Prefer 64-bit bit-tests and singleton compares over an indirect jump table at
+# O3 when a switch fits in a 64-bit window with four distinct targets and at
+# most two multi-case masks.
+none(/jump_table/) in @classify_four
+count(/\bbt\.i64 /) >= 2 in @classify_four
+count(/cmp\.i64 .*, 12\b/) >= 1 in @classify_four
+count(/cmp\.i64 .*, 30\b/) >= 1 in @classify_four

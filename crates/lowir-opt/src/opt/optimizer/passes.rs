@@ -5,7 +5,10 @@ use super::call_graph_h::{
     CallGraph, build_call_graph, prune_private_constant_data, prune_unreachable,
 };
 use super::code_sinking_cpp::PLACE_STEPS;
-use super::field_access_cpp::{JOIN_FIELD_MOVES, NARROW_FIELD_LOADS, NARROW_FIELD_STORES};
+use super::field_access_cpp::{
+    JOIN_FIELD_MOVES, JOIN_FIELD_TESTS, JOIN_VECTOR_FIELD_MOVES, NARROW_FIELD_LOADS,
+    NARROW_FIELD_STORES,
+};
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
 use super::loop_unrolling_cpp::UNROLL_SHORT_LOOPS;
@@ -19,7 +22,9 @@ use super::return_tables_cpp::{
     FORM_BYTE_RESULT_TABLES, FORM_PHI_RESULT_TABLES, FORM_RETURN_TABLES, GUARD_SPARSE_SWITCHES,
 };
 use super::target_model_h::Target;
-use super::test_merging_cpp::{JOIN_BRANCH_TESTS, MERGE_VALUE_TESTS};
+use super::test_merging_cpp::{
+    JOIN_BRANCH_TESTS, JOIN_BRANCH_TESTS_O3, MERGE_VALUE_TESTS, MERGE_VALUE_TESTS_O3,
+};
 use super::vector_literals_cpp::LOAD_VECTOR_LITERALS;
 use crate::compat::{BadAlloc, vector};
 
@@ -365,6 +370,8 @@ pub(super) fn expand_aggregate_wide_result(
 }
 
 const kScalarRounds: u32 = 4;
+// Rounds of jump threading over a body whose loops have just been finished.
+const kLateThreadRounds: u32 = 2;
 const kHoistRounds: u32 = 4;
 const kSelectRounds: u32 = 3;
 
@@ -395,12 +402,12 @@ use super::loop_load_cache_cpp::{CACHE_LOOP_LOADS, FORWARD_ADJACENT_LOOP_LOADS};
 use super::loop_motion_cpp::HOIST_LOOP_INVARIANTS;
 use super::loop_passes_cpp::HOIST_LOOP_LOADS;
 use super::loop_passes_cpp::REMOVE_LOOPS;
-use super::loop_passes_cpp::VERSION_FILL_LOOPS;
+use super::loop_passes_cpp::{COLLAPSE_FILL_LOOPS, VERSION_FILL_LOOPS};
 use super::loop_passes_cpp::{UNROLL_LOOPS, UNROLL_VECTOR_LOOPS};
 use super::loop_rotation_cpp::MERGE_LOOP_ENTRIES;
 use super::loop_rotation_cpp::MERGE_LOOP_LATCHES;
-use super::loop_rotation_cpp::ROTATE_LOOPS;
 use super::loop_rotation_cpp::SEPARATE_LOOP_NESTS;
+use super::loop_rotation_cpp::{ROTATE_LOOPS, ROTATE_LOOPS_O3};
 use super::loop_unswitch_cpp::UNSWITCH_LOOPS;
 use super::loop_vectorizer_cpp::VECTORIZE_LOOPS;
 use super::math_calls_cpp::COMBINE_SIN_COS;
@@ -415,7 +422,7 @@ use super::switch_formation_cpp::FORM_SWITCHES;
 use super::tail_recursion_cpp::ELIMINATE_TAIL_RECURSION;
 use super::unsigned_ranges_cpp::MARK_UNSIGNED_RANGES;
 use super::value_simplify_cpp::SIMPLIFY_VALUES;
-use super::wide_integers_cpp::EXPAND_WIDE_INTEGERS;
+use super::wide_integers_cpp::{EXPAND_WIDE_INTEGERS, EXPAND_WIDE_INTEGERS_O3};
 
 fn count_program(program: &Program, instructions: &mut u64, blocks: &mut u64) {
     *blocks = 0;
@@ -747,13 +754,21 @@ fn run_pass(context: &mut FunctionContext, pass: Pass, name: &CStr) -> Result<bo
 }
 
 // Fields through their own bytes, and what the narrower values simplify to.
-fn narrow_fields(context: &mut FunctionContext) -> Result<bool, StringError> {
+fn narrow_fields(context: &mut FunctionContext, branches: bool) -> Result<bool, StringError> {
     let mut changed = false;
     if run_pass(context, &NARROW_FIELD_STORES, c"narrow_field_stores")? {
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;
     }
-    if run_pass(context, &NARROW_FIELD_LOADS, c"narrow_field_loads")? {
+    let loads = if branches
+        && !context.body.slots.is_empty()
+        && context.program().target == Target::Linux
+    {
+        &super::field_access_cpp::NARROW_BRANCH_LOADS
+    } else {
+        &NARROW_FIELD_LOADS
+    };
+    if run_pass(context, loads, c"narrow_field_loads")? {
         changed = true;
     }
     if changed {
@@ -767,6 +782,36 @@ fn narrow_fields(context: &mut FunctionContext) -> Result<bool, StringError> {
 }
 
 const kUnrollNest: u32 = 4;
+// Each run unrolls a bounded batch of loops, so a body with many sibling
+// loops (a string match is one bounded byte compare per candidate) needs
+// more runs than a loop nest has levels.
+const kUnrollSiblingRuns: u32 = 8;
+
+// Only the arguments of existing calls changed. Promote the fields
+// that no longer escape and fold the new reads back to their stores.
+fn simplify_snapshot_caller(
+    program: &mut Program,
+    symbol: SymbolId,
+    stats: &mut OptimizerStats,
+    options: &OptimizerOptions,
+) -> Result<(), StringError> {
+    let mut owned = DetachedContext::new(program, symbol, stats, options.level);
+    with_context_pool(|pool| {
+        let pooled = PooledContext::new(&mut owned, pool);
+        let context = &mut *pooled.context;
+        enable_verify(context, options);
+        verify(context, c"snapshot arguments")?;
+        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        run_pass(context, &SPLIT_AGGREGATE_SLOTS, c"split_aggregate_slots")?;
+        run_pass(context, &PROMOTE_SLOTS, c"promote_slots")?;
+        run_pass(context, &FORWARD_MEMORY, c"forward_memory")?;
+        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        context.compact_body()?;
+        Ok(())
+    })
+}
 
 fn simplify_function(
     program: &mut Program,
@@ -881,7 +926,12 @@ fn simplify_function(
         again = crate::compat::cpp_try!(run_pass(context, &REMOVE_LOOPS, c"remove_loops"));
         let rolled = super::function_ir_cpp::instruction_count(&context.body);
         let mut unrolling = false;
-        for nest in 0..kUnrollNest {
+        let runs = if level >= 3 {
+            kUnrollSiblingRuns
+        } else {
+            kUnrollNest
+        };
+        for nest in 0..runs {
             if options.minimize_size
                 || !crate::compat::cpp_try!(run_pass(context, &UNROLL_LOOPS, c"unroll_loops"))
             {
@@ -889,7 +939,7 @@ fn simplify_function(
             }
             again = true;
             unrolling = true;
-            if nest + 1 == kUnrollNest {
+            if nest + 1 == runs {
                 break;
             }
             crate::compat::cpp_try!(scalar_rounds(context));
@@ -902,6 +952,16 @@ fn simplify_function(
             crate::compat::cpp_try!(scalar_rounds(context));
         }
         if unrolling {
+            // Unrolling a byte copy can expose a word load in an outer
+            // loop. Make it visible to loop memory promotion and widening.
+            if level >= 3
+                && context.body.slots.iter().any(|slot| {
+                    slot.r#type.is_integer() && matches!(storage_bytes(slot.r#type), 2 | 4 | 8)
+                })
+                && run_pass(context, &NARROW_FIELD_STORES, c"narrow_field_stores")?
+            {
+                run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+            }
             let now = super::function_ir_cpp::instruction_count(&context.body);
             if unrolled.len() <= symbol as usize {
                 crate::compat::cpp_try!(vector::resize(
@@ -961,6 +1021,10 @@ fn simplify_function(
 fn has_loop(context: &mut FunctionContext) -> Result<bool, StringError> {
     {
         let cfg = crate::compat::cpp_try!(context.ensure_cfg_light());
+        if let &[b] = cfg.rpo.as_slice() {
+            // A sole reachable block can only have a back edge to itself.
+            return Ok(cfg.succ.offsets()[b as usize] != cfg.succ.offsets()[b as usize + 1]);
+        }
         let mut order = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut order, cfg.block_count as usize, 0u32,));
         for r in 0..cfg.rpo.len() {
@@ -1179,13 +1243,17 @@ fn finish_loops(
                 || changed;
         changed = crate::compat::cpp_try!(hoist_loops(context)) || changed;
         let copies = !options.minimize_size && copies_code(context);
-        changed = (copies
-            && crate::compat::cpp_try!(run_pass(
-                context,
-                &VERSION_FILL_LOOPS,
-                c"version_fill_loops",
-            )))
-            || changed;
+        let fill_pass = if copies {
+            &VERSION_FILL_LOOPS
+        } else {
+            &COLLAPSE_FILL_LOOPS
+        };
+        if crate::compat::cpp_try!(run_pass(context, fill_pass, c"version_fill_loops",)) {
+            crate::compat::cpp_try!(run_pass(context, &SIMPLIFY_VALUES, c"simplify_values",));
+            crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
+            crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code",));
+            changed = true;
+        }
         if level >= 3
             && crate::compat::cpp_try!(run_pass(
                 context,
@@ -1214,9 +1282,16 @@ fn finish_loops(
         {
             crate::compat::cpp_try!(run_pass(context, &SIMPLIFY_VALUES, c"simplify_values",));
         }
+        // A cold function's loops still run when it does: they take the plain
+        // rotation, a copy of a short test, and none of the larger copies.
+        let rotate = if copies {
+            &ROTATE_LOOPS_O3
+        } else {
+            &ROTATE_LOOPS
+        };
         if level >= 3
-            && copies
-            && crate::compat::cpp_try!(run_pass(context, &ROTATE_LOOPS, c"rotate_loops"))
+            && !options.minimize_size
+            && crate::compat::cpp_try!(run_pass(context, rotate, c"rotate_loops"))
         {
             crate::compat::cpp_try!(run_pass(context, &PROMOTE_SLOTS, c"promote_slots"));
             // (Latches now test what their headers read. A guard of literals goes.)
@@ -1303,6 +1378,8 @@ fn finish_loops(
                 c"mark_unsigned_ranges"
             )) || changed;
         }
+        context.split_integer_reductions =
+            options.split_integer_reductions && !options.minimize_size;
         if level >= 3
             && copies
             && options.vectorize
@@ -1396,6 +1473,10 @@ fn names_symbol(body: &FunctionBody, marked: &[u8]) -> bool {
 
 fn form_late_selects(context: &mut FunctionContext) -> Result<bool, StringError> {
     {
+        // A single block cannot have distinct arms to merge.
+        if context.body.layout.len() == 1 {
+            return Ok(false);
+        }
         let first_new = context.body.instructions.len();
         let mut changed = false;
         for _round in 0..kSelectRounds {
@@ -1411,8 +1492,10 @@ fn form_late_selects(context: &mut FunctionContext) -> Result<bool, StringError>
                 .any(|inst| {
                     inst.op == Opcode::Select
                         && inst.r#type.is_integer()
-                        && inst.ops[1].is(ValueKind::Integer)
-                        && (inst.ops[2].is(ValueKind::Integer) || inst.ops[2] == inst.ops[0])
+                        && ((inst.ops[1].is(ValueKind::Integer)
+                            && (inst.ops[2].is(ValueKind::Integer) || inst.ops[2] == inst.ops[0]))
+                            || super::value_simplify_cpp::tagged_payload(&context.body, inst)
+                                .is_some())
                 })
             && run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?
         {
@@ -1460,7 +1543,12 @@ fn finish_function(
             enable_verify(context, options);
             // Rotation itself excludes loops containing an indirect entry.
             if addressed {
-                if copies_code(context) && run_pass(context, &ROTATE_LOOPS, c"rotate_loops")? {
+                let rotate = if options.level >= 3 && !options.minimize_size {
+                    &ROTATE_LOOPS_O3
+                } else {
+                    &ROTATE_LOOPS
+                };
+                if copies_code(context) && run_pass(context, rotate, c"rotate_loops")? {
                     run_pass(context, &PROMOTE_SLOTS, c"promote_slots")?;
                 }
                 return Ok(());
@@ -1468,8 +1556,20 @@ fn finish_function(
             // What a call's newly proved memory footprint no longer hides, and the
             // loads of globals the late static initialization gave data (and the
             // addresses of the stores it removed).
-            let mut changed = calls_known_memory(context)?
+            let known = calls_known_memory(context)?;
+            let mut changed = known
                 && crate::compat::cpp_try!(run_pass(context, &FORWARD_MEMORY, c"forward_memory",));
+            if known
+                && options.level >= 3
+                && !context.body.slots.is_empty()
+                && context.program().target == Target::Linux
+            {
+                changed = run_pass(
+                    context,
+                    &super::copy_coalescing_cpp::FORWARD_RESULTS,
+                    c"forward_results",
+                )? || changed;
+            }
             if let Some(moved) = moved
                 && names_symbol(&context.body, moved)
             {
@@ -1481,53 +1581,11 @@ fn finish_function(
     }
 }
 
-fn finish_optimization_passes(
-    context: &mut FunctionContext<'_>,
+fn finish_loop_optimizations(
+    context: &mut FunctionContext,
     options: &OptimizerOptions,
     mut changed: bool,
-) -> Result<(), StringError> {
-    if changed {
-        crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code",));
-    }
-    changed = (options.has_gnu_sincos
-        && crate::compat::cpp_try!(run_pass(context, &COMBINE_SIN_COS, c"combine_sin_cos",)))
-        || changed;
-    changed = (options.level >= 2
-        && !options.minimize_size
-        && crate::compat::cpp_try!(run_pass(
-            context,
-            &GUARD_LIBRARY_MATH_CALLS,
-            c"guard_library_math_calls",
-        )))
-        || changed;
-    // i128 values as halves once the inliner has sized its callees whole
-    // (a variable shift is a dozen i64 instructions): the halves' slots
-    // promoted and a round over what that exposes.
-    if crate::compat::cpp_try!(run_pass(
-        context,
-        &EXPAND_WIDE_INTEGERS,
-        c"expand_wide_integers",
-    )) {
-        crate::compat::cpp_try!(run_pass(context, &PROMOTE_SLOTS, c"promote_slots"));
-        crate::compat::cpp_try!(scalar_rounds(context));
-        changed = true;
-    }
-    changed = form_late_selects(context)? || changed;
-    if context.magnitude_formed {
-        context.magnitude_formed = false;
-        crate::compat::cpp_try!(run_pass(context, &SIMPLIFY_VALUES, c"simplify_values"));
-        crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
-        crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
-    }
-    for _round in 0..kSelectRounds {
-        if options.level < 2 || !run_pass(context, &MERGE_VALUE_TESTS, c"merge_value_tests")? {
-            break;
-        }
-        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
-        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
-        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
-        changed = true;
-    }
+) -> Result<(bool, bool), StringError> {
     let had_loops = crate::compat::cpp_try!(has_loop(context));
     let loops_changed = had_loops && finish_loops(context, options)?;
     if had_loops && options.level >= 3 {
@@ -1536,6 +1594,20 @@ fn finish_optimization_passes(
     if loops_changed {
         form_late_selects(context)?;
         changed = true;
+    }
+    if loops_changed && options.level >= 3 && !options.minimize_size {
+        // Rotation copies a loop's first test in front of the loop, where
+        // the values entering it are often known, and the exits of a
+        // rotated or unrolled loop meet tests of what they carry out. The
+        // loops have their final shape now, so those edges thread.
+        for _round in 0..kLateThreadRounds {
+            if !run_pass(context, &THREAD_JUMPS, c"thread_jumps")? {
+                break;
+            }
+            run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+            run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+            run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        }
     }
     if had_loops
         && options.level >= 3
@@ -1597,7 +1669,99 @@ fn finish_optimization_passes(
         }
         changed = true;
     }
-    changed = crate::compat::cpp_try!(narrow_fields(context)) || changed;
+
+    Ok((had_loops, changed))
+}
+fn resize_symbol_facts(context: &mut FunctionContext) -> Result<(), StringError> {
+    let sym_len = context.program().symbols.len();
+    if let Some(nw) = context.nounwind_mut() {
+        vector::resize(nw, sym_len, 0)?;
+    }
+    if let Some(uw) = context.unwritten_mut() {
+        vector::resize(uw, sym_len, 0)?;
+    }
+
+    Ok(())
+}
+fn finish_optimization_passes(
+    context: &mut FunctionContext<'_>,
+    options: &OptimizerOptions,
+    mut changed: bool,
+) -> Result<(), StringError> {
+    if changed {
+        crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code",));
+    }
+    changed = (options.has_gnu_sincos
+        && crate::compat::cpp_try!(run_pass(context, &COMBINE_SIN_COS, c"combine_sin_cos",)))
+        || changed;
+    changed = (options.level >= 2
+        && !options.minimize_size
+        && crate::compat::cpp_try!(run_pass(
+            context,
+            &GUARD_LIBRARY_MATH_CALLS,
+            c"guard_library_math_calls",
+        )))
+        || changed;
+    // i128 values as halves once the inliner has sized its callees whole
+    // (a variable shift is a dozen i64 instructions): the halves' slots
+    // promoted and a round over what that exposes.
+    let expand = if options.level >= 3 && context.program().target == Target::Linux {
+        &EXPAND_WIDE_INTEGERS_O3
+    } else {
+        &EXPAND_WIDE_INTEGERS
+    };
+    if crate::compat::cpp_try!(run_pass(context, expand, c"expand_wide_integers",)) {
+        crate::compat::cpp_try!(run_pass(context, &PROMOTE_SLOTS, c"promote_slots"));
+        crate::compat::cpp_try!(scalar_rounds(context));
+        changed = true;
+    }
+    // Combine tests before forming selects or splitting the shared
+    // word loads into separate field loads.
+    if options.level >= 3
+        && context.body.layout.len() > 1
+        && run_pass(context, &JOIN_FIELD_TESTS, c"join_field_tests")?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        changed = true;
+    }
+    if options.level >= 3
+        && run_pass(
+            context,
+            &super::strength_reduction_cpp::LOWER_WIDE_INDEXES,
+            c"lower_wide_indexes",
+        )?
+    {
+        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+        changed = true;
+    }
+    changed = form_late_selects(context)? || changed;
+    if context.magnitude_formed {
+        context.magnitude_formed = false;
+        crate::compat::cpp_try!(run_pass(context, &SIMPLIFY_VALUES, c"simplify_values"));
+        crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
+        crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
+    }
+    let merge_tests = if options.level >= 3 && !options.minimize_size {
+        &MERGE_VALUE_TESTS_O3
+    } else {
+        &MERGE_VALUE_TESTS
+    };
+    for _round in 0..kSelectRounds {
+        if options.level < 2 || !run_pass(context, merge_tests, c"merge_value_tests")? {
+            break;
+        }
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        changed = true;
+    }
+    let (had_loops, loops_updated) = finish_loop_optimizations(context, options, changed)?;
+    changed = loops_updated;
+    changed = crate::compat::cpp_try!(narrow_fields(
+        context,
+        options.level >= 3 && !options.minimize_size
+    )) || changed;
     if options.level >= 3
         && !options.minimize_size
         && crate::compat::cpp_try!(run_pass(
@@ -1610,13 +1774,35 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
+    let join_moves = if options.level >= 3 && options.vectorize {
+        &JOIN_VECTOR_FIELD_MOVES
+    } else {
+        &JOIN_FIELD_MOVES
+    };
     if options.level >= 2
-        && crate::compat::cpp_try!(run_pass(context, &JOIN_FIELD_MOVES, c"join_field_moves"))
+        && crate::compat::cpp_try!(run_pass(context, join_moves, c"join_field_moves"))
     {
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
-    changed = crate::compat::cpp_try!(run_pass(context, &SINK_VALUES, c"sink_values")) || changed;
+    if options.level >= 3
+        && !context.body.slots.is_empty()
+        && context.program().target == Target::Linux
+        && run_pass(
+            context,
+            &super::copy_coalescing_cpp::FORWARD_ENTRY_COPY,
+            c"forward_entry_copy",
+        )?
+    {
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+        changed = true;
+    }
+    let sink = if options.level >= 3 && context.program().target == Target::Linux {
+        &super::code_sinking_cpp::SINK_BRANCH_VALUES
+    } else {
+        &SINK_VALUES
+    };
+    changed = run_pass(context, sink, c"sink_values")? || changed;
     changed = crate::compat::cpp_try!(run_pass(
         context,
         &SCHEDULE_INTEGER_VALUES,
@@ -1633,11 +1819,13 @@ fn finish_optimization_passes(
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
         changed = true;
     }
-    changed = crate::compat::cpp_try!(run_pass(
-        context,
-        &HOLD_LOOP_LITERALS,
-        c"hold_loop_literals",
-    )) || changed;
+    let hold_literals = if options.level >= 3 {
+        &super::loop_literals_cpp::HOLD_LOOP_LITERALS_O3
+    } else {
+        &HOLD_LOOP_LITERALS
+    };
+    changed = crate::compat::cpp_try!(run_pass(context, hold_literals, c"hold_loop_literals",))
+        || changed;
     changed = crate::compat::cpp_try!(run_pass(
         context,
         &ISSUE_LONG_LATENCY,
@@ -1656,17 +1844,16 @@ fn finish_optimization_passes(
         changed = true;
     }
     if run_pass(context, &LOAD_VECTOR_LITERALS, c"load_vector_literals")? {
-        let sym_len = context.program().symbols.len();
-        if let Some(nw) = context.nounwind_mut() {
-            vector::resize(nw, sym_len, 0)?;
-        }
-        if let Some(uw) = context.unwritten_mut() {
-            vector::resize(uw, sym_len, 0)?;
-        }
+        resize_symbol_facts(context)?;
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;
     }
-    if options.level >= 2 && run_pass(context, &JOIN_BRANCH_TESTS, c"join_branch_tests")? {
+    let join_tests = if options.level >= 3 && !options.minimize_size {
+        &JOIN_BRANCH_TESTS_O3
+    } else {
+        &JOIN_BRANCH_TESTS
+    };
+    if options.level >= 2 && run_pass(context, join_tests, c"join_branch_tests")? {
         run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
         changed = true;
@@ -1675,15 +1862,57 @@ fn finish_optimization_passes(
         && !options.minimize_size
         && copies_code(context)
         && context.program().target == Target::Linux
+        && run_pass(
+            context,
+            &super::copy_coalescing_cpp::SPLIT_RESULT_STORES,
+            c"split_result_stores",
+        )?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        changed = true;
+    }
+    if options.level >= 3
+        && !options.minimize_size
+        && copies_code(context)
+        && context.program().target == Target::Linux
         && run_pass(context, &GUARD_SPARSE_SWITCHES, c"guard_sparse_switches")?
     {
-        let sym_len = context.program().symbols.len();
-        if let Some(nw) = context.nounwind_mut() {
-            vector::resize(nw, sym_len, 0)?;
-        }
-        if let Some(uw) = context.unwritten_mut() {
-            vector::resize(uw, sym_len, 0)?;
-        }
+        resize_symbol_facts(context)?;
+        changed = true;
+    }
+    if options.level >= 3
+        && run_pass(
+            context,
+            &super::cfg_cleanup_cpp::MERGE_COLD_TRAPS,
+            c"merge_cold_traps",
+        )?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        changed = true;
+    }
+    if options.level >= 3
+        && context.body.slots.len() >= 2
+        && run_pass(
+            context,
+            &super::slot_promotion_cpp::SHARE_NONESCAPING_SLOTS,
+            c"share_nonescaping_slots",
+        )?
+    {
+        changed = true;
+    }
+    if options.level >= 3 && run_pass(context, &super::cfg_cleanup_cpp::TAIL_MERGE, c"tail_merge")?
+    {
+        run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
+        changed = true;
+    }
+    if had_loops
+        && options.level >= 3
+        && run_pass(
+            context,
+            &super::strength_reduction_cpp::SINK_HEADER_STEPS,
+            c"sink_header_steps",
+        )?
+    {
         changed = true;
     }
     if !changed {
@@ -1930,6 +2159,166 @@ fn finish_exception_effects(
     Ok(())
 }
 
+fn inline_program(
+    program: &mut Program,
+    options: &OptimizerOptions,
+    stats: &mut OptimizerStats,
+    budgets: &mut super::inliner_h::InlineBudgets,
+    (original, unrolled): (&mut Vec<u32>, &mut Vec<u32>),
+    facts: InlineFacts<'_>,
+) -> Result<(), StringError> {
+    let level = options.level;
+    let InlineFacts {
+        nounwind,
+        unwritten,
+        sealed,
+        return_table_names,
+        callback_error,
+    } = facts;
+    if level >= 3 {
+        crate::compat::cpp_try!(super::interprocedural_cpp::propagate_cold_functions(
+            program
+        ));
+        // Collapse duplicate early-exit drop ladders (e.g. repeated `?` /
+        // destructor chains) before the first inline wave expands leaf
+        // destructors (`Vec::drop` / `free`) into every exit path.
+        for index in 0..program.order.len() {
+            let symbol = program.order[index];
+            let record = program.symbols[symbol as usize];
+            if record.kind != SymbolKind::FunctionDefinition {
+                continue;
+            }
+            let eligible = program.functions[record.detail as usize]
+                .body
+                .get()
+                .is_some_and(|b| b.layout.len() >= 4 && b.code_labels.is_empty());
+            if !eligible {
+                continue;
+            }
+            let mut owned_context = DetachedContext::new(program, symbol, stats, level);
+            with_context_pool(|pool| -> Result<(), StringError> {
+                let pooled = PooledContext::new(&mut owned_context, pool);
+                let context = &mut *pooled.context;
+                enable_verify(context, options);
+                let (merged, created_slot) =
+                    crate::compat::cpp_try!(super::cfg_cleanup_cpp::tail_merge_pre_inline(context));
+                if merged {
+                    crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
+                }
+                if created_slot {
+                    crate::compat::cpp_try!(run_pass(context, &PROMOTE_SLOTS, c"promote_slots"));
+                    crate::compat::cpp_try!(run_pass(
+                        context,
+                        &REMOVE_DEAD_CODE,
+                        c"remove_dead_code"
+                    ));
+                }
+                Ok(())
+            })?;
+        }
+    }
+    simplify_inline_wave(
+        program,
+        options,
+        stats,
+        super::inliner_h::InlineWave::Ordinary,
+        budgets,
+        (original, unrolled),
+        InlineFacts {
+            nounwind,
+            unwritten,
+            sealed,
+            return_table_names,
+            callback_error,
+        },
+    )?;
+    prune_unreachable(program, stats, false, true)?;
+    if level >= 2 && !options.minimize_size {
+        crate::compat::cpp_try!(super::virtual_calls_cpp::speculate_virtual_calls(
+            program, stats
+        ));
+    }
+    if level >= 2
+        && !options.minimize_size
+        && crate::compat::cpp_try!(super::interprocedural_cpp::copy_for_callees(program, stats))
+    {
+        crate::compat::cpp_try!(vector::resize(original, program.symbols.len(), 0u32,));
+        crate::compat::cpp_try!(vector::resize(nounwind, program.symbols.len(), 0u8,));
+    }
+    simplify_inline_wave(
+        program,
+        options,
+        stats,
+        super::inliner_h::InlineWave::Once,
+        budgets,
+        (original, unrolled),
+        InlineFacts {
+            nounwind,
+            unwritten,
+            sealed,
+            return_table_names,
+            callback_error,
+        },
+    )?;
+    prune_unreachable(program, stats, false, true)?;
+    if level >= 3 && !options.minimize_size && program.target == Target::Linux {
+        super::interprocedural_h::share_query_misses(
+            program,
+            |p, s, body| compact_body(p.debug.get_mut(), s, body),
+            |p, s| {
+                simplify_function(
+                    p,
+                    s,
+                    stats,
+                    options,
+                    (nounwind, unwritten, sealed),
+                    return_table_names,
+                    unrolled,
+                )
+            },
+        )?;
+    }
+    simplify_inline_wave(
+        program,
+        options,
+        stats,
+        super::inliner_h::InlineWave::Late,
+        budgets,
+        (original, unrolled),
+        InlineFacts {
+            nounwind,
+            unwritten,
+            sealed,
+            return_table_names,
+            callback_error,
+        },
+    )?;
+    if level >= 3 && !options.minimize_size && !super::target_model_h::is_wasm(program.target) {
+        // Every size and profitability decision is made. A private
+        // function that still has one call can move into it: the
+        // merged caller is not copied again and the original goes
+        // away, whatever the two sizes are.
+        prune_unreachable(program, stats, false, true)?;
+        budgets.absorb_single = true;
+        simplify_inline_wave(
+            program,
+            options,
+            stats,
+            super::inliner_h::InlineWave::Once,
+            budgets,
+            (original, unrolled),
+            InlineFacts {
+                nounwind,
+                unwritten,
+                sealed,
+                return_table_names,
+                callback_error,
+            },
+        )?;
+    }
+
+    Ok(())
+}
 pub fn optimize_program(
     program: &mut Program,
     options: &OptimizerOptions,
@@ -1969,78 +2358,12 @@ pub fn optimize_program(
             // a possible diagnostic string exception separately while the wave
             // unwinds, then propagate the original typed exception unchanged.
             let mut callback_error = None;
-            simplify_inline_wave(
+            inline_program(
                 program,
                 options,
                 stats,
-                super::inliner_h::InlineWave::Ordinary,
                 &mut budgets,
-                (&original, &mut unrolled),
-                InlineFacts {
-                    nounwind: &mut nounwind,
-                    unwritten: &mut unwritten,
-                    sealed: &sealed,
-                    return_table_names: &mut return_table_names,
-                    callback_error: &mut callback_error,
-                },
-            )?;
-            prune_unreachable(program, stats, false, true)?;
-            if level >= 2 && !options.minimize_size {
-                crate::compat::cpp_try!(super::virtual_calls_cpp::speculate_virtual_calls(
-                    program, stats
-                ));
-            }
-            if level >= 2
-                && !options.minimize_size
-                && crate::compat::cpp_try!(super::interprocedural_cpp::copy_for_callees(
-                    program, stats
-                ))
-            {
-                crate::compat::cpp_try!(
-                    vector::resize(&mut original, program.symbols.len(), 0u32,)
-                );
-                crate::compat::cpp_try!(vector::resize(&mut nounwind, program.symbols.len(), 0u8,));
-            }
-            simplify_inline_wave(
-                program,
-                options,
-                stats,
-                super::inliner_h::InlineWave::Once,
-                &mut budgets,
-                (&original, &mut unrolled),
-                InlineFacts {
-                    nounwind: &mut nounwind,
-                    unwritten: &mut unwritten,
-                    sealed: &sealed,
-                    return_table_names: &mut return_table_names,
-                    callback_error: &mut callback_error,
-                },
-            )?;
-            prune_unreachable(program, stats, false, true)?;
-            if level >= 3 && !options.minimize_size && program.target == Target::Linux {
-                super::interprocedural_h::share_query_misses(
-                    program,
-                    |p, s, body| compact_body(p.debug.get_mut(), s, body),
-                    |p, s| {
-                        simplify_function(
-                            p,
-                            s,
-                            stats,
-                            options,
-                            (&mut nounwind, &mut unwritten, &sealed),
-                            &mut return_table_names,
-                            &mut unrolled,
-                        )
-                    },
-                )?;
-            }
-            simplify_inline_wave(
-                program,
-                options,
-                stats,
-                super::inliner_h::InlineWave::Late,
-                &mut budgets,
-                (&original, &mut unrolled),
+                (&mut original, &mut unrolled),
                 InlineFacts {
                     nounwind: &mut nounwind,
                     unwritten: &mut unwritten,
@@ -2086,17 +2409,30 @@ pub fn optimize_program(
             }
             prune_unreachable(program, stats, false, true)?;
             if level >= 3 && !options.minimize_size && program.target == Target::Linux {
-                super::interprocedural_h::scalarize_private_snapshots(program, |p, s| {
-                    simplify_function(
-                        p,
-                        s,
-                        stats,
-                        options,
-                        (&mut nounwind, &mut unwritten, &sealed),
-                        &mut return_table_names,
-                        &mut unrolled,
-                    )
-                })?;
+                super::interprocedural_h::scalarize_private_snapshots(
+                    program,
+                    |p, s, caller_only| {
+                        if caller_only
+                            && p.functions[p.symbols[s as usize].detail as usize]
+                                .body
+                                .get()
+                                .expect("snapshot caller has a body")
+                                .code_labels
+                                .is_empty()
+                        {
+                            return simplify_snapshot_caller(p, s, stats, options);
+                        }
+                        simplify_function(
+                            p,
+                            s,
+                            stats,
+                            options,
+                            (&mut nounwind, &mut unwritten, &sealed),
+                            &mut return_table_names,
+                            &mut unrolled,
+                        )
+                    },
+                )?;
             }
             if level >= 2 {
                 let specialize = |p: &mut Program,
@@ -2127,8 +2463,16 @@ pub fn optimize_program(
                     prune_unreachable(program, stats, false, true)?;
                 }
             }
+            if level >= 3 {
+                crate::compat::cpp_try!(super::interprocedural_cpp::propagate_cold_functions(
+                    program
+                ));
+            }
             if level >= 2 {
-                crate::compat::cpp_try!(super::interprocedural_cpp::infer_function_memory(program));
+                crate::compat::cpp_try!(super::interprocedural_cpp::infer_function_memory_with(
+                    program,
+                    level >= 3,
+                ));
             }
             let moved_late = level >= 2
                 && crate::compat::cpp_try!(super::static_init_cpp::initialize_statically(
@@ -2345,7 +2689,7 @@ fn finish_program_optimization(
                             c"sink_counter_steps"
                         )))
                         || changed;
-                    changed = crate::compat::cpp_try!(narrow_fields(context)) || changed;
+                    changed = crate::compat::cpp_try!(narrow_fields(context, false)) || changed;
                     if changed {
                         crate::compat::cpp_try!(context.compact_body());
                     }

@@ -1,0 +1,12 @@
+# explicit-outcomes
+# The third test of each pair is decided by the two outcomes before it,
+# an order in the other signedness is still tested, and "below or equal"
+# is one compare.
+none(cmp ugt) in @order
+none(branch) in @order
+none(cmp lt) in @signed_order
+none(branch) in @signed_order
+has(cmp gt) in @mixed
+has(cmp ule) in @search ^loop
+none(binary or) in @search
+none(cmp eq) in @search

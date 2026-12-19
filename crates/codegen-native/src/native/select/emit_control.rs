@@ -113,6 +113,22 @@ impl<'q> Selecting<'q> {
                         (1u64 << (8 * original)) - 1
                     };
                     let mask = b.imm as u64 & all;
+                    // A one-bit sign mask needs the same flags as a
+                    // comparison with zero. Keep that comparison explicit
+                    // so a preceding zero branch can supply them too.
+                    if self.state_.level_ >= 3
+                        && !self.state_.i386_
+                        && a.kind == OperandKind::Reg
+                        && mask == (all >> 1) + 1
+                    {
+                        crate::compat::cpp_try!(self.emit2(
+                            Op::Cmp,
+                            test_type.kind(),
+                            a,
+                            Operand::make_imm(0, 0)
+                        ));
+                        return Ok(if set { CC_S } else { CC_NS });
+                    }
                     if mask != 0 {
                         let mut offset = if a.kind == OperandKind::Mem && folded_memory {
                             mask.trailing_zeros() / 8
@@ -398,6 +414,8 @@ impl<'q> Selecting<'q> {
             != 0;
         self.out().align_loops =
             self.state_.level_ >= 2 && !self.output().cold && !self.state_.code16gcc_;
+        self.out().o3_layout =
+            self.state_.level_ >= 3 && !self.output().cold && !self.state_.code16gcc_;
         let signature = self.signature();
         crate::compat::cpp_try!(self.classify_signature(signature));
         self.state_.excluded_ = 0;
@@ -541,8 +559,10 @@ impl<'q> Selecting<'q> {
             merge_constant_stores(self.out());
             crate::compat::cpp_try!(forward_return_slots(self.out()));
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
-            fuse_copies_into_lea(self.out());
-            fuse_adds_and_extensions(self.out());
+            let o2_plus = self.state_.level_ >= 2;
+            fuse_copies_into_lea(self.out(), o2_plus);
+            let returns = self.state_.level_ >= 3 && !self.state_.i386_;
+            fuse_adds_and_extensions(self.out(), returns, o2_plus);
             drop_redundant_tests(self.out(), false);
             crate::compat::cpp_try!(drop_redundant_copies(self.out()));
             fold_call_targets(self.out());
@@ -555,8 +575,15 @@ impl<'q> Selecting<'q> {
                     crate::compat::cpp_try!(forward_frame_copies(out, &state.frame_objects_));
                 }
                 let (out, state) = self.out_state();
-                let dead =
+                let mut dead =
                     crate::compat::cpp_try!(drop_dead_frame_stores(out, &state.frame_objects_));
+                if state.level_ >= 3 && !state.i386_ && drop_dead_gpr_writes(out) != 0 {
+                    crate::compat::cpp_try!(forward_home_reloads(out));
+                    dead = dead.wrapping_add(crate::compat::cpp_try!(drop_dead_frame_stores(
+                        out,
+                        &state.frame_objects_
+                    )));
+                }
                 #[cfg(not(feature = "telemetry-off"))]
                 {
                     self.stats().dead_frame_stores =
@@ -566,6 +593,8 @@ impl<'q> Selecting<'q> {
                 {
                     self.stats().dead_frame_stores.add_value(dead as u64);
                 }
+            } else if self.state_.level_ >= 3 && !self.state_.i386_ {
+                drop_dead_gpr_writes(self.out());
             }
             if !self.state_.i386_ {
                 drop_unused_frame(self.out());
@@ -574,8 +603,9 @@ impl<'q> Selecting<'q> {
                 let shared = if self.state_.returns_twice_ {
                     0
                 } else {
+                    let o3 = self.state_.level_ >= 3;
                     let (out, state) = self.out_state();
-                    share_frame_objects(out, &mut state.frame_objects_)?
+                    share_frame_objects(out, &mut state.frame_objects_, o3)?
                 };
                 #[cfg(not(feature = "telemetry-off"))]
                 {
@@ -604,7 +634,8 @@ impl<'q> Selecting<'q> {
         }
         if self.state_.level_ >= 1 && !self.body().code_labels.is_empty() {
             merge_constant_stores(self.out());
-            fuse_copies_into_lea(self.out());
+            let o2_plus = self.state_.level_ >= 2;
+            fuse_copies_into_lea(self.out(), o2_plus);
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
             drop_redundant_tests(self.out(), false);
             crate::compat::cpp_try!(drop_redundant_copies(self.out()));
@@ -1395,13 +1426,25 @@ impl<'q> Selecting<'q> {
             } else {
                 ty.kind()
             };
-            crate::compat::cpp_try!(self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0),));
+            // A live boolean needs its own register, but SETcc and MOVZX
+            // both leave the flags from its comparison intact.
+            let mut jump = CC_NE;
+            if boolean
+                && c.kind == OperandKind::Reg
+                && let Some(cc) = self.materialized_condition(c.reg)
+            {
+                jump = cc;
+            } else if ty.kind() == TypeKind::I1 && c.kind == OperandKind::Mem {
+                self.emit2(Op::Test, TypeKind::U8, c, Operand::make_imm(1, 0))?;
+            } else {
+                self.emit2(Op::Cmp, tested, c, Operand::make_imm(0, 0))?;
+            }
             crate::compat::cpp_try!(self.emit1(
                 Op::Jcc,
                 TypeKind::Void,
                 Operand::make_label(on_true),
             ))
-            .sub = CC_NE.0;
+            .sub = jump.0;
             crate::compat::cpp_try!(self.emit1(
                 Op::Jmp,
                 TypeKind::Void,
@@ -1410,6 +1453,19 @@ impl<'q> Selecting<'q> {
             Ok(())
         }
     }
+    pub(super) fn materialized_condition(&self, reg: Reg) -> Option<Cond> {
+        let f = self.output();
+        let block = f.blocks.last()?;
+        let ops = &f.insts[block.first as usize..];
+        let (last, prefix) = ops.split_last()?;
+        let (set, source) = if last.opcode() == Op::Movzx && last.ops[0].reg == reg {
+            (prefix.last()?, last.ops[1].reg)
+        } else {
+            (last, reg)
+        };
+        (set.opcode() == Op::Setcc && set.ops[0].reg == source).then_some(Cond(set.sub))
+    }
+
     pub fn emit_compare_jump(
         &mut self,
         compare: &Instruction,
@@ -1842,18 +1898,42 @@ impl<'q> Selecting<'q> {
             ));
             return Ok(true);
         }
+        let bit_target_limit = if self.state_.level_ >= 3 && !self.state_.i386_ {
+            4
+        } else {
+            kBitTestTargets
+        };
         let mut clusters = Vec::<CaseCluster>::new();
         let mut targets = Vec::<u32>::new();
         crate::compat::cpp_try!(cluster_switch_cases(
             &mut cases,
             &mut clusters,
             &mut targets,
-            kBitTestTargets
+            bit_target_limit
         ));
         let low = cases.first().must().0;
         let high = cases.last().must().0;
         let span = (high as u64).wrapping_sub(low as u64);
+        let prefer_bit_test = if self.state_.level_ >= 3 && !self.state_.i386_ && span < 64 {
+            if targets.len() <= 3 {
+                true
+            } else if targets.len() == 4 {
+                let mut non_singletons = 0u32;
+                for &t in &targets {
+                    let count = cases.iter().filter(|&&(_, ct)| ct == t).count();
+                    if count > 1 {
+                        non_singletons += 1;
+                    }
+                }
+                non_singletons <= 2
+            } else {
+                false
+            }
+        } else {
+            false
+        };
         if self.state_.jump_tables_
+            && !prefer_bit_test
             && native_table(&cases, clusters.len() as u32, targets.len() as u32)
             && fits_i32(low)
         {
@@ -1979,6 +2059,11 @@ impl<'q> Selecting<'q> {
         let (mut wfirst, mut wpast) = (clusters.len(), clusters.len());
         let mut best = 0;
         let mut best_cover = 0;
+        let bit_target_limit = if self.state_.level_ >= 3 && !self.state_.i386_ {
+            4
+        } else {
+            kBitTestTargets
+        };
         for i in 0..clusters.len() {
             let mut seen = Vec::<u32>::new();
             let mut own = 0i32;
@@ -1986,7 +2071,7 @@ impl<'q> Selecting<'q> {
             let mut k = i;
             while k < clusters.len() && clusters[k].hi.wrapping_sub(clusters[i].lo) < 64 {
                 if !seen.contains(&clusters[k].target) {
-                    if seen.len() == kBitTestTargets as usize {
+                    if seen.len() == bit_target_limit as usize {
                         break;
                     }
                     crate::compat::cpp_try!(vector::push(&mut seen, clusters[k].target,));
@@ -2229,19 +2314,30 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(jump(self, CC_A, node.mir));
             for m in 0..self.state_.switches_.trees[index].masks.len() {
                 let m = self.state_.switches_.trees[index].masks[m];
-                crate::compat::cpp_try!(self.emit2(
-                    Op::Mov,
-                    TypeKind::I64,
-                    Operand::make_reg(self.state_.emit_scratch_),
-                    imm(m.0 as i64),
-                ));
-                crate::compat::cpp_try!(self.emit2(
-                    Op::Bt,
-                    TypeKind::I64,
-                    Operand::make_reg(self.state_.emit_scratch_),
-                    Operand::make_reg(r),
-                ));
-                crate::compat::cpp_try!(jump(self, CC_B, m.1));
+                if self.state_.level_ >= 3 && !self.state_.i386_ && m.0.is_power_of_two() {
+                    let bit = m.0.trailing_zeros() as i64;
+                    crate::compat::cpp_try!(self.emit2(
+                        Op::Cmp,
+                        index_kind,
+                        Operand::make_reg(r),
+                        imm(bit),
+                    ));
+                    crate::compat::cpp_try!(jump(self, CC_E, m.1));
+                } else {
+                    crate::compat::cpp_try!(self.emit2(
+                        Op::Mov,
+                        TypeKind::I64,
+                        Operand::make_reg(self.state_.emit_scratch_),
+                        imm(m.0 as i64),
+                    ));
+                    crate::compat::cpp_try!(self.emit2(
+                        Op::Bt,
+                        TypeKind::I64,
+                        Operand::make_reg(self.state_.emit_scratch_),
+                        Operand::make_reg(r),
+                    ));
+                    crate::compat::cpp_try!(jump(self, CC_B, m.1));
+                }
             }
             crate::compat::cpp_try!(self.emit1(
                 Op::Jmp,
@@ -2308,19 +2404,30 @@ impl<'q> Selecting<'q> {
             }
             for m in 0..self.state_.switches_.trees[index].masks.len() {
                 let m = self.state_.switches_.trees[index].masks[m];
-                crate::compat::cpp_try!(self.emit2(
-                    Op::Mov,
-                    TypeKind::I64,
-                    Operand::make_reg(self.state_.emit_scratch_),
-                    imm(m.0 as i64),
-                ));
-                crate::compat::cpp_try!(self.emit2(
-                    Op::Bt,
-                    TypeKind::I64,
-                    Operand::make_reg(self.state_.emit_scratch_),
-                    Operand::make_reg(r),
-                ));
-                crate::compat::cpp_try!(jump(self, CC_B, m.1));
+                if self.state_.level_ >= 3 && !self.state_.i386_ && m.0.is_power_of_two() {
+                    let bit = m.0.trailing_zeros() as i64;
+                    crate::compat::cpp_try!(self.emit2(
+                        Op::Cmp,
+                        index_kind,
+                        Operand::make_reg(r),
+                        imm(bit),
+                    ));
+                    crate::compat::cpp_try!(jump(self, CC_E, m.1));
+                } else {
+                    crate::compat::cpp_try!(self.emit2(
+                        Op::Mov,
+                        TypeKind::I64,
+                        Operand::make_reg(self.state_.emit_scratch_),
+                        imm(m.0 as i64),
+                    ));
+                    crate::compat::cpp_try!(self.emit2(
+                        Op::Bt,
+                        TypeKind::I64,
+                        Operand::make_reg(self.state_.emit_scratch_),
+                        Operand::make_reg(r),
+                    ));
+                    crate::compat::cpp_try!(jump(self, CC_B, m.1));
+                }
             }
         }
         crate::compat::cpp_try!(

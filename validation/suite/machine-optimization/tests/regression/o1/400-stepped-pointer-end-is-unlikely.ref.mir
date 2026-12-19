@@ -68,8 +68,8 @@ function @main
     epilogues duplicated
     preserve rbx
     slot $data -> [rbp-128] : obj<48x4>
-    slot $flat -> [rbp-48] : obj<48x4>
-    slot $map -> [rbp-80] : obj<32x8>
+    slot $flat -> [rbp-80] : obj<48x4>
+    slot $map -> [rbp-32] : obj<32x8>
 
   block ^entry
     lea rcx, [rbp-128]
@@ -78,26 +78,26 @@ function @main
   block ^fill
     lea.i32 rdx, [rax+rax*2]
     store.i32 [rcx+rax*4], rdx
-    store.i32 [rbp+rax*4-48], rdx
+    store.i32 [rbp+rax*4-80], rdx
     add rax, 1
     cmp.i64 rax, 12
     jb ^fill
 
   block ^link
-    store.ptr [rbp-80], rcx
+    store.ptr [rbp-32], rcx
     lea rax, [rcx+16]
-    store.ptr [rbp-72], rax
+    store.ptr [rbp-24], rax
     lea rcx, [rcx+32]
-    store.ptr [rbp-64], rcx
-    store.ptr [rbp-56], 0
-    lea rdi, [rbp-80]
-    lea rsi, [rbp-48]
+    store.ptr [rbp-16], rcx
+    store.ptr [rbp-8], 0
+    lea rdi, [rbp-32]
+    lea rsi, [rbp-80]
     mov rdx, 12
     call @same [args=(rdx,rsi,rdi)]
     zext.i32 rbx, rax
-    store.i32 [rbp-12], 5
-    lea rdi, [rbp-80]
-    lea rsi, [rbp-48]
+    store.i32 [rbp-44], 5
+    lea rdi, [rbp-32]
+    lea rsi, [rbp-80]
     mov rdx, 12
     call @same [args=(rdx,rsi,rdi)]
     imul.i32 rbx, 2

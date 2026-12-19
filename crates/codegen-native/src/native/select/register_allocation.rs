@@ -34,6 +34,37 @@ fn commutes(inst: &Instruction) -> bool {
 }
 
 impl<'q> Selecting<'q> {
+    fn unwrap_folded_int_convert(&self, mut v: Value) -> Value {
+        let body = self.body();
+        for _ in 0..4 {
+            if v.kind != ValueKind::Temp
+                || v.index < body.parameter_count
+                || (self.state_.temps_[v.index as usize].flags & TF_FOLDED) == 0
+            {
+                break;
+            }
+            let def = body.temps[v.index as usize].def;
+            if def == kNoId {
+                break;
+            }
+            let inst = &body.instructions[def as usize];
+            if inst.op != Opcode::Convert
+                || !matches!(
+                    ConvertOp(inst.sub),
+                    ConvertOp::ZExt | ConvertOp::SExt | ConvertOp::Trunc
+                )
+                || !inst.r#type.is_integer()
+                || inst.r#type.kind() == TypeKind::I128
+                || !convert_source_type(inst).is_integer()
+                || convert_source_type(inst).kind() == TypeKind::I128
+            {
+                break;
+            }
+            v = self.resolve(inst.ops[0]);
+        }
+        v
+    }
+
     pub fn hint_chain(&mut self, mut v: Value, b: u32, reg: Reg, firm: bool) {
         {
             let body = self.body();
@@ -74,11 +105,26 @@ impl<'q> Selecting<'q> {
                     {
                         u = self.resolve(computed.ops[1]);
                     }
+                } else if self.state_.level_ >= 3
+                    && computed.op == Opcode::Binary
+                    && matches!(self.state_.rotate_[v.index as usize], 1..=63)
+                {
+                    let first = self.resolve(computed.ops[0]);
+                    if first.kind != ValueKind::Temp
+                        || body.temps[first.index as usize].def == kNoId
+                    {
+                        return;
+                    }
+                    let shift = &body.instructions[body.temps[first.index as usize].def as usize];
+                    u = self.resolve(shift.ops[0]);
                 } else {
                     if !ties_first_operand(computed) {
                         return;
                     }
                     u = self.resolve(computed.ops[0]);
+                }
+                if self.state_.level_ >= 3 {
+                    u = self.unwrap_folded_int_convert(u);
                 }
                 if u.kind == ValueKind::Temp
                     && self.state_.temps_[u.index as usize].flags & TF_FOLDED != 0
@@ -91,6 +137,9 @@ impl<'q> Selecting<'q> {
                             || self.state_.temps_[u.index as usize].flags & TF_GLOBAL != 0)
                 {
                     u = self.resolve(computed.ops[1]);
+                    if self.state_.level_ >= 3 {
+                        u = self.unwrap_folded_int_convert(u);
+                    }
                 }
                 if u.kind != ValueKind::Temp
                     || self.state_.temps_[u.index as usize].last != self.state_.pos_[def as usize]
@@ -1146,12 +1195,48 @@ impl<'q> Selecting<'q> {
                 let address = self.state_.temps_[first.index as usize];
                 if address.flags & TF_LAZY != 0 && address.addr != kNoId {
                     let expr = self.state_.addrs_[address.addr as usize];
-                    return (expr.kind == AddrKind::Temp && expr.base == from)
-                        || expr.index == from;
+                    if (expr.kind == AddrKind::Temp && expr.base == from) || expr.index == from {
+                        return true;
+                    }
+                    if self.state_.level_ >= 3
+                        && expr.index != kNoId
+                        && expr.index >= body.parameter_count
+                        && self.state_.temps_[expr.index as usize].flags & TF_FOLDED != 0
+                    {
+                        let idx_def = body.temps[expr.index as usize].def;
+                        if idx_def != kNoId {
+                            let conv = &body.instructions[idx_def as usize];
+                            if conv.op == Opcode::Convert
+                                && self.resolve(conv.ops[0]) == Value::temp(from)
+                            {
+                                return true;
+                            }
+                        }
+                    }
                 }
                 return false;
             }
-            if first.kind != ValueKind::Temp || first.index != from {
+            // A constant rotate reads the common source of its two
+            // folded shifts. It can overwrite that source at its last use.
+            if self.state_.level_ >= 3
+                && inst.op == Opcode::Binary
+                && matches!(self.state_.rotate_[g as usize], 1..=63)
+            {
+                let shift = &body.instructions[body.temps[first.index as usize].def as usize];
+                return self.resolve(shift.ops[0]) == Value::temp(from);
+            }
+            let eff_first = if self.state_.level_ >= 3 {
+                self.unwrap_folded_int_convert(first)
+            } else {
+                first
+            };
+            let matches_first = eff_first.kind == ValueKind::Temp && eff_first.index == from;
+            let matches_second =
+                self.state_.level_ >= 3 && inst.op == Opcode::Binary && commutes(inst) && {
+                    let second = self.unwrap_folded_int_convert(self.resolve(inst.ops[1]));
+                    second.kind == ValueKind::Temp && second.index == from
+                };
+            if !matches_first && !matches_second {
                 return false;
             }
             if inst.op == Opcode::Convert {
@@ -1165,19 +1250,28 @@ impl<'q> Selecting<'q> {
                 return false;
             }
             if inst.op == Opcode::Vector {
+                if self.state_.level_ >= 3 && matches_first {
+                    return true;
+                }
                 let second = self.resolve(inst.ops[1]);
                 return !(second.kind == ValueKind::Temp && second.index == from);
             }
             if inst.op == Opcode::Binary {
                 let op = BinaryOp(inst.sub);
-                let second = self.resolve(inst.ops[1]);
-                if (!inst.r#type.is_float()
+                let second = if self.state_.level_ >= 3 {
+                    self.unwrap_folded_int_convert(self.resolve(inst.ops[1]))
+                } else {
+                    self.resolve(inst.ops[1])
+                };
+                if !inst.r#type.is_float()
                     && (op == BinaryOp::Div
                         || op == BinaryOp::Mod
                         || op == BinaryOp::UDiv
-                        || op == BinaryOp::UMod))
-                    || (second.kind == ValueKind::Temp && second.index == from)
+                        || op == BinaryOp::UMod)
                 {
+                    return false;
+                }
+                if matches_first && second.kind == ValueKind::Temp && second.index == from {
                     return false;
                 }
             }
@@ -1446,7 +1540,7 @@ impl<'q> Selecting<'q> {
         crate::compat::cpp_try!(self.loop_depths());
         crate::compat::cpp_try!(self.collect_uses(&index));
         crate::compat::cpp_try!(self.live_ranges());
-        crate::compat::cpp_try!(self.assign_registers());
+        crate::compat::cpp_try!(self.assign_registers(&index));
         crate::compat::cpp_try!(self.emission_facts());
         Ok(())
     }
@@ -1465,14 +1559,9 @@ struct WebAssignments<'w> {
 }
 
 impl<'q> Selecting<'q> {
-    pub fn assign_registers(&mut self) -> Result<(), Error> {
+    fn assign_registers(&mut self, cand: &[i32]) -> Result<(), Error> {
         let body = self.body();
         let m = self.state_.ra_candidates_.len();
-        let mut cand = Vec::new();
-        crate::compat::cpp_try!(vector::resize(&mut cand, self.state_.temps_.len(), -1i32,));
-        for c in 0..m {
-            cand[self.state_.ra_candidates_[c] as usize] = c as i32;
-        }
         let mut webs = PhiWebs::default();
         crate::compat::cpp_try!(webs.reset(m as u32));
         let mut tie = Vec::new();
@@ -1481,7 +1570,7 @@ impl<'q> Selecting<'q> {
         crate::compat::cpp_try!(vector::resize(&mut arriving, m, kNoReg));
         crate::compat::cpp_try!(self.prepare_register_hints(
             body,
-            &cand,
+            cand,
             &mut webs,
             &mut tie,
             &mut arriving
@@ -1498,9 +1587,37 @@ impl<'q> Selecting<'q> {
                     + 1;
             }
         }
+        let level3 = self.state_.level_ >= 3;
+        let mut occ = Vec::new();
+        if level3 && m >= 2 {
+            crate::compat::cpp_try!(vector::resize(&mut occ, m, 1u64));
+            for c in 0..m {
+                let s = (span[c].max(1) as u64).saturating_mul(16);
+                let mut bit = 1u64 << ((63 - s.leading_zeros()) & !1);
+                let mut rem = s;
+                let mut root = 0u64;
+                while bit != 0 {
+                    let sum = root + bit;
+                    root >>= 1;
+                    if rem >= sum {
+                        rem -= sum;
+                        root += bit;
+                    }
+                    bit >>= 2;
+                }
+                occ[c] = root + 16;
+            }
+        }
         sort::sort(&mut order, |a, b| {
             let a = a as usize;
             let b = b as usize;
+            if level3 && m >= 2 {
+                let lhs = (self.state_.ra_freq_[a] as u128) * (occ[b] as u128);
+                let rhs = (self.state_.ra_freq_[b] as u128) * (occ[a] as u128);
+                if lhs != rhs {
+                    return lhs > rhs;
+                }
+            }
             if self.state_.ra_freq_[a] != self.state_.ra_freq_[b] {
                 self.state_.ra_freq_[a] > self.state_.ra_freq_[b]
             } else if span[a] != span[b] {
@@ -1513,9 +1630,7 @@ impl<'q> Selecting<'q> {
         let mut group_reg = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut group_reg, m, kNoReg));
         let mut split = Vec::new();
-        crate::compat::cpp_try!(vector::resize(&mut split, m, (0u32, 0u32)));
         let mut homed = Vec::new();
-        crate::compat::cpp_try!(LoopSplitter::reset(self.state_));
         let mut web_first = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut web_first, m + 1, 0u32));
         let mut web_members = Vec::new();
@@ -1543,7 +1658,7 @@ impl<'q> Selecting<'q> {
 
         let mut allocation = WebAssignments {
             body,
-            cand: &cand,
+            cand,
             arriving: &arriving,
             webs: &mut webs,
             group_reg: &mut group_reg,
@@ -1608,7 +1723,7 @@ impl<'q> Selecting<'q> {
         c: u32,
         tied: Reg,
         allocation: &mut WebAssignments<'_>,
-        split: &mut [(u32, u32)],
+        split: &mut Vec<(u32, u32)>,
         homed: &mut Vec<(u32, u32)>,
     ) -> Result<(), BadAlloc> {
         let body = allocation.body;
@@ -1628,6 +1743,12 @@ impl<'q> Selecting<'q> {
             }) + i32::from(self.state_.rbp_free_)
                 - i32::from(reserved_gprs(self.output()) != 0)
         };
+        // Most small functions fit without splitting. Build the split
+        // tables once, on the first failed assignment that can use them.
+        if reg == kNoReg && body.code_labels.is_empty() && split.is_empty() {
+            vector::resize(split, self.state_.ra_candidates_.len(), (0, 0))?;
+            LoopSplitter::reset(self.state_)?;
+        }
         let mut conflicts = Vec::new();
         let mut homes = false;
         let mut planned = body.code_labels.is_empty()
@@ -1933,6 +2054,18 @@ impl<'q> Selecting<'q> {
             self.state_.ra_freq_[c as usize] = weight;
             self.state_.ra_looped_[c as usize] = looped;
             let mut mate = kNoReg;
+            // When a loop carries an argument through to the result,
+            // prefer the result register to the incoming argument. The
+            // entry move replaces an exit move and frees the argument
+            // register for other values in the loop.
+            if self.state_.level_ >= 3
+                && looped != 0
+                && members
+                    .iter()
+                    .any(|&m| self.state_.ra_use_hint_[m as usize] == RAX)
+            {
+                mate = RAX;
+            }
             for &member in &members {
                 if mate != kNoReg {
                     break;

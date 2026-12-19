@@ -716,7 +716,7 @@ function @reads_inner() -> void [no_inline=yes] {
   block ^loop_exit_3:
     %cell = index f64 %r, %j
     store typed f64 %t25, %cell
-    %e = binary add i64 %j, %t26
+    %e = binary add i64 %j, 32
     %j1 = binary add i64 %j, 1
     %d = cmp lt i64 %e, 60
     branch %d, ^columns, ^done

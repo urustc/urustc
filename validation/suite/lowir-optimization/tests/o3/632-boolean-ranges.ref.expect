@@ -1,0 +1,11 @@
+# explicit-outcomes
+
+# At most one test each for digits, letters and underscore.
+count(cmp) <= 3 in @name
+none(select) in @name
+none(branch) in @name
+
+# Both signed bounds fit in a single interval test.
+count(cmp) <= 1 in @window
+none(select) in @window
+none(branch) in @window

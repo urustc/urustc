@@ -761,121 +761,77 @@ function @main
     mov rdi, @lt_f64
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 16
-    je ^pass1
-
-  block ^fail1
-    mov rax, 1
-    ret rax
+    jne ^fail1
 
   block ^pass1
     mov rdi, @le_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 20
-    je ^pass2
-
-  block ^fail2
-    mov rax, 2
-    ret rax
+    jne ^fail2
 
   block ^pass2
     mov rdi, @gt_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 8
-    je ^pass3
-
-  block ^fail3
-    mov rax, 3
-    ret rax
+    jne ^fail3
 
   block ^pass3
     mov rdi, @ge_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 12
-    je ^pass4
-
-  block ^fail4
-    mov rax, 4
-    ret rax
+    jne ^fail4
 
   block ^pass4
     mov rdi, @ult_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 19
-    je ^pass5
-
-  block ^fail5
-    mov rax, 5
-    ret rax
+    jne ^fail5
 
   block ^pass5
     mov rdi, @ule_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 23
-    je ^pass6
-
-  block ^fail6
-    mov rax, 6
-    ret rax
+    jne ^fail6
 
   block ^pass6
     mov rdi, @ugt_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 11
-    je ^pass7
-
-  block ^fail7
-    mov rax, 7
-    ret rax
+    jne ^fail7
 
   block ^pass7
     mov rdi, @uge_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 15
-    je ^pass8
-
-  block ^fail8
-    mov rax, 8
-    ret rax
+    jne ^fail8
 
   block ^pass8
     mov rdi, @eq_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 4
-    je ^pass9
-
-  block ^fail9
-    mov rax, 9
-    ret rax
+    jne ^fail9
 
   block ^pass9
     mov rdi, @ne_f64
     fmov.f64 xmm0, [rbp-8]
     call @table_f64 [args=(rdi,xmm0)]
     cmp.i64 rax, 27
-    je ^pass10
-
-  block ^fail10
-    mov rax, 10
-    ret rax
+    jne ^fail10
 
   block ^pass10
     mov rdi, @lt_f32
     fmov.f32 xmm0, [rbp-16]
     call @table_f32 [args=(rdi,xmm0)]
     cmp.i64 rax, 16
-    je ^pass11
-
-  block ^fail11
-    mov rax, 11
-    ret rax
+    jne ^fail11
 
   block ^pass11
     mov rdi, @le_f32
@@ -947,7 +903,11 @@ function @main
     call @by_flag [args=(rdi,xmm0,xmm1)]
     fcmp.f64 xmm0, 3.0
     jp ^fail21
-    jne ^fail21
+    je ^pass21
+
+  block ^fail21
+    mov rax, 21
+    ret rax
 
   block ^pass21
     mov rdi, 0
@@ -956,7 +916,11 @@ function @main
     call @by_flag [args=(rdi,xmm0,xmm1)]
     fcmp.f64 xmm0, 5.0
     jp ^fail22
-    jne ^fail22
+    je ^pass22
+
+  block ^fail22
+    mov rax, 22
+    ret rax
 
   block ^pass22
     fmov.f32 xmm0, 1.0f
@@ -966,7 +930,11 @@ function @main
     call @by_narrow_test [args=(xmm0,xmm1,xmm2,xmm3)]
     fcmp.f64 xmm0, 3.0
     jp ^fail23
-    jne ^fail23
+    je ^pass23
+
+  block ^fail23
+    mov rax, 23
+    ret rax
 
   block ^pass23
     fmov.f32 xmm0, [rbp-16]
@@ -976,7 +944,11 @@ function @main
     call @by_narrow_test [args=(xmm0,xmm1,xmm2,xmm3)]
     fcmp.f64 xmm0, 5.0
     jp ^fail24
-    jne ^fail24
+    je ^pass24
+
+  block ^fail24
+    mov rax, 24
+    ret rax
 
   block ^pass24
     mov rdi, -1
@@ -986,7 +958,11 @@ function @main
     call @by_integer_test [args=(rsi,rdi,xmm0,xmm1)]
     fcmp.f32 xmm0, 3.0f
     jp ^fail25
-    jne ^fail25
+    je ^pass25
+
+  block ^fail25
+    mov rax, 25
+    ret rax
 
   block ^pass25
     mov rdi, 0
@@ -996,7 +972,11 @@ function @main
     call @by_integer_test [args=(rsi,rdi,xmm0,xmm1)]
     fcmp.f32 xmm0, 5.0f
     jp ^fail26
-    jne ^fail26
+    je ^pass26
+
+  block ^fail26
+    mov rax, 26
+    ret rax
 
   block ^pass26
     fmov.f64 xmm0, 1.0
@@ -1129,30 +1109,6 @@ function @main
     mov rax, 27
     ret rax
 
-  block ^fail26
-    mov rax, 26
-    ret rax
-
-  block ^fail25
-    mov rax, 25
-    ret rax
-
-  block ^fail24
-    mov rax, 24
-    ret rax
-
-  block ^fail23
-    mov rax, 23
-    ret rax
-
-  block ^fail22
-    mov rax, 22
-    ret rax
-
-  block ^fail21
-    mov rax, 21
-    ret rax
-
   block ^fail20
     mov rax, 20
     ret rax
@@ -1187,4 +1143,48 @@ function @main
 
   block ^fail12
     mov rax, 12
+    ret rax
+
+  block ^fail11
+    mov rax, 11
+    ret rax
+
+  block ^fail10
+    mov rax, 10
+    ret rax
+
+  block ^fail9
+    mov rax, 9
+    ret rax
+
+  block ^fail8
+    mov rax, 8
+    ret rax
+
+  block ^fail7
+    mov rax, 7
+    ret rax
+
+  block ^fail6
+    mov rax, 6
+    ret rax
+
+  block ^fail5
+    mov rax, 5
+    ret rax
+
+  block ^fail4
+    mov rax, 4
+    ret rax
+
+  block ^fail3
+    mov rax, 3
+    ret rax
+
+  block ^fail2
+    mov rax, 2
+    ret rax
+
+  block ^fail1
+    mov rax, 1
     ret rax

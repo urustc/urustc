@@ -1,0 +1,36 @@
+function @hashbrown_rot26(%x : i64, %mask : i64) -> i64 {
+  block ^entry:
+    %l = binary shl i64 %x, 26
+    %r = binary ushr i64 %x, 38
+    %rot = binary or i64 %l, %r
+    %h1 = binary and i64 %mask, %rot
+    %h2 = binary ushr i64 %rot, 57
+    %sum = binary add i64 %h1, %h2
+    return i64 %sum
+}
+function @pmovmskb_wide_zero_test(%v : v128, %a : i32, %b : i32) -> i32 {
+  block ^entry:
+    %m32 = vector pmovmskb %v
+    %t2 = select i32 %m32, %a, %b
+    return i32 %t2
+}
+function @main() -> i32 [role=entry] {
+  slot $buf : obj<16x16>
+
+  block ^entry:
+    %bp = addr $buf
+    zeroinit 16x16 %bp
+    %b2 = index u8 %bp, 2
+    store u8 128, %b2
+    %v = load v128 %bp
+    %z = vector pzero
+    %m32_5 = vector pmovmskb %v
+    %t6 = select i32 %m32_5, 11, 22
+    %m32_7 = vector pmovmskb %z
+    %t8 = select i32 %m32_7, 11, 22
+    %c2 = cmp ne i32 %t6, 11
+    %c3 = cmp ne i32 %t8, 22
+    %e1 = binary or i1 %c2, %c3
+    %out = convert zext i32 i1 %e1
+    return i32 %out
+}

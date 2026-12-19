@@ -1,0 +1,28 @@
+function @widen(%value : i64, %count : i64) -> i128 [no_inline=yes] {
+  block ^entry:
+    %moved = binary shr i64 %value, %count
+    %t2 = binary shr i64 %moved, 63
+    %t3 = convert zext i128 i64 %moved
+    %t4 = convert zext i128 i64 %t2
+    %t5 = binary shl i128 %t4, 64
+    %t6 = binary or i128 %t3, %t5
+    return i128 %t6
+}
+function @scaled(%value : i64) -> i128 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary shr i64 %value, 63
+    %t2 = binary shl i64 %value, 1
+    %t3 = binary shl i64 %t1, 1
+    %t4 = binary ushr i64 %value, 63
+    %t5 = binary or i64 %t3, %t4
+    %t6 = convert zext i128 i64 %t2
+    %t7 = convert zext i128 i64 %t5
+    %t8 = binary shl i128 %t7, 64
+    %t9 = binary or i128 %t6, %t8
+    return i128 %t9
+}
+function @unsigned(%value : i64) -> i128 [no_inline=yes] {
+  block ^entry:
+    %t1 = convert zext i128 i64 %value
+    return i128 %t1
+}

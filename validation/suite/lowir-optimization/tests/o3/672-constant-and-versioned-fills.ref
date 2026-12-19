@@ -1,0 +1,313 @@
+declare function @__cppgm_builtin_memset(%arg0 : ptr, %arg1 : i32, %arg2 : i64) -> ptr [unwind=no, binding=strong, object=cppgm_builtin_memset]
+
+function @const_fill_collapse(%dst : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes_1 = binary shl i64 %n, 2
+    branch %bytes_1, ^fill_fast_1, ^inline_cont_2
+
+  block ^fill_fast_1:
+    %t2 = call ptr @__cppgm_builtin_memset(%dst, 255, %bytes_1)
+    jump ^inline_cont_2
+
+  block ^inline_cont_2:
+    return void
+}
+function @const_fill_cloned_literals(%dst : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes = binary mul i64 %n, 4
+    branch %bytes, ^fill_fast_1, ^exit
+
+  block ^fill_fast_1:
+    %t2 = call ptr @__cppgm_builtin_memset(%dst, 255, %bytes)
+    jump ^exit
+
+  block ^exit:
+    return void
+}
+function @runtime_fill_versioned(%dst : ptr, %n : i64, %v : u32) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes_1 = binary shl i64 %n, 2
+    %t2 = binary and i64 %bytes_1, -16
+    %t3 = index i8 %dst, %t2
+    branch %t2, ^fill_sized_1, ^loop_preheader_5
+
+  block ^fill_sized_1:
+    %t4 = cmp uge i64 %t2, 128
+    %t5 = convert zext i64 u32 %v
+    %t6 = binary mul i64 %t5, 4294967297
+    branch %t4, ^fill_same_2, ^wide_loop_4
+
+  block ^fill_same_2:
+    %t7 = binary and i64 %t6, 255
+    %t8 = binary mul i64 %t7, 72340172838076673
+    %t9 = cmp eq i64 %t6, %t8
+    branch %t9, ^fill_fast_3, ^wide_loop_4
+
+  block ^fill_fast_3:
+    %t10 = convert trunc i32 i64 %t7
+    %t11 = call ptr @__cppgm_builtin_memset(%dst, %t10, %t2)
+    jump ^loop_preheader_5
+
+  block ^wide_loop_4:
+    %t12 = phi ptr [^wide_loop_4: %t14, ^fill_sized_1: %dst, ^fill_same_2: %dst]
+    store i64 %t6, %t12
+    %t13 = index i8 %t12, 8
+    store i64 %t6, %t13
+    %t14 = index i8 %t12, 16
+    %t15 = cmp ne ptr %t3, %t14
+    branch %t15, ^wide_loop_4, ^loop_preheader_5
+
+  block ^loop_preheader_5:
+    %end_16 = index i8 %dst, %bytes_1
+    %more_17 = cmp ne ptr %end_16, %t3
+    branch %more_17, ^body_6, ^inline_cont_7
+
+  block ^body_6:
+    %t18 = phi ptr [^body_6: %next_19, ^loop_preheader_5: %t3]
+    store u32 %v, %t18
+    %next_19 = index i8 %t18, 4
+    %t20 = cmp ne ptr %end_16, %next_19
+    branch %t20, ^body_6, ^inline_cont_7
+
+  block ^inline_cont_7:
+    return void
+}
+function @non_repeated_const_fill(%dst : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes_1 = binary shl i64 %n, 2
+    %t2 = binary and i64 %bytes_1, -16
+    %t3 = index i8 %dst, %t2
+    branch %t2, ^loop_preheader_1, ^head_7
+
+  block ^loop_preheader_1:
+    %t4 = binary and i64 %bytes_1, -128
+    branch %t4, ^loop_preheader_2, ^wide_tail_5
+
+  block ^loop_preheader_2:
+    %t5 = copy i64 %dst
+    %t6 = binary add i64 %t5, %t4
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t7 = phi ptr [^loop_preheader_2: %dst, ^unrolled_3: %t23]
+    store i64 1311768465173141112, %t7
+    %t8 = index i8 %t7, 8
+    store i64 1311768465173141112, %t8
+    %t9 = index i8 %t7, 16
+    store i64 1311768465173141112, %t9
+    %t10 = index i8 %t7, 24
+    store i64 1311768465173141112, %t10
+    %t11 = index i8 %t7, 32
+    store i64 1311768465173141112, %t11
+    %t12 = index i8 %t7, 40
+    store i64 1311768465173141112, %t12
+    %t13 = index i8 %t7, 48
+    store i64 1311768465173141112, %t13
+    %t14 = index i8 %t7, 56
+    store i64 1311768465173141112, %t14
+    %t15 = index i8 %t7, 64
+    store i64 1311768465173141112, %t15
+    %t16 = index i8 %t7, 72
+    store i64 1311768465173141112, %t16
+    %t17 = index i8 %t7, 80
+    store i64 1311768465173141112, %t17
+    %t18 = index i8 %t7, 88
+    store i64 1311768465173141112, %t18
+    %t19 = index i8 %t7, 96
+    store i64 1311768465173141112, %t19
+    %t20 = index i8 %t7, 104
+    store i64 1311768465173141112, %t20
+    %t21 = index i8 %t7, 112
+    store i64 1311768465173141112, %t21
+    %t22 = index i8 %t7, 120
+    store i64 1311768465173141112, %t22
+    %t23 = index i8 %t7, 128
+    %t24 = copy i64 %t23
+    %t25 = cmp ne i64 %t6, %t24
+    branch %t25, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t26 = cmp ne ptr %t3, %t23
+    branch %t26, ^wide_tail_5, ^head_7
+
+  block ^wide_tail_5:
+    %t27 = phi ptr [^loop_preheader_1: %dst, ^loop_exit_4: %t23]
+    jump ^wide_loop_6
+
+  block ^wide_loop_6:
+    %t28 = phi ptr [^wide_tail_5: %t27, ^wide_loop_6: %t30]
+    store i64 1311768465173141112, %t28
+    %t29 = index i8 %t28, 8
+    store i64 1311768465173141112, %t29
+    %t30 = index i8 %t28, 16
+    %t31 = cmp ne ptr %t3, %t30
+    branch %t31, ^wide_loop_6, ^head_7
+
+  block ^head_7:
+    %end_32 = index i8 %dst, %bytes_1
+    %more_33 = cmp ne ptr %end_32, %t3
+    branch %more_33, ^body_8, ^inline_cont_9
+
+  block ^body_8:
+    %t34 = phi ptr [^body_8: %next_35, ^head_7: %t3]
+    store u32 305419896, %t34
+    %next_35 = index i8 %t34, 4
+    %t36 = cmp ne ptr %end_32, %next_35
+    branch %t36, ^body_8, ^inline_cont_9
+
+  block ^inline_cont_9:
+    return void
+}
+function @volatile_fill_kept(%dst : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %bytes = binary mul i64 %n, 4
+    %chunk = binary and i64 %bytes, -16
+    %end16 = index i8 %dst, %chunk
+    branch %chunk, ^loop_preheader_1, ^tail
+
+  block ^loop_preheader_1:
+    %t4 = binary and i64 %bytes, -128
+    branch %t4, ^loop_preheader_2, ^wide_tail_5
+
+  block ^loop_preheader_2:
+    %t5 = copy i64 %dst
+    %t6 = binary add i64 %t5, %t4
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t7 = phi ptr [^loop_preheader_2: %dst, ^unrolled_3: %t23]
+    store volatile i64 -1, %t7
+    %t8 = index i8 %t7, 8
+    store volatile i64 -1, %t8
+    %t9 = index i8 %t7, 16
+    store volatile i64 -1, %t9
+    %t10 = index i8 %t7, 24
+    store volatile i64 -1, %t10
+    %t11 = index i8 %t7, 32
+    store volatile i64 -1, %t11
+    %t12 = index i8 %t7, 40
+    store volatile i64 -1, %t12
+    %t13 = index i8 %t7, 48
+    store volatile i64 -1, %t13
+    %t14 = index i8 %t7, 56
+    store volatile i64 -1, %t14
+    %t15 = index i8 %t7, 64
+    store volatile i64 -1, %t15
+    %t16 = index i8 %t7, 72
+    store volatile i64 -1, %t16
+    %t17 = index i8 %t7, 80
+    store volatile i64 -1, %t17
+    %t18 = index i8 %t7, 88
+    store volatile i64 -1, %t18
+    %t19 = index i8 %t7, 96
+    store volatile i64 -1, %t19
+    %t20 = index i8 %t7, 104
+    store volatile i64 -1, %t20
+    %t21 = index i8 %t7, 112
+    store volatile i64 -1, %t21
+    %t22 = index i8 %t7, 120
+    store volatile i64 -1, %t22
+    %t23 = index i8 %t7, 128
+    %t24 = copy i64 %t23
+    %t25 = cmp ne i64 %t6, %t24
+    branch %t25, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t26 = cmp ne ptr %end16, %t23
+    branch %t26, ^wide_tail_5, ^tail
+
+  block ^wide_tail_5:
+    %t27 = phi ptr [^loop_preheader_1: %dst, ^loop_exit_4: %t23]
+    jump ^wide
+
+  block ^wide:
+    %q = phi ptr [^wide_tail_5: %t27, ^wide: %q2]
+    store volatile i64 -1, %q
+    %q8 = index i8 %q, 8
+    store volatile i64 -1, %q8
+    %q2 = index i8 %q, 16
+    %again = cmp ne ptr %end16, %q2
+    branch %again, ^wide, ^tail
+
+  block ^tail:
+    %end = index u8 %dst, %bytes
+    %done = cmp eq ptr %end, %end16
+    branch %done, ^exit, ^body
+
+  block ^body:
+    %t34 = phi ptr [^body: %next, ^tail: %end16]
+    store volatile u32 4294967295, %t34
+    %next = index u8 %t34, 4
+    %t36 = cmp eq ptr %end, %next
+    branch %t36, ^exit, ^body
+
+  block ^exit:
+    return void
+}
+function @check_u32(%buf : ptr, %n : i64, %want : u32) -> i32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %more = cmp gt i64 %n, 0
+    branch %more, ^body, ^ok
+
+  block ^body:
+    %t2 = phi i64 [^cont: %i1, ^entry: 0]
+    %p = index u32 %buf, %t2
+    %got = load u32 %p
+    %bad = cmp ne u32 %want, %got
+    branch %bad, ^fail, ^cont
+
+  block ^cont:
+    %i1 = binary add nowrap i64 %t2, 1
+    %t7 = cmp lt i64 %i1, %n
+    branch %t7, ^body, ^ok
+
+  block ^ok:
+    return i32 0
+
+  block ^fail:
+    return i32 1
+}
+function @main() -> i32 [role=entry] {
+  slot $buf : obj<256x8>
+
+  block ^entry:
+    %p = addr $buf
+    call void @const_fill_collapse(%p, 0)
+    call void @const_fill_collapse(%p, 3)
+    %c0 = call i32 @check_u32(%p, 3, 4294967295)
+    branch %c0, ^fail, ^t1
+
+  block ^t1:
+    call void @const_fill_collapse(%p, 41)
+    %c1 = call i32 @check_u32(%p, 41, 4294967295)
+    branch %c1, ^fail, ^t2
+
+  block ^t2:
+    call void @const_fill_cloned_literals(%p, 37)
+    %c2 = call i32 @check_u32(%p, 37, 4294967295)
+    branch %c2, ^fail, ^t3
+
+  block ^t3:
+    call void @runtime_fill_versioned(%p, 43, 1431655765)
+    %c3 = call i32 @check_u32(%p, 43, 1431655765)
+    branch %c3, ^fail, ^t4
+
+  block ^t4:
+    call void @runtime_fill_versioned(%p, 43, 305419896)
+    %c4 = call i32 @check_u32(%p, 43, 305419896)
+    branch %c4, ^fail, ^t5
+
+  block ^t5:
+    call void @non_repeated_const_fill(%p, 39)
+    %c5 = call i32 @check_u32(%p, 39, 305419896)
+    branch %c5, ^fail, ^t6
+
+  block ^t6:
+    call void @volatile_fill_kept(%p, 9)
+    %c6 = call i32 @check_u32(%p, 9, 4294967295)
+    %t9 = select i32 %c6, 1, 0
+    return i32 %t9
+
+  block ^fail:
+    return i32 1
+}

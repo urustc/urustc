@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Forward cross-block v128 loads through a vector phi when both arms define
+# the address, keep the clobbered reload on the call arm, and preserve
+# volatile vector loads.
+none(load v128) in @forward_vec
+count(phi v128) == 1 in @forward_vec
+count(load v128) == 1 in @clobbered_vec
+count(/load volatile v128/) == 1 in @volatile_vec

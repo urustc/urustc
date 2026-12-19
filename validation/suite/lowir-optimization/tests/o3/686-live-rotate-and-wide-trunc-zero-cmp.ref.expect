@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Preserve live rotate operands so codegen-native emits rol/ror, and widen zero
+# tests of truncations whose upper bits are already known zero.
+has(/binary ushr i64 %rot, 57/) in @hashbrown_rot26
+none(/convert trunc u16/) in @pmovmskb_wide_zero_test

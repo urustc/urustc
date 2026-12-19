@@ -73,16 +73,12 @@ impl<'q> Emitting<'q> {
             return Ok(());
         }
         let prefix = sse_prefix(kind);
+        let int_v128 = kind == TypeKind::V128 && self.v128_int_domain_;
         if is_xmm_reg(dst) {
             if is_xmm_reg(src) {
                 if src.reg != dst.reg {
-                    crate::compat::cpp_try!(self.asm_.sse(
-                        0,
-                        0x28,
-                        dst.reg,
-                        &RM::r(src.reg),
-                        false,
-                    ));
+                    let (p, op) = if int_v128 { (0x66, 0x6f) } else { (0, 0x28) };
+                    crate::compat::cpp_try!(self.asm_.sse(p, op, dst.reg, &RM::r(src.reg), false));
                 }
             } else if src.kind == OperandKind::FImm {
                 if src.imm == 0 && (kind != TypeKind::I128 || src.imm_high == 0) {
@@ -113,7 +109,12 @@ impl<'q> Emitting<'q> {
                 ));
             } else {
                 let from = crate::compat::cpp_try!(self.rm(src));
-                crate::compat::cpp_try!(self.asm_.sse(prefix, 0x10, dst.reg, &from, false));
+                let (p, op) = if int_v128 {
+                    (0xf3, 0x6f)
+                } else {
+                    (prefix, 0x10)
+                };
+                crate::compat::cpp_try!(self.asm_.sse(p, op, dst.reg, &from, false));
             }
             return Ok(());
         }
@@ -129,7 +130,12 @@ impl<'q> Emitting<'q> {
         }
         let to = crate::compat::cpp_try!(self.rm(dst));
         if is_xmm_reg(src) {
-            crate::compat::cpp_try!(self.asm_.sse_store(prefix, 0x11, &to, src.reg));
+            let (p, op) = if int_v128 {
+                (0xf3, 0x7f)
+            } else {
+                (prefix, 0x11)
+            };
+            crate::compat::cpp_try!(self.asm_.sse_store(p, op, &to, src.reg));
             return Ok(());
         }
         if kind == TypeKind::I128 {

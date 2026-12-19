@@ -1,0 +1,368 @@
+global @drop_sum : i64 [binding=internal] = 0
+global @pred_vtable : obj<16x8> [storage=readonly, binding=internal] = {
+  i64 16
+  ptr addr @pred_eq
+}
+
+function @drop_item(%p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %v = load i64 %p
+    %cur = load i64 @drop_sum
+    %next = binary add i64 %v, %cur
+    store i64 %next, @drop_sum
+    return void
+}
+function @drop_ladder(%c0 : i32, %c1 : i32, %c2 : i32, %a : i64, %b : i64, %c : i64) -> i32 [no_inline=yes] {
+  slot $s0 : obj<16x8>
+  slot $s1 : obj<16x8>
+  slot $s2 : obj<16x8>
+
+  block ^entry:
+    %p0 = addr $s0
+    store i64 %a, %p0
+    %k0 = cmp eq i32 %c0, 0
+    branch %k0, ^err0, ^step1
+
+  block ^err0:
+    call void @drop_item(%p0)
+    return i32 1
+
+  block ^step1:
+    %p1 = addr $s1
+    store i64 %b, %p1
+    %k1 = cmp eq i32 %c1, 0
+    branch %k1, ^err1, ^step2
+
+  block ^err1:
+    call void @drop_item(%p1)
+    jump ^err0
+
+  block ^step2:
+    %p2 = addr $s2
+    store i64 %c, %p2
+    %k2 = cmp eq i32 %c2, 0
+    branch %k2, ^err2, ^ok
+
+  block ^err2:
+    call void @drop_item(%p2)
+    jump ^err1
+
+  block ^ok:
+    call void @drop_item(%p2)
+    call void @drop_item(%p1)
+    call void @drop_item(%p0)
+    return i32 0
+}
+function @pred_eq(%ctx : ptr, %idx : i64) -> i1 [binding=internal] {
+  block ^entry:
+    %target = load i64 %ctx
+    %eq = cmp eq i64 %idx, %target
+    %bit = convert trunc i1 i64 %eq
+    return i1 %bit
+}
+function @caller_devirt(%n : i64, %seed : i64, %target : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %done_1 = cmp eq i64 %n, 0
+    branch %done_1, ^inline_cont_4, ^body_1
+
+  block ^body_1:
+    %t2 = phi i64 [^step_2: %next_4, ^entry: 0]
+    %eq_3 = cmp eq i64 %target, %t2
+    branch %eq_3, ^found_3, ^step_2
+
+  block ^step_2:
+    %next_4 = binary add i64 %t2, 1
+    %t5 = cmp uge i64 %next_4, %n
+    branch %t5, ^inline_cont_4, ^body_1
+
+  block ^found_3:
+    %acc0_6 = binary xor i64 %seed, 19
+    %acc1_7 = binary add i64 %acc0_6, 3
+    %acc2_8 = binary xor i64 %acc1_7, 7
+    %acc3_9 = binary add i64 %acc2_8, 11
+    %acc4_10 = binary xor i64 %acc3_9, 13
+    %acc5_11 = binary add i64 %acc4_10, 17
+    %acc6_12 = binary xor i64 %acc5_11, 23
+    %acc7_13 = binary add i64 %acc6_12, 29
+    %acc8_14 = binary xor i64 %acc7_13, 31
+    %acc9_15 = binary add i64 %acc8_14, 37
+    %acc10_16 = binary xor i64 %acc9_15, 41
+    %acc11_17 = binary add i64 %acc10_16, 43
+    %acc12_18 = binary xor i64 %acc11_17, 47
+    %acc13_19 = binary add i64 %acc12_18, 53
+    %acc14_20 = binary xor i64 %acc13_19, 59
+    %acc15_21 = binary add i64 %acc14_20, 61
+    %acc16_22 = binary xor i64 %acc15_21, 67
+    %acc17_23 = binary add i64 %acc16_22, 71
+    %acc18_24 = binary xor i64 %acc17_23, 73
+    %acc19_25 = binary add i64 %acc18_24, 79
+    %acc20_26 = binary xor i64 %acc19_25, 83
+    %acc21_27 = binary add i64 %acc20_26, 89
+    %acc22_28 = binary xor i64 %acc21_27, 97
+    %acc23_29 = binary add i64 %acc22_28, 101
+    %acc24_30 = binary xor i64 %acc23_29, 103
+    %acc25_31 = binary add i64 %acc24_30, 107
+    %acc26_32 = binary xor i64 %acc25_31, 109
+    %acc27_33 = binary add i64 %acc26_32, 113
+    %acc28_34 = binary xor i64 %acc27_33, 127
+    %acc29_35 = binary add i64 %acc28_34, 131
+    %acc30_36 = binary xor i64 %acc29_35, 137
+    %acc31_37 = binary add i64 %acc30_36, 139
+    %acc32_38 = binary xor i64 %acc31_37, 149
+    %acc33_39 = binary add i64 %acc32_38, 151
+    %acc34_40 = binary xor i64 %acc33_39, 157
+    %acc35_41 = binary add i64 %acc34_40, 163
+    %acc36_42 = binary xor i64 %acc35_41, 167
+    %acc37_43 = binary add i64 %acc36_42, 173
+    %acc38_44 = binary xor i64 %acc37_43, 179
+    %acc39_45 = binary add i64 %acc38_44, 181
+    %acc40_46 = binary xor i64 %acc39_45, 191
+    %acc41_47 = binary add i64 %acc40_46, 193
+    %acc42_48 = binary xor i64 %acc41_47, 197
+    %acc43_49 = binary add i64 %acc42_48, 199
+    %acc44_50 = binary xor i64 %acc43_49, 211
+    %acc45_51 = binary add i64 %acc44_50, 223
+    %acc46_52 = binary xor i64 %acc45_51, 227
+    %acc47_53 = binary add i64 %acc46_52, 229
+    %acc48_54 = binary xor i64 %acc47_53, 233
+    %acc49_55 = binary add i64 %acc48_54, 239
+    %acc50_56 = binary xor i64 %acc49_55, 241
+    %acc51_57 = binary add i64 %acc50_56, 251
+    %acc52_58 = binary xor i64 %acc51_57, 257
+    %acc53_59 = binary add i64 %acc52_58, 263
+    %acc54_60 = binary xor i64 %acc53_59, 269
+    %acc55_61 = binary add i64 %acc54_60, 271
+    %acc56_62 = binary xor i64 %acc55_61, 277
+    %acc57_63 = binary add i64 %acc56_62, 281
+    %acc58_64 = binary xor i64 %acc57_63, 283
+    %acc59_65 = binary add i64 %acc58_64, 293
+    %acc60_66 = binary xor i64 %acc59_65, 307
+    %acc61_67 = binary add i64 %acc60_66, 311
+    %acc62_68 = binary xor i64 %acc61_67, 313
+    %acc63_69 = binary add i64 %acc62_68, 317
+    %acc64_70 = binary xor i64 %acc63_69, 331
+    %acc65_71 = binary add i64 %acc64_70, 337
+    %acc66_72 = binary xor i64 %acc65_71, 347
+    %acc67_73 = binary add i64 %acc66_72, 349
+    %acc68_74 = binary xor i64 %acc67_73, 353
+    %acc69_75 = binary add i64 %acc68_74, 359
+    %acc70_76 = binary xor i64 %acc69_75, 367
+    %acc71_77 = binary add i64 %acc70_76, 373
+    %acc72_78 = binary xor i64 %acc71_77, 379
+    %acc73_79 = binary add i64 %acc72_78, 383
+    %acc74_80 = binary xor i64 %acc73_79, 389
+    %acc75_81 = binary add i64 %acc74_80, 397
+    %acc76_82 = binary xor i64 %acc75_81, 401
+    %acc77_83 = binary add i64 %acc76_82, 409
+    %acc78_84 = binary xor i64 %acc77_83, 419
+    %acc79_85 = binary add i64 %acc78_84, 421
+    %acc80_86 = binary xor i64 %acc79_85, 431
+    %acc81_87 = binary add i64 %acc80_86, 433
+    %acc82_88 = binary xor i64 %acc81_87, 439
+    %acc83_89 = binary add i64 %acc82_88, 443
+    %acc84_90 = binary xor i64 %acc83_89, 449
+    %acc85_91 = binary add i64 %acc84_90, 457
+    %acc86_92 = binary xor i64 %acc85_91, 461
+    %acc87_93 = binary add i64 %acc86_92, 463
+    %acc88_94 = binary xor i64 %acc87_93, 467
+    %acc89_95 = binary add i64 %acc88_94, 479
+    %acc90_96 = binary xor i64 %acc89_95, 487
+    %bias_97 = binary and i64 %acc90_96, 1
+    %res_98 = binary add i64 %bias_97, %t2
+    jump ^inline_cont_4
+
+  block ^inline_cont_4:
+    %r = phi i64 [^found_3: %res_98, ^entry: -1, ^step_2: -1]
+    return i64 %r
+}
+function @caller_devirt_two(%n : i64, %seed : i64, %target : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %done_1 = cmp eq i64 %n, 0
+    branch %done_1, ^inline_cont_4, ^body_1
+
+  block ^body_1:
+    %t2 = phi i64 [^step_2: %next_4, ^entry: 0]
+    %eq_3 = cmp eq i64 %target, %t2
+    branch %eq_3, ^found_3, ^step_2
+
+  block ^step_2:
+    %next_4 = binary add i64 %t2, 1
+    %t5 = cmp uge i64 %next_4, %n
+    branch %t5, ^inline_cont_4, ^body_1
+
+  block ^found_3:
+    %acc0_6 = binary xor i64 %seed, 19
+    %acc1_7 = binary add i64 %acc0_6, 3
+    %acc2_8 = binary xor i64 %acc1_7, 7
+    %acc3_9 = binary add i64 %acc2_8, 11
+    %acc4_10 = binary xor i64 %acc3_9, 13
+    %acc5_11 = binary add i64 %acc4_10, 17
+    %acc6_12 = binary xor i64 %acc5_11, 23
+    %acc7_13 = binary add i64 %acc6_12, 29
+    %acc8_14 = binary xor i64 %acc7_13, 31
+    %acc9_15 = binary add i64 %acc8_14, 37
+    %acc10_16 = binary xor i64 %acc9_15, 41
+    %acc11_17 = binary add i64 %acc10_16, 43
+    %acc12_18 = binary xor i64 %acc11_17, 47
+    %acc13_19 = binary add i64 %acc12_18, 53
+    %acc14_20 = binary xor i64 %acc13_19, 59
+    %acc15_21 = binary add i64 %acc14_20, 61
+    %acc16_22 = binary xor i64 %acc15_21, 67
+    %acc17_23 = binary add i64 %acc16_22, 71
+    %acc18_24 = binary xor i64 %acc17_23, 73
+    %acc19_25 = binary add i64 %acc18_24, 79
+    %acc20_26 = binary xor i64 %acc19_25, 83
+    %acc21_27 = binary add i64 %acc20_26, 89
+    %acc22_28 = binary xor i64 %acc21_27, 97
+    %acc23_29 = binary add i64 %acc22_28, 101
+    %acc24_30 = binary xor i64 %acc23_29, 103
+    %acc25_31 = binary add i64 %acc24_30, 107
+    %acc26_32 = binary xor i64 %acc25_31, 109
+    %acc27_33 = binary add i64 %acc26_32, 113
+    %acc28_34 = binary xor i64 %acc27_33, 127
+    %acc29_35 = binary add i64 %acc28_34, 131
+    %acc30_36 = binary xor i64 %acc29_35, 137
+    %acc31_37 = binary add i64 %acc30_36, 139
+    %acc32_38 = binary xor i64 %acc31_37, 149
+    %acc33_39 = binary add i64 %acc32_38, 151
+    %acc34_40 = binary xor i64 %acc33_39, 157
+    %acc35_41 = binary add i64 %acc34_40, 163
+    %acc36_42 = binary xor i64 %acc35_41, 167
+    %acc37_43 = binary add i64 %acc36_42, 173
+    %acc38_44 = binary xor i64 %acc37_43, 179
+    %acc39_45 = binary add i64 %acc38_44, 181
+    %acc40_46 = binary xor i64 %acc39_45, 191
+    %acc41_47 = binary add i64 %acc40_46, 193
+    %acc42_48 = binary xor i64 %acc41_47, 197
+    %acc43_49 = binary add i64 %acc42_48, 199
+    %acc44_50 = binary xor i64 %acc43_49, 211
+    %acc45_51 = binary add i64 %acc44_50, 223
+    %acc46_52 = binary xor i64 %acc45_51, 227
+    %acc47_53 = binary add i64 %acc46_52, 229
+    %acc48_54 = binary xor i64 %acc47_53, 233
+    %acc49_55 = binary add i64 %acc48_54, 239
+    %acc50_56 = binary xor i64 %acc49_55, 241
+    %acc51_57 = binary add i64 %acc50_56, 251
+    %acc52_58 = binary xor i64 %acc51_57, 257
+    %acc53_59 = binary add i64 %acc52_58, 263
+    %acc54_60 = binary xor i64 %acc53_59, 269
+    %acc55_61 = binary add i64 %acc54_60, 271
+    %acc56_62 = binary xor i64 %acc55_61, 277
+    %acc57_63 = binary add i64 %acc56_62, 281
+    %acc58_64 = binary xor i64 %acc57_63, 283
+    %acc59_65 = binary add i64 %acc58_64, 293
+    %acc60_66 = binary xor i64 %acc59_65, 307
+    %acc61_67 = binary add i64 %acc60_66, 311
+    %acc62_68 = binary xor i64 %acc61_67, 313
+    %acc63_69 = binary add i64 %acc62_68, 317
+    %acc64_70 = binary xor i64 %acc63_69, 331
+    %acc65_71 = binary add i64 %acc64_70, 337
+    %acc66_72 = binary xor i64 %acc65_71, 347
+    %acc67_73 = binary add i64 %acc66_72, 349
+    %acc68_74 = binary xor i64 %acc67_73, 353
+    %acc69_75 = binary add i64 %acc68_74, 359
+    %acc70_76 = binary xor i64 %acc69_75, 367
+    %acc71_77 = binary add i64 %acc70_76, 373
+    %acc72_78 = binary xor i64 %acc71_77, 379
+    %acc73_79 = binary add i64 %acc72_78, 383
+    %acc74_80 = binary xor i64 %acc73_79, 389
+    %acc75_81 = binary add i64 %acc74_80, 397
+    %acc76_82 = binary xor i64 %acc75_81, 401
+    %acc77_83 = binary add i64 %acc76_82, 409
+    %acc78_84 = binary xor i64 %acc77_83, 419
+    %acc79_85 = binary add i64 %acc78_84, 421
+    %acc80_86 = binary xor i64 %acc79_85, 431
+    %acc81_87 = binary add i64 %acc80_86, 433
+    %acc82_88 = binary xor i64 %acc81_87, 439
+    %acc83_89 = binary add i64 %acc82_88, 443
+    %acc84_90 = binary xor i64 %acc83_89, 449
+    %acc85_91 = binary add i64 %acc84_90, 457
+    %acc86_92 = binary xor i64 %acc85_91, 461
+    %acc87_93 = binary add i64 %acc86_92, 463
+    %acc88_94 = binary xor i64 %acc87_93, 467
+    %acc89_95 = binary add i64 %acc88_94, 479
+    %acc90_96 = binary xor i64 %acc89_95, 487
+    %bias_97 = binary and i64 %acc90_96, 1
+    %res_98 = binary add i64 %bias_97, %t2
+    jump ^inline_cont_4
+
+  block ^inline_cont_4:
+    %r = phi i64 [^found_3: %res_98, ^entry: -1, ^step_2: -1]
+    return i64 %r
+}
+function @low32_via_shifts(%x : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %b = binary and i64 %x, 4294967295
+    return i64 %b
+}
+function @two_run_tag(%op : u8, %out : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %d0 = binary sub u8 %op, 22
+    %t2 = cmp ule u8 %d0, 19
+    branch %t2, ^second, ^no
+
+  block ^second:
+    %t3 = convert zext u32 u8 %d0
+    %t4 = binary shl u32 1, %t3
+    %t5 = binary and u32 %t4, 1044483
+    branch %t5, ^yes, ^no
+
+  block ^yes:
+    store i32 11, %out
+    return i32 1
+
+  block ^no:
+    store i32 22, %out
+    return i32 0
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    store i64 0, @drop_sum
+    %d0 = call i32 @drop_ladder(0, 1, 1, 10, 20, 30)
+    %d1 = call i32 @drop_ladder(1, 0, 1, 10, 20, 30)
+    %d2 = call i32 @drop_ladder(1, 1, 0, 10, 20, 30)
+    %d3 = call i32 @drop_ladder(1, 1, 1, 10, 20, 30)
+    %sum = load i64 @drop_sum
+    %ok_drop = cmp eq i64 %sum, 160
+    %ok_d0 = cmp eq i32 %d0, 1
+    %ok_d3 = cmp eq i32 %d3, 0
+    %ok_a = binary and i64 %ok_drop, %ok_d0
+    %ok_b = binary and i64 %ok_d3, %ok_a
+    branch %ok_b, ^t_devirt, ^fail
+
+  block ^t_devirt:
+    %r0 = call i64 @caller_devirt(10, 5, 6)
+    %r1 = call i64 @caller_devirt_two(10, 5, 99)
+    %ok_r0 = cmp uge i64 %r0, 6
+    %ok_r0b = cmp ule i64 %r0, 7
+    %ok_r1 = cmp eq i64 %r1, -1
+    %ok_c = binary and i64 %ok_r0, %ok_r0b
+    %ok_d = binary and i64 %ok_r1, %ok_c
+    branch %ok_d, ^t_shift, ^fail
+
+  block ^t_shift:
+    %s0 = call i64 @low32_via_shifts(-1)
+    %ok_s0 = cmp eq i64 %s0, 4294967295
+    branch %ok_s0, ^t_tag, ^fail
+
+  block ^t_tag:
+    %p_tag = addr @drop_sum
+    %g0 = call i32 @two_run_tag(22, %p_tag)
+    %g1 = call i32 @two_run_tag(23, %p_tag)
+    %g2 = call i32 @two_run_tag(24, %p_tag)
+    %g3 = call i32 @two_run_tag(34, %p_tag)
+    %g4 = call i32 @two_run_tag(41, %p_tag)
+    %g5 = call i32 @two_run_tag(42, %p_tag)
+    %t0 = binary add i32 %g0, %g1
+    %t1 = binary add i32 %g3, %t0
+    %t2 = binary add i32 %g4, %t1
+    %f0 = binary or i32 %g2, %g5
+    %ok_t = cmp eq i32 %t2, 4
+    %ok_f = cmp eq i32 %f0, 0
+    %ok_e = binary and i64 %ok_t, %ok_f
+    %t36 = select i32 %ok_e, 0, 1
+    return i32 %t36
+
+  block ^fail:
+    return i32 1
+}

@@ -1,0 +1,136 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @scaled
+  abi
+    param %a -> rdi : u32
+    param %b -> rsi : u32
+    param %c -> rdx : u32
+    return u32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea.i32 rax, [rdi+rdx]
+    lea.i32 rax, [rax+rsi*8]
+    ret rax
+
+function @checked
+  abi
+    param %a -> rdi : u32
+    param %b -> rsi : u32
+    param %c -> rdx : u32
+    return u32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 512
+    cmp.u32 rsi, 128
+    jae ^exit
+
+  block ^work
+    lea.i32 rax, [rdi+rdx]
+    lea.i32 rax, [rax+rsi*4]
+    ret rax
+
+  block ^entry~exit
+    ret rax
+
+  block ^exit
+    ret rax
+
+function @save
+  abi
+    param %a -> rdi : u32
+    param %b -> rsi : u32
+    param %c -> rdx : u32
+    param %p -> rcx : ptr
+    return u32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea.i32 rax, [rdi+rdx]
+    imul.u32 rsi, 8
+    add.u32 rax, rsi
+    store.u32 [rcx], rsi
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2> <gpr3> <gpr4>
+    slot $out -> [rbp-<off0>] : obj<4x4>
+
+  block ^entry
+    mov rdi, 3
+    mov rsi, 11
+    mov rdx, 5
+    call @scaled [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr0>, rax
+    mov rdi, 2
+    mov rsi, 536870911
+    mov rdx, 7
+    call @scaled [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr3>, rax
+    mov rdi, 2
+    mov rsi, 5
+    mov rdx, 3
+    lea rcx, [rbp-<off0>]
+    call @save [args=(rcx,rdx,rsi,rdi)]
+    zext.i32 <gpr4>, rax
+    load.u32 <gpr2>, [rbp-<off0>]
+    mov rdi, 3
+    mov rsi, 64
+    mov rdx, 5
+    call @checked [args=(rdx,rsi,rdi)]
+    zext.i32 <gpr1>, rax
+    mov rdi, 3
+    mov rsi, 128
+    mov rdx, 5
+    call @checked [args=(rdx,rsi,rdi)]
+    cmp.u32 <gpr1>, 264
+    sete <gpr1>
+    cmp.u32 rax, 512
+    sete rax
+    and.u8 <gpr1>, rax
+    cmp.u32 <gpr0>, 96
+    sete <gpr0>
+    cmp.u32 <gpr3>, 1
+    sete <gpr3>
+    cmp.u32 <gpr4>, 45
+    sete <gpr4>
+    cmp.u32 <gpr2>, 40
+    sete <gpr2>
+    and.u8 <gpr0>, <gpr3>
+    and.u8 <gpr4>, <gpr2>
+    and.u8 <gpr0>, <gpr4>
+    test.u8 <gpr0>, <gpr1>
+    je ^no
+
+  block ^yes
+    mov rax, 0
+    ret rax
+
+  block ^no
+    mov rax, 1
+    ret rax

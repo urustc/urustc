@@ -48,7 +48,7 @@ function @boolean_branch
     epilogues shared
 
   block ^entry
-    cmp.i1 [rdi], 0
+    test.u8 [rdi], 1
     jne ^yes
     jmp ^no
 
@@ -72,6 +72,7 @@ function @volatile_boolean
 
   block ^entry
     load.i1 rdi, [rdi]
+    and rdi, 1
     cmp.i1 rdi, 0
     jne ^yes
     jmp ^no

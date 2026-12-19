@@ -1,0 +1,114 @@
+function @wide_elem_eq(%arr : ptr, %idx : i64, %want : i64) -> i64 {
+  block ^entry:
+    %t1 = binary mul i64 %idx, 40
+    %elem = index u8 %arr, %t1
+    %t3 = load i64 %elem
+    %c1 = cmp eq i64 %want, %t3
+    return i64 %c1
+}
+function @disjoint_zero_short_circuit(%x : i64, %out : ptr) -> i64 {
+  block ^entry:
+    %t1 = cmp eq i64 %x, 0
+    branch %t1, ^zero, ^nonzero
+
+  block ^zero:
+    store i64 7, %out
+    return i64 7
+
+  block ^nonzero:
+    store i64 9, %out
+    return i64 9
+}
+function @disjoint_zero_branchless(%x : i64) -> i64 {
+  block ^entry:
+    %both = cmp eq i64 %x, 0
+    return i64 %both
+}
+function @cancel_sub_pattern(%end : i64, %cur : i64, %next : i64) -> i64 {
+  block ^entry:
+    %delta = binary sub i64 %next, %cur
+    %sum = binary add i64 %next, %delta
+    return i64 %sum
+}
+function @sink_obj_step_and_split_latch(%arr : ptr, %n : i64, %out : ptr) -> i64 {
+  block ^entry:
+    branch %n, ^loop, ^done
+
+  block ^loop:
+    %p = phi ptr [^entry: %arr, ^fast: %t7, ^slow: %t14]
+    %i = phi i64 [^entry: 0, ^fast: %t5, ^slow: %t12]
+    %tag = load u8 %p
+    %is_hit = cmp eq u8 %tag, 3
+    branch %is_hit, ^slow, ^fast
+
+  block ^fast:
+    %t5 = binary add nowrap i64 %i, 1
+    %more_f = cmp ult i64 %t5, %n
+    %t7 = index obj<8x4> %p, 1
+    branch %more_f, ^loop, ^done
+
+  block ^slow:
+    %p4 = index u8 %p, 4
+    %pv = load u32 %p4
+    %pv64 = convert zext i64 u32 %pv
+    %acc = binary add i64 %i, %pv64
+    store i64 %acc, %out
+    %t12 = binary add nowrap i64 %i, 1
+    %more_s = cmp ult i64 %t12, %n
+    %t14 = index obj<8x4> %p, 1
+    branch %more_s, ^loop, ^done
+
+  block ^done:
+    return i64 0
+}
+function @main() -> i32 [role=entry] {
+  slot $tags : obj<32x8>
+
+  block ^entry:
+    %tp = addr $tags
+    store i64 0, %tp
+    store u8 1, %tp
+    %t1 = index obj<8x4> %tp, 1
+    store i64 0, %t1
+    store u8 3, %t1
+    %t2 = index obj<8x4> %tp, 2
+    store i64 0, %t2
+    store u8 3, %t2
+    jump ^loop_1
+
+  block ^loop_1:
+    %t6 = phi i64 [^entry: 99, ^fast_2: %t6, ^slow_3: %acc_17]
+    %p_7 = phi ptr [^fast_2: %t13, ^slow_3: %t20, ^entry: %tp]
+    %i_8 = phi i64 [^fast_2: %t11, ^slow_3: %t18, ^entry: 0]
+    %tag_9 = load u8 %p_7
+    %is_hit_10 = cmp eq u8 %tag_9, 3
+    branch %is_hit_10, ^slow_3, ^fast_2
+
+  block ^fast_2:
+    %t11 = binary add nowrap i64 %i_8, 1
+    %more_f_12 = cmp ult i64 %t11, 3
+    %t13 = index obj<8x4> %p_7, 1
+    branch %more_f_12, ^loop_1, ^split_4
+
+  block ^slow_3:
+    %p4_14 = index u8 %p_7, 4
+    %pv_15 = load u32 %p4_14
+    %pv64_16 = convert zext i64 u32 %pv_15
+    %acc_17 = binary add i64 %i_8, %pv64_16
+    %t18 = binary add nowrap i64 %i_8, 1
+    %more_s_19 = cmp ult i64 %t18, 3
+    %t20 = index obj<8x4> %p_7, 1
+    branch %more_s_19, ^loop_1, ^inline_cont_5
+
+  block ^split_4:
+    %t21 = cmp eq i64 %t6, 2
+    %t22 = cmp eq i64 %t21, 0
+    %t23 = convert trunc i32 i64 %t22
+    return i32 %t23
+
+  block ^inline_cont_5:
+    %ok = cmp eq i64 %acc_17, 2
+    %t25 = cmp eq i64 %ok, 0
+    %t26 = convert trunc i32 i64 %t25
+    return i32 %t26
+}

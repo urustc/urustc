@@ -1,0 +1,5 @@
+# explicit-outcomes
+# The stored byte and return value depend on the same comparison.
+none(branch) in @classify
+count(/store volatile i1/) == 1 in @classify
+count(branch) == 1 in @separate

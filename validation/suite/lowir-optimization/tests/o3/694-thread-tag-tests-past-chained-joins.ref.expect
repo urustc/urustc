@@ -1,0 +1,13 @@
+# explicit-outcomes
+# The lookup's own test of the tag is the only one left.  A tag it found goes
+# straight to the stores of the result, and a missing one meets the cached
+# result and never reaches a second test.
+count(/cmp eq ptr /) == 1 in @lookup
+has(/cmp eq ptr /) in @lookup ^probe
+count(branch) == 3 in @lookup
+none(phi) in @lookup ^found
+# The copy of the walk's first test in front of the loop leaves for the
+# return of the argument itself: that path never compares.
+has(/return u32 %x/) in @find ^ret
+count(/cmp eq u32 %x, /) == 1 in @find
+none(cmp) in @find ^entry

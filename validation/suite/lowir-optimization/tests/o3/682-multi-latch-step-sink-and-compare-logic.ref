@@ -1,0 +1,128 @@
+function @sink_hit(%acc : ptr, %idx : i64, %p : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %cur = load i64 %acc
+    %s1 = binary add i64 %idx, %cur
+    %tag = load u8 %p
+    %tag64 = convert zext i64 u8 %tag
+    %s2 = binary add i64 %tag64, %s1
+    store i64 %s2, %acc
+    return void
+}
+function @scan_multi_latch(%base : ptr, %end : ptr, %acc : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %empty = cmp eq ptr %base, %end
+    branch %empty, ^done, ^loop
+
+  block ^loop:
+    %i = phi i64 [^entry: 0, ^loop_preheader_5: %t14]
+    %p = phi ptr [^entry: %base, ^loop_preheader_5: %t13]
+    %tag = load u8 %p
+    %is_hit = cmp eq u8 %tag, 3
+    branch %is_hit, ^slow_latch, ^fast_latch
+
+  block ^slow_latch:
+    call void @sink_hit(%acc, %i, %p)
+    %t6 = index u8 %p, 8
+    %more_s = cmp ne ptr %end, %t6
+    %t8 = binary add i64 %i, 1
+    branch %more_s, ^loop_preheader_5, ^done
+
+  block ^fast_latch:
+    %t9 = index u8 %p, 8
+    %more_f = cmp ne ptr %end, %t9
+    %t11 = binary add i64 %i, 1
+    branch %more_f, ^loop_preheader_5, ^done
+
+  block ^done:
+    %res = phi i64 [^entry: 0, ^slow_latch: %t8, ^fast_latch: %t11]
+    return i64 %res
+
+  block ^loop_preheader_5:
+    %t13 = phi ptr [^slow_latch: %t6, ^fast_latch: %t9]
+    %t14 = phi i64 [^slow_latch: %t8, ^fast_latch: %t11]
+    jump ^loop
+}
+function @cmp_or_and_fold(%a : u32, %b : u32) -> i64 [no_inline=yes] {
+  block ^entry:
+    %lt = cmp ult u32 %a, %b
+    %eq = cmp eq u32 %a, %b
+    %t5 = cmp ule u32 %a, %b
+    %ne = cmp ne u32 %a, %b
+    %s2 = binary shl i64 %ne, 1
+    %s3 = binary shl i64 %lt, 2
+    %s4 = binary shl i64 %eq, 3
+    %t1 = binary add i64 %s2, %t5
+    %t2 = binary add i64 %s3, %s4
+    %sum = binary add i64 %t1, %t2
+    return i64 %sum
+}
+function @array_elem_packed_eq(%arr : ptr, %idx : i64, %key : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary mul i64 %idx, 40
+    %elem = index u8 %arr, %t1
+    %t3 = load i64 %elem
+    %c1 = cmp eq i64 %key, %t3
+    return i64 %c1
+}
+function @main() -> i32 [role=entry] {
+  slot $arr : obj<120x8>
+  slot $acc : obj<8x8>
+
+  block ^entry:
+    %base = addr $arr
+    %accp = addr $acc
+    store i64 0, %accp
+    %r0 = call i64 @scan_multi_latch(%base, %base, %accp)
+    %ok0 = cmp eq i64 %r0, 0
+    branch %ok0, ^init_buf, ^fail
+
+  block ^init_buf:
+    store u8 1, %base
+    %b1 = index u8 %base, 8
+    store u8 3, %b1
+    %b2 = index u8 %base, 16
+    store u8 2, %b2
+    %b3 = index u8 %base, 24
+    store u8 3, %b3
+    %b4 = index u8 %base, 32
+    store u8 9, %b4
+    %end5 = index u8 %base, 40
+    %r5 = call i64 @scan_multi_latch(%base, %end5, %accp)
+    %acv = load i64 %accp
+    %ok1a = cmp eq i64 %r5, 5
+    %ok1b = cmp eq i64 %acv, 10
+    %ok1 = binary and i64 %ok1a, %ok1b
+    branch %ok1, ^test_cmp, ^fail
+
+  block ^test_cmp:
+    %clt = call i64 @cmp_or_and_fold(4, 9)
+    %ceq = call i64 @cmp_or_and_fold(7, 7)
+    %cgt = call i64 @cmp_or_and_fold(12, 5)
+    %ok2a = cmp eq i64 %clt, 7
+    %ok2b = cmp eq i64 %ceq, 9
+    %ok2c = cmp eq i64 %cgt, 2
+    %ok2ab = binary and i64 %ok2a, %ok2b
+    %ok2 = binary and i64 %ok2c, %ok2ab
+    branch %ok2, ^test_arr, ^fail
+
+  block ^test_arr:
+    %ap = addr $arr
+    %e1 = index obj<40x8> %ap, 1
+    store u32 305419896, %e1
+    %e1_4 = index i8 %ap, 44
+    store u32 2596069104, %e1_4
+    %e2 = index obj<40x8> %ap, 2
+    store u32 305419896, %e2
+    %e2_4 = index i8 %ap, 84
+    store u32 1111111, %e2_4
+    %m_hit = call i64 @array_elem_packed_eq(%ap, 1, -7296712173568108936)
+    %m_miss = call i64 @array_elem_packed_eq(%ap, 2, -7296712173568108936)
+    %ok3a = cmp eq i64 %m_hit, 1
+    %ok3b = cmp eq i64 %m_miss, 0
+    %ok3 = binary and i64 %ok3a, %ok3b
+    %t33 = select i32 %ok3, 0, 1
+    return i32 %t33
+
+  block ^fail:
+    return i32 1
+}

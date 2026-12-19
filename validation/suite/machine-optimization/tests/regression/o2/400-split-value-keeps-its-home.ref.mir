@@ -65,12 +65,7 @@ function @walk
     store.i64 [rbp-32], rcx
     store.i64 [rbp-40], r8
     store.i64 [rbp-48], r9
-
-  block ^head
-    mov rdi, rbx
-    call @step [args=(rdi)]
-    cmp.i64 rax, 1000
-    jge ^done
+    jmp ^head
 
   block ^head~latch
     load.i64 rcx, [rbp-32]
@@ -97,7 +92,12 @@ function @walk
     add r14, [rbp-16]
     xor r14, [rbp-24]
     add rbx, 7
-    jmp ^head
+
+  block ^head
+    mov rdi, rbx
+    call @step [args=(rdi)]
+    cmp.i64 rax, 1000
+    jl ^head~latch
 
   block ^done
     ret r14

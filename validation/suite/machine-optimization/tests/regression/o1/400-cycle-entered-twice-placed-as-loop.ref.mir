@@ -51,7 +51,9 @@ function @tangle
     jg ^a
     jmp ^done
 
-  block ^a~b
+  block ^rare
+    mov rdi, 1
+    call @note [args=(rdi)]
     sub rbx, 1
     cmp.i64 rbx, 0
     jg ^a
@@ -61,11 +63,7 @@ function @tangle
 
   block ^a
     cmp.i64 rbx, 3
-    jge ^a~b
-
-  block ^rare
-    mov rdi, 1
-    call @note [args=(rdi)]
+    jl ^rare
     jmp ^b
 
   block ^skip

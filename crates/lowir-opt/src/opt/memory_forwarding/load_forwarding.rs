@@ -234,6 +234,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             let apart = typed_apart(inst.flags & IF_TYPED.0 != 0, inst.r#type, typed, t)
                 && !(f.base != ValueKind::None && f.base == want.base && f.index == want.index);
             return Ok(!apart
+                && !self.noalias_write_apart(&f, want, false)
                 && crate::compat::cpp_try!(self.may_alias(
                     &f,
                     storage_bytes(inst.r#type),
@@ -248,6 +249,9 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 inst.ops[0]
             };
             let f = self.facts_of(dst);
+            if self.noalias_write_apart(&f, want, false) {
+                return Ok(false);
+            }
             return self.may_alias(&f, inst.immediate as u64, want, storage_bytes(t));
         }
         if want.base == ValueKind::Slot && self.passes_slot(inst, want.index) {
@@ -413,6 +417,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             0,
         ));
         let layout_len = self.body().layout.len();
+        let allow_vector = self.c.level >= 2;
         let mut at = 0;
         while at < layout_len {
             let mut b = kNoId;
@@ -454,6 +459,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                             inst.r#type.is_pointer()
                                                 || inst.r#type.kind() == TypeKind::F32
                                                 || inst.r#type.kind() == TypeKind::F64
+                                                || (allow_vector && inst.r#type.is_vector())
                                         }
                                     {
                                         let mut address = inst.ops[0];
@@ -525,6 +531,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                             inst.r#type.is_pointer()
                                 || inst.r#type.kind() == TypeKind::F32
                                 || inst.r#type.kind() == TypeKind::F64
+                                || (allow_vector && inst.r#type.is_vector())
                         }
                     {
                         let mut address = inst.ops[0];

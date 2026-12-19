@@ -151,5 +151,6 @@ pub fn narrow_variable_divides(function: &mut Function) -> Result<(), BadAlloc> 
     }
     crate::compat::cpp_try!(reorder_blocks(function, &order));
     function.placement_valid = false;
+    function.cold_split_block = crate::lowir_instruction_h::kNoId;
     Ok(())
 }

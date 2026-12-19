@@ -72,6 +72,82 @@ fn cheap_factor(factor: i64) -> bool {
     };
     size == 3 || size == 5 || size == 9 || size == 1 || size == 2 || size == 4 || size == 8
 }
+struct HeaderStep {
+    loop_id: u32,
+    header: BlockId,
+    step_block: BlockId,
+    phi: TempId,
+    next: TempId,
+    step: InstId,
+    bad: bool,
+    iv_other_uses: u32,
+    iv_outside_step: bool,
+    has_exit_target: bool,
+    uses_trampoline: bool,
+    used_latches: [BlockId; 8],
+    used_latch_count: u8,
+}
+struct StepLatches {
+    loop_tramp: Vec<BlockId>,
+    loop_eff: Vec<([BlockId; 8], u8)>,
+    loop_edge_lat: Vec<[BlockId; 8]>,
+}
+fn step_insert_prev(
+    body: &FunctionBody,
+    lat: BlockId,
+    target_temp: TempId,
+    iv_temp: TempId,
+) -> InstId {
+    let mut prev = kNoId;
+    let mut cur = body.blocks[lat as usize].first;
+    let last = body.blocks[lat as usize].last;
+    while cur != kNoId && cur != last {
+        let inst = &body.instructions[cur as usize];
+        if inst.op != Opcode::Phi {
+            let mut reads_target = false;
+            for_each_operand_const(body, inst, |v| {
+                if *v == Value::temp(target_temp) {
+                    reads_target = true;
+                }
+                Ok::<_, BadAlloc>(())
+            })
+            .expect("read-only operand walk cannot fail");
+            if reads_target {
+                return prev;
+            }
+        }
+        prev = cur;
+        cur = inst.next;
+    }
+    // Keep a trailing (add/sub? + cmp + branch) sequence contiguous
+    // so x86 flag-setting arithmetic macro-fuses with the branch.
+    if prev != kNoId && last != kNoId {
+        let term = &body.instructions[last as usize];
+        let cmp = &body.instructions[prev as usize];
+        if term.op == Opcode::Branch
+            && cmp.op == Opcode::Compare
+            && term.ops[0] == Value::temp(cmp.result)
+            && cmp.ops[0] != Value::temp(iv_temp)
+            && cmp.ops[1] != Value::temp(iv_temp)
+        {
+            let before_cmp = previous_in_block(body, lat, prev);
+            if before_cmp != kNoId {
+                let prod = &body.instructions[before_cmp as usize];
+                if prod.op == Opcode::Binary
+                    && (prod.sub == BinaryOp::Add.0 || prod.sub == BinaryOp::Sub.0)
+                    && (cmp.ops[0] == Value::temp(prod.result)
+                        || cmp.ops[1] == Value::temp(prod.result))
+                    && prod.ops[0] != Value::temp(iv_temp)
+                    && prod.ops[1] != Value::temp(iv_temp)
+                {
+                    return previous_in_block(body, lat, before_cmp);
+                }
+            }
+            return before_cmp;
+        }
+    }
+    prev
+}
 impl StrengthReduction<'_, '_> {
     fn read_counters(&mut self, loop_id: u32) -> Result<(), BadAlloc> {
         {
@@ -596,6 +672,174 @@ impl StrengthReduction<'_, '_> {
         }
         Ok(())
     }
+    // Replace a zero-based induction variable whose only other use
+    // adds an invariant base or multiplies by a constant stride.
+    fn shift_unit_counter(
+        &mut self,
+        loop_id: u32,
+        id: InstId,
+        next: Value,
+        start: usize,
+    ) -> Result<(), BadAlloc> {
+        let lp = &self.forest.loops[loop_id as usize];
+        let header = lp.header;
+        let entry = lp.preheader;
+        let &[latch] = lp.latches.as_slice() else {
+            return Ok(());
+        };
+        let body = &*self.c.body;
+        let phi = body.instructions[id as usize];
+        let own = Value::temp(phi.result);
+        let zero = body.operands[start];
+        let literal = |x: Value, n: u64| {
+            x.kind == ValueKind::Integer && body.literals[x.index as usize].low == n
+        };
+        if !literal(zero, 0) {
+            return Ok(());
+        }
+        let step = body.temps[next.index as usize].def;
+        let Some(add) = body.instructions.get(step as usize) else {
+            return Ok(());
+        };
+        if add.op != Opcode::Binary
+            || add.sub != BinaryOp::Add.0
+            || add.ops[0] != own
+            || !literal(add.ops[1], 1)
+            || add.r#type != phi.r#type
+            || self.c.block_of[step as usize] != latch
+        {
+            return Ok(());
+        }
+        let sum_id = if self.first_reader[phi.result as usize] == step {
+            self.reader[phi.result as usize]
+        } else {
+            self.first_reader[phi.result as usize]
+        };
+        let sum = body.instructions[sum_id as usize];
+        if sum.op != Opcode::Binary
+            || (sum.sub != BinaryOp::Add.0 && sum.sub != BinaryOp::Mul.0)
+            || sum.r#type != phi.r#type
+            || (sum.ops[0] != own && sum.ops[1] != own)
+            || self.c.block_of[sum_id as usize] != header
+        {
+            return Ok(());
+        }
+        let base = if sum.ops[0] == own {
+            sum.ops[1]
+        } else {
+            sum.ops[0]
+        };
+        let end = body.instructions[body.blocks[latch as usize].last as usize];
+        if end.op != Opcode::Branch
+            || end.ops[1] != Value::block(header)
+            || !end.ops[0].is(ValueKind::Temp)
+            || self.uses[end.ops[0].index as usize] != 1
+        {
+            return Ok(());
+        }
+        let test_id = body.temps[end.ops[0].index as usize].def;
+        let Some(test) = body.instructions.get(test_id as usize) else {
+            return Ok(());
+        };
+        if test.op != Opcode::Compare
+            || test.ops[0] != next
+            || test.r#type != phi.r#type
+            || test.sub != ComparePredicate::Ult.0
+        {
+            return Ok(());
+        }
+        let n = test.ops[1];
+        if sum.sub == BinaryOp::Mul.0 {
+            if !base.is(ValueKind::Integer) || !n.is(ValueKind::Integer) {
+                return Ok(());
+            }
+            let stride = body.literals[base.index as usize].low;
+            let limit = body.literals[n.index as usize].low;
+            // Leave x86 addressing scales alone. Keep the last increment
+            // in signed 32-bit range for both the no-wrap proof and the
+            // immediate compare, even for a 64-bit counter.
+            if stride <= 8 || limit == 0 || stride > i32::MAX as u64 / limit {
+                return Ok(());
+            }
+            let body = &mut *self.c.body;
+            let bound = integer_value(body, integer_literal((limit * stride) as i64))?;
+            body.instructions[step as usize].ops[1] = base;
+            body.instructions[test_id as usize].ops[1] = bound;
+            let product = &mut body.instructions[sum_id as usize];
+            product.op = Opcode::Copy;
+            product.sub = 0;
+            product.flags = 0;
+            product.ops = [own, Value::none(), Value::none()];
+            self.record_shift();
+            return Ok(());
+        }
+        // Carry the running sum and count down to zero so the exit
+        // still works when base + i wraps.
+        if !base.is(ValueKind::Temp)
+            || !self.outside(loop_id, base)
+            || !n.is(ValueKind::Temp)
+            || !self.outside(loop_id, n)
+        {
+            return Ok(());
+        }
+        // For a do-while entered with zero, ++i < n is false on the
+        // first test. Decrementing zero would instead run a full cycle.
+        let &[from] = self.c.cfg.pred.row_slice(entry) else {
+            return Ok(());
+        };
+        let guard = body.instructions[body.blocks[from as usize].last as usize];
+        if body.layout.first() == Some(&entry)
+            || self.c.cfg.flags[entry as usize] & (BF_HANDLER | BF_EH) != 0
+            || guard.op != Opcode::Branch
+            || guard.ops[1] != Value::block(entry)
+            || guard.ops[2] == guard.ops[1]
+            || guard.ops[0] != n
+        {
+            return Ok(());
+        }
+        // The sum becomes the value phi. Its original users see the same
+        // value and only the back edge needs to compute the next one.
+        let one = add.ops[1];
+        let prior = previous_in_block(body, header, sum_id);
+        let mut inc = make_instruction(Opcode::Binary, phi.r#type);
+        inc.location = sum.location;
+        inc.sub = BinaryOp::Add.0;
+        inc.ops[0] = Value::temp(sum.result);
+        inc.ops[1] = one;
+        let mut at = previous_in_block(body, latch, step);
+        let advanced = self.c.emit_after(latch, &mut at, inc, phi.r#type)?;
+        let body = &mut *self.c.body;
+        let mut carried = make_instruction(Opcode::Phi, phi.r#type);
+        carried.location = sum.location;
+        carried.result = sum.result;
+        carried.extra_count = 4;
+        carried.extra_first = append_operands(
+            body,
+            &[Value::block(entry), base, Value::block(latch), advanced],
+            4,
+        )?;
+        unlink_after(body, header, prior, sum_id);
+        body.instructions[sum_id as usize] = carried;
+        insert_after(body, header, id, sum_id);
+        body.operands[start] = n;
+        body.instructions[step as usize].sub = BinaryOp::Sub.0;
+        body.instructions[step as usize].flags = 0;
+        body.instructions[test_id as usize].sub = ComparePredicate::Ne.0;
+        body.instructions[test_id as usize].ops[1] = zero;
+        self.record_shift();
+        Ok(())
+    }
+
+    fn record_shift(&mut self) {
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            self.c.stats.counters_shifted = self.c.stats.counters_shifted.wrapping_add(1);
+        }
+        #[cfg(feature = "telemetry-off")]
+        self.c.stats.counters_shifted.pre_increment();
+        self.changed = true;
+    }
+
     fn shift_counter(
         &mut self,
         loop_id: u32,
@@ -621,8 +865,23 @@ impl StrengthReduction<'_, '_> {
             if next.kind != ValueKind::Temp
                 || next.index < self.c.body.parameter_count
                 || self.uses[phi.result as usize] != 2
-                || self.uses[next.index as usize] != 1
             {
+                return Ok(());
+            }
+            // An earlier rewrite can have added another phi. Its step
+            // did not exist when we recorded readers.
+            let Some(&next_uses) = self.uses.get(next.index as usize) else {
+                return Ok(());
+            };
+            if next_uses == 2 {
+                return self.shift_unit_counter(
+                    loop_id,
+                    phi_id,
+                    next,
+                    (phi.extra_first + entry + 1) as usize,
+                );
+            }
+            if next_uses != 1 || phi.r#type.kind() == TypeKind::U32 {
                 return Ok(());
             }
             let step = self.c.body.temps[next.index as usize].def;
@@ -764,7 +1023,10 @@ impl StrengthReduction<'_, '_> {
                     break;
                 }
                 if phi.extra_count == 4
-                    && (phi.r#type.kind() == TypeKind::I32 || phi.r#type.kind() == TypeKind::I64)
+                    && matches!(
+                        phi.r#type.kind(),
+                        TypeKind::I32 | TypeKind::U32 | TypeKind::I64
+                    )
                 {
                     crate::compat::cpp_try!(self.shift_counter(loop_id, i, &mut at));
                 }
@@ -882,7 +1144,7 @@ impl StrengthReduction<'_, '_> {
                             continue;
                         }
                         last = last.max(k);
-                        if inst.op == Opcode::Index
+                        if (inst.op == Opcode::Index || inst.op == Opcode::Copy)
                             && inst.result != kNoId
                             && self.carried.len() < kCarried
                         {
@@ -1023,12 +1285,604 @@ impl StrengthReduction<'_, '_> {
         }
         Ok(self.changed)
     }
+    fn header_steps(&self, latches: &StepLatches) -> Result<Vec<HeaderStep>, BadAlloc> {
+        let StepLatches {
+            loop_tramp,
+            loop_eff,
+            loop_edge_lat,
+        } = latches;
+        let mut candidates: Vec<HeaderStep> = Vec::new();
+        let mut cand_of_next: Vec<u32> = Vec::new();
+        let mut cand_of_iv: Vec<u32> = Vec::new();
+        let mut iv_next_cand: Vec<u32> = Vec::new();
+        {
+            let body = &*self.c.body;
+            let n_temps = body.temps.len();
+            crate::compat::cpp_try!(vector::assign(&mut cand_of_next, n_temps, kNoId));
+            crate::compat::cpp_try!(vector::assign(&mut cand_of_iv, n_temps, kNoId));
+            for (loop_idx, l) in self.forest.loops.iter().enumerate() {
+                if loop_eff[loop_idx].1 == 0 {
+                    continue;
+                }
+                let header = l.header;
+                let mut p = body.blocks[header as usize].first;
+                while p != kNoId && body.instructions[p as usize].op == Opcode::Phi {
+                    let phi = body.instructions[p as usize];
+                    for &lat in &l.latches {
+                        let next = phi_incoming(body, &phi, lat);
+                        if !next.is(ValueKind::Temp)
+                            || next.index < body.parameter_count
+                            || next.index == phi.result
+                            || cand_of_next[next.index as usize] != kNoId
+                        {
+                            continue;
+                        }
+                        if !self.handler_reader.is_empty()
+                            && self.handler_reader[next.index as usize] != kNoId
+                        {
+                            continue;
+                        }
+                        let step = body.temps[next.index as usize].def;
+                        if step == kNoId {
+                            continue;
+                        }
+                        let step_block = self.c.block_of[step as usize];
+                        let (eff, eff_len) = loop_eff[loop_idx];
+                        if step_block == kNoId
+                            || !in_loop(&self.forest, loop_idx as u32, step_block)
+                            || step_block == loop_tramp[loop_idx]
+                            || eff[..eff_len as usize].contains(&step_block)
+                        {
+                            continue;
+                        }
+                        let update = body.instructions[step as usize];
+                        if !is_pure(&update) || (update.flags & IF_VOLATILE.0) != 0 {
+                            continue;
+                        }
+                        let scalar = update.r#type.is_pointer()
+                            || (update.r#type.is_integer() && storage_bytes(update.r#type) <= 8);
+                        let arithmetic = update.op == Opcode::Binary
+                            && (update.sub == BinaryOp::Add.0 || update.sub == BinaryOp::Sub.0);
+                        if !(update.op == Opcode::Index || (arithmetic && scalar))
+                            || update.ops[0] != Value::temp(phi.result)
+                            || !update.ops[1].is(ValueKind::Integer)
+                        {
+                            continue;
+                        }
+                        let idx = candidates.len() as u32;
+                        crate::compat::cpp_try!(vector::push(
+                            &mut candidates,
+                            HeaderStep {
+                                loop_id: loop_idx as u32,
+                                header,
+                                step_block,
+                                phi: phi.result,
+                                next: next.index,
+                                step,
+                                bad: false,
+                                iv_other_uses: 0,
+                                iv_outside_step: false,
+                                has_exit_target: false,
+                                uses_trampoline: false,
+                                used_latches: [kNoId; 8],
+                                used_latch_count: 0,
+                            },
+                        ));
+                        cand_of_next[next.index as usize] = idx;
+                        let prev_head = cand_of_iv[phi.result as usize];
+                        crate::compat::cpp_try!(vector::push(&mut iv_next_cand, prev_head));
+                        cand_of_iv[phi.result as usize] = idx;
+                    }
+                    p = body.instructions[p as usize].next;
+                }
+            }
+        }
+        if candidates.is_empty() {
+            return Ok(candidates);
+        }
+        // Single O(N) pass over all instructions to classify every use of each candidate `next`
+        // and confirm the loop induction variable `phi` has at least one other use.
+        {
+            let body = &*self.c.body;
+            let note_next_use = |cand: &mut HeaderStep, mut use_block: BlockId, _is_phi: bool| {
+                if cand.bad {
+                    return;
+                }
+                let li = cand.loop_id as usize;
+                let tramp = loop_tramp[li];
+                if tramp != kNoId && use_block == tramp {
+                    cand.uses_trampoline = true;
+                    return;
+                }
+                let (eff, eff_len) = loop_eff[li];
+                let edge_lat = loop_edge_lat[li];
+                for k in 0..eff_len as usize {
+                    if edge_lat[k] == use_block {
+                        use_block = eff[k];
+                        break;
+                    }
+                }
+                if !eff[..eff_len as usize].contains(&use_block) {
+                    let can_exit = !in_loop(&self.forest, cand.loop_id, use_block)
+                        && (use_block as usize) < self.forest.innermost.len()
+                        && self.forest.innermost.dropped[use_block as usize] == 0
+                        && self.forest.innermost[use_block as usize]
+                            == self.forest.loops[li].parent
+                        && self.c.cfg.dominates(cand.step_block, use_block);
+                    if !can_exit {
+                        cand.bad = true;
+                        return;
+                    }
+                    cand.has_exit_target = true;
+                }
+                for k in 0..cand.used_latch_count as usize {
+                    if cand.used_latches[k] == use_block {
+                        return;
+                    }
+                }
+                if (cand.used_latch_count as usize) < 8 {
+                    cand.used_latches[cand.used_latch_count as usize] = use_block;
+                    cand.used_latch_count += 1;
+                } else {
+                    cand.bad = true;
+                }
+            };
+            let note_iv_use = |candidates: &mut [HeaderStep],
+                               iv_temp: TempId,
+                               inst_id: InstId,
+                               use_block: BlockId| {
+                let mut c = cand_of_iv[iv_temp as usize];
+                while c != kNoId {
+                    let cand = &mut candidates[c as usize];
+                    if cand.step != inst_id {
+                        cand.iv_other_uses = cand.iv_other_uses.saturating_add(1);
+                        if use_block != cand.step_block
+                            && !self.c.cfg.dominates(use_block, cand.step_block)
+                        {
+                            cand.iv_outside_step = true;
+                        }
+                    }
+                    c = iv_next_cand[c as usize];
+                }
+            };
+            for &b in &body.layout {
+                let mut i = body.blocks[b as usize].first;
+                while i != kNoId {
+                    let inst = &body.instructions[i as usize];
+                    if inst.op == Opcode::Phi {
+                        let mut k = 0u32;
+                        while k + 1 < inst.extra_count {
+                            let from = body.operands[(inst.extra_first + k) as usize].index;
+                            let val = body.operands[(inst.extra_first + k + 1) as usize];
+                            if val.is(ValueKind::Temp) {
+                                let ci = cand_of_next[val.index as usize];
+                                if ci != kNoId {
+                                    note_next_use(&mut candidates[ci as usize], from, true);
+                                }
+                                if cand_of_iv[val.index as usize] != kNoId {
+                                    note_iv_use(&mut candidates, val.index, i, b);
+                                }
+                            }
+                            k += 2;
+                        }
+                    } else {
+                        for_each_operand_const(body, inst, |v| {
+                            if v.is(ValueKind::Temp) {
+                                let ci = cand_of_next[v.index as usize];
+                                if ci != kNoId {
+                                    note_next_use(&mut candidates[ci as usize], b, false);
+                                }
+                                if cand_of_iv[v.index as usize] != kNoId {
+                                    note_iv_use(&mut candidates, v.index, i, b);
+                                }
+                            }
+                            Ok::<_, BadAlloc>(())
+                        })
+                        .expect("read-only operand walk cannot fail");
+                    }
+                    i = inst.next;
+                }
+            }
+        }
+
+        Ok(candidates)
+    }
+    fn move_header_step(
+        &mut self,
+        cand: &HeaderStep,
+        latches: &StepLatches,
+        targets: &[BlockId],
+        tramp: BlockId,
+    ) -> Result<(), BadAlloc> {
+        let li = cand.loop_id as usize;
+        let StepLatches {
+            loop_eff,
+            loop_edge_lat,
+            ..
+        } = latches;
+        if targets.len() == 1 && tramp == kNoId {
+            let lat = targets[0];
+            let insert_prev = step_insert_prev(&self.c.body, lat, cand.next, cand.phi);
+            let old_prev = previous_in_block(&self.c.body, cand.step_block, cand.step);
+            unlink_after(&mut self.c.body, cand.step_block, old_prev, cand.step);
+            insert_after(&mut self.c.body, lat, insert_prev, cand.step);
+        } else {
+            let proto = self.c.body.instructions[cand.step as usize];
+            let temp_ty = self.c.body.temps[cand.next as usize].r#type;
+            let mut cloned_temps = [kNoId; 8];
+            for (ti, &lat) in targets.iter().enumerate() {
+                let insert_prev = step_insert_prev(&self.c.body, lat, cand.next, cand.phi);
+                let mut clone = proto;
+                clone.next = kNoId;
+                let new_id = crate::compat::cpp_try!(append_instruction(&mut self.c.body, clone));
+                let new_temp =
+                    crate::compat::cpp_try!(append_temp(&mut self.c.body, temp_ty, new_id));
+                self.c.body.instructions[new_id as usize].result = new_temp;
+                insert_after(&mut self.c.body, lat, insert_prev, new_id);
+                cloned_temps[ti] = new_temp;
+                let old_val = Value::temp(cand.next);
+                let new_val = Value::temp(new_temp);
+                // Rewrite non-Phi uses of `cand.next` inside `lat`.
+                let mut cur = self.c.body.blocks[lat as usize].first;
+                while cur != kNoId {
+                    let next_cur = self.c.body.instructions[cur as usize].next;
+                    if self.c.body.instructions[cur as usize].op != Opcode::Phi {
+                        let inst = &mut self.c.body.instructions[cur as usize];
+                        for slot in &mut inst.ops {
+                            if *slot == old_val {
+                                *slot = new_val;
+                            }
+                        }
+                        if inst.extra_count != 0 {
+                            let first = inst.extra_first as usize;
+                            let count = inst.extra_count as usize;
+                            for slot in &mut self.c.body.operands[first..first + count] {
+                                if *slot == old_val {
+                                    *slot = new_val;
+                                }
+                            }
+                        }
+                    }
+                    cur = next_cur;
+                }
+                // Rewrite Phi incoming `(lat, old_val)` in every successor of `lat`,
+                // and if `lat` was unwrapped from an empty edge-split latch `edge_b`,
+                // also rewrite Phi incoming `(edge_b, old_val)` in every successor of `edge_b`.
+                let edge_b = {
+                    let (eff, eff_len) = loop_eff[li];
+                    let mut found = kNoId;
+                    for k in 0..eff_len as usize {
+                        if eff[k] == lat && loop_edge_lat[li][k] != kNoId {
+                            found = loop_edge_lat[li][k];
+                            break;
+                        }
+                    }
+                    found
+                };
+                for origin in [lat, edge_b] {
+                    if origin == kNoId {
+                        continue;
+                    }
+                    let succs = self.c.cfg.succ.row_slice(origin);
+                    for &succ in succs {
+                        let mut phi_id = self.c.body.blocks[succ as usize].first;
+                        while phi_id != kNoId {
+                            let phi = self.c.body.instructions[phi_id as usize];
+                            if phi.op != Opcode::Phi {
+                                break;
+                            }
+                            let mut k = 0u32;
+                            while k + 1 < phi.extra_count {
+                                let from =
+                                    self.c.body.operands[(phi.extra_first + k) as usize].index;
+                                if from == origin {
+                                    let slot = &mut self.c.body.operands
+                                        [(phi.extra_first + k + 1) as usize];
+                                    if *slot == old_val {
+                                        *slot = new_val;
+                                    }
+                                }
+                                k += 2;
+                            }
+                            phi_id = phi.next;
+                        }
+                    }
+                }
+            }
+            if tramp != kNoId {
+                let mut merge_phi = make_instruction(Opcode::Phi, temp_ty);
+                merge_phi.location = proto.location;
+                merge_phi.extra_first = self.c.body.operands.len() as u32;
+                for (ti, &lat) in targets.iter().enumerate() {
+                    crate::compat::cpp_try!(vector::push(
+                        &mut self.c.body.operands,
+                        Value::block(lat)
+                    ));
+                    crate::compat::cpp_try!(vector::push(
+                        &mut self.c.body.operands,
+                        Value::temp(cloned_temps[ti])
+                    ));
+                }
+                merge_phi.extra_count = (targets.len() * 2) as u32;
+                let merge_id =
+                    crate::compat::cpp_try!(append_instruction(&mut self.c.body, merge_phi));
+                let merge_temp =
+                    crate::compat::cpp_try!(append_temp(&mut self.c.body, temp_ty, merge_id));
+                self.c.body.instructions[merge_id as usize].result = merge_temp;
+                insert_after(&mut self.c.body, tramp, kNoId, merge_id);
+                let old_val = Value::temp(cand.next);
+                let merge_val = Value::temp(merge_temp);
+                // Rewrite non-Phi uses of `cand.next` inside `tramp`.
+                let mut cur = self.c.body.blocks[tramp as usize].first;
+                while cur != kNoId {
+                    let next_cur = self.c.body.instructions[cur as usize].next;
+                    if self.c.body.instructions[cur as usize].op != Opcode::Phi {
+                        let inst = &mut self.c.body.instructions[cur as usize];
+                        for slot in &mut inst.ops {
+                            if *slot == old_val {
+                                *slot = merge_val;
+                            }
+                        }
+                        if inst.extra_count != 0 {
+                            let first = inst.extra_first as usize;
+                            let count = inst.extra_count as usize;
+                            for slot in &mut self.c.body.operands[first..first + count] {
+                                if *slot == old_val {
+                                    *slot = merge_val;
+                                }
+                            }
+                        }
+                    }
+                    cur = next_cur;
+                }
+                // Rewrite Phi incoming `(tramp, old_val)` in every successor of `tramp`.
+                let tramp_succs = self.c.cfg.succ.row_slice(tramp);
+                for &succ in tramp_succs {
+                    let mut phi_id = self.c.body.blocks[succ as usize].first;
+                    while phi_id != kNoId {
+                        let phi = self.c.body.instructions[phi_id as usize];
+                        if phi.op != Opcode::Phi {
+                            break;
+                        }
+                        let mut k = 0u32;
+                        while k + 1 < phi.extra_count {
+                            let from = self.c.body.operands[(phi.extra_first + k) as usize].index;
+                            if from == tramp {
+                                let slot =
+                                    &mut self.c.body.operands[(phi.extra_first + k + 1) as usize];
+                                if *slot == old_val {
+                                    *slot = merge_val;
+                                }
+                            }
+                            k += 2;
+                        }
+                        phi_id = phi.next;
+                    }
+                }
+            }
+            let old_prev = previous_in_block(&self.c.body, cand.step_block, cand.step);
+            unlink_after(&mut self.c.body, cand.step_block, old_prev, cand.step);
+        }
+
+        Ok(())
+    }
+    fn step_latches(&self) -> Result<Option<StepLatches>, BadAlloc> {
+        let mut eligible_any = false;
+        // For each loop, compute (trampoline, eff_latches[..count]).
+        // MERGE_LOOP_LATCHES often creates an empty `jump ^header` trampoline latch
+        // whose predecessors are the real multi-latch continuation blocks.
+        let mut loop_tramp: Vec<BlockId> = Vec::new();
+        let mut loop_eff: Vec<([BlockId; 8], u8)> = Vec::new();
+        let mut loop_edge_lat: Vec<[BlockId; 8]> = Vec::new();
+        crate::compat::cpp_try!(vector::assign(
+            &mut loop_tramp,
+            self.forest.loops.len(),
+            kNoId
+        ));
+        crate::compat::cpp_try!(vector::assign(
+            &mut loop_eff,
+            self.forest.loops.len(),
+            ([kNoId; 8], 0u8)
+        ));
+        crate::compat::cpp_try!(vector::assign(
+            &mut loop_edge_lat,
+            self.forest.loops.len(),
+            [kNoId; 8]
+        ));
+        for (li, l) in self.forest.loops.iter().enumerate() {
+            if l.blocks.len() <= 1 || l.latches.is_empty() || l.latches.contains(&l.header) {
+                continue;
+            }
+            if l.latches.len() == 1 {
+                let lat = l.latches[0];
+                let preds = self.c.cfg.pred.row_slice(lat);
+                let unique = preds
+                    .iter()
+                    .enumerate()
+                    .all(|(i, p)| !preds[i + 1..].contains(p));
+                if (2..=8).contains(&preds.len())
+                    && unique
+                    && preds
+                        .iter()
+                        .all(|&p| p != l.header && p != lat && in_loop(&self.forest, li as u32, p))
+                {
+                    let mut eff = [kNoId; 8];
+                    for (k, &p) in preds.iter().enumerate() {
+                        eff[k] = p;
+                    }
+                    loop_tramp[li] = lat;
+                    loop_eff[li] = (eff, preds.len() as u8);
+                    eligible_any = true;
+                    continue;
+                }
+            }
+            if l.latches.len() <= 8 {
+                let mut eff = [kNoId; 8];
+                let mut edge_lat = [kNoId; 8];
+                for (k, &lat) in l.latches.iter().enumerate() {
+                    let bb = self.c.body.blocks[lat as usize];
+                    let is_empty_jump = bb.first != kNoId
+                        && bb.first == bb.last
+                        && self.c.body.instructions[bb.first as usize].op == Opcode::Jump
+                        && self.c.body.instructions[bb.first as usize].ops[0].index == l.header;
+                    let preds = self.c.cfg.pred.row_slice(lat);
+                    if is_empty_jump
+                        && preds.len() == 1
+                        && preds[0] != l.header
+                        && preds[0] != lat
+                        && in_loop(&self.forest, li as u32, preds[0])
+                        && !eff[..k].contains(&preds[0])
+                        && !l.latches.contains(&preds[0])
+                    {
+                        eff[k] = preds[0];
+                        edge_lat[k] = lat;
+                    } else {
+                        eff[k] = lat;
+                    }
+                }
+                loop_eff[li] = (eff, l.latches.len() as u8);
+                loop_edge_lat[li] = edge_lat;
+                eligible_any = true;
+            }
+        }
+        // A step sunk into a latch runs as often as the latch does.  A latch
+        // that lies in an inner loop (the inner loop's way out is the outer
+        // loop's way back) runs once for each pass of the inner loop, so a
+        // step of the outer loop stays where it is.
+        if eligible_any {
+            for inner in 0..self.forest.loops.len() {
+                let outer = self.forest.loops[inner].parent;
+                if outer == kNoId {
+                    continue;
+                }
+                let (eff, count) = loop_eff[outer as usize];
+                if eff[..count as usize]
+                    .iter()
+                    .any(|&lat| in_loop(&self.forest, inner as u32, lat))
+                {
+                    loop_eff[outer as usize].1 = 0;
+                }
+            }
+            eligible_any = loop_eff.iter().any(|e| e.1 != 0);
+        }
+        if !eligible_any {
+            return Ok(None);
+        }
+
+        Ok(Some(StepLatches {
+            loop_tramp,
+            loop_eff,
+            loop_edge_lat,
+        }))
+    }
+    fn sink_header_steps_to_latches(&mut self) -> Result<(), BadAlloc> {
+        if self.forest.loops.is_empty() {
+            return Ok(());
+        }
+        let Some(latches) = self.step_latches()? else {
+            return Ok(());
+        };
+        let StepLatches {
+            loop_tramp,
+            loop_eff,
+            ..
+        } = &latches;
+        crate::compat::cpp_try!(self.c.entry_block_of(Some(&SINK_COUNTER_STEPS), true));
+        if !self.c.cfg.handler.targets().is_empty() && self.handler_reader.is_empty() {
+            let mut reached = Vec::new();
+            crate::compat::cpp_try!(find_handler_reached(&self.c.cfg, &mut reached));
+            crate::compat::cpp_try!(find_handler_readers(
+                &self.c.body,
+                &self.c.cfg,
+                &reached,
+                &mut self.handler_reader,
+            ));
+        }
+        let candidates = self.header_steps(&latches)?;
+        let has_eh = !self.c.cfg.handler.targets().is_empty();
+        let mut sunk_any = false;
+        for cand in &candidates {
+            if cand.bad || (cand.has_exit_target && cand.uses_trampoline) {
+                continue;
+            }
+            let li = cand.loop_id as usize;
+            let sink_direct_tramp =
+                cand.uses_trampoline && cand.used_latch_count == 0 && loop_tramp[li] != kNoId;
+            let tramp = if !sink_direct_tramp && cand.uses_trampoline {
+                loop_tramp[li]
+            } else {
+                kNoId
+            };
+            let (target_buf, target_len) = if sink_direct_tramp {
+                let mut one = [kNoId; 8];
+                one[0] = loop_tramp[li];
+                (one, 1u8)
+            } else if tramp != kNoId {
+                loop_eff[li]
+            } else {
+                (cand.used_latches, cand.used_latch_count)
+            };
+            if target_len == 0 {
+                continue;
+            }
+            let single_move = target_len == 1 && tramp == kNoId && !cand.has_exit_target;
+            if cand.iv_other_uses == 0 && !single_move {
+                continue;
+            }
+            let targets = &target_buf[..target_len as usize];
+            if targets.len() > 1 && !cand.iv_outside_step {
+                let succs = self.c.cfg.succ.row_slice(cand.step_block);
+                if !succs.is_empty() && succs.iter().all(|s| targets.contains(s)) {
+                    continue;
+                }
+            }
+            let mut safe = true;
+            for (ai, &lat) in targets.iter().enumerate() {
+                if !self.c.cfg.dominates(cand.step_block, lat) {
+                    safe = false;
+                    break;
+                }
+                if targets
+                    .iter()
+                    .enumerate()
+                    .any(|(bi, &other)| bi != ai && self.c.cfg.dominates(lat, other))
+                {
+                    safe = false;
+                    break;
+                }
+                if has_eh
+                    && first_handler_exit(self.c.program(), &self.c.body, &self.c.cfg, lat) != kNoId
+                {
+                    safe = false;
+                    break;
+                }
+            }
+            if !safe {
+                continue;
+            }
+            self.move_header_step(cand, &latches, targets, tramp)?;
+            sunk_any = true;
+        }
+        if sunk_any {
+            self.changed = true;
+            self.c.invalidate_block_of();
+            crate::compat::cpp_try!(super::cfg_cleanup_cpp::restore_definition_order(self.c));
+        }
+        Ok(())
+    }
+
     fn sink(&mut self) -> Result<bool, BadAlloc> {
         crate::compat::cpp_try!(self.c.ensure_cfg());
         crate::compat::cpp_try!(find_loops(&self.c.body, &self.c.cfg, &mut self.forest,));
         for loop_id in (0..self.forest.loops.len() as u32).rev() {
             crate::compat::cpp_try!(self.sink_steps(loop_id));
         }
+        Ok(self.changed)
+    }
+    fn sink_late(&mut self) -> Result<bool, BadAlloc> {
+        crate::compat::cpp_try!(self.c.ensure_cfg());
+        crate::compat::cpp_try!(find_loops(&self.c.body, &self.c.cfg, &mut self.forest,));
+        crate::compat::cpp_try!(self.sink_header_steps_to_latches());
         Ok(self.changed)
     }
 }
@@ -1050,6 +1904,12 @@ pub static REDUCE_STRENGTH: PassFunction = PassFunction {
 pub static SINK_COUNTER_STEPS: PassFunction = PassFunction {
     run: sink_counter_steps,
 };
+pub static SINK_HEADER_STEPS: PassFunction = PassFunction {
+    run: sink_header_steps,
+};
+pub static LOWER_WIDE_INDEXES: PassFunction = PassFunction {
+    run: lower_wide_indexes,
+};
 pub fn reduce_strength(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = StrengthReduction::new(context);
     pass.run()
@@ -1057,4 +1917,78 @@ pub fn reduce_strength(context: &mut FunctionContext) -> Result<bool, BadAlloc> 
 pub fn sink_counter_steps(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = StrengthReduction::new(context);
     pass.sink()
+}
+pub fn sink_header_steps(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    let mut pass = StrengthReduction::new(context);
+    pass.sink_late()
+}
+// Lower non-constant wide-object `index obj<S x A> base, idx` (S > 8) into
+// `mul i64 idx, S` + `index u8 base, off` after `join_field_tests` has already
+// consumed the element extent. This unlocks loop strength reduction, shift/CSE
+// folding in `simplify_values`, and x86-64 scaled addressing (`find_scaled_offsets`).
+pub fn lower_wide_indexes(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    if context.body.pointer_type().pointer_bytes() != 8 {
+        return Ok(false);
+    }
+    let mut changed = false;
+    let layout_len = context.body.layout.len();
+    for bi in 0..layout_len {
+        let block = context.body.layout[bi];
+        let mut prev = kNoId;
+        let mut i = context.body.blocks[block as usize].first;
+        while i != kNoId {
+            let inst = context.body.instructions[i as usize];
+            let next = inst.next;
+            if inst.op == Opcode::Index
+                && !inst.ops[1].is(ValueKind::Integer)
+                && inst.ops[1].is(ValueKind::Temp)
+                && inst.r#type.is_object()
+            {
+                let stride = storage_bytes(inst.r#type);
+                let idx_ty = context.body.temps[inst.ops[1].index as usize].r#type;
+                if stride > 8
+                    && stride != 16
+                    && idx_ty.is_integer()
+                    && storage_bytes(idx_ty) == 8
+                    && stride <= i64::MAX as u64
+                {
+                    let scale = crate::compat::cpp_try!(integer_value(
+                        &mut context.body,
+                        integer_literal(stride as i64),
+                    ));
+                    let mut mul = make_instruction(Opcode::Binary, Type::scalar(TypeKind::I64));
+                    mul.sub = BinaryOp::Mul.0;
+                    mul.location = inst.location;
+                    mul.ops[0] = inst.ops[1];
+                    mul.ops[1] = scale;
+                    if inst.index_bounds() == IndexBounds::InBounds {
+                        mul.flags = IF_NO_WRAP.0;
+                    }
+                    let mul_id =
+                        crate::compat::cpp_try!(append_instruction(&mut context.body, mul));
+                    let mul_temp = crate::compat::cpp_try!(append_temp(
+                        &mut context.body,
+                        Type::scalar(TypeKind::I64),
+                        mul_id,
+                    ));
+                    context.body.instructions[mul_id as usize].result = mul_temp;
+                    insert_after(&mut context.body, block, prev, mul_id);
+                    let slot = &mut context.body.instructions[i as usize];
+                    slot.r#type = Type::scalar(TypeKind::U8);
+                    slot.ops[1] = Value::temp(mul_temp);
+                    prev = i;
+                    i = next;
+                    changed = true;
+                    continue;
+                }
+            }
+            prev = i;
+            i = next;
+        }
+    }
+    if changed {
+        context.invalidate_block_of();
+        context.invalidate_uses();
+    }
+    Ok(changed)
 }

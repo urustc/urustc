@@ -1,0 +1,22 @@
+# explicit-outcomes
+# Fold relative pointer offset comparisons, known-bits integer comparisons,
+# bitmask and reverse-index unsigned bounds checks, u8 boolean range tests
+# (while keeping non-boolean u8 selects intact), and noalias parameter store
+# sinking across packed i128 slice loads.
+has(/return i64 1/) in @relative_ptr_ne
+none(/cmp ne ptr/) in @relative_ptr_ne
+has(/return i64 0/) in @known_bits_phi_and
+none(/cmp eq u8/) in @known_bits_phi_and
+has(/return i64 1/) in @known_bits_unsigned_bound
+none(/cmp ult u32/) in @known_bits_unsigned_bound
+none(/call void @abort/) in @bitmask_nonzero_bound
+none(/call void @abort/) in @reverse_slice_bound
+has(/cmp ule u8 .*, 5/) in @u8_range_select
+none(/select u8/) in @u8_range_select
+has(/cmp ule u8 .*, 9/) in @u8_range_select_trunc
+none(/select u8/) in @u8_range_select_trunc
+has(/cmp ule u8 .*, 25/) in @u8_range_and
+none(/binary and u8/) in @u8_range_and
+has(/select u8 .*, 5, 0/) in @u8_nonbool_select_kept
+count(/store i64 .*, %acc/) == 1 in @noalias_loop_store_sink
+count(/load i64 %acc/) == 1 in @noalias_loop_store_sink

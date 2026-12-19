@@ -1,0 +1,22 @@
+assembly @_cppgm_asm.1 intel none 1 0 0 0 {
+  text "pause"
+}
+
+function @read(%__param0 : u8, %__param1 : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %x = convert zext i64 u8 %__param0
+    %sum = binary add i64 %__param1, %x
+    return i64 %sum
+}
+function @run(%lo : u8, %hi : i64) -> i32 [no_inline=yes] {
+  block ^entry:
+    %result = call i64 @read(%lo, %hi)
+    %ok = cmp eq i64 %result, 42
+    %rc = select i32 %ok, 0, 1
+    return i32 %rc
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %rc = call i32 @run(2, 40)
+    return i32 %rc
+}

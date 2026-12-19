@@ -1,6 +1,19 @@
 declare function @touch(%v : i64) -> void [unwind=no, linkage=c, binding=strong, object=touch]
 declare function @thrower(%v : i64) -> void [linkage=c, binding=strong, object=thrower]
 
+global @__vector_literal_00000000000000010000000000000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+}
+global @__vector_literal_00000000000000020000000000000002 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 2
+  i64 2
+}
+global @__vector_literal_00000000000000040000000000000004 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 4
+  i64 4
+}
+
 function @on_parameter(%flag : i64, %p : ptr, %n : i64) -> i64 [no_inline=yes] {
   block ^entry:
     %more = cmp gt i64 %n, 0
@@ -11,111 +24,109 @@ function @on_parameter(%flag : i64, %p : ptr, %n : i64) -> i64 [no_inline=yes] {
 
   block ^loop_preheader_2:
     %t2 = cmp uge i64 %n, 4
-    %t3 = binary and i64 %more, %t2
-    branch %t3, ^loop_preheader_3, ^loop_preheader_6
+    branch %t2, ^loop_preheader_3, ^loop_preheader_6
 
   block ^loop_preheader_3:
-    %t4 = binary add i64 %n, -4
-    %t5 = vector pzero
+    %t3 = binary add i64 %n, -4
+    %t4 = vector pzero
     jump ^wide_loop_4
 
   block ^wide_loop_4:
-    %t6 = phi v128 [^loop_preheader_3: %t5, ^wide_loop_4: %t16]
-    %t7 = phi i64 [^loop_preheader_3: 0, ^wide_loop_4: %t17]
-    %t8 = index i64 %p, %t7
-    %t9 = load v128 %t8
-    %t10 = vector paddq %t9, %t9
-    store v128 %t10, %t8
-    %t11 = vector paddq %t6, %t10
-    %t12 = binary add nowrap i64 %t7, 2
-    %t13 = index i64 %p, %t12
-    %t14 = load v128 %t13
-    %t15 = vector paddq %t14, %t14
-    store v128 %t15, %t13
-    %t16 = vector paddq %t11, %t15
-    %t17 = binary add nowrap i64 %t7, 4
-    %t18 = cmp le i64 %t17, %t4
-    branch %t18, ^wide_loop_4, ^loop_exit_5
+    %t5 = phi v128 [^loop_preheader_3: %t4, ^wide_loop_4: %t15]
+    %t6 = phi i64 [^loop_preheader_3: 0, ^wide_loop_4: %t16]
+    %t7 = index i64 %p, %t6
+    %t8 = load v128 %t7
+    %t9 = vector paddq %t8, %t8
+    store v128 %t9, %t7
+    %t10 = vector paddq %t5, %t9
+    %t11 = binary add nowrap i64 %t6, 2
+    %t12 = index i64 %p, %t11
+    %t13 = load v128 %t12
+    %t14 = vector paddq %t13, %t13
+    store v128 %t14, %t12
+    %t15 = vector paddq %t10, %t14
+    %t16 = binary add nowrap i64 %t6, 4
+    %t17 = cmp le i64 %t16, %t3
+    branch %t17, ^wide_loop_4, ^loop_exit_5
 
   block ^loop_exit_5:
-    %t19 = vector pshufd %t16, 78
-    %t20 = vector paddq %t16, %t19
-    %t21 = vector toi64 %t20
-    %t22 = cmp lt i64 %t17, %n
-    branch %t22, ^loop_preheader_6, ^exit
+    %t18 = vector pshufd %t15, 78
+    %t19 = vector paddq %t15, %t18
+    %t20 = vector toi64 %t19
+    %t21 = cmp lt i64 %t16, %n
+    branch %t21, ^loop_preheader_6, ^exit
 
   block ^loop_preheader_6:
-    %t23 = phi i64 [^loop_preheader_2: 0, ^loop_exit_5: %t21]
-    %t24 = phi i64 [^loop_preheader_2: 0, ^loop_exit_5: %t17]
+    %t22 = phi i64 [^loop_preheader_2: 0, ^loop_exit_5: %t20]
+    %t23 = phi i64 [^loop_preheader_2: 0, ^loop_exit_5: %t16]
     jump ^body
 
   block ^body:
-    %t25 = phi i64 [^body: %next_sum, ^loop_preheader_6: %t23]
-    %t26 = phi i64 [^body: %next, ^loop_preheader_6: %t24]
-    %at = index i64 %p, %t26
+    %t24 = phi i64 [^body: %next_sum, ^loop_preheader_6: %t22]
+    %t25 = phi i64 [^body: %next, ^loop_preheader_6: %t23]
+    %at = index i64 %p, %t25
     %v = load i64 %at
     %twice = binary add i64 %v, %v
     store i64 %twice, %at
-    %next_sum = binary add i64 %twice, %t25
-    %next = binary add nowrap i64 %t26, 1
-    %t32 = cmp lt i64 %next, %n
-    branch %t32, ^body, ^exit
+    %next_sum = binary add i64 %twice, %t24
+    %next = binary add nowrap i64 %t25, 1
+    %t31 = cmp lt i64 %next, %n
+    branch %t31, ^body, ^exit
 
   block ^loop_preheader_8:
-    %t33 = cmp uge i64 %n, 4
-    %t34 = binary and i64 %more, %t33
-    branch %t34, ^loop_preheader_9, ^loop_preheader_12
+    %t32 = cmp uge i64 %n, 4
+    branch %t32, ^loop_preheader_9, ^loop_preheader_12
 
   block ^loop_preheader_9:
-    %t35 = binary add i64 %n, -4
-    %t36 = vector pzero
+    %t33 = binary add i64 %n, -4
+    %t34 = vector pzero
     jump ^wide_loop_10
 
   block ^wide_loop_10:
-    %t37 = phi v128 [^loop_preheader_9: %t36, ^wide_loop_10: %t47]
-    %t38 = phi i64 [^loop_preheader_9: 0, ^wide_loop_10: %t48]
-    %t39 = index i64 %p, %t38
-    %t40 = load v128 %t39
-    %t41 = vector psubq %t36, %t40
-    store v128 %t41, %t39
-    %t42 = vector paddq %t37, %t41
-    %t43 = binary add nowrap i64 %t38, 2
-    %t44 = index i64 %p, %t43
-    %t45 = load v128 %t44
-    %t46 = vector psubq %t36, %t45
-    store v128 %t46, %t44
-    %t47 = vector paddq %t42, %t46
-    %t48 = binary add nowrap i64 %t38, 4
-    %t49 = cmp le i64 %t48, %t35
-    branch %t49, ^wide_loop_10, ^loop_exit_11
+    %t35 = phi v128 [^loop_preheader_9: %t34, ^wide_loop_10: %t45]
+    %t36 = phi i64 [^loop_preheader_9: 0, ^wide_loop_10: %t46]
+    %t37 = index i64 %p, %t36
+    %t38 = load v128 %t37
+    %t39 = vector psubq %t34, %t38
+    store v128 %t39, %t37
+    %t40 = vector paddq %t35, %t39
+    %t41 = binary add nowrap i64 %t36, 2
+    %t42 = index i64 %p, %t41
+    %t43 = load v128 %t42
+    %t44 = vector psubq %t34, %t43
+    store v128 %t44, %t42
+    %t45 = vector paddq %t40, %t44
+    %t46 = binary add nowrap i64 %t36, 4
+    %t47 = cmp le i64 %t46, %t33
+    branch %t47, ^wide_loop_10, ^loop_exit_11
 
   block ^loop_exit_11:
-    %t50 = vector pshufd %t47, 78
-    %t51 = vector paddq %t47, %t50
-    %t52 = vector toi64 %t51
-    %t53 = cmp lt i64 %t48, %n
-    branch %t53, ^loop_preheader_12, ^exit
+    %t48 = vector pshufd %t45, 78
+    %t49 = vector paddq %t45, %t48
+    %t50 = vector toi64 %t49
+    %t51 = cmp lt i64 %t46, %n
+    branch %t51, ^loop_preheader_12, ^exit
 
   block ^loop_preheader_12:
-    %t54 = phi i64 [^loop_preheader_8: 0, ^loop_exit_11: %t52]
-    %t55 = phi i64 [^loop_preheader_8: 0, ^loop_exit_11: %t48]
+    %t52 = phi i64 [^loop_preheader_8: 0, ^loop_exit_11: %t50]
+    %t53 = phi i64 [^loop_preheader_8: 0, ^loop_exit_11: %t46]
     jump ^loop_preheader_13
 
   block ^loop_preheader_13:
-    %t56 = phi i64 [^loop_preheader_13: %t61, ^loop_preheader_12: %t54]
-    %t57 = phi i64 [^loop_preheader_13: %t62, ^loop_preheader_12: %t55]
-    %t58 = index i64 %p, %t57
-    %t59 = load i64 %t58
-    %t60 = unary neg i64 %t59
-    store i64 %t60, %t58
-    %t61 = binary add i64 %t56, %t60
-    %t62 = binary add nowrap i64 %t57, 1
-    %t63 = cmp lt i64 %t62, %n
-    branch %t63, ^loop_preheader_13, ^exit
+    %t54 = phi i64 [^loop_preheader_13: %t59, ^loop_preheader_12: %t52]
+    %t55 = phi i64 [^loop_preheader_13: %t60, ^loop_preheader_12: %t53]
+    %t56 = index i64 %p, %t55
+    %t57 = load i64 %t56
+    %t58 = unary neg i64 %t57
+    store i64 %t58, %t56
+    %t59 = binary add i64 %t54, %t58
+    %t60 = binary add nowrap i64 %t55, 1
+    %t61 = cmp lt i64 %t60, %n
+    branch %t61, ^loop_preheader_13, ^exit
 
   block ^exit:
-    %t64 = phi i64 [^entry: 0, ^body: %next_sum, ^loop_preheader_13: %t61, ^loop_exit_11: %t52, ^loop_exit_5: %t21]
-    return i64 %t64
+    %t62 = phi i64 [^entry: 0, ^body: %next_sum, ^loop_preheader_13: %t59, ^loop_exit_11: %t50, ^loop_exit_5: %t20]
+    return i64 %t62
 }
 function @on_outer_compare(%p : ptr, %n : i64) -> void [no_inline=yes] {
   block ^entry:
@@ -219,22 +230,59 @@ function @read_past_exit(%flag : i64, %p : ptr, %n : i64) -> i64 [no_inline=yes]
 function @keep_exit_test(%flag : i64, %p : ptr, %n : i64) -> i64 [no_inline=yes] {
   block ^entry:
     %more = cmp gt i64 %n, 0
-    branch %more, ^body, ^exit
+    %t2 = cmp ne i64 %flag, 0
+    %t3 = binary and i64 %more, %t2
+    branch %t3, ^loop_preheader_1, ^exit
 
-  block ^body:
-    %t2 = phi i64 [^latch: %next, ^entry: 0]
-    branch %flag, ^latch, ^exit
+  block ^loop_preheader_1:
+    %t4 = cmp uge i64 %n, 4
+    branch %t4, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t5 = binary add i64 %n, -4
+    %t6 = vector pzero
+    %t7 = addr @__vector_literal_00000000000000010000000000000000
+    %t8 = load v128 %t7
+    %t9 = vector paddq %t6, %t8
+    %t10 = addr @__vector_literal_00000000000000020000000000000002
+    %t11 = load v128 %t10
+    %t12 = addr @__vector_literal_00000000000000040000000000000004
+    %t13 = load v128 %t12
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t14 = phi v128 [^loop_preheader_2: %t9, ^wide_loop_3: %t21]
+    %t15 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t20]
+    %t16 = index i64 %p, %t15
+    store v128 %t14, %t16
+    %t17 = binary add nowrap i64 %t15, 2
+    %t18 = vector paddq %t14, %t11
+    %t19 = index i64 %p, %t17
+    store v128 %t18, %t19
+    %t20 = binary add nowrap i64 %t15, 4
+    %t21 = vector paddq %t14, %t13
+    %t22 = cmp le i64 %t20, %t5
+    branch %t22, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t23 = cmp lt i64 %t20, %n
+    branch %t23, ^loop_preheader_5, ^exit
+
+  block ^loop_preheader_5:
+    %t24 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t20]
+    jump ^latch
 
   block ^latch:
-    %at = index i64 %p, %t2
-    store i64 %t2, %at
-    %next = binary add nowrap i64 %t2, 1
-    %t5 = cmp lt i64 %next, %n
-    branch %t5, ^body, ^exit
+    %t25 = phi i64 [^latch: %next, ^loop_preheader_5: %t24]
+    %at = index i64 %p, %t25
+    store i64 %t25, %at
+    %next = binary add nowrap i64 %t25, 1
+    %t28 = cmp lt i64 %next, %n
+    branch %t28, ^latch, ^exit
 
   block ^exit:
-    %t6 = phi i64 [^entry: 0, ^body: %t2, ^latch: %next]
-    return i64 %t6
+    %t29 = phi i64 [^entry: 0, ^latch: %next, ^loop_exit_4: %t20]
+    return i64 %t29
 }
 function @keep_variant_test(%p : ptr, %n : i64) -> void [no_inline=yes] {
   block ^entry:

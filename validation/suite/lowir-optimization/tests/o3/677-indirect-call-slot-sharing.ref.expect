@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Indirect calls taking a stack slot argument whose callee TempId exceeds the
+# symbol count must not misclassify or crash share_nonescaping_slots, while
+# disjoint non-escaping slots in the same function still share storage.
+has(/call i64 %/) in @indirect_slot_caller
+has(/addr \$esc/) in @indirect_slot_caller
+count(/addr \$a/) == 1 in @indirect_slot_caller
+none(/addr \$b/) in @indirect_slot_caller

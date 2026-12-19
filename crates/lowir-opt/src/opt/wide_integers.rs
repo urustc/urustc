@@ -32,6 +32,7 @@ struct WideIntegers<'a, 'ctx> {
     block: BlockId,
     prev: InstId,
     location: u32,
+    sign_pairs: bool,
 }
 macro_rules! r {
     ($b:expr, $f:ident, $i:expr) => {
@@ -64,6 +65,7 @@ impl<'a, 'ctx> WideIntegers<'a, 'ctx> {
             block: kNoId,
             prev: kNoId,
             location: 0,
+            sign_pairs: false,
         }
     }
     #[inline(always)]
@@ -741,7 +743,10 @@ impl<'a, 'ctx> WideIntegers<'a, 'ctx> {
                         instructions,
                         r!(this.body(), temps, p.hi.index).def
                     );
-                    if sign.op == Opcode::Binary
+                    // A sign-extended whole is built in memory by the x86-64
+                    // selector; as two halves it stays in a register pair.
+                    if !this.sign_pairs
+                        && sign.op == Opcode::Binary
                         && BinaryOp(sign.sub) == BinaryOp::Shr
                         && sign.ops[0] == p.lo
                         && sign.ops[1].is(ValueKind::Integer)
@@ -1042,6 +1047,19 @@ pub fn expand_wide_integers(context: &mut FunctionContext) -> Result<bool, BadAl
         return Ok(false);
     }
     let mut pass = WideIntegers::new(context, 64);
+    pass.run()
+}
+pub static EXPAND_WIDE_INTEGERS_O3: PassFunction = PassFunction {
+    run: expand_wide_integers_o3,
+};
+/// The -O3 pass for the x86-64 selector: a sign-extended whole keeps its two
+/// halves (the low word and its sign) instead of one wide conversion.
+pub fn expand_wide_integers_o3(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    if context.level < 2 {
+        return Ok(false);
+    }
+    let mut pass = WideIntegers::new(context, 64);
+    pass.sign_pairs = true;
     pass.run()
 }
 

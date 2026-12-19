@@ -194,9 +194,9 @@ function @main
   block ^entry
     mov rdi, -2147483648
     call @signed_prefix [args=(rdi)]
+    mov <gpr1>, 0
     cmp.i64 rax, 99
     setne <gpr1>
-    movzx <gpr1>, <gpr1>
     mov rdi, -1
     call @signed_prefix [args=(rdi)]
     cmp.i64 rax, 99

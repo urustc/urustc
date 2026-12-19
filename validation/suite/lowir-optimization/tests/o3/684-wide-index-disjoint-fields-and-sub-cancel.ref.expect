@@ -1,0 +1,14 @@
+# explicit-outcomes
+# Wide object indexing preserves extent for field-test widening then lowers to
+# mul + byte index; disjoint bitfield constant tests collapse to a single word
+# compare; (a - b) - (a - c) cancels; object-index steps sink into split latches.
+has(load i64) in @wide_elem_eq
+has(/binary mul i64/) in @wide_elem_eq
+none(/index obj<40x8>/) in @wide_elem_eq
+none(binary ushr) in @disjoint_zero_short_circuit
+none(convert trunc) in @disjoint_zero_short_circuit
+has(/cmp eq i64 %x, 0/) in @disjoint_zero_branchless
+none(binary ushr) in @disjoint_zero_branchless
+none(%end) in @cancel_sub_pattern ^entry
+none(/index obj<8x4>/) in @sink_obj_step_and_split_latch ^loop
+none(/binary add/) in @sink_obj_step_and_split_latch ^loop

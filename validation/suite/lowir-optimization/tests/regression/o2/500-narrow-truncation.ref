@@ -27,10 +27,7 @@ function @other_type(%b : i8) -> u8 [no_inline=yes] {
 }
 function @shift_out(%b : i8) -> i8 [no_inline=yes] {
   block ^entry:
-    %w = convert sext i32 i8 %b
-    %o = binary shl i32 %w, 9
-    %r = convert trunc i8 i32 %o
-    return i8 %r
+    return i8 0
 }
 function @right_shift(%b : i8) -> i8 [no_inline=yes] {
   block ^entry:

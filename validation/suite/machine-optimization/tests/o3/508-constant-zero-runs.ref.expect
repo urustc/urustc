@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Coalesce indexed and wide (>64 byte) constant zero store runs into
+# single zero_bytes ops while keeping volatile zero stores separate.
+count(zero_bytes) == 1 in @indexed_zeros
+none(/store\./) in @indexed_zeros
+count(zero_bytes) == 1 in @wide_zeros
+none(/store\./) in @wide_zeros
+none(zero_bytes) in @volatile_zeros
+count(/store\./) == 4 in @volatile_zeros
