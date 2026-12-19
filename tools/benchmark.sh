@@ -191,11 +191,11 @@ FILES
     apt-get install -y --no-install-recommends xz-utils nodejs npm
     perl scripts/install_wasm_tools.pl --prefix obj/wasm-tools
     npm ci --ignore-scripts --prefix scripts/experimental
-    # The tested Rust seed arrives prebuilt. Generate only the header the
-    # frozen C++ sources need, without building or replacing that seed.
+    # Use a native build of the guest sources for byte comparisons.
+    make -C pa35 cppgm-self CXX=../dev/cppgm CPPGM_HOST_CXX=g++
     make -C dev -f Makefile ../obj/generated/cppgm_builtin_host_config.h
     python3 scripts/wasm_selfbuild_benchmarks.py --tools obj/wasm-tools \
-      --output obj/wasm-selfbuild --jobs 2
+      --comparison-compiler obj/pa35/bin/selfhost/cppgm-self --output obj/wasm-selfbuild --jobs 2
     if [ -f obj/wasm-selfbuild/summary.md ]; then
       cat obj/wasm-selfbuild/summary.md >> "$GITHUB_STEP_SUMMARY"
     fi
@@ -247,8 +247,11 @@ pa36/obj/check/**/*.tsv
 pa36/obj/check/**/*.log
 FILES
     apt-get install -y --no-install-recommends valgrind time
+    # Compare code generated for the same C++ compiler. Match dev/Makefile's GCC aliasing flag.
+    make -C pa35 cppgm-self CXX=g++ CPPGM_HOST_CXX=g++ INCEPTION_EXTRA_CC_FLAGS=-fno-strict-aliasing
     make -C pa35 cppgm-self CXX=../dev/cppgm CPPGM_HOST_CXX=g++
-    perl pa36/scripts/check.pl --seed dev/cppgm --self obj/pa35/bin/selfhost/cppgm-self
+    perl pa36/scripts/check.pl --seed dev/cppgm --self obj/pa35/bin/selfhost/cppgm-self \
+      --codegen-reference obj/pa35/bin/host/cppgm-self
     ;;
   *) exit 2 ;;
 esac

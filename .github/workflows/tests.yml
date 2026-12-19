@@ -46,6 +46,7 @@ jobs:
           python3 tools/compatibility.py
           python3 -m unittest discover -s tools
           python3 validation/suite/scripts/tests/test_public_benchmarks.py
+          python3 validation/suite/scripts/tests/test_wasm_selfbuild_benchmarks.py
       - name: Check standalone and ordered student exports
         run: |
           python3 tools/export_assignment.py utf8-decode "$RUNNER_TEMP/starter"

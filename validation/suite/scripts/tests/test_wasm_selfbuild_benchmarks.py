@@ -34,42 +34,59 @@ class SelfBuildTests(unittest.TestCase):
         self.assertIn('-fwasm-exceptions', reference)
         self.assertEqual(manifest['flags'], flags)
 
-    def test_full_output_check_includes_every_object_and_final_module(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            package = root / 'package'
-            inputs = package / 'inputs'
-            inputs.mkdir(parents=True)
-            for name in ('a.cpp', 'b.cpp'):
-                (inputs / name).write_text(name)
-            compiler = root / 'compiler.py'
-            compiler.write_text('''#!/usr/bin/env python3
+    def campaign(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        package = root / 'package'
+        inputs = package / 'inputs'
+        inputs.mkdir(parents=True)
+        for name in ('a.cpp', 'b.cpp'):
+            (inputs / name).write_text(name)
+        compiler = package / 'native-compiler'
+        compiler.write_text('''#!/usr/bin/env python3
 import pathlib, sys
 args = sys.argv[1:]
 out = pathlib.Path(args[args.index('-o')+1])
 if '-c' in args:
-    out.write_bytes(pathlib.Path(args[args.index('-c')+1]).read_bytes())
+    producer = pathlib.Path(sys.argv[0]).name == 'native-compiler'
+    out.write_bytes((b'urc:' if producer else b'cppgm:') + pathlib.Path(args[args.index('-c')+1]).read_bytes())
 else:
     out.write_bytes(b''.join(pathlib.Path(p).read_bytes() for p in args if p.endswith('.o')))
 ''')
-            compiler.chmod(0o755)
-            args = argparse.Namespace(output=root, jobs=2, timeout=10)
-            manifest = dict(sources=['a.cpp', 'b.cpp'], flags=[], link_flags=[])
-            campaign = bench.Campaign(args, package, manifest)
-            _, campaign.expected, _ = campaign.build([str(compiler)], 'gold', [])
-            _, outputs, row = campaign.build([str(compiler)], 'same', [])
-            self.assertEqual(set(outputs), {'a.cpp', 'b.cpp', 'cppgm.wasm'})
-            self.assertEqual(row['sources'], 2)
-            self.assertEqual(len(json.loads((root / 'observations.json').read_text())), 2)
-            with self.assertRaisesRegex(RuntimeError, 'output set'):
-                bench.outputs_equal(campaign.expected, {'cppgm.wasm': outputs['cppgm.wasm']})
-            (outputs['b.cpp']).write_bytes(b'changed object')
-            with self.assertRaises(RuntimeError):
-                bench.outputs_equal(campaign.expected, outputs)
-            _, outputs, _ = campaign.build([str(compiler)], 'again', [])
-            outputs['cppgm.wasm'].write_bytes(b'changed link')
-            with self.assertRaises(RuntimeError):
-                bench.outputs_equal(campaign.expected, outputs)
+        compiler.chmod(0o755)
+        guest = root / 'guest'
+        guest.symlink_to(compiler)
+        args = argparse.Namespace(output=root, jobs=2, timeout=10)
+        manifest = dict(sources=['a.cpp', 'b.cpp'], flags=['-O3'], link_flags=[])
+        return bench.Campaign(args, package, manifest), guest
+
+    def test_default_compares_with_producer_and_rejects_different_guest(self):
+        campaign, guest = self.campaign()
+        candidate = campaign.native_producer(None)
+        self.assertEqual(candidate, campaign.expected['cppgm.wasm'])
+        with self.assertRaisesRegex(RuntimeError, 'byte mismatch'):
+            campaign.build([str(guest)], 'mismatch', campaign.flags)
+
+    def test_separate_native_check_preserves_producer_and_checks_every_output(self):
+        campaign, guest = self.campaign()
+        candidate = campaign.native_producer(guest)
+        self.assertEqual(candidate.read_bytes(), b'urc:a.cppurc:b.cpp')
+        self.assertEqual(campaign.expected['cppgm.wasm'].read_bytes(), b'cppgm:a.cppcppgm:b.cpp')
+        _, outputs, row = campaign.build([str(guest)], 'same', campaign.flags)
+        self.assertEqual(set(outputs), {'a.cpp', 'b.cpp', 'cppgm.wasm'})
+        self.assertEqual(row['sources'], 2)
+        rows = json.loads((campaign.args.output / 'observations.json').read_text())
+        self.assertEqual([r['name'] for r in rows], ['cppgm-producer', 'native-comparison', 'same'])
+        with self.assertRaisesRegex(RuntimeError, 'output set'):
+            bench.outputs_equal(campaign.expected, {'cppgm.wasm': outputs['cppgm.wasm']})
+        (outputs['b.cpp']).write_bytes(b'changed object')
+        with self.assertRaises(RuntimeError):
+            bench.outputs_equal(campaign.expected, outputs)
+        _, outputs, _ = campaign.build([str(guest)], 'again', campaign.flags)
+        outputs['cppgm.wasm'].write_bytes(b'changed link')
+        with self.assertRaises(RuntimeError):
+            bench.outputs_equal(campaign.expected, outputs)
 
 
 if __name__ == '__main__':

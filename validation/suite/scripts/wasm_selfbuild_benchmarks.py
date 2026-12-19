@@ -71,6 +71,16 @@ class Campaign:
         self.expected = None
         self.flags = matched_flags(manifest)
 
+    def native_producer(self, comparison_compiler):
+        runner = [str(self.package / 'native-compiler')]
+        candidate, self.expected, _ = self.build(runner, 'cppgm-producer', self.flags, check=False)
+        if comparison_compiler:
+            # When the producer is urc, compare both guests with a native
+            # build of their own C++ sources. Keep the actual candidate for timing.
+            _, self.expected, _ = self.build([str(comparison_compiler)], 'native-comparison',
+                                             self.flags, check=False)
+        return candidate
+
     def command(self, command, log):
         with log.open('wb') as stream:
             process = subprocess.Popen(command, cwd=self.inputs, stdout=stream, stderr=stream,
@@ -151,8 +161,11 @@ def run(args):
     manifest = json.loads((package / 'manifest.json').read_text())
     inception.verify(package, manifest)
     campaign = Campaign(args, package, manifest)
-    candidate, campaign.expected, _ = campaign.build([str(package / 'native-compiler')], 'cppgm-producer',
-                                                    campaign.flags, check=False)
+    comparison = args.comparison_compiler.resolve(strict=True) if args.comparison_compiler else None
+    comparison_hash = digest(comparison) if comparison else manifest['native_sha256']
+    candidate = campaign.native_producer(comparison)
+    if comparison and digest(comparison) != comparison_hash:
+        raise RuntimeError('native comparison compiler changed during rebuild')
     reference, _, _ = campaign.build([str(args.tools / 'bin/wasm-ref-clang++')], 'clang-producer',
                                      matched_flags(manifest, clang=True), check=False)
     runners = []
@@ -187,6 +200,7 @@ def run(args):
                     sources=len(manifest['sources']), cpu=public_benchmarks.cpu_model(), affinity=cpus,
                     jobs=args.jobs, manifest_sha256=digest(package / 'manifest.json'),
                     candidate_sha256=digest(candidate), reference_sha256=digest(reference),
+                    comparison_compiler_sha256=comparison_hash, comparison_sha256=digest(campaign.expected['cppgm.wasm']),
                     engine_sha256=digest(args.tools / 'bin/wasmtime'),
                     clang_sha256=digest(args.tools / 'bin/wasm-ref-clang++'),
                     flags=campaign.flags, reference_producer_flags=matched_flags(manifest, True),
@@ -199,7 +213,9 @@ def run(args):
                                           phases=modes, warnings=warnings))
     lines = ['# Complete WASI compiler rebuild', '',
              'Reference / cppgm; higher is better. Both WASI compilers run the same frozen full rebuild.',
-             'Every object and the final module match the native cppgm producer byte for byte.',
+             'Every object and the final module match the native comparison build byte for byte.',
+             ('A native build of the C++ guest sources supplies the expected bytes outside the timings.'
+              if comparison else 'The native producer supplies the expected bytes.'),
              'The producers use identical SDK headers, EH libc++, feature macros and source inputs.',
              'Guest process/instance startup and WASI file I/O are included; engine compilation is excluded.',
              'Producer creation is a single untuned observation, retained separately in observations.json.', '',
@@ -218,6 +234,8 @@ def arguments():
     parser.add_argument('--repo-root', type=Path, default=ROOT, help='compiler source checkout to freeze')
     parser.add_argument('--tools', type=Path, default=ROOT / 'obj/wasm-tools')
     parser.add_argument('--compiler', type=Path, default=ROOT / 'dev/cppgm')
+    parser.add_argument('--comparison-compiler', type=Path,
+                        help='native build of the guest compiler for byte checks when the producer differs')
     parser.add_argument('--shim', type=Path, default=ROOT / 'scripts/experimental/node_modules/@bjorn3/browser_wasi_shim')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--blocks', type=int, default=3)

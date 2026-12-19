@@ -71,3 +71,5 @@ For Boost and Godot, each captured command ran once per setting on the same pinn
 ## Compatibility
 
 The C++ bootstrap changed 93 of 547 objects and the first compiler binary with folding enabled. The next two C++ generations matched exactly. The [historical native comparison](validation.md#historical-comparisons) and [WASI reproduction](wasm.md#compare-with-the-frozen-cppgm-compiler) explicitly disable this pass for the Rust seed to reproduce cppgm v0.13.11, which predates this optimization. The archived sources, expected hashes and equality checks stay fixed.
+
+The [performance benchmarks](validation.md#measurement-and-publication) keep folding enabled. They compare outputs from different builds of the same C++ sources.

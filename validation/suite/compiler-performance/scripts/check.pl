@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# check.pl [--group correctness|speed|codegen|all] [--seed A --self B [--tools C]]
+# check.pl [--group correctness|speed|codegen|all] [--seed A --self B [--tools C] [--codegen-reference R]]
 #          [--lowir2native L] [--out DIR] [--seeds N] [--no-cache]
 #
 # Runs the PA36 gates in pa36/gates.txt and prints one line per gate with the
@@ -18,7 +18,9 @@
 # current tree first (freeze.pl --label check: self = the same source built by
 # the seed, linked the same way) unless --seed and --self are given. The
 # behavior suite's MIR dump uses the lowir2native beside the compiler it
-# runs, or L. Results and logs go to DIR (default pa36/obj/check);
+# runs, or L. With --codegen-reference, measure.pl compares R and B built
+# from the same sources. Correctness, speed and kernels still exercise A.
+# Results and logs go to DIR (default pa36/obj/check);
 # DIR/report-<group>.txt holds each table and DIR/values-<group>.tsv each
 # group's measurements, which progress.pl reads.
 use strict;
@@ -33,9 +35,11 @@ use Getopt::Long;
 use PA36;
 
 my %o = (out => "$PA36::PA36/obj/check", seeds => 20, group => 'all');
-GetOptions(\%o, 'group=s', 'seed=s', 'self=s', 'tools=s', 'lowir2native=s', 'out=s', 'seeds=i', 'no-cache')
+GetOptions(\%o, 'group=s', 'seed=s', 'self=s', 'tools=s', 'lowir2native=s', 'codegen-reference=s', 'out=s', 'seeds=i', 'no-cache')
 	&& $o{group} =~ /^(correctness|speed|codegen|all)$/
-	or die "usage: check.pl [--group correctness|speed|codegen|all] [--seed A --self B [--tools C]] [--lowir2native L] [--out DIR] [--seeds N] [--no-cache]\n";
+	or die "usage: check.pl [--group correctness|speed|codegen|all] [--seed A --self B [--tools C] [--codegen-reference R]] [--lowir2native L] [--out DIR] [--seeds N] [--no-cache]\n";
+die "--codegen-reference requires --seed and --self\n"
+	if $o{'codegen-reference'} && !($o{seed} && $o{self});
 make_path($o{out});
 my $out = abs_path($o{out});
 my $S = $FindBin::Bin;
@@ -156,7 +160,9 @@ my %RUN = (
 			$value{identical} = 0;
 			$note{identical} = "not measured: $too_slow; fix compiler speed first";
 		} else {
-			step('measure', $^X, "$S/measure.pl", '--seed', $seed, '--self', $self, '--out', "$out/measure", '--sim',
+			my $reference = $o{'codegen-reference'} // $seed;
+			step('measure', $^X, "$S/measure.pl", '--seed', $reference, '--self', $self, '--out', "$out/measure", '--sim',
+				($o{'codegen-reference'} ? ('--labels', 'reference,self') : ()),
 				($o{'no-cache'} ? '--no-cache' : ()));
 			if (-f "$out/measure/summary.tsv") {
 				my $identical = 1;
