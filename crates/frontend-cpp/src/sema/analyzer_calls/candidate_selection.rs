@@ -326,6 +326,7 @@ impl<'a> Analyzer<'a> {
         }
         Ok(0)
     }
+    #[inline(always)]
     pub(in super::super) fn best_viable(
         &self,
         call_arguments: &[Option<Node<'a, Expr>>],
@@ -417,8 +418,40 @@ impl<'a> Analyzer<'a> {
             false,
         )
     }
-    #[inline(never)]
+    // Select the overload resolution path once per set. Before C++23
+    // no candidate can have an explicit object parameter.
+    #[inline(always)]
     pub(super) fn resolve(
+        &self,
+        (call_arguments, extended): (CallArgs<'_, 'a>, Option<&[Option<Node<'a, Expr>>]>),
+        set: &[ArenaNode<'a, FunctionEntity>],
+        object: Option<&DraftView<'a, ExprFacts>>,
+        chosen: &mut Candidate<'a>,
+        constructed: Option<&'a ClassEntity>,
+        list_second_phase: bool,
+    ) -> Result<Resolution, AnalyzerFailure> {
+        if self.cxx_edition_.get() < 23 {
+            self.resolve_mode::<false>(
+                (call_arguments, None),
+                set,
+                object,
+                chosen,
+                constructed,
+                list_second_phase,
+            )
+        } else {
+            self.resolve_mode::<true>(
+                (call_arguments, extended),
+                set,
+                object,
+                chosen,
+                constructed,
+                list_second_phase,
+            )
+        }
+    }
+    #[inline(never)]
+    fn resolve_mode<const EXPLICIT: bool>(
         &self,
         (call_arguments, extended): (CallArgs<'_, 'a>, Option<&[Option<Node<'a, Expr>>]>),
         set: &[ArenaNode<'a, FunctionEntity>],
@@ -489,7 +522,7 @@ impl<'a> Analyzer<'a> {
                     continue;
                 }
                 let (call_arguments, arguments, object, with_object) =
-                    if candidate_ref.explicit_object().get() {
+                    if EXPLICIT && candidate_ref.explicit_object().get() {
                         let Some(args) = extended else { continue };
                         (CallArgs::Nodes(args), arguments + 1, None, false)
                     } else {
@@ -670,6 +703,9 @@ impl<'a> Analyzer<'a> {
         self.select_candidate(&guard.saved, slots, with_object, chosen)
     }
 
+    // Keep the conversion checks in both specializations of resolve_mode.
+    // Out-of-line calls here cost work on every viable overload.
+    #[inline(always)]
     fn perfect_candidate_sequences(
         &self,
         call_arguments: &CallArgs<'_, 'a>,
@@ -709,6 +745,7 @@ impl<'a> Analyzer<'a> {
         all
     }
 
+    #[inline(always)]
     fn candidate_argument_sequences(
         &self,
         call_arguments: &CallArgs<'_, 'a>,

@@ -10,7 +10,7 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 ## Downloads
 
-[Download v0.14.6](https://github.com/urustc/urustc/releases/tag/v0.14.6) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+[Download v0.14.7](https://github.com/urustc/urustc/releases/tag/v0.14.7) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -22,6 +22,8 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
+
+**v0.14.7** reduces work during overload resolution and function declaration in C++ modes before C++23.
 
 **v0.14.6** fixes C++20 initialization, template deduction, constrained special members and constant evaluation. Try the [partial C++23 profile](doc/cpp23.md) with `-std=c++23`.
 

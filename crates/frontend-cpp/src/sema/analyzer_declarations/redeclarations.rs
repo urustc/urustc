@@ -1876,7 +1876,11 @@ impl<'a> Analyzer<'a> {
             ));
         }
         f_ref.member.set(where_ref.kind == ScopeKind::Class);
-        self.set_function_receiver(f_ref, s, info, name, location)?;
+        if self.cxx_edition_.get() >= 23 {
+            self.set_function_receiver(f_ref, s, info, name, location)?;
+        } else {
+            f_ref.is_static.set(f_ref.member.get() && s.is_static);
+        }
         f_ref.is_constexpr.set(s.is_constexpr);
         f_ref.is_consteval().set(s.is_consteval);
         f_ref.is_virtual.set(s.is_virtual);
