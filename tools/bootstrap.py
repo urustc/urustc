@@ -34,15 +34,33 @@ def rebuild(tree, jobs, historical=False):
                f'INCEPTION_BUILD_JOBS={jobs}', f'INCEPTION_OBJECT_BUILD_JOBS={jobs}',
                'CPPGM_HOST_CXX=' + os.environ.get('CPPGM_HOST_CXX', 'g++'),
                'CPPGM_STDLIB_FLAGS=' + os.environ.get('CPPGM_STDLIB_FLAGS', '')]
-    # Only the Rust seed understands the opt-out. The two subsequent C++
-    # generations already use the optimization policy of the frozen release.
-    seed_flags = ['INCEPTION_EXTRA_CC_FLAGS=-fno-merge-functions'] if historical else []
-    subprocess.run([*command, *seed_flags, 'cppgm-self'], check=True)
+    subprocess.run([*command, 'cppgm-self'], check=True)
     # The restored-self target keeps the same paths and flags while letting
     # us compare every object after the build, including mismatched objects.
     again = [*command, 'cppgm-inception-from-restored-self']
     subprocess.run(again, check=True)
-    return check_generations(root, again)
+    result = check_generations(root, again)
+    if historical:
+        host = os.environ.get('CPPGM_HOST_CXX', 'g++')
+        # Build the frozen compiler independently. The host flag applies only
+        # to this build, never to the objects compared below.
+        subprocess.run([*command, f'CXX={host}', 'INCEPTION_EXTRA_CC_FLAGS=-fno-strict-aliasing',
+                        'cppgm-self'], check=True)
+        compare_frozen(root, again, result)
+    return result
+
+
+def compare_frozen(root, again, result):
+    # Preserve the last rebuild and make the host-built compiler regenerate
+    # every object at exactly the same paths, including the final link.
+    for directory in (root, root / 'bin'):
+        (directory / 'inception').rename(directory / 'converged')
+    host = root / 'bin/host/cppgm-self'
+    subprocess.run([*again, f'INCEPTION_RESTORED_CPPGM_SELF={host}'], check=True)
+    reference = generation(root, 'inception', 'cppgm-inception')
+    rebuilt = generation(root, 'converged', 'cppgm-inception')
+    result['reference_hash'] = reference['compiler']
+    result['reference_differences'] = compare(rebuilt, reference)
 
 
 def check_generations(root, again, cwd=None):
@@ -72,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--historical', action='store_true',
-                        help='disable function merging for comparison with the frozen C++ seed')
+                        help='compare the fixed point with an independent build of the frozen C++ compiler')
     parser.add_argument('--report', type=Path, default=Path('bootstrap.json'))
     args = parser.parse_args()
     if args.jobs < 1:
@@ -82,6 +100,8 @@ def main():
     args.report.write_text(json.dumps(result, indent=2) + '\n')
     if result['convergence_differences']:
         raise SystemExit('Bootstrap did not converge')
+    if args.historical and result['reference_differences']:
+        raise SystemExit('Rebuilt compiler differs from the host-seeded reference')
 
 
 if __name__ == '__main__':

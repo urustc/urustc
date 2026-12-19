@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/rust
-      - name: Verify successive native rebuilds converge
+      - name: Verify native convergence and compare with a host-seeded rebuild
         run: |
           python3 tools/validation.py --baseline --stage target/compatibility \
             python3 "$PWD/tools/bootstrap.py" --historical --jobs "$(nproc)"
@@ -48,8 +48,8 @@ jobs:
           name: native-compatibility
           path: target/compatibility/bootstrap.json
           if-no-files-found: error
-      - name: Compare the Rust-seeded objects and compiler with the C++ rebuild
-        run: jq -e '.historical_differences == []' target/compatibility/bootstrap.json
+      - name: Require all 547 rebuilt objects and the executable to match
+        run: jq -e '.objects == 547 and .convergence_differences == [] and .reference_differences == []' target/compatibility/bootstrap.json
 
   wasi:
     name: Frozen WASI objects and linked module
@@ -67,7 +67,7 @@ jobs:
           echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
           echo "WASI_SDK_PATH=$RUNNER_TEMP/wasm-tools/wasi-sdk" >> "$GITHUB_ENV"
       - run: make wasm
-      - name: Check 547 objects and the linked module
+      - name: Rebuild with the generated compiler and check all 547 objects and the linked module
         run: |
           version=v$(jq -er .version validation/baseline.json)
           archive=cppgm-$version-wasm32-wasip1.tar.gz
