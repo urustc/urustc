@@ -1,5 +1,5 @@
-<svg data-original-label="Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision 069122bb3d491f470a833522feeac5bc5af0d313" data-original-message="1.14×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision 069122bb3d491f470a833522feeac5bc5af0d313; measured 069122bb3d491f470a833522feeac5bc5af0d313; 8 commits behind main: 1.14×">
-  <title>Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision 069122bb3d491f470a833522feeac5bc5af0d313; measured 069122bb3d491f470a833522feeac5bc5af0d313; 8 commits behind main: 1.14×</title>
+<svg data-original-label="Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision af0499db322ce6ed4f8746ae337c0563a44952c1" data-original-message="1.14×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision af0499db322ce6ed4f8746ae337c0563a44952c1; measured af0499db322ce6ed4f8746ae337c0563a44952c1; 1 commits behind main: 1.14×">
+  <title>Wasm scalar runtime vs Clang; Intel(R) Xeon(R) 6975P-C; revision af0499db322ce6ed4f8746ae337c0563a44952c1; measured af0499db322ce6ed4f8746ae337c0563a44952c1; 1 commits behind main: 1.14×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
