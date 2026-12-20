@@ -775,6 +775,8 @@ pub enum VexLayout {
     ExtractInteger,
     Shift,
     Fma4,
+    CompareMask,
+    BroadcastGpr,
 }
 
 #[derive(Clone, Copy)]
@@ -1254,6 +1256,41 @@ pub struct EvexForm {
 
 pub fn evex_forms() -> &'static [EvexForm] {
     static kEvexForms: &[EvexForm] = &[
+        EvexForm {
+            form: VexForm!(b"vcmpps", L::CompareMask, 0xc2, 1, 0, 0, 7, 0, 0, 0),
+            element_bits: 32,
+            flags: 5,
+        },
+        EvexForm {
+            form: VexForm!(b"vpbroadcastw", L::BroadcastGpr, 0x7b, 2, 1, 0, 7, 0, 0, 0),
+            element_bits: 16,
+            flags: 3,
+        },
+        EvexForm {
+            form: VexForm!(b"vaddph", L::Nds, 0x58, 5, 0, 0, 7, 0, 0, 0),
+            element_bits: 16,
+            flags: 7,
+        },
+        EvexForm {
+            form: VexForm!(b"vmulph", L::Nds, 0x59, 5, 0, 0, 7, 0, 0, 0),
+            element_bits: 16,
+            flags: 7,
+        },
+        EvexForm {
+            form: VexForm!(b"vminph", L::Nds, 0x5d, 5, 0, 0, 7, 0, 0, 0),
+            element_bits: 16,
+            flags: 7,
+        },
+        EvexForm {
+            form: VexForm!(b"vmaxph", L::Nds, 0x5f, 5, 0, 0, 7, 0, 0, 0),
+            element_bits: 16,
+            flags: 7,
+        },
+        EvexForm {
+            form: VexForm!(b"vextractf64x4", L::Extract, 0x1b, 3, 1, 1, 4, 256, 0, 0),
+            element_bits: 64,
+            flags: 3,
+        },
         EvexForm {
             form: VexForm!(b"vmovdqa32", L::Move, 0x6f, 1, 1, 0, 7, 0, 0, 0),
             element_bits: 32,

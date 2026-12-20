@@ -16,6 +16,16 @@ pub fn fail<T>(inst: &Instruction, why: &[u8]) -> Result<T, Error> {
     Err(BackendError::from_string(message.as_bytes())?.into())
 }
 
+pub fn mask_register(operand: &Operand, inst: &Instruction) -> Result<u32, Error> {
+    if operand.kind != OperandKind::Register
+        || operand.reg.bank != RegisterBank::Mask
+        || operand.reg.number >= 8
+    {
+        return fail(inst, b"expected mask register k0..k7");
+    }
+    Ok(u32::from(operand.reg.number))
+}
+
 pub fn physical(reg: &Register, inst: &Instruction) -> Result<Reg, Error> {
     if reg.number >= 16
         || (reg.bank != RegisterBank::Gpr && reg.bank != RegisterBank::Vector)

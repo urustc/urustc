@@ -2041,3 +2041,132 @@ function @demo() -> i64 [binding=strong] {
         assert_eq!(stats.select.hull_fallbacks > 0, count > 207);
     }
 }
+
+#[test]
+fn evex_operand_banks_and_broadcasts_select_the_correct_encoding() {
+    // GNU as --64, Intel syntax. Check the bytes without executing AVX-512.
+    let cases = [
+        (
+            "vcmpps k7{k1},zmm27,zmm21,1",
+            &[0x62, 0xb1, 0x24, 0x41, 0xc2, 0xfd, 0x01][..],
+        ),
+        (
+            "vcmpps k0,xmm3,xmm2,1",
+            &[0x62, 0xf1, 0x64, 0x08, 0xc2, 0xc2, 0x01][..],
+        ),
+        (
+            "vcmpps k4{k3},zmm4,dword ptr [rdi+508]{1to16},3",
+            &[0x62, 0xf1, 0x5c, 0x5b, 0xc2, 0x67, 0x7f, 0x03][..],
+        ),
+        (
+            "vcmpps ymm13,ymm14,ymm7,1",
+            &[0xc5, 0x0c, 0xc2, 0xef, 0x01][..],
+        ),
+        (
+            "vextractf64x4 ymm30{k2}{z},zmm28,0",
+            &[0x62, 0x03, 0xfd, 0xca, 0x1b, 0xe6, 0x00][..],
+        ),
+        (
+            "vextractf64x4 [rdi+96]{k3},zmm25,1",
+            &[0x62, 0x63, 0xfd, 0x4b, 0x1b, 0x4f, 0x03, 0x01][..],
+        ),
+        (
+            "vpbroadcastw zmm27{k1}{z},r9d",
+            &[0x62, 0x42, 0x7d, 0xc9, 0x7b, 0xd9][..],
+        ),
+        (
+            "vpbroadcastw xmm1,edx",
+            &[0x62, 0xf2, 0x7d, 0x08, 0x7b, 0xca][..],
+        ),
+        (
+            "vpbroadcastw zmm0,xmm1",
+            &[0x62, 0xf2, 0x7d, 0x48, 0x79, 0xc1][..],
+        ),
+        (
+            "vpbroadcastw xmm1,xmm3",
+            &[0xc4, 0xe2, 0x79, 0x79, 0xcb][..],
+        ),
+        (
+            "vpbroadcastw zmm0,word ptr [r8+254]",
+            &[0x62, 0xd2, 0x7d, 0x48, 0x79, 0x40, 0x7f][..],
+        ),
+        (
+            "vaddph zmm28{k3}{z},zmm23,zmm14",
+            &[0x62, 0x45, 0x44, 0xc3, 0x58, 0xe6][..],
+        ),
+        (
+            "vmulph zmm0,zmm3,word ptr [rdi+254]{1to32}",
+            &[0x62, 0xf5, 0x64, 0x58, 0x59, 0x47, 0x7f][..],
+        ),
+        (
+            "vminph ymm2,ymm3,ymm4",
+            &[0x62, 0xf5, 0x64, 0x28, 0x5d, 0xd4][..],
+        ),
+        (
+            "vmaxph xmm3,xmm5,xmm1",
+            &[0x62, 0xf5, 0x54, 0x08, 0x5f, 0xd9][..],
+        ),
+    ];
+    let mut source = String::from(
+        r#"declare function @sample() -> void
+assembly @code intel readwrite 1 0 0 0 { text ""#,
+    );
+    for (insn, _) in cases {
+        source.push_str(insn);
+        source.push_str(r"\n");
+    }
+    source.push_str(
+        r#"ret" }
+assembly_function @sample {
+  block ^entry:
+    asm @code()
+    unreachable
+}
+"#,
+    );
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"evex.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    let mut out = ObjectFile::new().unwrap();
+    let ok = compile_object(
+        &mut program,
+        &mut out,
+        &mut error,
+        None,
+        (EhModel::Host, 0, true),
+        (Target::Linux, true, false),
+        X86CodeOptions::default(),
+    )
+    .unwrap();
+    assert!(ok, "{}", String::from_utf8_lossy(error.as_bytes()));
+    let code = out
+        .sections
+        .iter()
+        .skip(1)
+        .find(|s| {
+            CStr::from_bytes_until_nul(&out.strings[s.name as usize..])
+                .unwrap()
+                .to_bytes()
+                == b".text"
+        })
+        .unwrap();
+    let mut offset = 0;
+    for (insn, expected) in cases {
+        assert_eq!(
+            &code.bytes[offset..offset + expected.len()],
+            expected,
+            "{insn}"
+        );
+        offset += expected.len();
+    }
+    assert_eq!(code.bytes[offset], 0xc3);
+}

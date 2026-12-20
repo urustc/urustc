@@ -1,0 +1,6 @@
+vextractf64x4
+vpbroadcastw
+vaddph
+vmulph
+vminph
+vmaxph

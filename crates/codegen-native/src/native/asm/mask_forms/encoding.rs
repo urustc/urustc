@@ -3,20 +3,10 @@ use super::assembler_h::{Assembler, RM};
 use super::assembly_parser_h::{Instruction, Operand, OperandKind};
 use super::backend_error_h::BackendError;
 use super::emitter_cpp::Error;
-use super::native_asm_operands_h::{fail, rm};
+use super::native_asm_operands_h::{fail, mask_register, rm};
 use super::native_asm_vector_operands_h::VectorEncodingPlan;
 use super::native_asm_vex_forms_h::encode_vex_plan;
 use super::x86_asm_model_h::{VexForm, VexLayout, mask_move_forms};
-
-fn mask(operand: &Operand, inst: &Instruction) -> Result<u32, Error> {
-    if operand.kind != OperandKind::Register
-        || operand.reg.bank != RegisterBank::Mask
-        || operand.reg.number >= 8
-    {
-        return fail(inst, b"mask move requires k0..k7");
-    }
-    Ok(u32::from(operand.reg.number))
-}
 
 fn gpr(operand: &Operand) -> bool {
     operand.kind == OperandKind::Register && operand.reg.bank == RegisterBank::Gpr
@@ -117,10 +107,10 @@ pub fn encode_mask_form(out: &mut Assembler, inst: &Instruction) -> Result<bool,
                 form.w = f.gpr_w;
                 if gpr(dst) {
                     plan.reg = general(dst, if f.bits == 64 { 64 } else { 32 }, inst)?;
-                    plan.other = RM::r(mask(src, inst)? as u8);
+                    plan.other = RM::r(mask_register(src, inst)? as u8);
                     plan.opcode = 0x93;
                 } else {
-                    plan.reg = mask(dst, inst)?;
+                    plan.reg = mask_register(dst, inst)?;
                     plan.other =
                         RM::r(general(src, if f.bits == 64 { 64 } else { 32 }, inst)? as u8);
                     plan.opcode = 0x92;
@@ -131,12 +121,12 @@ pub fn encode_mask_form(out: &mut Assembler, inst: &Instruction) -> Result<bool,
                 if memory.bits != 0 && memory.bits != u16::from(f.bits) {
                     return fail(inst, b"mask memory width disagrees with mnemonic");
                 }
-                plan.reg = mask(if store { src } else { dst }, inst)?;
+                plan.reg = mask_register(if store { src } else { dst }, inst)?;
                 plan.other = rm(memory, inst)?;
                 plan.opcode = if store { 0x91 } else { 0x90 };
             } else {
-                plan.reg = mask(dst, inst)?;
-                plan.other = RM::r(mask(src, inst)? as u8);
+                plan.reg = mask_register(dst, inst)?;
+                plan.other = RM::r(mask_register(src, inst)? as u8);
             }
             encode_vex_plan(out, &form, &plan)?;
             return Ok(true);

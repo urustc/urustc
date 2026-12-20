@@ -2,7 +2,7 @@ use super::asm_model_h::RegisterBank;
 use super::assembler_h::RM;
 use super::assembly_parser_h::{Instruction, Operand, OperandKind};
 use super::emitter_cpp::Error;
-use super::native_asm_operands_h::{fail, rm};
+use super::native_asm_operands_h::{fail, mask_register, rm};
 use super::native_asm_vector_operands_h::VectorEncodingPlan;
 use super::x86_asm_model_h::{VexForm, VexLayout as L};
 
@@ -60,6 +60,7 @@ fn width(inst: &Instruction, form: &VexForm<'_>) -> Result<u32, Error> {
     let operand = if form.layout == L::Extract
         || form.layout == L::ExtractInteger
         || form.layout == L::Mask
+        || form.layout == L::CompareMask
         || inst.operands[0].kind == OperandKind::Memory
     {
         &inst.operands[1]
@@ -108,15 +109,23 @@ pub fn prepare_vector_encoding(
     let scalar_merge = form.layout == L::ScalarMove && operands.len() == 3;
     if form.layout == L::Nds
         || form.layout == L::NdsImm
+        || form.layout == L::CompareMask
         || form.layout == L::NdsMask
         || form.layout == L::Insert
         || scalar_merge
     {
-        has_immediate = matches!(form.layout, L::NdsImm | L::NdsMask | L::Insert);
+        has_immediate = matches!(
+            form.layout,
+            L::NdsImm | L::NdsMask | L::Insert | L::CompareMask
+        );
         if operands.len() != if has_immediate { 4 } else { 3 } {
             return fail(inst, b"incorrect VEX operand count");
         }
-        reg = vector(dst, bits, inst, register_count)?;
+        reg = if form.layout == L::CompareMask {
+            mask_register(dst, inst)?
+        } else {
+            vector(dst, bits, inst, register_count)?
+        };
         source = vector(src, bits, inst, register_count)?;
         let other_bits = if form.layout == L::Insert { 128 } else { bits };
         other = location(&operands[2], other_bits, memory_bits, inst, register_count)?;
@@ -128,6 +137,18 @@ pub fn prepare_vector_encoding(
         } else if has_immediate {
             control = immediate(&operands[3], inst)?;
         }
+    } else if form.layout == L::BroadcastGpr {
+        if operands.len() != 2
+            || src.kind != OperandKind::Register
+            || src.reg.bank != RegisterBank::Gpr
+            || src.reg.number >= 16
+            || src.bits != 32
+            || src.reg.offset != 0
+        {
+            return fail(inst, b"EVEX broadcast requires a 32-bit general register");
+        }
+        reg = vector(dst, bits, inst, register_count)?;
+        other = rm(src, inst)?;
     } else if form.layout == L::Fma4 {
         if operands.len() != 4 {
             return fail(inst, b"FMA4 requires four operands");

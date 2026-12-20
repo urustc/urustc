@@ -25,11 +25,27 @@ fn required(inst: &Instruction) -> bool {
     false
 }
 
-fn find(name: &[u8]) -> Option<EvexForm> {
+fn find(inst: &Instruction, force: bool) -> Option<EvexForm> {
+    let name = inst.mnemonic.as_bytes();
+    let register = |index: usize, bank| {
+        inst.operands
+            .get(index)
+            .is_some_and(|op| op.kind == OperandKind::Register && op.reg.bank == bank)
+    };
     for extra in evex_forms() {
-        if name == extra.form.mnemonic {
-            return Some(*extra);
+        if name != extra.form.mnemonic {
+            continue;
         }
+        // These forms share a mnemonic with VEX. A mask result or a
+        // general-register source selects EVEX even at 128 or 256 bits.
+        match extra.form.layout {
+            L::CompareMask if !force && !register(0, RegisterBank::Mask) => continue,
+            L::BroadcastGpr if !register(1, RegisterBank::Gpr) => continue,
+            _ => return Some(*extra),
+        }
+    }
+    if !force {
+        return None;
     }
     for fma in vex_fma_forms() {
         if name == fma.mnemonic {
@@ -235,22 +251,12 @@ pub fn encode_evex_vector_transfer(
 
 pub fn encode_evex_form(out: &mut Assembler, inst: &Instruction) -> Result<bool, Error> {
     let force = required(inst);
-    // EVEX-only names also select it without decorators or extended views.
-    let Some(mut form) = find(inst.mnemonic.as_bytes()) else {
+    let Some(mut form) = find(inst, force) else {
         if force {
             return fail(inst, b"EVEX instruction form is not implemented");
         }
         return Ok(false);
     };
-    if !force {
-        let mut selected = false;
-        for only in evex_forms() {
-            selected = selected || inst.mnemonic.as_bytes() == only.form.mnemonic;
-        }
-        if !selected {
-            return Ok(false);
-        }
-    }
     if inst.prefix != 0 {
         return fail(inst, b"legacy prefix is invalid before EVEX");
     }
@@ -266,32 +272,29 @@ pub fn encode_evex_form(out: &mut Assembler, inst: &Instruction) -> Result<bool,
     {
         return fail(inst, b"invalid EVEX destination mask");
     }
-    let mut broadcast = false;
+    let mut broadcast = 0;
     for (i, operand) in inst.operands.iter().enumerate() {
         if i != 0 && (operand.mask != 0 || operand.zero) {
             return fail(inst, b"write mask is only valid on the destination");
         }
         if operand.broadcast != 0 {
-            if broadcast
+            let control = matches!(form.form.layout, L::NdsImm | L::UnaryImm | L::CompareMask);
+            if broadcast != 0
                 || form.flags & 4 == 0
                 || operand.kind != OperandKind::Memory
-                || i + 1
-                    < inst.operands.len()
-                        - usize::from(
-                            form.form.layout == L::NdsImm || form.form.layout == L::UnaryImm,
-                        )
+                || i + 1 + usize::from(control) != inst.operands.len()
             {
                 return fail(inst, b"invalid EVEX memory broadcast");
             }
-            let bits = u32::from(destination.bits);
-            if bits / u32::from(form.element_bits) != u32::from(operand.broadcast) {
-                return fail(inst, b"EVEX broadcast count disagrees with vector width");
-            }
-            broadcast = true;
+            broadcast = operand.broadcast;
             form.form.memory_bits = u16::from(form.element_bits);
         }
     }
     let mut plan = prepare_vector_encoding(inst, &form.form, 32)?;
+    // The vector width comes from the source for a mask result.
+    if broadcast != 0 && plan.bits / u32::from(form.element_bits) != u32::from(broadcast) {
+        return fail(inst, b"EVEX broadcast count disagrees with vector width");
+    }
     if form.form.layout == L::Shift && !plan.has_immediate {
         plan.memory_bits = 128;
     }
@@ -301,7 +304,7 @@ pub fn encode_evex_form(out: &mut Assembler, inst: &Instruction) -> Result<bool,
         &plan,
         destination.mask,
         destination.zero,
-        broadcast,
+        broadcast != 0,
     )?;
     Ok(true)
 }

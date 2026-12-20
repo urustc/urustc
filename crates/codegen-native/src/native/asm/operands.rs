@@ -1,4 +1,6 @@
-pub use super::native_asm_operands_cpp::{byte_rex, fail, integer_width, physical, rm};
+pub use super::native_asm_operands_cpp::{
+    byte_rex, fail, integer_width, mask_register, physical, rm,
+};
 
 use super::assembly_parser_h::Instruction;
 pub fn operand_size_prefix(inst: &Instruction, bits: u32) -> u8 {

@@ -168,9 +168,16 @@ compressed displacement scaling. Several families have no mask encoding;
 reject unsupported decorations rather than ignoring them. `kmovb/w/d/q`
 transports mask values between mask registers, matching memory and GPR views.
 The EVEX scalar half-precision `vmovsh` supports merging and zeroing loads
-from 16-bit memory.
-Static rounding, suppression modifiers, mask-valued comparisons and additional
-ISA forms remain further goals. Honor declared upper-vector and opmask clobbers, preserving any live values
+from 16-bit memory. Support packed half-precision `vaddph`, `vmulph`, `vminph`
+and `vmaxph`, including broadcasts from 16-bit memory. `vextractf64x4`
+extracts a 256-bit half from a ZMM register into a YMM register or memory.
+`vpbroadcastw` can also broadcast the low word of a 32-bit general register.
+For `vcmpps`, a vector result selects VEX and a mask result selects EVEX.
+The mask form takes its width from the first vector source and accepts a
+write mask without zeroing. Static rounding, suppression modifiers and other
+mask-valued comparisons remain further goals.
+
+Honor declared upper-vector and opmask clobbers, preserving any live values
 your allocator places there. These banks are caller-saved in the supported ABI.
 Typed integer operands use GNU `k` (k0..k7) or `Yk` (k1..k7) constraints.
 Preserve 8-, 16-, 32- and 64-bit payloads, ties, early writes and mask clobbers;
