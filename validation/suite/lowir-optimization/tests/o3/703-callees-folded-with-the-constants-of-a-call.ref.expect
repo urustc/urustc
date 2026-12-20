@@ -1,0 +1,12 @@
+# explicit-outcomes
+# @wrap hands @fill one number and @user hands @wrap the other. With both
+# known the sixty operations are one literal, and @user is the volatile
+# load, one addition and the store.
+none(call) in @user
+has(/80833280722350727/) in @user
+instructions <= 6 in @user
+# With one number unknown the sixty operations stay in one function, which
+# both other callers call.
+count(call) == 1 in @other
+count(call) == 1 in @third
+functions == 5

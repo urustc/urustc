@@ -1378,6 +1378,119 @@ function @second(%p : ptr) -> i64 [no_inline=yes] {
 }
 
 #[test]
+fn closing_wave_leaves_a_caller_that_would_pass_its_cap() {
+    use std::fmt::Write;
+
+    // The same private body with one call, far past the once cap. A caller
+    // of a few thousand instructions takes it; one that would pass twenty
+    // thousand with it keeps the call.
+    let chain = |text: &mut String, count: usize| {
+        text.push_str("  block ^entry:\n    %s0 = load volatile i64 %p\n");
+        for i in 1..=count {
+            let _ = writeln!(text, "    %l{i} = load volatile i64 %p");
+            let _ = writeln!(text, "    %s{i} = binary add i64 %s{}, %l{i}", i - 1);
+        }
+    };
+    let program = |caller: usize| {
+        let mut source = String::from("function @lone(%p : ptr) -> i64 [binding=internal] {\n");
+        chain(&mut source, 1300);
+        source.push_str("    return i64 %s1300\n}\n\n");
+        source.push_str("function @first(%p : ptr) -> i64 [no_inline=yes] {\n");
+        chain(&mut source, caller);
+        let _ = writeln!(source, "    %a = call i64 @lone(%p)");
+        let _ = writeln!(source, "    %all = binary add i64 %a, %s{caller}");
+        source.push_str("    return i64 %all\n}\n");
+        source
+    };
+    let small = optimize(&program(1300));
+    assert!(!small.contains("@lone"), "the lone body should be absorbed");
+    let large = optimize(&program(9000));
+    assert_eq!(large.matches("call i64 @lone").count(), 1);
+    assert!(large.contains("function @lone("));
+}
+
+#[test]
+fn a_callee_given_constants_by_an_inlined_wrapper_is_folded_and_goes_inline() {
+    use std::fmt::Write;
+
+    // @fill is one block: a volatile load and sixty operations on its two
+    // number parameters, too many to go inline as they stand and with no
+    // path to cut for a partial copy. @wrap hands it one constant. Once
+    // @wrap is inline in @user both numbers are constants and the sixty
+    // operations are one literal; in @other and @third one number is still
+    // unknown and the calls stay.
+    let mut source = String::from(
+        "global @seed : obj<8x8> [binding=internal] = {\n  i64 7\n}\n\n\
+         function @fill(%out : ptr, %count : i64, %kind : i64) -> void [binding=internal] {\n  \
+         block ^entry:\n    %v = load volatile i64 @seed\n    %x0 = binary mul i64 %count, %kind\n",
+    );
+    for i in 1..=60 {
+        let op = ["add", "xor", "mul"][i % 3];
+        let other = if i % 2 == 0 { "%count" } else { "%kind" };
+        let _ = writeln!(source, "    %y{i} = binary {op} i64 %x{}, {other}", i - 1);
+        let _ = writeln!(source, "    %x{i} = binary add i64 %y{i}, {}", i * 7 + 1);
+    }
+    source.push_str(
+        r#"    %r = binary add i64 %v, %x60
+    store i64 %r, %out
+    return void
+}
+
+function @wrap(%out : ptr, %count : i64) -> void [binding=internal] {
+  block ^entry:
+    call void @fill(%out, %count, 8)
+    return void
+}
+
+function @user(%out : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    call void @wrap(%out, 4)
+    return void
+}
+
+function @other(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    call void @wrap(%out, %n)
+    return void
+}
+
+function @third(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 1
+    call void @wrap(%out, %m)
+    return void
+}
+"#,
+    );
+    let output = optimize(&source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap()
+            .to_owned()
+    };
+    let user = body("user");
+    assert!(!user.contains("call"), "{output}");
+    assert!(!user.contains("binary mul"), "{output}");
+    assert_eq!(
+        user.matches("load volatile i64 @seed").count(),
+        1,
+        "{output}"
+    );
+    // The sixty operations stay in one function that both other callers
+    // call, whichever of the two names it keeps.
+    assert_eq!(body("other").matches("call void @").count(), 1, "{output}");
+    assert_eq!(body("third").matches("call void @").count(), 1, "{output}");
+    assert_eq!(
+        output.matches("load volatile i64 @seed").count(),
+        2,
+        "{output}"
+    );
+}
+
+#[test]
 fn inliner_keeps_callful_callees_in_giant_nonloop_callers_and_rotation_takes_outer_loops() {
     use std::fmt::Write;
 

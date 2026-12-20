@@ -1,0 +1,147 @@
+global @seed : obj<8x8> [binding=internal] = {
+  i64 7
+}
+global @four : obj<8x8> [binding=internal] = {
+  i64 4
+}
+
+function @wrap(%out : ptr, %count : i64) -> void [binding=internal] {
+  block ^entry:
+    %v_1 = load volatile i64 @seed
+    %x0_2 = binary mul i64 %count, 8
+    %y1_3 = binary xor i64 %x0_2, 8
+    %x1_4 = binary add i64 %y1_3, 8
+    %y2_5 = binary mul i64 %count, %x1_4
+    %x3_6 = binary add i64 %y2_5, 45
+    %y4_7 = binary xor i64 %count, %x3_6
+    %t8 = binary mul i64 %y4_7, 8
+    %x5_9 = binary add i64 %t8, 268
+    %y6_10 = binary add i64 %count, %x5_9
+    %x6_11 = binary add i64 %y6_10, 43
+    %y7_12 = binary xor i64 %x6_11, 8
+    %x7_13 = binary add i64 %y7_12, 50
+    %y8_14 = binary mul i64 %count, %x7_13
+    %x9_15 = binary add i64 %y8_14, 129
+    %y10_16 = binary xor i64 %count, %x9_15
+    %t17 = binary mul i64 %y10_16, 8
+    %x11_18 = binary add i64 %t17, 646
+    %y12_19 = binary add i64 %count, %x11_18
+    %x12_20 = binary add i64 %y12_19, 85
+    %y13_21 = binary xor i64 %x12_20, 8
+    %x13_22 = binary add i64 %y13_21, 92
+    %y14_23 = binary mul i64 %count, %x13_22
+    %x15_24 = binary add i64 %y14_23, 213
+    %y16_25 = binary xor i64 %count, %x15_24
+    %t26 = binary mul i64 %y16_25, 8
+    %x17_27 = binary add i64 %t26, 1024
+    %y18_28 = binary add i64 %count, %x17_27
+    %x18_29 = binary add i64 %y18_28, 127
+    %y19_30 = binary xor i64 %x18_29, 8
+    %x19_31 = binary add i64 %y19_30, 134
+    %y20_32 = binary mul i64 %count, %x19_31
+    %x21_33 = binary add i64 %y20_32, 297
+    %y22_34 = binary xor i64 %count, %x21_33
+    %t35 = binary mul i64 %y22_34, 8
+    %x23_36 = binary add i64 %t35, 1402
+    %y24_37 = binary add i64 %count, %x23_36
+    %x24_38 = binary add i64 %y24_37, 169
+    %y25_39 = binary xor i64 %x24_38, 8
+    %x25_40 = binary add i64 %y25_39, 176
+    %y26_41 = binary mul i64 %count, %x25_40
+    %x27_42 = binary add i64 %y26_41, 381
+    %y28_43 = binary xor i64 %count, %x27_42
+    %t44 = binary mul i64 %y28_43, 8
+    %x29_45 = binary add i64 %t44, 1780
+    %y30_46 = binary add i64 %count, %x29_45
+    %x30_47 = binary add i64 %y30_46, 211
+    %y31_48 = binary xor i64 %x30_47, 8
+    %x31_49 = binary add i64 %y31_48, 218
+    %y32_50 = binary mul i64 %count, %x31_49
+    %x33_51 = binary add i64 %y32_50, 465
+    %y34_52 = binary xor i64 %count, %x33_51
+    %t53 = binary mul i64 %y34_52, 8
+    %x35_54 = binary add i64 %t53, 2158
+    %y36_55 = binary add i64 %count, %x35_54
+    %x36_56 = binary add i64 %y36_55, 253
+    %y37_57 = binary xor i64 %x36_56, 8
+    %x37_58 = binary add i64 %y37_57, 260
+    %y38_59 = binary mul i64 %count, %x37_58
+    %x39_60 = binary add i64 %y38_59, 549
+    %y40_61 = binary xor i64 %count, %x39_60
+    %t62 = binary mul i64 %y40_61, 8
+    %x41_63 = binary add i64 %t62, 2536
+    %y42_64 = binary add i64 %count, %x41_63
+    %x42_65 = binary add i64 %y42_64, 295
+    %y43_66 = binary xor i64 %x42_65, 8
+    %x43_67 = binary add i64 %y43_66, 302
+    %y44_68 = binary mul i64 %count, %x43_67
+    %x45_69 = binary add i64 %y44_68, 633
+    %y46_70 = binary xor i64 %count, %x45_69
+    %t71 = binary mul i64 %y46_70, 8
+    %x47_72 = binary add i64 %t71, 2914
+    %y48_73 = binary add i64 %count, %x47_72
+    %x48_74 = binary add i64 %y48_73, 337
+    %y49_75 = binary xor i64 %x48_74, 8
+    %x49_76 = binary add i64 %y49_75, 344
+    %y50_77 = binary mul i64 %count, %x49_76
+    %x51_78 = binary add i64 %y50_77, 717
+    %y52_79 = binary xor i64 %count, %x51_78
+    %t80 = binary mul i64 %y52_79, 8
+    %x53_81 = binary add i64 %t80, 3292
+    %y54_82 = binary add i64 %count, %x53_81
+    %x54_83 = binary add i64 %y54_82, 379
+    %y55_84 = binary xor i64 %x54_83, 8
+    %x55_85 = binary add i64 %y55_84, 386
+    %y56_86 = binary mul i64 %count, %x55_85
+    %x57_87 = binary add i64 %y56_86, 801
+    %y58_88 = binary xor i64 %count, %x57_87
+    %t89 = binary mul i64 %y58_88, 8
+    %x59_90 = binary add i64 %t89, 3670
+    %y60_91 = binary add i64 %count, %x59_90
+    %x60_92 = binary add i64 %y60_91, 421
+    %r_93 = binary add i64 %v_1, %x60_92
+    store i64 %r_93, %out
+    return void
+}
+function @user(%out : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %v_1 = load volatile i64 @seed
+    %r_2 = binary add i64 %v_1, 80833280722350727
+    store i64 %r_2, %out
+    return void
+}
+function @other(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    call void @wrap(%out, %n)
+    return void
+}
+function @third(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 1
+    call void @wrap(%out, %m)
+    return void
+}
+function @main() -> i32 [role=entry] {
+  slot $a : i64
+  slot $b : i64
+  slot $c : i64
+
+  block ^entry:
+    %pa = addr $a
+    %pb = addr $b
+    %pc = addr $c
+    %n = load volatile i64 @four
+    call void @user(%pa)
+    call void @other(%pb, %n)
+    %less = binary sub i64 %n, 1
+    call void @third(%pc, %less)
+    %va = load i64 $a
+    %vb = load i64 $b
+    %d1 = binary xor i64 %va, %vb
+    %vc = load i64 $c
+    %d2 = binary xor i64 %va, %vc
+    %d = binary or i64 %d1, %d2
+    %bad = cmp ne i64 %d, 0
+    %code = convert trunc i32 i64 %bad
+    return i32 %code
+}

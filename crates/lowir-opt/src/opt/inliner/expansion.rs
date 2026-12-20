@@ -53,9 +53,20 @@ const kOnceCallerBudget: u32 = 1024;
 const kOnceO2Scale: u32 = 2;
 // At O1, the cap of a weak callee: its other units keep their copies.
 const kWeakOnceO1Cap: u32 = 128;
-// Folded copies of EH-bearing callees given constant arguments: the
-// callee's largest size, the copy's caps (hinted larger), the per-caller
-// budget of copied instructions and the failures one callee may cost a wave.
+// The closing wave moves a private body with one call left into its caller
+// whatever the two sizes are, while the two together stay under this many
+// instructions. Past it a function costs more to compile with each
+// instruction it gains, and its code and its frame no longer stay in the
+// caches between two visits of the same part: a dispatcher that absorbed
+// every arm it calls has one frame and one body as large as all of them.
+const kAbsorbedCaller: u32 = 20000;
+// Folded copies of callees given constant arguments: the callee's largest
+// size, the copy's caps (hinted larger), the per-caller budget of copied
+// instructions and the failures one callee may cost a wave. Below O2 only a
+// callee with an EH region gets one, in the ordinary wave. From O2 any
+// callee does, in every wave: constants often meet a call only once its
+// caller has gone inline somewhere (an allocation helper that a wrapper
+// hands its element layout), and the ordinary wave never sees that call.
 const kFoldedCalleeCap: u32 = 256;
 const kFoldedCap: u32 = 40;
 const kFoldedHintCap: u32 = 80;
@@ -1536,11 +1547,14 @@ impl<
             && self.graph_.observed[g as usize] == 0;
         if self.budgets_.absorb_single {
             // The closing wave: a private body with one call left moves
-            // into it whatever the two sizes are, within the unit's budget.
+            // into it whatever the two sizes are, within the unit's budget
+            // and while the caller stays under kAbsorbedCaller.
             if !single
                 || m.binding != SBM_INTERNAL
                 || self.graph_.recursive[g as usize] != 0
                 || u64::from(size) > self.budgets_.once_unit
+                || (caller_body.instructions.len() as u64).saturating_add(u64::from(size))
+                    > u64::from(kAbsorbedCaller)
             {
                 return Ok(false);
             }
@@ -1697,7 +1711,7 @@ impl<
         let caller_detail = self.program_.symbols[caller_symbol as usize].detail as usize;
         let shape = &self.shapes_[g as usize];
         let hint = (metadata.facts.flags & (SF_INLINE_HINT.0 | SF_FORCE_INLINE.0)) != 0;
-        if !shape.eh
+        if (!shape.eh && self.options_.level < 2)
             || shape.size > kFoldedCalleeCap
             || self.graph_.recursive[g as usize] != 0
             || shape.r#unsafe
@@ -2690,7 +2704,11 @@ impl<
                         },
                     ));
             }
-            if !partly && !fully && guard.runner.wave_ != InlineWave::Ordinary {
+            if !partly
+                && !fully
+                && guard.runner.wave_ != InlineWave::Ordinary
+                && guard.runner.options_.level < 2
+            {
                 return Ok(None);
             }
             if !partly && !fully {
