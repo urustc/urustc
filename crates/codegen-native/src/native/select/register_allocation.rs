@@ -831,7 +831,7 @@ impl<'q> Selecting<'q> {
         }
         Ok(())
     }
-    pub fn live_ranges(&mut self) -> Result<(), BadAlloc> {
+    fn live_ranges(&mut self, index: &mut [i32]) -> Result<(), BadAlloc> {
         let body = self.body();
         let (stats, state) = self.stats_state();
         let n = state.blocks_.len();
@@ -908,6 +908,11 @@ impl<'q> Selecting<'q> {
                     stats
                         .hull_fallbacks
                         .add_value((state.ra_candidates_.len() - c) as u64);
+                }
+                // Hints, phi webs and ties all use the reverse map. Only
+                // candidates with complete ranges can participate in them.
+                for &discarded in &state.ra_candidates_[c..] {
+                    index[discarded as usize] = -1;
                 }
                 state.ra_candidates_.truncate(c);
                 break;
@@ -1539,7 +1544,7 @@ impl<'q> Selecting<'q> {
         crate::compat::cpp_try!(self.state_.build_register_masks());
         crate::compat::cpp_try!(self.loop_depths());
         crate::compat::cpp_try!(self.collect_uses(&index));
-        crate::compat::cpp_try!(self.live_ranges());
+        crate::compat::cpp_try!(self.live_ranges(&mut index));
         crate::compat::cpp_try!(self.assign_registers(&index));
         crate::compat::cpp_try!(self.emission_facts());
         Ok(())

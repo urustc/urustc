@@ -1830,3 +1830,70 @@ function @scan(%src : ptr, %types : ptr, %n : u32) -> u32 [no_inline=yes] {
         "the scan's inner loop branches across unrelated blocks"
     );
 }
+
+#[test]
+fn register_hints_ignore_candidates_discarded_by_liveness() {
+    use std::fmt::Write as _;
+
+    // Keep all call results live across a chain of diamonds. The first
+    // case fits the walk budget, the others discard one or many candidates.
+    for count in [207, 208, 256] {
+        let mut source = String::from(
+            "declare function @get() -> i64
+declare function @coin() -> i1
+declare function @hit() -> void
+declare function @use(%x : i64) -> void
+
+function @demo() -> i64 [binding=strong] {
+  block ^entry:
+",
+        );
+        for i in 0..count {
+            writeln!(source, "    %v{i} = call i64 @get()").unwrap();
+        }
+        for i in 0..128 {
+            writeln!(
+                source,
+                "    %c{i} = call i1 @coin()
+    branch %c{i}, ^yes{i}, ^next{i}
+  block ^yes{i}:
+    call void @hit()
+    jump ^next{i}
+  block ^next{i}:"
+            )
+            .unwrap();
+        }
+        for i in 0..count - 1 {
+            writeln!(source, "    call void @use(%v{i})").unwrap();
+        }
+        writeln!(source, "    return i64 %v{}\n}}", count - 1).unwrap();
+
+        let mut program = Program::new().unwrap();
+        let mut error = ByteString::new();
+        let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+        let name = ByteString::from_bytes(b"live.lowir").unwrap();
+        assert!(
+            matches!(
+                read_program_text(&mut program, &text, &name, &mut error),
+                Ok(true)
+            ),
+            "{}",
+            String::from_utf8_lossy(error.as_bytes())
+        );
+        let mut out = ObjectFile::new().unwrap();
+        let mut stats = ObjectStats::default();
+        let ok = compile_object(
+            &mut program,
+            &mut out,
+            &mut error,
+            Some(&mut stats),
+            (EhModel::Host, 3, false),
+            (Target::Linux, true, false),
+            X86CodeOptions::default(),
+        )
+        .unwrap();
+        assert!(ok, "{}", String::from_utf8_lossy(error.as_bytes()));
+        #[cfg(not(feature = "telemetry-off"))]
+        assert_eq!(stats.select.hull_fallbacks > 0, count > 207);
+    }
+}
