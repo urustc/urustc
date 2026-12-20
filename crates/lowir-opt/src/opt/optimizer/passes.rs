@@ -2717,6 +2717,21 @@ fn finish_program_optimization(
     if probes_resolved || globals_pruned || c_reachability {
         prune_unreachable(program, stats, c_reachability, true)?;
     }
+    // The first fold compared the functions as they were written. Copies of
+    // one generic function for types of one layout differ there in the
+    // callees they name, and are the same code once those are inlined and
+    // the bodies simplified: fold what optimization left identical.
+    if options.merge_functions && options.level >= 2 {
+        super::function_merging::merge_identical_functions(program, stats)?;
+        if options.verify_passes {
+            verify_program_pass(
+                program,
+                c"merge-optimized-functions",
+                None,
+                options.verify_dump.as_bytes(),
+            )?;
+        }
+    }
     count_program(program, &mut stats.instructions_out, &mut stats.blocks_out);
     let elapsed =
         crate::compat::host_metrics::steady_now().wrapping_sub(start) as f64 / 1_000_000.0;

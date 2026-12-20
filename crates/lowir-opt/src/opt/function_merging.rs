@@ -20,14 +20,51 @@ fn body_of(program: &Program, symbol: SymbolId) -> &FunctionBody {
 
 /// One encoding for both hashing and exact comparison. Only two scratch
 /// buffers survive between comparisons, even for a very large unit.
-#[derive(Default, PartialEq, Eq, Hash)]
+#[derive(Default, PartialEq, Eq)]
 struct BodyKey(Vec<u64>);
 
-impl BodyKey {
+/// Where the words of an encoding go: into a buffer to be compared, or
+/// into a running hash that keeps none of them.
+trait Words {
+    fn add(&mut self, words: &[u64]) -> Result<(), BadAlloc>;
+}
+
+impl Words for BodyKey {
     fn add(&mut self, words: &[u64]) -> Result<(), BadAlloc> {
         self.0.try_reserve(words.len()).map_err(|_| BadAlloc)?;
         self.0.extend_from_slice(words);
         Ok(())
+    }
+}
+
+/// Every function of a unit is hashed and few are compared, so the hash
+/// takes a rotation and a multiplication for a word. Equal hashes are
+/// only candidates: the buffers decide.
+#[derive(Default)]
+struct KeyHash(u64);
+
+impl Words for KeyHash {
+    #[inline]
+    fn add(&mut self, words: &[u64]) -> Result<(), BadAlloc> {
+        for &word in words {
+            self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+        Ok(())
+    }
+}
+
+impl KeyHash {
+    fn finish(&self) -> u64 {
+        let mixed = (self.0 ^ (self.0 >> 32)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        mixed ^ (mixed >> 29)
+    }
+}
+
+struct Encoding<'w, W: Words>(&'w mut W);
+
+impl<W: Words> Encoding<'_, W> {
+    fn add(&mut self, words: &[u64]) -> Result<(), BadAlloc> {
+        self.0.add(words)
     }
 
     fn header(&mut self, program: &Program, id: SymbolId) -> Result<(), BadAlloc> {
@@ -117,10 +154,9 @@ impl BodyKey {
         Ok(())
     }
 
-    fn set(&mut self, program: &Program, graph: &CallGraph, f: u32) -> Result<(), BadAlloc> {
+    fn function(&mut self, program: &Program, graph: &CallGraph, f: u32) -> Result<(), BadAlloc> {
         let id = graph.functions[f as usize];
         let body = body_of(program, id);
-        self.0.clear();
         self.header(program, id)?;
         self.locals(body)?;
         let instructions = InstructionWindow::new(body);
@@ -158,6 +194,19 @@ impl BodyKey {
         }
         Ok(())
     }
+}
+
+impl BodyKey {
+    fn set(&mut self, program: &Program, graph: &CallGraph, f: u32) -> Result<(), BadAlloc> {
+        self.0.clear();
+        Encoding(self).function(program, graph, f)
+    }
+}
+
+fn hashed(program: &Program, graph: &CallGraph, f: u32) -> Result<u64, BadAlloc> {
+    let mut hash = KeyHash::default();
+    Encoding(&mut hash).function(program, graph, f)?;
+    Ok(hash.finish())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -204,19 +253,20 @@ fn group_candidates(
         });
     }
     members.sort_unstable();
-    let mut left = BodyKey::default();
     for bucket in members.chunk_by_mut(same_key) {
         if bucket.len() == 1 {
             bucket[0].function = kNoId;
             continue;
         }
         for member in bucket {
-            left.set(program, graph, member.function)?;
-            member.key = hash(&left);
+            member.key = hashed(program, graph, member.function)?;
         }
     }
     members.retain(|m| m.function != kNoId);
     members.sort_unstable();
+    // Most functions are alone under their hash and are never encoded
+    // into a buffer.
+    let mut left = BodyKey::default();
     let mut right = BodyKey::default();
     for bucket in members.chunk_by(same_key) {
         // A hash collision may contain multiple exact groups.

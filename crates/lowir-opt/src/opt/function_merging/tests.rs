@@ -238,3 +238,88 @@ fn explicit_flags_override_level_defaults() {
         }
     }
 }
+
+const LATE_TWINS: &str = "
+global @seed : obj<8x8> [binding=internal] = {
+  i64 7
+}
+global @first : obj<8x8> [binding=internal] = {
+  ptr addr @seen_one
+}
+global @second : obj<8x8> [binding=internal] = {
+  ptr addr @seen_two
+}
+function @one(%x : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = binary add i64 %x, 5
+    %b = binary add i64 %a, 0
+    return i64 %b
+}
+function @two(%x : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = binary add i64 %x, 5
+    return i64 %a
+}
+function @other(%x : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = binary add i64 %x, 6
+    return i64 %a
+}
+function @seen_one(%x : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = binary sub i64 %x, 3
+    %b = binary or i64 %a, 0
+    return i64 %b
+}
+function @seen_two(%x : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = binary sub i64 %x, 3
+    return i64 %a
+}
+function @root() -> i64 {
+  block ^entry:
+    %x = load volatile i64 @seed
+    %r0 = call i64 @one(%x)
+    %r1 = call i64 @two(%x)
+    %r2 = call i64 @other(%x)
+    %f0 = load volatile ptr @first
+    %f1 = load volatile ptr @second
+    %r3 = call i64 %f0(%x) as (%x : i64) -> i64
+    %r4 = call i64 %f1(%x) as (%x : i64) -> i64
+    %s0 = binary add i64 %r0, %r1
+    %s1 = binary add i64 %r2, %r3
+    %s2 = binary add i64 %s0, %s1
+    %s3 = binary add i64 %s2, %r4
+    return i64 %s3
+}
+";
+
+#[test]
+fn copies_that_optimization_makes_identical_fold_afterwards() {
+    // @one and @two differ as written (an added zero) and are the same
+    // code once simplified: only the fold after optimization sees that.
+    // @other adds another literal and stays. @seen_one and @seen_two are
+    // the same code too, but each has its address stored: both stay.
+    assert!(fold(LATE_TWINS, 0).contains("function @two("));
+    let optimized = |merge: bool| {
+        let mut program = parse(LATE_TWINS);
+        let options = OptimizerOptions {
+            level: 3,
+            merge_functions: merge,
+            verify_passes: true,
+            ..Default::default()
+        };
+        optimize_program(&mut program, &options, None).unwrap();
+        emit(&program)
+    };
+    let kept = optimized(false);
+    assert!(kept.contains("function @one("), "{kept}");
+    assert!(kept.contains("function @two("), "{kept}");
+    let folded = optimized(true);
+    assert!(folded.contains("function @one("), "{folded}");
+    assert!(!folded.contains("@two"), "{folded}");
+    assert_eq!(folded.matches("call i64 @one(").count(), 2, "{folded}");
+    for name in ["other", "seen_one", "seen_two"] {
+        assert!(folded.contains(&format!("function @{name}(")), "{folded}");
+    }
+}

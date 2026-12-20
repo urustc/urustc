@@ -1,0 +1,15 @@
+# explicit-outcomes
+# @two is @one with an added zero, and @wide_two is @wide_one without the
+# slot it reads back: each pair is one function once optimized, and both
+# calls go to the one that is kept.
+absent(@two)
+absent(@wide_two)
+count(call @one) == 2 in @main
+count(call @wide_one) == 2 in @main
+# A different literal is a different function.
+count(call @other) == 1 in @main
+# Two functions whose addresses are stored stay two, though they are the
+# same code.
+has(/binary sub i64 %x, 3/) in @seen_one
+has(/binary sub i64 %x, 3/) in @seen_two
+functions == 6
