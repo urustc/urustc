@@ -1964,7 +1964,13 @@ fn scalar_rounds(context: &mut FunctionContext) -> Result<(), StringError> {
             &super::null_edges_cpp::PREDICT_CONSTANT_EDGES,
             c"predict_constant_edges"
         ));
-        for _round in 0..kScalarRounds {
+        // Each slot split or loop rewrite starts another set of rounds.
+        // On large graphs keep a first pass and a follow-up for the
+        // opportunities it exposes before moving on to the next stage.
+        for round in 0..kScalarRounds {
+            if round >= 2 && context.level >= 3 && context.large_scalar_graph() {
+                break;
+            }
             let mut changed = crate::compat::cpp_try!(run_pass(
                 context,
                 &PROPAGATE_CONSTANTS,

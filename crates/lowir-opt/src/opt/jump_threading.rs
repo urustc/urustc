@@ -2042,7 +2042,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         }
         self.touched = changed;
         self.moved = crate::compat::cpp_try!(self.constant_phis(counted));
-        if self.c.level >= 3 && !self.moved {
+        if self.c.level >= 3 && !self.moved && !self.c.large_scalar_graph() {
             // The pass above moves a constant input only while the values
             // its block defines stay private to one arm. Whatever it left
             // threads the general way: the block's definitions are demoted,

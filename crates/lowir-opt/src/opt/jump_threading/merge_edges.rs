@@ -183,7 +183,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let mut changed = false;
         self.edits = self.edits.wrapping_add(1);
         self.counted = true;
-        let mut mapped = false;
+        let mut local_defs = Vec::new();
         let layout = crate::compat::cpp_try!(sequence::copy(&self.body().layout));
         for &s in &layout {
             self.loop_header = kNoId;
@@ -327,14 +327,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 if x_phi == kNoId {
                     continue;
                 }
-                if !mapped {
-                    crate::compat::cpp_try!(
-                        self.c
-                            .entry_block_of(Some(&THREAD_JUMPS), !self.touched && !changed)
-                    );
-                    mapped = true;
-                }
-                if !crate::compat::cpp_try!(self.mergeable(p, s, v)) {
+                if !crate::compat::cpp_try!(self.mergeable(p, s, v, &mut local_defs)) {
                     continue;
                 }
                 let body = self.body();
@@ -396,13 +389,11 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 continue;
             }
             if copied != 0 {
-                mapped = false;
                 if crate::compat::cpp_try!(self.copy_thread(s, tail, &mut redirects)) {
                     changed = true;
                 }
                 continue;
             }
-            mapped = mapped && phis == 0;
             if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects, false)) {
                 continue;
             }
@@ -1155,15 +1146,20 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             )
         })
     }
-    pub(super) fn mergeable(&self, p: BlockId, s: BlockId, v: Value) -> Result<bool, BadAlloc> {
+    fn mergeable(
+        &self,
+        p: BlockId,
+        s: BlockId,
+        v: Value,
+        local_defs: &mut Vec<u8>,
+    ) -> Result<bool, BadAlloc> {
         let body = self.body();
         let cfg = &self.c.cfg;
-        let block_of = &self.c.block_of;
         let params = body.parameter_count;
         if !v.is(ValueKind::Temp) || v.index < params || p == s {
             return Ok(false);
         }
-        Ok(IndexSpace::with3(
+        IndexSpace::with3(
             cfg.block_count as usize,
             body.instructions.len(),
             body.temps.len(),
@@ -1171,7 +1167,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 let (Some(p_idx), Some(s_idx), Some(vt)) =
                     (blks.get(p), blks.get(s), tmps.get(v.index))
                 else {
-                    return false;
+                    return Ok(false);
                 };
                 let flags = blks.slice(&cfg.flags);
                 let preds = cfg.pred.bind(blks, blks);
@@ -1179,33 +1175,40 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     || preds.row_len(p_idx) < 2
                     || preds.row_len(s_idx) < 2
                 {
-                    return false;
+                    return Ok(false);
                 }
                 let blocks = blks.slice(&body.blocks);
                 let instructions = insts.slice(&body.instructions);
                 let temps = tmps.slice(&body.temps);
-                let block_of_d = insts.slice(block_of);
                 let Some(vd) = insts.next_link(temps[vt].def) else {
-                    return false;
+                    return Ok(false);
                 };
-                if instructions[vd].op != Opcode::Phi || block_of_d[vd] != p {
-                    return false;
+                if instructions[vd].op != Opcode::Phi {
+                    return Ok(false);
                 }
                 let Some(last_idx) = insts.next_link(blocks[p_idx].last) else {
-                    return false;
+                    return Ok(false);
                 };
                 let last_inst = &instructions[last_idx];
                 if last_inst.op != Opcode::Jump || last_inst.ops[0].index != s {
-                    return false;
+                    return Ok(false);
                 }
                 let last = last_idx.raw();
+                // A split can invalidate the instruction-to-block map. Only p's
+                // results matter here, so mark them while checking the copy.
+                vector::assign(local_defs, body.temps.len(), 0)?;
+                let mut defines_phi = false;
                 let mut plain = 0;
                 let mut i = blocks[p_idx].first;
                 while i != last
                     && let Some(idx) = insts.next_link(i)
                 {
                     let inst = &instructions[idx];
+                    if let Some(t) = tmps.next_link(inst.result) {
+                        local_defs[t.raw() as usize] = 1;
+                    }
                     if inst.op == Opcode::Phi {
+                        defines_phi |= idx == vd;
                         i = inst.next;
                         continue;
                     }
@@ -1223,10 +1226,16 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                         || inst.op == Opcode::AtomicCompareExchange
                         || inst.flags & IF_VOLATILE.0 != 0
                     {
-                        return false;
+                        return Ok(false);
                     }
                     i = inst.next;
                 }
+                if !defines_phi {
+                    return Ok(false);
+                }
+                let defined_here = |u: Value| {
+                    u.is(ValueKind::Temp) && local_defs.get(u.index as usize) == Some(&1)
+                };
                 let operands = body.operands.as_slice();
                 for &b_raw in &body.layout {
                     if b_raw == p {
@@ -1238,55 +1247,34 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     i = blocks[b_idx].first;
                     while let Some(idx) = insts.next_link(i) {
                         let inst = &instructions[idx];
-                        for &u in &inst.ops {
-                            if u.is(ValueKind::Temp)
-                                && u.index >= params
-                                && let Some(ut) = tmps.get(u.index)
-                                && let Some(def) = insts.next_link(temps[ut].def)
-                                && block_of_d[def] == p
-                            {
-                                return false;
-                            }
+                        if inst.ops.iter().copied().any(defined_here) {
+                            return Ok(false);
                         }
                         if inst.extra_count != 0 {
                             let start = inst.extra_first as usize;
                             let end = start + inst.extra_count as usize;
                             if let Some(extra) = operands.get(start..end) {
-                                if inst.op == Opcode::Phi && b_raw == s {
-                                    for pair in extra.as_chunks::<2>().0 {
-                                        if pair[0].index == p {
-                                            continue;
-                                        }
-                                        let u = pair[1];
-                                        if u.is(ValueKind::Temp)
-                                            && u.index >= params
-                                            && let Some(ut) = tmps.get(u.index)
-                                            && let Some(def) = insts.next_link(temps[ut].def)
-                                            && block_of_d[def] == p
-                                        {
-                                            return false;
-                                        }
-                                    }
+                                // The copied edge supplies its own input to s's phis.
+                                let external = if inst.op == Opcode::Phi && b_raw == s {
+                                    extra
+                                        .as_chunks::<2>()
+                                        .0
+                                        .iter()
+                                        .any(|pair| pair[0].index != p && defined_here(pair[1]))
                                 } else {
-                                    for &u in extra {
-                                        if u.is(ValueKind::Temp)
-                                            && u.index >= params
-                                            && let Some(ut) = tmps.get(u.index)
-                                            && let Some(def) = insts.next_link(temps[ut].def)
-                                            && block_of_d[def] == p
-                                        {
-                                            return false;
-                                        }
-                                    }
+                                    extra.iter().copied().any(defined_here)
+                                };
+                                if external {
+                                    return Ok(false);
                                 }
                             }
                         }
                         i = inst.next;
                     }
                 }
-                true
+                Ok(true)
             },
-        ))
+        )
     }
     pub(super) fn copy_merge(
         &mut self,
@@ -1390,7 +1378,6 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let last = body.blocks[q as usize].last;
         redirect_successors(body, last, p, copy);
         remove_phi_incoming(body, p, q);
-        crate::compat::cpp_try!(map_instruction_blocks(body, &mut self.c.block_of));
         self.c.invalidate_block_of();
         increment(&mut self.c.stats.branches_folded);
         Ok(copy)
@@ -1438,7 +1425,6 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             }
             i = next;
         }
-        crate::compat::cpp_try!(map_instruction_blocks(body, &mut self.c.block_of));
         self.c.invalidate_block_of();
         let body = &mut *self.c.body;
         let cfg = &self.c.cfg;

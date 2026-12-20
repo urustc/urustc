@@ -723,6 +723,13 @@ impl<'a> FunctionContext<'a> {
         Ok(&mut self.cfg)
     }
 
+    // Threading a single join can require a fresh dominance tree. Limit
+    // repeated walks of very large graphs, where even a few such edits
+    // can cost more than the rest of the scalar optimizations.
+    pub(super) fn large_scalar_graph(&self) -> bool {
+        self.body.layout.len() > 1024
+    }
+
     pub fn no_eh(&self) -> bool {
         // Only scalar scan state is mutated; every appended instruction is
         // inspected at most once.
