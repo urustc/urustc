@@ -1,0 +1,368 @@
+use super::optimize;
+
+#[test]
+fn share_slots_enables_tail_merge_and_widens_trunc_branch_select() {
+    let source = r#"
+function @fill_tmp(%dst : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=72], %v : i64) -> void [no_inline=yes] {
+  block ^entry:
+    zeroinit 72x8 %dst
+    store i64 %v, %dst
+    return void
+}
+
+declare function @drop_guard(%g : ptr) -> void
+
+function @share_then_tail_merge(%out : ptr, %tag : i32) -> void {
+  slot $g : obj<16x8>
+  slot $s0 : obj<72x8>
+  slot $s1 : obj<72x8>
+  slot $s2 : obj<72x8>
+  block ^entry:
+    %gp = addr $g
+    zeroinit 16x8 %gp
+    %p0 = addr $s0
+    %p1 = addr $s1
+    %p2 = addr $s2
+    switch %tag, ^arm2, 0:^arm0, 1:^arm1
+  block ^arm0:
+    call void @fill_tmp(%p0, 10)
+    call void @drop_guard(%gp)
+    copyobj 72x8 %p0, %out
+    return void
+  block ^arm1:
+    call void @fill_tmp(%p1, 20)
+    call void @drop_guard(%gp)
+    copyobj 72x8 %p1, %out
+    return void
+  block ^arm2:
+    call void @fill_tmp(%p2, 30)
+    call void @drop_guard(%gp)
+    copyobj 72x8 %p2, %out
+    return void
+}
+
+function @branch_and_select_on_trunc_pmovmskb(%v : v128, %a : i32, %b : i32) -> i32 {
+  block ^entry:
+    %m32 = vector pmovmskb %v
+    %m16 = convert trunc u16 i32 %m32
+    %sel = select i32 %m16, %a, %b
+    branch %m16, ^yes, ^no
+  block ^yes:
+    %inc = binary add i32 %sel, 1
+    return i32 %inc
+  block ^no:
+    return i32 %sel
+}
+"#;
+    let output = optimize(source);
+
+    let tail_fn = output
+        .split("function @share_then_tail_merge")
+        .nth(1)
+        .unwrap()
+        .split("\n}\n")
+        .next()
+        .unwrap();
+    assert_eq!(
+        tail_fn.matches("call void @drop_guard").count(),
+        1,
+        "expected SHARE_NONESCAPING_SLOTS before TAIL_MERGE to collapse 3 drop+copy tails into 1:\n{tail_fn}"
+    );
+    assert_eq!(
+        tail_fn.matches("copyobj 72x8").count(),
+        1,
+        "expected shared sret copyobj tail:\n{tail_fn}"
+    );
+
+    let br_fn = output
+        .split("function @branch_and_select_on_trunc_pmovmskb")
+        .nth(1)
+        .unwrap()
+        .split("\n}\n")
+        .next()
+        .unwrap();
+    assert!(
+        !br_fn.contains("convert trunc u16"),
+        "expected trunc u16 feeding branch and select to be widened away:\n{br_fn}"
+    );
+}
+
+#[test]
+fn the_two_slots_of_a_move_are_one_slot() {
+    // A block copy whose source is not read again is a move, and slot
+    // sharing gives the two slots of a move one slot: the copy then copies
+    // nothing and goes.  @chain makes a value, moves it to a slot that is
+    // read and on one path to a third that is changed and copied out.
+    // @either moves one of two values into the slot that is read.  A source
+    // read after the copy, a source made again while the copy is still read
+    // and a destination read between the source being made and the copy
+    // each keep two slots and the copy.
+    let source = r#"
+function @make(%out : ptr, %seed : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    store i64 %seed, %out
+    %q = index i64 %out, 39
+    %t = binary add i64 %seed, 39
+    store i64 %t, %q
+    return void
+}
+
+function @sum(%p : ptr) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = load i64 %p
+    %q = index i64 %p, 39
+    %b = load i64 %q
+    %s = binary add i64 %a, %b
+    return i64 %s
+}
+
+function @chain(%seed : i64, %out : ptr) -> i64 [binding=strong, object=chain, no_inline=yes] {
+  slot $made : obj<320x8>
+  slot $param : obj<320x8>
+  slot $local : obj<320x8>
+  block ^entry:
+    %a = addr $made
+    call void @make(%a, %seed)
+    %b = addr $param
+    copyobj 320x8 %a, %b
+    %early = call i64 @sum(%b)
+    %z = cmp eq i64 %seed, 0
+    branch %z, ^none, ^some
+  block ^none:
+    return i64 %early
+  block ^some:
+    %c = addr $local
+    copyobj 320x8 %b, %c
+    store i64 7, %c
+    %late = call i64 @sum(%c)
+    copyobj 320x8 %c, %out
+    return i64 %late
+}
+
+function @either(%seed : i64) -> i64 [binding=strong, object=either, no_inline=yes] {
+  slot $left : obj<320x8>
+  slot $right : obj<320x8>
+  slot $both : obj<320x8>
+  block ^entry:
+    %d = addr $both
+    %z = cmp ult i64 %seed, 10
+    branch %z, ^low, ^high
+  block ^low:
+    %a = addr $left
+    call void @make(%a, %seed)
+    copyobj 320x8 %a, %d
+    jump ^join
+  block ^high:
+    %b = addr $right
+    call void @make(%b, 77)
+    copyobj 320x8 %b, %d
+    jump ^join
+  block ^join:
+    %r = call i64 @sum(%d)
+    return i64 %r
+}
+
+function @kept(%seed : i64) -> i64 [binding=strong, object=kept, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $second : obj<320x8>
+  block ^entry:
+    %a = addr $first
+    call void @make(%a, %seed)
+    %b = addr $second
+    copyobj 320x8 %a, %b
+    store i64 1000, %b
+    %x = call i64 @sum(%a)
+    %y = call i64 @sum(%b)
+    %r = binary mul i64 %x, %y
+    return i64 %r
+}
+
+function @remade(%seed : i64) -> i64 [binding=strong, object=remade, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $second : obj<320x8>
+  block ^entry:
+    %a = addr $first
+    call void @make(%a, %seed)
+    %b = addr $second
+    copyobj 320x8 %a, %b
+    call void @make(%a, 500)
+    %y = call i64 @sum(%b)
+    %x = call i64 @sum(%a)
+    %r = binary mul i64 %x, %y
+    return i64 %r
+}
+
+function @between(%seed : i64) -> i64 [binding=strong, object=between, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $second : obj<320x8>
+  block ^entry:
+    %b = addr $second
+    call void @make(%b, 9)
+    %a = addr $first
+    call void @make(%a, %seed)
+    %x = call i64 @sum(%b)
+    copyobj 320x8 %a, %b
+    %y = call i64 @sum(%b)
+    %r = binary mul i64 %x, %y
+    return i64 %r
+}
+
+
+"#;
+    let output = optimize(source);
+    let body_of = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .unwrap()
+            .split("\n}\n")
+            .next()
+            .unwrap()
+            .to_string()
+    };
+    let chain = body_of("chain");
+    assert_eq!(chain.matches("  slot ").count(), 1, "{chain}");
+    assert_eq!(chain.matches("copyobj").count(), 1, "{chain}");
+    assert!(chain.contains(", %out\n"), "{chain}");
+    let either = body_of("either");
+    assert_eq!(either.matches("  slot ").count(), 1, "{either}");
+    assert_eq!(either.matches("copyobj").count(), 0, "{either}");
+    assert_eq!(either.matches("call void @make").count(), 2, "{either}");
+    for name in ["kept", "remade", "between"] {
+        let body = body_of(name);
+        assert_eq!(body.matches("  slot ").count(), 2, "{name}:\n{body}");
+        assert_eq!(body.matches("copyobj").count(), 1, "{name}:\n{body}");
+    }
+}
+
+#[test]
+fn a_slot_indexed_by_a_value_keeps_what_it_holds() {
+    // An index of a slot by a value makes a pointer into the slot; it does
+    // not let the slot's address out.  A store through a pointer that was
+    // not made from the address cannot reach the slot, so what the slot
+    // holds is still known after it.  A store through the indexed pointer,
+    // a join of it with another pointer, and a call that may keep it each
+    // leave the slot to be read again.  An array iterator that keeps its
+    // position in the slot beside the bytes it copies out is a counted
+    // loop once the position is known, and unrolls to one store.
+    let source = r#"
+declare function @keep(%p : ptr) -> void [unwind=no, linkage=c, binding=strong, object=keep]
+
+function @kept(%out : i64, %i : i64, %v : i64) -> i64 [binding=strong, object=kept, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %d, %i
+    %b = load u8 %at
+    %o = copy ptr %out
+    store u8 %b, %o
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @written(%i : i64, %v : i64) -> i64 [binding=strong, object=written, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %p, %i
+    store u8 1, %at
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @joined(%out : ptr, %i : i64, %v : i64, %c : i64) -> i64 [binding=strong, object=joined, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %p, %i
+    %k = cmp eq i64 %c, 0
+    branch %k, ^a, ^b
+  block ^a:
+    jump ^b
+  block ^b:
+    %q = phi ptr [^entry: %at, ^a: %out]
+    store u8 1, %q
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @handed(%out : i64, %i : i64, %v : i64) -> i64 [binding=strong, object=handed, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %p, %i
+    call void @keep(%at)
+    store i64 %v, %p
+    %o = copy ptr %out
+    store u8 1, %o
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @word(%o128 : i128, %len : i64, %value : u32) -> i64 [binding=strong, object=word, no_inline=yes] {
+  slot $it : obj<24x8>
+  block ^entry:
+    %oi = convert trunc i64 i128 %o128
+    %out = copy ptr %oi
+    %p = addr $it
+    store i64 0, %p
+    %e = index i8 [projection=field] %p, 8
+    store i64 4, %e
+    %d = index i8 [projection=field] %p, 16
+    %z = convert zext i64 u32 %value
+    store i64 %z, %d
+    %data = index u8 %p, 16
+    jump ^loop
+  block ^loop:
+    %n = phi i64 [^loop: %n1, ^entry: %len]
+    %i = phi i64 [^loop: %next, ^entry: 0]
+    %i1 = binary add i64 %i, 1
+    store i64 %i1, %p
+    %at = index u8 %data, %i
+    %b = load u8 %at
+    %o = index u8 %out, %n
+    store u8 %b, %o
+    %n1 = binary add i64 %n, 1
+    %next = load i64 %p
+    %c = cmp ne i64 %next, 4
+    branch %c, ^loop, ^done
+  block ^done:
+    return i64 %n1
+}
+"#;
+    let output = optimize(source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap_or_else(|| panic!("{output}"))
+            .to_string()
+    };
+    let kept = body("kept");
+    assert!(
+        !kept.contains("load i64") && kept.contains("return i64 %v"),
+        "{output}"
+    );
+    for name in ["written", "joined", "handed"] {
+        assert_eq!(body(name).matches("load i64").count(), 1, "{output}");
+    }
+    let word = body("word");
+    assert!(
+        !word.contains("branch") && !word.contains("store u8") && !word.contains("load"),
+        "{output}"
+    );
+    assert_eq!(word.matches("store u32 %value").count(), 1, "{output}");
+}

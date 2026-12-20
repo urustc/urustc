@@ -720,12 +720,22 @@ fn share_compatible_slots(
         }
     }
 
+    canonicalize_slot_addresses(context, &remap)?;
+    Ok(true)
+}
+
+fn canonicalize_slot_addresses(
+    context: &mut FunctionContext,
+    remap: &[u32],
+) -> Result<(), BadAlloc> {
     // 12. Canonicalize `Addr $leader` for shared slots into the entry block so
     // downstream `TAIL_MERGE` sees matching pointer operands across match arms
     // even when earlier passes sunk `Addr` into each arm.
+    let body = &mut *context.body;
+    let slot_count = remap.len();
     let mut is_leader = Vec::new();
     vector::assign(&mut is_leader, slot_count, 0u8)?;
-    for &mapped in &remap {
+    for &mapped in remap {
         if mapped != kNoId {
             is_leader[mapped as usize] = 1;
         }
@@ -833,8 +843,9 @@ fn share_compatible_slots(
     if moved_to_entry {
         context.invalidate_block_of();
     }
-    Ok(true)
+    Ok(())
 }
+
 // The rows of slots that meet, and the moves that do not make their two slots
 // meet.
 fn slot_interference(
