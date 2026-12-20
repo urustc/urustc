@@ -1,0 +1,99 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @classify_four
+  abi
+    param %op -> rdi : u32
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, 53
+    ja ^none
+    mov <gpr0>, 9024791474634899
+    bt.i64 <gpr0>, rdi
+    jb ^live
+    cmp.i64 rdi, 12
+    je ^load
+    cmp.i64 rdi, 30
+    je ^call
+    mov <gpr0>, 1127033778208768
+    bt.i64 <gpr0>, rdi
+    jb ^store
+
+  block ^none
+    mov rax, 0
+    ret rax
+
+  block ^store
+    mov rax, 4
+    ret rax
+
+  block ^call
+    mov rax, 3
+    ret rax
+
+  block ^load
+    mov rax, 2
+    ret rax
+
+  block ^live
+    mov rax, 1
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr1> <gpr2> <gpr3> <gpr4> <gpr5>
+    temp %r5 -> [rbp-<off0>] : i32
+
+  block ^entry
+    mov rdi, 0
+    call @classify_four [args=(rdi)]
+    zext.i32 <gpr1>, rax
+    mov rdi, 12
+    call @classify_four [args=(rdi)]
+    zext.i32 <gpr4>, rax
+    mov rdi, 30
+    call @classify_four [args=(rdi)]
+    zext.i32 <gpr5>, rax
+    mov rdi, 35
+    call @classify_four [args=(rdi)]
+    zext.i32 <gpr3>, rax
+    mov rdi, 50
+    call @classify_four [args=(rdi)]
+    zext.i32 <gpr2>, rax
+    mov rdi, 20
+    call @classify_four [args=(rdi)]
+    store.i32 [rbp-<off0>], rax
+    mov rdi, 60
+    call @classify_four [args=(rdi)]
+    add.i32 <gpr1>, <gpr4>
+    add.i32 <gpr1>, <gpr5>
+    add.i32 <gpr1>, <gpr3>
+    add.i32 <gpr1>, <gpr2>
+    add.i32 <gpr1>, [rbp-<off0>]
+    add.i32 <gpr1>, rax
+    cmp.i32 <gpr1>, 14
+    je ^pass
+
+  block ^fail
+    mov rax, 1
+    ret rax
+
+  block ^pass
+    mov rax, 0
+    ret rax

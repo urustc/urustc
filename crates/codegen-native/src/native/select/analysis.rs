@@ -709,8 +709,13 @@ impl<'q> Selecting<'q> {
                     s.handlers_.clear();
                     crate::compat::cpp_try!(vector::assign(&mut s.handler_first_, n + 1, 0,));
                     let mut added = Vec::new();
-                    crate::compat::cpp_try!(vector::assign(&mut added, n, kNoId));
-                    let mut added_slice = blks.slice_mut(&mut added);
+                    let mut single = [kNoId];
+                    let mut added_slice = if n == 1 {
+                        blks.slice_mut(&mut single)
+                    } else {
+                        vector::assign(&mut added, n, kNoId)?;
+                        blks.slice_mut(&mut added)
+                    };
                     let mut pos_arr = insts.slice_mut(&mut s.pos_);
                     let mut inst_block_arr = insts.slice_mut(&mut s.inst_block_);
                     let layout_of = body_blks.slice(&s.layout_of_);
@@ -785,10 +790,29 @@ impl<'q> Selecting<'q> {
                 if n == 0 {
                     return Ok(());
                 }
+                // The entry is already reachable. Without outgoing edges
+                // there is no work list or predecessor graph to build.
+                let s = &mut *self.state_;
+                if n == 1
+                    && s.succs_.is_empty()
+                    && s.handlers_.is_empty()
+                    && body.code_labels.is_empty()
+                {
+                    s.blocks_[0].reachable = true;
+                    s.blocks_[0].preds = 0;
+                    s.preds_.clear();
+                    vector::assign(&mut s.preds_first_, 2, 0)?;
+                    let mut marks = insts.slice_mut(&mut s.marks_);
+                    let mut i = body_blocks[layout_ids[blks.expect(0)]].first;
+                    while let Some(id) = insts.next_link(i) {
+                        marks[id] |= IM_REACHABLE;
+                        i = body_insts[id].next;
+                    }
+                    return Ok(());
+                }
                 let mut work = Vec::new();
                 let entry = blks.expect(0);
                 crate::compat::cpp_try!(vector::assign(&mut work, 1, entry));
-                let s = &mut *self.state_;
                 let layout_of = body_blks.slice(&s.layout_of_);
                 let succ_first = &s.succ_first_;
                 let succs = &s.succs_;

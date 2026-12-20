@@ -1,0 +1,218 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @tight_loop_over_outer_reads
+  abi
+    param %arr -> rdi : ptr
+    param %n -> rsi : i64
+    param %a0 -> rdx : i64
+    param %a1 -> rcx : i64
+    param %a2 -> r8 : i64
+    param %a3 -> r9 : i64
+    return i64 -> rax
+  frame
+    stack_size 96
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r12 r13 r14 r15
+    temp %k4 -> [rbp-8] : i64
+    temp %k5 -> [rbp-16] : i64
+    temp %k6 -> [rbp-24] : i64
+    temp %k7 -> [rbp-32] : i64
+    temp %k1 -> [rbp-40] : i64
+    temp %k2 -> [rbp-48] : i64
+    temp %k3 -> [rbp-56] : i64
+
+  block ^entry
+    mov r15, rdi
+    mov r13, rsi
+    lea r12, [rdx+11]
+    lea rax, [rcx+22]
+    lea rcx, [r8+33]
+    lea rdx, [r9+44]
+    mov rsi, r12
+    xor rsi, rax
+    store.i64 [rbp-8], rsi
+    mov rsi, rcx
+    xor rsi, rdx
+    store.i64 [rbp-16], rsi
+    lea rsi, [r12+rcx]
+    store.i64 [rbp-24], rsi
+    lea rsi, [rax+rdx]
+    store.i64 [rbp-32], rsi
+    cmp.i64 r13, 0
+    je ^entry~after
+
+  block ^entry~loop
+    mov rsi, 3
+    mov rdi, 4
+    mov r8, 5
+    mov r9, 6
+    mov rbx, 7
+    mov r14, 8
+    store.i64 [rbp-40], rax
+    mov rax, 0
+    store.i64 [rbp-48], rcx
+    mov rcx, 1
+    store.i64 [rbp-56], rdx
+    mov rdx, 2
+
+  block ^loop
+    add rcx, [r15+rax*8]
+    xor rdx, rcx
+    add rsi, rdx
+    xor rdi, rsi
+    add r8, rdi
+    xor r9, r8
+    add rbx, r9
+    xor r14, rbx
+    add rax, 1
+    cmp.i64 rax, r13
+    jb ^loop
+
+  block ^loop~after
+    mov r15, rbx
+    mov rbx, r8
+    mov r8, rsi
+    mov rsi, rcx
+    mov r13, r14
+    mov r14, r9
+    mov r9, rdi
+    mov rdi, rdx
+    load.i64 rax, [rbp-40]
+    load.i64 rcx, [rbp-48]
+    load.i64 rdx, [rbp-56]
+    jmp ^after
+
+  block ^entry~after
+    mov rsi, 1
+    mov rdi, 2
+    mov r8, 3
+    mov r9, 4
+    mov rbx, 5
+    mov r14, 6
+    mov r15, 7
+    mov r13, 8
+
+  block ^after
+    add rsi, rdi
+    add r8, r9
+    add rbx, r14
+    add r15, r13
+    add rsi, r8
+    add rbx, r15
+    add rsi, rbx
+    lea rdi, [r12+rax]
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, r12
+    xor rdi, r12
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rax
+    xor rdi, rax
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rcx
+    xor rdi, rcx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, rdx
+    xor rdi, rdx
+    add rdi, [rbp-8]
+    add rdi, [rbp-16]
+    add rdi, [rbp-24]
+    add rdi, [rbp-32]
+    lea rax, [rsi+rdi]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 48
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx
+    slot $buf -> [rbp-40] : obj<32x8>
+    temp %zero -> [rbp-8] : i64
+
+  block ^entry
+    store.i64 [rbp-40], 5
+    store.i64 [rbp-32], 7
+    store.i64 [rbp-24], 11
+    store.i64 [rbp-16], 13
+    lea rdi, [rbp-40]
+    mov rsi, 4
+    mov rdx, 1
+    mov rcx, 2
+    mov r8, 3
+    mov r9, 4
+    call @tight_loop_over_outer_reads [args=(rcx,rdx,rsi,rdi,r8,r9)]
+    mov rbx, rax
+    lea rdi, [rbp-40]
+    mov rsi, 0
+    mov rdx, 1
+    mov rcx, 2
+    mov r8, 3
+    mov r9, 4
+    call @tight_loop_over_outer_reads [args=(rcx,rdx,rsi,rdi,r8,r9)]
+    store.i64 [rbp-8], rax
+    sub rbx, [rbp-8]
+    mov rax, 0
+    cmp.i64 rbx, 1498
+    setne rax
+    ret rax

@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Keep scalar epilogues of wide loops from being re-vectorized or unrolled,
+# avoid hoisting cheap extracts out of non-latch-dominating rare loop blocks
+# when the base remains live, and keep hoisting latch-dominating extracts.
+count(vector paddd) <= 4 in @epilogue_no_revect
+count(load u32) == 1 in @epilogue_no_revect
+count(binary ushr) == 1 in @rare_extract_licm ^maybe_hit
+none(binary ushr) in @hot_extract_licm ^loop
+count(binary ushr) == 1 in @hot_extract_licm

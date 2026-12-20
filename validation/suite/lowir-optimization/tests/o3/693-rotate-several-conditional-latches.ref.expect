@@ -1,0 +1,18 @@
+# explicit-outcomes
+# Four `continue`s that end in a branch each take a copy of the exit test, and
+# so does the path that keeps the record: one guard in front of the loop, no
+# test left at its head and no jump back to one.
+count(/cmp eq ptr /) == 6 in @filter_few
+has(/cmp eq ptr /) in @filter_few ^split_2
+has(/cmp eq ptr /) in @filter_few ^split_8
+has(/cmp eq ptr /) in @filter_few ^keep
+none(/cmp eq ptr /) in @filter_few ^c0
+none(jump) in @filter_few
+# Nine are past the limit: the one test stays in the header.
+count(/cmp eq ptr /) == 1 in @filter_many
+has(/cmp eq ptr /) in @filter_many ^header
+# The exit of the inner loop is the latch of the outer one. The outer test
+# moves below it; the copy for a row without columns is the second.
+count(/cmp eq i64 %rows, %/) == 2 in @sum_rows
+has(/cmp eq i64 %rows, 0/) in @sum_rows ^entry
+none(cmp) in @sum_rows ^loop_preheader_2

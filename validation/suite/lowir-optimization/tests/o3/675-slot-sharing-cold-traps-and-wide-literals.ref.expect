@@ -1,0 +1,20 @@
+# explicit-outcomes
+# Propagate coldness to wrappers of cold callees, merge duplicate cold abort
+# tails, share non-escaping stack slots across unkept/memset calls while
+# keeping overlapping and escaped slots distinct, hoist repeated 64-bit
+# x86-64 loop literals, and combine adjacent 32-bit loads against a 64-bit
+# word compare.
+has(/branch unlikely/) in @branch_to_cold_wrapper
+none(/branch unlikely/) in @branch_to_warm_caller
+count(/call void @abort/) == 1 in @merge_abort_tails
+count(/addr \$a/) == 1 in @share_nonescaping_slots
+none(/addr \$b/) in @share_nonescaping_slots
+none(/addr \$c/) in @share_nonescaping_slots
+has(/addr \$a/) in @keep_overlapping_slots
+has(/addr \$b/) in @keep_overlapping_slots
+has(/addr \$a/) in @keep_escaped_slots
+has(/addr \$b/) in @keep_escaped_slots
+count(/copy i64 9187201950435737471/) >= 1 in @wide_loop_literals
+count(/copy i64 -9187201950435737472/) >= 1 in @wide_loop_literals
+has(load i64) in @join_load_word_compare
+none(/load u32/) in @join_load_word_compare

@@ -8,17 +8,22 @@ use crate::compat::{BadAlloc, algorithm, sort, vector};
 const kNone: u32 = 0xffffffff;
 const kColdTarget: u32 = 20;
 const kBackEdge: u32 = 880;
-const kLoopExit: u32 = 120;
+// A loop is left on about one pass in five: the lists a program walks are
+// short, and a larger share for the exit keeps what follows a loop in line.
+const kLoopExit: u32 = 200;
 const kEqualTaken: u32 = 450;
 const kCallTaken: u32 = 300;
 const kReturnTaken: u32 = 350;
 const kNegativeTaken: u32 = 300;
 const kMemoryZeroTaken: u32 = 700;
-const kByteZeroTaken: u32 = 600;
+// A flag or a tag byte is zero four times in five.
+const kByteZeroTaken: u32 = 800;
 const kNanTaken: u32 = 30;
 const kLoopEntered: u32 = 700;
 const kBitClearTaken: u32 = 850;
-const kConstantEqualTaken: u32 = 300;
+// One arm of a test against a nonzero constant: a tag has several values,
+// and the tests of a chain each take their arm about one time in seven.
+const kConstantEqualTaken: u32 = 150;
 const kStepEqualTaken: u32 = kLoopExit;
 const kRangeValues: i64 = 8;
 const kLevelFrequency: u64 = 8;
@@ -440,25 +445,36 @@ impl<'a> Placement<'a> {
                 1000 - kNanTaken
             };
         }
-        let calls = |s: u32| {
-            let sb = &self.f_.blocks[s as usize];
-            let past = sb.first + sb.count;
-            if sb.first >= past {
-                return false;
+        // A call on one side says little of a branch: after inlining, the
+        // calls that remain are the work of either side, and the guess is
+        // right about two times in three.  That does not pay for a side that
+        // falls into the join it guards, which goes out of line only when it
+        // runs under one time in three.  It decides between two sides that
+        // rejoin at once: one of them jumps past the other whichever way they
+        // lie, and the side that calls is the one to jump.  (A block that is
+        // only its jump is no side: it goes away, and the test reaches the
+        // join itself.)
+        let side = |s: u32| {
+            if self.pred_.row_len(s) != 1
+                || self.succ_.row_len(s) != 1
+                || self.f_.blocks[s as usize].count < 2
+            {
+                return kNone;
             }
-            for inst in &self.f_.insts[sb.first as usize..past as usize] {
-                if inst.opcode() == Op::Call {
-                    return true;
-                }
-            }
-            false
+            self.succ_.targets()[self.succ_.offsets()[s as usize] as usize]
         };
-        let tc = calls(t);
-        let fc = calls(f);
-        if tc != fc {
-            let s = if tc { t } else { f };
-            let p = kCallTaken / self.pred_.row_len(s).max(1);
-            return if tc { p } else { 1000 - p };
+        let join = side(t);
+        if join != kNone && join == side(f) && join != b {
+            let calls = |s: u32| {
+                let sb = &self.f_.blocks[s as usize];
+                self.f_.insts[sb.first as usize..(sb.first + sb.count) as usize]
+                    .iter()
+                    .any(|inst| inst.opcode() == Op::Call)
+            };
+            let tc = calls(t);
+            if tc != calls(f) {
+                return if tc { kCallTaken } else { 1000 - kCallTaken };
+            }
         }
         let returns = |s: u32| {
             let sb = &self.f_.blocks[s as usize];
@@ -994,50 +1010,6 @@ impl<'a> Placement<'a> {
         let mut starts = Vec::new();
         vector::reserve(&mut order, n)?;
         let mut scan = [1u32; 3];
-        let conflict = |b: u32, s: u32, w: u64, placed: &Vec<u8>| {
-            let pred_first = self.pred_.offsets();
-            let end = pred_first[(s + 1) as usize].min(pred_first[s as usize].wrapping_add(64));
-            for i in pred_first[s as usize]..end {
-                let k = pred_slot[i as usize] as usize;
-                let q = from[k];
-                if q != b
-                    && q != s
-                    && placed[q as usize] == 0
-                    && self.back_[k] == 0
-                    && rank(q) == rank(b)
-                    && weight[k].wrapping_mul(2) >= w
-                {
-                    return true;
-                }
-            }
-            false
-        };
-        let follow = |b: u32, placed: &Vec<u8>| {
-            let succ_first = self.succ_.offsets();
-            let succs = self.succ_.targets();
-            let mut best = kNone;
-            let mut best_weight = 0;
-            let start = if self.chain_[b as usize] != 0 {
-                succ_first[(b + 1) as usize] - 2
-            } else {
-                succ_first[b as usize]
-            };
-            for k in start as usize..succ_first[(b + 1) as usize] as usize {
-                let s = succs[k];
-                if s == 0 || placed[s as usize] != 0 || rank(s) != rank(b) {
-                    continue;
-                }
-                if best != kNone && weight[k] <= best_weight {
-                    continue;
-                }
-                if conflict(b, s, weight[k], placed) {
-                    continue;
-                }
-                best = s;
-                best_weight = weight[k];
-            }
-            best
-        };
         let mut b = 0u32;
         vector::push(&mut starts, 0u32)?;
         loop {
@@ -1054,7 +1026,8 @@ impl<'a> Placement<'a> {
                     }
                 }
             }
-            let mut next = follow(b, &placed);
+            let mut next =
+                self.follow_successor(b, &placed, &weight, &frequency, (&from, &pred_slot), rank);
             if next == kNone && rank(b) == 0 && self.succ_.row_len(b) == 1 {
                 let block = self.f_.blocks[b as usize];
                 let t = self.succ_.targets()[self.succ_.offsets()[b as usize] as usize];
@@ -1109,7 +1082,25 @@ impl<'a> Placement<'a> {
                         ready[r].pop();
                     }
                     if r < 2 && !ready[r].is_empty() {
-                        next = ready[r].pop().unwrap();
+                        if self.f_.o3_layout && r == 0 && ready[0].len() > 1 {
+                            let mut pick = ready[0].len() - 1;
+                            let mut best_depth = self.depth_[ready[0][pick] as usize];
+                            let mut best_freq = frequency[ready[0][pick] as usize];
+                            for idx in (0..pick).rev() {
+                                let c = ready[0][idx];
+                                if placed[c as usize] == 0
+                                    && self.depth_[c as usize] > best_depth
+                                    && frequency[c as usize] > best_freq
+                                {
+                                    best_depth = self.depth_[c as usize];
+                                    best_freq = frequency[c as usize];
+                                    pick = idx;
+                                }
+                            }
+                            next = ready[0].remove(pick);
+                        } else {
+                            next = ready[r].pop().unwrap();
+                        }
                         break;
                     }
                     while scan[r] < self.n_ && next == kNone {
@@ -1128,22 +1119,142 @@ impl<'a> Placement<'a> {
             }
             b = next;
         }
-        self.place_return_last(&mut order, &starts);
+        if !(self.f_.o3_layout && self.f_.duplicate_epilogues) {
+            self.place_return_last(&mut order, &starts);
+        }
         self.rotate_loop_latches(&mut order, &copied, &weight, &from, &pred_slot, rank)?;
-        self.apply_placement(&order, &weight, &unplaced_weight, &frequency, &unplaced)
+        if self.f_.o3_layout {
+            let mut cold_split = n;
+            let mut has_live_cold = false;
+            while cold_split > 1 {
+                let b = order[cold_split - 1] as usize;
+                if reached[b] == 0 {
+                    cold_split -= 1;
+                } else if self.cold_[b] != 0 {
+                    has_live_cold = true;
+                    cold_split -= 1;
+                } else {
+                    break;
+                }
+            }
+            self.f_.cold_split_block = if has_live_cold && cold_split < n {
+                cold_split as u32
+            } else {
+                kNoId
+            };
+        } else {
+            self.f_.cold_split_block = kNoId;
+        }
+        self.apply_placement(
+            &order,
+            (&weight, &unplaced_weight),
+            (&frequency, &unplaced),
+            (&copied, &from, &pred_slot),
+        )
+    }
+    fn follow_successor(
+        &self,
+        b: u32,
+        placed: &[u8],
+        weight: &[u64],
+        frequency: &[u64],
+        incoming: (&[u32], &[u32]),
+        rank: impl Fn(u32) -> usize,
+    ) -> u32 {
+        let (from, pred_slot) = incoming;
+        let conflict = |b: u32, s: u32, w: u64, placed: &[u8]| {
+            let pred_first = self.pred_.offsets();
+            let end = pred_first[(s + 1) as usize].min(pred_first[s as usize].wrapping_add(64));
+            for i in pred_first[s as usize]..end {
+                let k = pred_slot[i as usize] as usize;
+                let q = from[k];
+                if q != b
+                    && q != s
+                    && placed[q as usize] == 0
+                    && self.back_[k] == 0
+                    && rank(q) == rank(b)
+                    && weight[k].wrapping_mul(2) >= w
+                {
+                    return true;
+                }
+            }
+            false
+        };
+        let succ_first = self.succ_.offsets();
+        let succs = self.succ_.targets();
+        let b_depth = self.depth_[b as usize];
+        let mut best = kNone;
+        let mut best_weight = 0;
+        let mut best_in_loop = kNone;
+        let mut best_in_loop_depth = 0u32;
+        let mut best_in_loop_weight = 0;
+        let start = if self.chain_[b as usize] != 0 {
+            succ_first[(b + 1) as usize] - 2
+        } else {
+            succ_first[b as usize]
+        };
+        for k in start as usize..succ_first[(b + 1) as usize] as usize {
+            let s = succs[k];
+            if s == 0 || placed[s as usize] != 0 || rank(s) != rank(b) {
+                continue;
+            }
+            if conflict(b, s, weight[k], placed) {
+                continue;
+            }
+            let s_depth = self.depth_[s as usize];
+            if self.f_.o3_layout
+                && b_depth > 0
+                && s_depth > 0
+                && weight[k].wrapping_mul(4) >= frequency[b as usize]
+                && (best_in_loop == kNone
+                    || s_depth > best_in_loop_depth
+                    || (s_depth == best_in_loop_depth && weight[k] > best_in_loop_weight))
+            {
+                best_in_loop = s;
+                best_in_loop_depth = s_depth;
+                best_in_loop_weight = weight[k];
+            }
+            if best == kNone || weight[k] > best_weight {
+                best = s;
+                best_weight = weight[k];
+            }
+        }
+        if best_in_loop != kNone {
+            best_in_loop
+        } else {
+            best
+        }
     }
 
     fn apply_placement(
         &mut self,
         order: &[u32],
-        weight: &[u64],
-        unplaced_weight: &[u64],
-        frequency: &[u64],
-        unplaced: &[u64],
+        (weight, unplaced_weight): (&[u64], &[u64]),
+        (frequency, unplaced): (&[u64], &[u64]),
+        (copied, from, pred_slot): (&[u8], &[u32], &[u32]),
     ) -> Result<u32, BadAlloc> {
         let n = self.n_ as usize;
         let succ_first = self.succ_.offsets();
         let succs = self.succ_.targets();
+        let pred_first = self.pred_.offsets();
+        // The part `into` of what leaves `a`, of the amount `w`.
+        let part = |w: u64, a: usize, into: usize| {
+            let mut all = 0u64;
+            let mut to = 0u64;
+            for e in succ_first[a] as usize..succ_first[a + 1] as usize {
+                all = all.wrapping_add(weight[e]);
+                to = to.wrapping_add(if succs[e] as usize == into {
+                    weight[e]
+                } else {
+                    0
+                });
+            }
+            if all == 0 {
+                0
+            } else {
+                (w as u128 * to as u128 / all as u128) as u64
+            }
+        };
         for k in 1..n {
             let src = order[k - 1] as usize;
             let b = order[k] as usize;
@@ -1157,6 +1268,29 @@ impl<'a> Placement<'a> {
                     } else {
                         0
                     });
+                }
+            }
+            // A block that took a copy of the test it jumped to reaches the
+            // test's targets itself, with its share of the test's ways out;
+            // the test then passes on only what still enters it from blocks
+            // that took no copy.  (A loop weighs a multiple of what enters
+            // it, so the test's own weight would count the copies' passes.)
+            if copied[src] != 0 {
+                let e = succ_first[src] as usize;
+                flow = part(weight[e], succs[e] as usize, b);
+            } else {
+                let mut kept = 0u64;
+                let mut taken = false;
+                for i in pred_first[src]..pred_first[src + 1] {
+                    let e = pred_slot[i as usize] as usize;
+                    if copied[from[e] as usize] != 0 {
+                        taken = true;
+                    } else {
+                        kept = kept.wrapping_add(weight[e]);
+                    }
+                }
+                if taken {
+                    flow = flow.min(part(kept, src, b));
                 }
             }
             self.f_.blocks[b].fallen_into =
@@ -1307,6 +1441,56 @@ impl<'a> Placement<'a> {
             order[at as usize..(lp + 1) as usize].rotate_left((first - at) as usize);
             for k in at..=lp {
                 position[order[k as usize] as usize] = k;
+            }
+        }
+        // A test whose two targets both lie elsewhere runs a jump after its
+        // branch.  A target placed below it, which nothing falls into, moves
+        // up behind the test when that keeps more than it gives up.
+        for k in 0..n.saturating_sub(1) {
+            let b = order[k];
+            let row_first = succ_first[b as usize] as usize;
+            let row_end = succ_first[(b + 1) as usize] as usize;
+            let tested = self.two_way_[b as usize] != 0 || self.chain_[b as usize] != 0;
+            if !tested || row_end - row_first < 2 || rank(b) != 0 || copied[b as usize] != 0 {
+                continue;
+            }
+            let below = order[k + 1];
+            let targets = [succs[row_end - 2], succs[row_end - 1]];
+            if targets.contains(&below) {
+                continue;
+            }
+            let mut best = kNone;
+            let mut best_gain = 0u64;
+            for &s in &targets {
+                let ps = position[s as usize] as usize;
+                if s == 0 || s == b || ps <= k || rank(s) != 0 || copied[s as usize] != 0 {
+                    continue;
+                }
+                let before = order[ps - 1];
+                if edge(before, s) != 0 {
+                    continue;
+                }
+                let after = if ps + 1 < n { order[ps + 1] } else { kNone };
+                let lost = if after != kNone { edge(s, after) } else { 0 };
+                let gained =
+                    edge(b, s)
+                        .wrapping_add(edge(s, below))
+                        .wrapping_add(if after != kNone {
+                            edge(before, after)
+                        } else {
+                            0
+                        });
+                if gained > lost && gained - lost > best_gain {
+                    best = s;
+                    best_gain = gained - lost;
+                }
+            }
+            if best != kNone {
+                let ps = position[best as usize] as usize;
+                order[k + 1..=ps].rotate_right(1);
+                for q in k + 1..=ps {
+                    position[order[q] as usize] = q as u32;
+                }
             }
         }
 

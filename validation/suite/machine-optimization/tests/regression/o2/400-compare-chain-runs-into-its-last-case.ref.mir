@@ -39,8 +39,8 @@ function @count
     jl ^body
     ret
 
-  block ^four
-    add @seen, 1
+  block ^done
+    ret
 
   block ^next
     add rax, 1
@@ -59,20 +59,15 @@ function @count
 
   block ^pair
     add @seen, 40
-    add rax, 1
-    cmp.i64 rax, rsi
-    jl ^body
-    ret
+    jmp ^next
 
   block ^quarter
     add @seen, 10
-    add rax, 1
-    cmp.i64 rax, rsi
-    jl ^body
-    ret
+    jmp ^next
 
-  block ^done
-    ret
+  block ^four
+    add @seen, 1
+    jmp ^next
 
 function @main
   abi

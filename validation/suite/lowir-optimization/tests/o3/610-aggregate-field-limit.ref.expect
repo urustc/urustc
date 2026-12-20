@@ -1,0 +1,8 @@
+# explicit-outcomes
+
+# One word at each end of the 64-word copy is live.
+none(copyobj) in @within
+count(load) <= 2 in @within
+# The larger slot must keep its bounded-size fallback.
+count(copyobj) == 1 in @beyond
+instructions <= 12 in @beyond

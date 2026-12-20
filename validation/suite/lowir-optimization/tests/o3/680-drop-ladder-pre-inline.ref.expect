@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Both scalar and indirect-result early-exit drop ladders collapse before
+# leaf destructor inlining, keeping at most 3 @record_free + 3 @init_step calls.
+count(call) <= 6 in @scalar_ladder
+count(call) <= 6 in @indirect_ladder

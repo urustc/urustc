@@ -3,13 +3,14 @@
 # it, so the walk follows one of the last test's two targets (an earlier
 # case's branch reaches its target wherever that lies): the heavier one
 # that is free. Each branch takes its share of what the tests before it
-# left (a compare with a constant 3 times in 10, a range of a few adjacent
-# constants the same), so the default weighs most here; it is the loop's
-# shared bottom, which the first case enters about as often, and waits for
-# the cases. The last case then follows the chain, and the chain ends in
-# one conditional branch to the default instead of a branch and a jump.
-# That shared block is the loop's latch: it lies above the chain with the
-# first case before it, and its way back falls into the chain.
+# left (a compare with a constant 3 times in 20, a range of a few adjacent
+# constants the same), so the default weighs most here by far; it is the
+# loop's shared bottom, and no case weighs enough to make it wait. The walk
+# follows it from the chain, and as the loop's latch it then moves above the
+# chain, where its way back falls into the chain. That leaves the chain's
+# last test with both targets elsewhere: the last case moves up behind the
+# chain, which ends in one conditional branch to the default instead of a
+# branch and a jump. The cases jump to the latch.
 global @kinds : obj<8x1> [binding=internal] = {
   u8 4
   u8 7

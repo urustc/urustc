@@ -4,7 +4,7 @@ impl<'a> HomeForwarding<'a> {
         &mut self,
         i: u32,
         end: u32,
-        holds: &[i32; 16],
+        holds: &[i64; 16],
     ) -> Result<bool, BadAlloc> {
         let (bytes, at) = {
             let inst = &self.f_.insts[i as usize];
@@ -54,7 +54,7 @@ impl<'a> HomeForwarding<'a> {
         Ok(true)
     }
     #[inline(always)]
-    pub(super) fn forget_home(lo: i32, hi: i32, holds: &mut [i32; 16]) {
+    pub(super) fn forget_home(lo: i32, hi: i32, holds: &mut [i64; 16]) {
         for h in holds.iter_mut() {
             let v = *h;
             if v != kHoldsNothing
@@ -66,7 +66,7 @@ impl<'a> HomeForwarding<'a> {
         }
     }
     #[inline(always)]
-    pub(super) fn drop_caller_saved(holds: &mut [i32; 16]) {
+    pub(super) fn drop_caller_saved(holds: &mut [i64; 16]) {
         for (r, h) in holds.iter_mut().enumerate() {
             if kCallerSavedGprs & (1u32 << r) != 0 {
                 *h = kHoldsNothing;
@@ -74,7 +74,7 @@ impl<'a> HomeForwarding<'a> {
         }
     }
     #[inline(always)]
-    pub(super) fn drop_slots(homes: &[i32], holds: &mut [i32; 16]) {
+    pub(super) fn drop_slots(homes: &[i32], holds: &mut [i64; 16]) {
         for h in holds.iter_mut() {
             let v = *h;
             if v != kHoldsNothing && !crate::compat::algorithm::binary_search(homes, &held_home(v))
@@ -96,7 +96,7 @@ impl<'a> HomeForwarding<'a> {
         true
     }
     #[inline(always)]
-    pub(super) fn leave(exits: &mut [i32; 16], holds: &[i32; 16]) {
+    pub(super) fn leave(exits: &mut [i64; 16], holds: &[i64; 16]) {
         for r in 0..16 {
             exits[r] = if exits[r] == kHoldsAny || exits[r] == holds[r] {
                 holds[r]
@@ -106,7 +106,7 @@ impl<'a> HomeForwarding<'a> {
         }
     }
     #[inline(always)]
-    pub(super) fn holder_of(at: i32, need: u32, holds: &[i32; 16]) -> Reg {
+    pub(super) fn holder_of(at: i32, need: u32, holds: &[i64; 16]) -> Reg {
         for (r, &h) in holds.iter().enumerate() {
             if h != kHoldsNothing && held_home(h) == at && held_bytes(h) >= need {
                 return r as Reg;
@@ -114,9 +114,119 @@ impl<'a> HomeForwarding<'a> {
         }
         kNoReg
     }
-    pub(super) fn transfer_analyze(&self, block: &Block, holds: &mut [i32; 16]) {
+    #[inline(always)]
+    fn preserve_non_simple(inst: &Inst, homes: &[i32], holds: &mut [i64; 16]) -> bool {
+        if inst.flags & MF_VOLATILE.0 != 0 {
+            return false;
+        }
+        let op = opcode(inst);
+        match op {
+            Op::FMov => {
+                if inst.ops[0].kind == OperandKind::Mem {
+                    let mut offset = 0;
+                    if Self::frame_slot(&inst.ops[0], &mut offset) {
+                        let bytes = match inst.r#type {
+                            TypeKind::F32 | TypeKind::I32 | TypeKind::U32 => 4,
+                            TypeKind::F64 | TypeKind::I64 | TypeKind::Ptr => 8,
+                            _ => 16,
+                        };
+                        Self::forget_home(offset, offset.wrapping_add(bytes), holds);
+                    } else {
+                        Self::drop_slots(homes, holds);
+                    }
+                }
+                let w = written_reg(inst);
+                if w != kNoReg && w < 16 {
+                    holds[w as usize] = kHoldsNothing;
+                }
+                true
+            }
+            Op::Vector
+            | Op::FAdd
+            | Op::FSub
+            | Op::FMul
+            | Op::FDiv
+            | Op::FNeg
+            | Op::FAbs
+            | Op::FCmp
+            | Op::Bsf
+            | Op::Bsr
+            | Op::Popcnt
+            | Op::Bswap => {
+                if inst.r#type == TypeKind::F80 {
+                    return false;
+                }
+                let w = written_reg(inst);
+                if w != kNoReg && w < 16 {
+                    holds[w as usize] = kHoldsNothing;
+                }
+                true
+            }
+            Op::Mov
+            | Op::Load
+            | Op::Lea
+            | Op::Add
+            | Op::Sub
+            | Op::And
+            | Op::Or
+            | Op::Xor
+            | Op::Imul
+            | Op::Neg
+            | Op::Not
+            | Op::Shl
+            | Op::Shr
+            | Op::Sar
+            | Op::Rol
+            | Op::Ror
+            | Op::Setcc
+            | Op::Cmov
+            | Op::Movzx
+            | Op::Sext
+            | Op::Zext
+            | Op::Cmp
+            | Op::Test
+            | Op::Bt
+            | Op::Store => {
+                for operand in &inst.ops[..inst.nops as usize] {
+                    if (operand.kind == OperandKind::Reg && operand.reg >= 16)
+                        || (operand.kind == OperandKind::Mem
+                            && operand.index != kNoReg
+                            && operand.index >= 16)
+                        || (operand.kind == OperandKind::Symbol
+                            && !matches!(operand.access, SymbolAccess::Direct | SymbolAccess::Got))
+                    {
+                        return false;
+                    }
+                }
+                let rmw = op != Op::Store
+                    && op != Op::Cmp
+                    && op != Op::Test
+                    && op != Op::Bt
+                    && inst.nops > 0
+                    && inst.ops[0].kind == OperandKind::Mem;
+                if op == Op::Store || rmw {
+                    let mut offset = 0;
+                    if Self::frame_slot(&inst.ops[0], &mut offset) {
+                        let wide = inst.r#type == TypeKind::I64 || inst.r#type == TypeKind::Ptr;
+                        let bytes = if wide { 8 } else { register_bytes(inst.r#type) };
+                        Self::forget_home(offset, offset.wrapping_add(bytes as i32), holds);
+                    } else {
+                        Self::drop_slots(homes, holds);
+                    }
+                }
+                let w = written_reg(inst);
+                if w != kNoReg && w < 16 {
+                    holds[w as usize] = kHoldsNothing;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+    pub(super) fn transfer_analyze(&self, block: &Block, holds: &mut [i64; 16]) {
         let end = block.first + block.count;
         let insts = &self.f_.insts[block.first as usize..end as usize];
+        let allow_unaligned = self.f_.o3_layout && self.f_.word_bytes == 8;
         let mut exits = [kHoldsAny; 16];
         for inst in insts {
             let op = opcode(inst);
@@ -168,7 +278,9 @@ impl<'a> HomeForwarding<'a> {
                 continue;
             }
             if !simple_inst(inst) {
-                holds.fill(kHoldsNothing);
+                if !Self::preserve_non_simple(inst, &self.homes_, holds) {
+                    holds.fill(kHoldsNothing);
+                }
                 continue;
             }
             let mut offset = 0;
@@ -193,7 +305,7 @@ impl<'a> HomeForwarding<'a> {
             {
                 let bytes = register_bytes(inst.r#type);
                 let dst = inst.ops[0].reg;
-                holds[dst as usize] = if dst == R11 || offset & 7 != 0 {
+                holds[dst as usize] = if dst == R11 || (!allow_unaligned && offset & 7 != 0) {
                     kHoldsNothing
                 } else {
                     held(offset, bytes)
@@ -206,10 +318,10 @@ impl<'a> HomeForwarding<'a> {
                 && Self::frame_slot(&inst.ops[1], &mut offset)
             {
                 let dst = inst.ops[0].reg;
-                holds[dst as usize] = if dst == R11 || offset & 7 != 0 {
+                holds[dst as usize] = if dst == R11 || (!allow_unaligned && offset & 7 != 0) {
                     kHoldsNothing
                 } else {
-                    offset
+                    held(offset, 8)
                 };
                 continue;
             }
@@ -218,7 +330,7 @@ impl<'a> HomeForwarding<'a> {
                 Self::forget_home(offset, offset.wrapping_add(bytes as i32), holds);
                 if plain_gpr(&inst.ops[1])
                     && inst.ops[1].reg != R11
-                    && offset & 7 == 0
+                    && (allow_unaligned || offset & 7 == 0)
                     && (bytes == 8 || bytes == 4 || bytes == 2 || bytes == 1)
                 {
                     holds[inst.ops[1].reg as usize] = held(offset, bytes);
@@ -252,11 +364,12 @@ impl<'a> HomeForwarding<'a> {
     pub(super) fn transfer_rewrite(
         &mut self,
         b: u32,
-        holds: &mut [i32; 16],
+        holds: &mut [i64; 16],
     ) -> Result<(), BadAlloc> {
         let block = self.f_.blocks[b as usize];
         let end = block.first + block.count;
         let len = block.count as usize;
+        let allow_unaligned = self.f_.o3_layout && self.f_.word_bytes == 8;
         let mut exits = [kHoldsAny; 16];
         let mut rel = 0usize;
         enum RewriteSlow {
@@ -312,7 +425,9 @@ impl<'a> HomeForwarding<'a> {
                         continue;
                     }
                     if !simple_inst(inst) {
-                        holds.fill(kHoldsNothing);
+                        if !Self::preserve_non_simple(inst, homes, holds) {
+                            holds.fill(kHoldsNothing);
+                        }
                         continue;
                     }
                     let mut offset = 0;
@@ -346,7 +461,7 @@ impl<'a> HomeForwarding<'a> {
                     if op == Op::Cmp || op == Op::Test {
                         for k in 0..2 {
                             if Self::frame_slot(&inst.ops[k], &mut offset)
-                                && offset & 7 == 0
+                                && (allow_unaligned || offset & 7 == 0)
                                 && inst.r#type != TypeKind::Void
                             {
                                 let holder =
@@ -365,10 +480,11 @@ impl<'a> HomeForwarding<'a> {
                     {
                         let dst = inst.ops[0].reg;
                         let holder = Self::holder_of(offset, 8, holds);
-                        holds[dst as usize] = if dst == R11 || offset & 7 != 0 {
+                        holds[dst as usize] = if dst == R11 || (!allow_unaligned && offset & 7 != 0)
+                        {
                             kHoldsNothing
                         } else {
-                            offset
+                            held(offset, 8)
                         };
                         if holder == kNoReg {
                             continue;
@@ -411,7 +527,7 @@ impl<'a> HomeForwarding<'a> {
                         Self::forget_home(offset, offset.wrapping_add(bytes as i32), holds);
                         if plain_gpr(&inst.ops[1])
                             && inst.ops[1].reg != R11
-                            && offset & 7 == 0
+                            && (allow_unaligned || offset & 7 == 0)
                             && (bytes == 8 || bytes == 4 || bytes == 2 || bytes == 1)
                         {
                             holds[inst.ops[1].reg as usize] = held(offset, bytes);
@@ -454,7 +570,7 @@ impl<'a> HomeForwarding<'a> {
                     )) {
                         self.removed_ = self.removed_.wrapping_add(1);
                     }
-                    holds[dst as usize] = if dst == R11 || offset & 7 != 0 {
+                    holds[dst as usize] = if dst == R11 || (!allow_unaligned && offset & 7 != 0) {
                         kHoldsNothing
                     } else {
                         held(offset, bytes)
@@ -480,7 +596,7 @@ impl<'a> HomeForwarding<'a> {
         op: Op,
         wide_bulk: bool,
         homes: &[i32],
-        holds: &mut [i32; 16],
+        holds: &mut [i64; 16],
     ) {
         if op == Op::CopyBytes {
             if super::super::bulk_policy_h::direct_copy(
@@ -852,6 +968,7 @@ pub fn forward_float_homes(function: &mut Function) -> Result<u32, BadAlloc> {
         return Ok(0);
     }
     crate::compat::sort::sort(&mut homes, |a, b| a < b);
+    const kHoldsNothing: i32 = i32::MIN;
     let mut held = [kHoldsNothing; 16];
     let mut types = [TypeKind::Void; 16];
     let forget_all = |held: &mut [i32; 16]| held.fill(kHoldsNothing);

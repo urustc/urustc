@@ -1172,6 +1172,42 @@ impl<S: CodeSink> AssemblerCore<S> {
         vector::push(&mut self.fixups_, fixup)?;
         self.imm(0, u32::from(bytes))
     }
+    pub fn relative_symbol_offset(
+        &mut self,
+        symbol: u32,
+        addend: i64,
+        bytes: u8,
+        branch: bool,
+    ) -> Result<(), BadAlloc> {
+        let fixup = CodeFixup {
+            offset: self.size(),
+            target: symbol,
+            addend,
+            subtrahend: u32::MAX,
+            end: bytes,
+            absolute: false,
+            branch,
+            kind: FixupKind::Address,
+        };
+        vector::push(&mut self.fixups_, fixup)?;
+        self.imm(0, u32::from(bytes))
+    }
+    pub fn jcc_symbol_offset(
+        &mut self,
+        condition: Cond,
+        symbol: u32,
+        addend: i64,
+    ) -> Result<(), BadAlloc> {
+        self.word_prefix()?;
+        self.byte(0x0f)?;
+        self.byte(0x80 + condition.0)?;
+        self.relative_symbol_offset(symbol, addend, 4, false)
+    }
+    pub fn jmp_symbol_offset(&mut self, symbol: u32, addend: i64) -> Result<(), BadAlloc> {
+        self.word_prefix()?;
+        self.byte(0xe9)?;
+        self.relative_symbol_offset(symbol, addend, 4, false)
+    }
     pub fn jcc_symbol(&mut self, condition: Cond, symbol: u32) -> Result<(), BadAlloc> {
         self.word_prefix()?;
         self.byte(0x0f)?;

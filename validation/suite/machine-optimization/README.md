@@ -70,6 +70,90 @@ An `unreachable` continuation can justify removing switch arms or range checks
 that serve only impossible inputs. Preserve defined defaults and their effects,
 including a non-returning call before an unreachable terminator.
 
+In `501-sign-tests` at O3, `classify` checks for zero and then tests
+the high bit of the same word. A single comparison can supply both
+decisions. Verify which flags reach the branch on every incoming edge.
+In `byte` the high bit of the low byte can differ from the sign bit of
+the full word. In `changed` the second decision uses a call result.
+Check those cases even if you choose a different instruction sequence.
+
+In `502-scaled-return` at O3, compute the sum in `scaled` and the
+in-range arm of `checked` without a separate multiply. A scaled
+address calculation can include the addition. Check what remains
+live at the return, even if several paths share that return. In
+`save`, the volatile store must still receive the scaled value.
+The driver also checks a sum that wraps at 32 bits.
+
+In `503-loop-arithmetic` at O3, shorten the chain of dependent
+operations in `hash`. Express the product by 31 using a shift and
+subtraction, preserving 32-bit wrapping. In `step`, extract a byte
+and rotate the updated value without copying the accumulator back
+and forth inside the loop. In `save`, extract the low halfword in
+one instruction while keeping the original input for the store.
+The unrotated sum in `both` must still be available after the rotate.
+
+In `504-next-field`, a sequence of field tests updates one counter.
+At O3, let a successful update continue directly to a test of the next
+field. A short test can appear on both paths. Keep the load after the
+update on the hit path. The driver passes a counter that aliases the
+second field and checks that it sees the newly written value.
+
+In `505-masked-select`, combine the mask and zero comparison into a
+flag test for the conditional move. At O3, `if_clear` can test memory
+directly even with an independent add between the mask and compare.
+In `if_set` keep the unmasked input available. In `before` the two
+pointers can be equal, so use the value read before the store.
+
+In `506-live-comparison`, a comparison feeds both a branch and a
+store. At O3, keep the byte for the store and branch on the original
+flags. In `wide`, keep the whole register equal to zero or one. In
+`different`, the two comparisons can disagree. Preserve the first
+decision and write only the low bit of the raw input byte.
+
+In `507-boolean-values`, reuse the comparison byte in `classify` to
+compute the return value with one scaled address calculation. In
+`mark`, clearing the destination before the comparison avoids a
+dependency on its previous contents. In `tested` the comparison
+still needs the result of `inc`, so keep that register intact.
+
+In `508-constant-zero-runs`, coalesce indexed constant zero stores in
+`indexed_zeros` and wide (>64-byte) zero store runs in `wide_zeros`
+into a single `zero_bytes` operation at O3. Keep the volatile stores in
+`volatile_zeros` separate.
+
+In `509-bitmask-zext-and-imm64`, omit redundant zero-extensions after
+`bsf` (`ctz_zext`), `pmovmskb` (`pmovmskb_zext`), and masked 32-bit
+shifts (`masked_u32_shl`) at O3, and reuse identical 64-bit scratch
+immediates within a basic block (`swar_imm64`).
+
+In `510-home-and-lea-folding`, preserve home-reload facts across
+non-volatile vector/bit operations (`home_across_xmm`) and fuse scaled
+`lea` + `add` (`lea_add_fold`) at O3, while keeping volatile vector
+accesses (`volatile_fmov_keeps_reload`) and live `lea` results
+(`live_lea_kept`) intact.
+
+In `511-cold-call-shrink-wrap`, keep hot floating returns
+(`fast_ret_cold_call`) and direct tail calls (`fast_tail_cold_call`)
+frameless in host objects when only cold calls require stack alignment,
+while keeping an unconditional entry call (`hot_entry_call`) framed.
+
+In `512-occupancy-spill-priority`, weight live-range spill priority by
+register occupancy at O3 so tight loop state stays in registers over
+long-span outer reads (`tight_loop_over_outer_reads`).
+
+In `513-cross-block-lea-and-subfield-frame-sharing`, fold indexed `lea`
+operands whose result is dead at block exit (`cross_block_lea_store`) and
+share non-overlapping frame objects accessed through sub-field and ALU
+memory operands (`subfield_frame_share`) at O3, while preserving live addresses
+(`live_cross_block_lea`), overlapping partial-write lifetimes
+(`overlapping_subfield_kept`), and shifted `copyobj` source/destination
+objects (`copybytes_subfield_offset_kept`).
+
+In `514-hold-wide-int-literals`, keep non-imm32 64-bit integer literals
+materialized via `copy` in registers at O3 (`hold_wide_pair`) instead of
+aliasing them back into repeated ALU immediates, while still folding small
+32-bit-encodable literals (`small_imm_still_folded`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;
@@ -209,6 +293,19 @@ code-quality bounds as well as execution; `tests/behavior/` adds correctness
 cases and applies bounds only where an expectation is supplied.
 
 ### Further improvements
+
+On x86-64 Linux, try `make test-leaf-placement` to check the O3 host object
+for `600-short-leaves`. A 24-byte leaf starting at offset 16 crosses a
+32-byte instruction window. The same code at offset 32 fits in one window.
+Compare the placement of `layout` with its much shorter neighbors. Check
+the cost in padding before increasing alignment. This check is optional.
+
+On the same host, `make test-buffer-reset` checks the O3 disassembly of
+`reset` in `600-buffer-reset` for repeated vector clears. Four buffer headers
+have the same two zero fields, separated by stores of a nonzero value.
+Can you reuse a single zero across the integer stores? Compare with
+`split`, where a call on one incoming path can overwrite the register.
+The disassembly check is optional. The driver test checks both paths.
 
 After meeting the supplied bounds, compare repeated work in your optimized
 MIR with measured native execution. Useful investigations include keeping

@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# The high bit selects a biased payload without a second zero check.
+none(branch) in @decode
+none(select) in @decode
+none(branch) in @forced
+none(select) in @forced
+none(branch) in @wide
+none(select) in @wide

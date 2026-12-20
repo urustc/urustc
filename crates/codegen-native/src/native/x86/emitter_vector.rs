@@ -1085,18 +1085,44 @@ const kVectorEncodings: [VectorEncoding; kVectorOpCount as usize] = [
     },
 ];
 
+pub(crate) fn vector_integer_domain(op: VectorOp) -> bool {
+    (op >= VectorOp::Paddb && op <= VectorOp::Phsubsw)
+        || (op >= VectorOp::Phminposuw && op <= VectorOp::Pmovzxdq)
+        || matches!(
+            op,
+            VectorOp::Palignr
+                | VectorOp::Pblendw
+                | VectorOp::Pclmulqdq
+                | VectorOp::Pblendvb
+                | VectorOp::Pmovmskb
+                | VectorOp::Ptestz
+                | VectorOp::Ptestc
+                | VectorOp::Ptestnzc
+        )
+        || (op >= VectorOp::Pshufd && op <= VectorOp::Psrldq)
+}
+
 impl<'q> Emitting<'q> {
-    pub(crate) fn vector_move(&mut self, d: Reg, src: &Operand) -> Result<(), Error> {
+    pub(crate) fn vector_move(
+        &mut self,
+        d: Reg,
+        src: &Operand,
+        int_domain: bool,
+    ) -> Result<(), Error> {
+        let integer = int_domain && self.function().o3_layout;
         if src.kind != OperandKind::Reg {
             let location = crate::compat::cpp_try!(self.rm(src));
-            crate::compat::cpp_try!(self.asm_.sse(0, 0x10, d, &location, false));
+            let (prefix, opcode) = if integer { (0xf3, 0x6f) } else { (0, 0x10) };
+            crate::compat::cpp_try!(self.asm_.sse(prefix, opcode, d, &location, false));
         } else if src.reg != d {
-            crate::compat::cpp_try!(self.asm_.sse(0, 0x28, d, &RM::r(src.reg), false));
+            let (prefix, opcode) = if integer { (0x66, 0x6f) } else { (0, 0x28) };
+            crate::compat::cpp_try!(self.asm_.sse(prefix, opcode, d, &RM::r(src.reg), false));
         }
         Ok(())
     }
     pub(crate) fn vector_operands(&mut self, inst: &Inst) -> Result<Reg, Error> {
         let op = VectorOp(inst.sub);
+        let int_domain = vector_integer_domain(op);
         let d = inst.ops[0].reg;
         let a = &inst.ops[1];
         let src = inst.ops[2].reg;
@@ -1104,14 +1130,19 @@ impl<'q> Emitting<'q> {
             return Ok(src);
         }
         if src != d {
-            crate::compat::cpp_try!(self.vector_move(d, a));
+            crate::compat::cpp_try!(self.vector_move(d, a, int_domain));
             return Ok(src);
         }
         if vector_commutes(op) && a.kind == OperandKind::Reg {
             return Ok(a.reg);
         }
-        crate::compat::cpp_try!(self.asm_.sse(0, 0x28, kX15, &RM::r(src), false));
-        crate::compat::cpp_try!(self.vector_move(d, a));
+        let (prefix, opcode) = if int_domain && self.function().o3_layout {
+            (0x66, 0x6f)
+        } else {
+            (0, 0x28)
+        };
+        crate::compat::cpp_try!(self.asm_.sse(prefix, opcode, kX15, &RM::r(src), false));
+        crate::compat::cpp_try!(self.vector_move(d, a, int_domain));
         Ok(kX15)
     }
     pub(crate) fn vector_special(&mut self, inst: &Inst) -> Result<(), Error> {
@@ -1199,7 +1230,11 @@ impl<'q> Emitting<'q> {
                 if e.digit == 0 {
                     crate::compat::cpp_try!(encode(self, inst.ops[0].reg as u32, inst.ops[1].reg,));
                 } else {
-                    crate::compat::cpp_try!(self.vector_move(inst.ops[0].reg, &inst.ops[1]));
+                    crate::compat::cpp_try!(self.vector_move(
+                        inst.ops[0].reg,
+                        &inst.ops[1],
+                        vector_integer_domain(op),
+                    ));
                     crate::compat::cpp_try!(encode(self, e.digit as u32 - 1, inst.ops[0].reg,));
                 }
                 crate::compat::cpp_try!(self.asm_.byte(inst.aux as u8));

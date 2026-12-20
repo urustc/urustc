@@ -409,6 +409,56 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         slot.flags = (slot.flags & !IF_NO_WRAP.0) | IF_EXACT.0;
         Ok(true)
     }
+    pub(super) fn is_live_rotate(&mut self, def: &Instruction) -> bool {
+        if (self.c.level < 3 && !self.c.float_selects)
+            || def.op != Opcode::Binary
+            || BinaryOp(def.sub) != BinaryOp::Or
+            || !matches!(def.r#type.kind(), TypeKind::I64 | TypeKind::U32)
+            || def.result == kNoId
+            || (def.result as usize) >= self.uses.len()
+            || self.uses[def.result as usize] <= 1
+        {
+            return false;
+        }
+        let width = u64::from(super::super::lowir_types_h::integer_bits(def.r#type.kind()));
+        let mut shift = |v: Value, want: BinaryOp| -> Option<(Value, u64)> {
+            if !v.is(ValueKind::Temp)
+                || (v.index as usize) >= self.uses.len()
+                || self.uses[v.index as usize] != 1
+            {
+                return None;
+            }
+            let d = self.checked_producer(v)?;
+            if d.op != Opcode::Binary || BinaryOp(d.sub) != want || d.r#type != def.r#type {
+                return None;
+            }
+            let mut c = Constant {
+                kind: ValueKind::None,
+                float_kind: TypeKind::Void,
+                bits: Literal { low: 0, high: 0 },
+            };
+            let mut bits = Literal { low: 0, high: 0 };
+            if !self.constant(d.ops[1], def.r#type, &mut c)
+                || !integer_bits(def.r#type, &c, &mut bits)
+                || bits.high != 0
+                || bits.low == 0
+                || bits.low >= width
+            {
+                return None;
+            }
+            Some((self.resolve(d.ops[0]), bits.low))
+        };
+        for k in 0..2 {
+            if let Some((xl, left)) = shift(def.ops[k], BinaryOp::Shl)
+                && let Some((xr, right)) = shift(def.ops[1 - k], BinaryOp::UShr)
+                && xl == xr
+                && left.wrapping_add(right) == width
+            {
+                return true;
+            }
+        }
+        false
+    }
     #[inline(never)]
     pub(super) fn packed_part_candidate(&mut self, id: InstId, truncation: bool) -> bool {
         let inst = *self.inst(id);
@@ -420,7 +470,11 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if !t.is_integer() || !inst.r#type.is_integer() {
             return false;
         }
+        let left = !truncation && BinaryOp(inst.sub) == BinaryOp::Shl;
         if t.kind() == TypeKind::I128 {
+            if left {
+                return false;
+            }
             let mut changed = inst;
             let body = self.body_mut();
             let result = simplify_packed_wide_part(body, &mut changed, truncation);
@@ -430,7 +484,11 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         let Some(def) = self.checked_producer(inst.ops[0]) else {
             return false;
         };
-        if def.op != Opcode::Binary || BinaryOp(def.sub) != BinaryOp::Or || def.r#type != t {
+        if def.op != Opcode::Binary
+            || BinaryOp(def.sub) != BinaryOp::Or
+            || def.r#type != t
+            || self.is_live_rotate(&def)
+        {
             return false;
         }
         let mut c = Constant {
@@ -454,6 +512,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             } else {
                 (1u64 << narrow) - 1
             }
+        } else if left {
+            // Only the low width - shift bits survive a left shift.
+            u64::MAX >> (64 - narrow as u64 + bits.low)
         } else {
             u64::MAX << bits.low
         };

@@ -42,7 +42,65 @@ fn valid_value(v: &Value) -> bool {
         }
 }
 
+/// Final instruction storage supplied by a Rust frontend. Each instruction's
+/// location initially holds its block index, as for the reserve/commit API.
+#[derive(Default)]
+pub struct BodyParts {
+    pub instructions: Vec<Instruction>,
+    pub operands: Vec<Value>,
+    pub literals: Vec<Literal>,
+    pub slots: Vec<Slot>,
+    pub layout: Vec<u32>,
+    pub facts: Vec<super::lowir_program_h::ArgumentFacts>,
+    pub temps: u32,
+}
+
 impl FunctionBuilder<'_> {
+    /// Transfer the vectors into a fresh body without reserving, zeroing or
+    /// copying a second set of instruction and operand buffers.
+    pub fn commit_owned(&mut self, parts: BodyParts) -> Result<bool, BadAlloc> {
+        let body = self.body_mut();
+        if body.construction_state != 0 || !body.blocks.is_empty() || !body.instructions.is_empty()
+        {
+            return Ok(self.construction_fail(c"body already constructed"));
+        }
+        let lengths = [
+            parts.instructions.len(),
+            parts.operands.len(),
+            parts.literals.len(),
+            parts.slots.len(),
+            parts.layout.len(),
+        ];
+        if lengths.iter().any(|&n| n > u32::MAX as usize) {
+            return Ok(self.construction_fail(c"body exceeds LowIR index range"));
+        }
+        let counts = BodyCounts {
+            instructions: parts.instructions.len() as u32,
+            operands: parts.operands.len() as u32,
+            literals: parts.literals.len() as u32,
+            slots: parts.slots.len() as u32,
+            blocks: parts.layout.len() as u32,
+        };
+        vector::resize(
+            &mut body.blocks,
+            parts.layout.len(),
+            Block {
+                name: 0,
+                first: kNoId,
+                last: kNoId,
+                kind: BlockKind::Plain,
+            },
+        )?;
+        body.instructions = parts.instructions;
+        body.operands = parts.operands;
+        body.literals = parts.literals;
+        body.slots = parts.slots;
+        body.layout = parts.layout;
+        body.argument_facts = parts.facts;
+        body.construction_state = 1;
+        self.commit(&counts, parts.temps)
+    }
+
     fn construction_fail(&mut self, message: &'static std::ffi::CStr) -> bool {
         self.construction_error_ = message;
         false

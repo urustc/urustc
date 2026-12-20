@@ -1,6 +1,6 @@
 use crate::assembler_h::{RM, fits_i8, fits_i32, kNoLabel};
 use crate::backend_error_h::BackendError;
-use crate::bulk_policy_h::{always_direct_zero, direct_copy};
+use crate::bulk_policy_h::{always_direct_zero, direct_copy, loop_copy};
 use crate::eh_record_h::*;
 use crate::emitter_cpp::Error;
 use crate::emitter_h::Emitting;
@@ -273,6 +273,11 @@ impl<'q> Emitting<'q> {
             crate::compat::cpp_try!(self.address_into(RSI, src));
             crate::compat::cpp_try!(self.asm_.mov_rr(RDI, RCX));
         }
+        if self.code_options_.sse2
+            && loop_copy(bytes as u64, align as u64, self.function().wide_bulk)
+        {
+            return self.copy_loop(bytes);
+        }
         crate::compat::cpp_try!(self.asm_.mov_ri(RCX, bytes as i64));
         if self.asm_.word_mode() == 16 {
             crate::compat::cpp_try!(self.asm_.byte(0x67));
@@ -281,6 +286,96 @@ impl<'q> Emitting<'q> {
         crate::compat::cpp_try!(self.asm_.byte(0xa4));
         Ok(())
     }
+    // RDI and RSI hold the two addresses, as for the string instruction, and
+    // RCX counts the 64-byte steps: the same three registers are lost. The
+    // flags go too, as they do in the string form of a zero fill.
+    fn copy_loop(&mut self, bytes: u32) -> Result<(), Error> {
+        let x = self.bulk_register();
+        let from = RM::m(RSI, 0, kNoReg, 1);
+        let to = RM::m(RDI, 0, kNoReg, 1);
+        crate::compat::cpp_try!(self.asm_.mov_ri(RCX, i64::from(bytes / 64)));
+        let top = crate::compat::cpp_try!(self.asm_.new_label());
+        self.asm_.bind(top);
+        for step in 0..4 {
+            crate::compat::cpp_try!(self.asm_.sse(0, 0x10, x, &from.displaced(16 * step), false));
+            crate::compat::cpp_try!(self.asm_.sse_store(0, 0x11, &to.displaced(16 * step), x));
+        }
+        crate::compat::cpp_try!(self.asm_.alu_ri(0, &RM::r(RSI), 64, 8));
+        crate::compat::cpp_try!(self.asm_.alu_ri(0, &RM::r(RDI), 64, 8));
+        crate::compat::cpp_try!(self.asm_.alu_ri(5, &RM::r(RCX), 1, 4));
+        crate::compat::cpp_try!(self.asm_.jcc_short(CC_NE, top));
+        let rest = (bytes % 64) as i32;
+        let mut offset = 0;
+        while rest - offset >= 16 {
+            crate::compat::cpp_try!(self.asm_.sse(0, 0x10, x, &from.displaced(offset), false));
+            crate::compat::cpp_try!(self.asm_.sse_store(0, 0x11, &to.displaced(offset), x));
+            offset += 16;
+        }
+        if offset < rest {
+            // The last bytes travel with the sixteen that end the object;
+            // the loop has copied at least sixty-four in front of them.
+            crate::compat::cpp_try!(self.asm_.sse(0, 0x10, x, &from.displaced(rest - 16), false));
+            crate::compat::cpp_try!(self.asm_.sse_store(0, 0x11, &to.displaced(rest - 16), x));
+        }
+        Ok(())
+    }
+    // The bulk XMM register is fixed for this function. A preceding
+    // vector zero leaves it clear across GPR/integer operations that do
+    // not touch XMM registers. Stop at every other instruction and never
+    // look beyond this basic block.
+    fn bulk_already_zero(&self) -> bool {
+        // Stop at the previous zero as well, so these walks never overlap.
+        let start = self.block_first_;
+        let o3 = self.function().o3_layout;
+        for index in (start..self.inst_index_).rev() {
+            let prior = &self.function().insts[index as usize];
+            match prior.opcode() {
+                Op::ZeroBytes => return (16..=256).contains(&prior.aux),
+                Op::Store | Op::Nop => {}
+                Op::Mov
+                | Op::Load
+                | Op::Lea
+                | Op::Add
+                | Op::Sub
+                | Op::And
+                | Op::Or
+                | Op::Xor
+                | Op::Shl
+                | Op::Shr
+                | Op::Sar
+                | Op::Rol
+                | Op::Ror
+                | Op::Imul
+                | Op::Neg
+                | Op::Not
+                | Op::Cmp
+                | Op::Test
+                | Op::Bt
+                | Op::Setcc
+                | Op::Cmov
+                | Op::Movzx
+                | Op::Sext
+                | Op::Zext
+                | Op::Bsf
+                | Op::Bsr
+                | Op::Popcnt
+                | Op::Bswap
+                    if o3
+                        && !prior.ops[..prior.nops as usize].iter().any(|op| {
+                            (op.kind == OperandKind::Reg && is_xmm(op.reg))
+                                || (op.kind == OperandKind::Symbol
+                                    && matches!(
+                                        op.access,
+                                        crate::mir_h::SymbolAccess::TlsLocal
+                                            | crate::mir_h::SymbolAccess::TlsInitial
+                                    ))
+                        }) => {}
+                _ => break,
+            }
+        }
+        false
+    }
+
     pub(crate) fn zero_bytes(&mut self, inst: &Inst) -> Result<(), Error> {
         let bytes = inst.aux;
         let dst = &inst.ops[0];
@@ -294,7 +389,9 @@ impl<'q> Emitting<'q> {
             && self.code_options_.sse2
         {
             let x = self.bulk_register();
-            crate::compat::cpp_try!(self.asm_.sse(0, 0x57, x, &RM::r(x), false));
+            if !self.function().wide_bulk || !self.bulk_already_zero() {
+                crate::compat::cpp_try!(self.asm_.sse(0, 0x57, x, &RM::r(x), false));
+            }
             let mut offset = 0;
             while bytes - offset >= 16 {
                 crate::compat::cpp_try!(self.asm_.sse_store(

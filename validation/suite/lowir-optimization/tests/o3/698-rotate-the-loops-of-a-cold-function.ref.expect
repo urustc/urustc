@@ -1,0 +1,14 @@
+# explicit-outcomes
+# The cold sum tests at the bottom of its loop: the entry tests the count
+# once, and the block that reads ends in the branch back to itself.
+has(/branch %n, \^body, \^exit/) in @sum_cold ^entry
+has(/branch %t\d+, \^body, \^exit/) in @sum_cold ^body
+count(phi) == 2 in @sum_cold ^body
+none(jump) in @sum_cold
+# It takes none of the larger copies: one read in its loop, where the
+# function that is not cold reads four times a pass.
+count(load) == 1 in @sum_cold
+count(load) == 4 in @sum_hot ^unrolled_2
+# A walk whose header is its whole body has no test to copy.
+has(/branch %hit, \^exit, \^step/) in @find_cold ^header
+count(load) == 1 in @find_cold

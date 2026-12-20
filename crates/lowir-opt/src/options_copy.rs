@@ -8,6 +8,7 @@ pub fn copy_optimizer(
         optional_inlining: source.optional_inlining,
         merge_functions: source.merge_functions,
         vectorize: source.vectorize,
+        split_integer_reductions: source.split_integer_reductions,
         level: source.level,
         minimize_size: source.minimize_size,
         limits: source.limits,

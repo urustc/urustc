@@ -47,7 +47,9 @@ function @settle
   block ^head
     cmp.i64 rax, <gpr0>
     jl ^body
-    jmp ^done
+
+  block ^done
+    ret
 
   block ^arm
     mov <gpr1>, rdx
@@ -86,9 +88,6 @@ function @settle
     cmp.i64 r9, -1
     jge ^latch
     jmp ^arm
-
-  block ^done
-    ret
 
 function @plain
   abi

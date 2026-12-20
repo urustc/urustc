@@ -26,122 +26,121 @@ function @escape(%c : ptr, %ci : f64, %limit : u32) -> u32 [binding=strong, obje
     %t5 = load typed f64 %t4
     %t6 = index inbounds f64 [projection=array_element] %c, 3
     %t7 = load typed f64 %t6
-    %t8 = copy f64 4
-    jump ^land_rhs_1
+    branch %limit, ^for_cond_1, ^for_end_11
 
-  block ^land_rhs_1:
-    %t9 = phi f64 [^entry: %ci, ^if_end_10: %t85]
-    %t10 = phi f64 [^entry: %ci, ^if_end_10: %t68]
-    %t11 = phi f64 [^entry: %ci, ^if_end_10: %t51]
-    %t12 = phi f64 [^entry: %ci, ^if_end_10: %t34]
-    %t13 = phi f64 [^entry: %t7, ^if_end_10: %t86]
-    %t14 = phi f64 [^entry: %t5, ^if_end_10: %t69]
-    %t15 = phi f64 [^entry: %t3, ^if_end_10: %t52]
-    %t16 = phi f64 [^entry: %t1, ^if_end_10: %t35]
-    %t17 = phi u32 [^if_end_10: %t88, ^entry: 0]
-    %t18 = phi u32 [^if_end_10: %t87, ^entry: 15]
-    %t19 = cmp ult u32 %t17, %limit
-    branch %t19, ^for_cond_2, ^for_end_11
+  block ^for_cond_1:
+    %t8 = phi f64 [^entry: %ci, ^split_10: %t83]
+    %t9 = phi f64 [^entry: %ci, ^split_10: %t66]
+    %t10 = phi f64 [^entry: %ci, ^split_10: %t49]
+    %t11 = phi f64 [^entry: %ci, ^split_10: %t32]
+    %t12 = phi f64 [^entry: %t7, ^split_10: %t84]
+    %t13 = phi f64 [^entry: %t5, ^split_10: %t67]
+    %t14 = phi f64 [^entry: %t3, ^split_10: %t50]
+    %t15 = phi f64 [^entry: %t1, ^split_10: %t33]
+    %t16 = phi u32 [^split_10: %t86, ^entry: 0]
+    %t17 = phi u32 [^split_10: %t85, ^entry: 15]
+    %t18 = binary and u32 %t17, 1
+    branch %t18, ^if_then_2, ^if_end_3
 
-  block ^for_cond_2:
-    %t20 = binary and u32 %t18, 1
-    branch %t20, ^if_then_3, ^if_end_4
+  block ^if_then_2:
+    %t19 = binary mul f64 %t15, %t15
+    %t20 = binary mul f64 %t11, %t11
+    %t21 = binary sub f64 %t19, %t20
+    %t22 = binary add f64 %t1, %t21
+    %t23 = binary add f64 %t15, %t15
+    %t24 = binary mul f64 %t23, %t11
+    %t25 = binary add f64 %ci, %t24
+    %t26 = binary mul f64 %t22, %t22
+    %t27 = binary mul f64 %t25, %t25
+    %t28 = binary add f64 %t26, %t27
+    %t29 = binary and u32 %t17, 4294967294
+    %t30 = cmp gt f64 %t28, 4
+    %t31 = select u32 %t30, %t29, %t17
+    jump ^if_end_3
 
-  block ^if_then_3:
-    %t21 = binary mul f64 %t16, %t16
-    %t22 = binary mul f64 %t12, %t12
-    %t23 = binary sub f64 %t21, %t22
-    %t24 = binary add f64 %t1, %t23
-    %t25 = binary add f64 %t16, %t16
-    %t26 = binary mul f64 %t25, %t12
-    %t27 = binary add f64 %ci, %t26
-    %t28 = binary mul f64 %t24, %t24
-    %t29 = binary mul f64 %t27, %t27
-    %t30 = binary add f64 %t28, %t29
-    %t31 = binary and u32 %t18, 4294967294
-    %t32 = cmp gt f64 %t30, %t8
-    %t33 = select u32 %t32, %t31, %t18
-    jump ^if_end_4
+  block ^if_end_3:
+    %t32 = phi f64 [^for_cond_1: %t11, ^if_then_2: %t25]
+    %t33 = phi f64 [^for_cond_1: %t15, ^if_then_2: %t22]
+    %t34 = phi u32 [^for_cond_1: %t17, ^if_then_2: %t31]
+    %t35 = binary and u32 %t34, 2
+    branch %t35, ^if_then_4, ^if_end_5
 
-  block ^if_end_4:
-    %t34 = phi f64 [^for_cond_2: %t12, ^if_then_3: %t27]
-    %t35 = phi f64 [^for_cond_2: %t16, ^if_then_3: %t24]
-    %t36 = phi u32 [^for_cond_2: %t18, ^if_then_3: %t33]
-    %t37 = binary and u32 %t36, 2
-    branch %t37, ^if_then_5, ^if_end_6
+  block ^if_then_4:
+    %t36 = binary mul f64 %t14, %t14
+    %t37 = binary mul f64 %t10, %t10
+    %t38 = binary sub f64 %t36, %t37
+    %t39 = binary add f64 %t3, %t38
+    %t40 = binary add f64 %t14, %t14
+    %t41 = binary mul f64 %t40, %t10
+    %t42 = binary add f64 %ci, %t41
+    %t43 = binary mul f64 %t39, %t39
+    %t44 = binary mul f64 %t42, %t42
+    %t45 = binary add f64 %t43, %t44
+    %t46 = binary and u32 %t34, 4294967293
+    %t47 = cmp gt f64 %t45, 4
+    %t48 = select u32 %t47, %t46, %t34
+    jump ^if_end_5
 
-  block ^if_then_5:
-    %t38 = binary mul f64 %t15, %t15
-    %t39 = binary mul f64 %t11, %t11
-    %t40 = binary sub f64 %t38, %t39
-    %t41 = binary add f64 %t3, %t40
-    %t42 = binary add f64 %t15, %t15
-    %t43 = binary mul f64 %t42, %t11
-    %t44 = binary add f64 %ci, %t43
-    %t45 = binary mul f64 %t41, %t41
-    %t46 = binary mul f64 %t44, %t44
-    %t47 = binary add f64 %t45, %t46
-    %t48 = binary and u32 %t36, 4294967293
-    %t49 = cmp gt f64 %t47, %t8
-    %t50 = select u32 %t49, %t48, %t36
-    jump ^if_end_6
+  block ^if_end_5:
+    %t49 = phi f64 [^if_end_3: %t10, ^if_then_4: %t42]
+    %t50 = phi f64 [^if_end_3: %t14, ^if_then_4: %t39]
+    %t51 = phi u32 [^if_end_3: %t34, ^if_then_4: %t48]
+    %t52 = binary and u32 %t51, 4
+    branch %t52, ^if_then_6, ^if_end_7
 
-  block ^if_end_6:
-    %t51 = phi f64 [^if_end_4: %t11, ^if_then_5: %t44]
-    %t52 = phi f64 [^if_end_4: %t15, ^if_then_5: %t41]
-    %t53 = phi u32 [^if_end_4: %t36, ^if_then_5: %t50]
-    %t54 = binary and u32 %t53, 4
-    branch %t54, ^if_then_7, ^if_end_8
+  block ^if_then_6:
+    %t53 = binary mul f64 %t13, %t13
+    %t54 = binary mul f64 %t9, %t9
+    %t55 = binary sub f64 %t53, %t54
+    %t56 = binary add f64 %t5, %t55
+    %t57 = binary add f64 %t13, %t13
+    %t58 = binary mul f64 %t57, %t9
+    %t59 = binary add f64 %ci, %t58
+    %t60 = binary mul f64 %t56, %t56
+    %t61 = binary mul f64 %t59, %t59
+    %t62 = binary add f64 %t60, %t61
+    %t63 = binary and u32 %t51, 4294967291
+    %t64 = cmp gt f64 %t62, 4
+    %t65 = select u32 %t64, %t63, %t51
+    jump ^if_end_7
 
-  block ^if_then_7:
-    %t55 = binary mul f64 %t14, %t14
-    %t56 = binary mul f64 %t10, %t10
-    %t57 = binary sub f64 %t55, %t56
-    %t58 = binary add f64 %t5, %t57
-    %t59 = binary add f64 %t14, %t14
-    %t60 = binary mul f64 %t59, %t10
-    %t61 = binary add f64 %ci, %t60
-    %t62 = binary mul f64 %t58, %t58
-    %t63 = binary mul f64 %t61, %t61
-    %t64 = binary add f64 %t62, %t63
-    %t65 = binary and u32 %t53, 4294967291
-    %t66 = cmp gt f64 %t64, %t8
-    %t67 = select u32 %t66, %t65, %t53
-    jump ^if_end_8
+  block ^if_end_7:
+    %t66 = phi f64 [^if_end_5: %t9, ^if_then_6: %t59]
+    %t67 = phi f64 [^if_end_5: %t13, ^if_then_6: %t56]
+    %t68 = phi u32 [^if_end_5: %t51, ^if_then_6: %t65]
+    %t69 = binary and u32 %t68, 8
+    branch %t69, ^if_then_8, ^if_end_9
 
-  block ^if_end_8:
-    %t68 = phi f64 [^if_end_6: %t10, ^if_then_7: %t61]
-    %t69 = phi f64 [^if_end_6: %t14, ^if_then_7: %t58]
-    %t70 = phi u32 [^if_end_6: %t53, ^if_then_7: %t67]
-    %t71 = binary and u32 %t70, 8
-    branch %t71, ^if_then_9, ^if_end_10
+  block ^if_then_8:
+    %t70 = binary mul f64 %t12, %t12
+    %t71 = binary mul f64 %t8, %t8
+    %t72 = binary sub f64 %t70, %t71
+    %t73 = binary add f64 %t7, %t72
+    %t74 = binary add f64 %t12, %t12
+    %t75 = binary mul f64 %t74, %t8
+    %t76 = binary add f64 %ci, %t75
+    %t77 = binary mul f64 %t73, %t73
+    %t78 = binary mul f64 %t76, %t76
+    %t79 = binary add f64 %t77, %t78
+    %t80 = binary and u32 %t68, 4294967287
+    %t81 = cmp gt f64 %t79, 4
+    %t82 = select u32 %t81, %t80, %t68
+    jump ^if_end_9
 
-  block ^if_then_9:
-    %t72 = binary mul f64 %t13, %t13
-    %t73 = binary mul f64 %t9, %t9
-    %t74 = binary sub f64 %t72, %t73
-    %t75 = binary add f64 %t7, %t74
-    %t76 = binary add f64 %t13, %t13
-    %t77 = binary mul f64 %t76, %t9
-    %t78 = binary add f64 %ci, %t77
-    %t79 = binary mul f64 %t75, %t75
-    %t80 = binary mul f64 %t78, %t78
-    %t81 = binary add f64 %t79, %t80
-    %t82 = binary and u32 %t70, 4294967287
-    %t83 = cmp gt f64 %t81, %t8
-    %t84 = select u32 %t83, %t82, %t70
-    jump ^if_end_10
+  block ^if_end_9:
+    %t83 = phi f64 [^if_end_7: %t8, ^if_then_8: %t76]
+    %t84 = phi f64 [^if_end_7: %t12, ^if_then_8: %t73]
+    %t85 = phi u32 [^if_end_7: %t68, ^if_then_8: %t82]
+    branch %t85, ^split_10, ^for_end_11
 
-  block ^if_end_10:
-    %t85 = phi f64 [^if_end_8: %t9, ^if_then_9: %t78]
-    %t86 = phi f64 [^if_end_8: %t13, ^if_then_9: %t75]
-    %t87 = phi u32 [^if_end_8: %t70, ^if_then_9: %t84]
-    %t88 = binary add u32 %t17, 1
-    branch %t87, ^land_rhs_1, ^for_end_11
+  block ^split_10:
+    %t86 = binary add u32 %t16, 1
+    %t87 = cmp ult u32 %t86, %limit
+    branch %t87, ^for_cond_1, ^for_end_11
 
   block ^for_end_11:
-    %t89 = phi u32 [^land_rhs_1: %t18, ^if_end_10: 0]
-    return u32 %t89
+    %t88 = phi u32 [^entry: 15, ^if_end_9: 0, ^split_10: %t85]
+    return u32 %t88
 }
 function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
   block ^entry:

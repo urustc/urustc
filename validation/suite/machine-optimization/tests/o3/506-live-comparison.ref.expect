@@ -1,0 +1,6 @@
+# explicit-outcomes
+# Keep the comparison result for the store. Reuse the comparison
+# flags for the branch even when wide needs the whole register.
+instructions <= 3 in @check ^entry
+none(and) in @check
+instructions <= 4 in @wide ^entry

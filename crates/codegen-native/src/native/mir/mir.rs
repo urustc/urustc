@@ -149,12 +149,14 @@ pub struct Function {
     pub duplicate_epilogues: bool,
     pub wide_bulk: bool,
     pub align_loops: bool,
+    pub o3_layout: bool,
     pub cold: bool,
     pub omit_frame_pointer: bool,
     pub shrink_wrapped: bool,
     pub aligned_base: u32,
     pub aligned_disp: i32,
     pub aligned_bytes: u32,
+    pub cold_split_block: u32,
     pub eh: EhTables,
 }
 impl Default for Function {
@@ -187,12 +189,14 @@ impl Default for Function {
             duplicate_epilogues: false,
             wide_bulk: false,
             align_loops: false,
+            o3_layout: false,
             cold: false,
             omit_frame_pointer: false,
             shrink_wrapped: false,
             aligned_base: 0,
             aligned_disp: 0,
             aligned_bytes: 0,
+            cold_split_block: kNoId,
             eh: EhTables::default(),
         }
     }
@@ -224,12 +228,14 @@ impl Function {
         self.duplicate_epilogues = false;
         self.wide_bulk = false;
         self.align_loops = false;
+        self.o3_layout = false;
         self.cold = false;
         self.omit_frame_pointer = false;
         self.shrink_wrapped = false;
         self.aligned_bytes = 0;
         self.aligned_base = self.aligned_bytes;
         self.aligned_disp = 0;
+        self.cold_split_block = kNoId;
         self.eh.clear();
     }
 }

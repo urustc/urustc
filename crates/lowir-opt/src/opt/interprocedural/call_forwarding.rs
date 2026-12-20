@@ -45,11 +45,10 @@ const UNSEEN: Agreement = Agreement {
 #[derive(Clone, Copy)]
 struct Site {
     caller: u32,
-    generation: u32,
     inst: InstId,
 }
 const _: () = assert!(mem::size_of::<Agreement>() == 40);
-const _: () = assert!(mem::size_of::<Site>() == 12);
+const _: () = assert!(mem::size_of::<Site>() == 8);
 
 struct Specializer<'a> {
     program: &'a mut Program,
@@ -57,11 +56,9 @@ struct Specializer<'a> {
     ok: Vec<u8>,
     agree: Vec<Vec<Agreement>>,
     sites: Vec<Vec<Site>>,
-    generation: Vec<u32>,
 }
 impl Drop for Specializer<'_> {
     fn drop(&mut self) {
-        drop(mem::take(&mut self.generation));
         drop(mem::take(&mut self.sites));
         drop(mem::take(&mut self.agree));
         drop(mem::take(&mut self.ok));
@@ -75,7 +72,6 @@ impl<'a> Specializer<'a> {
             ok: Vec::new(),
             agree: Vec::new(),
             sites: Vec::new(),
-            generation: Vec::new(),
         }
     }
     // body_of as a reference, for the callers that only read it.
@@ -102,7 +98,7 @@ impl<'a> Specializer<'a> {
             && sig.boundary.arity == CAM_FIXED
             && sig.parameter_count > 0
     }
-    fn record(&mut self, g: u32, agreeing: bool) -> Result<(), BadAlloc> {
+    fn record(&mut self, g: u32) -> Result<(), BadAlloc> {
         let program: &Program = self.program;
         let graph = self.graph;
         let body = program.functions
@@ -126,16 +122,8 @@ impl<'a> Specializer<'a> {
                 }
                 crate::compat::cpp_try!(vector::push(
                     &mut self.sites[f as usize],
-                    Site {
-                        caller: g,
-                        generation: self.generation[g as usize],
-                        inst: i,
-                    },
+                    Site { caller: g, inst: i },
                 ));
-                if !agreeing {
-                    i = next;
-                    continue;
-                }
                 let sig = program.signatures[program.functions
                     [program.symbols[graph.functions[f as usize] as usize].detail as usize]
                     .signature as usize];
@@ -146,6 +134,9 @@ impl<'a> Specializer<'a> {
                 }
                 for p in 0..sig.parameter_count {
                     let a = &mut self.agree[f as usize][p as usize];
+                    if a.varies {
+                        continue;
+                    }
                     let v = body.operands[inst.extra_first.wrapping_add(p) as usize];
                     let r#type =
                         program.parameters[sig.first_parameter as usize + p as usize].r#type;
@@ -181,6 +172,9 @@ impl<'a> Specializer<'a> {
             .get_mut()
             .expect("a call graph function has a body");
         let a = &self.agree[f as usize];
+        if !a.iter().any(|arg| arg.seen && !arg.varies) {
+            return Ok(0);
+        }
         let mut made = Vec::new();
         crate::compat::cpp_try!(vector::assign(&mut made, a.len(), Value::none()));
         let mut replaced = 0u32;
@@ -239,7 +233,12 @@ impl<'a> Specializer<'a> {
         ));
         Ok(replaced)
     }
-    fn remove_parameters(&mut self, f: u32, removed: &[u8]) -> Result<(), BadAlloc> {
+    fn remove_parameters(
+        &mut self,
+        f: u32,
+        removed: &[u8],
+        changed_callers: &mut [u8],
+    ) -> Result<(), BadAlloc> {
         let detail =
             self.program.symbols[self.graph.functions[f as usize] as usize].detail as usize;
         let mut sig = self.program.signatures[self.program.functions[detail].signature as usize];
@@ -299,9 +298,6 @@ impl<'a> Specializer<'a> {
         let called = compact_body(self.program.debug.get_mut(), symbol, body);
         crate::compat::cpp_try!(called);
         for site in &self.sites[f as usize] {
-            if site.generation != self.generation[site.caller as usize] {
-                continue;
-            }
             let caller_detail = self.program.symbols
                 [self.graph.functions[site.caller as usize] as usize]
                 .detail as usize;
@@ -318,10 +314,16 @@ impl<'a> Specializer<'a> {
             }
             let mut out = 0u32;
             for p in 0..count {
+                let val = cb.operands[inst.extra_first.wrapping_add(p) as usize];
                 if removed[p as usize] == 0 {
-                    let val = cb.operands[inst.extra_first.wrapping_add(p) as usize];
                     cb.operands[inst.extra_first.wrapping_add(out) as usize] = val;
                     out = out.wrapping_add(1);
+                } else if val.is(ValueKind::Slot)
+                    || (val.is(ValueKind::Temp) && val.index >= cb.parameter_count)
+                {
+                    // Only local computations and slots can become dead
+                    // when a call drops an argument.
+                    changed_callers[site.caller as usize] = 1;
                 }
             }
             inst.extra_count = out;
@@ -345,7 +347,6 @@ pub fn specialize_arguments(
     sp.agree.resize_with(n as usize, Vec::new);
     crate::compat::cpp_try!(sp.sites.try_reserve_exact(n as usize).map_err(|_| BadAlloc));
     sp.sites.resize_with(n as usize, Vec::new);
-    crate::compat::cpp_try!(vector::assign(&mut sp.generation, n as usize, 0));
     for f in 0..n {
         if sp.candidate(f) {
             sp.ok[f as usize] = 1;
@@ -358,52 +359,23 @@ pub fn specialize_arguments(
         }
     }
     for g in 0..n {
-        crate::compat::cpp_try!(sp.record(g, true));
-    }
-    let mut caller_first = Vec::new();
-    crate::compat::cpp_try!(vector::assign(
-        &mut caller_first,
-        n.wrapping_add(1) as usize,
-        0u32,
-    ));
-    let mut callers = Vec::new();
-    crate::compat::cpp_try!(vector::assign(&mut callers, graph.callees.len(), 0u32));
-    for &callee in &graph.callees {
-        caller_first[callee.wrapping_add(1) as usize] =
-            caller_first[callee.wrapping_add(1) as usize].wrapping_add(1);
-    }
-    for f in 0..n {
-        caller_first[f.wrapping_add(1) as usize] =
-            caller_first[f.wrapping_add(1) as usize].wrapping_add(caller_first[f as usize]);
-    }
-    {
-        let mut at = Vec::new();
-        crate::compat::cpp_try!(vector::assign_copy(
-            &mut at,
-            &caller_first[..caller_first.len() - 1],
-        ));
-        for g in 0..n {
-            for k in graph.callee_first[g as usize]..graph.callee_first[g.wrapping_add(1) as usize]
-            {
-                let a = &mut at[graph.callees[k as usize] as usize];
-                callers[*a as usize] = g;
-                *a = a.wrapping_add(1);
-            }
-        }
+        crate::compat::cpp_try!(sp.record(g));
     }
     let mut changed_callers = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut changed_callers, n as usize, 0u8));
     let mut any = false;
-    for f in 0..n {
-        if sp.ok[f as usize] == 0 {
-            continue;
+    // Visit a callee before its callers. Recursive components cannot be
+    // specialized, so every recorded call into a candidate is still at
+    // its original instruction ID. Removing an argument can make a
+    // parameter of the caller unused by the time we reach it.
+    for &f in &graph.bottom_up {
+        let candidate = sp.ok[f as usize] != 0;
+        let substituted = candidate && sp.substitute(f)? != 0;
+        if substituted || changed_callers[f as usize] != 0 {
+            simplify(sp.program, stats, graph.functions[f as usize])?;
         }
-        let s = graph.functions[f as usize];
-        let substituted = crate::compat::cpp_try!(sp.substitute(f)) != 0;
-        if substituted {
-            crate::compat::cpp_try!(simplify(sp.program, stats, s));
-            sp.generation[f as usize] = sp.generation[f as usize].wrapping_add(1);
-            crate::compat::cpp_try!(sp.record(f, false));
+        if !candidate {
+            continue;
         }
         let mut uses = Vec::new();
         crate::compat::cpp_try!(count_uses(sp.body_ref(f), &mut uses));
@@ -426,12 +398,7 @@ pub fn specialize_arguments(
             continue;
         }
         if remove {
-            crate::compat::cpp_try!(sp.remove_parameters(f, &removed));
-            sp.generation[f as usize] = sp.generation[f as usize].wrapping_add(1);
-            crate::compat::cpp_try!(sp.record(f, false));
-            for k in caller_first[f as usize]..caller_first[f.wrapping_add(1) as usize] {
-                changed_callers[callers[k as usize] as usize] = 1;
-            }
+            crate::compat::cpp_try!(sp.remove_parameters(f, &removed, &mut changed_callers));
         }
         #[cfg(not(feature = "telemetry-off"))]
         {
@@ -440,11 +407,6 @@ pub fn specialize_arguments(
         #[cfg(feature = "telemetry-off")]
         stats.specialized.pre_increment();
         any = true;
-    }
-    for g in 0..n {
-        if changed_callers[g as usize] != 0 {
-            crate::compat::cpp_try!(simplify(sp.program, stats, graph.functions[g as usize],));
-        }
     }
     Ok(any)
 }
@@ -611,7 +573,7 @@ fn bounded_writes(program: &Program, body: &FunctionBody) -> Result<FunctionWrit
     Ok(out)
 }
 
-fn uses_without_keeping(program: &Program, inst: &Instruction, at: u32) -> bool {
+fn uses_without_keeping(program: &Program, inst: &Instruction, at: u32, extended: bool) -> bool {
     match inst.op {
         Opcode::Load
         | Opcode::AtomicLoad
@@ -625,12 +587,31 @@ fn uses_without_keeping(program: &Program, inst: &Instruction, at: u32) -> bool 
         Opcode::Copy => inst.r#type.is_pointer(),
         Opcode::Select => at != 0,
         Opcode::Branch => at == 0,
-        Opcode::Call => at >= 3 && unkept_argument(program, inst, at - 3),
+        Opcode::Call => {
+            at >= 3
+                && (unkept_argument(program, inst, at - 3)
+                    || (extended && at == 3 && alias_arg0_builtin(program, inst).is_some()))
+        }
         _ => false,
     }
 }
 
-fn unkept_parameters(program: &Program, body: &FunctionBody) -> Result<u64, BadAlloc> {
+fn pointer_parameter_mask(body: &FunctionBody) -> u64 {
+    let count = body.parameter_count.min(64);
+    let mut mask = 0u64;
+    for p in 0..count {
+        if body.temps[p as usize].r#type.is_pointer() {
+            mask |= 1u64 << p;
+        }
+    }
+    mask
+}
+
+fn unkept_parameters(
+    program: &Program,
+    body: &FunctionBody,
+    extended: bool,
+) -> Result<u64, BadAlloc> {
     let count = body.parameter_count.min(64);
     let mut from = Vec::new();
     vector::assign(&mut from, body.temps.len(), 0u64)?;
@@ -678,6 +659,12 @@ fn unkept_parameters(program: &Program, body: &FunctionBody) -> Result<u64, BadA
                             || (inst.op == Opcode::Copy && inst.r#type.is_pointer())
                         {
                             bits = bits_of(temp_sp, inst.ops[0], from_d.as_ref());
+                        } else if extended && alias_arg0_builtin(program, inst).is_some() {
+                            bits = bits_of(
+                                temp_sp,
+                                body.operands[inst.extra_first as usize],
+                                from_d.as_ref(),
+                            );
                         } else if inst.op == Opcode::Select {
                             bits = bits_of(temp_sp, inst.ops[1], from_d.as_ref())
                                 | bits_of(temp_sp, inst.ops[2], from_d.as_ref());
@@ -709,7 +696,7 @@ fn unkept_parameters(program: &Program, body: &FunctionBody) -> Result<u64, BadA
                         let at = position;
                         position = position.wrapping_add(1);
                         let bits = bits_of(temp_sp, *v, from_s);
-                        if bits != 0 && !uses_without_keeping(program, inst, at) {
+                        if bits != 0 && !uses_without_keeping(program, inst, at, extended) {
                             unkept &= !bits;
                         }
                         Ok::<(), BadAlloc>(())
@@ -752,6 +739,10 @@ pub fn infer_optimized_readonly(program: &mut Program, id: SymbolId) -> Result<b
 }
 
 pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
+    infer_function_memory_with(program, false)
+}
+
+pub fn infer_function_memory_with(program: &mut Program, extended: bool) -> Result<bool, BadAlloc> {
     let mut graph = CallGraph::default();
     crate::compat::cpp_try!(build_call_graph(program, &mut graph, false));
     let n = graph.functions.len() as u32;
@@ -830,6 +821,94 @@ pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
         FunctionWrites::default(),
     )?;
     vector::assign(&mut program.unkept_parameters, program.symbols.len(), 0)?;
+    if extended {
+        for s in 0..program.symbols.len() as u32 {
+            let mask = builtin_unkept_mask(program, s);
+            if mask != 0 {
+                program.unkept_parameters[s as usize] = mask;
+                any = true;
+            }
+        }
+        for f in 0..n {
+            let s = graph.functions[f as usize];
+            let symbol = &program.symbols[s as usize];
+            if symbol.metadata.facts.flags & SF_REPLACEABLE.0 != 0 {
+                continue;
+            }
+            let body = program.functions[symbol.detail as usize]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            program.unkept_parameters[s as usize] = pointer_parameter_mask(body);
+        }
+        let mut queued = Vec::new();
+        vector::assign(&mut queued, n as usize, 0u8)?;
+        let mut visits = Vec::new();
+        vector::assign(&mut visits, n as usize, 0u8)?;
+        work.clear();
+        for &f in &graph.bottom_up {
+            let s = graph.functions[f as usize];
+            let symbol = &program.symbols[s as usize];
+            if symbol.metadata.facts.flags & SF_REPLACEABLE.0 != 0 {
+                continue;
+            }
+            let old = program.unkept_parameters[s as usize];
+            if old == 0 {
+                continue;
+            }
+            let body = program.functions[symbol.detail as usize]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            let updated = unkept_parameters(program, body, true)? & old;
+            if updated != old {
+                program.unkept_parameters[s as usize] = updated;
+                for k in caller_first[f as usize]..caller_first[f.wrapping_add(1) as usize] {
+                    let caller = callers[k as usize];
+                    let cs = graph.functions[caller as usize];
+                    if queued[caller as usize] == 0
+                        && program.unkept_parameters[cs as usize] != 0
+                        && program.symbols[cs as usize].metadata.facts.flags & SF_REPLACEABLE.0 == 0
+                    {
+                        queued[caller as usize] = 1;
+                        vector::push(&mut work, caller)?;
+                    }
+                }
+            }
+        }
+        while let Some(f) = work.pop() {
+            queued[f as usize] = 0;
+            let s = graph.functions[f as usize];
+            let old = program.unkept_parameters[s as usize];
+            if old == 0 {
+                continue;
+            }
+            let symbol = &program.symbols[s as usize];
+            let body = program.functions[symbol.detail as usize]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            let mut updated = unkept_parameters(program, body, true)? & old;
+            if updated != old {
+                visits[f as usize] = visits[f as usize].saturating_add(1);
+                if visits[f as usize] >= 6 {
+                    updated = 0;
+                }
+                program.unkept_parameters[s as usize] = updated;
+                for k in caller_first[f as usize]..caller_first[f.wrapping_add(1) as usize] {
+                    let caller = callers[k as usize];
+                    let cs = graph.functions[caller as usize];
+                    if queued[caller as usize] == 0
+                        && program.unkept_parameters[cs as usize] != 0
+                        && program.symbols[cs as usize].metadata.facts.flags & SF_REPLACEABLE.0 == 0
+                    {
+                        queued[caller as usize] = 1;
+                        vector::push(&mut work, caller)?;
+                    }
+                }
+            }
+        }
+    }
     for &f in &graph.bottom_up {
         let s = graph.functions[f as usize];
         let symbol = &program.symbols[s as usize];
@@ -842,15 +921,155 @@ pub fn infer_function_memory(program: &mut Program) -> Result<bool, BadAlloc> {
             .body
             .get()
             .expect("a call graph function has a body");
-        program.unkept_parameters[s as usize] = unkept_parameters(program, body)?;
+        if !extended {
+            program.unkept_parameters[s as usize] = unkept_parameters(program, body, false)?;
+        }
         any = any || program.unkept_parameters[s as usize] != 0;
         if writes[f as usize] == 0 || graph.recursive[f as usize] != 0 {
             continue;
         }
-        program.function_writes[s as usize] = bounded_writes(program, body)?;
+        let mut writes = bounded_writes(program, body)?;
+        if writes.parameter == 0
+            && symbol.metadata.facts.binding == SBM_INTERNAL
+            && writes.bytes == exclusive_result_bytes(program, s)
+            && program.unkept_parameters[s as usize] & 1 != 0
+        {
+            writes.initializes_result =
+                super::copy_coalescing_cpp::initializes_result(body, writes.bytes);
+        }
+        program.function_writes[s as usize] = writes;
         any = any || program.function_writes[s as usize].bytes != 0;
     }
     Ok(any)
+}
+
+pub fn propagate_cold_functions(program: &mut Program) -> Result<bool, BadAlloc> {
+    let mut graph = CallGraph::default();
+    crate::compat::cpp_try!(build_call_graph(program, &mut graph, false));
+    let mut visited = Vec::new();
+    let mut queue = Vec::new();
+    let mut changed = false;
+    for &f in &graph.bottom_up {
+        let s = graph.functions[f as usize];
+        let symbol = &program.symbols[s as usize];
+        let facts = symbol.metadata.facts;
+        if facts.flags & (SF_COLD.0 | SF_FORCE_INLINE.0 | SF_REPLACEABLE.0) != 0
+            || facts.role == SR_ENTRY
+            || facts.role == SR_INIT
+            || facts.role == SR_FINI
+        {
+            continue;
+        }
+        let Some(body) = program.functions[symbol.detail as usize].body.get() else {
+            continue;
+        };
+        let sig = &program.signatures[program.functions[symbol.detail as usize].signature as usize];
+        if sig.boundary.returns == CRM_NORETURN
+            || body.layout.is_empty()
+            || !body.code_labels.is_empty()
+        {
+            continue;
+        }
+        let mut has_eh_region = false;
+        for &b in &body.layout {
+            let mut i = body.blocks[b as usize].first;
+            while i != kNoId {
+                let inst = &body.instructions[i as usize];
+                if matches!(
+                    inst.op,
+                    Opcode::EhTry
+                        | Opcode::EhCleanup
+                        | Opcode::EhCatch
+                        | Opcode::EhFilter
+                        | Opcode::EhCatchAll
+                ) {
+                    has_eh_region = true;
+                    break;
+                }
+                i = inst.next;
+            }
+            if has_eh_region {
+                break;
+            }
+        }
+        if has_eh_region {
+            continue;
+        }
+        vector::assign(&mut visited, body.blocks.len(), 0u8)?;
+        queue.clear();
+        let entry = body.layout[0];
+        visited[entry as usize] = 1;
+        vector::push(&mut queue, entry)?;
+        let mut head = 0usize;
+        let mut saw_cold = false;
+        let mut reached_normal = false;
+        while head < queue.len() && !reached_normal {
+            let b = queue[head];
+            head += 1;
+            let mut i = body.blocks[b as usize].first;
+            let mut stopped = false;
+            while i != kNoId {
+                let inst = &body.instructions[i as usize];
+                match inst.op {
+                    Opcode::Call => {
+                        if inst.flags & IF_SIGNATURE.0 == 0 && inst.ops[0].is(ValueKind::Symbol) {
+                            let callee = &program.symbols[inst.ops[0].index as usize];
+                            // A throw leaves for a handler, and the handler
+                            // may be the caller's: the function then runs as
+                            // often as that caller does.  Only an end that
+                            // nothing resumes from says the function is rare.
+                            if callee.metadata.facts.role == SR_EH_THROW
+                                || callee.metadata.facts.role == SR_EH_RETHROW
+                            {
+                                reached_normal = true;
+                                break;
+                            }
+                            let is_cold = callee.metadata.facts.flags & SF_COLD.0 != 0
+                                || callee.metadata.facts.role == SR_TERMINATE
+                                || program
+                                    .call_signature(inst)
+                                    .is_some_and(|sig| sig.boundary.returns == CRM_NORETURN);
+                            if is_cold {
+                                saw_cold = true;
+                                stopped = true;
+                                break;
+                            }
+                        }
+                    }
+                    Opcode::Unreachable => {
+                        saw_cold = true;
+                        stopped = true;
+                        break;
+                    }
+                    Opcode::Return
+                    | Opcode::IndirectJump
+                    | Opcode::Asm
+                    | Opcode::Throw
+                    | Opcode::Resume => {
+                        reached_normal = true;
+                        break;
+                    }
+                    _ => {}
+                }
+                i = inst.next;
+            }
+            if !stopped && !reached_normal && body.blocks[b as usize].last != kNoId {
+                let term = &body.instructions[body.blocks[b as usize].last as usize];
+                for_each_successor_const(body, term, |target| {
+                    if (target as usize) < visited.len() && visited[target as usize] == 0 {
+                        visited[target as usize] = 1;
+                        vector::push(&mut queue, target)?;
+                    }
+                    Ok::<(), BadAlloc>(())
+                })?;
+            }
+        }
+        if saw_cold && !reached_normal {
+            program.symbols[s as usize].metadata.facts.flags |= SF_COLD.0;
+            changed = true;
+        }
+    }
+    Ok(changed)
 }
 const kCalleeCopyCap: u64 = 400;
 const kCalleeCopies: usize = 32;

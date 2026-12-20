@@ -629,12 +629,136 @@ impl LoopVectorizer<'_, '_> {
         {
             return Ok(false);
         }
+        {
+            let body = &*self.c.body;
+            let header_kind = body.blocks[l.header as usize].kind;
+            if header_kind == BlockKind::WideLoop || header_kind == BlockKind::UnrolledGroup {
+                return Ok(false);
+            }
+            let mut i = body.blocks[l.header as usize].first;
+            while i != kNoId {
+                let inst = &body.instructions[i as usize];
+                if inst.op == Opcode::Vector || inst.r#type.is_vector() {
+                    return Ok(false);
+                }
+                i = inst.next;
+            }
+        }
         self.b = l.header;
         crate::compat::cpp_try!(self.narrow_arithmetic());
-        if !crate::compat::cpp_try!(self.read_phis())
-            || !crate::compat::cpp_try!(self.read_exit())
-            || !crate::compat::cpp_try!(self.read_code())
+        if !crate::compat::cpp_try!(self.read_phis()) || !crate::compat::cpp_try!(self.read_exit())
         {
+            return Ok(false);
+        }
+        {
+            let body = &*self.c.body;
+            let cfg = &self.c.cfg;
+            let block_of = &self.c.block_of;
+            let bound = self.bound;
+            let block_has_vector = |b: BlockId| -> bool {
+                if b == kNoId {
+                    return false;
+                }
+                let k = body.blocks[b as usize].kind;
+                if k == BlockKind::WideLoop || k == BlockKind::WideTail {
+                    return true;
+                }
+                let mut i = body.blocks[b as usize].first;
+                while i != kNoId {
+                    let inst = &body.instructions[i as usize];
+                    if inst.op == Opcode::Vector || inst.r#type.is_vector() {
+                        return true;
+                    }
+                    i = inst.next;
+                }
+                false
+            };
+            let strip_copy = |mut v: Value| -> Value {
+                for _ in 0..4 {
+                    if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+                        break;
+                    }
+                    let def = body.temps[v.index as usize].def;
+                    if def == kNoId || body.instructions[def as usize].op != Opcode::Copy {
+                        break;
+                    }
+                    v = body.instructions[def as usize].ops[0];
+                }
+                v
+            };
+            let exit_matches_bound = |edge_b: BlockId, iv_val: Value| -> bool {
+                let last_id = body.blocks[edge_b as usize].last;
+                if last_id == kNoId {
+                    return true;
+                }
+                let term = &body.instructions[last_id as usize];
+                if term.op != Opcode::Branch {
+                    return true;
+                }
+                let cond = strip_copy(term.ops[0]);
+                if !cond.is(ValueKind::Temp) || cond.index < body.parameter_count {
+                    return true;
+                }
+                let cdef = body.temps[cond.index as usize].def;
+                if cdef == kNoId || body.instructions[cdef as usize].op != Opcode::Compare {
+                    return true;
+                }
+                let cmp = &body.instructions[cdef as usize];
+                let a = strip_copy(cmp.ops[0]);
+                let b = strip_copy(cmp.ops[1]);
+                let bnd = strip_copy(bound);
+                (a == iv_val && b == bnd) || (b == iv_val && a == bnd)
+            };
+            let from_wide_loop = |start: Value| -> bool {
+                let v = strip_copy(start);
+                if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+                    return false;
+                }
+                let def = body.temps[v.index as usize].def;
+                if def == kNoId {
+                    return false;
+                }
+                let def_b = block_of.get(def as usize).copied().unwrap_or(kNoId);
+                if block_has_vector(def_b) {
+                    return true;
+                }
+                let inst = &body.instructions[def as usize];
+                if inst.op != Opcode::Phi || inst.extra_count != 4 {
+                    return false;
+                }
+                let preds = [
+                    body.operands[inst.extra_first as usize].index,
+                    body.operands[(inst.extra_first + 2) as usize].index,
+                ];
+                let vals = [
+                    strip_copy(body.operands[(inst.extra_first + 1) as usize]),
+                    strip_copy(body.operands[(inst.extra_first + 3) as usize]),
+                ];
+                for slot in 0..2 {
+                    let iv = vals[slot];
+                    if iv.is(ValueKind::Temp) && iv.index >= body.parameter_count {
+                        let idef = body.temps[iv.index as usize].def;
+                        if idef != kNoId {
+                            let wide_b = block_of.get(idef as usize).copied().unwrap_or(kNoId);
+                            if block_has_vector(wide_b)
+                                && cfg.dominates(preds[1 - slot], wide_b)
+                                && exit_matches_bound(preds[slot], iv)
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                false
+            };
+            let start = self.inductions[self.counter as usize].start;
+            if from_wide_loop(start)
+                || super::loop_passes_cpp::is_wide_fill_tail(body, start, bound)
+            {
+                return Ok(false);
+            }
+        }
+        if !crate::compat::cpp_try!(self.read_code()) {
             return Ok(false);
         }
         crate::compat::cpp_try!(self.read_cells());

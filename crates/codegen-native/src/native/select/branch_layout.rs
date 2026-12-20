@@ -24,11 +24,69 @@ fn branch_to(inst: &Inst, op: Op, block: u32) -> bool {
 
 const kShortTail: u32 = 16;
 const kHotTailShare: u64 = 4;
-fn shared_tail(f: &Function, b: u32) -> bool {
+const kMaxMirTailRounds: u32 = 4;
+const kMaxMirBucketCompare: usize = 64;
+
+fn tail_mergeable_op(op: Op, wide_tails: bool) -> bool {
+    match op {
+        Op::Mov
+        | Op::Load
+        | Op::Store
+        | Op::Lea
+        | Op::Add
+        | Op::Sub
+        | Op::And
+        | Op::Or
+        | Op::Xor
+        | Op::Shl
+        | Op::Shr
+        | Op::Sar
+        | Op::Cmp
+        | Op::Test
+        | Op::Setcc
+        | Op::Movzx
+        | Op::Sext
+        | Op::Zext
+        | Op::Jcc
+        | Op::Jmp
+        | Op::Ret
+        | Op::Call
+        | Op::Imul
+        | Op::Neg
+        | Op::Not
+        | Op::Cqo
+        | Op::Idiv
+        | Op::Div
+        | Op::Bsf
+        | Op::Bsr
+        | Op::Popcnt
+        | Op::Rol
+        | Op::Ror
+        | Op::Cmov => true,
+        Op::FMov
+        | Op::CopyBytes
+        | Op::ZeroBytes
+        | Op::Vector
+        | Op::Convert
+        | Op::FAdd
+        | Op::FSub
+        | Op::FMul
+        | Op::FDiv
+        | Op::FNeg
+        | Op::FAbs
+        | Op::FCmp
+        | Op::FSetcc
+        | Op::FRet => wide_tails,
+        _ => false,
+    }
+}
+
+fn shared_tail(f: &Function, b: u32, wide_tails: bool) -> bool {
     let block = &f.blocks[b as usize];
     if b == 0 || block.landing || block.count < 2 {
         return false;
     }
+    let cap = if wide_tails { 128 } else { 64 };
     let mut count = 0;
     let mut last = Op::Nop;
     for i in block.first..block.first + block.count {
@@ -37,49 +95,406 @@ fn shared_tail(f: &Function, b: u32) -> bool {
             continue;
         }
         count += 1;
-        if count > 64 {
+        if count > cap {
             return false;
         }
         last = op;
-        match op {
-            Op::Mov
-            | Op::Load
-            | Op::Store
-            | Op::Lea
-            | Op::Add
-            | Op::Sub
-            | Op::And
-            | Op::Or
-            | Op::Xor
-            | Op::Shl
-            | Op::Shr
-            | Op::Sar
-            | Op::Cmp
-            | Op::Test
-            | Op::Setcc
-            | Op::Movzx
-            | Op::Sext
-            | Op::Zext
-            | Op::Jcc
-            | Op::Jmp
-            | Op::Ret
-            | Op::Call
-            | Op::Imul
-            | Op::Neg
-            | Op::Not
-            | Op::Cqo
-            | Op::Idiv
-            | Op::Div
-            | Op::Bsf
-            | Op::Bsr
-            | Op::Popcnt
-            | Op::Rol
-            | Op::Ror
-            | Op::Cmov => {}
-            _ => return false,
+        if !tail_mergeable_op(op, wide_tails) {
+            return false;
         }
     }
-    count >= 2 && matches!(last, Op::Jmp | Op::Ret)
+    count >= 2 && (matches!(last, Op::Jmp | Op::Ret) || (wide_tails && last == Op::FRet))
+}
+
+fn hash_inst_mapped(hash: &mut u64, inst: &Inst, target: Option<&[u32]>) {
+    let mut add = |value: u64| {
+        *hash = (*hash ^ value).wrapping_mul(1099511628211);
+    };
+    add(opcode(inst).0 as u64);
+    add(inst.r#type.0 as u64);
+    add(inst.type2.0 as u64);
+    add(inst.sub as u64);
+    add(inst.flags as u64);
+    add(inst.aux as u64);
+    add(inst.aux2 as u64);
+    add(inst.eh as u64);
+    add(inst.nops as u64);
+    for k in 0..inst.nops as usize {
+        let op = match target {
+            Some(t) => shared_operand(inst.ops[k], t),
+            None => inst.ops[k],
+        };
+        add(op.kind.0 as u64);
+        add(op.access.0 as u64);
+        match op.kind {
+            OperandKind::None => {}
+            OperandKind::Reg => add(op.reg as u64),
+            OperandKind::Imm | OperandKind::FImm => {
+                add(op.r#type.0 as u64);
+                add(op.imm as u64);
+                add(op.imm_high as u64);
+            }
+            OperandKind::Mem => {
+                add(op.reg as u64);
+                add(op.index as u64);
+                add(op.scale as u64);
+                add(op.disp as u32 as u64);
+                add(op.symbol as u64);
+            }
+            OperandKind::Symbol => {
+                add(op.disp as u32 as u64);
+                add(op.symbol as u64);
+            }
+            OperandKind::Label => add(op.symbol as u64),
+            _ => unreachable!(),
+        }
+    }
+}
+
+fn same_inst_exact(x: &Inst, y: &Inst) -> bool {
+    if opcode(x) != opcode(y)
+        || x.r#type != y.r#type
+        || x.type2 != y.type2
+        || x.sub != y.sub
+        || x.flags != y.flags
+        || x.aux != y.aux
+        || x.aux2 != y.aux2
+        || x.eh != y.eh
+        || x.nops != y.nops
+    {
+        return false;
+    }
+    for n in 0..x.nops as usize {
+        if x.ops[n].access != y.ops[n].access || x.ops[n] != y.ops[n] {
+            return false;
+        }
+    }
+    true
+}
+
+fn suffix_mergeable_inst(inst: &Inst) -> bool {
+    let op = opcode(inst);
+    inst.eh == 0 && op != Op::Jcc && (tail_mergeable_op(op, true) || op == Op::Trap)
+}
+
+fn match_mir_suffix(f: &Function, a: u32, b: u32, limit: u32) -> (u32, bool, u32, u32) {
+    let ba = f.blocks[a as usize];
+    let bb = f.blocks[b as usize];
+    let mut ia = ba.first.wrapping_add(ba.count);
+    let mut ib = bb.first.wrapping_add(bb.count);
+    let mut matched = 0u32;
+    let mut has_call_or_bulk = false;
+    let mut flags_needed = false;
+    let mut rsp_depth = 0i64;
+    let mut best = (0u32, false, ia, ib);
+    while matched < limit {
+        while ia > ba.first && opcode(&f.insts[(ia - 1) as usize]) == Op::Nop {
+            ia -= 1;
+        }
+        while ib > bb.first && opcode(&f.insts[(ib - 1) as usize]) == Op::Nop {
+            ib -= 1;
+        }
+        if ia == ba.first || ib == bb.first {
+            break;
+        }
+        ia -= 1;
+        ib -= 1;
+        let x = &f.insts[ia as usize];
+        let y = &f.insts[ib as usize];
+        if !suffix_mergeable_inst(x) || !same_inst_exact(x, y) {
+            break;
+        }
+        let op = opcode(x);
+        if op == Op::Add && x.nops >= 2 && x.ops[0].kind == OperandKind::Reg && x.ops[0].reg == RSP
+        {
+            if x.ops[1].kind == OperandKind::Imm && x.ops[1].imm > 0 {
+                rsp_depth = rsp_depth.saturating_add(x.ops[1].imm);
+            } else {
+                break;
+            }
+        } else if op == Op::Sub
+            && x.nops >= 2
+            && x.ops[0].kind == OperandKind::Reg
+            && x.ops[0].reg == RSP
+        {
+            if x.ops[1].kind == OperandKind::Imm && x.ops[1].imm > 0 && rsp_depth >= x.ops[1].imm {
+                rsp_depth -= x.ops[1].imm;
+            } else {
+                break;
+            }
+        } else {
+            if op == Op::Call && x.aux2 != 0 && rsp_depth == 0 {
+                break;
+            }
+            if rsp_depth == 0 && (0..x.nops as usize).any(|k| x.ops[k].uses_reg(RSP)) {
+                break;
+            }
+        }
+        if matches!(op, Op::Setcc | Op::Cmov | Op::FSetcc) {
+            flags_needed = true;
+        } else if matches!(
+            op,
+            Op::Cmp
+                | Op::Test
+                | Op::FCmp
+                | Op::Add
+                | Op::Sub
+                | Op::And
+                | Op::Or
+                | Op::Xor
+                | Op::Neg
+        ) {
+            flags_needed = false;
+        }
+        matched += 1;
+        has_call_or_bulk |= matches!(op, Op::Call | Op::CopyBytes | Op::ZeroBytes);
+        if !flags_needed && rsp_depth == 0 {
+            best = (matched, has_call_or_bulk, ia, ib);
+        }
+    }
+    best
+}
+
+fn merge_tail_suffixes(f: &mut Function) -> Result<bool, BadAlloc> {
+    if f.blocks.len() < 4
+        || f.blocks.len() > 32768
+        || !f.eh.landings.is_empty()
+        || f.eh_records_pushed
+        || !f.code_labels.is_empty()
+        || !f.assembly.is_null()
+        || !f.locations.is_empty()
+        || f.cold_split_block != kNoId
+    {
+        return Ok(false);
+    }
+    let mut frequency = Vec::new();
+    let mut entry_freq = 0u64;
+    let mut any_changed = false;
+    let mut non_nop = Vec::new();
+    let mut keyed: Vec<((u8, u32, u64), u32)> = Vec::new();
+    let mut touched = Vec::new();
+    let mut partners: Vec<(u32, u32)> = Vec::new();
+
+    for _round in 0..kMaxMirTailRounds {
+        let n = f.blocks.len();
+        crate::compat::cpp_try!(vector::assign(&mut non_nop, n, 0u32));
+        crate::compat::cpp_try!(vector::assign(&mut touched, n, 0u8));
+        keyed.clear();
+
+        for b in 1..n {
+            let block = f.blocks[b];
+            if block.landing
+                || block.count < 2
+                || (!frequency.is_empty() && b < frequency.len() && frequency[b] > entry_freq)
+            {
+                continue;
+            }
+            let mut count = 0u32;
+            let mut last_idx = kNoId;
+            let mut prev_idx = kNoId;
+            for i in block.first..block.first.wrapping_add(block.count) {
+                if opcode(&f.insts[i as usize]) != Op::Nop {
+                    count += 1;
+                    prev_idx = last_idx;
+                    last_idx = i;
+                }
+            }
+            if count < 2 || last_idx == kNoId || prev_idx == kNoId {
+                continue;
+            }
+            let last = &f.insts[last_idx as usize];
+            let prev = &f.insts[prev_idx as usize];
+            if !suffix_mergeable_inst(last) || !suffix_mergeable_inst(prev) {
+                continue;
+            }
+            let term_tag = match opcode(last) {
+                Op::Ret => (0u8, 0u32),
+                Op::FRet => (1u8, 0u32),
+                Op::Trap => (2u8, 0u32),
+                Op::Jmp
+                    if last.ops[0].kind == OperandKind::Label && last.ops[0].symbol != b as u32 =>
+                {
+                    (3u8, last.ops[0].symbol)
+                }
+                _ => continue,
+            };
+            non_nop[b] = count;
+            let mut h = 14695981039346656037u64;
+            hash_inst_mapped(&mut h, last, None);
+            hash_inst_mapped(&mut h, prev, None);
+            crate::compat::cpp_try!(vector::push(
+                &mut keyed,
+                ((term_tag.0, term_tag.1, h), b as u32)
+            ));
+        }
+
+        if keyed.len() < 2 {
+            break;
+        }
+        keyed.sort_unstable();
+        if !keyed.windows(2).any(|w| w[0].0 == w[1].0) {
+            break;
+        }
+        if frequency.is_empty() {
+            crate::compat::cpp_try!(block_frequencies_scoped(f, &mut frequency, None, None));
+            if frequency.is_empty() {
+                break;
+            }
+            entry_freq = frequency[0];
+            keyed.retain(|&(_, b)| {
+                (b as usize) >= frequency.len() || frequency[b as usize] <= entry_freq
+            });
+            if keyed.len() < 2 || !keyed.windows(2).any(|w| w[0].0 == w[1].0) {
+                break;
+            }
+        }
+
+        let mut round_changed = false;
+        let mut g_start = 0usize;
+        while g_start < keyed.len() {
+            let key = keyed[g_start].0;
+            let mut g_end = g_start + 1;
+            while g_end < keyed.len() && keyed[g_end].0 == key {
+                g_end += 1;
+            }
+            if g_end - g_start >= 2 {
+                let is_ret = key.0 == 0 || key.0 == 1;
+                for i in g_start..g_end {
+                    let a = keyed[i].1;
+                    if touched[a as usize] != 0 {
+                        continue;
+                    }
+                    let a_len = non_nop[a as usize];
+                    let mut best_len = 0u32;
+                    let mut best_j = None;
+                    let mut best_cuts = (0u32, 0u32);
+                    let scan_end = (i + 1 + kMaxMirBucketCompare).min(g_end);
+                    for (j, &(_, b)) in keyed.iter().enumerate().take(scan_end).skip(i + 1) {
+                        if touched[b as usize] != 0 {
+                            continue;
+                        }
+                        let b_len = non_nop[b as usize];
+                        let (m_len, has_call_or_bulk, a_cut, b_cut) =
+                            match_mir_suffix(f, a, b, u32::MAX);
+                        let whole = m_len == a_len || m_len == b_len;
+                        let profitable = if whole {
+                            if is_ret || key.0 == 2 {
+                                m_len >= 3 || (m_len >= 2 && has_call_or_bulk)
+                            } else {
+                                m_len >= 4 || (m_len >= 2 && has_call_or_bulk)
+                            }
+                        } else if is_ret {
+                            (has_call_or_bulk && m_len >= 2) || m_len >= 5
+                        } else {
+                            (has_call_or_bulk && m_len >= 2) || m_len >= 4
+                        };
+                        if profitable && m_len > best_len {
+                            best_len = m_len;
+                            best_j = Some(j);
+                            best_cuts = (a_cut, b_cut);
+                        }
+                    }
+                    let Some(first_j) = best_j else {
+                        continue;
+                    };
+                    let first_b = keyed[first_j].1;
+                    let (anchor, anc_cut, initial_partner, init_cut) =
+                        if non_nop[first_b as usize] == best_len {
+                            (first_b, best_cuts.1, a, best_cuts.0)
+                        } else {
+                            (a, best_cuts.0, first_b, best_cuts.1)
+                        };
+                    let anchor_whole = non_nop[anchor as usize] == best_len;
+                    partners.clear();
+                    crate::compat::cpp_try!(vector::push(
+                        &mut partners,
+                        (initial_partner, init_cut)
+                    ));
+                    touched[anchor as usize] = 1;
+                    touched[initial_partner as usize] = 1;
+
+                    for &(_, c) in &keyed[i + 1..g_end] {
+                        if touched[c as usize] != 0 || non_nop[c as usize] < best_len {
+                            continue;
+                        }
+                        let (m_len, _, _, c_cut) = match_mir_suffix(f, anchor, c, best_len);
+                        if m_len == best_len {
+                            crate::compat::cpp_try!(vector::push(&mut partners, (c, c_cut)));
+                            touched[c as usize] = 1;
+                        }
+                    }
+
+                    let tail_block = if anchor_whole {
+                        anchor
+                    } else {
+                        let ab = f.blocks[anchor as usize];
+                        let new_first = f.insts.len() as u32;
+                        let mut new_count = 0u32;
+                        for idx in anc_cut..ab.first.wrapping_add(ab.count) {
+                            let inst = f.insts[idx as usize];
+                            if opcode(&inst) != Op::Nop {
+                                crate::compat::cpp_try!(vector::push(&mut f.insts, inst));
+                                new_count += 1;
+                            }
+                        }
+                        let new_id = f.blocks.len() as u32;
+                        crate::compat::cpp_try!(vector::push(
+                            &mut f.blocks,
+                            Block {
+                                name: 0,
+                                edge_from: kNoId,
+                                edge_to: kNoId,
+                                first: new_first,
+                                count: new_count,
+                                landing: false,
+                                fallen_into: false,
+                                r#loop: false,
+                                counted: false,
+                            },
+                        ));
+                        crate::compat::cpp_try!(vector::push(&mut frequency, 0u64));
+                        let defaults = Inst::default();
+                        let mut jump = Inst {
+                            op: Op::Jmp,
+                            nops: 1,
+                            ..defaults
+                        };
+                        jump.ops[0] = Operand::make_label(new_id);
+                        f.insts[anc_cut as usize] = jump;
+                        f.blocks[anchor as usize].count =
+                            anc_cut.wrapping_sub(ab.first).wrapping_add(1);
+                        new_id
+                    };
+
+                    let defaults = Inst::default();
+                    let mut jump = Inst {
+                        op: Op::Jmp,
+                        nops: 1,
+                        ..defaults
+                    };
+                    jump.ops[0] = Operand::make_label(tail_block);
+                    for &(p, p_cut) in &partners {
+                        let pb = f.blocks[p as usize];
+                        if non_nop[p as usize] == best_len {
+                            f.insts[pb.first as usize] = jump;
+                            f.blocks[p as usize].count = 1;
+                        } else {
+                            f.insts[p_cut as usize] = jump;
+                            f.blocks[p as usize].count =
+                                p_cut.wrapping_sub(pb.first).wrapping_add(1);
+                        }
+                    }
+                    round_changed = true;
+                    any_changed = true;
+                }
+            }
+            g_start = g_end;
+        }
+        if !round_changed {
+            break;
+        }
+    }
+    Ok(any_changed)
 }
 fn shared_operand(mut op: Operand, target: &[u32]) -> Operand {
     if op.kind == OperandKind::Label {
@@ -89,50 +504,12 @@ fn shared_operand(mut op: Operand, target: &[u32]) -> Operand {
 }
 fn tail_hash(f: &Function, block: &Block, target: &[u32]) -> u64 {
     let mut hash = 0u64;
-    let mut add = |value: u64| {
-        hash = (hash ^ value).wrapping_mul(1099511628211);
-    };
     for i in block.first..block.first + block.count {
         let inst = &f.insts[i as usize];
         if opcode(inst) == Op::Nop {
             continue;
         }
-        add(opcode(inst).0 as u64);
-        add(inst.r#type.0 as u64);
-        add(inst.type2.0 as u64);
-        add(inst.sub as u64);
-        add(inst.flags as u64);
-        add(inst.aux as u64);
-        add(inst.aux2 as u64);
-        add(inst.eh as u64);
-        add(inst.nops as u64);
-        for k in 0..inst.nops as usize {
-            let op = shared_operand(inst.ops[k], target);
-            add(op.kind.0 as u64);
-            add(op.access.0 as u64);
-            match op.kind {
-                OperandKind::None => {}
-                OperandKind::Reg => add(op.reg as u64),
-                OperandKind::Imm | OperandKind::FImm => {
-                    add(op.r#type.0 as u64);
-                    add(op.imm as u64);
-                    add(op.imm_high as u64);
-                }
-                OperandKind::Mem => {
-                    add(op.reg as u64);
-                    add(op.index as u64);
-                    add(op.scale as u64);
-                    add(op.disp as u32 as u64);
-                    add(op.symbol as u64);
-                }
-                OperandKind::Symbol => {
-                    add(op.disp as u32 as u64);
-                    add(op.symbol as u64);
-                }
-                OperandKind::Label => add(op.symbol as u64),
-                _ => unreachable!(),
-            }
-        }
+        hash_inst_mapped(&mut hash, inst, Some(target));
     }
     hash
 }
@@ -178,6 +555,7 @@ fn share_small_tails(
     end: &mut [u32],
     live: &[u8],
     frequency: &[u64],
+    wide_tails: bool,
 ) -> Result<(), BadAlloc> {
     if f.blocks.len() < 8
         || !f.eh.landings.is_empty()
@@ -247,12 +625,19 @@ fn share_small_tails(
         false
     };
     for b in (1..n).rev() {
-        if live[b as usize] == 0 || target[b as usize] != b || !shared_tail(f, b) {
+        if live[b as usize] == 0 || target[b as usize] != b || !shared_tail(f, b, wide_tails) {
             continue;
         }
-        let hash = tail_hash(f, &f.blocks[b as usize], &target);
+        let hash = tail_hash(f, &f.blocks[b as usize], &target)
+            ^ if f.cold_split_block != kNoId && b >= f.cold_split_block {
+                0x9e37_79b9_7f4a_7c15
+            } else {
+                0
+            };
         let previous = tails.find_mut(&hash).copied();
         if let Some(previous) = previous
+            && (f.cold_split_block == kNoId
+                || (b < f.cold_split_block) == (previous < f.cold_split_block))
             && same_tail(
                 f,
                 &f.blocks[b as usize],
@@ -373,6 +758,19 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
         {
             call = last - 1;
             ret = last;
+        } else if block.count >= 2
+            && opcode(&f.insts[last as usize]) == Op::Jmp
+            && f.insts[last as usize].ops[0].kind == OperandKind::Label
+            && opcode(&f.insts[(last - 1) as usize]) == Op::Call
+        {
+            let dest = f.insts[last as usize].ops[0].symbol as usize;
+            if dest < f.blocks.len()
+                && f.blocks[dest].count != 0
+                && opcode(&f.insts[f.blocks[dest].first as usize]) == Op::Ret
+            {
+                call = last - 1;
+                ret = f.blocks[dest].first;
+            }
         } else if opcode(&f.insts[last as usize]) == Op::Call
             && ((b + 1) as usize) < f.blocks.len()
             && f.blocks[(b + 1) as usize].count != 0
@@ -400,7 +798,7 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
             continue;
         }
         c.op = Op::TailJump;
-        if ret == last {
+        if call + 1 == last {
             f.blocks[b as usize].count -= 1;
         }
         formed = formed.wrapping_add(1);
@@ -483,10 +881,69 @@ fn coalesce_return(f: &mut Function, b: u32, object_in_rax: bool) {
 impl<'q> Selecting<'q> {
     pub fn layout_branches(&mut self) -> Result<u32, BadAlloc> {
         let addressed = !self.output().code_labels.is_empty();
+        let signature = self.signature();
+        let object_in_rax = signature.result.is_object()
+            && self.state_.entry_layout_.result == super::call_abi_h::ArgClass::Mixed
+            && self.state_.entry_layout_.result_parts() == 1
+            && self.state_.entry_layout_.result_parts_slice()[0].reg == RAX;
+        // A single returning block has no edges to place, thread or
+        // retarget. Keep the local simplifications and tail call checks.
+        let f = self.output();
+        if !addressed
+            && let [block] = f.blocks.as_slice()
+            && block.count != 0
+            && !block.landing
+            && f.eh.landings.is_empty()
+            && f.jump_targets.is_empty()
+            && f.assembly.is_null()
+            && opcode(&f.insts[(block.first + block.count - 1) as usize]) == Op::Ret
+        {
+            let host = self.state_.eh_model_ == EhModel::Host;
+            let f = self.out();
+            drop_redundant_tests(f, true);
+            let mut comparisons = 0;
+            let mut extensions = false;
+            for inst in &f.insts {
+                match opcode(inst) {
+                    Op::Cmp | Op::Test => {
+                        comparisons += 1;
+                        if f.word_bytes == 8
+                            && f.o3_layout
+                            && matches!(
+                                inst.r#type,
+                                super::lowir_types_h::TypeKind::I16
+                                    | super::lowir_types_h::TypeKind::U16
+                            )
+                        {
+                            extensions = true;
+                        }
+                    }
+                    Op::Sext | Op::Zext => extensions = true,
+                    _ => {}
+                }
+            }
+            if extensions {
+                drop_guarded_integer_extensions(f)?;
+            }
+            if comparisons >= 2 {
+                drop_repeated_compares(f)?;
+            }
+            coalesce_return(f, 0, object_in_rax);
+            f.branches_laid_out = true;
+            let block = f.blocks[0];
+            if host
+                && block.count > 1
+                && opcode(&f.insts[(block.first + block.count - 2) as usize]) == Op::Call
+            {
+                form_tail_jumps(f);
+            }
+            return Ok(f.blocks[0].count);
+        }
         let copies = if self.output().cold {
             TailCopies::default()
         } else {
-            crate::compat::cpp_try!(duplicate_short_tails(self.out(), addressed))
+            let forward_tests = self.state_.level_ >= 3 && !self.state_.i386_;
+            crate::compat::cpp_try!(duplicate_short_tails(self.out(), addressed, forward_tests))
         };
         #[cfg(not(feature = "telemetry-off"))]
         {
@@ -513,11 +970,25 @@ impl<'q> Selecting<'q> {
             let program = self.program();
             crate::compat::cpp_try!(thread_decided_tests(self.out(), program));
             crate::compat::cpp_try!(hoist_edge_moves(self.out()));
+            if self.state_.level_ >= 3 && !self.state_.i386_ {
+                crate::compat::cpp_try!(merge_tail_suffixes(self.out()));
+            }
             crate::compat::cpp_try!(place_blocks(self.out()));
+            if self.state_.level_ >= 2 && self.state_.eh_model_ == EhModel::Host {
+                form_tail_jumps(self.out());
+            }
         } else {
             crate::compat::cpp_try!(place_cold_blocks(self.out()));
         }
-        if (!addressed && crate::compat::cpp_try!(shrink_wrap(self.out()))) || copied {
+        let dead_gprs = if !addressed && self.state_.level_ >= 3 && !self.state_.i386_ {
+            drop_dead_gpr_writes(self.out())
+        } else {
+            0
+        };
+        if (!addressed && crate::compat::cpp_try!(shrink_wrap(self.out())))
+            || copied
+            || dead_gprs != 0
+        {
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
         }
         drop_redundant_tests(self.out(), true);
@@ -525,7 +996,6 @@ impl<'q> Selecting<'q> {
             crate::compat::cpp_try!(drop_guarded_integer_extensions(self.out()));
             crate::compat::cpp_try!(drop_repeated_compares(self.out()));
         }
-        let signature = self.signature();
         let (f, _, state) = self.out_stats_state();
         let blocks = f.blocks.len() as u32;
         let mut entries = Vec::new();
@@ -544,10 +1014,6 @@ impl<'q> Selecting<'q> {
                 && block.count == 1
                 && opcode(&f.insts[block.first as usize]) == Op::Jmp
         };
-        let object_in_rax = signature.result.is_object()
-            && state.entry_layout_.result == super::call_abi_h::ArgClass::Mixed
-            && state.entry_layout_.result_parts() == 1
-            && state.entry_layout_.result_parts_slice()[0].reg == RAX;
         let bare_returns = f.preserve_mask == 0 && f.stack_size == 0;
         let saves_past_one = f.preserve_mask & f.preserve_mask.wrapping_sub(1);
         let short_returns = f.omit_frame_pointer
@@ -745,22 +1211,33 @@ impl<'q> Selecting<'q> {
                 Some(taken_odds)
             ));
         }
-        crate::compat::cpp_try!(share_small_tails(f, end, live, frequency));
+        let wide_tails = state.level_ >= 3 && !state.i386_;
+        crate::compat::cpp_try!(share_small_tails(f, end, live, frequency, wide_tails));
         let ordered = if placing.is_empty() {
             &*frequency
         } else {
             &placing
         };
+        let old_split = f.cold_split_block;
+        let mut new_split = kNoId;
         let mut kept = 0u32;
         for b in 0..blocks {
             if end[b as usize] == kNoChainEnd {
                 end[b as usize] = b;
             }
             if end[b as usize] == b && live[b as usize] != 0 {
+                if old_split != kNoId && b >= old_split && new_split == kNoId {
+                    new_split = kept;
+                }
                 end[b as usize] = kept | 0x80000000;
                 kept = kept.wrapping_add(1);
             }
         }
+        f.cold_split_block = if new_split != kNoId && new_split > 0 && new_split < kept {
+            new_split
+        } else {
+            kNoId
+        };
         let target = |b: u32| {
             let e = end[b as usize];
             if e & 0x80000000 != 0 {

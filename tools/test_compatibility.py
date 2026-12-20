@@ -119,3 +119,64 @@ class Bootstrap(TestCase):
                 make.assert_called_once()
             self.assertEqual(result['historical_differences'], ['a.o', 'compiler'])
             self.assertEqual(result['convergence_differences'], [])
+
+    def test_independent_rebuild_checks_objects_and_link(self):
+        from bootstrap import compare_frozen
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def write_generation(content):
+                (root / 'inception').mkdir()
+                (root / 'inception/a.o').write_bytes(content)
+                (root / 'bin/inception').mkdir(parents=True)
+                (root / 'bin/inception/cppgm-inception').write_bytes(b'same executable')
+
+            def rebuild(command, check):
+                self.assertTrue(check)
+                self.assertIn(f'INCEPTION_RESTORED_CPPGM_SELF={root}/bin/host/cppgm-self', command)
+                write_generation(b'host output')
+
+            write_generation(b'converged output')
+            result = {}
+            with patch('bootstrap.subprocess.run', side_effect=rebuild):
+                compare_frozen(root, ['make'], result)
+            self.assertEqual(result['reference_differences'], ['a.o'])
+
+
+class WasiBootstrap(TestCase):
+    def test_rebuild_uses_fresh_outputs_and_checks_the_archived_objects(self):
+        from types import SimpleNamespace
+        from verify_wasm import digest, reproduce
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'bin').mkdir()
+            (root / 'inputs').mkdir()
+            archived = root / 'bin/cppgm.wasm'
+            archived.write_bytes(b'frozen')
+            args = SimpleNamespace(compiler=root / 'urc.wasm', package=root, jobs=1, wasmtime='wasmtime')
+            manifest = dict(sources=['a.cpp'], flags=['-O3'], link_flags=[])
+            expected = {'a.cpp': digest(archived)}
+            builds = []
+
+            def run(command, **kwargs):
+                self.assertTrue(kwargs['check'])
+                if command[1] == 'compile':
+                    compiler = command[command.index('-o') - 1]
+                    if builds:
+                        self.assertEqual(compiler.read_bytes(), b'first')
+                    else:
+                        self.assertEqual(compiler, args.compiler)
+                    builds.append(compiler)
+                    return
+                self.assertIn('-O3', command)
+                self.assertNotIn('-fno-merge-functions', command)
+                output = kwargs['cwd'] / command[-1]
+                self.assertFalse(output.exists())
+                output.write_bytes(b'first' if len(builds) == 1 else b'frozen')
+
+            with patch('verify_wasm.release_inputs', return_value=(manifest, expected)), \
+                    patch('verify_wasm.subprocess.run', side_effect=run):
+                reproduce(args, root)
+                self.assertEqual(len(builds), 2)

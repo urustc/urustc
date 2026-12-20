@@ -1,0 +1,14 @@
+# explicit-outcomes
+# Collapse duplicate drop-ladder tails, inline and devirtualize hinted loop
+# helpers taking a readonly vtable parameter, fold (x << 32) >>u 32 to an
+# explicit bitmask, and merge two unsigned range checks within a 32-bit window
+# into a single bitmask test.
+count(/call void @drop_item/) <= 6 in @drop_ladder
+none(/call .*@find_with_vtable/) in @caller_devirt
+none(/call i1 %/) in @caller_devirt
+has(/binary and i64 %x, 4294967295/) in @low32_via_shifts
+none(/binary shl/) in @low32_via_shifts
+none(/binary ushr/) in @low32_via_shifts
+has(/binary shl u32 1/) in @two_run_tag
+has(/binary and u32 .*, 1044483/) in @two_run_tag
+count(/cmp ule/) == 1 in @two_run_tag

@@ -1,0 +1,5 @@
+# explicit-outcomes
+
+count(load) == 1 in @read_word
+none(store) in @read_word
+count(load) >= 8 in @observe

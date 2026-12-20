@@ -44,7 +44,12 @@ function @walk
   block ^head
     cmp.u32 <gpr2>, rdx
     ja ^body
-    jmp ^done
+
+  block ^done
+    load.u32 <gpr5>, [rbp-<off2>]
+    zext.i32 rax, <gpr5>
+    and.u32 rax, 255
+    ret rax
 
   block ^next~head
     store.i64 [rbp-<off2>], <gpr2>
@@ -165,12 +170,6 @@ function @walk
     store.i64 [rbp-<off9>], <gpr4>
     load.i64 <gpr4>, [rbp-<off11>]
     jmp ^inner
-
-  block ^done
-    load.u32 <gpr5>, [rbp-<off2>]
-    zext.i32 rax, <gpr5>
-    and.u32 rax, 255
-    ret rax
 
   block ^inner~found
     load.u32 <gpr2>, [rbp-<off10>]

@@ -2,8 +2,8 @@ use super::cfg_cleanup_cpp::restore_definition_order;
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::function_ir_h::*;
 use super::integer_patterns_h::*;
-use super::known_integer_h::{known_integer, known_integer_differs};
-use super::loops_cpp::locate;
+use super::known_integer_h::{known_integer, known_integer_compare, known_integer_differs};
+use super::loops_cpp::{locate, locate_offset};
 use super::lowir_builder_cpp::{integer_literal, make_instruction};
 use super::lowir_instruction_h::*;
 use super::lowir_program_h::*;
@@ -212,6 +212,49 @@ impl<'a, 'i, 't> BitsQuery<'a, 'i, 't> {
         if def.r#type != r#type {
             return all;
         }
+        if def.op == Opcode::Unary {
+            let uop = UnaryOp(def.sub);
+            if matches!(
+                uop,
+                UnaryOp::CountTrailingZeros | UnaryOp::CountLeadingZeros | UnaryOp::CountOnes
+            ) && (width == 32 || width == 64)
+            {
+                let mut max_val = if uop == UnaryOp::CountOnes {
+                    u64::from(width)
+                } else {
+                    u64::from(width - 1)
+                };
+                if uop != UnaryOp::CountOnes
+                    && let Some(src) = self.producer(def.ops[0])
+                    && src.op == Opcode::Binary
+                    && BinaryOp(src.sub) == BinaryOp::Or
+                    && src.r#type == r#type
+                {
+                    let mut oc = c;
+                    let mut ob = bits;
+                    for arm in [src.ops[0], src.ops[1]] {
+                        if literal_constant(self.body, arm, &mut oc)
+                            && integer_bits(r#type, &oc, &mut ob)
+                        {
+                            let k = ob.low & all;
+                            if k != 0 {
+                                let bound = if uop == UnaryOp::CountTrailingZeros {
+                                    u64::from(k.trailing_zeros())
+                                } else {
+                                    u64::from(k.leading_zeros() - (64 - width))
+                                };
+                                max_val = max_val.min(bound);
+                            }
+                        }
+                    }
+                }
+                return if max_val == 0 {
+                    0
+                } else {
+                    (u64::MAX >> max_val.leading_zeros()) & all
+                };
+            }
+        }
         if def.op == Opcode::Select {
             let yes = self.eval(def.ops[1], r#type, depth.wrapping_add(1));
             let no = if def.ops[0] == def.ops[2] {
@@ -317,12 +360,49 @@ impl<'a, 'i, 't> BitsQuery<'a, 'i, 't> {
                 || (self.eval(def.ops[0], r#type, depth.wrapping_add(1)) & (all ^ (all >> 1))) == 0)
         {
             let mut mask = bits.low.wrapping_sub(1);
+            if op == BinaryOp::UMod {
+                let from = self.eval(def.ops[0], r#type, depth.wrapping_add(1));
+                mask = mask.min(from);
+            }
             let mut shift = 1u32;
             while shift < 64 {
                 mask |= mask >> shift;
                 shift *= 2;
             }
             return mask;
+        }
+        if matches!(op, BinaryOp::UDiv | BinaryOp::Div)
+            && literal_constant(self.body, def.ops[1], &mut c)
+            && integer_bits(r#type, &c, &mut bits)
+            && bits.high == 0
+            && bits.low != 0
+            && (op == BinaryOp::UDiv || (bits.low & (all ^ (all >> 1))) == 0)
+        {
+            let from = self.eval(def.ops[0], r#type, depth.wrapping_add(1));
+            if op == BinaryOp::UDiv || (from & (all ^ (all >> 1))) == 0 {
+                let limit = from / bits.low;
+                return if limit == 0 {
+                    0
+                } else {
+                    (u64::MAX >> limit.leading_zeros()) & all
+                };
+            }
+        }
+        if op == BinaryOp::Mul
+            && literal_constant(self.body, def.ops[1], &mut c)
+            && integer_bits(r#type, &c, &mut bits)
+            && bits.high == 0
+        {
+            let from = self.eval(def.ops[0], r#type, depth.wrapping_add(1));
+            let prod = u128::from(from) * u128::from(bits.low);
+            if prod <= u128::from(all) {
+                let limit = prod as u64;
+                return if limit == 0 {
+                    0
+                } else {
+                    (u64::MAX >> limit.leading_zeros()) & all
+                };
+            }
         }
         all
     }
@@ -708,6 +788,27 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     v = call.ops[0];
                     continue;
                 }
+                if call.op == Opcode::Convert
+                    && matches!(ConvertOp(call.sub), ConvertOp::ZExt | ConvertOp::SExt)
+                    && call.r#type.is_integer()
+                    && convert_source_type(call).is_integer()
+                {
+                    v = call.ops[0];
+                    continue;
+                }
+                if call.op == Opcode::Copy
+                    && (call.r#type.is_integer() || call.r#type.is_pointer())
+                    && call.ops[0].is(ValueKind::Temp)
+                    && (call.ops[0].index as usize) < self.body().temps.len()
+                {
+                    let src_ty = self.body().temps[call.ops[0].index as usize].r#type;
+                    if (src_ty.is_integer() || src_ty.is_pointer())
+                        && storage_bytes(src_ty) == storage_bytes(call.r#type)
+                    {
+                        v = call.ops[0];
+                        continue;
+                    }
+                }
                 if call.op != Opcode::Call || !call.r#type.is_pointer() {
                     return false;
                 }
@@ -995,7 +1096,8 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     if rhs_lit
                         || matches!(
                             sub_op,
-                            BinaryOp::Div
+                            BinaryOp::Sub
+                                | BinaryOp::Div
                                 | BinaryOp::UDiv
                                 | BinaryOp::And
                                 | BinaryOp::UShr
@@ -1003,6 +1105,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                         )
                     {
                         let rewritten = (rhs_lit && self.reassociate(id)?)
+                            || (sub_op == BinaryOp::Sub && !rhs_lit && self.cancel_sub(id))
                             || (matches!(sub_op, BinaryOp::Div | BinaryOp::UDiv) && {
                                 let mut edit = *Self::inst_in(&self.c.body, id);
                                 let result = merge_divisions(&mut self.c.body, &mut edit);
@@ -1011,7 +1114,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                             })
                             || match sub_op {
                                 BinaryOp::And => self.mask_or(id),
-                                BinaryOp::UShr => self.packed_part_candidate(id, false),
+                                BinaryOp::UShr | BinaryOp::Shl => {
+                                    self.packed_part_candidate(id, false)
+                                }
                                 BinaryOp::Div => {
                                     crate::compat::cpp_try!(self.unsigned_division(id))
                                         || crate::compat::cpp_try!(self.even_product_halved(id))
@@ -1135,6 +1240,42 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         Ok(false)
     }
 
+    fn zero_vector(&self, value: Value) -> bool {
+        use super::ir_symbol_model_h::SBM_INTERNAL;
+
+        let Some(def) = self.producer_view(value) else {
+            return false;
+        };
+        if def.op == Opcode::Vector {
+            return VectorOp(def.sub) == VectorOp::Pzero;
+        }
+        if def.op != Opcode::Load
+            || def.flags & IF_VOLATILE.0 != 0
+            || !def.ops[0].is(ValueKind::Symbol)
+        {
+            return false;
+        }
+        let program = self.c.program();
+        let symbol = def.ops[0].index;
+        let entry = &program.symbols[symbol as usize];
+        if entry.metadata.facts.binding != SBM_INTERNAL || !constant_contents(program, symbol, None)
+        {
+            return false;
+        }
+        let global = &program.globals[entry.detail as usize];
+        if storage_bytes(global.r#type) < 16 {
+            return false;
+        }
+        if global.init == GlobalInit::Zero {
+            return true;
+        }
+        if global.init != GlobalInit::Data || global.item_count == 0 {
+            return false;
+        }
+        let first = &program.data_items[global.first_item as usize];
+        first.kind == DataItemKind::Zero && first.amount >= 16
+    }
+
     #[inline(always)]
     fn simplify_patterns(
         &mut self,
@@ -1160,6 +1301,24 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             inst = Self::inst_in(&self.c.body, id);
         } else {
             match inst.op {
+                Opcode::Vector if VectorOp(inst.sub) == VectorOp::Pmovmskb => {
+                    // Each lane of 0 > x has the same sign bit as the signed byte x.
+                    // Keep the comparison for any users needing the whole lane.
+                    if let Some(signs) = self.producer_view(inst.ops[0])
+                        && signs.op == Opcode::Vector
+                        && VectorOp(signs.sub) == VectorOp::Pcmpgtb
+                        && self.zero_vector(signs.ops[0])
+                    {
+                        let bytes = signs.ops[1];
+                        if bytes.is(ValueKind::Temp) {
+                            let count = &mut self.uses[bytes.index as usize];
+                            *count = count.saturating_add(1);
+                        }
+                        self.inst_mut(id).ops[0] = bytes;
+                        self.changed = true;
+                        return Ok(Some(id));
+                    }
+                }
                 Opcode::Select => {
                     let op0 = inst.ops[0];
                     if self.producer_view(op0).is_some_and(|v| v.op == Opcode::Phi) {
@@ -1177,6 +1336,10 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                         && call.extra_count == 3
                         && call.result != kNoId
                         && crate::compat::cpp_try!(self.equality_memcmp(block, prev, id)))
+                        || (self.c.level >= 3
+                            && call.ops[0].is(ValueKind::Symbol)
+                            && call.extra_count == 3
+                            && crate::compat::cpp_try!(self.small_memmove(block, prev, id)))
                         || crate::compat::cpp_try!(super::math_calls_cpp::simplify_math_call(
                             &mut *self.c,
                             block,
@@ -1214,6 +1377,18 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 _ => {}
             }
         }
+        if inst.op == Opcode::Binary
+            && self.c.level >= 2
+            && matches!(BinaryOp(inst.sub), BinaryOp::Or | BinaryOp::And)
+            && inst.ops[0].is(ValueKind::Temp)
+            && inst.ops[1].is(ValueKind::Temp)
+            && self.combine_compare_logic(block, prev, id)?
+        {
+            self.grow_facts()?;
+            self.changed = true;
+            return Ok(Some(id));
+        }
+        inst = Self::inst_in(&self.c.body, id);
         if matches!(inst.op, Opcode::Binary | Opcode::Compare) {
             // canonicalize: the slot is written only where it changes.
             let (swap, canonical_sub) = Self::canonical_form(inst, &self.c.body.literals);
@@ -1518,7 +1693,59 @@ extern "C" fn drop_pool(_: *mut std::ffi::c_void) {
 pub static SIMPLIFY_VALUES: PassFunction = PassFunction {
     run: simplify_values,
 };
+// Match a high-bit test selecting a biased payload or zero. Late
+// select formation uses the same test to avoid a full simplification
+// pass on callers with unrelated selects.
+pub(crate) fn tagged_payload(
+    body: &FunctionBody,
+    select: &Instruction,
+) -> Option<(Value, u64, u64)> {
+    let t = select.r#type;
+    if select.op != Opcode::Select || !select.ops[2].is(ValueKind::Integer) {
+        return None;
+    }
+    let width = super::lowir_types_h::integer_bits(t.kind());
+    if !matches!(width, 32 | 64) {
+        return None;
+    }
+    let sign = 1u64 << (width - 1);
+    let all = sign | (sign - 1);
+    let literal = |v: Value| body.literals[v.index as usize].low & all;
+    if literal(select.ops[2]) != 0 {
+        return None;
+    }
+    let binary = |v, op: BinaryOp| {
+        let def = Simplifier::producer_view_in(body, v)?;
+        if def.op != Opcode::Binary
+            || def.sub != op.0
+            || def.r#type != t
+            || def.flags != 0
+            || !def.ops[1].is(ValueKind::Integer)
+        {
+            return None;
+        }
+        Some((def.ops[0], literal(def.ops[1])))
+    };
+    let (x, mask) = binary(select.ops[0], BinaryOp::And)?;
+    if mask != sign {
+        return None;
+    }
+    let (payload, bias) = binary(select.ops[1], BinaryOp::Add)?;
+    let (base, kept) = binary(payload, BinaryOp::And)?;
+    if x != base || kept != sign - 1 {
+        return None;
+    }
+    // On the selected arm clearing the high bit subtracts exactly
+    // that bit. Absorb it into the wrapping addition.
+    Some((x, u64::from(width - 1), bias ^ sign))
+}
+
 pub fn simplify_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    let pre_changed = if context.level >= 3 && context.body.layout.len() > 1 {
+        crate::compat::cpp_try!(split_packed_phis(context))
+    } else {
+        false
+    };
     POOL.with(|cell| {
         let mut pool = cell.borrow_mut();
         if pool.is_none() {
@@ -1531,7 +1758,7 @@ pub fn simplify_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> 
         // C++ exits inside the reader verifier without unwinding the active
         // walk. Release the Rust RefCell borrow ahead of host static destruction
         // while keeping the pass-local scratch in the active Simplifier.
-        let changed = simplifier.run(&mut || drop(pool.take()))?;
+        let changed = simplifier.run(&mut || drop(pool.take()))? || pre_changed;
         simplifier.exchange(pool.as_mut().must().as_mut().must());
         // The simplifier lives until the end of the function, as the source's
         // local does; the context is reached through its loan meanwhile.

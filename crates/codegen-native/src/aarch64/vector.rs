@@ -140,8 +140,7 @@ impl Selector<'_> {
         }
         let source = self.vector_value(first.ops[0], 16)?;
         self.out_.emit(Op::VAddvS, 16, source, 0, 0)?;
-        self.out_.emit(Op::FmovWS, 9, 16, 0, 0)?;
-        self.save(9, word.result, false)?;
+        self.extract_integer(16, word.result, true)?;
         Ok(sum.next)
     }
 
@@ -1061,6 +1060,15 @@ impl Selector<'_> {
         Ok(())
     }
 
+    fn extract_integer(&mut self, source: u32, result: TempId, narrow: bool) -> Result<(), Error> {
+        let reg = self.registers_[result as usize];
+        let dest = if reg == kNoId { 9 } else { reg };
+        let op = if narrow { Op::FmovWS } else { Op::FmovXD };
+        self.out_.emit(op, dest, source, 0, 0)?;
+        // Writing Wd already clears the upper half of Xd.
+        self.save(dest, result, true)
+    }
+
     pub(super) fn vector_instruction(&mut self, inst: &Instruction) -> Result<(), Error> {
         let op = VectorOp(inst.sub);
         let shape = shape_of(op);
@@ -1076,14 +1084,7 @@ impl Selector<'_> {
                 if r#type.is_float() {
                     self.save_fp(source, inst.result)?;
                 } else {
-                    self.out_.emit(
-                        if narrow { Op::FmovWS } else { Op::FmovXD },
-                        9,
-                        source,
-                        0,
-                        0,
-                    )?;
-                    self.save(9, inst.result, false)?;
+                    self.extract_integer(source, inst.result, narrow)?;
                 }
                 return Ok(());
             }
@@ -1096,9 +1097,9 @@ impl Selector<'_> {
                         .emit(Op::FmovFP, dest, source, 0, u32::from(!narrow) << 22)?;
                 }
             } else {
-                self.value(9, inst.ops[0], r#type)?;
-                self.out_
-                    .emit(if narrow { Op::FmovSW } else { Op::FmovDX }, dest, 9, 0, 0)?;
+                let source = self.operand_register(inst.ops[0], r#type, 9)?;
+                let op = if narrow { Op::FmovSW } else { Op::FmovDX };
+                self.out_.emit(op, dest, source, 0, 0)?;
             }
         } else {
             let left = self.vector_value(inst.ops[0], 16)?;

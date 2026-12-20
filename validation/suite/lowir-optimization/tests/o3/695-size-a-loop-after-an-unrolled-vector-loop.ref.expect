@@ -1,0 +1,10 @@
+# explicit-outcomes
+# The vector loop is unrolled four times, and the block after it merges the
+# index the unrolled copy ends at with the index the remainder ends at.
+count(/load v128/) == 4 in @copy_words ^unrolled_1
+count(/load v128/) == 1 in @copy_words ^wide
+count(phi) == 1 in @copy_words ^mid
+# The byte loop that starts at that index is sized in the same run, and
+# unrolled as well.
+count(/binary mul u8/) == 2 in @copy_words ^unrolled_8
+count(/binary mul u8/) == 1 in @copy_words ^tail

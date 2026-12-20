@@ -37,13 +37,7 @@ Select a disk-backed location with `--work-dir` if needed.
 python3 tools/verify_wasm.py "$compiler" /path/to/cppgm-v0.13.11-wasm32-wasip1 --jobs 4
 ```
 
-The check adds `-fno-merge-functions` to the archived compile flags because cppgm v0.13.11 predates [LowIR function folding](function-merging.md).
-
-Wasmtime compiles the Rust command once. The script runs it on all 547
-sources from the bundle and checks each object against the release's
-provenance. It links those objects in manifest order and compares the
-result with the published C++ compiler. The v0.13.11 result was
-`aa850c7e7391f6e4679527bd9765aaf4a4e928682804def100d9a6a870dc848b`.
+Wasmtime runs the Rust compiler with the archived flags on all 547 sources and links the objects in manifest order. The script then clears the outputs and runs the newly linked C++ compiler on the same inputs. Each rebuilt object must match its archived SHA-256 digest, and the linked module must match the published C++ compiler. The v0.13.11 module digest is `aa850c7e7391f6e4679527bd9765aaf4a4e928682804def100d9a6a870dc848b`.
 
 ## Browser integration
 

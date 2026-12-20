@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Only the input comparison is needed. The two extracted fields
+# already exist as scalar arguments.
+count(cmp) <= 1 in @choose
+none(binary or) in @rank
+none(binary ushr) in @rank
+none(binary or) in @flag
+none(binary ushr) in @flag

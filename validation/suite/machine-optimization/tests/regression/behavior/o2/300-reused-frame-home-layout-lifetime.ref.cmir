@@ -45,19 +45,7 @@ function @probe
 
   block ^entry
     cmp.i64 rdi, 0
-    jne ^old_value
-
-  block ^constant_value
-    store.i64 [rbp-<off0>], 7
-
-  block ^merge
-    load.i64 <gpr0>, [rbp-<off0>]
-    cmp.i64 <gpr0>, 0
-    jne ^use_current
-
-  block ^return_zero
-    mov rax, 0
-    ret rax
+    je ^constant_value
 
   block ^old_value
     mov rdi, 91
@@ -75,9 +63,21 @@ function @probe
     store.i64 [rbp-<off0>], 3
     jmp ^merge
 
+  block ^constant_value
+    store.i64 [rbp-<off0>], 7
+
+  block ^merge
+    load.i64 <gpr0>, [rbp-<off0>]
+    cmp.i64 <gpr0>, 0
+    je ^return_zero
+
   block ^use_current
     call @clobber [args=()]
     add rax, <gpr0>
+    ret rax
+
+  block ^return_zero
+    mov rax, 0
     ret rax
 
 function @main

@@ -455,7 +455,7 @@ pub fn encode_frame_instructions(
         return Ok(());
     }
     let mut cursor = Cursor { out, at: 0 };
-    if facts.frame_end == 0 {
+    if facts.frame_end == 0 && !facts.cold_entry {
         return Ok(());
     }
     crate::compat::cpp_try!(cursor.advance(facts.push_end));

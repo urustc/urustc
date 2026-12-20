@@ -1,0 +1,47 @@
+function @recover(%bytes : i64, %header : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %rounded = binary add i64 %bytes, 15
+    %offset = binary and i64 %rounded, -16
+    %size = binary add i64 %header, %offset
+    %answer = binary xor i64 %offset, %size
+    return i64 %answer
+}
+function @checked(%bytes : i64, %header : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %rounded = binary add i64 %bytes, 15
+    %wrap = cmp ult i64 %rounded, %bytes
+    branch %wrap, ^check, ^add
+
+  block ^add:
+    %offset = binary and i64 %rounded, -16
+    %size = binary add i64 %header, %offset
+    %overflow = cmp ult i64 %size, %offset
+    branch %overflow, ^check, ^limit
+
+  block ^limit:
+    %answer = binary xor i64 %offset, %size
+    %t7 = cmp ugt i64 %size, 9223372036854775792
+    %t8 = select i64 %t7, -1, %answer
+    return i64 %t8
+
+  block ^check:
+    return i64 -1
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %x = call i64 @recover(19, 35)
+    %y = call i64 @checked(19, 35)
+    %a = call i64 @checked(-1, 0)
+    %b = call i64 @checked(16, -1)
+    %c = call i64 @checked(16, 9223372036854775792)
+    %p = binary xor i64 %x, 99
+    %q = binary xor i64 %y, 99
+    %r = binary or i64 %p, %q
+    %s = binary and i64 %a, %b
+    %t = binary and i64 %c, %s
+    %u = binary add i64 %t, 1
+    %v = binary or i64 %r, %u
+    %bad = cmp ne i64 %v, 0
+    %status = convert zext i32 i1 %bad
+    return i32 %status
+}

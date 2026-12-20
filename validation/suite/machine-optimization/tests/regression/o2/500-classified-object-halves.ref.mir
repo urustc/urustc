@@ -194,12 +194,12 @@ function @main
     store.i64 [rbp-40], rax
     fmov.f64 xmm0, [rbp-48]
     feq.f64 r15, xmm0, 2.5
+    mov r13, 0
     cmp.i32 [rbp-40], -7
     sete r13
-    movzx r13, r13
+    mov r12, 0
     cmp.u32 [rbp-36], 0
     sete r12
-    movzx r12, r12
     fmov.f32 xmm0, 1.0f
     fmov.f32 xmm1, 2.0f
     fmov.f32 xmm2, 4.0f

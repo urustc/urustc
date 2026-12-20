@@ -75,24 +75,28 @@ for my $test (@tests)
 			   $body !~ /^\s+copyobj /m;
 	}
 
-	# From -O1 the stage slot is split into its fields: the swap captures
-	# the first object's fields as scalars, before anything overwrites that
-	# object, and stores each into the second (the copy between the two
-	# objects themselves may stay an object copy).
+	# The whole object must be captured before its first overwrite.
+	# At O3 a v128 move can carry two adjacent i64 fields.
 	for my $level ('O1', 'O2', 'O3')
 	{
 		for my $name ('aggregate_swap', 'fieldwise_swap')
 		{
 			my $body = function_body($test, $outputs{$level}, $name);
-			my $loads = () = $body =~ /^\s+%\w+ = load i64 /mg;
-			my $stores = () = $body =~ /^\s+store i64 /mg;
+			my $expected = $name eq 'aggregate_swap' ? 32 : 80;
+			my $width = $level eq 'O3' ? qr/i64|v128/ : qr/i64/;
+			my ($loaded, $stored, $last_load) = (0, 0, 0);
+			while ($body =~ /^\s+%\w+ = load ($width) /mg) {
+				$last_load = $-[0];
+				$loaded += $1 eq 'v128' ? 16 : 8;
+			}
+			while ($body =~ /^\s+store ($width) /mg) {
+				$stored += $1 eq 'v128' ? 16 : 8;
+			}
 			die "$test: $level did not lower the complete staged swap in $name\n"
-				if $body =~ /^\s+slot \$/m || $loads < 4 || $loads != $stores;
+				if $body =~ /^\s+slot \$/m || $loaded != $expected || $stored != $expected;
 			my $overwrite = $body =~
 				/^\s+(?:copyobj \S+ %\w+, |zeroinit \S+ |store \S+ [^,\n]+, )%first$/m ?
 				$-[0] : length($body);
-			my $last_load = 0;
-			$last_load = $-[0] while $body =~ /^\s+%\w+ = load i64 /mg;
 			die "$test: $level captured $name after overwriting its first object\n"
 				if $last_load > $overwrite;
 		}

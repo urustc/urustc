@@ -1,0 +1,15 @@
+# explicit-outcomes
+# Multi-latch induction steps sink out of the loop header, OR/AND comparison
+# identities collapse to single compares, and adjacent 32-bit loads on a
+# dynamic object-array element merge into a single 64-bit word compare.
+none(/binary add i64/) in @scan_multi_latch ^loop
+none(index u8) in @scan_multi_latch ^loop
+has(/cmp ule u32/) in @cmp_or_and_fold
+has(/cmp ne u32/) in @cmp_or_and_fold
+has(/cmp ult u32/) in @cmp_or_and_fold
+has(/cmp eq u32/) in @cmp_or_and_fold
+none(/binary or/) in @cmp_or_and_fold
+none(/binary and/) in @cmp_or_and_fold
+has(load i64) in @array_elem_packed_eq
+has(/cmp eq i64/) in @array_elem_packed_eq
+none(/load u32/) in @array_elem_packed_eq

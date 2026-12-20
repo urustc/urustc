@@ -117,6 +117,61 @@ pub(super) fn mark_uses<'b, 'i, 't>(
         }
     }
 }
+fn indirect_call_parameter(body: &FunctionBody, mut v: Value) -> Option<u32> {
+    let mut loaded = false;
+    for _ in 0..12 {
+        if !v.is(ValueKind::Temp) {
+            return None;
+        }
+        if v.index < body.parameter_count {
+            return (v.index < 64).then_some(v.index);
+        }
+        let def = body.temps[v.index as usize].def;
+        if def == kNoId {
+            return None;
+        }
+        let inst = &body.instructions[def as usize];
+        match inst.op {
+            Opcode::Copy | Opcode::Addr => v = inst.ops[0],
+            Opcode::Convert
+                if inst.r#type.is_pointer()
+                    || (ConvertOp(inst.sub) == ConvertOp::Trunc
+                        && storage_bytes(inst.r#type) == 8
+                        && convert_source_type(inst).kind() == TypeKind::I128) =>
+            {
+                v = inst.ops[0];
+            }
+            Opcode::Binary
+                if BinaryOp(inst.sub) == BinaryOp::UShr
+                    && inst.r#type.kind() == TypeKind::I128
+                    && inst.ops[1].is(ValueKind::Integer)
+                    && body.literals[inst.ops[1].index as usize].low == 64
+                    && body.literals[inst.ops[1].index as usize].high == 0 =>
+            {
+                v = inst.ops[0];
+            }
+            Opcode::Index if inst.ops[1].is(ValueKind::Integer) => v = inst.ops[0],
+            Opcode::Load if !loaded => {
+                loaded = true;
+                v = inst.ops[0];
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn inline_instruction_cost(
+    wasm: bool,
+    body: &FunctionBody,
+    inst: &Instruction,
+) -> Result<u32, BadAlloc> {
+    if wasm {
+        wasm_inline_instruction_cost(body, inst)
+    } else {
+        native_inline_instruction_cost(body, inst)
+    }
+}
 pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
     program: &Program,
     symbol: SymbolId,
@@ -140,13 +195,6 @@ pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
     let mut address_candidates = Vec::new();
     let mut high_products = Vec::new();
     let wasm = is_wasm(program.target);
-    let inline_instruction_cost = |inst: &Instruction| {
-        if wasm {
-            wasm_inline_instruction_cost(body, inst)
-        } else {
-            native_inline_instruction_cost(body, inst)
-        }
-    };
     IndexSpace::with4(
         body.blocks.len(),
         body.instructions.len(),
@@ -227,7 +275,8 @@ pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
                         }
                     }
                     if !SOURCE_REQUIRED {
-                        let cost = crate::compat::cpp_try!(inline_instruction_cost(inst));
+                        let cost =
+                            crate::compat::cpp_try!(inline_instruction_cost(wasm, body, inst));
                         if cost == u32::MAX {
                             shape.unpriced = shape.unpriced.wrapping_add(1);
                             shape.atomics = shape
@@ -254,6 +303,12 @@ pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
                         shape.r#unsafe = shape.r#unsafe
                             || nonlocal == NonlocalFunction::Setjmp
                             || nonlocal == NonlocalFunction::ReturnsTwice;
+                    } else if !SOURCE_REQUIRED
+                        && inst.op == Opcode::Call
+                        && inst.ops[0].is(ValueKind::Temp)
+                        && let Some(param) = indirect_call_parameter(body, inst.ops[0])
+                    {
+                        shape.devirt_params |= 1u64 << param;
                     }
                     shape.call = shape.call || inst.op == Opcode::Call;
                     shape.calls = shape.calls.wrapping_add(u32::from(inst.op == Opcode::Call));
@@ -325,7 +380,7 @@ pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
                 } else if mark == 2 {
                     Ok(kHighProductCost)
                 } else {
-                    inline_instruction_cost(inst)
+                    inline_instruction_cost(wasm, body, inst)
                 }
             };
             if shape.returns > 1 {
@@ -1280,7 +1335,7 @@ pub(super) fn inline_return(
         return Ok(true);
     }
     let mut value = returned.ops[0];
-    if !phi_type(call.r#type) {
+    if !inline_return_type(call.r#type) {
         return Ok(false);
     }
     if value.is(ValueKind::Temp) {
@@ -1332,7 +1387,7 @@ pub(super) fn clone_call(
         && kb.layout.len() == 1
         && last.op == Opcode::Return
         && (call.result == kNoId
-            || (phi_type(call.r#type)
+            || (inline_return_type(call.r#type)
                 && !last.ops[0].is(ValueKind::Slot)
                 && !last.ops[0].is(ValueKind::Symbol)
                 && (!last.ops[0].is(ValueKind::Temp)

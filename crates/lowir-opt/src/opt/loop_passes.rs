@@ -6,7 +6,7 @@ use super::loop_unrolling_cpp::{
     indirect_word_reduction, loop_uses_vectors, straighten_single_pass_loop, unrolled_size,
 };
 use super::loops_cpp::{
-    counted_trips, find_loops, fold_header_phis, in_loop, locate, make_loop_latch,
+    counted_trips, find_loops, fold_header_phis, in_loop, locate, locate_offset, make_loop_latch,
     make_loop_preheader, read_before_loop, read_in_preheader, strided_address, strided_apart,
     table_entry,
 };
@@ -503,8 +503,10 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                         if iv.pointer {
                             let equality = (pred == ComparePredicate::Ne && !leave_on_true)
                                 || (pred == ComparePredicate::Eq && leave_on_true);
-                            let from = locate(body, iv.init);
-                            let to = locate(body, other);
+                            let relative =
+                                c.level >= 3 && c.program().target == target_model_h::Target::Linux;
+                            let from = locate_offset(body, iv.init, relative);
+                            let to = locate_offset(body, other, relative);
                             if !equality
                                 || !from.known
                                 || !to.known
@@ -1614,6 +1616,24 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
             Ok(true)
         }
     }
+    fn hoist_exits(&self, lp: u32, quiet: bool) -> Result<Vec<BlockId>, BadAlloc> {
+        let mut exits = Vec::new();
+        if quiet && self.forest.loops[lp as usize].blocks.len() > 1 {
+            let cfg = &self.c.cfg;
+            let loop_filter = self.forest.innermost.filter(lp);
+            for &b in &self.forest.loops[lp as usize].blocks {
+                for &succ in cfg.succ.row_slice(b) {
+                    if !loop_filter.contains(succ)
+                        && (exits.is_empty() || *exits.last().unwrap() != b)
+                    {
+                        crate::compat::cpp_try!(vector::push(&mut exits, b));
+                    }
+                }
+            }
+        }
+
+        Ok(exits)
+    }
     fn hoist_from(&mut self, lp: u32, apply: bool) -> Result<bool, BadAlloc> {
         // The forest and work buffers are owned apart from the context. Each
         // graph projection ends before relocation; Instruction, Signature and
@@ -1629,6 +1649,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
             let body = &*self.c.body;
             let program = self.c.program();
             let result_bytes = exclusive_result_bytes(program, self.c.symbol);
+            let noalias_params = noalias_param_mask(program, self.c.symbol);
             let instructions = InstructionWindow::new(body);
             let mut quiet = true;
             for &b in &self.forest.loops[lp as usize].blocks {
@@ -1747,25 +1768,12 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 }
             }
             let limit = kLoopRegisters.saturating_sub(live_in);
-            let mut exits = Vec::new();
-            if quiet && self.forest.loops[lp as usize].blocks.len() > 1 {
-                let cfg = &self.c.cfg;
-                let loop_filter = self.forest.innermost.filter(lp);
-                for &b in &self.forest.loops[lp as usize].blocks {
-                    for &succ in cfg.succ.row_slice(b) {
-                        if !loop_filter.contains(succ)
-                            && (exits.is_empty() || *exits.last().unwrap() != b)
-                        {
-                            crate::compat::cpp_try!(vector::push(&mut exits, b));
-                        }
-                    }
-                }
-            }
+            let exits = self.hoist_exits(lp, quiet)?;
             let mut changed = self.hoist_invariant_loads(
                 (lp, header, pre),
                 apply,
                 &writes,
-                (result_bytes, sig),
+                (result_bytes, noalias_params, sig),
                 limit,
                 &exits,
             )?;
@@ -1864,7 +1872,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
         (lp, header, pre): (u32, BlockId, BlockId),
         apply: bool,
         writes: &[LoopWrite],
-        (result_bytes, sig): (u64, Signature),
+        (result_bytes, noalias_params, sig): (u64, NoaliasParams, Signature),
         limit: u32,
         exits: &[BlockId],
     ) -> Result<bool, BadAlloc> {
@@ -1952,7 +1960,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                             clobbered = clobbered
                                 || (!(w.error_number && in_object)
                                     && may_overlap(
-                                        program,
+                                        (program, self.c.symbol, noalias_params),
                                         body,
                                         w,
                                         &at,
@@ -2151,7 +2159,7 @@ fn step_root(body: &FunctionBody, root: Value) -> bool {
         || (def.op == Opcode::Copy && def.r#type.is_pointer())
 }
 fn may_overlap(
-    program: &Program,
+    (program, symbol, noalias_params): (&Program, SymbolId, NoaliasParams),
     body: &FunctionBody,
     w: &LoopWrite,
     at: &Located,
@@ -2210,7 +2218,17 @@ fn may_overlap(
     {
         return false;
     }
-    if allocation_apart(program, body, w.at.root, at.root) {
+    if allocation_apart(program, body, w.at.root, at.root)
+        || noalias_parameter_apart_fast(
+            program,
+            symbol,
+            body,
+            noalias_params,
+            w.at.root,
+            at.root,
+            false,
+        )
+    {
         return false;
     }
     !(w.typed && typed && typed_types_apart(w.r#type, ty))
@@ -2220,6 +2238,9 @@ pub static HOIST_LOOP_LOADS: PassFunction = PassFunction {
 };
 pub static VERSION_FILL_LOOPS: PassFunction = PassFunction {
     run: version_fill_loops,
+};
+pub static COLLAPSE_FILL_LOOPS: PassFunction = PassFunction {
+    run: collapse_fill_loops,
 };
 pub static UNROLL_VECTOR_LOOPS: PassFunction = PassFunction {
     run: unroll_vector_loops,
@@ -2232,12 +2253,21 @@ pub fn hoist_loop_loads(context: &mut FunctionContext) -> Result<bool, BadAlloc>
 }
 pub fn version_fill_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = LoopPass::new(context);
-    let changed = crate::compat::cpp_try!(pass.version_fills());
+    let changed = crate::compat::cpp_try!(pass.version_fills(true));
     if changed {
         context.invalidate_cfg();
     }
     Ok(changed)
 }
+pub fn collapse_fill_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    let mut pass = LoopPass::new(context);
+    let changed = crate::compat::cpp_try!(pass.version_fills(false));
+    if changed {
+        context.invalidate_cfg();
+    }
+    Ok(changed)
+}
+pub(crate) use memory_loops::is_wide_fill_tail;
 pub fn unroll_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = LoopPass::new(context);
     let cold = pass.c.program().symbols[pass.c.symbol as usize]

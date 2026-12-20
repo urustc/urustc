@@ -109,6 +109,12 @@ struct MinMax {
     first: Value,
     second: Value,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReturnArm {
+    Bare,
+    Compute,
+    Store,
+}
 struct SelectFormation<'a, 'ctx> {
     c: &'a mut FunctionContext<'ctx>,
     touched: Vec<u8>,
@@ -117,7 +123,7 @@ struct SelectFormation<'a, 'ctx> {
     uses_ready: bool,
     loops: LoopForest,
     arm: bool,
-    floor_formed: bool,
+    needs_cleanup: bool,
     loops_ready: bool,
     float_arms: bool,
 }
@@ -140,10 +146,54 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             uses_ready: false,
             loops: LoopForest::default(),
             arm,
-            floor_formed: false,
+            needs_cleanup: false,
             loops_ready: false,
             float_arms: false,
         }
+    }
+    // If the outer test excludes the inner test and selects the same
+    // literal as its false arm, the inner value already covers both paths.
+    // For example, a == b and b < a both exclude a < b.
+    #[inline(never)]
+    fn excluded_test(&self, condition: Value, inner: Value, other: Value) -> bool {
+        let Some(sel) = self.producer(inner) else {
+            return false;
+        };
+        if sel.op != Opcode::Select || !same_literal(self.body(), sel.r#type, other, sel.ops[2]) {
+            return false;
+        }
+        let (Some(outer), Some(test)) = (self.producer(condition), self.producer(sel.ops[0]))
+        else {
+            return false;
+        };
+        if outer.op != Opcode::Compare
+            || test.op != Opcode::Compare
+            || outer.r#type != test.r#type
+            || !test.r#type.is_integer()
+        {
+            return false;
+        }
+        let pred = ComparePredicate(test.sub);
+        if !matches!(
+            pred,
+            ComparePredicate::Lt
+                | ComparePredicate::Gt
+                | ComparePredicate::Ult
+                | ComparePredicate::Ugt
+        ) {
+            return false;
+        }
+        let [x, y, _] = test.ops;
+        let [a, b, _] = outer.ops;
+        let opposite = if (x, y) == (a, b) {
+            swapped(pred)
+        } else if (x, y) == (b, a) {
+            pred
+        } else {
+            return false;
+        };
+        let guard = ComparePredicate(outer.sub);
+        guard == ComparePredicate::Eq || guard == opposite
     }
     fn emit_select(
         &mut self,
@@ -151,6 +201,15 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         at: &mut InstId,
         select: &Instruction,
     ) -> Result<Value, BadAlloc> {
+        let [condition, yes, no] = select.ops;
+        if select.r#type.kind() == TypeKind::I1
+            && yes.is(ValueKind::Integer)
+            && no.is(ValueKind::Temp)
+            && self.excluded_test(condition, no, yes)
+        {
+            self.needs_cleanup = true;
+            return Ok(no);
+        }
         let body = self.body_mut();
         let id = append_instruction(&mut *body, *select)?;
         let result = append_temp(body, select.r#type, id)?;
@@ -158,8 +217,8 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if select.r#type.is_pointer()
             || matches!(select.r#type.kind(), TypeKind::I32 | TypeKind::I64)
         {
-            self.floor_formed =
-                simplify_floor_correction(self.c, block, at, id)? || self.floor_formed;
+            self.needs_cleanup =
+                simplify_floor_correction(self.c, block, at, id)? || self.needs_cleanup;
         }
         insert_after(self.body_mut(), block, *at, id);
         *at = id;
@@ -595,7 +654,12 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         after
     }
-    fn loads_through_merge(&self, cond: Value, join: BlockId) -> Result<bool, BadAlloc> {
+    fn loads_through_merge(
+        &self,
+        cond: Value,
+        join: BlockId,
+        edges: (BlockId, BlockId),
+    ) -> Result<bool, BadAlloc> {
         #[repr(C)]
         #[derive(Clone, Copy)]
         struct Step {
@@ -636,8 +700,16 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
                         && i != kNoId
                         && body.instructions[i as usize].op == Opcode::Phi
                     {
-                        if body.instructions[i as usize].result == step.temp {
-                            return Ok(true);
+                        let phi = &body.instructions[i as usize];
+                        if phi.result == step.temp {
+                            // The select only feeds the next load if this value
+                            // actually differs between the two incoming edges.
+                            // Keep following its inputs for indirect dependencies.
+                            if phi_incoming(body, phi, edges.0) != phi_incoming(body, phi, edges.1)
+                            {
+                                return Ok(true);
+                            }
+                            break;
                         }
                         i = body.instructions[i as usize].next;
                     }
@@ -816,6 +888,130 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             Value::none(),
         )
     }
+    // A load-dependent choice normally benefits from speculation. In a
+    // binary search the next index instead depends on a hard-to-predict
+    // choice between base and base + half. Check both loop recurrences.
+    #[inline(never)]
+    fn halving_search(&self, join: BlockId, t: BlockId, f: BlockId) -> bool {
+        let body = self.body();
+        let phi = &body.instructions[body.blocks[join as usize].first as usize];
+        if phi.extra_count != 4
+            || !matches!(
+                phi.r#type.kind(),
+                TypeKind::I32 | TypeKind::U32 | TypeKind::I64
+            )
+        {
+            return false;
+        }
+        let a = phi_incoming(body, phi, t);
+        let b = phi_incoming(body, phi, f);
+        for (base, mid) in [(a, b), (b, a)] {
+            let Some(add) = self.producer(mid) else {
+                continue;
+            };
+            if add.op != Opcode::Binary || BinaryOp(add.sub) != BinaryOp::Add {
+                continue;
+            }
+            let half = if add.ops[0] == base {
+                add.ops[1]
+            } else if add.ops[1] == base {
+                add.ops[0]
+            } else {
+                continue;
+            };
+            let Some(div) = self.producer(half) else {
+                continue;
+            };
+            if div.op != Opcode::Binary {
+                continue;
+            }
+            let amount = match BinaryOp(div.sub) {
+                BinaryOp::UDiv => 2,
+                BinaryOp::UShr => 1,
+                _ => continue,
+            };
+            let mut by = EMPTY_CONSTANT;
+            if !literal_constant(body, div.ops[1], &mut by) || !is_integer(div.r#type, &by, amount)
+            {
+                continue;
+            }
+            let size = div.ops[0];
+            let back = |value| {
+                self.producer(value)
+                    .filter(|p| p.op == Opcode::Phi && p.extra_count == 4)
+                    .map(|p| phi_incoming(body, &p, join))
+            };
+            if back(base) == Some(Value::temp(phi.result))
+                && let Some(sub) = back(size).and_then(|v| self.producer(v))
+                && sub.op == Opcode::Binary
+                && BinaryOp(sub.sub) == BinaryOp::Sub
+                && sub.ops[0] == size
+                && sub.ops[1] == half
+            {
+                return true;
+            }
+        }
+        false
+    }
+    fn threadable_phi_condition(&self, e: BlockId, mut cond: Value) -> bool {
+        let body = self.body();
+        let mut phi_count = 0u32;
+        let mut pi = body.blocks[e as usize].first;
+        while pi != kNoId && body.instructions[pi as usize].op == Opcode::Phi {
+            phi_count += 1;
+            pi = body.instructions[pi as usize].next;
+        }
+        if phi_count < 2 {
+            return false;
+        }
+        for _ in 0..4 {
+            let Some(def) = self.producer(cond) else {
+                return false;
+            };
+            match def.op {
+                Opcode::Copy | Opcode::Convert => {
+                    cond = def.ops[0];
+                }
+                Opcode::Unary if UnaryOp(def.sub) == UnaryOp::Not => {
+                    cond = def.ops[0];
+                }
+                Opcode::Compare => {
+                    if def.ops[0].is(ValueKind::Temp) && def.ops[1].is(ValueKind::Integer) {
+                        cond = def.ops[0];
+                    } else if def.ops[1].is(ValueKind::Temp) && def.ops[0].is(ValueKind::Integer) {
+                        cond = def.ops[1];
+                    } else {
+                        return false;
+                    }
+                }
+                Opcode::Phi => {
+                    let mut in_e = false;
+                    let mut cur = body.blocks[e as usize].first;
+                    while cur != kNoId && body.instructions[cur as usize].op == Opcode::Phi {
+                        if body.instructions[cur as usize].result == cond.index {
+                            in_e = true;
+                            break;
+                        }
+                        cur = body.instructions[cur as usize].next;
+                    }
+                    if !in_e || def.extra_count < 4 {
+                        return false;
+                    }
+                    let mut k = 1u32;
+                    while k < def.extra_count {
+                        if !body.operands[(def.extra_first + k) as usize].is(ValueKind::Integer) {
+                            return false;
+                        }
+                        k += 2;
+                    }
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
     fn form(&mut self, e: BlockId, term: InstId, br: Instruction) -> Result<bool, BadAlloc> {
         // Instruction and Value snapshots are Copy; the body is borrowed again
         // after each call that edits it. Failed allocations publish only the
@@ -827,6 +1023,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if !cond.is(ValueKind::Temp)
             || !selectable(body.temps[cond.index as usize].r#type)
             || t == f
+            || self.threadable_phi_condition(e, cond)
         {
             return Ok(false);
         }
@@ -905,7 +1102,8 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         if selects != 0
             && !super::target_model_h::is_wasm(self.c.program().target)
-            && crate::compat::cpp_try!(self.loads_through_merge(cond, join))
+            && crate::compat::cpp_try!(self.loads_through_merge(cond, join, (from_t, from_f)))
+            && (selects != 1 || !self.halving_search(join, from_t, from_f))
         {
             return Ok(false);
         }
@@ -1149,7 +1347,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         let mut choice = IndexedChoice::default();
         if !self.match_indexed_choice(cond, left.ops[0], right.ops[0], &mut choice)
-            || crate::compat::cpp_try!(self.loads_through_merge(cond, join))
+            || crate::compat::cpp_try!(self.loads_through_merge(cond, join, (t, f)))
         {
             return Ok(false);
         }
@@ -1197,7 +1395,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         }
         Ok(true)
     }
-    fn returning(&self, a: BlockId, from: BlockId, computes: &mut bool) -> bool {
+    fn returning(&self, a: BlockId, from: BlockId) -> Option<ReturnArm> {
         let body = self.body();
         let cfg = &self.c.cfg;
         let last = body.blocks[a as usize].last;
@@ -1207,7 +1405,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             || body.instructions[last as usize].op != Opcode::Return
             || cfg.flags[a as usize] & (BF_HANDLER | BF_EH) != 0
         {
-            return false;
+            return None;
         }
         let ret = body.instructions[last as usize];
         if !selectable(ret.r#type)
@@ -1215,14 +1413,21 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             || ret.ops[0].is(ValueKind::None)
             || ret.ops[0].is(ValueKind::Slot)
         {
-            return false;
+            return None;
         }
-        *computes = body.blocks[a as usize].first != last;
-        if !*computes {
-            return true;
+        let first = body.blocks[a as usize].first;
+        if first == last {
+            return Some(ReturnArm::Bare);
         }
         if cfg.pred.row_slice(a) != [from] {
-            return false;
+            return None;
+        }
+        let inst = &body.instructions[first as usize];
+        if inst.op == Opcode::Store {
+            return (inst.next == last
+                && selectable(inst.r#type)
+                && !inst.ops[0].is(ValueKind::Slot))
+            .then_some(ReturnArm::Store);
         }
         let (mut count, mut copies) = (0u32, 0u32);
         let mut i = body.blocks[a as usize].first;
@@ -1236,11 +1441,11 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
                 count > kArmCap
             };
             if over || !speculatable(body, &inst, false) {
-                return false;
+                return None;
             }
             i = inst.next;
         }
-        true
+        Some(ReturnArm::Compute)
     }
     fn truth_value(
         &mut self,
@@ -1308,22 +1513,55 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         *out = crate::compat::cpp_try!(emit(body, narrow, r#type));
         Ok(true)
     }
+    fn return_choice(
+        &mut self,
+        e: BlockId,
+        at: &mut InstId,
+        br: &Instruction,
+        ty: Type,
+        a: Value,
+        b: Value,
+    ) -> Result<Value, BadAlloc> {
+        let cond = br.ops[0];
+        let mut merged = a;
+        if a != b
+            && !same_literal(self.body(), ty, a, b)
+            && !crate::compat::cpp_try!(self.truth_value(
+                e,
+                at,
+                (cond, ty),
+                (a, b),
+                br.location,
+                &mut merged
+            ))
+        {
+            let mut sel = make_instruction(Opcode::Select, ty);
+            sel.ops = [cond, a, b];
+            sel.location = br.location;
+            merged = self.emit_select(e, at, &sel)?;
+        }
+        Ok(merged)
+    }
     fn form_return(&mut self, e: BlockId, term: InstId, br: Instruction) -> Result<bool, BadAlloc> {
         // Trivial snapshots survive appends; every projection ends before a
         // mutation.
         let body = self.body();
         let cond = br.ops[0];
         let (t, f) = (br.ops[1].index, br.ops[2].index);
-        let (mut tc, mut fc) = (false, false);
         if !cond.is(ValueKind::Temp)
             || !selectable(body.temps[cond.index as usize].r#type)
             || t == f
-            || !self.returning(t, e, &mut tc)
-            || !self.returning(f, e, &mut fc)
-            || (tc && fc)
+            || self.threadable_phi_condition(e, cond)
         {
             return Ok(false);
         }
+        let Some(left) = self.returning(t, e) else {
+            return Ok(false);
+        };
+        let Some(right) = self.returning(f, e) else {
+            return Ok(false);
+        };
+        let (tc, fc) = (left != ReturnArm::Bare, right != ReturnArm::Bare);
         if (tc || fc) && br.sub != BranchPrediction::None.0 {
             return Ok(false);
         }
@@ -1332,29 +1570,43 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if rt.r#type != rf.r#type {
             return Ok(false);
         }
-        let mut at = previous_in_block(body, e, term);
-        if tc {
-            at = self.hoist(t, e, at);
+        let mut at;
+        let mut store = kNoId;
+        if left == ReturnArm::Store || right == ReturnArm::Store {
+            // Both arms must perform exactly the same memory access. Only
+            // the stored value and return value may depend on the branch.
+            if left != right || self.c.level < 2 {
+                return Ok(false);
+            }
+            store = body.blocks[t as usize].first;
+            let other = body.blocks[f as usize].first;
+            let x = body.instructions[store as usize];
+            let y = body.instructions[other as usize];
+            if x.ops[1] != y.ops[1] || x.r#type != y.r#type || x.flags != y.flags {
+                return Ok(false);
+            }
+            at = previous_in_block(body, e, term);
+            let value = self.return_choice(e, &mut at, &br, x.r#type, x.ops[0], y.ops[0])?;
+            let body = self.body_mut();
+            unlink_after(body, t, kNoId, store);
+            unlink_after(body, f, kNoId, other);
+            body.instructions[store as usize].ops[0] = value;
+            body.instructions[store as usize].location = br.location;
+        } else {
+            if tc && fc {
+                return Ok(false);
+            }
+            at = previous_in_block(body, e, term);
+            if tc {
+                at = self.hoist(t, e, at);
+            }
+            if fc {
+                at = self.hoist(f, e, at);
+            }
         }
-        if fc {
-            at = self.hoist(f, e, at);
-        }
-        let mut merged = rt.ops[0];
-        if rt.ops[0] != rf.ops[0]
-            && !same_literal(self.body(), rt.r#type, rt.ops[0], rf.ops[0])
-            && !crate::compat::cpp_try!(self.truth_value(
-                e,
-                &mut at,
-                (cond, rt.r#type),
-                (rt.ops[0], rf.ops[0]),
-                br.location,
-                &mut merged
-            ))
-        {
-            let mut sel = make_instruction(Opcode::Select, rt.r#type);
-            sel.ops = [cond, rt.ops[0], rf.ops[0]];
-            sel.location = br.location;
-            merged = self.emit_select(e, &mut at, &sel)?;
+        let merged = self.return_choice(e, &mut at, &br, rt.r#type, rt.ops[0], rf.ops[0])?;
+        if store != kNoId {
+            insert_after(self.body_mut(), e, at, store);
         }
         let body = self.body_mut();
         for a in [if tc { t } else { kNoId }, if fc { f } else { kNoId }] {
@@ -2027,7 +2279,8 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if left.r#type != right.r#type || !self.same_expression(left.ops[1], right.ops[1], 0) {
             return Ok(false);
         }
-        let dependent = crate::compat::cpp_try!(self.loads_through_merge(branch.ops[0], join));
+        let dependent =
+            crate::compat::cpp_try!(self.loads_through_merge(branch.ops[0], join, (t, f)));
         let mut selects = 0;
         let mut phis = Vec::new();
         let mut i = body.blocks[join as usize].first;
@@ -2155,7 +2408,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         if changed {
             self.c.invalidate_cfg();
         }
-        if self.floor_formed {
+        if self.needs_cleanup {
             remove_dead_code(self.c)?;
         }
         Ok(changed)

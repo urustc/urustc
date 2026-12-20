@@ -3,7 +3,7 @@ use super::{
     lowir_instruction_h::{Literal, Value, convert_source_type, kNoId},
     lowir_model_h::is_floating_conversion,
     lowir_program_h::FunctionBody,
-    lowir_types_h::{BinaryOp, ConvertOp, Opcode, Type, ValueKind, integer_bits},
+    lowir_types_h::{BinaryOp, ComparePredicate, ConvertOp, Opcode, Type, ValueKind, integer_bits},
     scalar_fold_h::{fold_binary, integer_constant, normalize_integer},
 };
 use crate::compat::{BadAlloc, u32_map::UnorderedU32Map};
@@ -242,4 +242,70 @@ pub fn known_integer_differs(
 ) -> Result<bool, BadAlloc> {
     let bits = IntegerFacts::new(body).get(value, ty)?;
     Ok(((bits.zero & literal.low) | (bits.one & !literal.low)) != 0)
+}
+
+pub fn known_integer_compare(
+    body: &FunctionBody,
+    value: Value,
+    ty: Type,
+    pred: ComparePredicate,
+    literal: Literal,
+) -> Result<Option<bool>, BadAlloc> {
+    let width = integer_bits(ty.kind());
+    if width == 0 || width > 64 {
+        return Ok(None);
+    }
+    let width_mask = mask(width);
+    let val = literal.low & width_mask;
+    let bits = IntegerFacts::new(body).get(value, ty)?;
+    let min_u = bits.one & width_mask;
+    let max_u = width_mask & !bits.zero;
+    Ok(match pred {
+        ComparePredicate::Eq | ComparePredicate::Ne => {
+            if ((bits.zero & val) | (bits.one & !val)) != 0 {
+                Some(pred == ComparePredicate::Ne)
+            } else if bits.complete(width_mask) {
+                Some(pred == ComparePredicate::Eq)
+            } else {
+                None
+            }
+        }
+        ComparePredicate::Ult => {
+            if max_u < val {
+                Some(true)
+            } else if min_u >= val {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        ComparePredicate::Ule => {
+            if max_u <= val {
+                Some(true)
+            } else if min_u > val {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        ComparePredicate::Ugt => {
+            if min_u > val {
+                Some(true)
+            } else if max_u <= val {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        ComparePredicate::Uge => {
+            if min_u >= val {
+                Some(true)
+            } else if max_u < val {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    })
 }

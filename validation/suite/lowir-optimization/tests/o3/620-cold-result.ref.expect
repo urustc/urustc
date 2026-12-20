@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+none(call @pair) in @grow
+none(load) in @grow
+none(store) in @grow
+count(call @grow) == 2 in @main
+count(call @cold_pair) == 1 in @slow

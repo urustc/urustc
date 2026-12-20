@@ -338,18 +338,22 @@ function @some_passes(%n : i64, %f : i64) -> void [no_inline=yes] {
 }
 function @exit_before_store(%n : i64, %f : i64) -> void [no_inline=yes] {
   block ^entry:
-    jump ^head
-
-  block ^head:
-    %i = phi i64 [^entry: 0, ^tail: %next]
-    %e = cmp eq i64 %f, %i
+    %e = cmp eq i64 %f, 0
     branch %e, ^done, ^tail
 
   block ^tail:
-    store typed i64 %i, @total
-    %next = binary add i64 %i, 1
+    %t2 = phi i64 [^split_2: %next, ^entry: 0]
+    %next = binary add i64 %t2, 1
     %c = cmp ult i64 %next, %n
-    branch %c, ^head, ^done
+    branch %c, ^split_2, ^loop_exit_3
+
+  block ^split_2:
+    %t5 = cmp eq i64 %f, %next
+    branch %t5, ^loop_exit_3, ^tail
+
+  block ^loop_exit_3:
+    store typed i64 %t2, @total
+    jump ^done
 
   block ^done:
     return void

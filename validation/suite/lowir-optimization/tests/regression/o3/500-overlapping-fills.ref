@@ -41,7 +41,7 @@ function @same_object() -> void [no_inline=yes] {
     branch %t12, ^unrolled_1, ^body
 
   block ^body:
-    %t13 = phi i64 [^body: %next, ^unrolled_1: %t11]
+    %t13 = phi i64 [^body: %next, ^unrolled_1: 28]
     %p = index i64 @table, %t13
     store i64 1, %p
     %q = index i64 %second, %t13
@@ -92,7 +92,7 @@ function @two_pointers(%a : ptr, %b : ptr) -> void [no_inline=yes] {
     branch %t20, ^unrolled_2, ^wide_loop_3
 
   block ^wide_loop_3:
-    %t21 = phi i64 [^wide_loop_3: %t24, ^unrolled_2: %t19]
+    %t21 = phi i64 [^wide_loop_3: %t24, ^unrolled_2: 24]
     %t22 = index i64 %a, %t21
     store v128 %t7, %t22
     %t23 = index i64 %b, %t21
@@ -124,18 +124,17 @@ function @two_pointers(%a : ptr, %b : ptr) -> void [no_inline=yes] {
     branch %t36, ^unrolled_4, ^wide_tail_5
 
   block ^wide_tail_5:
-    %t37 = phi i64 [^unrolled_4: %t35]
     jump ^body
 
   block ^body:
-    %t38 = phi i64 [^body: %next, ^wide_tail_5: %t37]
-    %p = index i64 %a, %t38
+    %t37 = phi i64 [^body: %next, ^wide_tail_5: 28]
+    %p = index i64 %a, %t37
     store i64 1, %p
-    %q = index i64 %b, %t38
+    %q = index i64 %b, %t37
     store i64 2, %q
-    %next = binary add nowrap i64 %t38, 1
-    %t42 = cmp lt i64 %next, 30
-    branch %t42, ^body, ^done
+    %next = binary add nowrap i64 %t37, 1
+    %t41 = cmp lt i64 %next, 30
+    branch %t41, ^body, ^done
 
   block ^done:
     return void

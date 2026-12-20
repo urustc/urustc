@@ -1,0 +1,7 @@
+# explicit-outcomes
+# Devirtualize and inline hinted loop helpers receiving a readonly vtable
+# packed into the high half of an i128 wide pointer.
+none(/call .*@find_i128_vtable/) in @caller_i128_a
+none(/call .* %/) in @caller_i128_a
+none(/call .*@find_i128_vtable/) in @caller_i128_b
+none(/call .* %/) in @caller_i128_b

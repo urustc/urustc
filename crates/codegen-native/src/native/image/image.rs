@@ -42,6 +42,15 @@ pub struct DataFixup {
     pub addend: i64,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct RodataPc32Fixup {
+    pub rodata_offset: u64,
+    pub target: u32,
+    pub addend: i64,
+    pub owner: u32,
+}
+
 pub struct Image {
     pub target: Target,
     pub(crate) text_: Vec<u8>,
@@ -53,6 +62,7 @@ pub struct Image {
     pub(crate) undefined_: ImageSymbol,
     pub(crate) code_fixups_: Vec<CodeFixup>,
     pub(crate) data_fixups_: Vec<DataFixup>,
+    pub(crate) rodata_pc32_fixups_: Vec<RodataPc32Fixup>,
     pub(crate) constants_: UnorderedMap<PathKey, u32>,
     pub(crate) text_address_: u64,
     pub(crate) rodata_address_: u64,
@@ -101,6 +111,9 @@ impl Image {
     pub fn data_fixups(&self) -> &Vec<DataFixup> {
         &self.data_fixups_
     }
+    pub fn rodata_pc32_fixups(&self) -> &[RodataPc32Fixup] {
+        &self.rodata_pc32_fixups_
+    }
     pub fn bss_size(&self) -> u64 {
         self.bss_size_
     }
@@ -111,6 +124,7 @@ impl Drop for Image {
         // C++ releases members in reverse declaration order. Empty replacements
         // let Rust's subsequent automatic member drops do no further work.
         drop(std::mem::replace(&mut self.constants_, UnorderedMap::new()));
+        drop(std::mem::take(&mut self.rodata_pc32_fixups_));
         drop(std::mem::take(&mut self.data_fixups_));
         drop(std::mem::take(&mut self.code_fixups_));
         drop(std::mem::take(&mut self.locals_));

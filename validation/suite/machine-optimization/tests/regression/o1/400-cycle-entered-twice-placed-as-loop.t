@@ -1,12 +1,14 @@
 # A cycle entered in two places (a and b, as jump threading leaves some)
 # has no members and no exits. Placement still orders it as a loop (the
-# block its walk found first weighs 8 times its inflow), and the path from a
-# takes a copy of b's test; where blocks are weighed against the entry
-# (copied tails, the frame's order), it weighs only its inflow, since with
-# no exit every block after it would weigh as much. Here the cycle runs
-# behind a compare with a constant (3 times in 10): at its inflow, the path
-# from b into a's test runs less than a quarter as often as the entry and
-# jumps to a's own test, which a hot tail would not.
+# block its walk found first weighs 8 times its inflow), and a path into b
+# takes a copy of b's test: the one through the block that calls, which
+# sits behind b; a's two ways weigh the same, and a, placed after both of
+# them, ends in its branch and a jump. Where blocks are weighed against the
+# entry (copied tails, the frame's order), the cycle weighs only its inflow,
+# since with no exit every block after it would weigh as much. Here the
+# cycle runs behind a compare with a constant (3 times in 20): at its
+# inflow, the path from b into a's test runs less than a quarter as often as
+# the entry and jumps to a's own test, which a hot tail would not.
 global @seen : i64 = 0
 
 function @note(%v : i64) -> void [binding=strong, no_inline=yes] {

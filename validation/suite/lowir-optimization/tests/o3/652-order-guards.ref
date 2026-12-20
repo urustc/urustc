@@ -1,0 +1,38 @@
+function @order(%a : i16, %b : i16) -> i32 [no_inline=yes] {
+  block ^entry:
+    %less = cmp lt i16 %a, %b
+    %bit = convert trunc i1 i64 %less
+    %lo = convert zext i32 i1 %bit
+    %gt = cmp lt i16 %b, %a
+    %t5 = select i1 %gt, 1, 0
+    %hi = convert zext i32 i1 %t5
+    %twice = binary mul i32 %hi, 2
+    %code = binary add i32 %lo, %twice
+    return i32 %code
+}
+function @mixed(%a : i16, %b : i16) -> i1 [no_inline=yes] {
+  block ^entry:
+    %greater = cmp ult i16 %b, %a
+    %gt = select i1 %greater, 1, 0
+    %t3 = cmp lt i16 %a, %b
+    %t4 = select i1 %t3, 0, %gt
+    return i1 %t4
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %lo = call i32 @order(-9, 7)
+    %eq = call i32 @order(-1, -1)
+    %hi = call i32 @order(9, -7)
+    %x = call i1 @mixed(-1, 0)
+    %y = call i1 @mixed(8, 0)
+    %l = cmp eq i32 %lo, 1
+    %e = cmp eq i32 %eq, 0
+    %h = cmp eq i32 %hi, 2
+    %no = cmp eq i1 %x, 0
+    %a = binary and i1 %l, %e
+    %b = binary and i1 %y, %no
+    %c = binary and i1 %a, %b
+    %ok = binary and i1 %h, %c
+    %code = select i32 %ok, 0, 1
+    return i32 %code
+}

@@ -3,7 +3,7 @@ use crate::compat::byte_string::{ByteString, StringError};
 use crate::compat::hash_map::UnorderedMap;
 use crate::compat::{BadAlloc, vector};
 use crate::executable_file_h::{layout_executable, write_executable_file};
-use crate::image_h::{DataFixup, Image, ImageSymbol, Section};
+use crate::image_h::{DataFixup, Image, ImageSymbol, RodataPc32Fixup, Section};
 use crate::target_h::Target;
 
 fn align_up(value: u64, align: u64) -> u64 {
@@ -35,6 +35,7 @@ impl Image {
             undefined_: ImageSymbol::default(),
             code_fixups_: Vec::new(),
             data_fixups_: Vec::new(),
+            rodata_pc32_fixups_: Vec::new(),
             constants_: UnorderedMap::new(),
             text_address_: 0,
             rodata_address_: 0,
@@ -156,6 +157,10 @@ impl Image {
             addend,
         };
         vector::push(&mut self.data_fixups_, fixup)
+    }
+
+    pub fn add_rodata_pc32_fixup(&mut self, fixup: RodataPc32Fixup) -> Result<(), BadAlloc> {
+        vector::push(&mut self.rodata_pc32_fixups_, fixup)
     }
 
     fn address_of(&self, symbol: u32) -> u64 {

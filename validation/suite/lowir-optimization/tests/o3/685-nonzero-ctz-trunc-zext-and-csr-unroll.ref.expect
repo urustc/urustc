@@ -1,0 +1,13 @@
+# explicit-outcomes
+# Nonzero facts propagate through trunc and zext to drop the ctz sentinel OR,
+# pmovmskb trunc+zext narrows across widths without keeping u16, and nested
+# inner loops are group-unrolled whether the outer loop loads their bounds
+# or not (Batch 110 took back the exception Batch 97 made for the former).
+none(/binary or/) in @pmovmskb_ctz_nonzero
+none(65536) in @pmovmskb_ctz_nonzero
+none(/binary or/) in @phi_u16_ctz_nonzero
+none(65536) in @phi_u16_ctz_nonzero
+has(/convert zext i64 i32/) in @pmovmskb_zext_i64
+none(u16) in @pmovmskb_zext_i64
+has(/unrolled_/) in @nested_csr_inner_loop
+has(/unrolled_/) in @nested_dense_inner_loop

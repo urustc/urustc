@@ -187,6 +187,11 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let layout = crate::compat::cpp_try!(sequence::copy(&self.body().layout));
         for &s in &layout {
             self.loop_header = kNoId;
+            if self.literal_only && !self.joins_a_literal(s) {
+                // The pass over constant inputs has nothing to decide in a
+                // block that no edge enters with one.
+                continue;
+            }
             let cand = crate::compat::cpp_try!(self.compare_candidate(s));
 
             let Some(CompareCandidate {
@@ -199,6 +204,10 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 x,
                 qbits,
                 query,
+                pair_rhs,
+                pair_phi,
+                pair_ty,
+                pair_pred,
                 on_true,
                 on_false,
                 x_phi,
@@ -208,6 +217,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             else {
                 continue;
             };
+            let is_pair = !pair_rhs.is(ValueKind::None);
             let decide = {
                 #[inline(always)]
                 |g: ValueSet| -> BlockId {
@@ -230,6 +240,19 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 }
             };
 
+            if self.literal_only {
+                // A loop header's first test belongs to rotation, which
+                // keeps the shape the loop passes read.
+                let cfg = &self.c.cfg;
+                if cfg
+                    .pred
+                    .row_slice(s)
+                    .iter()
+                    .any(|&p| p == s || (cfg.reachable(p) && cfg.dominates(s, p)))
+                {
+                    continue;
+                }
+            }
             let mut redirects = Vec::new();
             let mut merges = Vec::new();
             let mut merge_targets = Vec::new();
@@ -245,6 +268,41 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 } else {
                     phi_incoming(body, &body.instructions[x_phi as usize], p)
                 };
+                if self.literal_only {
+                    // Only a constant input is decided here, and without
+                    // the edge facts the first pass has already tried.
+                    let mut vc = EMPTY;
+                    if x_phi != kNoId
+                        && !is_pair
+                        && literal_constant(body, v, &mut vc)
+                        && vc.kind == ValueKind::Integer
+                    {
+                        let mut one = ValueSet::default();
+                        one.add(vc.bits.low & ones(qbits), vc.bits.low & ones(qbits));
+                        let outcome = decide(one);
+                        if outcome != kNoId && outcome != s {
+                            crate::compat::cpp_try!(vector::push(&mut redirects, (p, outcome),));
+                        }
+                    }
+                    continue;
+                }
+                if is_pair {
+                    let vy = if pair_phi == kNoId {
+                        pair_rhs
+                    } else {
+                        phi_incoming(body, &body.instructions[pair_phi as usize], p)
+                    };
+                    let outcome = self.pair_path_outcome(
+                        p,
+                        s,
+                        (v, vy, pair_ty, pair_pred),
+                        (on_true, on_false),
+                    );
+                    if outcome != kNoId {
+                        crate::compat::cpp_try!(vector::push(&mut redirects, (p, outcome),));
+                    }
+                    continue;
+                }
                 let outcome =
                     crate::compat::cpp_try!(self.compare_path_outcome(p, s, v, qbits, &decide));
                 if outcome != kNoId {
@@ -345,7 +403,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 continue;
             }
             mapped = mapped && phis == 0;
-            if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects)) {
+            if phis != 0 && !crate::compat::cpp_try!(self.demote_phis(s, &mut redirects, false)) {
                 continue;
             }
             for &(p, target) in &redirects {
@@ -361,6 +419,245 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         }
         self.counted = false;
         Ok(changed)
+    }
+
+    // Whether some edge into the block brings an integer constant to one of
+    // its phis.
+    fn joins_a_literal(&self, s: BlockId) -> bool {
+        let body = self.body();
+        let Some(block) = body.blocks.get(s as usize) else {
+            return false;
+        };
+        let mut i = block.first;
+        while let Some(inst) = body.instructions.get(i as usize) {
+            if inst.op != Opcode::Phi {
+                break;
+            }
+            let first = inst.extra_first as usize;
+            let count = (inst.extra_count & !1) as usize;
+            if let Some(row) = body.operands.get(first..first + count)
+                && row
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .any(|pair| pair[1].is_literal() && pair[1].kind == ValueKind::Integer)
+            {
+                return true;
+            }
+            i = inst.next;
+        }
+        false
+    }
+
+    fn pair_path_outcome(
+        &self,
+        p: BlockId,
+        into: BlockId,
+        query: (Value, Value, Type, ComparePredicate),
+        targets: (BlockId, BlockId),
+    ) -> BlockId {
+        let (vx, vy, ty, qpred) = query;
+        let (on_true, on_false) = targets;
+        if vx.is(ValueKind::None) || vy.is(ValueKind::None) {
+            return kNoId;
+        }
+        let body = &*self.c.body;
+        let cfg = &self.c.cfg;
+        if same_compare_value(&body.literals, ty, vx, vy) {
+            let dec = pair_decided_by(ComparePredicate::Eq, qpred);
+            if dec >= 0 {
+                return if dec != 0 { on_true } else { on_false };
+            }
+        }
+        let is_dec_of = |cand: Value, base: Value| -> bool {
+            if !cand.is(ValueKind::Temp) || cand.index < body.parameter_count {
+                return false;
+            }
+            let def = body.temps[cand.index as usize].def;
+            let Some(inst) = body.instructions.get(def as usize) else {
+                return false;
+            };
+            if inst.op != Opcode::Binary
+                || inst.r#type != ty
+                || !same_compare_value(&body.literals, ty, inst.ops[0], base)
+                || !inst.ops[1].is(ValueKind::Integer)
+            {
+                return false;
+            }
+            let lit = normalize_integer(ty, body.literals[inst.ops[1].index as usize]);
+            let neg1 = normalize_integer(
+                ty,
+                Literal {
+                    low: u64::MAX,
+                    high: u64::MAX,
+                },
+            );
+            (BinaryOp(inst.sub) == BinaryOp::Sub && lit.low == 1 && lit.high == 0)
+                || (BinaryOp(inst.sub) == BinaryOp::Add
+                    && lit.low == neg1.low
+                    && lit.high == neg1.high)
+        };
+        let mut reverse_idx = None;
+        let mut mask_nonzero = None;
+        if self.c.level >= 3 && ty.is_integer() && ty.kind() != TypeKind::I128 {
+            // Check (n - 1) - i <u n (from i <u n) and (any & (n - 1)) <u n (from n != 0).
+            for (cand, bound, flip) in [(vx, vy, false), (vy, vx, true)] {
+                if !cand.is(ValueKind::Temp) || cand.index < body.parameter_count {
+                    continue;
+                }
+                let def = body.temps[cand.index as usize].def;
+                let Some(inst) = body.instructions.get(def as usize) else {
+                    continue;
+                };
+                if inst.op != Opcode::Binary || inst.r#type != ty {
+                    continue;
+                }
+                if BinaryOp(inst.sub) == BinaryOp::Sub && is_dec_of(inst.ops[0], bound) {
+                    let mut idx = inst.ops[1];
+                    if idx.is(ValueKind::Temp) && idx.index >= body.parameter_count {
+                        let def = body.temps[idx.index as usize].def;
+                        let mut pi = body.blocks[into as usize].first;
+                        while pi != kNoId && body.instructions[pi as usize].op == Opcode::Phi {
+                            if pi == def {
+                                idx = phi_incoming(body, &body.instructions[pi as usize], p);
+                                break;
+                            }
+                            pi = body.instructions[pi as usize].next;
+                        }
+                    }
+                    if idx.is(ValueKind::Integer)
+                        && normalize_integer(ty, body.literals[idx.index as usize]).low == 0
+                    {
+                        mask_nonzero = Some((bound, flip));
+                    } else if !idx.is(ValueKind::None) {
+                        reverse_idx = Some((idx, bound, flip));
+                    }
+                    break;
+                }
+                if BinaryOp(inst.sub) == BinaryOp::And
+                    && (is_dec_of(inst.ops[0], bound) || is_dec_of(inst.ops[1], bound))
+                {
+                    mask_nonzero = Some((bound, flip));
+                    break;
+                }
+            }
+        }
+        let check_edge = |cur: BlockId, to: BlockId| -> i32 {
+            let last = body.blocks[cur as usize].last;
+            let Some(br) = body.instructions.get(last as usize) else {
+                return -1;
+            };
+            if br.op != Opcode::Branch
+                || br.ops[1].index == br.ops[2].index
+                || !br.ops[0].is(ValueKind::Temp)
+                || (br.ops[1].index != to && br.ops[2].index != to)
+            {
+                return -1;
+            }
+            let taken = br.ops[1].index == to;
+            let c = br.ops[0];
+            if c.index < body.parameter_count {
+                return -1;
+            }
+            let def = body.temps[c.index as usize].def;
+            let Some(cmp) = body.instructions.get(def as usize) else {
+                return -1;
+            };
+            if cmp.op != Opcode::Compare || cmp.r#type != ty {
+                return -1;
+            }
+            let fpred = if taken {
+                ComparePredicate(cmp.sub)
+            } else {
+                inverted(ComparePredicate(cmp.sub))
+            };
+            let (fa, fb) = (cmp.ops[0], cmp.ops[1]);
+            if same_compare_value(&body.literals, ty, fa, vx)
+                && same_compare_value(&body.literals, ty, fb, vy)
+            {
+                return pair_decided_by(fpred, qpred);
+            }
+            if same_compare_value(&body.literals, ty, fa, vy)
+                && same_compare_value(&body.literals, ty, fb, vx)
+            {
+                return pair_decided_by(swapped(fpred), qpred);
+            }
+            if let Some((idx, bound, flip)) = reverse_idx {
+                let idx_lt_bound = (same_compare_value(&body.literals, ty, fa, idx)
+                    && same_compare_value(&body.literals, ty, fb, bound)
+                    && fpred == ComparePredicate::Ult)
+                    || (same_compare_value(&body.literals, ty, fa, bound)
+                        && same_compare_value(&body.literals, ty, fb, idx)
+                        && fpred == ComparePredicate::Ugt);
+                if idx_lt_bound {
+                    let fact = if flip {
+                        ComparePredicate::Ugt
+                    } else {
+                        ComparePredicate::Ult
+                    };
+                    return pair_decided_by(fact, qpred);
+                }
+            }
+            if let Some((bound, flip)) = mask_nonzero {
+                let proves_nonzero = |lhs: Value, rhs: Value, p: ComparePredicate| -> bool {
+                    if !same_compare_value(&body.literals, ty, lhs, bound)
+                        || !rhs.is(ValueKind::Integer)
+                    {
+                        return false;
+                    }
+                    let v = normalize_integer(ty, body.literals[rhs.index as usize]).low;
+                    (v == 0 && matches!(p, ComparePredicate::Ne | ComparePredicate::Ugt))
+                        || (v != 0
+                            && matches!(
+                                p,
+                                ComparePredicate::Eq
+                                    | ComparePredicate::Uge
+                                    | ComparePredicate::Ugt
+                            ))
+                };
+                if proves_nonzero(fa, fb, fpred) || proves_nonzero(fb, fa, swapped(fpred)) {
+                    let fact = if flip {
+                        ComparePredicate::Ugt
+                    } else {
+                        ComparePredicate::Ult
+                    };
+                    return pair_decided_by(fact, qpred);
+                }
+            }
+            -1
+        };
+        let (mut cur, mut to) = (p, into);
+        for _ in 0..kFactDepth {
+            let dec = check_edge(cur, to);
+            if dec >= 0 {
+                return if dec != 0 { on_true } else { on_false };
+            }
+            let cur_preds = cfg.pred.row_slice(cur);
+            if cur_preds.len() != 1 {
+                break;
+            }
+            to = cur;
+            cur = cur_preds[0];
+        }
+        let mut d = p;
+        for _ in 0..kDominatorFactDepth {
+            if d == kNoId || (d as usize) >= cfg.block_count as usize {
+                break;
+            }
+            let d_preds = cfg.pred.row_slice(d);
+            if d_preds.len() == 1 {
+                let dec = check_edge(d_preds[0], d);
+                if dec >= 0 {
+                    return if dec != 0 { on_true } else { on_false };
+                }
+            }
+            let next = cfg.idom[d as usize];
+            if next == d {
+                break;
+            }
+            d = next;
+        }
+        kNoId
     }
 
     fn compare_path_outcome(
@@ -394,6 +691,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                         insts,
                         instructions: insts.slice(&body.instructions),
                         literals: body.literals.as_slice(),
+                        puns: self.c.level >= 3,
                     },
                     blocks: blks.slice(&body.blocks),
                     operands: body.operands.as_slice(),
@@ -455,6 +753,73 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
     // The candidate reads one block: each link is tested once where it
     // is followed and the record it names is kept by reference, so the
     // walk needs no index space of its own.
+    fn compared_phis(
+        instructions: &[Instruction],
+        first: InstId,
+        x: Value,
+        pair_rhs: Value,
+    ) -> Option<(InstId, InstId)> {
+        let mut x_phi = kNoId;
+        let mut pair_phi = kNoId;
+        let mut redefined = false;
+        let mut i = first;
+        while !redefined && let Some(inst) = instructions.get(i as usize) {
+            if inst.result == x.index {
+                if inst.op == Opcode::Phi {
+                    x_phi = i;
+                } else {
+                    redefined = true;
+                }
+            }
+            if pair_rhs.is(ValueKind::Temp) && inst.result == pair_rhs.index {
+                if inst.op == Opcode::Phi {
+                    pair_phi = i;
+                } else {
+                    redefined = true;
+                }
+            }
+            i = inst.next;
+        }
+        if redefined {
+            return None;
+        }
+
+        Some((x_phi, pair_phi))
+    }
+    fn tested_copy(&self, mut x: Value, first: InstId, tail: InstId) -> Value {
+        let body = &*self.c.body;
+        let instructions = &body.instructions;
+        let temps = &body.temps;
+        if x.is(ValueKind::Temp)
+            && x.index >= body.parameter_count
+            && let Some(tested) = temps.get(x.index as usize)
+            && let Some(copy) = instructions.get(tested.def as usize)
+            && copy.op == Opcode::Copy
+            && copy.ops[0].is(ValueKind::Temp)
+            && let Some(source) = temps.get(copy.ops[0].index as usize)
+            && value_bits(copy.r#type) != 0
+            && value_bits(source.r#type) == value_bits(copy.r#type)
+        {
+            // The test reads this block's copy of a value under another
+            // type (an integer field read as the pointer it holds). The
+            // value copied decides each edge, and the copy is made again
+            // on the edges that pass the test by.
+            let mut here = false;
+            let mut i = first;
+            while i != tail
+                && !here
+                && let Some(inst) = instructions.get(i as usize)
+            {
+                here = i == tested.def;
+                i = inst.next;
+            }
+            if here {
+                x = copy.ops[0];
+            }
+        }
+
+        x
+    }
     fn compare_candidate(&mut self, s: BlockId) -> Result<Option<CompareCandidate>, BadAlloc> {
         let body = &*self.c.body;
         let cfg = &self.c.cfg;
@@ -499,6 +864,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let mut x;
         let qbits;
         let query;
+        let mut pair_rhs = Value::none();
+        let mut pair_ty = Type::scalar(TypeKind::Void);
+        let mut pair_pred = ComparePredicate::Eq;
         if switching {
             x = term.ops[0];
             qbits = temps
@@ -617,35 +985,50 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 kind: ValueKind::Integer,
                 ..EMPTY
             };
-            qbits = value_bits(ctype);
-            if qbits == 0
-                || !x.is(ValueKind::Temp)
-                || (!bare
-                    && (!literal_constant_in(&body.literals, k, &mut kc)
-                        || kc.kind != ValueKind::Integer))
+            // A one-bit value holds zero or one, so a test of it for
+            // equality (or of the value itself) reads as the same test of
+            // a byte. The ordered tests of one bit are left alone.
+            qbits = if self.c.level >= 3
+                && ctype.kind() == TypeKind::I1
+                && (bare || pred == ComparePredicate::Eq || pred == ComparePredicate::Ne)
             {
+                8
+            } else {
+                value_bits(ctype)
+            };
+            if qbits == 0 || !x.is(ValueKind::Temp) {
                 return Ok(None);
             }
-            query = admitted(pred, kc.bits.low, qbits);
+            if !bare
+                && (!literal_constant_in(&body.literals, k, &mut kc)
+                    || kc.kind != ValueKind::Integer)
+            {
+                if self.c.level >= 2
+                    && !ctype.is_float()
+                    && ctype.kind() != TypeKind::I128
+                    && k.is(ValueKind::Temp)
+                    && x != k
+                {
+                    pair_rhs = k;
+                    pair_ty = ctype;
+                    pair_pred = pred;
+                    query = ValueSet::default();
+                } else {
+                    return Ok(None);
+                }
+            } else {
+                query = admitted(pred, kc.bits.low, qbits);
+            }
+        }
+        if !switching && self.c.level >= 3 && copied != 0 {
+            x = self.tested_copy(x, block.first, tail);
         }
         let on_true = if switching { kNoId } else { term.ops[1].index };
         let on_false = if switching { kNoId } else { term.ops[2].index };
-        let mut x_phi = kNoId;
-        let mut redefined = false;
-        let mut i = block.first;
-        while !redefined && let Some(inst) = instructions.get(i as usize) {
-            if inst.result == x.index {
-                if inst.op == Opcode::Phi {
-                    x_phi = i;
-                } else {
-                    redefined = true;
-                }
-            }
-            i = inst.next;
-        }
-        if redefined {
+        let Some((x_phi, pair_phi)) = Self::compared_phis(instructions, block.first, x, pair_rhs)
+        else {
             return Ok(None);
-        }
+        };
         let pred_offsets = cfg.pred.offsets();
         let preds_begin = *pred_offsets.get(s as usize).must();
         let preds_end = *pred_offsets.get(s as usize + 1).must();
@@ -659,6 +1042,10 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             x,
             qbits,
             query,
+            pair_rhs,
+            pair_phi,
+            pair_ty,
+            pair_pred,
             on_true,
             on_false,
             x_phi,
@@ -685,6 +1072,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     insts,
                     instructions: insts.slice(&body.instructions),
                     literals: &body.literals,
+                    puns: self.c.level >= 3,
                 },
                 cx,
                 f,
@@ -1375,11 +1763,15 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         &mut self,
         s: BlockId,
         redirects: &mut [(BlockId, BlockId)],
+        private_arm: bool,
     ) -> Result<bool, BadAlloc> {
         self.edits = self.edits.wrapping_add(1);
         if self.demoted == kDemotedBlocks {
             return Ok(false);
         }
+        // At -O3 a phi of the block may be what a successor's phi takes
+        // from it: bypass() reloads the slot for the edge it adds.
+        let join_inputs = private_arm || self.c.level >= 3;
         let body = &mut *self.c.body;
         let cfg = &self.c.cfg;
         for &p in cfg.pred.row_slice(s) {
@@ -1387,7 +1779,13 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 return Ok(false);
             }
         }
-        let mut computing = cfg.pred_count(s) == 2;
+        let mut phi_count = 0u32;
+        let mut pi = body.blocks[s as usize].first;
+        while pi != kNoId && body.instructions[pi as usize].op == Opcode::Phi {
+            phi_count += 1;
+            pi = body.instructions[pi as usize].next;
+        }
+        let mut computing = cfg.pred_count(s) == 2 && phi_count <= 2;
         let head = cfg.idom[s as usize];
         if computing {
             for &p in cfg.pred.row_slice(s) {
@@ -1433,11 +1831,23 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         let mut phis = Vec::new();
         let mut i = body.blocks[s as usize].first;
         while i != kNoId && body.instructions[i as usize].op == Opcode::Phi {
-            crate::compat::cpp_try!(vector::push(&mut phis, i));
+            // A direct input to a successor phi is still read on the join
+            // edge. Only values read beyond that edge need SSA repair when
+            // redirecting to a private arm without phis.
+            if !private_arm || self.read_past[body.instructions[i as usize].result as usize] != 0 {
+                vector::push(&mut phis, i)?;
+            }
             i = body.instructions[i as usize].next;
         }
         let mut uses = Vec::new();
-        let scan_ok = crate::compat::cpp_try!(Self::scan_phi_uses(body, cfg, s, &phis, &mut uses));
+        let scan_ok = crate::compat::cpp_try!(Self::scan_phi_uses(
+            body,
+            cfg,
+            s,
+            &phis,
+            &mut uses,
+            join_inputs
+        ));
         if !scan_ok {
             return Ok(false);
         }
@@ -1507,7 +1917,12 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                         Value::temp(body.instructions[id as usize].result);
                 }
             }
-            unlink_after(body, s, kNoId, i);
+            let prev = if private_arm {
+                previous_in_block(body, s, i)
+            } else {
+                kNoId
+            };
+            unlink_after(body, s, prev, i);
         }
         if split {
             self.c.invalidate_cfg();
@@ -1521,6 +1936,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         s: BlockId,
         phis: &[InstId],
         uses: &mut Vec<PhiUse>,
+        join_inputs: bool,
     ) -> Result<bool, BadAlloc> {
         let scan_ok = crate::compat::cpp_try!(IndexSpace::with3(
             cfg.block_count as usize,
@@ -1592,7 +2008,10 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                                         {
                                             if of_s(pair[1]) {
                                                 let from = pair[0].index;
-                                                if from == s
+                                                // When bypassing to a phi-free arm, this
+                                                // edge still leaves the original join;
+                                                // otherwise the bypass reloads the slot.
+                                                if (from == s && !join_inputs)
                                                     || b_raw == s
                                                     || blks.get(from).is_some_and(|fi| {
                                                         flags[fi] & BF_HANDLER != 0

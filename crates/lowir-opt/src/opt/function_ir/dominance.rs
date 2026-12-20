@@ -45,6 +45,9 @@ pub fn may_unwind(program: &Program, inst: &Instruction) -> bool {
     }
 }
 pub fn escaped_slots(body: &FunctionBody, any_index: bool) -> Result<Vec<u8>, BadAlloc> {
+    if body.slots.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut escaped = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut escaped, body.slots.len(), 0u8));
     let mut slot_of_vec = Vec::new();

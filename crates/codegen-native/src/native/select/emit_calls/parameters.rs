@@ -450,49 +450,7 @@ impl<'q> Selecting<'q> {
             // parameter vector.
             let parameters = &self.program().parameters;
             let first = signature.first_parameter as usize;
-            self.out().variadic = signature.boundary.arity == CAM_VARIADIC;
-            self.out().return_type = signature.result;
-            for p in 0..body.parameter_count as usize {
-                let defaults = AbiParam::default();
-                let mut param = AbiParam {
-                    name: parameters[first + p].name,
-                    r#type: parameters[first + p].r#type,
-                    first_part: self.output().parts.len() as u32,
-                    ..defaults
-                };
-                let arg = self.state_.entry_layout_.args[p];
-                param.part_count = arg.part_count;
-                for k in 0..arg.part_count {
-                    let part = self.state_.entry_layout_.parts[(arg.first_part + k) as usize];
-                    let abi = AbiPart {
-                        reg: part.reg,
-                        stack: if part.reg == kNoReg {
-                            (2 * self.stack_word() as i32).wrapping_add(part.stack)
-                        } else {
-                            0
-                        },
-                        r#type: if arg.part_count > 1 || parameters[first + p].r#type.is_object() {
-                            part_type(&part)
-                        } else {
-                            parameters[first + p].r#type.kind()
-                        },
-                    };
-                    crate::compat::cpp_try!(vector::push(&mut self.out().parts, abi,));
-                }
-                crate::compat::cpp_try!(vector::push(&mut self.out().params, param,));
-            }
-            if self.state_.entry_layout_.sret {
-                self.state_.sret_home_ = crate::compat::cpp_try!(self.frame_alloc(8, 8));
-                crate::compat::cpp_try!(self.emit2(
-                    Op::Store,
-                    TypeKind::Ptr,
-                    Operand::make_frame(self.state_.sret_home_),
-                    Operand::make_reg(RDI),
-                ));
-            }
-            if self.output().variadic {
-                self.state_.named_stack_ = self.state_.entry_layout_.stack_bytes;
-            }
+            self.emit_entry_layout()?;
             if self.output().variadic && !self.state_.i386_ {
                 crate::compat::cpp_try!(self.save_variadic_registers());
             }
@@ -592,6 +550,25 @@ impl<'q> Selecting<'q> {
                         crate::compat::cpp_try!(vector::push(&mut self.state_.moves_, load,));
                         self.state_.temps_[p].home = at;
                     } else if t.cls == VClass::Gpr {
+                        if !self.state_.i386_
+                            && self.state_.level_ >= 3
+                            && arg.part_count == 1
+                            && !ty.is_object()
+                            && ty.kind() != TypeKind::I128
+                            && self.state_.temps_[p].home == 0
+                        {
+                            self.state_.temps_[p].home = at;
+                            self.state_.temps_[p].flags |= TF_HOMED;
+                            let name =
+                                super::super::lowir_program_h::own_name_temp(&self.body().temps[p]);
+                            crate::compat::cpp_try!(self.add_binding(
+                                BindingKind::ParamSlot,
+                                name,
+                                at,
+                                ty,
+                            ));
+                            continue;
+                        }
                         let home = crate::compat::cpp_try!(self.home_of(p as u32));
                         let scratch = if self.state_.i386_ {
                             self.state_.select_scratch_
@@ -674,6 +651,60 @@ impl<'q> Selecting<'q> {
             }
             Ok(())
         }
+    }
+    fn emit_entry_layout(&mut self) -> Result<(), EmitError> {
+        let body = self.body();
+        let signature = self.signature();
+        // parameters_of(signature)[p], read as an index of the program's
+        // parameter vector.
+        let parameters = &self.program().parameters;
+        let first = signature.first_parameter as usize;
+
+        self.out().variadic = signature.boundary.arity == CAM_VARIADIC;
+        self.out().return_type = signature.result;
+        for p in 0..body.parameter_count as usize {
+            let defaults = AbiParam::default();
+            let mut param = AbiParam {
+                name: parameters[first + p].name,
+                r#type: parameters[first + p].r#type,
+                first_part: self.output().parts.len() as u32,
+                ..defaults
+            };
+            let arg = self.state_.entry_layout_.args[p];
+            param.part_count = arg.part_count;
+            for k in 0..arg.part_count {
+                let part = self.state_.entry_layout_.parts[(arg.first_part + k) as usize];
+                let abi = AbiPart {
+                    reg: part.reg,
+                    stack: if part.reg == kNoReg {
+                        (2 * self.stack_word() as i32).wrapping_add(part.stack)
+                    } else {
+                        0
+                    },
+                    r#type: if arg.part_count > 1 || parameters[first + p].r#type.is_object() {
+                        part_type(&part)
+                    } else {
+                        parameters[first + p].r#type.kind()
+                    },
+                };
+                crate::compat::cpp_try!(vector::push(&mut self.out().parts, abi,));
+            }
+            crate::compat::cpp_try!(vector::push(&mut self.out().params, param,));
+        }
+        if self.state_.entry_layout_.sret {
+            self.state_.sret_home_ = crate::compat::cpp_try!(self.frame_alloc(8, 8));
+            crate::compat::cpp_try!(self.emit2(
+                Op::Store,
+                TypeKind::Ptr,
+                Operand::make_frame(self.state_.sret_home_),
+                Operand::make_reg(RDI),
+            ));
+        }
+        if self.output().variadic {
+            self.state_.named_stack_ = self.state_.entry_layout_.stack_bytes;
+        }
+
+        Ok(())
     }
 
     fn save_variadic_registers(&mut self) -> Result<(), EmitError> {

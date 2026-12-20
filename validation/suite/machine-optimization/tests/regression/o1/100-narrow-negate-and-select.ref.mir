@@ -67,11 +67,7 @@ function @main
     call @negate [args=(rdi)]
     sext.i32 rax
     cmp.i64 rax, -5
-    je ^next
-
-  block ^bad
-    mov rax, 1
-    ret rax
+    jne ^bad
 
   block ^next
     mov rdi, -7
@@ -87,7 +83,11 @@ function @main
     call @below [args=(rsi,rdi)]
     zext.i8 rax
     cmp.i64 rax, 1
-    jne ^bad
+    je ^good
+
+  block ^bad
+    mov rax, 1
+    ret rax
 
   block ^good
     mov rax, 0

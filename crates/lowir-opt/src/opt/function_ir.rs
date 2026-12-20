@@ -750,8 +750,16 @@ pub fn inside_larger_object(
     offset: i64,
     bytes: u64,
 ) -> bool {
-    let signature = &program.signatures
-        [program.functions[program.symbols[function as usize].detail as usize].signature as usize];
+    let Some(sym) = program.symbols.get(function as usize) else {
+        return false;
+    };
+    if !super::lowir_program_h::is_function_kind(sym.kind) {
+        return false;
+    }
+    let Some(func) = program.functions.get(sym.detail as usize) else {
+        return false;
+    };
+    let signature = &program.signatures[func.signature as usize];
     if parameter >= signature.parameter_count || offset < 0 {
         return false;
     }
@@ -761,8 +769,16 @@ pub fn inside_larger_object(
     object > 4 && (offset as u64).wrapping_add(bytes) <= object
 }
 pub fn exclusive_result_bytes(program: &Program, function: SymbolId) -> u64 {
-    let signature = &program.signatures
-        [program.functions[program.symbols[function as usize].detail as usize].signature as usize];
+    let Some(sym) = program.symbols.get(function as usize) else {
+        return 0;
+    };
+    if !super::lowir_program_h::is_function_kind(sym.kind) {
+        return 0;
+    }
+    let Some(func) = program.functions.get(sym.detail as usize) else {
+        return 0;
+    };
+    let signature = &program.signatures[func.signature as usize];
     if signature.parameter_count == 0 {
         return 0;
     }
@@ -791,6 +807,165 @@ pub fn exclusive_result_apart(
             || other.is(ValueKind::Symbol)
             || (other.is(ValueKind::Temp) && other.index != 0 && other.index < parameters))
 }
+#[derive(Clone, Copy, Default)]
+pub struct NoaliasParams {
+    pub mask: u64,
+    pub has_wide: bool,
+}
+
+impl NoaliasParams {
+    #[inline(always)]
+    pub fn any(self) -> bool {
+        self.mask != 0 || self.has_wide
+    }
+}
+
+pub fn noalias_param_mask(program: &Program, function: SymbolId) -> NoaliasParams {
+    let sym = &program.symbols[function as usize];
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDefinition {
+        return NoaliasParams::default();
+    }
+    let sig = &program.signatures[program.functions[sym.detail as usize].signature as usize];
+    let params = program.parameter_list(sig);
+    let mut out = NoaliasParams::default();
+    for (idx, p) in params.iter().enumerate() {
+        if p.metadata.alias == super::ir_symbol_model_h::PALM_NOALIAS {
+            if idx < 64 {
+                out.mask |= 1u64 << idx;
+            } else {
+                out.has_wide = true;
+            }
+        }
+    }
+    out
+}
+
+#[inline(always)]
+pub fn noalias_parameter_apart_fast(
+    program: &Program,
+    function: SymbolId,
+    body: &FunctionBody,
+    noalias: NoaliasParams,
+    written: Value,
+    other: Value,
+    both_written: bool,
+) -> bool {
+    if !noalias.any()
+        || written == other
+        || written.is(ValueKind::None)
+        || other.is(ValueKind::None)
+    {
+        return false;
+    }
+    let w_derived = written.is(ValueKind::Temp) && written.index >= body.parameter_count;
+    let o_derived = other.is(ValueKind::Temp) && other.index >= body.parameter_count;
+    if !w_derived && !o_derived && !noalias.has_wide {
+        let is_na = |v: Value| -> bool {
+            v.is(ValueKind::Temp)
+                && v.index < body.parameter_count
+                && v.index < 64
+                && (noalias.mask & (1u64 << v.index)) != 0
+        };
+        let w_na = is_na(written);
+        let o_na = is_na(other);
+        if !w_na && !o_na {
+            return false;
+        }
+        let distinct = |cand: Value, param: Value| -> bool {
+            cand.is(ValueKind::Slot)
+                || (cand.is(ValueKind::Temp)
+                    && cand.index < body.parameter_count
+                    && cand.index != param.index)
+        };
+        if w_na && distinct(other, written) {
+            return true;
+        }
+        if both_written && o_na && distinct(written, other) {
+            return true;
+        }
+        return w_na && o_na;
+    }
+    noalias_parameter_apart(program, function, body, written, other, both_written)
+}
+
+pub fn noalias_parameter_apart(
+    program: &Program,
+    function: SymbolId,
+    body: &FunctionBody,
+    written: Value,
+    other: Value,
+    both_written: bool,
+) -> bool {
+    let sym = &program.symbols[function as usize];
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDefinition {
+        return false;
+    }
+    let sig = &program.signatures[program.functions[sym.detail as usize].signature as usize];
+    let params = program.parameter_list(sig);
+    let origin = |mut v: Value| -> Value {
+        for _ in 0..8 {
+            if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+                break;
+            }
+            let def = body.temps[v.index as usize].def;
+            if def == kNoId {
+                break;
+            }
+            let inst = &body.instructions[def as usize];
+            match inst.op {
+                Opcode::Copy | Opcode::Addr | Opcode::Index => v = inst.ops[0],
+                Opcode::Convert => {
+                    let cop = super::lowir_types_h::ConvertOp(inst.sub);
+                    if matches!(
+                        cop,
+                        super::lowir_types_h::ConvertOp::Trunc
+                            | super::lowir_types_h::ConvertOp::ZExt
+                    ) {
+                        v = inst.ops[0];
+                    } else {
+                        break;
+                    }
+                }
+                Opcode::Binary => {
+                    let bop = BinaryOp(inst.sub);
+                    if matches!(bop, BinaryOp::UShr | BinaryOp::Shr | BinaryOp::And)
+                        && inst.ops[1].is(ValueKind::Integer)
+                    {
+                        v = inst.ops[0];
+                    } else {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
+        v
+    };
+    let ow = origin(written);
+    let oo = origin(other);
+    if ow == oo || ow.is(ValueKind::None) || oo.is(ValueKind::None) {
+        return false;
+    }
+    let is_noalias_param = |v: Value| -> bool {
+        v.is(ValueKind::Temp)
+            && (v.index as usize) < params.len()
+            && params[v.index as usize].metadata.alias == super::ir_symbol_model_h::PALM_NOALIAS
+    };
+    let distinct_from_param = |cand: Value, param: Value| -> bool {
+        cand.is(ValueKind::Slot)
+            || (cand.is(ValueKind::Temp)
+                && cand.index < body.parameter_count
+                && cand.index != param.index)
+            || allocated(program, body, cand)
+    };
+    if is_noalias_param(ow) && distinct_from_param(oo, ow) {
+        return true;
+    }
+    if both_written && is_noalias_param(oo) && distinct_from_param(ow, oo) {
+        return true;
+    }
+    is_noalias_param(ow) && is_noalias_param(oo)
+}
 pub fn unkept_argument(program: &Program, call: &Instruction, k: u32) -> bool {
     call.op == Opcode::Call
         && call.flags & IF_SIGNATURE.0 == 0
@@ -799,6 +974,66 @@ pub fn unkept_argument(program: &Program, call: &Instruction, k: u32) -> bool {
         && call.ops[0].is(ValueKind::Symbol)
         && (call.ops[0].index as usize) < program.unkept_parameters.len()
         && ((program.unkept_parameters[call.ops[0].index as usize] >> k) & 1) != 0
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AliasArg0Builtin {
+    Copy,
+    Set,
+    Search,
+}
+pub fn alias_arg0_builtin(program: &Program, call: &Instruction) -> Option<AliasArg0Builtin> {
+    if call.op != Opcode::Call
+        || call.flags & IF_SIGNATURE.0 != 0
+        || call.extra_count == 0
+        || !call.ops[0].is(ValueKind::Symbol)
+    {
+        return None;
+    }
+    let sym = program.symbols.get(call.ops[0].index as usize)?;
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDeclaration {
+        return None;
+    }
+    match program.spelling_bytes(sym.name) {
+        b"memcpy" | b"memmove" | b"__cppgm_builtin_memcpy" | b"__cppgm_builtin_memmove" => {
+            Some(AliasArg0Builtin::Copy)
+        }
+        b"memset" | b"__cppgm_builtin_memset" => Some(AliasArg0Builtin::Set),
+        b"memchr" => Some(AliasArg0Builtin::Search),
+        _ => None,
+    }
+}
+pub fn builtin_unkept_mask(program: &Program, symbol: SymbolId) -> u64 {
+    let Some(sym) = program.symbols.get(symbol as usize) else {
+        return 0;
+    };
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDeclaration {
+        return 0;
+    }
+    if sym.metadata.facts.role == super::ir_symbol_model_h::SR_FREE_MEMORY {
+        return 1u64 << 0;
+    }
+    match program.spelling_bytes(sym.name) {
+        b"free" | b"strlen" | b"strnlen" => 1u64 << 0,
+        b"memcmp" | b"bcmp" | b"strcmp" | b"strncmp" => (1u64 << 0) | (1u64 << 1),
+        // Only the source operand (arg 1) is unkept without tracking the return value;
+        // arg 0 is returned by memcpy/memmove and tracked via alias_arg0_builtin.
+        b"memcpy" | b"memmove" | b"__cppgm_builtin_memcpy" | b"__cppgm_builtin_memmove" => {
+            1u64 << 1
+        }
+        _ => 0,
+    }
+}
+pub fn is_readonly_builtin(program: &Program, symbol: SymbolId) -> bool {
+    let Some(sym) = program.symbols.get(symbol as usize) else {
+        return false;
+    };
+    if sym.kind != super::lowir_program_h::SymbolKind::FunctionDeclaration {
+        return false;
+    }
+    matches!(
+        program.spelling_bytes(sym.name),
+        b"memcmp" | b"bcmp" | b"strcmp" | b"strncmp" | b"strlen" | b"strnlen" | b"memchr"
+    )
 }
 pub fn bounded_call_writes<'a>(
     program: &'a Program,

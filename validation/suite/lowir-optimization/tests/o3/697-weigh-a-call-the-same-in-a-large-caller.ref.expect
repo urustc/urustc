@@ -1,0 +1,10 @@
+# explicit-outcomes
+# The helper goes inline at the end of 1540 straight-line instructions as it
+# does in a short caller.
+none(call) in @long
+has(/binary xor i64/) in @long
+none(call) in @other
+# Eight of the ten copies outside the settled caller's loops fit the -O3
+# budget; two stay calls.
+count(/call i64 @wrap/) == 2 in @host
+count(/call void @sink/) == 8 in @host

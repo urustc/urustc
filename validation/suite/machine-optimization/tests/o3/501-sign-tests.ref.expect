@@ -1,0 +1,4 @@
+# explicit-outcomes
+# One comparison supplies both branches. Equivalent selections may
+# use fewer instructions.
+instructions <= 9 in @classify

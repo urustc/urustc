@@ -1,0 +1,211 @@
+declare global @__external_rtti_vtable____class_type_info [role=rtti_class, binding=strong, object=_ZTVN10__cxxabiv117__class_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+
+global @caught : i64 [binding=strong] = zero
+global @__typeinfo_name__struct_Low [storage=readonly, binding=weak, object=_ZTS3Low] = {
+  i8 51
+  i8 76
+  i8 111
+  i8 119
+  i8 0
+}
+global @__rtti_struct_Low [storage=readonly, binding=weak, object=_ZTI3Low] = {
+  ptr addr @__external_rtti_vtable____class_type_info + 16
+  ptr addr @__typeinfo_name__struct_Low
+}
+
+function @advance(%bodies : ptr, %scale : ptr) -> void [binding=strong, object=advance, no_inline=yes] {
+  block ^entry:
+    jump ^outer_body
+
+  block ^outer_body:
+    %t1 = phi i64 [^entry: 96, ^inner_body: %t10]
+    %t2 = phi i64 [^entry: 0, ^inner_body: %t11]
+    %t3 = phi i64 [^entry: 0, ^inner_body: %first]
+    %first = binary add i64 %t3, 1
+    %again = cmp ult i64 %first, 5
+    branch %again, ^loop_preheader_2, ^done
+
+  block ^loop_preheader_2:
+    %bi = index i8 [projection=array_element] %bodies, %t2
+    %mb0 = index inbounds i8 [projection=field] %bi, 56
+    %xb0 = load typed f64 %mb0
+    %t9 = vector fromf64 %xb0
+    %t10 = binary add i64 %t1, 96
+    %t11 = binary add i64 %t2, 96
+    %k = binary mul i64 %t3, 5
+    jump ^inner_body
+
+  block ^inner_body:
+    %t13 = phi i64 [^loop_preheader_2: %t1, ^inner_body: %t51]
+    %t14 = phi i64 [^inner_body: %j1, ^loop_preheader_2: %first]
+    %at = binary add i64 %k, %t14
+    %ps = index inbounds f64 [projection=array_element] %scale, %at
+    %s = load typed f64 %ps
+    %bj = index inbounds i8 [projection=array_element] %bodies, %t13
+    %ma0 = index inbounds i8 [projection=field] %bj, 56
+    %xa0 = load typed f64 %ma0
+    %va0 = index inbounds i8 [projection=field] %bi, 32
+    %xa1 = load typed f64 %bj
+    %t23 = load v128 %va0
+    %t24 = vector fromf64 %s
+    %t25 = vector pshufd %t24, 68
+    %t26 = vector fromf64 %xa0
+    %t27 = vector fromf64 %xa1
+    %t28 = vector unpcklpd %t26, %t27
+    %t29 = vector mulpd %t25, %t28
+    %t30 = vector subpd %t23, %t29
+    store v128 %t30, %va0
+    %ma2 = index inbounds i8 [projection=field] %bj, 8
+    %xa2 = load typed f64 %ma2
+    %da2 = binary mul f64 %s, %xa2
+    %va2 = index inbounds i8 [projection=field] %bi, 48
+    %oa2 = load typed f64 %va2
+    %na2 = binary sub f64 %oa2, %da2
+    store typed f64 %na2, %va2
+    %vb0 = index inbounds i8 [projection=field] %bj, 32
+    %xb1 = load typed f64 %bi
+    %t39 = vector fromf64 %xb1
+    %t40 = vector unpcklpd %t9, %t39
+    %t41 = vector mulpd %t25, %t40
+    %t42 = load v128 %vb0
+    %t43 = vector addpd %t41, %t42
+    store v128 %t43, %vb0
+    %mb2 = index inbounds i8 [projection=field] %bi, 8
+    %xb2 = load typed f64 %mb2
+    %db2 = binary mul f64 %s, %xb2
+    %vb2 = index inbounds i8 [projection=field] %bj, 48
+    %ob2 = load typed f64 %vb2
+    %nb2 = binary add f64 %db2, %ob2
+    store typed f64 %nb2, %vb2
+    %j1 = binary add i64 %t14, 1
+    %t51 = binary add i64 %t13, 96
+    %t52 = cmp ult i64 %j1, 5
+    branch %t52, ^inner_body, ^outer_body
+
+  block ^done:
+    return void
+}
+function @blowup(%n : i64) -> void [binding=strong, object=blowup] {
+  block ^entry:
+    %e = call ptr @__external_runtime____cxa_allocate_exception(8)
+    store typed i64 %n, %e
+    %info = addr @__rtti_struct_Low
+    call void @__external_runtime____cxa_throw(%e, %info, 0)
+    unreachable
+}
+function @attempt(%n : i64) -> void [binding=strong, object=attempt] {
+  block ^entry:
+    eh_try ^catch_dispatch
+    %e_1 = call ptr @__external_runtime____cxa_allocate_exception(8)
+    store typed i64 %n, %e_1
+    %info_2 = addr @__rtti_struct_Low
+    call void @__external_runtime____cxa_throw(%e_1, %info_2, 0)
+    unreachable
+
+  block ^catch_dispatch:
+    eh_catch @__rtti_struct_Low, 1
+    %x = exception ptr
+    %sel = exception_selector i32
+    %mine = cmp eq i32 %sel, 1
+    branch %mine, ^catch_body, ^catch_next
+
+  block ^catch_body:
+    %obj = call ptr @__external_runtime____cxa_begin_catch(%x)
+    eh_cleanup ^catch_cleanup
+    %value = load typed i64 %obj
+    %old = load typed i64 @caught
+    %sum = binary add i64 %value, %old
+    store typed i64 %sum, @caught
+    eh_end
+    call void @__external_runtime____cxa_end_catch()
+    return void
+
+  block ^catch_cleanup:
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    resume
+
+  block ^catch_next:
+    resume
+}
+function @sparse_rows(%vals : ptr, %inds : ptr, %counts : ptr, %x : ptr, %y : ptr, %n : i64) -> void [binding=strong, object=sparse_rows, no_inline=yes] {
+  block ^entry:
+    branch %n, ^outer_body, ^done
+
+  block ^outer_body:
+    %t1 = phi i64 [^outer_step: %i1, ^entry: 0]
+    %pv = index ptr %vals, %t1
+    %row = load ptr %pv
+    %pi = index ptr %inds, %t1
+    %cols = load ptr %pi
+    %pc = index i64 %counts, %t1
+    %len = load i64 %pc
+    branch %len, ^loop_preheader_2, ^outer_step
+
+  block ^loop_preheader_2:
+    %t8 = binary and i64 %len, -2
+    branch %t8, ^unrolled_3, ^wide_tail_5
+
+  block ^unrolled_3:
+    %t9 = phi f64 [^unrolled_3: %t26, ^loop_preheader_2: 0]
+    %t10 = phi i64 [^unrolled_3: %t27, ^loop_preheader_2: 0]
+    %t11 = index f64 %row, %t10
+    %t12 = load f64 %t11
+    %t13 = index i64 %cols, %t10
+    %t14 = load i64 %t13
+    %t15 = index f64 %x, %t14
+    %t16 = load f64 %t15
+    %t17 = binary mul f64 %t12, %t16
+    %t18 = binary add f64 %t9, %t17
+    %t19 = index f64 %t11, 1
+    %t20 = load f64 %t19
+    %t21 = index i64 %t13, 1
+    %t22 = load i64 %t21
+    %t23 = index f64 %x, %t22
+    %t24 = load f64 %t23
+    %t25 = binary mul f64 %t20, %t24
+    %t26 = binary add f64 %t18, %t25
+    %t27 = binary add i64 %t10, 2
+    %t28 = cmp ne i64 %t8, %t27
+    branch %t28, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t29 = cmp ult i64 %t27, %len
+    branch %t29, ^wide_tail_5, ^outer_step
+
+  block ^wide_tail_5:
+    %t30 = phi f64 [^loop_preheader_2: 0, ^loop_exit_4: %t26]
+    %t31 = phi i64 [^loop_preheader_2: 0, ^loop_exit_4: %t27]
+    jump ^inner_body
+
+  block ^inner_body:
+    %t32 = phi f64 [^inner_body: %acc, ^wide_tail_5: %t30]
+    %t33 = phi i64 [^inner_body: %j1, ^wide_tail_5: %t31]
+    %pe = index f64 %row, %t33
+    %v = load f64 %pe
+    %pk = index i64 %cols, %t33
+    %k = load i64 %pk
+    %px = index f64 %x, %k
+    %xv = load f64 %px
+    %prod = binary mul f64 %v, %xv
+    %acc = binary add f64 %prod, %t32
+    %j1 = binary add i64 %t33, 1
+    %t43 = cmp ult i64 %j1, %len
+    branch %t43, ^inner_body, ^outer_step
+
+  block ^outer_step:
+    %t44 = phi f64 [^outer_body: 0, ^inner_body: %acc, ^loop_exit_4: %t26]
+    %py = index f64 %y, %t1
+    store f64 %t44, %py
+    %i1 = binary add i64 %t1, 1
+    %t47 = cmp ult i64 %i1, %n
+    branch %t47, ^outer_body, ^done
+
+  block ^done:
+    return void
+}

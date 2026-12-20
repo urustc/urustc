@@ -85,6 +85,7 @@ pub struct UnwindFacts {
     pub push_end: u32,
     pub frame_end: u32,
     pub frameless: bool,
+    pub cold_entry: bool,
     pub reserve: u32,
     pub reserve_end: u32,
     pub saves: Vec<unwind_facts::Save>,
@@ -163,6 +164,8 @@ pub struct X86CodeOptions {
     pub regparm: u8,
     pub stack_alignment: u8,
     pub code16gcc: bool,
+    pub split_cold_blocks: bool,
+    pub rodata_jump_tables: bool,
 }
 
 impl Default for X86CodeOptions {
@@ -181,6 +184,8 @@ impl Default for X86CodeOptions {
             regparm: 0,
             stack_alignment: 16,
             code16gcc: false,
+            split_cold_blocks: false,
+            rodata_jump_tables: false,
         }
     }
 }
@@ -204,14 +209,15 @@ pub struct FunctionEmitter {
     pub(crate) red_zone_: bool,    // true
     pub(crate) code_options_: X86CodeOptions,
     pub(crate) unwind_: UnwindFacts,
-    pub(crate) terminal_: u32,       // 0
-    pub(crate) dynamic_stack_: bool, // false
-    pub(crate) omit_fp_: bool,       // false
-    pub(crate) calls_out_: bool,     // false
-    pub(crate) save_shift_: i32,     // 0
-    pub(crate) frame_top_: i32,      // 0
-    pub(crate) rsp_shift_: i32,      // 0
-    pub(crate) terminal_used_: bool, // false
+    pub(crate) terminal_: u32,         // 0
+    pub(crate) dynamic_stack_: bool,   // false
+    pub(crate) omit_fp_: bool,         // false
+    pub(crate) v128_int_domain_: bool, // false
+    pub(crate) calls_out_: bool,       // false
+    pub(crate) save_shift_: i32,       // 0
+    pub(crate) frame_top_: i32,        // 0
+    pub(crate) rsp_shift_: i32,        // 0
+    pub(crate) terminal_used_: bool,   // false
     pub(crate) short_: Vec<u8>,
     pub(crate) branch_offset_: Vec<i32>,
     pub(crate) branch_label_: Vec<u32>,
@@ -236,11 +242,30 @@ pub struct FunctionEmitter {
     pub(crate) inst_index_: u32,  // 0
     pub(crate) carries_: Vec<function_emitter::Carry>,
     pub(crate) temp_homes_: Vec<i32>,
-    pub(crate) pending_copy_: Reg, // kNoReg
+    pub(crate) pending_copy_: Reg,    // kNoReg
+    pub(crate) scratch_imm_reg_: Reg, // kNoReg
+    pub(crate) scratch_imm_val_: i64, // 0
     pub(crate) next_emitted_: Vec<u32>,
     pub(crate) chain_end_: Vec<u32>,
     pub(crate) chain_: Vec<u32>,
     pub(crate) tables_: Vec<function_emitter::PendingTable>,
+    pub(crate) split_cold_for_fn_: bool,
+    pub(crate) split_active_: bool,
+    pub(crate) split_cold_pass_: bool,
+    pub(crate) rodata_tables_active_: bool,
+    pub(crate) split_block_: u32,
+    pub(crate) hot_local_sym_: u32,
+    pub(crate) cold_sym_: u32,
+    pub(crate) cold_start_: u64,
+    pub(crate) cold_end_: u64,
+    pub(crate) cold_unwind_: UnwindFacts,
+    pub(crate) hot_block_offsets_: Vec<u64>,
+    pub(crate) cold_block_offsets_: Vec<u64>,
+    pub(crate) hot_to_cold_fixups_: Vec<(usize, u32)>,
+    pub(crate) table_syms_: Vec<u32>,
+    pub(crate) table_cursor_: usize,
+    pub(crate) rodata_tables_: Vec<function_emitter::PendingTable>,
+    pub(crate) label_block_: Vec<u32>,
 }
 
 /// The FunctionEmitter while it emits one Function for `'q`. `begin` moves
@@ -275,6 +300,25 @@ impl FunctionEmitter {
     }
     pub fn set_red_zone(&mut self, enabled: bool) {
         self.red_zone_ = enabled;
+    }
+    pub fn set_split_cold_for_fn(&mut self, enabled: bool) {
+        self.split_cold_for_fn_ = enabled;
+    }
+    pub fn hot_local_symbol(&self) -> u32 {
+        self.hot_local_sym_
+    }
+    pub fn cold_fragment_bounds(&self) -> Option<(u32, u64, u64)> {
+        if self.cold_sym_ != crate::lowir_instruction_h::kNoId {
+            Some((self.cold_sym_, self.cold_start_, self.cold_end_))
+        } else {
+            None
+        }
+    }
+    pub fn take_cold_unwind(&mut self) -> UnwindFacts {
+        std::mem::take(&mut self.cold_unwind_)
+    }
+    pub fn restore_cold_unwind(&mut self, facts: UnwindFacts) {
+        self.cold_unwind_ = facts;
     }
     // The source reads the target of its bound image; here the image is
     // passed (see the emission inputs).

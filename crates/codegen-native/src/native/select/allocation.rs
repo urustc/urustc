@@ -585,6 +585,28 @@ impl<'q> Selecting<'q> {
             }
         }
         let shares = |s: usize| !owner.is_empty() && owner[s] != kNoId && owner[s] != s as u32;
+        // The address one past the end of a slot (the end of an iteration
+        // over it) names no byte of the slot, and the frame passes would
+        // take it for the neighbouring object, so such an address used to
+        // pin the whole frame.  A spare word after the slot keeps the
+        // address inside the slot's own object.
+        let mut spare = Vec::new();
+        vector::resize(&mut spare, body.slots.len(), 0u8)?;
+        if self.state_.level_ >= 3 {
+            for expr in &self.state_.addrs_ {
+                let s = expr.base as usize;
+                if expr.kind != AddrKind::Frame
+                    || s >= body.slots.len()
+                    || self.state_.slot_state_[s] != SS_NORMAL
+                    || expr.disp as u64 != slot_bytes(body.slots[s].r#type)?
+                {
+                    continue;
+                }
+                spare[if shares(s) { owner[s] as usize } else { s }] = 1;
+            }
+        }
+        self.state_.slot_room_.clear();
+        vector::resize(&mut self.state_.slot_room_, body.slots.len(), 0u64)?;
         let over_aligned = |this: &Self, s: usize| -> Result<bool, Error> {
             Ok(this.output().aligned_base != 0
                 && crate::compat::cpp_try!(value_align(body.slots[s].r#type)) > 16)
@@ -626,12 +648,17 @@ impl<'q> Selecting<'q> {
             } else if crate::compat::cpp_try!(over_aligned(self, s)) {
                 self.state_.slot_offset_[s] += self.output().aligned_disp;
             } else {
+                let mut bytes = if leads {
+                    shared_bytes[s]
+                } else {
+                    slot_bytes(ty)?
+                };
+                if spare[s] != 0 {
+                    bytes = super::operands_cpp::spare_word_room(bytes);
+                    self.state_.slot_room_[s] = bytes;
+                }
                 self.state_.slot_offset_[s] = crate::compat::cpp_try!(self.frame_alloc(
-                    if leads {
-                        shared_bytes[s]
-                    } else {
-                        slot_bytes(ty)?
-                    },
+                    bytes,
                     if leads {
                         shared_align[s]
                     } else {
@@ -645,6 +672,12 @@ impl<'q> Selecting<'q> {
                 self.state_.slot_offset_[s],
                 ty,
             ));
+        }
+        // The slots that share an object share its spare word.
+        for (s, &lead) in owner.iter().enumerate() {
+            if lead != kNoId && lead != s as u32 && self.state_.slot_state_[s] == SS_NORMAL {
+                self.state_.slot_room_[s] = self.state_.slot_room_[lead as usize];
+            }
         }
         let program = self.program();
         if let Some(debug) = program.debug.get()

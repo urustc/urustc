@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Preserve wide 64-bit integer literals materialized via Copy in registers at
+# O3 instead of aliasing them back into repeated ALU immediates, while still
+# folding small 32-bit-encodable literals.
+count(/9187201950435737471/) == 1 in @hold_wide_pair
+count(/-9187201950435737472/) == 1 in @hold_wide_pair
+count(/, 42/) >= 1 in @small_imm_still_folded
+none(/mov .*, 42/) in @small_imm_still_folded

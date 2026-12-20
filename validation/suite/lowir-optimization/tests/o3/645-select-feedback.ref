@@ -1,0 +1,86 @@
+function @count(%start : ptr, %end : ptr, %limit : u8) -> u32 [no_inline=yes] {
+  block ^entry:
+    %done = cmp eq ptr %start, %end
+    branch %done, ^exit, ^read
+
+  block ^read:
+    %t2 = phi ptr [^loop_preheader_6: %next, ^entry: %start]
+    %t3 = phi u32 [^loop_preheader_6: %t11, ^entry: 0]
+    %v = load u8 %t2
+    %error = cmp eq u8 %v, 255
+    branch %error, ^fail, ^valid
+
+  block ^fail:
+    return u32 99
+
+  block ^valid:
+    %zero = cmp eq u8 %v, 0
+    branch %zero, ^loop_preheader_6, ^compare
+
+  block ^compare:
+    %plus = binary add u32 %t3, 1
+    %t8 = cmp ult u8 %v, %limit
+    %t9 = select u32 %t8, %plus, %t3
+    jump ^loop_preheader_6
+
+  block ^exit:
+    %t10 = phi u32 [^entry: 0, ^loop_preheader_6: %t11]
+    return u32 %t10
+
+  block ^loop_preheader_6:
+    %t11 = phi u32 [^valid: %t3, ^compare: %t9]
+    %next = index u8 %t2, 1
+    %t13 = cmp eq ptr %end, %next
+    branch %t13, ^exit, ^read
+}
+function @walk(%start : ptr, %end : ptr) -> u32 [no_inline=yes] {
+  block ^entry:
+    %done = cmp eq ptr %start, %end
+    branch %done, ^exit, ^read
+
+  block ^read:
+    %t2 = phi ptr [^loop_preheader_4: %t9, ^entry: %start]
+    %t3 = phi u32 [^loop_preheader_4: %inc, ^entry: 0]
+    %v = load u8 %t2
+    %next = index u8 %t2, 1
+    %take = cmp eq u8 %v, 0
+    branch %take, ^skip, ^loop_preheader_4
+
+  block ^skip:
+    %far = index u8 %t2, 2
+    jump ^loop_preheader_4
+
+  block ^exit:
+    %t8 = phi u32 [^entry: 0, ^loop_preheader_4: %inc]
+    return u32 %t8
+
+  block ^loop_preheader_4:
+    %t9 = phi ptr [^skip: %far, ^read: %next]
+    %t10 = cmp eq ptr %end, %t9
+    %inc = binary add u32 %t3, 1
+    branch %t10, ^exit, ^read
+}
+function @main() -> i32 [role=entry] {
+  slot $data : obj<4x4>
+
+  block ^entry:
+    %start = addr $data
+    %end = index u8 %start, 4
+    store u32 67305984, %start
+    %all = call u32 @count(%start, %end, 5)
+    %few = call u32 @count(%start, %end, 3)
+    %empty = call u32 @count(%end, %end, 7)
+    %visits = call u32 @walk(%start, %end)
+    store u8 255, %start
+    %error = call u32 @count(%start, %end, 5)
+    %bad = binary xor u32 %error, 99
+    %a = binary xor u32 %all, 3
+    %b = binary xor u32 %few, 1
+    %c = binary xor u32 %visits, 3
+    %ab = binary or u32 %a, %b
+    %cd = binary or u32 %empty, %c
+    %results = binary or u32 %ab, %cd
+    %fail = binary or u32 %bad, %results
+    %status = copy i32 %fail
+    return i32 %status
+}

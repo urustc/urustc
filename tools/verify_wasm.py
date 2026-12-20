@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -28,16 +29,16 @@ def release_inputs(package, inputs):
     # manifest, bundle and individual paths and hashes before unpacking.
     subprocess.run([sys.executable, package / 'unpack_wasi_inputs.py', package, inputs], check=True)
     expected = {row['source']: row['sha256'] for row in provenance['compilation']}
-    return manifest, expected
+    # Provenance also covers the course tools, which have extra sources.
+    return manifest, {source: expected[source] for source in manifest['sources']}
 
 
-def reproduce(args, directory):
-    inputs = directory / 'inputs'
-    manifest, expected = release_inputs(args.package, inputs)
-    (inputs / 'w1').mkdir()
-    module = directory / 'compiler.cwasm'
+def build(args, inputs, manifest, compiler, expected=None):
+    outputs = inputs / 'w1'
+    outputs.mkdir()
+    module = inputs.parent / 'compiler.cwasm'
     stack = ['-W', 'max-wasm-stack=8388608']
-    subprocess.run([args.wasmtime, 'compile', *stack, args.compiler, '-o', module], check=True)
+    subprocess.run([args.wasmtime, 'compile', *stack, compiler, '-o', module], check=True)
     # The precompiled file is private to this run and was just produced by
     # the same Wasmtime executable. Only the input tree is visible to WASI.
     command = [args.wasmtime, 'run', '--allow-precompiled', *stack, '--dir', f'{inputs}::.',
@@ -45,10 +46,9 @@ def reproduce(args, directory):
 
     def compile_object(source):
         output = 'w1/' + source.replace('/', '__') + '.o'
-        # The frozen compiler predates LowIR function merging at -O3.
-        subprocess.run([*command, '-fno-merge-functions', '-c', source, '-o', output],
+        subprocess.run([*command, '-c', source, '-o', output],
                        cwd=inputs, check=True)
-        if digest(inputs / output) != expected[source]:
+        if expected is not None and digest(inputs / output) != expected[source]:
             raise ValueError(f'Object mismatch for {source}')
         return output
 
@@ -57,10 +57,25 @@ def reproduce(args, directory):
         objects = list(pool.map(compile_object, manifest['sources']))
     target = 'w1/cppgm.wasm'
     subprocess.run([*command, *objects, *manifest['link_flags'], '-o', target], cwd=inputs, check=True)
-    actual = digest(inputs / target)
+    return inputs / target
+
+
+def reproduce(args, directory):
+    inputs = directory / 'inputs'
+    manifest, expected = release_inputs(args.package, inputs)
+    if len(manifest['sources']) != len(expected) or set(manifest['sources']) != set(expected):
+        raise ValueError('WASI source list differs from release provenance')
+    seed = build(args, inputs, manifest, args.compiler)
+    print(f'Rust-seeded cppgm.wasm ({digest(seed)})', flush=True)
+    # The next compiler must read the same sources and produce fresh files.
+    compiler = directory / 'seed.wasm'
+    seed.rename(compiler)
+    shutil.rmtree(inputs / 'w1')
+    rebuilt = build(args, inputs, manifest, compiler, expected)
+    actual = digest(rebuilt)
     if actual != digest(args.package / 'bin/cppgm.wasm'):
         raise ValueError(f'Linked compiler mismatch, got {actual}')
-    print(f'{len(objects)} objects and linked cppgm.wasm matched ({actual})')
+    print(f'{len(expected)} objects and linked cppgm.wasm matched ({actual})')
 
 
 def main():

@@ -5,7 +5,7 @@ use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use super::passes_h::{FunctionContext, HeldBody, HeldFunction, PassFunction};
 use super::scalar_fold_h::normalize_integer;
-use super::target_model_h::is_aarch64;
+use super::target_model_h::{is_aarch64, is_i386, is_wasm};
 use crate::compat::{BadAlloc, ordered_map::OrderedMap, vector};
 
 // The body's instructions read in place: indexing this view with a chain id
@@ -291,19 +291,43 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         // element references or iterators.
         let cut = self.body().instructions[id as usize];
         let (mut bits, mut width, mut count, mut word) = (0, 0, 0, Value::none());
-        if !self.cut_of(&cut, &mut bits, &mut width, &mut count, &mut word)?
-            || self.producer(word).is_none()
-            || self.producer(word).unwrap().op != Opcode::Phi
-            || self.readers(word)? != 1
-        {
+        if !self.cut_of(&cut, &mut bits, &mut width, &mut count, &mut word)? {
             return Ok(false);
         }
-        let wide = convert_source_type(&cut);
-        let phi_id = self.body().temps[word.index as usize].def;
-        let phi = self.body().instructions[phi_id as usize];
-        if phi.r#type != wide || phi.extra_count == 0 || phi.extra_count > 2 * kFieldPhiInputs {
+        let Some(phi) = self.producer(word) else {
+            return Ok(false);
+        };
+        if phi.op != Opcode::Phi || self.readers(word)? != 1 {
             return Ok(false);
         }
+        // A chain of joins can carry a whole word to a single field
+        // access. Validate the whole tree before rewriting any of it,
+        // charging every incoming edge against the same input limit.
+        let mut inputs = kFieldPhiInputs;
+        if !self.projectable_phi(&phi, convert_source_type(&cut), bits, &mut inputs)? {
+            return Ok(false);
+        }
+        let made = self.project_phi(word, &cut, bits, width, count)?;
+        let mut copy = make_instruction(Opcode::Copy, cut.r#type);
+        copy.result = cut.result;
+        copy.ops[0] = Value::temp(self.body().instructions[made as usize].result);
+        copy.location = cut.location;
+        copy.next = self.body().instructions[id as usize].next;
+        self.body_mut().instructions[id as usize] = copy;
+        Ok(true)
+    }
+    fn projectable_phi(
+        &mut self,
+        phi: &Instruction,
+        wide: Type,
+        bits: u32,
+        inputs: &mut u32,
+    ) -> Result<bool, BadAlloc> {
+        let edges = phi.extra_count / 2;
+        if phi.r#type != wide || edges == 0 || edges > *inputs {
+            return Ok(false);
+        }
+        *inputs -= edges;
         for k in (0..phi.extra_count.saturating_sub(1)).step_by(2) {
             let body = self.body();
             let end = body.instructions[body.blocks
@@ -323,6 +347,12 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 return Ok(false);
             }
             let d = d.unwrap();
+            if d.op == Opcode::Phi {
+                if !self.projectable_phi(&d, wide, bits, inputs)? {
+                    return Ok(false);
+                }
+                continue;
+            }
             let joined = d.op == Opcode::Binary
                 && d.r#type == wide
                 && (BinaryOp(d.sub) == BinaryOp::Or || BinaryOp(d.sub) == BinaryOp::Shl);
@@ -331,6 +361,19 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                 return Ok(false);
             }
         }
+        Ok(true)
+    }
+    fn project_phi(
+        &mut self,
+        word: Value,
+        cut: &Instruction,
+        bits: u32,
+        width: u32,
+        count: u64,
+    ) -> Result<InstId, BadAlloc> {
+        let wide = convert_source_type(cut);
+        let phi_id = self.body().temps[word.index as usize].def;
+        let phi = self.body().instructions[phi_id as usize];
         let mut pairs = Vec::new();
         for k in (0..phi.extra_count.saturating_sub(1)).step_by(2) {
             let pred = self.body().operands[(phi.extra_first + k) as usize].index;
@@ -350,6 +393,14 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                             },
                         ),
                     )?,
+                )?;
+                continue;
+            }
+            if self.producer(v).is_some_and(|d| d.op == Opcode::Phi) {
+                let narrow = self.project_phi(v, cut, bits, width, count)?;
+                vector::push(
+                    &mut pairs,
+                    Value::temp(self.body().instructions[narrow as usize].result),
                 )?;
                 continue;
             }
@@ -403,16 +454,37 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         narrow.extra_first = append_operands(self.body_mut(), &pairs, pairs.len() as u32)?;
         narrow.extra_count = pairs.len() as u32;
         let mut at = phi_id;
-        let made = self.emit(self.block_of[phi_id as usize], &mut at, &narrow)?;
-        let mut copy = make_instruction(Opcode::Copy, cut.r#type);
-        copy.result = cut.result;
-        copy.ops[0] = Value::temp(self.body().instructions[made as usize].result);
-        copy.location = cut.location;
-        copy.next = self.body().instructions[id as usize].next;
-        self.body_mut().instructions[id as usize] = copy;
-        Ok(true)
+        self.emit(self.block_of[phi_id as usize], &mut at, &narrow)
     }
-    fn field_cut(&mut self, id: InstId) -> Result<bool, BadAlloc> {
+    // Masks and truncations can request the same field from one load.
+    // Share that read before sinking, even if a later write keeps it
+    // ahead of the branch. Different signedness needs a different type.
+    fn read_field(
+        &mut self,
+        at: InstId,
+        count: u64,
+        ty: Type,
+        shared: bool,
+    ) -> Result<Value, BadAlloc> {
+        let key = (u64::from(at) << 16) | (count << 8) | u64::from(ty.kind().0);
+        if shared && let Some(v) = self.fields.find(&key) {
+            return Ok(v);
+        }
+        let loaded = self.body().instructions[at as usize];
+        let block = self.block_of[at as usize];
+        let mut prev = at;
+        let mut load = make_instruction(Opcode::Load, ty);
+        load.ops[0] =
+            self.displaced(block, &mut prev, loaded.ops[0], count / 8, loaded.location)?;
+        load.location = loaded.location;
+        let made = self.emit(block, &mut prev, &load)?;
+        let narrow = Value::temp(self.body().instructions[made as usize].result);
+        if shared {
+            self.fields.insert(key, narrow, false)?;
+        }
+        Ok(narrow)
+    }
+    fn field_cut(&mut self, id: InstId, branches: bool) -> Result<bool, BadAlloc> {
         // loaded and cut are snapshots before any fallible append. The
         // replacement reloads the current link.
         let cut = self.body().instructions[id as usize];
@@ -420,21 +492,31 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         if !self.cut_of(&cut, &mut bits, &mut width, &mut count, &mut word)? {
             return Ok(false);
         }
-        let loaded = self.word_load(word, bits);
-        if loaded.is_none() || self.readers(word)? != 1 {
+        let Some(loaded) = self.word_load(word, bits) else {
             return Ok(false);
-        }
-        let loaded = loaded.unwrap();
+        };
         let address = loaded.ops[0];
-        let location = loaded.location;
         let at = self.body().temps[word.index as usize].def;
         let block = self.block_of[at as usize];
-        let mut prev = at;
-        let mut load = make_instruction(Opcode::Load, cut.r#type);
-        load.ops[0] = self.displaced(block, &mut prev, address, count / 8, location)?;
-        load.location = location;
-        let made = self.emit(block, &mut prev, &load)?;
-        let narrow = Value::temp(self.body().instructions[made as usize].result);
+        let shared = self.readers(word)? != 1;
+        if shared {
+            // Different arms can read different fields of a returned word.
+            // Expose those loads at the same point as the whole word. The
+            // sinking pass checks clobbers before moving any of them.
+            if !branches || bits != 64 || self.block_of[id as usize] == block {
+                return Ok(false);
+            }
+            let body = self.body();
+            let end = body.blocks[block as usize].last;
+            if body.instructions[end as usize].op != Opcode::Branch {
+                return Ok(false);
+            }
+            let addr = super::loops_cpp::locate(body, address);
+            if !addr.known || !addr.root.is(ValueKind::Slot) {
+                return Ok(false);
+            }
+        }
+        let narrow = self.read_field(at, count, cut.r#type, shared)?;
         let mut copy = make_instruction(Opcode::Copy, cut.r#type);
         copy.result = cut.result;
         copy.ops[0] = narrow;
@@ -474,28 +556,14 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
             || count % 8 != 0
             || count + u64::from(width) > u64::from(bits)
             || width >= bits
-            || (is_aarch64(self.c.context().program().target) && self.readers(word)? > 1)
+            || (((count == 0 && self.c.context().level >= 2)
+                || is_aarch64(self.c.context().program().target))
+                && self.readers(word)? > 1)
         {
             return Ok(false);
         }
-        let loaded = loaded.unwrap();
         let at = self.body().temps[word.index as usize].def;
-        let key = (u64::from(at) << 16) | (count << 8) | u64::from(width);
-        let narrow = if let Some(v) = self.fields.find(&key) {
-            v
-        } else {
-            let address = loaded.ops[0];
-            let location = loaded.location;
-            let block = self.block_of[at as usize];
-            let mut prev = at;
-            let mut load = make_instruction(Opcode::Load, Self::field_type(width));
-            load.ops[0] = self.displaced(block, &mut prev, address, count / 8, location)?;
-            load.location = location;
-            let made = self.emit(block, &mut prev, &load)?;
-            let narrow = Value::temp(self.body().instructions[made as usize].result);
-            self.fields.insert(key, narrow, false)?;
-            narrow
-        };
+        let narrow = self.read_field(at, count, Self::field_type(width), true)?;
         let out = &mut self.body_mut().instructions[id as usize];
         out.op = Opcode::Convert;
         out.sub = ConvertOp::ZExt.0;
@@ -801,34 +869,159 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
         out.ops[1] = address;
         Ok(true)
     }
-    fn run(&mut self, loads: bool) -> Result<bool, BadAlloc> {
+    // A short byte copy into a scalar temporary can become straight-line
+    // code only after unrolling, too late for ordinary slot promotion.
+    fn copied_word(&mut self, block: BlockId, prev: InstId, first: InstId) -> Option<InstId> {
+        let body = self.body();
+        let init = &body.instructions[first as usize];
+        let (slot, word_type, expected_refs, start_unlink, start_prev) = if init.op == Opcode::Store
+        {
+            if !init.ops[1].is(ValueKind::Slot) || init.flags & IF_VOLATILE.0 != 0 {
+                return None;
+            }
+            (init.ops[1], init.r#type, 3u32, first, prev)
+        } else if init.op == Opcode::Addr && init.ops[0].is(ValueKind::Slot) {
+            let slot = init.ops[0];
+            let ty = body.slots[slot.index as usize].r#type;
+            (slot, ty, 2u32, init.next, first)
+        } else {
+            return None;
+        };
+        let bytes = storage_bytes(word_type);
+        if !matches!(bytes, 2 | 4 | 8)
+            || body.slots[slot.index as usize].r#type != word_type
+            || !word_type.is_integer()
+        {
+            return None;
+        }
+        let mut i = init.next;
+        let mut source = Value::none();
+        let mut dest = Value::none();
+        let instructions = chain!(body);
+        for offset in 0..bytes {
+            let mut load = instructions.get(i as usize)?;
+            while is_pure(load) {
+                i = load.next;
+                load = instructions.get(i as usize)?;
+            }
+            if load.op != Opcode::Load
+                || !matches!(load.r#type.kind(), TypeKind::I8 | TypeKind::U8)
+                || load.flags & IF_VOLATILE.0 != 0
+            {
+                return None;
+            }
+            let store = instructions.get(load.next as usize)?;
+            if store.op != Opcode::Store
+                || store.flags & IF_VOLATILE.0 != 0
+                || store.r#type != load.r#type
+                || store.ops[0] != Value::temp(load.result)
+            {
+                return None;
+            }
+            i = store.next;
+            if offset == 0 {
+                source = load.ops[0];
+                dest = store.ops[1];
+                let addr = self.producer(dest)?;
+                if addr.op != Opcode::Addr
+                    || addr.ops[0] != slot
+                    || u64::from(*self.uses.get(dest.index as usize)?) != bytes
+                {
+                    return None;
+                }
+            } else {
+                let at = |v: Value, base: Value| {
+                    self.producer(v).is_some_and(|idx| {
+                        idx.op == Opcode::Index
+                            && idx.ops[0] == base
+                            && storage_bytes(idx.r#type) == 1
+                            && idx.ops[1].is(ValueKind::Integer)
+                            && body.literals[idx.ops[1].index as usize].low == offset
+                    })
+                };
+                if !at(load.ops[0], source)
+                    || !at(store.ops[1], dest)
+                    || self.uses.get(store.ops[1].index as usize) != Some(&1)
+                {
+                    return None;
+                }
+            }
+        }
+        // The accumulator can be read before the copied word. No writes
+        // may intervene, and the use checks below keep the slot private.
+        let mut read = instructions.get(i as usize)?;
+        while is_pure(read)
+            || (read.op == Opcode::Load && read.flags & IF_VOLATILE.0 == 0 && read.ops[0] != slot)
+        {
+            i = read.next;
+            read = instructions.get(i as usize)?;
+        }
+        if read.op != Opcode::Load
+            || read.flags & IF_VOLATILE.0 != 0
+            || read.ops[0] != slot
+            || read.r#type != word_type
+        {
+            return None;
+        }
+        // The initializer (if present), address and final read must account
+        // for every direct use. All uses of the address and offsets were checked above.
+        let mut refs = 0;
+        for &b in &body.layout {
+            let mut j = body.blocks[b as usize].first;
+            while let Some(inst) = instructions.get(j as usize) {
+                if matches!(inst.op, Opcode::FrameAddress | Opcode::Asm) {
+                    return None;
+                }
+                let Ok(()) = for_each_operand_const(body, inst, |v| {
+                    refs += u32::from(*v == slot);
+                    Ok::<(), std::convert::Infallible>(())
+                });
+                j = inst.next;
+            }
+        }
+        if refs != expected_refs {
+            return None;
+        }
+        // Keep any other uses of the byte values. DCE removes unused
+        // loads and address computations after this pass.
+        let body = self.body_mut();
+        let mut j = start_unlink;
+        let mut previous = start_prev;
+        while j != i {
+            let next = body.instructions[j as usize].next;
+            if body.instructions[j as usize].op == Opcode::Store {
+                unlink_after(body, block, previous, j);
+            } else {
+                previous = j;
+            }
+            j = next;
+        }
+        body.instructions[i as usize].ops[0] = source;
+        body.instructions[i as usize].flags &= !IF_TYPED.0;
+        Some(i)
+    }
+    fn run(&mut self, loads: bool, branches: bool) -> Result<bool, BadAlloc> {
+        // Both passes recognize masks. The other possible roots are
+        // truncations on reads and direct slot writes for copied_word.
+        // Rule out functions with none before building block and use maps.
+        if !self.body().instructions.iter().any(|inst| {
+            (inst.op == Opcode::Binary && BinaryOp(inst.sub) == BinaryOp::And)
+                || if loads {
+                    inst.op == Opcode::Convert && ConvertOp(inst.sub) == ConvertOp::Trunc
+                } else {
+                    (inst.op == Opcode::Store && inst.ops[1].is(ValueKind::Slot))
+                        || (inst.op == Opcode::Addr && inst.ops[0].is(ValueKind::Slot))
+                }
+        }) {
+            return Ok(false);
+        }
         // Use IDs to walk the growing instruction lists. Callbacks borrow
         // only disjoint scratch. No in-place instruction view or record
         // reference spans a rewrite.
         map_instruction_blocks(self.c.lent_body(), &mut self.block_of)?;
         let mut changed = false;
         if !loads {
-            vector::assign(&mut self.uses, self.c.lent_body().temps.len(), 0)?;
-            // This count only reads the body.
-            let body = self.c.lent_body();
-            let instructions = chain!(body);
-            for &block in &body.layout {
-                let mut id = body.blocks[block as usize].first;
-                loop {
-                    let Some(inst) = instructions.get(id as usize) else {
-                        assert!(id == kNoId, "invalid instruction link");
-                        break;
-                    };
-                    for_each_operand_const(body, inst, |v| -> Result<(), BadAlloc> {
-                        if v.is(ValueKind::Temp) {
-                            self.uses[v.index as usize] =
-                                self.uses[v.index as usize].wrapping_add(1);
-                        }
-                        Ok(())
-                    })?;
-                    id = inst.next;
-                }
-            }
+            count_uses(self.c.lent_body(), &mut self.uses)?;
         }
         // The source walks layout through iterators taken once: no rewrite
         // of this pass resizes or replaces layout.
@@ -868,7 +1061,7 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                     if seen.op == Opcode::Binary {
                         changed = self.field_load(id)? || self.whole_shift(id) || changed;
                     } else if seen.op == Opcode::Convert {
-                        changed = self.field_cut(id)? || changed;
+                        changed = self.field_cut(id, branches)? || changed;
                     }
                 } else {
                     let equality = seen.op == Opcode::Compare
@@ -886,8 +1079,23 @@ impl<'a, 'ctx> FieldAccess<'a, 'ctx> {
                         changed = true;
                     } else if equality && zero != 0 && self.shifted_compare(block, &mut prev, id)? {
                         changed = true;
+                    } else if seen.op == Opcode::Addr
+                        && seen.ops[0].is(ValueKind::Slot)
+                        && self.c.context().level >= 2
+                        && let Some(read) = self.copied_word(block, prev, id)
+                    {
+                        changed = true;
+                        id = read;
                     } else if seen.op == Opcode::Store {
-                        changed = self.field_store(block, &mut prev, id)? || changed;
+                        if seen.ops[1].is(ValueKind::Slot)
+                            && self.c.context().level >= 2
+                            && let Some(read) = self.copied_word(block, prev, id)
+                        {
+                            changed = true;
+                            id = read;
+                        } else {
+                            changed = self.field_store(block, &mut prev, id)? || changed;
+                        }
                     }
                 }
                 prev = id;
@@ -920,12 +1128,16 @@ struct FieldMoves<'a, 'ctx> {
     // first pair of loads); the context is reached through c, so a flag
     // records the mapping.
     block_of: bool,
+    uses_ready: bool,
+    snapshot: Option<(BlockId, InstId, InstId)>,
 }
 impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
     fn new(c: &'a mut FunctionContext<'ctx>) -> Self {
         Self {
             c: HeldFunction::new(c),
             block_of: false,
+            uses_ready: false,
+            snapshot: None,
         }
     }
 
@@ -987,11 +1199,11 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         }
         place
     }
-    fn beside(low: &Place, high: &Place) -> bool {
+    fn beside(low: &Place, high: &Place, bytes: i64) -> bool {
         low.root == high.root
             && low.index == high.index
             && low.scale == high.scale
-            && high.offset == low.offset.wrapping_add(4)
+            && high.offset == low.offset.wrapping_add(bytes)
     }
     fn halves(&self, low: Value, high: Value, whole: &mut Value) -> bool {
         let half = |v| {
@@ -1088,13 +1300,15 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
             || !Self::beside(
                 &self.place_of(low_load.ops[0]),
                 &self.place_of(high_load.ops[0]),
+                4,
             )
         {
             return Ok(kNoId);
         }
         // Element borrows end before graph growth and CFG demands.
         if !self.block_of {
-            self.c.entry_block_of(Some(&JOIN_FIELD_MOVES), true)?;
+            let pass = self.c.context().running;
+            self.c.entry_block_of(pass, true)?;
             self.block_of = true;
         }
         let low_id = self.body().temps[low.index as usize].def;
@@ -1124,35 +1338,188 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         insert_after(body, block_of[later as usize], later, at);
         Ok(at)
     }
+    // A caller often reads the returned object a word at a time. A load
+    // spanning two stores then has to wait for both to drain on x86.
+    fn pack_return_word(
+        &mut self,
+        block: BlockId,
+        mut prev: InstId,
+        low: Instruction,
+        high: Instruction,
+        place: Place,
+    ) -> Result<Value, BadAlloc> {
+        if !matches!(low.r#type.kind(), TypeKind::U32 | TypeKind::I32)
+            || !matches!(high.r#type.kind(), TypeKind::U32 | TypeKind::I32)
+            || place.root != Value::temp(0)
+            || !place.index.is(ValueKind::None)
+            || place.offset < 0
+            || place.offset & 7 != 0
+        {
+            return Ok(Value::none());
+        }
+        let context = self.c.context();
+        let target = context.program().target;
+        if is_aarch64(target)
+            || is_i386(target)
+            || is_wasm(target)
+            || exclusive_result_bytes(context.program(), context.symbol) < place.offset as u64 + 8
+        {
+            return Ok(Value::none());
+        }
+        let body = self.body_mut();
+        let ty = Type::scalar(TypeKind::I64);
+        let count = integer_value(body, Literal { low: 32, high: 0 })?;
+        let mut emit = |mut inst: Instruction| -> Result<Value, BadAlloc> {
+            inst.location = low.location;
+            let id = append_instruction(body, inst)?;
+            let tmp = append_temp(body, ty, id)?;
+            body.instructions[id as usize].result = tmp;
+            insert_after(body, block, prev, id);
+            prev = id;
+            Ok(Value::temp(tmp))
+        };
+        let mut a = make_instruction(Opcode::Convert, ty);
+        a.sub = ConvertOp::ZExt.0;
+        a.ops[0] = low.ops[0];
+        set_convert_source_type(&mut a, low.r#type);
+        let bottom = emit(a)?;
+        a.ops[0] = high.ops[0];
+        set_convert_source_type(&mut a, high.r#type);
+        let top = emit(a)?;
+        let mut b = make_instruction(Opcode::Binary, ty);
+        b.sub = BinaryOp::Shl.0;
+        b.ops[0] = top;
+        b.ops[1] = count;
+        let shifted = emit(b)?;
+        b.sub = BinaryOp::Or.0;
+        b.ops[0] = bottom;
+        b.ops[1] = shifted;
+        emit(b)
+    }
+    // Widen only two ordinary reads separated by pure operations or
+    // other ordinary reads. Neither half may cross a call or a store.
+    fn reads_reach(&self, from: InstId, to: InstId) -> bool {
+        let body = self.body();
+        let mut i = body.instructions[from as usize].next;
+        for _ in 0..kMoveScan {
+            if i == to {
+                return true;
+            }
+            if i == kNoId {
+                break;
+            }
+            let inst = &body.instructions[i as usize];
+            if !(is_pure(inst) || (inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0)) {
+                break;
+            }
+            i = inst.next;
+        }
+        false
+    }
+    fn load_pair(&mut self, block: BlockId, lo: InstId, hi: InstId) -> Result<Value, BadAlloc> {
+        let low = self.body().instructions[lo as usize].ops[0];
+        let high = self.body().instructions[hi as usize].ops[0];
+        let (Some(a), Some(b)) = (self.producer(low), self.producer(high)) else {
+            return Ok(Value::none());
+        };
+        if a.op != Opcode::Load
+            || b.op != Opcode::Load
+            || (a.flags | b.flags) & IF_VOLATILE.0 != 0
+            || !Self::beside(&self.place_of(a.ops[0]), &self.place_of(b.ops[0]), 8)
+        {
+            return Ok(Value::none());
+        }
+        let x = self.body().temps[low.index as usize].def;
+        let y = self.body().temps[high.index as usize].def;
+        let later = if self.reads_reach(x, y) {
+            y
+        } else if self.reads_reach(y, x) {
+            x
+        } else {
+            return Ok(Value::none());
+        };
+        // Each word is consumed by just its store. Widen the later read
+        // in place, where the low address is available in either order.
+        // Only the two consumed values lose uses. Later pairs always
+        // refer to original loads, so one count suffices for the pass.
+        if !self.uses_ready {
+            self.c.entry_uses(Some(&JOIN_VECTOR_FIELD_MOVES), true)?;
+            self.uses_ready = true;
+        }
+        let uses = &self.c.context().uses;
+        let single_low = uses[low.index as usize] == 1;
+        let single_high = uses[high.index as usize] == 1;
+        if !single_low || !single_high {
+            // If one word stays live, keep its scalar load. Check at most
+            // one candidate after the walk, with the use counts still valid.
+            if single_low || single_high {
+                self.snapshot = Some((block, lo, hi));
+            }
+            return Ok(Value::none());
+        }
+        let body = self.body_mut();
+        let load = &mut body.instructions[later as usize];
+        load.r#type = Type::scalar(TypeKind::V128);
+        load.ops[0] = a.ops[0];
+        load.flags = 0;
+        body.temps[load.result as usize].r#type = load.r#type;
+        Ok(Value::temp(load.result))
+    }
     fn join(
         &mut self,
         block: BlockId,
         mut before: InstId,
         first: InstId,
+        prev: InstId,
         second: InstId,
     ) -> Result<bool, BadAlloc> {
         // The stores and addresses are snapshots and no reference crosses
         // wide_load growth.
         let one = self.body().instructions[first as usize];
         let two = self.body().instructions[second as usize];
+        let words = one.r#type.kind() == TypeKind::I64;
+        if words != (two.r#type.kind() == TypeKind::I64) {
+            return Ok(false);
+        }
+        let bytes = if words { 8 } else { 4 };
         let place_one = self.place_of(one.ops[1]);
         let place_two = self.place_of(two.ops[1]);
-        let ascending = Self::beside(&place_one, &place_two);
-        if !ascending && !Self::beside(&place_two, &place_one) {
+        let ascending = Self::beside(&place_one, &place_two, bytes);
+        if !ascending && !Self::beside(&place_two, &place_one, bytes) {
             return Ok(false);
         }
         let low = if ascending { one } else { two };
         let high = if ascending { two } else { one };
         let mut whole = Value::none();
-        if !self.halves(low.ops[0], high.ops[0], &mut whole) {
-            let at = self.wide_load(low.ops[0], high.ops[0])?;
-            if at == kNoId {
+        if words {
+            let (lo, hi) = if ascending {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            whole = self.load_pair(block, lo, hi)?;
+            if whole.is(ValueKind::None) {
                 return Ok(false);
             }
-            if self.body().instructions[at as usize].next == first {
-                before = at;
+        } else if !self.halves(low.ops[0], high.ops[0], &mut whole) {
+            let at = self.wide_load(low.ops[0], high.ops[0])?;
+            if at == kNoId {
+                whole = self.pack_return_word(
+                    block,
+                    prev,
+                    low,
+                    high,
+                    if ascending { place_one } else { place_two },
+                )?;
+                if whole.is(ValueKind::None) {
+                    return Ok(false);
+                }
+            } else {
+                if self.body().instructions[at as usize].next == first {
+                    before = at;
+                }
+                whole = Value::temp(self.body().instructions[at as usize].result);
             }
-            whole = Value::temp(self.body().instructions[at as usize].result);
         }
         let address = low.ops[1];
         let body = self.body_mut();
@@ -1165,7 +1532,7 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
         unlink_after(body, block, before, first);
         Ok(true)
     }
-    fn run(&mut self) -> Result<bool, BadAlloc> {
+    fn run(&mut self, words: bool) -> Result<bool, BadAlloc> {
         // The graph is traversed by IDs, reloading next after join; no
         // instruction or layout element reference spans a graph mutation.
         let mut changed = false;
@@ -1179,8 +1546,15 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
                     assert!(i == kNoId, "invalid instruction link");
                     break;
                 };
-                if inst.op == Opcode::Store && Self::narrow(inst) {
-                    if first != kNoId && self.join(block, before_first, first, i)? {
+                if inst.op == Opcode::Store
+                    && (Self::narrow(inst)
+                        || (words
+                            && inst.r#type.kind() == TypeKind::I64
+                            && inst.flags & IF_VOLATILE.0 == 0
+                            && inst.ops[0].is(ValueKind::Temp)
+                            && inst.ops[0].index >= self.body().parameter_count))
+                {
+                    if first != kNoId && self.join(block, before_first, first, prev, i)? {
                         changed = true;
                         first = kNoId;
                     } else {
@@ -1200,24 +1574,40 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
                 i = inst.next;
             }
         }
+        if !changed && let Some((block, lo, hi)) = self.snapshot {
+            return self.delay_snapshot(block, lo, hi);
+        }
         Ok(changed)
     }
 }
+pub(super) static JOIN_VECTOR_FIELD_MOVES: PassFunction = PassFunction {
+    run: |context| FieldMoves::new(context).run(true),
+};
 pub static JOIN_FIELD_MOVES: PassFunction = PassFunction {
     run: join_field_moves,
 };
 pub static NARROW_FIELD_STORES: PassFunction = PassFunction {
     run: narrow_field_stores,
 };
+pub(super) static NARROW_BRANCH_LOADS: PassFunction = PassFunction {
+    run: |context| FieldAccess::new(context).run(true, true),
+};
 pub static NARROW_FIELD_LOADS: PassFunction = PassFunction {
     run: narrow_field_loads,
 };
 pub fn join_field_moves(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    FieldMoves::new(context).run()
+    FieldMoves::new(context).run(false)
 }
 pub fn narrow_field_stores(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    FieldAccess::new(context).run(false)
+    FieldAccess::new(context).run(false, false)
 }
 pub fn narrow_field_loads(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    FieldAccess::new(context).run(true)
+    FieldAccess::new(context).run(true, false)
 }
+
+#[path = "field_access/compare.rs"]
+mod compare;
+pub(super) use compare::JOIN_FIELD_TESTS;
+
+#[path = "field_access/snapshot.rs"]
+mod snapshot;

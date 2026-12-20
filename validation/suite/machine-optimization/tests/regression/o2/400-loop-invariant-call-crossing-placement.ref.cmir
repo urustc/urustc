@@ -63,9 +63,9 @@ function @main
     je ^loop
 
   block ^done
+    mov <gpr0>, 0
     cmp.i64 rax, 42
     setne <gpr0>
-    movzx <gpr0>, <gpr0>
     call @float_loop [args=(), unwind=no]
     or rax, <gpr0>
     ret rax

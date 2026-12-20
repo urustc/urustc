@@ -1,0 +1,9 @@
+# explicit-outcomes
+# Rotated multi-latch nowrap steps sink out of ^body, (p != 0) && (p == nonnull)
+# folds away the null check, and the 9-byte unaligned i64 slot promotes completely.
+none(/binary add/) in @scan_rotated_body ^body
+none(index u8) in @scan_rotated_body ^body
+none(/cmp eq ptr .*, 0/) in @find_nonnull_entry
+none(/cmp ne ptr .*, 0/) in @find_nonnull_entry
+none(/slot \$opt/) in @option_unaligned_word
+none(/branch /) in @option_unaligned_word

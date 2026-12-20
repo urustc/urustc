@@ -12,6 +12,10 @@ pub struct InlineBudgets {
     pub force_unit: u64,
     // Remaining instructions for calls in copies revisited inside nested loops.
     pub nest_unit: u64,
+    // Set for the last wave, which only moves a private body into its one
+    // remaining call. No later wave copies the merged caller, so the size
+    // limits that guard the ordinary once wave do not apply.
+    pub absorb_single: bool,
 }
 
 // The callback receives temporary reborrows of its C++ captured owners,

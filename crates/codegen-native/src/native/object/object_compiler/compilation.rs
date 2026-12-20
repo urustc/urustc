@@ -63,6 +63,8 @@ struct CodeRange {
     section: u32,
     base: u64,
     dropped: bool,
+    cold_fragment: bool,
+    cold_partner: u32,
 }
 struct InlineFunctionModule {
     site: InlineModuleLocation,
@@ -180,6 +182,8 @@ pub(super) struct ObjectCompiler<'a> {
     relro_name_: u32,
     unlikely_name_: u32,
     named_sections_: Vec<u32>,
+    rodata_constants_section_: u32,
+    rodata_constants_base_: u64,
 }
 impl<'a> ObjectCompiler<'a> {
     fn slot(&self, image_symbol: u32) -> u32 {
@@ -266,6 +270,8 @@ impl<'a> ObjectCompiler<'a> {
             relro_name_: 0,
             unlikely_name_: 0,
             named_sections_: Vec::new(),
+            rodata_constants_section_: 0,
+            rodata_constants_base_: 0,
         };
         crate::compat::cpp_try!(this.configure(
             eh_model,
@@ -302,7 +308,18 @@ impl<'a> ObjectCompiler<'a> {
         selector.set_optimization_level(optimization_level);
         self.emitter_.set_eh_model(eh_model);
         self.emitter_.set_red_zone(red_zone);
-        self.emitter_.set_code_options(&self.image_, code_options);
+        let mut emit_options = code_options;
+        if optimization_level >= 3
+            && self.cold_sections_
+            && !i386
+            && !emit_options.kernel_model
+            && !self.function_sections_
+            && !emit_options.assembly_text
+        {
+            emit_options.split_cold_blocks = true;
+            emit_options.rodata_jump_tables = true;
+        }
+        self.emitter_.set_code_options(&self.image_, emit_options);
         selector.set_sse2(code_options.sse2 && !i386);
         selector.set_jump_tables(code_options.jump_tables && !i386);
         selector.set_kernel_model(code_options.kernel_model);
@@ -701,49 +718,20 @@ impl<'a> ObjectCompiler<'a> {
             None
         };
         if let Some((thunk, shared)) = thunk {
-            if shared {
-                crate::compat::cpp_try!(vector::push(
-                    &mut self.shared_aliases_,
-                    EquivalentEntry {
-                        symbol,
-                        target: thunk.target,
-                    },
-                ));
-            } else {
-                crate::compat::cpp_try!(emit_jump_thunk(
-                    &mut self.image_,
-                    symbol,
-                    thunk.target,
-                    if thunk.this_index == 0 { RDI } else { RSI },
-                    thunk.adjustment,
-                    thunk.vcall_offset,
-                ));
-                crate::compat::cpp_try!(vector::push(
-                    &mut self.ranges_,
-                    CodeRange {
-                        symbol,
-                        start: self.image_.symbol(symbol).offset,
-                        end: self.image_.text_.len() as u64,
-                        section: 0,
-                        base: 0,
-                        dropped: false,
-                    },
-                ));
-                if self.eh_model_ == EhModel::Host {
-                    let last_range = self.ranges_.len().wrapping_sub(1) as u32;
-                    crate::compat::cpp_try!(self.record_unwind(last_range, false, None,));
-                }
-            }
-            if symbol as usize >= self.emitted_.len() {
-                let size = usize::max(
-                    symbol.wrapping_add(1) as usize,
-                    self.emitted_.len().wrapping_mul(2),
-                );
-                crate::compat::cpp_try!(vector::resize(&mut self.emitted_, size, 0,));
-            }
-            self.emitted_[symbol as usize] = 1;
-            return Ok(());
+            return self.emit_thunk(symbol, thunk, shared);
         }
+        let is_i386 = target_model_h::is_i386(self.image_.target);
+        let comdat = self.comdat_definition(p, symbol);
+        let explicit_section = p.symbols[symbol as usize].metadata.section;
+        self.emitter_.set_split_cold_for_fn(
+            self.cold_sections_
+                && !is_i386
+                && !self.kernel_model_
+                && !self.function_sections_
+                && !self.assembly_text_
+                && !comdat
+                && explicit_section == 0,
+        );
         if !self.stats_.clocks && !self.stats_.census {
             crate::compat::cpp_try!(self.selector_.as_mut().unwrap().select(
                 p,
@@ -818,6 +806,21 @@ impl<'a> ObjectCompiler<'a> {
                 self.stats_.encode_ms.add_value(milliseconds_since(phase));
             }
         }
+        // Pack a straight-line leaf into one 32-byte instruction window.
+        // The object writer places each range independently, so use its
+        // exact encoded length without a second encoding pass.
+        if self.mir_.align_loops
+            && self.mir_.word_bytes == 8
+            && self.mir_.blocks.len() == 1
+            && self.mir_.omit_frame_pointer
+            && !self.emitter_.calls_out_
+            && self.mir_.assembly.is_null()
+        {
+            let bytes = self.image_.text_.len() as u64 - self.image_.symbol(symbol).offset;
+            if (17..=32).contains(&bytes) {
+                self.image_.align_code(symbol, 32, 1);
+            }
+        }
         let strings = self.emitter_.assembly_strings();
         if !strings.is_empty() {
             crate::compat::cpp_try!(vector::insert_copy(&mut self.assembly_strings_, strings));
@@ -838,17 +841,51 @@ impl<'a> ObjectCompiler<'a> {
                 },
             ));
         }
+        let hot_range = self.ranges_.len() as u32;
+        let cold_frag = self.emitter_.cold_fragment_bounds();
+        let hot_end = match cold_frag {
+            Some((_, cold_start, _)) => cold_start,
+            None => self.image_.text_.len() as u64,
+        };
         crate::compat::cpp_try!(vector::push(
             &mut self.ranges_,
             CodeRange {
                 symbol,
                 start: self.image_.symbol(symbol).offset,
-                end: self.image_.text_.len() as u64,
+                end: hot_end,
                 section: 0,
                 base: 0,
                 dropped: false,
+                cold_fragment: false,
+                cold_partner: kNoId,
             },
         ));
+        let mut cold_info = None;
+        if let Some((cold_sym, cold_start, cold_end)) = cold_frag {
+            let cold_range = self.ranges_.len() as u32;
+            self.ranges_[hot_range as usize].cold_partner = cold_range;
+            crate::compat::cpp_try!(vector::push(
+                &mut self.ranges_,
+                CodeRange {
+                    symbol: cold_sym,
+                    start: cold_start,
+                    end: cold_end,
+                    section: 0,
+                    base: 0,
+                    dropped: false,
+                    cold_fragment: true,
+                    cold_partner: kNoId,
+                },
+            ));
+            cold_info = Some((cold_range, cold_start, cold_end));
+        }
+        let hot_local_sym = self.emitter_.hot_local_symbol();
+        if hot_local_sym != kNoId {
+            crate::compat::cpp_try!(vector::push(
+                &mut self.code_labels_,
+                (hot_local_sym, symbol)
+            ));
+        }
         for label in &self.mir_.code_labels {
             crate::compat::cpp_try!(vector::push(&mut self.code_labels_, (label.symbol, symbol),));
         }
@@ -863,7 +900,7 @@ impl<'a> ObjectCompiler<'a> {
                     )))));
             }
             let f = &p.functions[p.symbols[symbol as usize].detail as usize];
-            let range = self.ranges_.last().unwrap();
+            let range = &self.ranges_[hot_range as usize];
             crate::compat::cpp_try!(self.debug_.get_mut().unwrap().append(
                 symbol,
                 range.end.wrapping_sub(range.start) as u32,
@@ -882,9 +919,63 @@ impl<'a> ObjectCompiler<'a> {
         }
         self.emitted_[symbol as usize] = 1;
         if self.eh_model_ == EhModel::Host {
-            let last_range = self.ranges_.len().wrapping_sub(1) as u32;
-            crate::compat::cpp_try!(self.record_unwind(last_range, true, None,));
+            crate::compat::cpp_try!(self.record_unwind(hot_range, true, None,));
+            if let Some((cold_range, cold_start, cold_end)) = cold_info
+                && cold_end > cold_start
+            {
+                let cold_unwind = self.emitter_.take_cold_unwind();
+                let res = self.record_unwind(cold_range, false, Some(&cold_unwind));
+                self.emitter_.restore_cold_unwind(cold_unwind);
+                crate::compat::cpp_try!(res);
+            }
         }
+        Ok(())
+    }
+    fn emit_thunk(&mut self, symbol: u32, thunk: JumpThunk, shared: bool) -> Result<(), Error> {
+        if shared {
+            crate::compat::cpp_try!(vector::push(
+                &mut self.shared_aliases_,
+                EquivalentEntry {
+                    symbol,
+                    target: thunk.target,
+                },
+            ));
+        } else {
+            crate::compat::cpp_try!(emit_jump_thunk(
+                &mut self.image_,
+                symbol,
+                thunk.target,
+                if thunk.this_index == 0 { RDI } else { RSI },
+                thunk.adjustment,
+                thunk.vcall_offset,
+            ));
+            crate::compat::cpp_try!(vector::push(
+                &mut self.ranges_,
+                CodeRange {
+                    symbol,
+                    start: self.image_.symbol(symbol).offset,
+                    end: self.image_.text_.len() as u64,
+                    section: 0,
+                    base: 0,
+                    dropped: false,
+                    cold_fragment: false,
+                    cold_partner: kNoId,
+                },
+            ));
+            if self.eh_model_ == EhModel::Host {
+                let last_range = self.ranges_.len().wrapping_sub(1) as u32;
+                crate::compat::cpp_try!(self.record_unwind(last_range, false, None,));
+            }
+        }
+        if symbol as usize >= self.emitted_.len() {
+            let size = usize::max(
+                symbol.wrapping_add(1) as usize,
+                self.emitted_.len().wrapping_mul(2),
+            );
+            crate::compat::cpp_try!(vector::resize(&mut self.emitted_, size, 0,));
+        }
+        self.emitted_[symbol as usize] = 1;
+
         Ok(())
     }
     fn record_unwind(
@@ -994,6 +1085,8 @@ impl<'a> ObjectCompiler<'a> {
                         section: 0,
                         base: 0,
                         dropped: false,
+                        cold_fragment: false,
+                        cold_partner: kNoId,
                     },
                 ));
                 if self.eh_model_ == EhModel::Host {
@@ -1027,6 +1120,8 @@ impl<'a> ObjectCompiler<'a> {
                     section: 0,
                     base: 0,
                     dropped: false,
+                    cold_fragment: false,
+                    cold_partner: kNoId,
                 },
             ));
             if self.eh_model_ == EhModel::Host {
@@ -1055,10 +1150,24 @@ impl<'a> ObjectCompiler<'a> {
                 && find_assembly_function(p, image_symbol).is_null())
     }
     fn prune_functions(&mut self, p: &Program) -> Result<(), Error> {
+        self.program_symbols_ = p.symbols.len() as u32;
+        let program_symbols = self.program_symbols_;
+        let slot_of = |image_symbol: u32| -> usize {
+            if image_symbol < Image::kLocalSymbols {
+                image_symbol as usize
+            } else {
+                program_symbols.wrapping_add(image_symbol.wrapping_sub(Image::kLocalSymbols))
+                    as usize
+            }
+        };
         let image = &self.image_;
         let fixups = (*image).code_fixups();
         let mut range_of = Vec::new();
-        crate::compat::cpp_try!(vector::resize(&mut range_of, p.symbols.len(), kNoId));
+        crate::compat::cpp_try!(vector::resize(
+            &mut range_of,
+            program_symbols.wrapping_add((*image).local_count()) as usize,
+            kNoId,
+        ));
         let mut first_fixup = Vec::new();
         crate::compat::cpp_try!(vector::resize(
             &mut first_fixup,
@@ -1069,7 +1178,7 @@ impl<'a> ObjectCompiler<'a> {
         let mut r = 0u32;
         while (r as usize) < self.ranges_.len() {
             let range = &mut (&mut self.ranges_)[r as usize];
-            range_of[range.symbol as usize] = r;
+            range_of[slot_of(range.symbol)] = r;
             while f < fixups.len() && (fixups[f].offset as u64) < range.start {
                 f += 1;
             }
@@ -1079,7 +1188,7 @@ impl<'a> ObjectCompiler<'a> {
         }
         first_fixup[self.ranges_.len()] = fixups.len() as u32;
         for &(label, owner) in &self.code_labels_ {
-            range_of[label as usize] = range_of[owner as usize];
+            range_of[slot_of(label)] = range_of[slot_of(owner)];
         }
         let mut work = Vec::new();
         // The ranges are a parameter, not a capture, so the scans below can
@@ -1088,15 +1197,24 @@ impl<'a> ObjectCompiler<'a> {
                      image_symbol: u32,
                      work: &mut Vec<u32>|
          -> Result<(), BadAlloc> {
-            if image_symbol as usize >= range_of.len() || range_of[image_symbol as usize] == kNoId {
+            let idx = slot_of(image_symbol);
+            if idx >= range_of.len() || range_of[idx] == kNoId {
                 return Ok(());
             }
-            let range = &mut ranges[range_of[image_symbol as usize] as usize];
-            if !range.dropped {
-                return Ok(());
+            let r = range_of[idx];
+            let partner = {
+                let range = &mut ranges[r as usize];
+                if !range.dropped {
+                    return Ok(());
+                }
+                range.dropped = false;
+                range.cold_partner
+            };
+            crate::compat::cpp_try!(vector::push(work, r));
+            if partner != kNoId && ranges[partner as usize].dropped {
+                ranges[partner as usize].dropped = false;
+                crate::compat::cpp_try!(vector::push(work, partner));
             }
-            range.dropped = false;
-            crate::compat::cpp_try!(vector::push(work, range_of[image_symbol as usize],));
             Ok(())
         };
         let assembly = p.assembly.get();
@@ -1104,6 +1222,9 @@ impl<'a> ObjectCompiler<'a> {
             .is_some_and(|module| !module.globals.is_empty() || !module.functions.is_empty());
         for r in 0..self.ranges_.len() {
             let range = (&self.ranges_)[r];
+            if range.symbol >= Image::kLocalSymbols {
+                continue;
+            }
             if !self.local_function(p, range.symbol)
                 || (opaque_assembly && p.literal_assembly_root(range.symbol))
             {
@@ -1202,8 +1323,10 @@ impl<'a> ObjectCompiler<'a> {
             {
                 self.stats_.pruned_functions.add_value(1);
             }
-            crate::compat::cpp_try!(vector::resize(&mut self.pruned_, p.symbols.len(), 0,));
-            (&mut self.pruned_)[range.symbol as usize] = 1;
+            if (range.symbol as usize) < p.symbols.len() {
+                crate::compat::cpp_try!(vector::resize(&mut self.pruned_, p.symbols.len(), 0,));
+                (&mut self.pruned_)[range.symbol as usize] = 1;
+            }
         }
         Ok(())
     }
@@ -1250,9 +1373,11 @@ impl<'a> ObjectCompiler<'a> {
                     ))
                 }
             } else {
-                let cold = self.cold_sections_
-                    && (symbol as usize) < program.symbols.len()
-                    && (program.symbols[symbol as usize].metadata.facts.flags & SF_COLD.0) != 0;
+                let cold = (&self.ranges_)[r].cold_fragment
+                    || (self.cold_sections_
+                        && (symbol as usize) < program.symbols.len()
+                        && (program.symbols[symbol as usize].metadata.facts.flags & SF_COLD.0)
+                            != 0);
                 let name = if cold { c".text.unlikely" } else { c".text" };
                 let spelling = if cold {
                     &mut self.unlikely_name_
@@ -1366,6 +1491,8 @@ impl<'a> ObjectCompiler<'a> {
             crate::compat::cpp_try!(self.shared_section(out, c".rodata", SectionKind::Rodata,));
         let section = &mut (&mut out.sections)[rodata as usize];
         let base = align_up(section.size, 16);
+        self.rodata_constants_section_ = rodata;
+        self.rodata_constants_base_ = base;
         crate::compat::cpp_try!(vector::resize(&mut section.bytes, base as usize, 0));
         crate::compat::cpp_try!(vector::insert_copy(&mut section.bytes, &image.rodata_,));
         section.size = section.bytes.len() as u64;
@@ -1952,7 +2079,11 @@ impl<'a> ObjectCompiler<'a> {
                 symbol.name = crate::compat::cpp_try!((*out).add_string(name.to_bytes()));
                 symbol.binding = Binding::Global;
             } else {
-                symbol.r#type = SymbolType::Object;
+                symbol.r#type = if self.image_.symbol(image_symbol).section == Section::Text {
+                    SymbolType::None
+                } else {
+                    SymbolType::Object
+                };
             }
             let added = crate::compat::cpp_try!((*out).add_symbol(&symbol));
             self.object_symbol_.set_at(index, added);
@@ -2345,6 +2476,27 @@ impl<'a> ObjectCompiler<'a> {
                 relocation,
             ));
         }
+        let rodata_fixup_count = self.image_.rodata_pc32_fixups().len();
+        for f in 0..rodata_fixup_count {
+            let fixup = self.image_.rodata_pc32_fixups()[f];
+            if (fixup.owner as usize) < self.pruned_.len()
+                && self.pruned_[fixup.owner as usize] != 0
+            {
+                continue;
+            }
+            let relocation = object::Relocation {
+                offset: self
+                    .rodata_constants_base_
+                    .wrapping_add(fixup.rodata_offset),
+                r#type: object::R_X86_64_PC32,
+                symbol: crate::compat::cpp_try!(self.object_symbol(p, out, fixup.target)),
+                addend: fixup.addend,
+            };
+            crate::compat::cpp_try!(vector::push(
+                &mut (&mut out.sections)[self.rodata_constants_section_ as usize].relocations,
+                relocation,
+            ));
+        }
         Ok(())
     }
     fn add_groups(&mut self, p: &Program, out: &mut ObjectFile) -> Result<(), Error> {
@@ -2473,6 +2625,8 @@ impl<'a> ObjectCompiler<'a> {
                         section: 0,
                         base: 0,
                         dropped: false,
+                        cold_fragment: false,
+                        cold_partner: kNoId,
                     },
                 ));
                 let last_range = self.ranges_.len().wrapping_sub(1) as u32;
@@ -2868,3 +3022,7 @@ pub fn compile_program(
         stats_line,
     )
 }
+
+#[cfg(test)]
+#[path = "compilation/tests.rs"]
+mod tests;

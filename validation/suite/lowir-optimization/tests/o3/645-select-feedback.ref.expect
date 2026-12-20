@@ -1,0 +1,5 @@
+# explicit-outcomes
+# The independent count can use a select. Keep the dependent address branch.
+count(select u32) >= 1 in @count
+none(select ptr) in @walk
+count(branch) >= 2 in @walk

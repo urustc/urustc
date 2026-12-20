@@ -1044,6 +1044,11 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         self.arms.clear();
         let epoch = self.arm_epoch;
         let block_count = cfg.block_count as usize;
+        let max_arms = if self.c.level >= 3 {
+            kArmBlocks * 2
+        } else {
+            kArmBlocks
+        };
         IndexSpace::with(block_count, |blks| -> Result<bool, BadAlloc> {
             let idom = cfg.idom.bind_dense(blks, blks);
             let preds = cfg.pred.bind(blks, blks);
@@ -1066,7 +1071,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     if *mark == epoch {
                         continue;
                     }
-                    if arms.len() == kArmBlocks || flags[p] & BF_HANDLER != 0 {
+                    if arms.len() == max_arms || flags[p] & BF_HANDLER != 0 {
                         return Ok(false);
                     }
                     *mark = epoch;

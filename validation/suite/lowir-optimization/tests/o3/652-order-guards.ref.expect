@@ -1,0 +1,4 @@
+# explicit-outcomes
+# No equality check or conditional jump is needed for the strict pair.
+none(branch) in @order
+count(cmp) == 2 in @order

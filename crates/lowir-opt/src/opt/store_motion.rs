@@ -43,6 +43,7 @@ struct StoreMotion<'a, 'ctx> {
     calls: Vec<InstId>,
     locations: Vec<Location>,
     loads_only: bool,
+    noalias_params: NoaliasParams,
 }
 impl<'ctx> ContextBody<'ctx> for StoreMotion<'_, 'ctx> {
     #[inline(always)]
@@ -57,6 +58,7 @@ impl<'ctx> ContextBody<'ctx> for StoreMotion<'_, 'ctx> {
 }
 impl<'a, 'ctx> StoreMotion<'a, 'ctx> {
     fn new(context: &'a mut FunctionContext<'ctx>) -> Self {
+        let noalias_params = noalias_param_mask(context.program(), context.symbol);
         Self {
             c: context,
             forest: LoopForest::default(),
@@ -64,6 +66,7 @@ impl<'a, 'ctx> StoreMotion<'a, 'ctx> {
             calls: Vec::new(),
             locations: Vec::new(),
             loads_only: false,
+            noalias_params,
         }
     }
 }
@@ -100,7 +103,35 @@ fn may_overlap(a: &Access, b: &Access) -> bool {
 
 impl<'a, 'ctx> StoreMotion<'a, 'ctx> {
     fn overlap(&self, a: &Access, b: &Access) -> bool {
-        may_overlap(a, b) && !allocation_apart(self.c.program(), self.body(), a.object, b.object)
+        if !may_overlap(a, b) || allocation_apart(self.c.program(), self.body(), a.object, b.object)
+        {
+            return false;
+        }
+        if self.noalias_params.any()
+            && ((a.store
+                && noalias_parameter_apart_fast(
+                    self.c.program(),
+                    self.c.symbol,
+                    self.body(),
+                    self.noalias_params,
+                    a.object,
+                    b.object,
+                    b.store,
+                ))
+                || (b.store
+                    && noalias_parameter_apart_fast(
+                        self.c.program(),
+                        self.c.symbol,
+                        self.body(),
+                        self.noalias_params,
+                        b.object,
+                        a.object,
+                        a.store,
+                    )))
+        {
+            return false;
+        }
+        true
     }
 
     fn place(&self, r#loop: u32, mut address: Value, located: &Located) -> Located {

@@ -1,0 +1,242 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @sink
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi]
+    xor rax, 17
+    ret rax
+
+function @cross_block_lea_store
+  abi
+    param %base -> rdi : ptr
+    param %idx -> rsi : i64
+    param %val -> rdx : u32
+    param %flag -> rcx : i1
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i1 rcx, 0
+    je ^done
+
+  block ^store_it
+    store.u32 [rdi+rsi*4+<off0>], rdx
+
+  block ^done
+    mov rdi, rsi
+    mov rsi, 1
+    call @sink [args=(rsi,rdi)]
+    ret rax
+
+function @live_cross_block_lea
+  abi
+    param %base -> rdi : ptr
+    param %idx -> rsi : i64
+    param %val -> rdx : u32
+    return ptr -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rsi*4]
+    store.u32 [rax], rdx
+    ret rax
+
+  block ^done
+    ret rax
+
+function @subfield_frame_share
+  abi
+    param %a0 -> rdi : i64
+    param %a1 -> rsi : i64
+    param %b0 -> rdx : i64
+    param %b1 -> rcx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1> <gpr2>
+    slot $first -> [rbp-<off0>] : obj<16x8>
+    slot $second -> [rbp-<off0>] : obj<16x8>
+
+  block ^entry
+    mov <gpr0>, rdx
+    mov <gpr1>, rcx
+    store.i64 [rbp-<off0>], rdi
+    store.i64 [rbp-<off1>], rsi
+    call @sink [args=(rsi,rdi)]
+    load.i64 rcx, [rbp-<off0>]
+    add rcx, [rbp-<off1>]
+    lea <gpr2>, [rcx+rax]
+    store.i64 [rbp-<off0>], <gpr0>
+    store.i64 [rbp-<off1>], <gpr1>
+    mov rdi, <gpr0>
+    mov rsi, <gpr1>
+    call @sink [args=(rsi,rdi)]
+    load.i64 rcx, [rbp-<off0>]
+    add rcx, [rbp-<off1>]
+    add rcx, rax
+    lea rax, [<gpr2>+rcx]
+    ret rax
+
+function @overlapping_subfield_kept
+  abi
+    param %a0 -> rdi : i64
+    param %a1 -> rsi : i64
+    param %b0 -> rdx : i64
+    param %b1 -> rcx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr3> <gpr4> <gpr1> <gpr2>
+    slot $first -> [rbp-<off0>] : obj<16x8>
+    slot $second -> [rbp-<off2>] : obj<16x8>
+
+  block ^entry
+    mov <gpr0>, rdi
+    mov <gpr1>, rsi
+    store.i64 [rbp-<off0>], <gpr0>
+    store.i64 [rbp-<off2>], rdx
+    store.i64 [rbp-<off3>], rcx
+    mov rdi, rdx
+    mov rsi, rcx
+    call @sink [args=(rsi,rdi)]
+    mov <gpr2>, rax
+    load.i64 <gpr4>, [rbp-<off2>]
+    load.i64 <gpr3>, [rbp-<off3>]
+    store.i64 [rbp-<off1>], <gpr1>
+    mov rdi, <gpr0>
+    mov rsi, <gpr1>
+    call @sink [args=(rsi,rdi)]
+    load.i64 rcx, [rbp-<off0>]
+    add rcx, [rbp-<off1>]
+    add <gpr4>, <gpr3>
+    add rcx, <gpr4>
+    add rcx, <gpr2>
+    add rax, rcx
+    ret rax
+
+function @copybytes_subfield_offset_kept
+  abi
+    param %a -> rdi : u32
+    param %b -> rsi : u32
+    param %c -> rdx : u32
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $src -> [rbp-<off0>] : obj<16x4>
+    slot $dst -> [rbp-<off4>] : obj<20x4>
+
+  block ^entry
+    store.u32 [rbp-<off0>], rdi
+    store.u32 [rbp-<off5>], rsi
+    store.u32 [rbp-<off1>], rdx
+    store.u32 [rbp-<off6>], 7
+    store.u32 [rbp-<off4>], 1
+    copy_bytes 16x4, [rbp-<off7>], [rbp-<off0>]
+    mov rdi, 1
+    mov rsi, 2
+    call @sink [args=(rsi,rdi)]
+    load.u32 rcx, [rbp-<off7>]
+    add.u32 rcx, [rbp-<off2>]
+    load.u32 rdx, [rbp-<off8>]
+    add.u32 rdx, [rbp-<off3>]
+    add.u32 rcx, rdx
+    add rax, rcx
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr3> <gpr4> <gpr1> <gpr2>
+    slot $arr -> [rbp-<off2>] : obj<32x8>
+
+  block ^entry
+    zero_bytes 32x8, [rbp-<off2>]
+    lea rdi, [rbp-<off2>]
+    mov rsi, 1
+    mov rdx, 77
+    mov rcx, 1
+    call @cross_block_lea_store [args=(rcx,rdx,rsi,rdi)]
+    mov <gpr0>, rax
+    load.u32 <gpr1>, [rbp-<off9>]
+    lea rdi, [rbp-<off2>]
+    mov rsi, 2
+    mov rdx, 99
+    call @live_cross_block_lea [args=(rdx,rsi,rdi)]
+    load.u32 <gpr2>, [rax]
+    mov rdi, 10
+    mov rsi, 20
+    mov rdx, 30
+    mov rcx, 40
+    call @subfield_frame_share [args=(rcx,rdx,rsi,rdi)]
+    mov <gpr4>, rax
+    mov rdi, 10
+    mov rsi, 20
+    mov rdx, 30
+    mov rcx, 40
+    call @overlapping_subfield_kept [args=(rcx,rdx,rsi,rdi)]
+    mov <gpr3>, rax
+    mov rdi, 11
+    mov rsi, 22
+    mov rdx, 33
+    call @copybytes_subfield_offset_kept [args=(rdx,rsi,rdi)]
+    cmp.i64 <gpr0>, 19
+    setne <gpr0>
+    movzx <gpr0>, <gpr0>
+    cmp.u32 <gpr1>, 77
+    setne <gpr1>
+    movzx <gpr1>, <gpr1>
+    cmp.u32 <gpr2>, 99
+    setne <gpr2>
+    movzx <gpr2>, <gpr2>
+    cmp.i64 <gpr4>, 202
+    setne <gpr4>
+    movzx <gpr4>, <gpr4>
+    cmp.i64 <gpr3>, 202
+    setne <gpr3>
+    movzx <gpr3>, <gpr3>
+    cmp.i64 rax, 91
+    setne rax
+    movzx rax, rax
+    or.u32 <gpr0>, <gpr1>
+    or.u32 <gpr2>, <gpr4>
+    or.u32 <gpr0>, <gpr2>
+    or.u32 <gpr0>, <gpr3>
+    or.u32 rax, <gpr0>
+    ret rax

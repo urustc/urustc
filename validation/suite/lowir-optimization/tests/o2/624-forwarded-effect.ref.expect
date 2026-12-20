@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# Both private calls take only x. Dropping the argument preserves tick.
+has(call @tick) in @repeat
+has(call @relay) in @repeat
+none(/call u32 @relay\([^()]*,/) in @repeat
+count(/call u32 @leaf\([^,()]+\)/) == 1 in @relay

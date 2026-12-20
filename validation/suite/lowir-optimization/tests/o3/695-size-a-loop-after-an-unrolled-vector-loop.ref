@@ -1,0 +1,220 @@
+function @copy_words(%dst : ptr, %src : ptr, %n : i64, %wn : i64, %seen : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary and i64 %wn, -64
+    branch %t1, ^unrolled_1, ^wide_tail_3
+
+  block ^unrolled_1:
+    %t2 = phi i64 [^unrolled_1: %t15, ^entry: 0]
+    %t3 = index u8 %src, %t2
+    %t4 = load v128 %t3
+    %t5 = index u8 %dst, %t2
+    store v128 %t4, %t5
+    %t6 = index u8 %t3, 16
+    %t7 = load v128 %t6
+    %t8 = index u8 %t5, 16
+    store v128 %t7, %t8
+    %t9 = index u8 %t3, 32
+    %t10 = load v128 %t9
+    %t11 = index u8 %t5, 32
+    store v128 %t10, %t11
+    %t12 = index u8 %t3, 48
+    %t13 = load v128 %t12
+    %t14 = index u8 %t5, 48
+    store v128 %t13, %t14
+    %t15 = binary add i64 %t2, 64
+    %t16 = cmp ne i64 %t1, %t15
+    branch %t16, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    %t17 = cmp ult i64 %t15, %wn
+    branch %t17, ^wide_tail_3, ^mid
+
+  block ^wide_tail_3:
+    %t18 = phi i64 [^entry: 0, ^loop_exit_2: %t15]
+    jump ^wide
+
+  block ^wide:
+    %i = phi i64 [^wide_tail_3: %t18, ^wide: %i2]
+    %sp = index u8 %src, %i
+    %v = load v128 %sp
+    %dp = index u8 %dst, %i
+    store v128 %v, %dp
+    %i2 = binary add i64 %i, 16
+    %c = cmp ult i64 %i2, %wn
+    branch %c, ^wide, ^mid
+
+  block ^mid:
+    %t25 = phi i64 [^wide: %i2, ^loop_exit_2: %t15]
+    store i64 %wn, %seen
+    %t26 = cmp ult i64 %t25, %n
+    branch %t26, ^loop_preheader_6, ^wide_tail_10
+
+  block ^loop_preheader_6:
+    %t27 = binary sub i64 %n, %t25
+    %t28 = binary and i64 %t27, -2
+    branch %t28, ^loop_preheader_7, ^wide_tail_10
+
+  block ^loop_preheader_7:
+    %t29 = binary add i64 %t25, %t28
+    jump ^unrolled_8
+
+  block ^unrolled_8:
+    %t30 = phi i64 [^loop_preheader_7: %t25, ^unrolled_8: %t42]
+    %t31 = phi u8 [^loop_preheader_7: 3, ^unrolled_8: %t40]
+    %t32 = index u8 %src, %t30
+    %t33 = load u8 %t32
+    %t34 = binary mul u8 %t31, 33
+    %t35 = binary add u8 %t33, %t34
+    %t36 = index u8 %dst, %t30
+    store u8 %t35, %t36
+    %t37 = index u8 %t32, 1
+    %t38 = load u8 %t37
+    %t39 = binary mul u8 %t35, 33
+    %t40 = binary add u8 %t38, %t39
+    %t41 = index u8 %t36, 1
+    store u8 %t40, %t41
+    %t42 = binary add i64 %t30, 2
+    %t43 = cmp ne i64 %t29, %t42
+    branch %t43, ^unrolled_8, ^loop_exit_9
+
+  block ^loop_exit_9:
+    %t44 = cmp ult i64 %t42, %n
+    branch %t44, ^wide_tail_10, ^exit
+
+  block ^wide_tail_10:
+    %t45 = phi i64 [^mid: %t25, ^loop_exit_9: %t42, ^loop_preheader_6: %t25]
+    %t46 = phi u8 [^mid: 3, ^loop_exit_9: %t40, ^loop_preheader_6: 3]
+    jump ^tail
+
+  block ^tail:
+    %j = phi i64 [^wide_tail_10: %t45, ^tail: %j1]
+    %g = phi u8 [^wide_tail_10: %t46, ^tail: %g2]
+    %tp = index u8 %src, %j
+    %b = load u8 %tp
+    %g1 = binary mul u8 %g, 33
+    %g2 = binary add u8 %b, %g1
+    %up = index u8 %dst, %j
+    store u8 %g2, %up
+    %j1 = binary add i64 %j, 1
+    %c2 = cmp ult i64 %j1, %n
+    branch %c2, ^tail, ^exit
+
+  block ^exit:
+    %t56 = phi i64 [^tail: %j1, ^loop_exit_9: %t42]
+    return i64 %t56
+}
+function @run(%wn : i64, %n : i64) -> i64 [no_inline=yes] {
+  slot $src : obj<256x16>
+  slot $dst : obj<256x16>
+  slot $seen : i64
+
+  block ^entry:
+    %sp = addr $src
+    %dp = addr $dst
+    zeroinit 256x16 %dp
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t3 = phi i64 [^unrolled_1: %t23, ^entry: 0]
+    %t4 = convert trunc u8 i64 %t3
+    %t5 = binary mul u8 %t4, 7
+    %t6 = binary add u8 %t5, 1
+    %t7 = index u8 %sp, %t3
+    store u8 %t6, %t7
+    %t8 = binary add i64 %t3, 1
+    %t9 = convert trunc u8 i64 %t8
+    %t10 = binary mul u8 %t9, 7
+    %t11 = binary add u8 %t10, 1
+    %t12 = index u8 %t7, 1
+    store u8 %t11, %t12
+    %t13 = binary add i64 %t3, 2
+    %t14 = convert trunc u8 i64 %t13
+    %t15 = binary mul u8 %t14, 7
+    %t16 = binary add u8 %t15, 1
+    %t17 = index u8 %t7, 2
+    store u8 %t16, %t17
+    %t18 = binary add i64 %t3, 3
+    %t19 = convert trunc u8 i64 %t18
+    %t20 = binary mul u8 %t19, 7
+    %t21 = binary add u8 %t20, 1
+    %t22 = index u8 %t7, 3
+    store u8 %t21, %t22
+    %t23 = binary add i64 %t3, 4
+    %t24 = cmp ne i64 %t23, 256
+    branch %t24, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    %np = addr $seen
+    %end = call i64 @copy_words(%dp, %sp, %n, %wn, %np)
+    %seen = load i64 %np
+    %bad = cmp ne i64 %wn, %seen
+    branch %bad, ^fail, ^unrolled_3
+
+  block ^unrolled_3:
+    %t29 = phi i64 [^unrolled_3: %t51, ^loop_exit_2: 0]
+    %t30 = phi i64 [^unrolled_3: %t50, ^loop_exit_2: %end]
+    %t31 = index u8 %dp, %t29
+    %t32 = load u8 %t31
+    %t33 = convert zext i64 u8 %t32
+    %t34 = binary mul i64 %t30, 131
+    %t35 = binary add i64 %t33, %t34
+    %t36 = binary mul i64 %t35, 131
+    %t37 = index u8 %t31, 1
+    %t38 = load u8 %t37
+    %t39 = convert zext i64 u8 %t38
+    %t40 = binary add i64 %t39, %t36
+    %t41 = binary mul i64 %t40, 131
+    %t42 = index u8 %t31, 2
+    %t43 = load u8 %t42
+    %t44 = convert zext i64 u8 %t43
+    %t45 = binary add i64 %t44, %t41
+    %t46 = binary mul i64 %t45, 131
+    %t47 = index u8 %t31, 3
+    %t48 = load u8 %t47
+    %t49 = convert zext i64 u8 %t48
+    %t50 = binary add i64 %t49, %t46
+    %t51 = binary add i64 %t29, 4
+    %t52 = cmp ne i64 %t51, 256
+    branch %t52, ^unrolled_3, ^done
+
+  block ^done:
+    %t53 = phi i64 [^unrolled_3: %t50]
+    return i64 %t53
+
+  block ^fail:
+    return i64 0
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %a = call i64 @run(16, 40)
+    %b = call i64 @run(64, 70)
+    %c = call i64 @run(144, 150)
+    %d = call i64 @run(208, 256)
+    %e = call i64 @run(16, 5)
+    %ka = cmp ne i64 %a, 4415853470807164852
+    branch %ka, ^bad1, ^n1
+
+  block ^n1:
+    %kb = cmp ne i64 %b, -4824382378215752836
+    branch %kb, ^bad2, ^n2
+
+  block ^n2:
+    %kc = cmp ne i64 %c, 6308526681247168020
+    branch %kc, ^bad3, ^n3
+
+  block ^n3:
+    %ke = cmp ne i64 %e, 2693304349205167813
+    %t10 = select i32 %ke, 5, 0
+    %t11 = cmp ne i64 %d, 1536699674774714304
+    %t12 = select i32 %t11, 4, %t10
+    return i32 %t12
+
+  block ^bad1:
+    return i32 1
+
+  block ^bad2:
+    return i32 2
+
+  block ^bad3:
+    return i32 3
+}

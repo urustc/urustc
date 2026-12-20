@@ -257,6 +257,97 @@ fn unextended(s: ValueSet, from: u32, to: u32, sign_ext: bool) -> ValueSet {
     }
     r
 }
+pub(crate) fn signed_mask(p: ComparePredicate) -> u8 {
+    match p {
+        ComparePredicate::Eq => 0b010,
+        ComparePredicate::Ne => 0b101,
+        ComparePredicate::Lt => 0b001,
+        ComparePredicate::Le => 0b011,
+        ComparePredicate::Gt => 0b100,
+        ComparePredicate::Ge => 0b110,
+        _ => 0,
+    }
+}
+pub(crate) fn unsigned_mask(p: ComparePredicate) -> u8 {
+    match p {
+        ComparePredicate::Eq => 0b010,
+        ComparePredicate::Ne => 0b101,
+        ComparePredicate::Ult => 0b001,
+        ComparePredicate::Ule => 0b011,
+        ComparePredicate::Ugt => 0b100,
+        ComparePredicate::Uge => 0b110,
+        _ => 0,
+    }
+}
+fn pair_decided_by(fact: ComparePredicate, query: ComparePredicate) -> i32 {
+    for (fm, qm) in [
+        (unsigned_mask(fact), unsigned_mask(query)),
+        (signed_mask(fact), signed_mask(query)),
+    ] {
+        if fm != 0 && qm != 0 {
+            if fm & !qm == 0 {
+                return 1;
+            }
+            if fm & qm == 0 {
+                return 0;
+            }
+            return -1;
+        }
+    }
+    -1
+}
+/// The orders one fact about a pair leaves possible, as (unsigned, signed)
+/// masks. An order in one signedness still rules out equality in the other.
+fn pair_orders(fact: ComparePredicate) -> (u8, u8) {
+    let (unsigned, signed) = (unsigned_mask(fact), signed_mask(fact));
+    let other = |known: u8| if known & 0b010 == 0 { 0b101 } else { 0b111 };
+    (
+        if unsigned != 0 {
+            unsigned
+        } else {
+            other(signed)
+        },
+        if signed != 0 { signed } else { other(unsigned) },
+    )
+}
+/// Whether the orders several facts leave possible settle `query`: neither
+/// `a < b` nor `a == b` alone decides `a > b`, but together they do.
+fn orders_decide(unsigned: u8, signed: u8, query: ComparePredicate) -> i32 {
+    for (left, asked) in [
+        (unsigned, unsigned_mask(query)),
+        (signed, signed_mask(query)),
+    ] {
+        if asked != 0 && left != 0 && left != 0b111 {
+            if left & !asked == 0 {
+                return 1;
+            }
+            if left & asked == 0 {
+                return 0;
+            }
+        }
+    }
+    -1
+}
+fn same_compare_value(literals: &[Literal], ty: Type, a: Value, b: Value) -> bool {
+    if a == b {
+        return true;
+    }
+    let (mut ca, mut cb) = (EMPTY, EMPTY);
+    literal_constant_in(literals, a, &mut ca)
+        && literal_constant_in(literals, b, &mut cb)
+        && same_constant(ty, &ca, &cb)
+}
+fn canonical_pair(
+    a: TempId,
+    b: TempId,
+    pred: ComparePredicate,
+) -> (TempId, TempId, ComparePredicate) {
+    if a <= b {
+        (a, b, pred)
+    } else {
+        (b, a, swapped(pred))
+    }
+}
 fn decided_by(f: ValueSet, q: ValueSet) -> i32 {
     if f.lost || q.lost || f.n == 0 {
         return -1;
@@ -453,12 +544,22 @@ struct RangeFact<'t> {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+struct RelFact {
+    a: TempId,
+    b: TempId,
+    ty: Type,
+    pred: ComparePredicate,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 struct DomFrame<'b> {
     block: ValidIdx<'b>,
     child: u32,
     undo: usize,
     unequal: usize,
     ranges: usize,
+    rels: usize,
 }
 
 struct CompareCandidate {
@@ -471,6 +572,10 @@ struct CompareCandidate {
     x: Value,
     qbits: u32,
     query: ValueSet,
+    pair_rhs: Value,
+    pair_phi: InstId,
+    pair_ty: Type,
+    pair_pred: ComparePredicate,
     on_true: BlockId,
     on_false: BlockId,
     x_phi: InstId,
@@ -514,6 +619,9 @@ struct ValueTables<'i, 't, 'a> {
     insts: IndexSpace<'i>,
     instructions: DenseSlice<'i, 'a, Instruction>,
     literals: &'a [Literal],
+    /// Whether a copy that keeps a value's bits under another type is
+    /// followed to the value copied.
+    puns: bool,
 }
 
 /// ValueTables and what an edge fact reads besides.
@@ -570,6 +678,19 @@ fn stripped_dense(
                     }) & ones(width),
                 },
             ));
+            v = inst.ops[0];
+            continue;
+        }
+        if tables.puns
+            && inst.op == Opcode::Copy
+            && inst.ops[0].is(ValueKind::Temp)
+            && let Some(source) = tables.tmps.get(inst.ops[0].index)
+            && value_bits(inst.r#type) != 0
+            && value_bits(tables.temps[source].r#type) == value_bits(inst.r#type)
+        {
+            // The same bits under another type, as an integer field read
+            // as the pointer it holds: a fact about either is a fact about
+            // both.
             v = inst.ops[0];
             continue;
         }
@@ -863,6 +984,9 @@ struct DomState<'b, 'i, 't, 'a> {
     undo: BoundedVec<'t, 'a>,
     ranges: &'a mut Vec<RangeFact<'t>>,
     range_head: DenseSliceMut<'t, 'a, i32>,
+    rels: &'a mut Vec<RelFact>,
+    track_rels: bool,
+    o3: bool,
     chain: &'a mut Vec<Extension>,
     changed: bool,
 }
@@ -886,6 +1010,7 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                 insts: self.insts,
                 instructions: self.instructions.as_ref(),
                 literals: self.literals,
+                puns: self.o3,
             },
             blocks: self.blocks,
             operands: self.operands,
@@ -992,6 +1117,25 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
         crate::compat::cpp_try!(set_known(c_idx, taken_lit, &mut self.known, &mut self.undo));
         let cmp = &self.instructions[def_idx];
         let pred = ComparePredicate(cmp.sub);
+        if self.track_rels
+            && !cmp.r#type.is_float()
+            && cmp.r#type.kind() != TypeKind::I128
+            && cmp.ops[0].is(ValueKind::Temp)
+            && cmp.ops[1].is(ValueKind::Temp)
+            && cmp.ops[0].index != cmp.ops[1].index
+        {
+            let eff = if taken { pred } else { inverted(pred) };
+            let (a, b, p) = canonical_pair(cmp.ops[0].index, cmp.ops[1].index, eff);
+            crate::compat::cpp_try!(vector::push(
+                self.rels,
+                RelFact {
+                    a,
+                    b,
+                    ty: cmp.r#type,
+                    pred: p,
+                },
+            ));
+        }
         if (pred != ComparePredicate::Eq && pred != ComparePredicate::Ne)
             || cmp.r#type.is_float()
             || cmp.r#type.kind() == TypeKind::I128
@@ -1077,6 +1221,74 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
             let inst = *inst_ref;
             let mut pred = ComparePredicate(inst.sub);
             let (mut x, mut k) = (inst.ops[0], inst.ops[1]);
+            if self.known[res_idx].is(ValueKind::None)
+                && x.is(ValueKind::Temp)
+                && k.is(ValueKind::Temp)
+                && x.index != k.index
+            {
+                if !self.rels.is_empty() {
+                    let (qa, qb, qpred) = canonical_pair(x.index, k.index, pred);
+                    let mut checked = 0u32;
+                    let (mut unsigned, mut signed) = (0b111u8, 0b111u8);
+                    for &f in self.rels.iter().rev() {
+                        checked += 1;
+                        if checked > 32 {
+                            break;
+                        }
+                        if f.a == qa && f.b == qb && f.ty == inst.r#type {
+                            // Every recorded fact holds here, so at -O3 the
+                            // orders they leave possible are intersected.
+                            let holds = if self.o3 {
+                                let (u, s) = pair_orders(f.pred);
+                                unsigned &= u;
+                                signed &= s;
+                                orders_decide(unsigned, signed, qpred)
+                            } else {
+                                pair_decided_by(f.pred, qpred)
+                            };
+                            if holds >= 0 {
+                                let lit = crate::compat::cpp_try!(integer_value_in(
+                                    self.literals,
+                                    Literal {
+                                        low: u64::from(holds != 0),
+                                        high: 0,
+                                    },
+                                ));
+                                crate::compat::cpp_try!(set_known(
+                                    res_idx,
+                                    lit,
+                                    &mut self.known,
+                                    &mut self.undo,
+                                ));
+                                break;
+                            }
+                        }
+                    }
+                }
+                if self.o3
+                    && self.known[res_idx].is(ValueKind::None)
+                    && inst.r#type.is_integer()
+                    && (!self.rels.is_empty()
+                        || !self.unequal.is_empty()
+                        || !self.ranges.is_empty())
+                    && let Some(holds) =
+                        crate::compat::cpp_try!(self.derived_unsigned_pair(inst.r#type, pred, x, k))
+                {
+                    let lit = crate::compat::cpp_try!(integer_value_in(
+                        self.literals,
+                        Literal {
+                            low: u64::from(holds),
+                            high: 0,
+                        },
+                    ));
+                    crate::compat::cpp_try!(set_known(
+                        res_idx,
+                        lit,
+                        &mut self.known,
+                        &mut self.undo,
+                    ));
+                }
+            }
             if !x.is(ValueKind::Temp) {
                 mem::swap(&mut x, &mut k);
                 pred = swapped(pred);
@@ -1095,6 +1307,7 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                     insts: self.insts,
                     instructions: self.instructions.as_ref(),
                     literals: self.literals,
+                    puns: self.o3,
                 };
                 let root = crate::compat::cpp_try!(stripped_dense(&tables, x, self.chain));
                 let query = admitted(pred, bits.low, qbits);
@@ -1117,6 +1330,7 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                         insts: self.insts,
                         instructions: self.instructions.as_ref(),
                         literals: self.literals,
+                        puns: self.o3,
                     };
                     let facts = crate::compat::cpp_try!(related_dense(
                         &tables, fact.cx, fact.f, fact.bits, x, qbits,
@@ -1183,6 +1397,168 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
         Ok(())
     }
 
+    fn bound_nonzero(&mut self, ty: Type, bound: Value) -> Result<bool, BadAlloc> {
+        if !bound.is(ValueKind::Temp) {
+            return Ok(false);
+        }
+        for &(t, v) in self.unequal.iter() {
+            let mut bits = Literal { low: 0, high: 0 };
+            if t == bound.index
+                && literal_of(self.literals, v, &mut bits)
+                && normalize_integer(ty, bits).low == 0
+            {
+                return Ok(true);
+            }
+        }
+        let qbits = value_bits(ty);
+        if self.ranges.is_empty() || qbits == 0 {
+            return Ok(false);
+        }
+        let tables = ValueTables {
+            parameter_count: self.parameter_count,
+            tmps: self.tmps,
+            temps: self.temps,
+            insts: self.insts,
+            instructions: self.instructions.as_ref(),
+            literals: self.literals,
+            puns: self.o3,
+        };
+        let root = crate::compat::cpp_try!(stripped_dense(&tables, bound, self.chain));
+        let query = admitted(ComparePredicate::Ne, 0, qbits);
+        let mut r = if root.is(ValueKind::Temp)
+            && let Some(rt) = self.tmps.get(root.index)
+        {
+            self.range_head[rt]
+        } else {
+            -1
+        };
+        let mut tried = 0;
+        while r >= 0 && tried < kRangeFacts {
+            let Some(&fact) = self.ranges.get(r as usize) else {
+                break;
+            };
+            let tables = ValueTables {
+                parameter_count: self.parameter_count,
+                tmps: self.tmps,
+                temps: self.temps,
+                insts: self.insts,
+                instructions: self.instructions.as_ref(),
+                literals: self.literals,
+                puns: self.o3,
+            };
+            let facts = crate::compat::cpp_try!(related_dense(
+                &tables, fact.cx, fact.f, fact.bits, bound, qbits,
+            ));
+            if decided_by(facts, query) == 1 {
+                return Ok(true);
+            }
+            r = fact.prev;
+            tried += 1;
+        }
+        Ok(false)
+    }
+
+    fn is_dec_of(&self, ty: Type, neg1: Literal, cand: Value, base: Value) -> bool {
+        if !cand.is(ValueKind::Temp) || cand.index < self.parameter_count {
+            return false;
+        }
+        let Some(ct) = self.tmps.get(cand.index) else {
+            return false;
+        };
+        let Some(def) = self.insts.next_link(self.temps[ct].def) else {
+            return false;
+        };
+        let d = self.instructions[def];
+        if d.op != Opcode::Binary
+            || d.r#type != ty
+            || d.ops[0] != base
+            || !d.ops[1].is(ValueKind::Integer)
+        {
+            return false;
+        }
+        let lit = normalize_integer(ty, self.literals[d.ops[1].index as usize]);
+        (BinaryOp(d.sub) == BinaryOp::Sub && lit.low == 1 && lit.high == 0)
+            || (BinaryOp(d.sub) == BinaryOp::Add && lit.low == neg1.low && lit.high == neg1.high)
+    }
+
+    fn derived_unsigned_pair(
+        &mut self,
+        ty: Type,
+        pred: ComparePredicate,
+        x: Value,
+        k: Value,
+    ) -> Result<Option<bool>, BadAlloc> {
+        let neg1 = normalize_integer(
+            ty,
+            Literal {
+                low: u64::MAX,
+                high: u64::MAX,
+            },
+        );
+        for (cand, bound, flip) in [(x, k, false), (k, x, true)] {
+            if !cand.is(ValueKind::Temp) || cand.index < self.parameter_count {
+                continue;
+            }
+            let Some(ct) = self.tmps.get(cand.index) else {
+                continue;
+            };
+            let Some(def) = self.insts.next_link(self.temps[ct].def) else {
+                continue;
+            };
+            let d = self.instructions[def];
+            if d.op != Opcode::Binary || d.r#type != ty {
+                continue;
+            }
+            let fact = if flip {
+                ComparePredicate::Ugt
+            } else {
+                ComparePredicate::Ult
+            };
+            let holds = pair_decided_by(fact, pred);
+            if holds < 0 {
+                continue;
+            }
+            if BinaryOp(d.sub) == BinaryOp::Sub && self.is_dec_of(ty, neg1, d.ops[0], bound) {
+                let idx = d.ops[1];
+                let mut proven = false;
+                if idx.is(ValueKind::Temp) && idx.index != bound.index && !self.rels.is_empty() {
+                    let (qa, qb, q_ult) =
+                        canonical_pair(idx.index, bound.index, ComparePredicate::Ult);
+                    let mut checked = 0u32;
+                    for &f in self.rels.iter().rev() {
+                        checked += 1;
+                        if checked > 32 {
+                            break;
+                        }
+                        if f.a == qa
+                            && f.b == qb
+                            && f.ty == ty
+                            && pair_decided_by(f.pred, q_ult) == 1
+                        {
+                            proven = true;
+                            break;
+                        }
+                    }
+                } else if idx.is(ValueKind::Integer)
+                    && normalize_integer(ty, self.literals[idx.index as usize]).low == 0
+                {
+                    proven = self.bound_nonzero(ty, bound)?;
+                }
+                if proven {
+                    return Ok(Some(holds != 0));
+                }
+            }
+            if BinaryOp(d.sub) == BinaryOp::And
+                && (self.is_dec_of(ty, neg1, d.ops[0], bound)
+                    || self.is_dec_of(ty, neg1, d.ops[1], bound))
+                && self.bound_nonzero(ty, bound)?
+            {
+                return Ok(Some(holds != 0));
+            }
+        }
+        Ok(None)
+    }
+
     fn visit(&mut self, b: ValidIdx<'b>, stack: &mut Vec<DomFrame<'b>>) -> Result<(), BadAlloc> {
         crate::compat::cpp_try!(vector::push(
             stack,
@@ -1192,10 +1568,15 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                 undo: self.undo.len(),
                 unequal: self.unequal.len(),
                 ranges: self.ranges.len(),
+                rels: self.rels.len(),
             },
         ));
         crate::compat::cpp_try!(self.enter(b));
-        if !self.undo.is_empty() || !self.unequal.is_empty() || !self.ranges.is_empty() {
+        if !self.undo.is_empty()
+            || !self.unequal.is_empty()
+            || !self.ranges.is_empty()
+            || !self.rels.is_empty()
+        {
             crate::compat::cpp_try!(self.rewrite(b));
         }
         Ok(())
@@ -1264,6 +1645,9 @@ struct JumpThreading<'a, 'ctx> {
     demoted: u32,
     touched: bool,
     moved: bool,
+    // Set for the second walk of known_compares, which decides constant
+    // inputs alone.
+    literal_only: bool,
 }
 impl Drop for JumpThreading<'_, '_> {
     fn drop(&mut self) {
@@ -1310,6 +1694,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 let mut ranges = Vec::<RangeFact<'_>>::new();
                 let mut range_head_buf = Vec::new();
                 crate::compat::cpp_try!(vector::assign(&mut range_head_buf, tmps.len(), -1i32));
+                let mut rels = Vec::<RelFact>::new();
+                let track_rels = self.c.level >= 2;
+                let o3 = self.c.level >= 3;
                 let mut chain = Vec::new();
                 let cfg = &self.c.cfg;
                 let body = &mut self.c.body.0;
@@ -1408,6 +1795,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                     undo: tmps.bounded_vec(&mut undo_buf),
                     ranges: &mut ranges,
                     range_head: tmps.slice_mut(&mut range_head_buf),
+                    rels: &mut rels,
+                    track_rels,
+                    o3,
                     chain: &mut chain,
                     changed,
                 };
@@ -1431,6 +1821,7 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                             state.range_head[last.root] = last.prev;
                         }
                     }
+                    state.rels.truncate(top.rels);
                     stack.pop();
                 }
                 Ok(state.changed)
@@ -1651,6 +2042,16 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         }
         self.touched = changed;
         self.moved = crate::compat::cpp_try!(self.constant_phis(counted));
+        if self.c.level >= 3 && !self.moved {
+            // The pass above moves a constant input only while the values
+            // its block defines stay private to one arm. Whatever it left
+            // threads the general way: the block's definitions are demoted,
+            // the edge bypasses the test and promotion merges them again.
+            self.literal_only = true;
+            let more = self.known_compares();
+            self.literal_only = false;
+            changed = crate::compat::cpp_try!(more) || changed;
+        }
         Ok(self.moved || changed)
     }
 }

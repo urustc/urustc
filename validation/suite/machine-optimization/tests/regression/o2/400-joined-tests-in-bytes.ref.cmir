@@ -99,9 +99,9 @@ function @wide
     epilogues duplicated
 
   block ^entry
+    mov rax, 0
     cmp.i64 rdi, 3
     sete rax
-    movzx rax, rax
     cmp.i64 rsi, 4
     setl rsi
     movzx rsi, rsi

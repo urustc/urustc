@@ -100,12 +100,7 @@ function @walk
 
   block ^outer
     cmp.i32 rsi, 0
-    jne ^inner
-
-  block ^outer~step
-    mov rsi, 1
-    sub rbx, 1
-    je ^last
+    je ^outer~step
 
   block ^inner
     sub rsi, 1
@@ -119,15 +114,12 @@ function @walk
 
   block ^step~outer
     cmp.i32 rsi, 0
-    je ^outer~step
-    jmp ^inner
+    jne ^inner
 
-  block ^bump
-    mov rdi, rsi
-    mov rsi, 7
-    call @mix [args=(rsi,rdi)]
-    zext.i32 rsi, rax
-    jmp ^done
+  block ^outer~step
+    mov rsi, 1
+    sub rbx, 1
+    jne ^inner
 
   block ^last
     add rsi, 1
@@ -136,6 +128,13 @@ function @walk
 
   block ^done
     ret rsi
+
+  block ^bump
+    mov rdi, rsi
+    mov rsi, 7
+    call @mix [args=(rsi,rdi)]
+    zext.i32 rsi, rax
+    jmp ^done
 
 function @main
   abi

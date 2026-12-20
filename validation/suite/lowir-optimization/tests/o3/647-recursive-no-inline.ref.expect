@@ -1,0 +1,5 @@
+# explicit-outcomes
+# Allow a tail loop, but keep a recursive call and avoid duplicating the tree.
+count(call @fib) >= 1 in @fib
+count(call @report) == 1 in @fib
+count(branch) <= 4 in @fib

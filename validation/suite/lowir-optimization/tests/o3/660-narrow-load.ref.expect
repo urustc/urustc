@@ -1,0 +1,8 @@
+# explicit-outcomes
+# Forward narrow loads from wider known loads, literals and private slots
+# without splitting reads from escaped slots.
+count(load) == 1 in @same_offset
+none(load) in @high_literal
+none(load) in @private_high
+none(store) in @private_high
+count(load) == 1 in @escaped_high

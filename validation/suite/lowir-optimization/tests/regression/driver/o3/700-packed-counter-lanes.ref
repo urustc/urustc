@@ -41,91 +41,90 @@ function @rows(%out : ptr, %count : i64, %start : i64) -> void [binding=strong, 
 
   block ^loop_preheader_1:
     %t2 = cmp uge i64 %count, 8
-    %t3 = binary and i64 %t1, %t2
-    branch %t3, ^loop_preheader_2, ^loop_preheader_5
+    branch %t2, ^loop_preheader_2, ^loop_preheader_5
 
   block ^loop_preheader_2:
-    %t4 = binary add i64 %count, -8
-    %t5 = vector fromi64 4294967296
-    %t6 = convert trunc u32 i64 %start
-    %t7 = copy i32 %t6
-    %t8 = vector fromi32 %t7
-    %t9 = vector pshufd %t8, 0
-    %t10 = vector paddd %t9, %t5
-    %t11 = addr @__vector_literal_3fe00000000000003fe0000000000000
-    %t12 = load v128 %t11
-    %t13 = addr @__vector_literal_3ff00000000000003ff0000000000000
-    %t14 = load v128 %t13
-    %t15 = addr @__vector_literal_00000002000000020000000200000002
-    %t16 = load v128 %t15
-    %t17 = addr @__vector_literal_00000004000000040000000400000004
-    %t18 = load v128 %t17
-    %t19 = addr @__vector_literal_00000006000000060000000600000006
-    %t20 = load v128 %t19
-    %t21 = addr @__vector_literal_00000008000000080000000800000008
-    %t22 = load v128 %t21
+    %t3 = binary add i64 %count, -8
+    %t4 = vector fromi64 4294967296
+    %t5 = convert trunc u32 i64 %start
+    %t6 = copy i32 %t5
+    %t7 = vector fromi32 %t6
+    %t8 = vector pshufd %t7, 0
+    %t9 = vector paddd %t8, %t4
+    %t10 = addr @__vector_literal_3fe00000000000003fe0000000000000
+    %t11 = load v128 %t10
+    %t12 = addr @__vector_literal_3ff00000000000003ff0000000000000
+    %t13 = load v128 %t12
+    %t14 = addr @__vector_literal_00000002000000020000000200000002
+    %t15 = load v128 %t14
+    %t16 = addr @__vector_literal_00000004000000040000000400000004
+    %t17 = load v128 %t16
+    %t18 = addr @__vector_literal_00000006000000060000000600000006
+    %t19 = load v128 %t18
+    %t20 = addr @__vector_literal_00000008000000080000000800000008
+    %t21 = load v128 %t20
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t23 = phi v128 [^loop_preheader_2: %t10, ^wide_loop_3: %t50]
-    %t24 = phi i64 [^loop_preheader_2: %start, ^wide_loop_3: %t49]
-    %t25 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t48]
-    %t26 = vector cvtdq2pd %t23
-    %t27 = vector addpd %t26, %t12
-    %t28 = vector divpd %t14, %t27
-    %t29 = index inbounds f64 [projection=array_element] %out, %t25
-    %t30 = vector paddd %t23, %t16
-    %t31 = vector cvtdq2pd %t30
-    %t32 = vector addpd %t31, %t12
-    %t33 = vector divpd %t14, %t32
-    %t34 = vector paddd %t23, %t18
-    %t35 = vector cvtdq2pd %t34
-    %t36 = vector addpd %t35, %t12
-    %t37 = vector divpd %t14, %t36
-    %t38 = vector paddd %t23, %t20
-    %t39 = vector cvtdq2pd %t38
-    %t40 = vector addpd %t39, %t12
-    %t41 = vector divpd %t14, %t40
-    store v128 %t28, %t29
-    %t42 = binary add nowrap i64 %t25, 2
-    %t43 = index inbounds f64 [projection=array_element] %out, %t42
-    store v128 %t33, %t43
-    %t44 = binary add nowrap i64 %t25, 4
-    %t45 = index inbounds f64 [projection=array_element] %out, %t44
-    store v128 %t37, %t45
-    %t46 = binary add nowrap i64 %t25, 6
-    %t47 = index inbounds f64 [projection=array_element] %out, %t46
-    store v128 %t41, %t47
-    %t48 = binary add nowrap i64 %t25, 8
-    %t49 = binary add nowrap i64 %t24, 8
-    %t50 = vector paddd %t23, %t22
-    %t51 = cmp le i64 %t48, %t4
-    branch %t51, ^wide_loop_3, ^loop_exit_4
+    %t22 = phi v128 [^loop_preheader_2: %t9, ^wide_loop_3: %t49]
+    %t23 = phi i64 [^loop_preheader_2: %start, ^wide_loop_3: %t48]
+    %t24 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t47]
+    %t25 = vector cvtdq2pd %t22
+    %t26 = vector addpd %t25, %t11
+    %t27 = vector divpd %t13, %t26
+    %t28 = index inbounds f64 [projection=array_element] %out, %t24
+    %t29 = vector paddd %t22, %t15
+    %t30 = vector cvtdq2pd %t29
+    %t31 = vector addpd %t30, %t11
+    %t32 = vector divpd %t13, %t31
+    %t33 = vector paddd %t22, %t17
+    %t34 = vector cvtdq2pd %t33
+    %t35 = vector addpd %t34, %t11
+    %t36 = vector divpd %t13, %t35
+    %t37 = vector paddd %t22, %t19
+    %t38 = vector cvtdq2pd %t37
+    %t39 = vector addpd %t38, %t11
+    %t40 = vector divpd %t13, %t39
+    store v128 %t27, %t28
+    %t41 = binary add nowrap i64 %t24, 2
+    %t42 = index inbounds f64 [projection=array_element] %out, %t41
+    store v128 %t32, %t42
+    %t43 = binary add nowrap i64 %t24, 4
+    %t44 = index inbounds f64 [projection=array_element] %out, %t43
+    store v128 %t36, %t44
+    %t45 = binary add nowrap i64 %t24, 6
+    %t46 = index inbounds f64 [projection=array_element] %out, %t45
+    store v128 %t40, %t46
+    %t47 = binary add nowrap i64 %t24, 8
+    %t48 = binary add nowrap i64 %t23, 8
+    %t49 = vector paddd %t22, %t21
+    %t50 = cmp le i64 %t47, %t3
+    branch %t50, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t52 = cmp lt i64 %t48, %count
-    branch %t52, ^loop_preheader_5, ^for_end_7
+    %t51 = cmp lt i64 %t47, %count
+    branch %t51, ^loop_preheader_5, ^for_end_7
 
   block ^loop_preheader_5:
-    %t53 = phi i64 [^loop_preheader_1: %start, ^loop_exit_4: %t49]
-    %t54 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t48]
-    %t55 = copy f64 0.5
-    %t56 = copy f64 1
+    %t52 = phi i64 [^loop_preheader_1: %start, ^loop_exit_4: %t48]
+    %t53 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t47]
+    %t54 = copy f64 0.5
+    %t55 = copy f64 1
     jump ^for_body_6
 
   block ^for_body_6:
-    %t57 = phi i64 [^for_body_6: %t64, ^loop_preheader_5: %t54]
-    %t58 = phi i64 [^for_body_6: %t65, ^loop_preheader_5: %t53]
-    %t59 = convert trunc i32 i64 %t58
-    %t60 = convert sitofp f64 i32 %t59
-    %t61 = binary add f64 %t60, %t55
-    %t62 = binary div f64 %t56, %t61
-    %t63 = index inbounds f64 [projection=array_element] %out, %t57
-    store typed f64 %t62, %t63
+    %t56 = phi i64 [^for_body_6: %t63, ^loop_preheader_5: %t53]
+    %t57 = phi i64 [^for_body_6: %t64, ^loop_preheader_5: %t52]
+    %t58 = convert trunc i32 i64 %t57
+    %t59 = convert sitofp f64 i32 %t58
+    %t60 = binary add f64 %t59, %t54
+    %t61 = binary div f64 %t55, %t60
+    %t62 = index inbounds f64 [projection=array_element] %out, %t56
+    store typed f64 %t61, %t62
+    %t63 = binary add nowrap i64 %t56, 1
     %t64 = binary add nowrap i64 %t57, 1
-    %t65 = binary add nowrap i64 %t58, 1
-    %t66 = cmp lt i64 %t64, %count
-    branch %t66, ^for_body_6, ^for_end_7
+    %t65 = cmp lt i64 %t63, %count
+    branch %t65, ^for_body_6, ^for_end_7
 
   block ^for_end_7:
     return void
@@ -137,82 +136,81 @@ function @weighted(%data : ptr, %count : i64, %start : i64) -> f64 [binding=stro
 
   block ^loop_preheader_1:
     %t2 = cmp uge i64 %count, 4
-    %t3 = binary and i64 %t1, %t2
-    branch %t3, ^loop_preheader_2, ^loop_preheader_5
+    branch %t2, ^loop_preheader_2, ^loop_preheader_5
 
   block ^loop_preheader_2:
-    %t4 = binary add i64 %count, -4
-    %t5 = vector fromi64 4294967296
-    %t6 = convert trunc u32 i64 %start
-    %t7 = copy i32 %t6
-    %t8 = vector fromi32 %t7
-    %t9 = vector pshufd %t8, 0
-    %t10 = vector paddd %t9, %t5
-    %t11 = addr @__vector_literal_00000002000000020000000200000002
-    %t12 = load v128 %t11
-    %t13 = addr @__vector_literal_00000004000000040000000400000004
-    %t14 = load v128 %t13
+    %t3 = binary add i64 %count, -4
+    %t4 = vector fromi64 4294967296
+    %t5 = convert trunc u32 i64 %start
+    %t6 = copy i32 %t5
+    %t7 = vector fromi32 %t6
+    %t8 = vector pshufd %t7, 0
+    %t9 = vector paddd %t8, %t4
+    %t10 = addr @__vector_literal_00000002000000020000000200000002
+    %t11 = load v128 %t10
+    %t12 = addr @__vector_literal_00000004000000040000000400000004
+    %t13 = load v128 %t12
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t15 = phi f64 [^loop_preheader_2: 0, ^wide_loop_3: %t38]
-    %t16 = phi v128 [^loop_preheader_2: %t10, ^wide_loop_3: %t41]
-    %t17 = phi i64 [^loop_preheader_2: %start, ^wide_loop_3: %t40]
-    %t18 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t39]
-    %t19 = index inbounds f64 [projection=array_element] %data, %t18
-    %t20 = load v128 %t19
-    %t21 = vector cvtdq2pd %t16
-    %t22 = vector mulpd %t20, %t21
-    %t23 = vector tof64 %t22
-    %t24 = binary add f64 %t15, %t23
-    %t25 = vector pshufd %t22, 238
-    %t26 = vector tof64 %t25
-    %t27 = binary add f64 %t24, %t26
-    %t28 = binary add nowrap i64 %t18, 2
-    %t29 = vector paddd %t16, %t12
-    %t30 = index inbounds f64 [projection=array_element] %data, %t28
-    %t31 = load v128 %t30
-    %t32 = vector cvtdq2pd %t29
-    %t33 = vector mulpd %t31, %t32
-    %t34 = vector tof64 %t33
-    %t35 = binary add f64 %t27, %t34
-    %t36 = vector pshufd %t33, 238
-    %t37 = vector tof64 %t36
-    %t38 = binary add f64 %t35, %t37
-    %t39 = binary add nowrap i64 %t18, 4
-    %t40 = binary add nowrap i64 %t17, 4
-    %t41 = vector paddd %t16, %t14
-    %t42 = cmp le i64 %t39, %t4
-    branch %t42, ^wide_loop_3, ^loop_exit_4
+    %t14 = phi f64 [^loop_preheader_2: 0, ^wide_loop_3: %t37]
+    %t15 = phi v128 [^loop_preheader_2: %t9, ^wide_loop_3: %t40]
+    %t16 = phi i64 [^loop_preheader_2: %start, ^wide_loop_3: %t39]
+    %t17 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t38]
+    %t18 = index inbounds f64 [projection=array_element] %data, %t17
+    %t19 = load v128 %t18
+    %t20 = vector cvtdq2pd %t15
+    %t21 = vector mulpd %t19, %t20
+    %t22 = vector tof64 %t21
+    %t23 = binary add f64 %t14, %t22
+    %t24 = vector pshufd %t21, 238
+    %t25 = vector tof64 %t24
+    %t26 = binary add f64 %t23, %t25
+    %t27 = binary add nowrap i64 %t17, 2
+    %t28 = vector paddd %t15, %t11
+    %t29 = index inbounds f64 [projection=array_element] %data, %t27
+    %t30 = load v128 %t29
+    %t31 = vector cvtdq2pd %t28
+    %t32 = vector mulpd %t30, %t31
+    %t33 = vector tof64 %t32
+    %t34 = binary add f64 %t26, %t33
+    %t35 = vector pshufd %t32, 238
+    %t36 = vector tof64 %t35
+    %t37 = binary add f64 %t34, %t36
+    %t38 = binary add nowrap i64 %t17, 4
+    %t39 = binary add nowrap i64 %t16, 4
+    %t40 = vector paddd %t15, %t13
+    %t41 = cmp le i64 %t38, %t3
+    branch %t41, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t43 = cmp lt i64 %t39, %count
-    branch %t43, ^loop_preheader_5, ^for_end_7
+    %t42 = cmp lt i64 %t38, %count
+    branch %t42, ^loop_preheader_5, ^for_end_7
 
   block ^loop_preheader_5:
-    %t44 = phi f64 [^loop_preheader_1: 0, ^loop_exit_4: %t38]
-    %t45 = phi i64 [^loop_preheader_1: %start, ^loop_exit_4: %t40]
-    %t46 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t39]
+    %t43 = phi f64 [^loop_preheader_1: 0, ^loop_exit_4: %t37]
+    %t44 = phi i64 [^loop_preheader_1: %start, ^loop_exit_4: %t39]
+    %t45 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t38]
     jump ^for_body_6
 
   block ^for_body_6:
-    %t47 = phi f64 [^for_body_6: %t55, ^loop_preheader_5: %t44]
-    %t48 = phi i64 [^for_body_6: %t56, ^loop_preheader_5: %t46]
-    %t49 = phi i64 [^for_body_6: %t57, ^loop_preheader_5: %t45]
-    %t50 = index inbounds f64 [projection=array_element] %data, %t48
-    %t51 = load typed f64 %t50
-    %t52 = convert trunc i32 i64 %t49
-    %t53 = convert sitofp f64 i32 %t52
-    %t54 = binary mul f64 %t51, %t53
-    %t55 = binary add f64 %t54, %t47
+    %t46 = phi f64 [^for_body_6: %t54, ^loop_preheader_5: %t43]
+    %t47 = phi i64 [^for_body_6: %t55, ^loop_preheader_5: %t45]
+    %t48 = phi i64 [^for_body_6: %t56, ^loop_preheader_5: %t44]
+    %t49 = index inbounds f64 [projection=array_element] %data, %t47
+    %t50 = load typed f64 %t49
+    %t51 = convert trunc i32 i64 %t48
+    %t52 = convert sitofp f64 i32 %t51
+    %t53 = binary mul f64 %t50, %t52
+    %t54 = binary add f64 %t53, %t46
+    %t55 = binary add nowrap i64 %t47, 1
     %t56 = binary add nowrap i64 %t48, 1
-    %t57 = binary add nowrap i64 %t49, 1
-    %t58 = cmp lt i64 %t56, %count
-    branch %t58, ^for_body_6, ^for_end_7
+    %t57 = cmp lt i64 %t55, %count
+    branch %t57, ^for_body_6, ^for_end_7
 
   block ^for_end_7:
-    %t59 = phi f64 [^entry: 0, ^for_body_6: %t55, ^loop_exit_4: %t38]
-    return f64 %t59
+    %t58 = phi f64 [^entry: 0, ^for_body_6: %t54, ^loop_exit_4: %t37]
+    return f64 %t58
 }
 function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
   slot $out : obj<72x8>

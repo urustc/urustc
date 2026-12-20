@@ -17,9 +17,9 @@ function @walk
     frame_pointer keep
     epilogues duplicated
     preserve rbx r12 r13 r14 r15
-    param-slot %p -> [rbp-112] : ptr
+    param-slot %p -> [rbp-104] : ptr
     param-slot %first -> [rbp-136] : u32
-    temp %t -> [rbp-104] : i64
+    temp %t -> [rbp-112] : i64
     temp %w1 -> [rbp-128] : u32
     temp %a1 -> [rbp-56] : i64
     temp %a2 -> [rbp-64] : i64
@@ -36,18 +36,23 @@ function @walk
     temp %b5 -> [rbp-48] : i64
 
   block ^entry
-    store.ptr [rbp-112], rdi
+    store.ptr [rbp-104], rdi
     store.u32 [rbp-136], rdx
     zext.i32 r13, rsi
-    store.i64 [rbp-104], 0
+    store.i64 [rbp-112], 0
 
   block ^head
     cmp.u32 r13, rdx
     ja ^body
-    jmp ^done
+
+  block ^done
+    load.u32 r10, [rbp-112]
+    zext.i32 rax, r10
+    and.u32 rax, 255
+    ret rax
 
   block ^next~head
-    store.i64 [rbp-104], r13
+    store.i64 [rbp-112], r13
     load.u32 r13, [rbp-128]
     cmp.u32 r13, [rbp-136]
     jbe ^done
@@ -74,7 +79,7 @@ function @walk
     store.u32 [rbp-120], r13
 
   block ^inner
-    load.ptr r10, [rbp-112]
+    load.ptr r10, [rbp-104]
     load.i64 r13, [r10+rax*8]
     lea r12, [rax+1]
     imul r15, r12
@@ -147,7 +152,7 @@ function @walk
     add r13, rsi
     add r13, rdx
     add r13, rcx
-    add r13, [rbp-104]
+    add r13, [rbp-112]
     cmp.i64 rax, 4
     jge ^next~head
 
@@ -165,12 +170,6 @@ function @walk
     store.i64 [rbp-96], r15
     load.i64 r15, [rbp-8]
     jmp ^inner
-
-  block ^done
-    load.u32 r10, [rbp-104]
-    zext.i32 rax, r10
-    and.u32 rax, 255
-    ret rax
 
   block ^inner~found
     load.u32 r13, [rbp-120]

@@ -1,0 +1,59 @@
+function @order(%value : u32, %key : u32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %equal = cmp eq u32 %value, %key
+    %t2 = select i32 %equal, 2, 3
+    %t3 = cmp ult u32 %value, %key
+    %t4 = select i32 %t3, 1, %t2
+    return i32 %t4
+}
+function @signed_order(%value : i32, %key : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %differ = cmp ne i32 %value, %key
+    %t2 = select i32 %differ, 1, 2
+    %t3 = cmp gt i32 %value, %key
+    %t4 = select i32 %t3, 3, %t2
+    return i32 %t4
+}
+function @mixed(%value : u32, %key : u32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %less = cmp ult u32 %value, %key
+    branch %less, ^below, ^not_less
+
+  block ^not_less:
+    %above = cmp gt u32 %value, %key
+    %t3 = select i32 %above, 3, 5
+    %t4 = cmp eq u32 %value, %key
+    %t5 = select i32 %t4, 2, %t3
+    return i32 %t5
+
+  block ^below:
+    return i32 1
+}
+function @search(%base : ptr, %count : i64, %key : u32) -> i64 [no_inline=yes] {
+  block ^entry:
+    %more = cmp ugt i64 %count, 1
+    branch %more, ^loop, ^done
+
+  block ^loop:
+    %size = phi i64 [^entry: %count, ^next: %rest]
+    %low = phi i64 [^entry: 0, ^next: %pick]
+    %half = binary udiv i64 %size, 2
+    %mid = binary add i64 %low, %half
+    %at = index u32 %base, %mid
+    %value = load u32 %at
+    %t8 = cmp ule u32 %value, %key
+    branch %t8, ^next, ^greater
+
+  block ^greater:
+    jump ^next
+
+  block ^next:
+    %pick = phi i64 [^greater: %low, ^loop: %mid]
+    %rest = binary sub i64 %size, %half
+    %again = cmp ugt i64 %rest, 1
+    branch %again, ^loop, ^done
+
+  block ^done:
+    %result = phi i64 [^entry: 0, ^next: %pick]
+    return i64 %result
+}
