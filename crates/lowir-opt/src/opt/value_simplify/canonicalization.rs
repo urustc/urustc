@@ -2272,7 +2272,12 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             _ => false,
         }
     }
-    pub(super) fn simplify_branch(&mut self, id: InstId) -> Result<(), BadAlloc> {
+    pub(super) fn simplify_branch(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<(), BadAlloc> {
         let cond = self.inst(id).ops[0];
         if self.known_nonzero(cond) {
             let v = integer_value(&mut self.c.body, Literal { low: 1, high: 0 })?;
@@ -2291,20 +2296,34 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.changed = true;
                 return Ok(());
             }
-            // A difference is nonzero where its operands differ. Written as
-            // that comparison the test is one the loop and edge analyses
-            // read; nothing else reads the difference.
+            // Expose a counted loop's exit test without changing the subtraction.
+            // Even with a single current reader its expression can be reused by
+            // a later block. Dead code removal drops the unused difference.
             if def.op == Opcode::Binary
                 && BinaryOp(def.sub) == BinaryOp::Sub
                 && def.r#type.kind() == TypeKind::I64
                 && cond.is(ValueKind::Temp)
                 && self.uses.get(cond.index as usize) == Some(&1)
             {
-                let at = self.c.body.temps[cond.index as usize].def;
-                let test = self.inst_mut(at);
-                test.op = Opcode::Compare;
+                let mut test = make_instruction(Opcode::Compare, def.r#type);
                 test.sub = ComparePredicate::Ne.0;
-                test.flags &= !(IF_NO_WRAP.0 | IF_EXACT.0);
+                test.ops[0] = def.ops[0];
+                test.ops[1] = def.ops[1];
+                test.location = def.location;
+                let at = append_instruction(self.body_mut(), test)?;
+                let result = append_temp(self.body_mut(), def.r#type, at)?;
+                self.inst_mut(at).result = result;
+                insert_after(self.body_mut(), block, *prev, at);
+                *prev = at;
+                self.inst_mut(id).ops[0] = Value::temp(result);
+                self.grow_facts()?;
+                self.uses[result as usize] = 1;
+                for value in &def.ops[..2] {
+                    if value.is(ValueKind::Temp) {
+                        let count = &mut self.uses[value.index as usize];
+                        *count = count.saturating_add(1);
+                    }
+                }
                 self.changed = true;
                 return Ok(());
             }

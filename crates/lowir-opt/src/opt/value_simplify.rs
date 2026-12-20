@@ -1371,7 +1371,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     }
                 }
                 Opcode::Branch => {
-                    self.simplify_branch(id)?;
+                    self.simplify_branch(block, prev, id)?;
                     inst = Self::inst_in(&self.c.body, id);
                 }
                 _ => {}

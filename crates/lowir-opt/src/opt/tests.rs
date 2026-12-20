@@ -2785,6 +2785,25 @@ function @read_between(%out : ptr, %other : ptr, %v : u32) -> u8 [binding=strong
 }
 
 #[test]
+fn a_later_difference_reuses_the_arithmetic_value() {
+    let output = optimize(
+        r#"
+function @distance(%a : i64, %b : i64) -> i64 [binding=strong, object=distance, no_inline=yes] {
+  block ^entry:
+    %d = binary sub i64 %a, %b
+    branch %d, ^yes, ^no
+  block ^yes:
+    %other = binary sub i64 %a, %b
+    return i64 %other
+  block ^no:
+    return i64 0
+}
+"#,
+    );
+    assert!(output.contains("binary sub i64 %a, %b"), "{output}");
+}
+
+#[test]
 fn a_branch_on_a_difference_tests_that_its_operands_differ() {
     // A difference only a branch reads is nonzero where its operands
     // differ, and is written as that comparison: a loop that leaves when
