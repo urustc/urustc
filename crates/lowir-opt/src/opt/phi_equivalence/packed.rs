@@ -359,6 +359,8 @@ struct ShiftUse {
     consumers: Vec<UseRecord>,
 }
 
+// A join of literals alone is packed too: a result returned in a word is a
+// literal on every path of the callee, and the caller reads one field of it.
 fn has_packed_incoming(body: &FunctionBody, phi: &Instruction, width: u32) -> bool {
     let first = phi.extra_first as usize;
     let count = (phi.extra_count & !1) as usize;
@@ -366,11 +368,13 @@ fn has_packed_incoming(body: &FunctionBody, phi: &Instruction, width: u32) -> bo
         return false;
     };
     let mut saw_packed = false;
+    let mut literals = true;
     for pair in row.as_chunks::<2>().0 {
         let v = pair[1];
         if v.is(ValueKind::Integer) {
             continue;
         }
+        literals = false;
         if !v.is(ValueKind::Temp) {
             return false;
         }
@@ -394,7 +398,7 @@ fn has_packed_incoming(body: &FunctionBody, phi: &Instruction, width: u32) -> bo
             saw_packed = saw_packed || packed;
         }
     }
-    saw_packed
+    saw_packed || literals
 }
 
 fn classify_packed_uses(

@@ -2967,3 +2967,47 @@ function @copies(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
     assert!(!call_library_for_long_copies(&mut program, copies, 512, 3072).unwrap());
     assert_eq!(written(&program).matches("copyobj").count(), 5);
 }
+
+#[test]
+fn a_join_of_literals_read_in_one_byte_is_decided_on_each_edge() {
+    // A result returned in a word is a literal tag on every path of the
+    // callee, and the caller tests one byte of it.  The join of the tags is
+    // split to that byte, so each edge into the join decides the test.
+    let source = r#"function @sized(%n : i64, %each : i64, %out : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %big = cmp ugt i64 %n, 1000
+    branch %big, ^join, ^fits
+
+  block ^fits:
+    %bytes = binary mul i64 %n, %each
+    %none = cmp eq i64 %bytes, 0
+    branch %none, ^join, ^made
+
+  block ^made:
+    jump ^join
+
+  block ^join:
+    %size = phi i64 [^entry: 0, ^fits: 0, ^made: %bytes]
+    %align = phi i64 [^entry: 0, ^fits: 0, ^made: %each]
+    %tag = phi i64 [^entry: 1, ^fits: 1, ^made: 0]
+    %kind = convert trunc u8 i64 %tag
+    %ok = cmp eq u8 %kind, 0
+    branch %ok, ^use, ^fail
+
+  block ^fail:
+    store i64 %size, %out
+    %q = index i64 %out, 1
+    store i64 %align, %q
+    return i64 1
+
+  block ^use:
+    %total = binary add i64 %size, %align
+    store i64 %total, %out
+    return i64 0
+}
+"#;
+    let output = optimize(source);
+    assert!(!output.contains("phi"), "{output}");
+    assert!(!output.contains("cmp eq u8"), "{output}");
+    assert!(output.contains("store i64 0, %out"), "{output}");
+}

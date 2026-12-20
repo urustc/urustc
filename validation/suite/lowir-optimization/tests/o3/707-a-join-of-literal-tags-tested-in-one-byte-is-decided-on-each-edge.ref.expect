@@ -1,0 +1,4 @@
+# explicit-outcomes
+# Every tag is a literal: no merge of tags and no test of one is left.
+none(phi) in @sized
+none(/cmp eq u8/) in @sized
