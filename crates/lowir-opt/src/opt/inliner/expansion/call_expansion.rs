@@ -1132,6 +1132,12 @@ pub(super) fn partial_cut(
         let mut scratch = cell.borrow_mut();
         let cfg = get_cfg_slot(&mut scratch, 1);
         crate::compat::cpp_try!(build_cfg(program, kb, cfg));
+        // A recursive call can see handlers introduced by an earlier inline
+        // in this wave, after the callee's shape was recorded. Partial regions
+        // follow ordinary successors only, so check the actual body as well.
+        if cfg.flags.iter().any(|flags| flags & BF_EH != 0) {
+            return Ok(false);
+        }
         let n = cfg.block_count as usize;
         let mut side = Vec::new();
         crate::compat::cpp_try!(vector::assign(&mut side, n, 0u8));

@@ -2874,3 +2874,54 @@ function @append(%dst : ptr, %at : i64, %word : u32) -> i64 [binding=strong, obj
     assert!(!append.contains("load u8"), "{output}");
     assert_eq!(append.matches("store u32").count(), 1, "{output}");
 }
+
+#[test]
+fn recursive_inlining_keeps_a_new_cleanup_target() {
+    // Inlining guarded adds a cleanup before the recursive call is visited.
+    // The caller's original shape had no exception edges.
+    let output = optimize(
+        r#"
+declare function @advance(%p : ptr) -> ptr
+declare function @work(%p : ptr) -> void
+declare function @recover(%exception : ptr) -> void
+
+function @guarded(%p : ptr, %skip : i64) -> void {
+  block ^entry:
+    store u8 1, %p
+    branch %skip, ^done, ^try
+  block ^try:
+    eh_cleanup ^cleanup
+    call void @work(%p)
+    eh_end
+    jump ^done
+  block ^cleanup:
+    %ex = exception ptr
+    call void @recover(%ex)
+    jump ^done
+  block ^done:
+    return void
+}
+
+function @walk(%p : ptr, %n : i64) -> void {
+  block ^entry:
+    %test = load u8 %p
+    branch %test, ^call, ^recurse
+  block ^call:
+    call void @guarded(%p, %n)
+    jump ^done
+  block ^recurse:
+    %next = call ptr @advance(%p)
+    call void @walk(%next, %n)
+    call void @work(%p)
+    jump ^done
+  block ^done:
+    return void
+}
+"#,
+    );
+    let walk = output.split("function @walk(").nth(1).unwrap();
+    assert!(
+        walk.contains("eh_cleanup") && walk.contains("call void @recover"),
+        "{output}"
+    );
+}
