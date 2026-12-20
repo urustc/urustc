@@ -29,9 +29,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="cppgm-library-") as directory:
         out = Path(directory)
         source = ROOT / "pa27/tests/lowir-library/client.c"
-        run([*cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread", f"-DCPPGM_TEST_TARGET={target}", "-Idev/src", "-c", source, "-o", out / "client.o"])
+        run([*cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread", f"-DCPPGM_TEST_TARGET={target}", "-Iinclude", "-Idev/src", "-c", source, "-o", out / "client.o"])
         # A C++ producer includes the same public records without implementation headers.
-        run([*cxx, "-std=c++11", *stdlib, "-Idev/src", "-c", "pa27/tests/lowir-library/scaffold.cpp", "-o", out / "scaffold.o"])
+        run([*cxx, "-std=c++11", *stdlib, "-Iinclude", "-Idev/src", "-c", "pa27/tests/lowir-library/scaffold.cpp", "-o", out / "scaffold.o"])
         run([*cxx, *stdlib, out / "scaffold.o", "-o", out / "scaffold"])
         run([out / "scaffold"])
         for form in ("shared", "static"):

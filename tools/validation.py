@@ -42,6 +42,7 @@ def extract(directory, baseline=False):
         shutil.copytree(SOURCE, directory, symlinks=True,
                         ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         stage_features(directory)
+        shutil.copytree(ROOT / 'crates/c-api/include', directory / 'include')
         return
     # Replay the original import in urustc history without contacting cppgm.
     tree = BASELINE['suite_tree']

@@ -24,6 +24,6 @@ When behavior intentionally differs from cppgm, add one entry per affected refer
 
 ## Maintaining workloads and versions
 
-The drivers, manifests and reporting scripts under `suite/` evolve with urustc. Keep `suite/dev/` byte-identical to the historical C++ compiler input used by the bootstrap and performance workloads. Its header also supplies the existing C ABI tests.
+The drivers, manifests and reporting scripts under `suite/` evolve with urustc. Keep `suite/dev/` byte-identical to the historical C++ compiler input used by the bootstrap and performance workloads. The [public C header](../crates/c-api/include/lowir_interface.h) extends the frozen ABI 5 declarations. Staging copies the public headers into `include/` for active library tests and leaves `dev/src/` untouched.
 
 Set the compiler release in [Cargo.toml](../Cargo.toml) under `workspace.package.version` and update the workspace lockfile. All three CLI names and the C library report this version. The LowIR ABI has its own [version constant](../crates/lowir/src/lowir_interface.rs). Neither a compiler release nor an ABI revision updates the historical comparison.

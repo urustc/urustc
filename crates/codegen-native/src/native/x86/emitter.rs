@@ -166,6 +166,7 @@ pub struct X86CodeOptions {
     pub code16gcc: bool,
     pub split_cold_blocks: bool,
     pub rodata_jump_tables: bool,
+    pub data_sections: bool,
 }
 
 impl Default for X86CodeOptions {
@@ -186,6 +187,7 @@ impl Default for X86CodeOptions {
             code16gcc: false,
             split_cold_blocks: false,
             rodata_jump_tables: false,
+            data_sections: false,
         }
     }
 }

@@ -352,14 +352,28 @@ impl CppgmLowir {
         error: &mut ErrorText<'_>,
         level: u32,
         pic: u32,
+        flags: CppgmCompileFlags,
     ) -> Result<bool, Error> {
+        if flags & !(CPPGM_COMPILE_FUNCTION_SECTIONS | CPPGM_COMPILE_DATA_SECTIONS) != 0 {
+            return Ok(Self::fail(error, b"invalid compile flags"));
+        }
+        let sections = native_program::SectionOptions {
+            function_sections: flags & CPPGM_COMPILE_FUNCTION_SECTIONS != 0,
+            data_sections: flags & CPPGM_COMPILE_DATA_SECTIONS != 0,
+        };
+        if !sections.supported(self.program.target) {
+            return Ok(Self::fail(
+                error,
+                b"section flags require a Linux ELF target",
+            ));
+        }
         self.compile(error, level, pic, |program, output, error| {
             // compile lends the same module graph only after validation. This
             // module was created by the C library and only its own demands
             // write it. They invalidate validation before edits, and a
             // successful commit ends all foreign writes through the reserved
             // body pointers.
-            match native_program::emit_validated(program, output, level, pic != 0)? {
+            match native_program::emit_validated(program, output, level, pic != 0, sections)? {
                 Some(message) => Ok(Self::fail(error, message.as_bytes())),
                 None => Ok(true),
             }

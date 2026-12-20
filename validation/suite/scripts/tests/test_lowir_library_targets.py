@@ -124,7 +124,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='cppgm-library-targets-') as directory:
         out = Path(directory)
         client = out / 'client.o'
-        run(*cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-I', DEV / 'src',
+        run(*cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-I', ROOT / 'include', '-I', DEV / 'src',
             '-c', TESTS / 'lowir_library_targets.c', '-o', client)
         clients = {'static': out / 'static', 'shared': out / 'shared'}
         run(*cxx, *stdlib, client, DEV / 'libcppgm_lowir.a', '-pthread', '-o', clients['static'])

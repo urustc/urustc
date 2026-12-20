@@ -89,5 +89,6 @@ symbol metadata, argument facts, assembly templates and debug information, and
 version 4 adds record types. The starter file has failing functions for them
 and the supplied client exercises the construction and x86-64 object contract
 above. ABI version 5 defines additional Arm and Wasm target constants for
-the library. Implement the two x86-64 targets for this optional lane. PA37
+the library. The urustc header adds optional ELF section flags in ABI 6.
+This lane uses the original compile call. Implement the two x86-64 targets for this optional lane. PA37
 and PA39 exercise the additional targets through the compiler.

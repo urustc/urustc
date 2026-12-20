@@ -653,11 +653,27 @@ pub unsafe extern "C" fn cppgm_lowir_compile(
     level: u32,
     pic: u32,
 ) -> c_int {
-    // SAFETY: the boundary checks the handle before demanding any argument.
-    // The caller retains all input and output storage through that demand.
+    // SAFETY: the caller meets the same handle contract as the flagged entry.
+    unsafe { cppgm_lowir_compile_with_flags(handle, level, pic, 0) }
+}
+
+/// # Safety
+/// A nonnull handle must be live and calls on it serialized.
+// SAFETY: the library build exports each C ABI name exactly once.
+#[cfg_attr(not(feature = "lowir-library-scaffold"), unsafe(no_mangle))]
+pub unsafe extern "C" fn cppgm_lowir_compile_with_flags(
+    handle: *mut CppgmLowir,
+    level: u32,
+    pic: u32,
+    flags: u32,
+) -> c_int {
+    // SAFETY: invoke checks for null and exclusively borrows the live module.
+    // All compile options are passed by value.
     (unsafe {
         invoke(handle, 0u32, |module, error| {
-            module.compile_library(error, level, pic).map(u32::from)
+            module
+                .compile_library(error, level, pic, flags)
+                .map(u32::from)
         })
     }) as c_int
 }

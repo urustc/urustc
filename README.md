@@ -10,7 +10,7 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 ## Downloads
 
-[Download v0.14.9](https://github.com/urustc/urustc/releases/tag/v0.14.9) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+[Download v0.15.0](https://github.com/urustc/urustc/releases/tag/v0.15.0) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -22,6 +22,8 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
+
+**v0.15.0** adds [LowIR ABI 6](doc/releases.md#lowir-library-and-linker-garbage-collection). Library clients targeting Linux x86-64 or AArch64 can emit separate function and data sections so the linker can discard unused code and globals. This release also combines adjacent stores, improves optimization of indexed local arrays and fixes an x86-64 bug that could return a stale value after a write through a pointer.
 
 **v0.14.9** fixes an x86-64 register allocation crash in functions with many live values. It also improves scalar table lookup loops and reduces repeated optimizer work on large functions at `-O3`.
 
@@ -47,7 +49,7 @@ The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `
 
 The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
 
-On Linux and macOS, build the static and shared LowIR libraries with `make library`. The resulting `liburc_c_api.a` and `liburc_c_api.so` (on macOS, `liburc_c_api.dylib`) expose the [cppgm C interface](validation/suite/dev/src/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 5.
+On Linux and macOS, build the static and shared LowIR libraries with `make library`. The resulting `liburc_c_api.a` and `liburc_c_api.so` (on macOS, `liburc_c_api.dylib`) expose the [LowIR C interface](crates/c-api/include/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 6.
 
 To run the compiler itself in a browser or Wasmtime, see [Build the WASI command](doc/wasm.md).
 

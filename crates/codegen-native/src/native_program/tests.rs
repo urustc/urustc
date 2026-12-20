@@ -6,12 +6,13 @@ use urc_lowir::{
 };
 
 fn identity() -> Program {
+    parse(b"function @identity(%arg : i64) -> i64 {\n  block ^entry:\n    return i64 %arg\n}\n")
+}
+
+fn parse(source: &[u8]) -> Program {
     let mut program = Program::new().unwrap();
-    let text = ByteString::from_bytes(
-        b"function @identity(%arg : i64) -> i64 {\n  block ^entry:\n    return i64 %arg\n}\n",
-    )
-    .unwrap();
-    let name = ByteString::from_bytes(b"identity.lowir").unwrap();
+    let text = ByteString::from_bytes(source).unwrap();
+    let name = ByteString::from_bytes(b"test.lowir").unwrap();
     let mut error = ByteString::new();
     assert!(matches!(
         read_program_text(&mut program, &text, &name, &mut error),
@@ -54,4 +55,32 @@ fn native_entry_emits_an_object_and_rejects_invalid_levels() {
     let bytes = compile_object(identity(), 3, false).unwrap();
     assert!(bytes.starts_with(b"\x7fELF"));
     assert!(compile_object(identity(), 4, false).is_err());
+}
+
+#[test]
+fn data_sections_leave_explicit_groups_and_comdats_intact() {
+    let sections = SectionOptions {
+        data_sections: true,
+        ..Default::default()
+    };
+    let linux = |source: &[u8]| {
+        let mut program = parse(source);
+        program.target = target_h::Target::Linux;
+        program
+    };
+    let fixed = b"global @a : i32 [section=.registry] = 1\n\
+                  global @b : i32 [section=.registry] = 2\n\
+                  global @c : i32 [binding=weak] = 3\n";
+    assert_eq!(
+        compile_object(linux(fixed), 0, true).unwrap(),
+        compile_object_with_sections(linux(fixed), 0, true, sections).unwrap()
+    );
+    let ordinary = b"global @a : i32 = 1\nglobal @b : i32 = 2\n";
+    assert_ne!(
+        compile_object(linux(ordinary), 0, true).unwrap(),
+        compile_object_with_sections(linux(ordinary), 0, true, sections).unwrap()
+    );
+    let mut darwin = identity();
+    darwin.target = target_h::Target::MacOS;
+    assert!(compile_object_with_sections(darwin, 0, false, sections).is_err());
 }

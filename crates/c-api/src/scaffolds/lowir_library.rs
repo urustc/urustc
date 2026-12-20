@@ -122,6 +122,17 @@ pub extern "C" fn cppgm_lowir_compile(_handle: *mut CppgmLowir, _level: u32, _pi
 
 // SAFETY: these C ABI names are exported only by the independent scaffold build.
 #[cfg_attr(feature = "lowir-library-scaffold", unsafe(no_mangle))]
+pub extern "C" fn cppgm_lowir_compile_with_flags(
+    _handle: *mut CppgmLowir,
+    _level: u32,
+    _pic: u32,
+    _flags: u32,
+) -> c_int {
+    0
+}
+
+// SAFETY: these C ABI names are exported only by the independent scaffold build.
+#[cfg_attr(feature = "lowir-library-scaffold", unsafe(no_mangle))]
 pub extern "C" fn cppgm_lowir_object_data(_handle: *const CppgmLowir) -> *const u8 {
     ptr::null()
 }

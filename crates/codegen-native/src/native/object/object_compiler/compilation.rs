@@ -156,6 +156,7 @@ pub(super) struct ObjectCompiler<'a> {
     kernel_model_: bool,
     unwind_tables_: bool,
     function_sections_: bool,
+    data_sections_: bool,
     cold_sections_: bool,
     unwind_: Vec<UnwindEntry>,
     cfi_pool_: Vec<u8>,
@@ -244,6 +245,7 @@ impl<'a> ObjectCompiler<'a> {
             kernel_model_: code_options.kernel_model,
             unwind_tables_: code_options.unwind_tables && !i386,
             function_sections_: function_sections && target == Target::Linux,
+            data_sections_: code_options.data_sections && target == Target::Linux,
             cold_sections_: optimization_level >= 1 && target == Target::Linux,
             unwind_: Vec::new(),
             cfi_pool_: Vec::new(),
@@ -1648,31 +1650,23 @@ impl<'a> ObjectCompiler<'a> {
                     },
                 ));
                 kind = (&out.sections)[index as usize].kind;
-            } else if relro {
-                index = if self.comdat_definition(p, s) {
-                    crate::compat::cpp_try!(Self::own_section(
-                        &mut self.grouped_,
-                        out,
-                        name,
-                        s,
-                        kind,
-                        &mut self.relro_name_,
-                    ))
-                } else {
-                    crate::compat::cpp_try!(self.shared_relro_section(out))
-                };
             } else {
-                index = if self.comdat_definition(p, s) {
-                    crate::compat::cpp_try!(Self::own_section(
-                        &mut self.grouped_,
-                        out,
-                        name,
-                        s,
-                        kind,
-                        &mut self.section_names_[k],
-                    ))
+                let comdat = self.comdat_definition(p, s);
+                index = if comdat || self.data_sections_ {
+                    let spelling = if relro {
+                        &mut self.relro_name_
+                    } else {
+                        &mut self.section_names_[k]
+                    };
+                    if comdat {
+                        Self::own_section(&mut self.grouped_, out, name, s, kind, spelling)?
+                    } else {
+                        Self::separate_section(out, name, kind, spelling)?
+                    }
+                } else if relro {
+                    self.shared_relro_section(out)?
                 } else {
-                    crate::compat::cpp_try!(self.shared_section(out, name, kind))
+                    self.shared_section(out, name, kind)?
                 };
             }
             let section = &mut (&mut out.sections)[index as usize];

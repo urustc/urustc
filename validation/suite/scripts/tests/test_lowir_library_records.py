@@ -62,8 +62,8 @@ class LibraryRecordsTest(unittest.TestCase):
         cxx = shlex.split(os.environ.get('CPPGM_HOST_CXX', os.environ.get('CXX', 'g++')))
         stdlib = shlex.split(os.environ.get('CPPGM_STDLIB_FLAGS', ''))
         cls.client = cls.out / 'client'
-        built = run([*cls.cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-I', DEV / 'src', '-c', CLIENT, '-o',
-                     cls.out / 'client.o'])
+        built = run([*cls.cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-I', ROOT / 'include',
+                     '-I', DEV / 'src', '-c', CLIENT, '-o', cls.out / 'client.o'])
         assert built.returncode == 0, built.stdout
         linked = run([*cxx, *stdlib, cls.out / 'client.o', LIBRARY, '-pthread', '-o', cls.client])
         assert linked.returncode == 0, linked.stdout

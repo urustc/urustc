@@ -27,7 +27,8 @@ STAGES = ('pptoken', 'posttoken', 'ppexpr', 'preproc', 'abimangle', 'lowir', 'lo
 COMMANDS = ('urc', *STAGES)
 HEADERS = ('lowir_interface', 'lowir_c_vocabulary', 'lowir_records', 'lowir_model',
            'lowir_local_model', 'ir_symbol_model')
-API = Path('validation/suite/dev/src')
+ABI5 = Path('validation/suite/dev/src')
+API = Path('crates/c-api/include')
 
 
 def output(*args):
@@ -57,7 +58,7 @@ def check_sources(archive, revision, full):
     if not full:
         expected = {p for p in tracked if p.startswith('crates/')
                     and p.split('/')[2] not in ('tests', 'examples')}
-        expected.update(str(API / f'{name}.h') for name in HEADERS)
+        expected.update(str(ABI5 / f'{name}.h') for name in HEADERS)
         expected.add('tools/wasm.sh')
     found = {p for p in paths if p.startswith(('crates/', 'validation/suite/', 'assignments/', 'tools/'))}
     if found != expected:
@@ -71,7 +72,7 @@ def sources(destination, revision):
     core = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'rustfmt.toml', 'crates',
             'LICENSE', 'NOTICE', 'README.md', 'doc', 'Makefile', 'tools/wasm.sh']
     minimal = [':(exclude,glob)crates/*/tests/**', ':(exclude,glob)crates/*/examples/**',
-               *(str(API / f'{name}.h') for name in HEADERS)]
+               *(str(ABI5 / f'{name}.h') for name in HEADERS)]
     full = ['assignments', 'notes', 'tools', 'validation/suite', 'validation/README.md',
             'validation/features.toml', 'validation/baseline.json', 'validation/differences.json']
     for kind, extra in zip(SOURCES, (minimal, full), strict=True):
@@ -139,9 +140,8 @@ def binary(destination, revision, name, build, cxx):
             for ext in ('a', 'dylib' if name.startswith('macos') else 'so'):
                 file = f'liburc_c_api.{ext}'
                 shutil.copyfile(build / file, root / 'lib' / file)
-            (root / 'include').mkdir()
-            for header in HEADERS:
-                shutil.copyfile(ROOT / API / f'{header}.h', root / 'include' / f'{header}.h')
+            # Materialize the shared ABI 5 headers as ordinary files in native downloads.
+            shutil.copytree(ROOT / API, root / 'include')
             lines += ['The urc, urustc and cppgm commands select the same compiler.',
                       'Run bin/urc --version and bin/urc -O3 -c example.cpp -o example.o',
                       'Hosted builds use the system C++ toolchain and standard library headers.',

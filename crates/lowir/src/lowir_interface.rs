@@ -3,7 +3,7 @@ pub use super::lowir_c_vocabulary_h::*;
 use super::lowir_records_h::*;
 use crate::compat::BadAlloc;
 use std::ffi::CStr;
-pub const CPPGM_LOWIR_ABI_VERSION: u32 = 5;
+pub const CPPGM_LOWIR_ABI_VERSION: u32 = 6;
 pub const CPPGM_LOWIR_ABI_VERSION_MIN: u32 = 2;
 pub const CPPGM_NO_ID: u32 = u32::MAX;
 #[repr(C)]
@@ -28,6 +28,9 @@ pub const CPPGM_GLOBAL_DECLARATION: CppgmGlobalForm = 1;
 pub type CppgmCodeForm = u32;
 pub const CPPGM_CODE_FIXED: CppgmCodeForm = 0;
 pub const CPPGM_CODE_PIC: CppgmCodeForm = 1;
+pub type CppgmCompileFlags = u32;
+pub const CPPGM_COMPILE_FUNCTION_SECTIONS: CppgmCompileFlags = 1;
+pub const CPPGM_COMPILE_DATA_SECTIONS: CppgmCompileFlags = 2;
 pub type CppgmBoundaryFact = u32;
 pub const CPPGM_BOUNDARY_REPEATABLE: CppgmBoundaryFact = 1;
 pub const CPPGM_BOUNDARY_NOALIAS_RESULT: CppgmBoundaryFact = 2;

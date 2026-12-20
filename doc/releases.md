@@ -46,6 +46,33 @@ modules. Try `wasmtime --dir . bin/urc.wasm --emit-lowir hello.cpp -o hello.lowi
 Provide headers under a directory the module can read. See the
 [WASI guide](wasm.md) for build and browser instructions.
 
+## LowIR library and linker garbage collection
+
+Starting with v0.15.0, the library reports ABI 6. It accepts modules created
+for ABI levels 2 through 6 with their existing target restrictions. Clients
+that check for exactly 5 need to update that check and their library pin
+together. The original `cppgm_lowir_compile` call still works on every target.
+
+For Linux x86-64 and AArch64, use the new entry point in `lowir_interface.h`
+to give the linker separate input sections for functions and globals.
+
+```c
+uint32_t flags = CPPGM_COMPILE_FUNCTION_SECTIONS | CPPGM_COMPILE_DATA_SECTIONS;
+int ok = cppgm_lowir_compile_with_flags(module, 3, CPPGM_CODE_PIC, flags);
+```
+
+Check `ok` before reading the object bytes. On failure, read
+`cppgm_lowir_error(module)` and destroy the module. Each flag works on its
+own. Passing zero is equivalent to the original call. Unknown bits and
+nonzero flags on macOS or Wasm targets are errors. AArch64 already emits
+ordinary globals separately.
+
+Link the resulting object with `cc main.o generated.o -Wl,--gc-sections -o app`.
+The linker follows references from live code and data. Explicitly grouped
+definitions, aliases and COMDAT groups can still share a lifetime. Use a
+linker root such as `-Wl,-u,entry_name` for an entry reached only by name.
+Section splitting does not skip optimization or code generation.
+
 ## Build from either source archive
 
 Each archive extracts into `urustc-<tag>/`. Use separate directories when
@@ -58,6 +85,8 @@ cargo build --release --locked --workspace --offline
 make library
 target/release/urc --version
 ```
+
+Use `-Icrates/c-api/include` to compile a C client from a source checkout.
 
 With `source-with-tests`, try the following on Linux with Python 3.12, Make
 and Perl installed. The [validation guide](validation.md) covers extra

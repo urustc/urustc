@@ -9,9 +9,36 @@ use lowir_instruction_h::kNoId;
 use lowir_program_h::Program;
 use target_model_h::{has_gnu_sincos, is_aarch64, is_darwin, is_wasm};
 
+/// Independently discardable ELF input sections for linker garbage collection.
+#[derive(Clone, Copy, Default)]
+pub struct SectionOptions {
+    pub function_sections: bool,
+    pub data_sections: bool,
+}
+
+impl SectionOptions {
+    pub fn supported(self, target: target_h::Target) -> bool {
+        !(self.function_sections || self.data_sections)
+            || matches!(
+                target,
+                target_h::Target::Linux | target_h::Target::AArch64Linux
+            )
+    }
+}
+
 /// Compile a constructed graph once. Its ownership ends after object emission.
-pub fn compile_object(mut program: Program, level: u32, pic: bool) -> std::io::Result<Vec<u8>> {
-    if level > 3 || is_wasm(program.target) {
+pub fn compile_object(program: Program, level: u32, pic: bool) -> std::io::Result<Vec<u8>> {
+    compile_object_with_sections(program, level, pic, SectionOptions::default())
+}
+
+/// Compile with optional per-function and per-global sections on Linux ELF.
+pub fn compile_object_with_sections(
+    mut program: Program,
+    level: u32,
+    pic: bool,
+    sections: SectionOptions,
+) -> std::io::Result<Vec<u8>> {
+    if level > 3 || is_wasm(program.target) || !sections.supported(program.target) {
         return Err(std::io::Error::other("invalid native compile options"));
     }
     let mut output = Vec::new();
@@ -20,7 +47,7 @@ pub fn compile_object(mut program: Program, level: u32, pic: bool) -> std::io::R
             return Ok(Some(message));
         }
         let _lock = lock();
-        emit_validated(&mut program, &mut output, level, pic)
+        emit_validated(&mut program, &mut output, level, pic, sections)
     })();
     match result {
         Ok(None) => Ok(output),
@@ -137,7 +164,7 @@ impl<'a> LibraryNative<'a> {
         error: &mut ByteString,
         level: i32,
         position_independent: bool,
-        target: target_h::Target,
+        sections: SectionOptions,
     ) -> Result<bool, codegen_error::Error> {
         object_compiler_h::compile_object(
             self.0,
@@ -145,8 +172,11 @@ impl<'a> LibraryNative<'a> {
             error,
             None,
             (mir_h::EhModel::Host, level, position_independent),
-            (target, true, false),
-            emitter_h::X86CodeOptions::default(),
+            (self.0.target, true, sections.function_sections),
+            emitter_h::X86CodeOptions {
+                data_sections: sections.data_sections,
+                ..Default::default()
+            },
         )
     }
 }
@@ -157,6 +187,7 @@ pub fn emit_validated(
     output: &mut Vec<u8>,
     level: u32,
     pic: bool,
+    sections: SectionOptions,
 ) -> Result<Option<ByteString>, Error> {
     let mut program = LibraryNative::new(program);
     let target = program.target();
@@ -187,7 +218,8 @@ pub fn emit_validated(
             (level as i32, pic || is_darwin(target)),
             None,
             super::aarch64_backend_h::ObjectOptions {
-                function_sections: false,
+                // AArch64 already places ordinary globals in individual sections.
+                function_sections: sections.function_sections,
                 host: true,
                 minimize_size: false,
                 contract_float: false,
@@ -196,7 +228,7 @@ pub fn emit_validated(
                 unwind_tables: true,
             },
         )?;
-    } else if !program.compile_x86(&mut result, &mut message, level as i32, pic, target)? {
+    } else if !program.compile_x86(&mut result, &mut message, level as i32, pic, sections)? {
         return Ok(Some(message));
     }
     if is_darwin(target) {

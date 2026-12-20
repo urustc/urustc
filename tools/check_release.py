@@ -25,7 +25,13 @@ API = """#include "lowir_interface.h"
 #include <stdio.h>
 int main(void) {
     puts(cppgm_lowir_version());
-    return cppgm_lowir_abi_version() != CPPGM_LOWIR_ABI_VERSION;
+    for (uint32_t abi = CPPGM_LOWIR_ABI_VERSION_MIN; abi <= CPPGM_LOWIR_ABI_VERSION; ++abi) {
+        CppgmLowir* m = cppgm_lowir_create(abi, CPPGM_TARGET_LINUX);
+        if (!m) return 1;
+        cppgm_lowir_destroy(m);
+    }
+    return cppgm_lowir_abi_version() != CPPGM_LOWIR_ABI_VERSION ||
+           cppgm_lowir_compile_with_flags(NULL, 0, CPPGM_CODE_FIXED, 0);
 }
 """
 
@@ -40,6 +46,50 @@ def check_machine(file, name):
         data = binary.read(24)
     magic, offset, cpu = MACHINES[name]
     require(data.startswith(magic) and data[offset:].startswith(cpu), f'Wrong {name} file {file}')
+
+
+def check_sections(root, name, cc, env):
+    """Exercise both compile entry points and trace section reachability through ELF relocations."""
+    arm = name == 'linux-aarch64'
+    target = 'CPPGM_TARGET_AARCH64_LINUX' if arm else 'CPPGM_TARGET_LINUX'
+
+    def run(*args):
+        return subprocess.check_output(args, cwd=root, env=env)
+
+    def dead_symbols(file):
+        names = run('nm', '--defined-only', file).decode().splitlines()
+        return {line.split()[-1] for line in names if ' dead_' in line}
+
+    run(cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-Iinclude', '-DSECTION_TARGET=' + target,
+        Path(__file__).with_name('check_lowir_sections.c').resolve(),
+        '-Llib', '-lurc_c_api', '-Wl,-rpath,$ORIGIN/lib', '-o', 'sections')
+    (root / 'host.c').write_text("""extern int live_fn(void), live_data, live_bss;
+extern const int live_ro;
+extern int *const live_ref;
+extern _Thread_local int live_tls, live_tbss;
+int main(void) {
+    return live_fn() != 42 || live_ref != &live_data || live_ro != 42 ||
+           live_tls != 42 || live_tbss != 0 || live_bss != 0;
+}
+""")
+    all_dead = {'dead_fn', 'dead_data', 'dead_ro', 'dead_ref', 'dead_bss', 'dead_tls', 'dead_tbss'}
+    for level, pic in [('0', '0'), ('3', '1')]:
+        legacy = run('./sections', '-1', level, pic)
+        for flags in range(4):
+            obj = run('./sections', str(flags), level, pic)
+            if not flags:
+                require(obj == legacy, 'Zero flags changed the legacy object')
+            (root / 'sections.o').write_bytes(obj)
+            require(dead_symbols('sections.o') == all_dead, 'Missing definitions before linking')
+            run(cc, 'host.c', 'sections.o', '-Wl,--gc-sections', '-no-pie' if pic == '0' else '-pie',
+                '-o', 'linked')
+            run('./linked')
+            # A retained dead_fn still needs dead_data, even when data is split.
+            expected = set() if arm or flags & 2 else all_dead - {'dead_fn'}
+            if not flags & 1:
+                expected.update(('dead_fn', 'dead_data'))
+            actual = dead_symbols('linked')
+            require(actual == expected, f'Unexpected survivors at -O{level}, flags={flags}: {actual}')
 
 
 def check(root, name, cc, cxx):
@@ -99,6 +149,8 @@ def check(root, name, cc, cxx):
         '-ldl', '-lpthread', '-lm', '-o', 'static')
     for tool in ['./static', './shared']:
         require(run(tool, env=env).strip() == VERSION, f'Wrong {tool} version')
+    if not mac:
+        check_sections(root, name, cc, env)
 
 
 def main():
