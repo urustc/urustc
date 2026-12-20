@@ -260,6 +260,7 @@ impl<'q> Selecting<'q> {
         self.state_.block_globals_.clear();
         self.state_.split_moves_.clear();
         self.state_.split_homes_.temps.clear();
+        self.state_.home_root_.clear();
         self.state_.precise_globals_ = false;
         {
             let body = self.body();

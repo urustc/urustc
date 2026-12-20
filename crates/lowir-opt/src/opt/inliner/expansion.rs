@@ -943,15 +943,44 @@ struct InlineWaveRunner<'a, F> {
     once_budget_: u64,
     folded_budget_: u64,
     folded_failures_: Vec<u32>,
+    folded_first_: Vec<u32>,
+    folded_entries_: Vec<FoldedEntry>,
+    folded_constants_: Vec<FoldedConstant>,
     folded_names_: u32,
     original_: NullableOwned<FunctionBody>,
     original_count_: u32,
     recursive_budget_: u32,
     recursive_depth_: u32,
 }
+// One constant a folded copy was made with: the parameter, and the literal's
+// bits or the read-only global whose address it is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FoldedConstant {
+    parameter: u32,
+    global: SymbolId,
+    low: u64,
+    high: u64,
+}
+// A folded copy the wave has made of one callee. The copy is kNoId when it
+// came out too large to go inline anywhere. Calls that hand a callee the same
+// constants are common (every caller of a wrapper that fixes an element
+// size), so the wave keeps each copy until it ends and a later call takes it
+// instead of copying and simplifying the callee again.
+#[derive(Clone, Copy)]
+struct FoldedEntry {
+    next: u32,
+    first: u32,
+    count: u32,
+    copy: SymbolId,
+    size: u32,
+    unwinds: bool,
+}
 impl<F> Drop for InlineWaveRunner<'_, F> {
     fn drop(&mut self) {
         self.original_.reset(None);
+        drop(mem::take(&mut self.folded_constants_));
+        drop(mem::take(&mut self.folded_entries_));
+        drop(mem::take(&mut self.folded_first_));
         drop(mem::take(&mut self.folded_failures_));
         drop(mem::take(&mut self.shapes_));
         drop(mem::take(&mut self.graph_));
@@ -1064,6 +1093,9 @@ impl<
             once_budget_: 0,
             folded_budget_: 0,
             folded_failures_: Vec::new(),
+            folded_first_: Vec::new(),
+            folded_entries_: Vec::new(),
+            folded_constants_: Vec::new(),
             folded_names_: 0,
             original_: NullableOwned::default(),
             original_count_: 0,
@@ -1746,6 +1778,49 @@ impl<
         if constants.is_empty() {
             return Ok(kNoId);
         }
+        let first = self.folded_constants_.len();
+        {
+            let caller = self.program_.functions[caller_detail]
+                .body
+                .get()
+                .expect("a call graph function has a body");
+            for c in &constants {
+                let constant = if c.1.is(ValueKind::Integer) {
+                    let bits = caller.literals[c.1.index as usize];
+                    FoldedConstant {
+                        parameter: c.0,
+                        global: kNoId,
+                        low: bits.low,
+                        high: bits.high,
+                    }
+                } else {
+                    FoldedConstant {
+                        parameter: c.0,
+                        global: c.1.index,
+                        low: 0,
+                        high: 0,
+                    }
+                };
+                crate::compat::cpp_try!(vector::push(&mut self.folded_constants_, constant));
+            }
+        }
+        let mut e = self.folded_first_[g as usize];
+        while e != kNoId {
+            let entry = self.folded_entries_[e as usize];
+            let made = entry.first as usize..(entry.first as usize + entry.count as usize);
+            if self.folded_constants_[made] == self.folded_constants_[first..] {
+                self.folded_constants_.truncate(first);
+                if entry.copy == kNoId
+                    || u64::from(entry.size) > self.folded_budget_
+                    || (handler_code && entry.unwinds)
+                {
+                    return Ok(kNoId);
+                }
+                self.folded_budget_ = self.folded_budget_.wrapping_sub(u64::from(entry.size));
+                return Ok(entry.copy);
+            }
+            e = entry.next;
+        }
         // std::to_string on uint32 and string concatenation use the existing
         // byte-string small-string storage; the decimal buffer is stack-only.
         let mut name;
@@ -1842,18 +1917,41 @@ impl<
         let folded = shape_of::<false>(self.program_, copy, self.nounwind_, None);
         let folded = crate::compat::cpp_try!(folded);
         let cap = if hint { kFoldedHintCap } else { kFoldedCap };
-        if folded.eh
-            || folded.r#unsafe
-            || folded.size > cap
+        let usable = !folded.eh && !folded.r#unsafe && folded.size <= cap;
+        if !usable {
+            self.release(copy);
+            self.folded_failures_[g as usize] = self.folded_failures_[g as usize].wrapping_add(1);
+        }
+        let entry = FoldedEntry {
+            next: self.folded_first_[g as usize],
+            first: first as u32,
+            count: (self.folded_constants_.len() - first) as u32,
+            copy: if usable { copy } else { kNoId },
+            size: folded.size,
+            unwinds: folded.unwinds,
+        };
+        self.folded_first_[g as usize] = self.folded_entries_.len() as u32;
+        crate::compat::cpp_try!(vector::push(&mut self.folded_entries_, entry));
+        if !usable
             || u64::from(folded.size) > self.folded_budget_
             || (handler_code && folded.unwinds)
         {
-            self.release(copy);
-            self.folded_failures_[g as usize] = self.folded_failures_[g as usize].wrapping_add(1);
             return Ok(kNoId);
         }
         self.folded_budget_ = self.folded_budget_.wrapping_sub(u64::from(folded.size));
         Ok(copy)
+    }
+    // The wave is over: its folded copies have gone inline wherever a call
+    // took one, and none is called.
+    fn release_folded_copies(&mut self) {
+        for k in 0..self.folded_entries_.len() {
+            let copy = self.folded_entries_[k].copy;
+            if copy != kNoId {
+                self.release(copy);
+            }
+        }
+        self.folded_entries_.clear();
+        self.folded_constants_.clear();
     }
     // Classify terminal paths and predicted rare edges in the frozen order.
     fn cold_paths(
@@ -2264,9 +2362,6 @@ impl<
             size,
             r#loop,
         } = expansion;
-        if copy != kNoId {
-            guard.runner.release(copy);
-        }
         if again {
             crate::compat::cpp_try!(vector::resize(copied, held, 0));
             crate::compat::cpp_try!(vector::resize(
@@ -2457,9 +2552,6 @@ impl<
             &mut guard.runner.budgets_.growth_unit
         };
         if !once && !free_leaf && size > *unit {
-            if copy != kNoId {
-                guard.runner.release(copy);
-            }
             return Ok(false);
         }
         if !once && !free_leaf {
@@ -2808,6 +2900,10 @@ impl<
     #[inline]
     fn refresh_shape(&mut self, f: usize) -> Result<(), BadAlloc> {
         let symbol = self.graph_.functions[f];
+        // A body that may have changed is folded afresh.
+        if f < self.folded_first_.len() {
+            self.folded_first_[f] = kNoId;
+        }
         self.shapes_[f] = if self.source_required_ {
             shape_of::<true>(self.program_, symbol, self.nounwind_, None)?
         } else {
@@ -2856,6 +2952,11 @@ impl<
                 &mut self.folded_failures_,
                 self.graph_.functions.len(),
                 0
+            ));
+            crate::compat::cpp_try!(vector::assign(
+                &mut self.folded_first_,
+                self.graph_.functions.len(),
+                kNoId
             ));
         }
         for f in 0..self.graph_.functions.len() {
@@ -2907,6 +3008,7 @@ impl<
                 }
             }
         }
+        self.release_folded_copies();
         Ok(())
     }
 }

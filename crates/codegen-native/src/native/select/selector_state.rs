@@ -268,6 +268,7 @@ pub struct SelectorState {
     pub(super) loop_splitter_: LoopSplitter,
     pub(super) split_moves_: Vec<SplitMove>,
     pub(super) split_homes_: SplitHomes,
+    pub(super) home_root_: Vec<u32>,
     pub(super) layout_map_: Vec<u32>,
     pub(super) layout_frequency_: Vec<u64>,
     pub(super) layout_odds_: Vec<u16>,
@@ -464,6 +465,7 @@ impl Default for SelectorState {
             loop_splitter_: LoopSplitter::default(),
             split_moves_: Vec::new(),
             split_homes_: SplitHomes::default(),
+            home_root_: Vec::new(),
             layout_map_: Vec::new(),
             layout_frequency_: Vec::new(),
             layout_odds_: Vec::new(),
@@ -480,6 +482,7 @@ impl Drop for SelectorState {
         drop(std::mem::take(&mut self.layout_odds_));
         drop(std::mem::take(&mut self.layout_frequency_));
         drop(std::mem::take(&mut self.layout_map_));
+        drop(std::mem::take(&mut self.home_root_));
         drop(std::mem::take(&mut self.split_homes_));
         drop(std::mem::take(&mut self.split_moves_));
         drop(std::mem::take(&mut self.loop_splitter_));

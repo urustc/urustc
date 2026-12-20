@@ -1,0 +1,393 @@
+global @eight : obj<8x8> [binding=internal] = {
+  i64 8
+}
+global @four : obj<8x8> [binding=internal] = {
+  i64 4
+}
+
+function @fill(%out : ptr, %count : i64, %kind : i64) -> void [binding=internal] {
+  block ^entry:
+    %v = load volatile i64 %out
+    %x0 = binary mul i64 %count, %kind
+    %y1 = binary mul i64 %kind, %x0
+    %x1 = binary add i64 %count, %y1
+    %y2 = binary mul i64 %kind, %x1
+    %x2 = binary add i64 %count, %y2
+    %y3 = binary mul i64 %kind, %x2
+    %x3 = binary add i64 %count, %y3
+    %y4 = binary mul i64 %kind, %x3
+    %x4 = binary add i64 %count, %y4
+    %y5 = binary mul i64 %kind, %x4
+    %x5 = binary add i64 %count, %y5
+    %y6 = binary mul i64 %kind, %x5
+    %x6 = binary add i64 %count, %y6
+    %y7 = binary mul i64 %kind, %x6
+    %x7 = binary add i64 %count, %y7
+    %y8 = binary mul i64 %kind, %x7
+    %x8 = binary add i64 %count, %y8
+    %y9 = binary mul i64 %kind, %x8
+    %x9 = binary add i64 %count, %y9
+    %y10 = binary mul i64 %kind, %x9
+    %x10 = binary add i64 %count, %y10
+    %y11 = binary mul i64 %kind, %x10
+    %x11 = binary add i64 %count, %y11
+    %y12 = binary mul i64 %kind, %x11
+    %x12 = binary add i64 %count, %y12
+    %y13 = binary mul i64 %kind, %x12
+    %x13 = binary add i64 %count, %y13
+    %y14 = binary mul i64 %kind, %x13
+    %x14 = binary add i64 %count, %y14
+    %y15 = binary mul i64 %kind, %x14
+    %x15 = binary add i64 %count, %y15
+    %y16 = binary mul i64 %kind, %x15
+    %x16 = binary add i64 %count, %y16
+    %y17 = binary mul i64 %kind, %x16
+    %x17 = binary add i64 %count, %y17
+    %y18 = binary mul i64 %kind, %x17
+    %x18 = binary add i64 %count, %y18
+    %y19 = binary mul i64 %kind, %x18
+    %x19 = binary add i64 %count, %y19
+    %y20 = binary mul i64 %kind, %x19
+    %x20 = binary add i64 %count, %y20
+    %y21 = binary mul i64 %kind, %x20
+    %x21 = binary add i64 %count, %y21
+    %y22 = binary mul i64 %kind, %x21
+    %x22 = binary add i64 %count, %y22
+    %y23 = binary mul i64 %kind, %x22
+    %x23 = binary add i64 %count, %y23
+    %y24 = binary mul i64 %kind, %x23
+    %x24 = binary add i64 %count, %y24
+    %y25 = binary mul i64 %kind, %x24
+    %x25 = binary add i64 %count, %y25
+    %y26 = binary mul i64 %kind, %x25
+    %x26 = binary add i64 %count, %y26
+    %y27 = binary mul i64 %kind, %x26
+    %x27 = binary add i64 %count, %y27
+    %y28 = binary mul i64 %kind, %x27
+    %x28 = binary add i64 %count, %y28
+    %y29 = binary mul i64 %kind, %x28
+    %x29 = binary add i64 %count, %y29
+    %y30 = binary mul i64 %kind, %x29
+    %x30 = binary add i64 %count, %y30
+    %y31 = binary mul i64 %kind, %x30
+    %x31 = binary add i64 %count, %y31
+    %y32 = binary mul i64 %kind, %x31
+    %x32 = binary add i64 %count, %y32
+    %y33 = binary mul i64 %kind, %x32
+    %x33 = binary add i64 %count, %y33
+    %y34 = binary mul i64 %kind, %x33
+    %x34 = binary add i64 %count, %y34
+    %y35 = binary mul i64 %kind, %x34
+    %x35 = binary add i64 %count, %y35
+    %y36 = binary mul i64 %kind, %x35
+    %x36 = binary add i64 %count, %y36
+    %y37 = binary mul i64 %kind, %x36
+    %x37 = binary add i64 %count, %y37
+    %y38 = binary mul i64 %kind, %x37
+    %x38 = binary add i64 %count, %y38
+    %y39 = binary mul i64 %kind, %x38
+    %x39 = binary add i64 %count, %y39
+    %y40 = binary mul i64 %kind, %x39
+    %x40 = binary add i64 %count, %y40
+    %y41 = binary mul i64 %kind, %x40
+    %x41 = binary add i64 %count, %y41
+    %y42 = binary mul i64 %kind, %x41
+    %x42 = binary add i64 %count, %y42
+    %y43 = binary mul i64 %kind, %x42
+    %x43 = binary add i64 %count, %y43
+    %y44 = binary mul i64 %kind, %x43
+    %x44 = binary add i64 %count, %y44
+    %y45 = binary mul i64 %kind, %x44
+    %x45 = binary add i64 %count, %y45
+    %y46 = binary mul i64 %kind, %x45
+    %x46 = binary add i64 %count, %y46
+    %y47 = binary mul i64 %kind, %x46
+    %x47 = binary add i64 %count, %y47
+    %y48 = binary mul i64 %kind, %x47
+    %x48 = binary add i64 %count, %y48
+    %y49 = binary mul i64 %kind, %x48
+    %x49 = binary add i64 %count, %y49
+    %y50 = binary mul i64 %kind, %x49
+    %x50 = binary add i64 %count, %y50
+    %y51 = binary mul i64 %kind, %x50
+    %x51 = binary add i64 %count, %y51
+    %y52 = binary mul i64 %kind, %x51
+    %x52 = binary add i64 %count, %y52
+    %y53 = binary mul i64 %kind, %x52
+    %x53 = binary add i64 %count, %y53
+    %y54 = binary mul i64 %kind, %x53
+    %x54 = binary add i64 %count, %y54
+    %y55 = binary mul i64 %kind, %x54
+    %x55 = binary add i64 %count, %y55
+    %y56 = binary mul i64 %kind, %x55
+    %x56 = binary add i64 %count, %y56
+    %y57 = binary mul i64 %kind, %x56
+    %x57 = binary add i64 %count, %y57
+    %y58 = binary mul i64 %kind, %x57
+    %x58 = binary add i64 %count, %y58
+    %y59 = binary mul i64 %kind, %x58
+    %x59 = binary add i64 %count, %y59
+    %y60 = binary mul i64 %kind, %x59
+    %x60 = binary add i64 %count, %y60
+    %r = binary add i64 %v, %x60
+    store i64 %r, %out
+    return void
+}
+function @first(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 100
+    %v_2 = load volatile i64 %out
+    %r_3 = binary add i64 %m, %v_2
+    store i64 %r_3, %out
+    return void
+}
+function @mid1(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 1
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid2(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 2
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid3(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 3
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid4(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 4
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid5(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 5
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid6(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 6
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid7(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 7
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid8(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 8
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid9(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 9
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid10(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 10
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid11(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 11
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid12(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 12
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid13(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 13
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid14(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 14
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid15(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 15
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid16(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 16
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid17(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 17
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid18(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 18
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid19(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 19
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @mid20(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 20
+    call void @fill(%out, %m, 8)
+    return void
+}
+function @last(%out : ptr, %n : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %m = binary add i64 %n, 200
+    %v_2 = load volatile i64 %out
+    %r_3 = binary add i64 %m, %v_2
+    store i64 %r_3, %out
+    return void
+}
+function @main() -> i32 [role=entry, binding=strong] {
+  slot $s0 : i64
+  slot $s1 : i64
+  slot $s2 : i64
+  slot $s3 : i64
+  slot $s4 : i64
+  slot $s5 : i64
+  slot $s6 : i64
+  slot $s7 : i64
+  slot $s8 : i64
+  slot $s9 : i64
+  slot $s10 : i64
+  slot $s11 : i64
+  slot $s12 : i64
+  slot $s13 : i64
+  slot $s14 : i64
+  slot $s15 : i64
+  slot $s16 : i64
+  slot $s17 : i64
+  slot $s18 : i64
+  slot $s19 : i64
+  slot $s20 : i64
+  slot $s21 : i64
+  slot $w1 : i64
+  slot $w20 : i64
+
+  block ^entry:
+    %p0 = addr $s0
+    store i64 5, %p0
+    %p1 = addr $s1
+    store i64 5, %p1
+    %p2 = addr $s2
+    store i64 5, %p2
+    %p3 = addr $s3
+    store i64 5, %p3
+    %p4 = addr $s4
+    store i64 5, %p4
+    %p5 = addr $s5
+    store i64 5, %p5
+    %p6 = addr $s6
+    store i64 5, %p6
+    %p7 = addr $s7
+    store i64 5, %p7
+    %p8 = addr $s8
+    store i64 5, %p8
+    %p9 = addr $s9
+    store i64 5, %p9
+    %p10 = addr $s10
+    store i64 5, %p10
+    %p11 = addr $s11
+    store i64 5, %p11
+    %p12 = addr $s12
+    store i64 5, %p12
+    %p13 = addr $s13
+    store i64 5, %p13
+    %p14 = addr $s14
+    store i64 5, %p14
+    %p15 = addr $s15
+    store i64 5, %p15
+    %p16 = addr $s16
+    store i64 5, %p16
+    %p17 = addr $s17
+    store i64 5, %p17
+    %p18 = addr $s18
+    store i64 5, %p18
+    %p19 = addr $s19
+    store i64 5, %p19
+    %p20 = addr $s20
+    store i64 5, %p20
+    %p21 = addr $s21
+    store i64 5, %p21
+    %q1 = addr $w1
+    store i64 5, %q1
+    %q20 = addr $w20
+    store i64 5, %q20
+    %n = load volatile i64 @four
+    %k = load volatile i64 @eight
+    call void @first(%p0, %n)
+    call void @mid1(%p1, %n)
+    call void @mid2(%p2, %n)
+    call void @mid3(%p3, %n)
+    call void @mid4(%p4, %n)
+    call void @mid5(%p5, %n)
+    call void @mid6(%p6, %n)
+    call void @mid7(%p7, %n)
+    call void @mid8(%p8, %n)
+    call void @mid9(%p9, %n)
+    call void @mid10(%p10, %n)
+    call void @mid11(%p11, %n)
+    call void @mid12(%p12, %n)
+    call void @mid13(%p13, %n)
+    call void @mid14(%p14, %n)
+    call void @mid15(%p15, %n)
+    call void @mid16(%p16, %n)
+    call void @mid17(%p17, %n)
+    call void @mid18(%p18, %n)
+    call void @mid19(%p19, %n)
+    call void @mid20(%p20, %n)
+    call void @last(%p21, %n)
+    %m1 = binary add i64 %n, 1
+    call void @fill(%q1, %m1, %k)
+    %m20 = binary add i64 %n, 20
+    call void @fill(%q20, %m20, %k)
+    %a = load i64 $s0
+    %b = load i64 $s21
+    %c1 = load i64 $s1
+    %c20 = load i64 $s20
+    %d1 = load i64 $w1
+    %e2 = binary xor i64 %c1, %d1
+    %d20 = load i64 $w20
+    %e3 = binary xor i64 %c20, %d20
+    %f1 = binary or i64 %e2, %e3
+    %wa = binary add i64 %n, 105
+    %e0 = binary xor i64 %a, %wa
+    %wb = binary add i64 %n, 205
+    %e1 = binary xor i64 %b, %wb
+    %f0 = binary or i64 %e0, %e1
+    %f = binary or i64 %f0, %f1
+    %bad = cmp ne i64 %f, 0
+    %code = convert trunc i32 i64 %bad
+    return i32 %code
+}

@@ -168,6 +168,7 @@ const kOpenWeightStraight: u64 = 2 * kWeightScale;
 const kLoopStepsPerBlock: u64 = 16;
 const kLoopSlack: u64 = 4096;
 const kWebTrials: usize = 32;
+const kHomeGroup: u32 = 32;
 const kGlobalCallerOrder: [Reg; 7] = [RAX, RCX, RDX, RSI, RDI, R8, R9];
 const kGlobalCalleeOrder: [Reg; 6] = [RBX, R14, R15, R13, R12, RBP];
 fn read_slot(base: i32, pos: i32) -> i32 {
@@ -1717,8 +1718,165 @@ impl<'q> Selecting<'q> {
                 &mut homed
             ));
         }
+        crate::compat::cpp_try!(self.share_phi_homes(body, cand, &split, &homed));
         if !self.state_.split_moves_.is_empty() || !homed.is_empty() {
             crate::compat::cpp_try!(self.install_splits(&split, &mut homed));
+        }
+        Ok(())
+    }
+
+    // A value that got no register lives in the frame, in a home of its own,
+    // and a phi whose input is also in the frame is then a load and a store
+    // on the edge every time it is taken. A phi and an input that are never
+    // live together take one home here, and the move is no move. The hottest
+    // edges are joined first; a group is the values of one home, and two
+    // groups join when no range of one meets a range of the other.
+    fn share_phi_homes(
+        &mut self,
+        body: &FunctionBody,
+        cand: &[i32],
+        split: &[(u32, u32)],
+        homed: &[(u32, u32)],
+    ) -> Result<(), BadAlloc> {
+        let m = self.state_.ra_candidates_.len();
+        let mut framed = Vec::new();
+        crate::compat::cpp_try!(vector::resize(&mut framed, m, 0u8));
+        let mut any = false;
+        for c in 0..m {
+            let temp = self.state_.ra_candidates_[c];
+            let t = self.state_.temps_[temp as usize];
+            if t.greg == kNoReg
+                && t.home == 0
+                && t.flags & (TF_PARAM | TF_HOMED) == 0
+                && temp >= body.parameter_count
+                && !(c < split.len() && split[c].1 != 0)
+            {
+                framed[c] = 1;
+                any = true;
+            }
+        }
+        if !any {
+            return Ok(());
+        }
+        for h in homed {
+            if cand[h.1 as usize] >= 0 {
+                framed[cand[h.1 as usize] as usize] = 0;
+            }
+        }
+        for transfer in &self.state_.split_moves_ {
+            if cand[transfer.temp as usize] >= 0 {
+                framed[cand[transfer.temp as usize] as usize] = 0;
+            }
+        }
+        let mut pairs = Vec::new();
+        for c in 0..m {
+            let temp = self.state_.ra_candidates_[c];
+            if framed[c] == 0 {
+                continue;
+            }
+            let phi = &body.instructions[body.temps[temp as usize].def as usize];
+            if phi.op != Opcode::Phi {
+                continue;
+            }
+            let ty = body.temps[temp as usize].r#type;
+            let mut o = 0;
+            while o + 1 < phi.extra_count {
+                let v = self.resolve(body.operands[(phi.extra_first + o + 1) as usize]);
+                let pred = self.state_.layout_of_
+                    [body.operands[(phi.extra_first + o) as usize].index as usize];
+                o += 2;
+                if v.kind != ValueKind::Temp
+                    || cand[v.index as usize] < 0
+                    || pred == kNoId
+                    || !self.state_.blocks_[pred as usize].reachable
+                {
+                    continue;
+                }
+                let j = cand[v.index as usize] as usize;
+                let from = body.temps[v.index as usize].r#type;
+                if j == c
+                    || framed[j] == 0
+                    || self.state_.temps_[v.index as usize].cls
+                        != self.state_.temps_[temp as usize].cls
+                    || !(from.0 == ty.0 || (from.is_pointer() && ty.is_pointer()))
+                {
+                    continue;
+                }
+                crate::compat::cpp_try!(vector::push(
+                    &mut pairs,
+                    (
+                        self.state_.loop_splitter_.weights[pred as usize],
+                        c as u32,
+                        j as u32
+                    ),
+                ));
+            }
+        }
+        if pairs.is_empty() {
+            return Ok(());
+        }
+        stable_sort::stable_sort(&mut pairs, |a, b| a.0 > b.0);
+        let mut root = Vec::new();
+        crate::compat::cpp_try!(vector::resize(&mut root, m, 0u32));
+        let mut next = Vec::new();
+        crate::compat::cpp_try!(vector::resize(&mut next, m, kNoId));
+        let mut tail = Vec::new();
+        crate::compat::cpp_try!(vector::resize(&mut tail, m, 0u32));
+        let mut size = Vec::new();
+        crate::compat::cpp_try!(vector::resize(&mut size, m, 1u32));
+        for c in 0..m {
+            root[c] = c as u32;
+            tail[c] = c as u32;
+        }
+        let mut joined = false;
+        for &(_, a, b) in &pairs {
+            let ra = root[a as usize];
+            let rb = root[b as usize];
+            if ra == rb || size[ra as usize] + size[rb as usize] > kHomeGroup {
+                continue;
+            }
+            let at = self.state_.ra_ranges_.len() as u32;
+            for group in [ra, rb] {
+                let mut x = group;
+                while x != kNoId {
+                    for r in self.state_.ra_range_first_[x as usize]
+                        ..self.state_.ra_range_first_[x as usize + 1]
+                    {
+                        let range = self.state_.ra_ranges_[r as usize];
+                        crate::compat::cpp_try!(vector::push(&mut self.state_.ra_ranges_, range));
+                    }
+                    x = next[x as usize];
+                }
+            }
+            let past = self.state_.ra_ranges_.len() as u32;
+            let apart = disjoint_ranges(&mut self.state_.ra_ranges_, at, past);
+            self.state_.ra_ranges_.truncate(at as usize);
+            if !apart {
+                continue;
+            }
+            let mut x = rb;
+            while x != kNoId {
+                root[x as usize] = ra;
+                x = next[x as usize];
+            }
+            next[tail[ra as usize] as usize] = rb;
+            tail[ra as usize] = tail[rb as usize];
+            size[ra as usize] += size[rb as usize];
+            joined = true;
+        }
+        if !joined {
+            return Ok(());
+        }
+        crate::compat::cpp_try!(vector::assign(
+            &mut self.state_.home_root_,
+            self.state_.temps_.len(),
+            kNoId,
+        ));
+        for c in 0..m {
+            if size[root[c] as usize] >= 2 {
+                self.state_.home_root_[self.state_.ra_candidates_[c] as usize] =
+                    self.state_.ra_candidates_[root[c] as usize];
+            }
         }
         Ok(())
     }

@@ -1020,6 +1020,13 @@ impl<'q> Selecting<'q> {
 }
 
 impl<'q> Selecting<'q> {
+    fn shares_home(&self, a: u32, b: u32) -> bool {
+        let roots = &self.state_.home_root_;
+        (a as usize) < roots.len()
+            && (b as usize) < roots.len()
+            && roots[a as usize] != kNoId
+            && roots[a as usize] == roots[b as usize]
+    }
     pub fn emit_edge_transfers(&mut self, from: u32, to: u32) -> Result<(), Error> {
         let body = self.body();
         let from_id = self.state_.blocks_[from as usize].id;
@@ -1045,6 +1052,14 @@ impl<'q> Selecting<'q> {
             }
             let mut m = Move::default();
             let greg = self.state_.temps_[phi.result as usize].greg;
+            // The input was stored where the phi lives when it was made.
+            if greg == kNoReg
+                && value.kind == ValueKind::Temp
+                && self.shares_home(phi.result, value.index)
+            {
+                i = phi.next;
+                continue;
+            }
             m.dst = if greg != kNoReg {
                 Operand::make_reg(greg)
             } else {

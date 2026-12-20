@@ -1491,6 +1491,59 @@ function @third(%out : ptr, %n : i64) -> void [no_inline=yes] {
 }
 
 #[test]
+fn a_folded_copy_that_failed_is_remembered_and_not_made_again() {
+    use std::fmt::Write;
+
+    // @fill multiplies by %kind sixty times. With kind 0 every product is
+    // zero and the body is a store; with kind 8 nothing folds and the copy
+    // is too large to use. Twenty callers pass 8: the first attempt is
+    // remembered, so the others cost nothing and do not use up the attempts
+    // the callee may fail in a wave. The callers that pass 0, one before
+    // the twenty and one after, both get their folded copy.
+    let mut source = String::from(
+        "function @fill(%out : ptr, %count : i64, %kind : i64) -> void [binding=internal] {\n  \
+         block ^entry:\n    %v = load volatile i64 %out\n    %x0 = binary mul i64 %count, %kind\n",
+    );
+    for i in 1..=60 {
+        let _ = writeln!(source, "    %y{i} = binary mul i64 %x{}, %kind", i - 1);
+        let _ = writeln!(source, "    %x{i} = binary add i64 %y{i}, %count");
+    }
+    source.push_str(
+        "    %r = binary add i64 %v, %x60\n    store i64 %r, %out\n    return void\n}\n\n",
+    );
+    let caller = |text: &mut String, name: &str, step: usize, kind: u32| {
+        let _ = writeln!(
+            text,
+            "function @{name}(%out : ptr, %n : i64) -> void [no_inline=yes] {{\n  \
+             block ^entry:\n    %m = binary add i64 %n, {step}\n    \
+             call void @fill(%out, %m, {kind})\n    return void\n}}\n"
+        );
+    };
+    caller(&mut source, "first", 100, 0);
+    for i in 1..=20 {
+        caller(&mut source, &format!("mid{i}"), i, 8);
+    }
+    caller(&mut source, "last", 200, 0);
+    let output = optimize(&source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap()
+            .to_owned()
+    };
+    assert!(!body("first").contains("call"), "{output}");
+    assert!(!body("last").contains("call"), "{output}");
+    assert_eq!(
+        body("mid7").matches("call void @fill").count(),
+        1,
+        "{output}"
+    );
+    assert_eq!(output.matches("call void @fill").count(), 20, "{output}");
+}
+
+#[test]
 fn inliner_keeps_callful_callees_in_giant_nonloop_callers_and_rotation_takes_outer_loops() {
     use std::fmt::Write;
 

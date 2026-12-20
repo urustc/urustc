@@ -1832,6 +1832,101 @@ function @scan(%src : ptr, %types : ptr, %n : u32) -> u32 [no_inline=yes] {
 }
 
 #[test]
+fn a_value_moved_between_two_homes_gives_them_one_cell_and_no_move() {
+    use crate::mir_h::{Operand, OperandKind, RSP, kFrame, kNoReg};
+    use std::fmt::Write as _;
+
+    // Twenty-four words are read on each side of a test and meet in as many
+    // phis, which stay live across a call: more values than registers on
+    // both sides of the edges, so most of them live in the frame. An input
+    // is dead once its edge is taken, so it and its phi take one cell and
+    // the edge moves nothing. With a cell each, or one cell and the move
+    // kept, every such pair is a load and a store there.
+    let mut source = String::from(
+        "declare function @pause() -> void\n\n\
+         function @merge(%a : ptr, %b : ptr, %out : ptr, %which : i1) -> void [no_inline=yes] {\n  \
+         block ^entry:\n    branch %which, ^left, ^right\n",
+    );
+    for (side, from) in [("left", "a"), ("right", "b")] {
+        let _ = writeln!(source, "  block ^{side}:");
+        for k in 0..24 {
+            let _ = writeln!(
+                source,
+                "    %{side}p{k} = index i8 [projection=field] %{from}, {}",
+                k * 8
+            );
+            let _ = writeln!(source, "    %{side}{k} = load i64 %{side}p{k}");
+        }
+        source.push_str("    jump ^join\n");
+    }
+    source.push_str("  block ^join:\n");
+    for k in 0..24 {
+        let _ = writeln!(
+            source,
+            "    %v{k} = phi i64 [^left: %left{k}, ^right: %right{k}]"
+        );
+    }
+    source.push_str("    call void @pause()\n");
+    for k in 0..24 {
+        let _ = writeln!(
+            source,
+            "    %o{k} = index i8 [projection=field] %out, {}",
+            k * 8
+        );
+        let _ = writeln!(source, "    store i64 %v{k}, %o{k}");
+    }
+    source.push_str("    return void\n}\n");
+    let framed = |op: &Operand| {
+        op.kind == OperandKind::Mem && op.index == kNoReg && (op.reg == kFrame || op.reg == RSP)
+    };
+    let copies = |level: i32| {
+        let mut program = Program::new().unwrap();
+        let mut error = ByteString::new();
+        let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+        let name = ByteString::from_bytes(b"merge.lowir").unwrap();
+        assert!(
+            matches!(
+                read_program_text(&mut program, &text, &name, &mut error),
+                Ok(true)
+            ),
+            "{}",
+            String::from_utf8_lossy(error.as_bytes())
+        );
+        let symbol = program
+            .symbols
+            .iter()
+            .position(|s| s.kind == SymbolKind::FunctionDefinition)
+            .unwrap();
+        let mut selector = Selector::create().unwrap();
+        selector.set_target(Target::Linux);
+        selector.set_eh_model(EhModel::Host);
+        selector.set_optimization_level(level);
+        let mut mir = Function::default();
+        selector
+            .select(&program, symbol as u32, &mut mir, 0)
+            .unwrap();
+        // A frame cell read into a register that the next instruction
+        // writes to the frame.
+        mir.insts
+            .windows(2)
+            .filter(|pair| {
+                pair[0].nops == 2
+                    && pair[1].nops == 2
+                    && pair[0].ops[0].kind == OperandKind::Reg
+                    && framed(&pair[0].ops[1])
+                    && framed(&pair[1].ops[0])
+                    && pair[1].ops[1].kind == OperandKind::Reg
+                    && pair[1].ops[1].reg == pair[0].ops[0].reg
+            })
+            .count()
+    };
+    assert_eq!(copies(3), 0);
+    assert_eq!(copies(1), 0);
+    // Without optimization every value keeps a cell of its own.
+    assert!(copies(0) != 0);
+}
+
+#[test]
 fn register_hints_ignore_candidates_discarded_by_liveness() {
     use std::fmt::Write as _;
 

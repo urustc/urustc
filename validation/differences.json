@@ -472,15 +472,15 @@
     "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
     "path": "machine-optimization/tests/regression/o1/400-phi-sets-reloaded-register.ref.cmir",
     "before": "b6fd7a79262d627ea1e0313e1303c0a3103e5034",
-    "after": "9259102ddc738f74a588d3dd7a86b3b5327f64e1",
-    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: `^done` moves up behind the outer loop's test, which loses its jump."
+    "after": "9d6f09f5f4da08ba71e9f3a466e633830ecf4537",
+    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: `^done` moves up behind the outer loop's test, which loses its jump. A value moved between two frame cells that are never live together gives them one cell (driver `622-values-moved-between-frame-cells.t`): the accumulators `%b1` to `%b5` have no register and each fed the phi `%a1` to `%a5` through a load and a store on the inner loop's back edge; each now lives in its phi's cell and the ten instructions are gone."
   },
   {
     "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",
     "path": "machine-optimization/tests/regression/o1/400-phi-sets-reloaded-register.ref.mir",
     "before": "3741ab19ea06fe4a8e932fdf5bc1bc766f04bd6f",
-    "after": "352922bba98b42ed4f4e4e561d60eaba30deda31",
-    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: `^done` moves up behind the outer loop's test, which loses its jump."
+    "after": "1f6ab9c90ff3ec75feab3d2b112a7d15358f569c",
+    "reason": "A test whose two targets both lie elsewhere takes one of them from below when nothing falls into it there: `^done` moves up behind the outer loop's test, which loses its jump. A value moved between two frame cells that are never live together gives them one cell (driver `622-values-moved-between-frame-cells.t`): the accumulators `%b1` to `%b5` have no register and each fed the phi `%a1` to `%a5` through a load and a store on the inner loop's back edge; each now lives in its phi's cell and the ten instructions are gone."
   },
   {
     "test": "machine-optimization/tests/driver/615-tag-arms-call-sides-and-cold-walks.t",

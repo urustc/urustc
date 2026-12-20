@@ -859,12 +859,77 @@ pub fn share_frame_objects(
     let mut into = Vec::new();
     vector::resize(&mut into, n as usize, kNoId)?;
     let mut shared = 0u32;
+    // A value moved from one home to another is a load and a store, on an
+    // edge into a phi mostly. Two such cells are given one place first when
+    // nothing keeps them apart, and the move then moves nothing: placing by
+    // size alone gives each of them to whichever cell came before.
+    let mut group = Vec::new();
+    vector::resize(&mut group, count as usize, kNoId)?;
+    for looped in [true, false] {
+        for block in &f.blocks {
+            if block.r#loop != looped {
+                continue;
+            }
+            for i in block.first..(block.first + block.count).saturating_sub(1) {
+                let Some((from, to)) = home_copy(&f.insts[i as usize], &f.insts[i as usize + 1])
+                else {
+                    continue;
+                };
+                let a = index.find(from);
+                let b = index.find(to);
+                if a == kNoId
+                    || b == kNoId
+                    || a == b
+                    || number[a as usize] == kNoId
+                    || number[b as usize] == kNoId
+                    || objects[a as usize].offset != from
+                    || objects[b as usize].offset != to
+                    || objects[a as usize].bytes != objects[b as usize].bytes
+                    || objects[a as usize].align != objects[b as usize].align
+                {
+                    continue;
+                }
+                let xa = number[a as usize];
+                let xb = number[b as usize];
+                let free = |row: &[u64], x: u32| (row[(x / 64) as usize] >> (x % 64)) & 1 == 0;
+                let (g, x) = match (group[xa as usize], group[xb as usize]) {
+                    (kNoId, kNoId) => {
+                        let row = &meets[xa as usize * words as usize..][..words as usize];
+                        if !free(row, xb) {
+                            continue;
+                        }
+                        group[xa as usize] = leaders.len() as u32;
+                        vector::push(&mut leaders, a)?;
+                        vector::insert_copy(&mut held, row)?;
+                        (group[xa as usize], xb)
+                    }
+                    (g, kNoId) => (g, xb),
+                    (kNoId, g) => (g, xa),
+                    _ => continue,
+                };
+                let row = &mut held[g as usize * words as usize..][..words as usize];
+                if !free(row, x) {
+                    continue;
+                }
+                for w in 0..words as usize {
+                    row[w] |= meets[x as usize * words as usize + w];
+                }
+                group[x as usize] = g;
+                into[members[x as usize] as usize] = leaders[g as usize];
+                shared += 1;
+            }
+        }
+    }
     for x in order.iter().copied() {
+        if group[x as usize] != kNoId {
+            continue;
+        }
         let object = &objects[members[x as usize] as usize];
         let mut g = 0usize;
         while g < leaders.len() {
             if (held[g * words as usize + (x / 64) as usize] >> (x % 64)) & 1u64 == 0
                 && objects[leaders[g] as usize].align >= object.align
+                && objects[leaders[g] as usize].bytes >= object.bytes
             {
                 break;
             }
@@ -890,6 +955,32 @@ pub fn share_frame_objects(
     relocate_frame_objects(f, objects, &index, &into, o2_plus);
     compact_frame_objects(objects, &into);
     Ok(shared)
+}
+// A whole register read from one frame cell and written to another by the
+// next instruction: the two displacements.
+fn home_copy(load: &Inst, store: &Inst) -> Option<(i32, i32)> {
+    let cell = |op: &Operand| {
+        op.kind == OperandKind::Mem
+            && op.symbol == kNoId
+            && op.reg == kFrame
+            && op.index == kNoReg
+            && op.disp <= 0
+    };
+    let moved = matches!(
+        (load.opcode(), store.opcode()),
+        (Op::Load, Op::Store) | (Op::FMov, Op::FMov)
+    );
+    (moved
+        && load.nops == 2
+        && store.nops == 2
+        && load.r#type == store.r#type
+        && (load.flags | store.flags) & MF_VOLATILE.0 == 0
+        && load.ops[0].kind == OperandKind::Reg
+        && store.ops[1].kind == OperandKind::Reg
+        && load.ops[0].reg == store.ops[1].reg
+        && cell(&load.ops[1])
+        && cell(&store.ops[0]))
+    .then_some((load.ops[1].disp, store.ops[0].disp))
 }
 fn compact_frame_objects(objects: &mut Vec<FrameObject>, into: &[u32]) {
     let n = objects.len();
@@ -976,6 +1067,60 @@ fn relocate_frame_objects(
             relocate(&mut binding.offset);
         }
     }
+    // A cell read and written back at once keeps what it holds, and the
+    // read goes too when the next thing done with its register is to load
+    // it again.
+    for block in &f.blocks {
+        let end = (block.first + block.count) as usize;
+        for i in block.first as usize..end.saturating_sub(1) {
+            if !home_copy(&f.insts[i], &f.insts[i + 1]).is_some_and(|(from, to)| from == to) {
+                continue;
+            }
+            let reg = f.insts[i].ops[0].reg;
+            let reloaded = reloaded_before_use(&f.insts[i + 2..end], reg);
+            for at in if reloaded { i..i + 2 } else { i + 1..i + 2 } {
+                let inst = &mut f.insts[at];
+                inst.op = Op::Nop;
+                inst.nops = 0;
+                inst.ops[0] = Operand::default();
+                inst.ops[1] = Operand::default();
+            }
+        }
+    }
+}
+// Whether the plain moves that follow load `reg` whole before anything reads
+// it. Anything but a plain move ends the search without an answer.
+fn reloaded_before_use(rest: &[Inst], reg: Reg) -> bool {
+    let names = |op: &Operand| match op.kind {
+        OperandKind::Reg => op.reg == reg,
+        OperandKind::Mem => op.reg == reg || op.index == reg,
+        _ => false,
+    };
+    for inst in rest {
+        match inst.opcode() {
+            Op::Nop => {}
+            Op::Load | Op::Store | Op::FMov if inst.nops == 2 => {
+                if names(&inst.ops[1])
+                    || (inst.ops[0].kind == OperandKind::Mem && names(&inst.ops[0]))
+                {
+                    return false;
+                }
+                if names(&inst.ops[0]) {
+                    return matches!(
+                        inst.r#type,
+                        TypeKind::I32
+                            | TypeKind::U32
+                            | TypeKind::I64
+                            | TypeKind::Ptr
+                            | TypeKind::F64
+                            | TypeKind::V128
+                    ) && inst.opcode() != Op::Store;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
 }
 
 fn order_frame_at_width<const WORD_BYTES: u32>(

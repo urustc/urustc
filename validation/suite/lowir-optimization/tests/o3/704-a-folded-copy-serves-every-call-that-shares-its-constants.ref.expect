@@ -1,0 +1,15 @@
+# explicit-outcomes
+# With kind 0 the sixty products are zero: @first and @last are the volatile
+# load, two additions and the store, and call nothing.
+none(call) in @first
+none(call) in @last
+none(/binary mul/) in @first
+none(/binary mul/) in @last
+instructions <= 8 in @first
+instructions <= 8 in @last
+# With kind 8 the sixty operations stay in @fill, which each of the twenty
+# calls once.
+count(call) == 1 in @mid1
+count(call) == 1 in @mid7
+count(call) == 1 in @mid20
+functions == 24

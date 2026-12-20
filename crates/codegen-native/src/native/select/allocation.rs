@@ -769,6 +769,26 @@ impl<'q> Selecting<'q> {
         if self.state_.temps_[temp as usize].home != 0 {
             return Ok(self.state_.temps_[temp as usize].home);
         }
+        // A value joined to others across phis lives where the first of
+        // them does.
+        let root = self
+            .state_
+            .home_root_
+            .get(temp as usize)
+            .copied()
+            .unwrap_or(kNoId);
+        if root != kNoId && root != temp {
+            let home = crate::compat::cpp_try!(self.home_of(root));
+            self.state_.temps_[temp as usize].home = home;
+            let body = self.body();
+            crate::compat::cpp_try!(self.add_binding(
+                BindingKind::Temp,
+                own_name_temp(&body.temps[temp as usize]),
+                home,
+                body.temps[temp as usize].r#type,
+            ));
+            return Ok(home);
+        }
         {
             let body = self.body();
             let ty = body.temps[temp as usize].r#type;

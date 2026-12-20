@@ -29,11 +29,11 @@ function @walk
     temp %a6 -> [rbp-<off9>] : i64
     temp %w -> [rbp-<off10>] : u32
     temp %b0 -> [rbp-<off11>] : i64
-    temp %b1 -> [rbp-<off12>] : i64
-    temp %b2 -> [rbp-<off13>] : i64
-    temp %b3 -> [rbp-<off14>] : i64
-    temp %b4 -> [rbp-<off15>] : i64
-    temp %b5 -> [rbp-<off16>] : i64
+    temp %b1 -> [rbp-<off4>] : i64
+    temp %b2 -> [rbp-<off5>] : i64
+    temp %b3 -> [rbp-<off6>] : i64
+    temp %b4 -> [rbp-<off7>] : i64
+    temp %b5 -> [rbp-<off8>] : i64
 
   block ^entry
     store.ptr [rbp-<off0>], rdi
@@ -88,23 +88,23 @@ function @walk
     lea <gpr4>, [rax+<off1>]
     imul <gpr4>, [rbp-<off4>]
     xor <gpr4>, <gpr2>
-    store.i64 [rbp-<off12>], <gpr4>
+    store.i64 [rbp-<off4>], <gpr4>
     lea <gpr4>, [rax+<off2>]
     imul <gpr4>, [rbp-<off5>]
     xor <gpr4>, <gpr2>
-    store.i64 [rbp-<off13>], <gpr4>
+    store.i64 [rbp-<off5>], <gpr4>
     lea <gpr4>, [rax+<off3>]
     imul <gpr4>, [rbp-<off6>]
     xor <gpr4>, <gpr2>
-    store.i64 [rbp-<off14>], <gpr4>
+    store.i64 [rbp-<off6>], <gpr4>
     lea <gpr4>, [rax+<off4>]
     imul <gpr4>, [rbp-<off7>]
     xor <gpr4>, <gpr2>
-    store.i64 [rbp-<off15>], <gpr4>
+    store.i64 [rbp-<off7>], <gpr4>
     lea <gpr4>, [rax+<off5>]
     imul <gpr4>, [rbp-<off8>]
     xor <gpr4>, <gpr2>
-    store.i64 [rbp-<off16>], <gpr4>
+    store.i64 [rbp-<off8>], <gpr4>
     lea <gpr4>, [rax+<off6>]
     imul <gpr4>, [rbp-<off9>]
     xor <gpr4>, <gpr2>
@@ -138,11 +138,11 @@ function @walk
 
   block ^next
     load.i64 <gpr2>, [rbp-<off11>]
-    add <gpr2>, [rbp-<off12>]
-    add <gpr2>, [rbp-<off13>]
-    add <gpr2>, [rbp-<off14>]
-    add <gpr2>, [rbp-<off15>]
-    add <gpr2>, [rbp-<off16>]
+    add <gpr2>, [rbp-<off4>]
+    add <gpr2>, [rbp-<off5>]
+    add <gpr2>, [rbp-<off6>]
+    add <gpr2>, [rbp-<off7>]
+    add <gpr2>, [rbp-<off8>]
     add <gpr2>, <gpr4>
     add <gpr2>, <gpr3>
     add <gpr2>, <gpr0>
@@ -157,16 +157,6 @@ function @walk
     jge ^next~head
 
   block ^next~inner
-    load.i64 <gpr6>, [rbp-<off12>]
-    store.i64 [rbp-<off4>], <gpr6>
-    load.i64 <gpr6>, [rbp-<off13>]
-    store.i64 [rbp-<off5>], <gpr6>
-    load.i64 <gpr6>, [rbp-<off14>]
-    store.i64 [rbp-<off6>], <gpr6>
-    load.i64 <gpr6>, [rbp-<off15>]
-    store.i64 [rbp-<off7>], <gpr6>
-    load.i64 <gpr6>, [rbp-<off16>]
-    store.i64 [rbp-<off8>], <gpr6>
     store.i64 [rbp-<off9>], <gpr4>
     load.i64 <gpr4>, [rbp-<off11>]
     jmp ^inner
@@ -187,20 +177,20 @@ function @main
     frame_pointer keep
     epilogues duplicated
     preserve <gpr0>
-    slot $data -> [rbp-<off14>] : obj<32x8>
+    slot $data -> [rbp-<off7>] : obj<32x8>
 
   block ^entry
-    store.i64 [rbp-<off14>], 1
-    store.i64 [rbp-<off13>], 2
-    store.i64 [rbp-<off12>], 3
-    store.i64 [rbp-<off11>], 4
-    lea rdi, [rbp-<off14>]
+    store.i64 [rbp-<off7>], 1
+    store.i64 [rbp-<off6>], 2
+    store.i64 [rbp-<off5>], 3
+    store.i64 [rbp-<off4>], 4
+    lea rdi, [rbp-<off7>]
     mov rsi, 6
     mov rdx, 0
     call @walk [args=(rdx,rsi,rdi)]
     zext.i32 <gpr0>, rax
-    store.i64 [rbp-<off12>], 99
-    lea rdi, [rbp-<off14>]
+    store.i64 [rbp-<off5>], 99
+    lea rdi, [rbp-<off7>]
     mov rsi, 6
     mov rdx, 0
     call @walk [args=(rdx,rsi,rdi)]
