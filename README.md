@@ -23,7 +23,7 @@ target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
-**v0.15.1** fixes incorrect subtraction results in optimized Boost and LLVM builds and a crash when recursive inlining introduced exception handlers. The optimizer also folds more identical functions and shares stack space across copies. It skips repeated attempts to inline oversized helpers called with different strings. The LowIR library retains ABI 6.
+**v0.15.1** fixes incorrect subtraction results in optimized Boost and LLVM builds and a crash when recursive inlining introduced exception handlers. The optimizer also folds more identical functions and shares stack space across copies. It turns counted loops that write a repeated byte into a single fill. It skips repeated attempts to inline oversized helpers called with different strings. The LowIR library retains ABI 6.
 
 **v0.15.0** adds [LowIR ABI 6](doc/releases.md#lowir-library-and-linker-garbage-collection). Library clients targeting Linux x86-64 or AArch64 can emit separate function and data sections so the linker can discard unused code and globals. This release also combines adjacent stores, improves optimization of indexed local arrays and fixes an x86-64 bug that could return a stale value after a write through a pointer.
 
