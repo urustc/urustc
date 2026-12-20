@@ -1,5 +1,5 @@
-<svg data-original-label="Wasm simd128 compile vs Clang; AMD EPYC 7763 64-Core Processor; revision d108bbbd621fc5c84179950cbcf1fe19645076b3" data-original-message="9.32×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm simd128 compile vs Clang; AMD EPYC 7763 64-Core Processor; revision d108bbbd621fc5c84179950cbcf1fe19645076b3; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 5 commits behind main: 9.32×">
-  <title>Wasm simd128 compile vs Clang; AMD EPYC 7763 64-Core Processor; revision d108bbbd621fc5c84179950cbcf1fe19645076b3; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 5 commits behind main: 9.32×</title>
+<svg data-original-label="Wasm simd128 compile vs Clang; AMD EPYC 7763 64-Core Processor; revision d108bbbd621fc5c84179950cbcf1fe19645076b3" data-original-message="9.32×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm simd128 compile vs Clang; AMD EPYC 7763 64-Core Processor; revision d108bbbd621fc5c84179950cbcf1fe19645076b3; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 9 commits behind main: 9.32×">
+  <title>Wasm simd128 compile vs Clang; AMD EPYC 7763 64-Core Processor; revision d108bbbd621fc5c84179950cbcf1fe19645076b3; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 9 commits behind main: 9.32×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
