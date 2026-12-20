@@ -1,0 +1,76 @@
+#include <cstdio>
+typedef unsigned long long U;
+struct Under { unsigned char b[511]; };
+struct Half { U w[64]; };
+struct Odd { unsigned char b[1049]; };
+struct Wide { U w[267]; };
+struct Most { unsigned char b[3071]; };
+struct Page { U w[384]; };
+volatile U seed_source = 0x9e3779b97f4a7c15ULL;
+
+template <class T> __attribute__((noinline)) void fill(T* p, U seed) {
+  unsigned char* b = reinterpret_cast<unsigned char*>(p);
+  for (unsigned i = 0; i < sizeof(T); ++i) { seed = seed * 6364136223846793005ULL + 1442695040888963407ULL; b[i] = (unsigned char)(seed >> 56); }
+}
+template <class T> __attribute__((noinline)) U sum(const T* p) {
+  const unsigned char* b = reinterpret_cast<const unsigned char*>(p);
+  U h = 1469598103934665603ULL;
+  for (unsigned i = 0; i < sizeof(T); ++i) h = (h ^ b[i]) * 1099511628211ULL;
+  return h;
+}
+// Through two pointers, with integers and doubles alive across the copy.
+template <class T> __attribute__((noinline)) U across(T* to, const T* from, U a, U b, U c, double x, double y) {
+  U d = a * 3 + b, e = b ^ (c << 7), f = c - a;
+  double z = x * y + 0.5;
+  *to = *from;
+  return d + e * 31 + f * 131 + (U)(z + x - y) + a + b + c;
+}
+// Into a result, out of an argument, between two locals, in a loop.
+template <class T> __attribute__((noinline)) T made(U seed) { T t; fill(&t, seed); return t; }
+template <class T> __attribute__((noinline)) U taken(T t, U k) { reinterpret_cast<unsigned char*>(&t)[k % sizeof(T)] ^= 0x5a; return sum(&t); }
+template <class T> __attribute__((noinline)) U rounds(const T* from, unsigned n) {
+  T a, b; U h = 0;
+  a = *from;
+  for (unsigned i = 0; i < n; ++i) {
+    b = a;
+    reinterpret_cast<unsigned char*>(&b)[(i * 37) % sizeof(T)] += (unsigned char)(i + 1);
+    h = h * 1099511628211ULL + sum(&b);
+    a = b;
+  }
+  return h ^ sum(&a);
+}
+// The same object on both sides, and the last byte of a guarded buffer.
+template <class T> __attribute__((noinline)) void same(T* a, T* b) { *a = *b; }
+template <class T> struct Guarded { U before; T value; U after; };
+
+template <class T> U check(const char* name, U seed) {
+  static Guarded<T> g, h;
+  g.before = h.before = 0x1111111111111111ULL; g.after = h.after = 0x2222222222222222ULL;
+  fill(&g.value, seed); fill(&h.value, seed + 1);
+  U want = sum(&g.value);
+  U r = across(&h.value, &g.value, seed, seed >> 3, seed >> 9, 1.5, 2.25);
+  U d = seed * 3 + (seed >> 3), e = (seed >> 3) ^ ((seed >> 9) << 7), f = (seed >> 9) - seed;
+  U expect = d + e * 31 + f * 131 + (U)(1.5 * 2.25 + 0.5 + 1.5 - 2.25) + seed + (seed >> 3) + (seed >> 9);
+  bool ok = r == expect && sum(&h.value) == want && sum(&g.value) == want;
+  ok = ok && h.before == 0x1111111111111111ULL && h.after == 0x2222222222222222ULL;
+  same(&h.value, &h.value);
+  ok = ok && sum(&h.value) == want;
+  T m = made<T>(seed);
+  ok = ok && sum(&m) == want;
+  U t0 = taken(m, seed), t1 = taken(m, seed + 1);
+  ok = ok && sum(&m) == want && t0 != want && t1 != want && t0 != t1;
+  U loops = rounds(&m, 9);
+  std::printf("%s %u %d %016llx %016llx\n", name, (unsigned)sizeof(T), ok ? 1 : 0, want, loops);
+  return ok ? 0 : 1;
+}
+
+int main() {
+  U seed = seed_source, bad = 0;
+  bad += check<Under>("under", seed + 1);
+  bad += check<Half>("half", seed + 2);
+  bad += check<Odd>("odd", seed + 3);
+  bad += check<Wide>("wide", seed + 4);
+  bad += check<Most>("most", seed + 5);
+  bad += check<Page>("page", seed + 6);
+  return (int)bad;
+}

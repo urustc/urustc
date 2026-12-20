@@ -2,7 +2,7 @@ use crate::compat::byte_string::ByteString;
 use crate::lowir_program_h::Program;
 use crate::lowir_text_reader_cpp::read_program_text;
 use crate::lowir_text_writer_cpp::write_program;
-use crate::optimizer_h::{OptimizerOptions, optimize_program};
+use crate::optimizer_h::{OptimizerOptions, call_library_for_long_copies, optimize_program};
 
 fn optimize(source: &str) -> String {
     optimize_for_target(source, false)
@@ -3251,4 +3251,84 @@ function @walk(%p : ptr, %n : i64) -> void {
         walk.contains("eh_cleanup") && walk.contains("call void @recover"),
         "{output}"
     );
+}
+
+#[test]
+fn a_long_fixed_copy_is_a_call_of_the_library_where_a_backend_asks() {
+    // A backend whose own code for a fixed copy of some hundred bytes is a
+    // loop hands such copies to the C library, one body at a time.  Only the
+    // sizes it names change, the callee is declared with the first copy that
+    // needs it, and a program that has given the name to something else
+    // keeps its copies.
+    let read = |source: &str| {
+        let mut program = Program::new().unwrap();
+        let mut error = ByteString::new();
+        let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+        let name = ByteString::from_bytes(b"test.lowir").unwrap();
+        assert!(
+            matches!(
+                read_program_text(&mut program, &text, &name, &mut error),
+                Ok(true)
+            ),
+            "{}",
+            String::from_utf8_lossy(error.as_bytes())
+        );
+        program
+    };
+    let written = |program: &Program| {
+        let mut text = ByteString::new();
+        write_program(program, &mut text).unwrap();
+        String::from_utf8(text.as_bytes().to_vec()).unwrap()
+    };
+    let symbol = |program: &Program, name: &[u8]| {
+        let found = program.find_symbol(program.names().find_bytes(name));
+        assert_ne!(found, crate::lowir_instruction_h::kNoId);
+        found
+    };
+    let functions = r#"
+function @short(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    copyobj 496x8 %src, %dst
+    return void
+}
+
+function @copies(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    copyobj 511x1 %src, %dst
+    copyobj 512x8 %src, %dst
+    copyobj 3071x1 %src, %dst
+    copyobj 3072x8 %src, %dst
+    return void
+}
+"#;
+    let mut program = read(functions);
+    let short = symbol(&program, b"short");
+    assert!(!call_library_for_long_copies(&mut program, short, 512, 3072).unwrap());
+    let untouched = written(&program);
+    assert!(!untouched.contains("memcpy"), "{untouched}");
+    let copies = symbol(&program, b"copies");
+    assert!(call_library_for_long_copies(&mut program, copies, 512, 3072).unwrap());
+    let output = written(&program);
+    assert_eq!(output.matches("copyobj").count(), 3, "{output}");
+    for kept in ["copyobj 496x8", "copyobj 511x1", "copyobj 3072x8"] {
+        assert!(output.contains(kept), "{output}");
+    }
+    assert_eq!(
+        output.matches("call ptr @__cppgm_builtin_memcpy(").count(),
+        2
+    );
+    for size in ["512", "3071"] {
+        let call = format!("call ptr @__cppgm_builtin_memcpy(%dst, %src, {size})");
+        assert!(output.contains(&call), "{output}");
+    }
+    // What was written reads back as a program.
+    read(&output);
+
+    let taken = format!(
+        "global @__cppgm_builtin_memcpy : obj<8x8> [binding=internal] = {{\n  i64 0\n}}\n{functions}"
+    );
+    let mut program = read(&taken);
+    let copies = symbol(&program, b"copies");
+    assert!(!call_library_for_long_copies(&mut program, copies, 512, 3072).unwrap());
+    assert_eq!(written(&program).matches("copyobj").count(), 5);
 }

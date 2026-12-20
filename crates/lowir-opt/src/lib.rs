@@ -73,6 +73,8 @@ pub mod jump_threading_cpp;
 pub mod known_integer_cpp;
 #[path = "opt/known_integer.rs"]
 pub mod known_integer_h;
+#[path = "opt/library_copies.rs"]
+pub mod library_copies_cpp;
 #[path = "opt/long_latency.rs"]
 pub mod long_latency_cpp;
 #[path = "opt/loop_interchange.rs"]

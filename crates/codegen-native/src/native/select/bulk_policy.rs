@@ -9,6 +9,12 @@ pub fn direct_copy(bytes: u64, align: u64, wide: bool) -> bool {
 // past four it is ahead.
 pub const kLoopCopyBytes: u64 = 3072;
 
+// Where the C library is there to be called, a fixed copy of this size or
+// more that would run as that loop is a call of its copy instead. The
+// library moves 32 or 64 bytes at a time where the machine can; the loop is
+// level with it at a quarter of a kilobyte and half again as slow at two.
+pub const kLibraryCopyBytes: u64 = 512;
+
 pub fn loop_copy(bytes: u64, align: u64, wide: bool) -> bool {
     wide && !direct_copy(bytes, align, wide) && bytes < kLoopCopyBytes
 }

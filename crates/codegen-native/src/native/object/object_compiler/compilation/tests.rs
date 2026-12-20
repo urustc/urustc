@@ -1167,7 +1167,7 @@ function @mir_suffix_stack_args(%out : ptr, %tag : i32) -> void [no_inline=yes] 
 }
 
 #[test]
-fn a_block_of_a_few_hundred_bytes_is_copied_in_a_loop_above_o0() {
+fn a_block_of_a_few_hundred_bytes_is_copied_in_a_loop_or_by_the_library_above_o0() {
     let source = r#"
 function @copy_496(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
   block ^entry:
@@ -1187,13 +1187,25 @@ function @copy_256(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
     return void
 }
 
+function @copy_512(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    copyobj 512x8 %src, %dst
+    return void
+}
+
+function @copy_3071(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    copyobj 3071x1 %src, %dst
+    return void
+}
+
 function @copy_3072(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
   block ^entry:
     copyobj 3072x8 %src, %dst
     return void
 }
 "#;
-    let compile = |level: i32| {
+    let compile = |level: i32, model: EhModel| {
         let mut program = Program::new().unwrap();
         let mut error = ByteString::new();
         let text = ByteString::from_bytes(source.as_bytes()).unwrap();
@@ -1212,7 +1224,7 @@ function @copy_3072(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
             &mut out,
             &mut error,
             None,
-            (EhModel::Host, level, true),
+            (model, level, true),
             (Target::Linux, true, false),
             X86CodeOptions::default(),
         )
@@ -1253,7 +1265,18 @@ function @copy_3072(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
     };
     let moves = |code: &[u8]| code.windows(2).filter(|w| *w == [0x0f, 0x11]).count();
 
-    let fast = compile(1);
+    let named = |out: &ObjectFile, want: &[u8]| {
+        out.symbols.iter().any(|s| {
+            CStr::from_bytes_until_nul(&out.strings[s.name as usize..])
+                .unwrap()
+                .to_bytes()
+                == want
+        })
+    };
+
+    // Without a C library every size below the string instruction is a loop.
+    let fast = compile(1, EhModel::Course);
+    assert!(!named(&fast, b"memcpy"));
     // 496 = 7 * 64 + 48: four moves in the step and three behind it.
     let c496 = body(&fast, b"copy_496");
     assert!(!string_copy(&c496), "{c496:02x?}");
@@ -1271,8 +1294,34 @@ function @copy_3072(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
     let c3072 = body(&fast, b"copy_3072");
     assert!(string_copy(&c3072) && steps(&c3072) == 0, "{c3072:02x?}");
 
-    let plain = compile(0);
-    for name in [&b"copy_496"[..], b"copy_1049", b"copy_3072"] {
+    // With one, the loop is kept below half a kilobyte and the library is
+    // called from there up to the string instruction.
+    let hosted = compile(1, EhModel::Host);
+    assert!(named(&hosted, b"memcpy"));
+    let h496 = body(&hosted, b"copy_496");
+    assert_eq!((steps(&h496), moves(&h496)), (1, 7), "{h496:02x?}");
+    assert!(!string_copy(&h496), "{h496:02x?}");
+    for (name, bytes) in [
+        (&b"copy_512"[..], 512u32),
+        (b"copy_1049", 1049),
+        (b"copy_3071", 3071),
+    ] {
+        // The two pointers are where the library wants them: the size in
+        // `%edx` and a jump to the library are the whole function.
+        let code = body(&hosted, name);
+        let mut want = vec![0xba];
+        want.extend_from_slice(&bytes.to_le_bytes());
+        want.extend_from_slice(&[0xe9, 0, 0, 0, 0]);
+        assert_eq!(code, want, "{code:02x?}");
+    }
+    let h256 = body(&hosted, b"copy_256");
+    assert!(steps(&h256) == 0 && moves(&h256) == 16, "{h256:02x?}");
+    let h3072 = body(&hosted, b"copy_3072");
+    assert!(string_copy(&h3072) && steps(&h3072) == 0, "{h3072:02x?}");
+
+    let plain = compile(0, EhModel::Host);
+    assert!(!named(&plain, b"memcpy"));
+    for name in [&b"copy_496"[..], b"copy_512", b"copy_1049", b"copy_3072"] {
         let code = body(&plain, name);
         assert!(string_copy(&code) && steps(&code) == 0, "{code:02x?}");
     }

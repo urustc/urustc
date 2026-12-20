@@ -358,6 +358,18 @@ pub fn legalize_i386_word_pairs(program: &mut Program, symbol: SymbolId) -> Resu
     })
 }
 
+/// Hand the fixed copies of `least..below` bytes in one body to the library.
+pub fn call_library_for_long_copies(
+    program: &mut Program,
+    symbol: SymbolId,
+    least: u64,
+    below: u64,
+) -> Result<bool, BadAlloc> {
+    super::passes_h::with_function_body(program, symbol, |program, body| {
+        super::library_copies_cpp::call_library_for_long_copies(program, body, least, below)
+    })
+}
+
 /// Expand the word carriers of an already selected aggregate body.
 pub(super) fn expand_aggregate_wide_result(
     program: &mut Program,

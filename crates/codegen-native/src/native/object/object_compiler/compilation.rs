@@ -2,6 +2,7 @@ use super::allocation_cpp::{Error, ErrorKind};
 use super::assembler_h::{CodeString, FixupKind};
 use super::assembly_module_text_h::ModuleErrorKind;
 use super::backend_error_h::BackendError;
+use super::bulk_policy_h::{kLibraryCopyBytes, kLoopCopyBytes};
 use super::dwarf_lines_h::DwarfLines;
 use super::emitter_h::{
     Emitting, FunctionEmitter, IndirectBranch, RuntimeSymbols, UnwindFacts, X86CodeOptions,
@@ -31,7 +32,7 @@ use super::native_asm_module_h::emit_assembly_items;
 use super::object_compiler_h::{ObjectBuilder, ObjectStats};
 use super::object_file_h::{self as object, Binding, ObjectFile, SectionKind, SymbolType};
 use super::operand_h::SymbolAccess;
-use super::optimizer_h::legalize_i386_word_pairs;
+use super::optimizer_h::{call_library_for_long_copies, legalize_i386_word_pairs};
 use super::registers_h::*;
 use super::runtime_h::*;
 use super::selector_h::Selector;
@@ -158,6 +159,7 @@ pub(super) struct ObjectCompiler<'a> {
     function_sections_: bool,
     data_sections_: bool,
     cold_sections_: bool,
+    library_copies_: bool,
     unwind_: Vec<UnwindEntry>,
     cfi_pool_: Vec<u8>,
     lsda_pool_: Vec<u8>,
@@ -247,6 +249,10 @@ impl<'a> ObjectCompiler<'a> {
             function_sections_: function_sections && target == Target::Linux,
             data_sections_: code_options.data_sections && target == Target::Linux,
             cold_sections_: optimization_level >= 1 && target == Target::Linux,
+            library_copies_: optimization_level >= 1
+                && eh_model == EhModel::Host
+                && !i386
+                && !code_options.kernel_model,
             unwind_: Vec::new(),
             cfi_pool_: Vec::new(),
             lsda_pool_: Vec::new(),
@@ -704,6 +710,14 @@ impl<'a> ObjectCompiler<'a> {
         if target_model_h::is_i386(self.image_.target) {
             crate::compat::cpp_try!(legalize_i386_word_pairs(program, symbol));
             crate::compat::cpp_try!(self.check_i386_function(program, symbol));
+        }
+        if self.library_copies_ {
+            crate::compat::cpp_try!(call_library_for_long_copies(
+                program,
+                symbol,
+                kLibraryCopyBytes,
+                kLoopCopyBytes,
+            ));
         }
         let p: &Program = program;
         let extra_preserved = if self.image_.target == Target::MacOS
