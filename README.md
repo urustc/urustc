@@ -10,7 +10,7 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 ## Downloads
 
-[Download v0.14.8](https://github.com/urustc/urustc/releases/tag/v0.14.8) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+[Download v0.14.9](https://github.com/urustc/urustc/releases/tag/v0.14.9) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -22,6 +22,8 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
+
+**v0.14.9** fixes an x86-64 register allocation crash in functions with many live values. It also improves scalar table lookup loops and reduces repeated optimizer work on large functions at `-O3`.
 
 **v0.14.8** brings RustGM’s LowIR optimizations and native code generation to urc. It shares stack slots with disjoint lifetimes, merges common paths and improves x86-64 loop layout and register use. The [bootstrap checks](doc/validation.md#historical-comparisons) verify the generated compiler against cppgm v0.13.11. The C ABI stays at level 5.
 
