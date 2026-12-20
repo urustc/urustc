@@ -17,10 +17,26 @@ fn opcode(inst: &Inst) -> Op {
 
 const kRotateCap: u32 = 12;
 // LowIR normally rotates loops at -O3. Keep ordinary copies to one
-// instruction and two jumps. A short load-dependent test can still close
+// instruction and two jumps. A short table lookup can still close
 // an inner loop when jump threading has left it shared with the outer loop.
 const kRotateCapO3: u32 = 3;
 const kScanCap: u32 = 5;
+
+// A lookup can load the table entry separately or test it in memory.
+// Duplicating an ordinary load and compare can add a taken branch to
+// each iteration of a loop carrying a value between two update paths.
+fn table_lookup(code: &[Inst]) -> bool {
+    let [load, lookup, ..] = code else {
+        return false;
+    };
+    let key = load.ops[0];
+    opcode(load) == Op::Load
+        && plain_gpr(&key)
+        && matches!(opcode(lookup), Op::Load | Op::Cmp | Op::Test)
+        && lookup.ops[..lookup.nops as usize]
+            .iter()
+            .any(|op| op.is_mem() && op.uses_reg(key.reg))
+}
 
 fn closes_inner_loop(f: &Function, edge: u32, test: &Block) -> bool {
     let end = (test.first + test.count) as usize;
@@ -61,6 +77,7 @@ fn rotatable(f: &Function, b: u32, edge: u32) -> bool {
         && !(f.word_bytes == 8
             && b < edge
             && f.blocks[edge as usize].count == 1
+            && table_lookup(&insts[..count - 2])
             && closes_inner_loop(f, edge, block)
             && loaded_condition(f, block))
     {
@@ -2940,3 +2957,32 @@ use registers::{copy_through, decided_condition, fixed_frame, frame_based, left_
 pub use registers::{
     drop_dead_gpr_writes, drop_unused_frame, forward_return_slots, fuse_adds_and_extensions,
 };
+
+#[test]
+fn distinguish_table_lookups_from_carried_value_comparisons() {
+    let load = Inst {
+        op: Op::Load,
+        r#type: TypeKind::U32,
+        nops: 2,
+        ops: [
+            Operand::make_reg(RCX),
+            Operand::make_mem(RBX, 4, RAX, 4),
+            Operand::default(),
+        ],
+        ..Inst::default()
+    };
+    let mut compare = Inst {
+        op: Op::Cmp,
+        ops: [
+            Operand::make_reg(RDX),
+            Operand::make_reg(RCX),
+            Operand::default(),
+        ],
+        ..load
+    };
+    assert!(!table_lookup(&[load, compare]));
+    compare.ops[1] = Operand::make_mem(RBX, 0, RAX, 4);
+    assert!(!table_lookup(&[load, compare]));
+    compare.ops[1] = Operand::make_mem(RBX, 0, RCX, 4);
+    assert!(table_lookup(&[load, compare]));
+}
