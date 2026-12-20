@@ -1,5 +1,5 @@
-<svg data-original-label="Public subset vs Clang" data-original-message="1.11×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Public subset vs Clang; AMD EPYC 7763 64-Core Processor; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 9 commits behind main: 1.11×">
-  <title>Public subset vs Clang; AMD EPYC 7763 64-Core Processor; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 9 commits behind main: 1.11×</title>
+<svg data-original-label="Public subset vs Clang" data-original-message="1.11×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Public subset vs Clang; AMD EPYC 7763 64-Core Processor; measured f5550e724633a4955336fdbf60f1b9ceed27fc5e; 4 commits behind main: 1.11×">
+  <title>Public subset vs Clang; AMD EPYC 7763 64-Core Processor; measured f5550e724633a4955336fdbf60f1b9ceed27fc5e; 4 commits behind main: 1.11×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
