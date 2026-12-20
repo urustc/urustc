@@ -846,6 +846,28 @@ pub fn share_frame_objects(
         )?;
     }
     complete_interference(&scan, &number, &mut meets, count, words);
+    let mut into = Vec::new();
+    vector::resize(&mut into, n as usize, kNoId)?;
+    let shared = assign_frame_groups(f, objects, &index, &members, &number, &meets, &mut into)?;
+    if shared == 0 {
+        return Ok(0);
+    }
+    relocate_frame_objects(f, objects, &index, &into, o2_plus);
+    compact_frame_objects(objects, &into);
+    Ok(shared)
+}
+
+fn assign_frame_groups(
+    f: &Function,
+    objects: &[FrameObject],
+    index: &FrameObjectIndex,
+    members: &[u32],
+    number: &[u32],
+    meets: &[u64],
+    into: &mut [u32],
+) -> Result<u32, BadAlloc> {
+    let count = members.len() as u32;
+    let words = count.div_ceil(64);
     let mut order = Vec::new();
     vector::resize(&mut order, count as usize, 0u32)?;
     let mut leaders = Vec::new();
@@ -856,8 +878,6 @@ pub fn share_frame_objects(
         objects[members[*x as usize] as usize].bytes > objects[members[*y as usize] as usize].bytes
     });
     let mut held = Vec::new();
-    let mut into = Vec::new();
-    vector::resize(&mut into, n as usize, kNoId)?;
     let mut shared = 0u32;
     // A value moved from one home to another is a load and a store, on an
     // edge into a phi mostly. Two such cells are given one place first when
@@ -949,13 +969,9 @@ pub fn share_frame_objects(
         into[members[x as usize] as usize] = leaders[g];
         shared += 1;
     }
-    if shared == 0 {
-        return Ok(0);
-    }
-    relocate_frame_objects(f, objects, &index, &into, o2_plus);
-    compact_frame_objects(objects, &into);
     Ok(shared)
 }
+
 // A whole register read from one frame cell and written to another by the
 // next instruction: the two displacements.
 fn home_copy(load: &Inst, store: &Inst) -> Option<(i32, i32)> {
