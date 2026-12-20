@@ -234,8 +234,8 @@
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
     "path": "lowir-optimization/tests/regression/o3/500-inner-loop-store-before-outer-header.ref",
     "before": "24383cbf6a7d8b2ac924686f60897ae12db7354d",
-    "after": "0ed9a0c9f3f4a867ec42c85491a255cc16845e34",
-    "reason": "At O3 conditional-latch loop rotation rotates the outer header test into the split latch edge while keeping the inner-loop store ordering and observed results identical."
+    "after": "9bc2a899f01e67169439ef48e3fd9446cf193a42",
+    "reason": "At O3 conditional-latch loop rotation rotates the outer header test into the split latch edge while keeping the inner-loop store ordering and observed results identical. Batch 112: Neighbouring stores that hold the next bits of one value, low part at the low address, are one store of those bits. In `@fill` the `i32` literals 4 and 0 at offsets 40 and 44 of the table are one `store i64 4`; the other pairs do not fit a sign-extended 32-bit literal and keep their stores."
   },
   {
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
@@ -586,5 +586,19 @@
     "before": "9c8a2e7896147152e7db468aa3ac065c208d9af8",
     "after": "1795ceeb6a5bbca7d197327ad21e39039b489c4b",
     "reason": "A loop is left on one pass in five (was about one in eight), and a call on one side decides only between two sides that rejoin at once. In `@walk` the inner loop follows the outer test, `^outer~step` sits below it and ends in one branch back, and `^bump` (the call) is placed behind the return."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/701-indexed-slots-stay-private-and-part-stores-join.t",
+    "path": "lowir-optimization/tests/regression/driver/o3/700-float-store-pairs.ref",
+    "before": "8a8c5f19abebc1b988ed7d30c5cfd414de3b2003",
+    "after": "dcdd4eb36d49db9561567015e97154392005f41e",
+    "reason": "Neighbouring stores that hold the next bits of one value, low part at the low address, are one store of those bits. In `@main` the `i32` literals 1 and 0 at the start of the record are one `store i64 1`; the `f32` stores after them are unchanged."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/701-indexed-slots-stay-private-and-part-stores-join.t",
+    "path": "lowir-optimization/tests/regression/o3/500-loop-loads-apart-from-allocation.ref",
+    "before": "770ff65d35dad69001e614ffd911e38af5ad4dd0",
+    "after": "3c8e675f7d49e01957a114c9c42247c45f24e78e",
+    "reason": "Neighbouring stores that hold the next bits of one value, low part at the low address, are one store of those bits. In `@main` the four `u8` literals 3, 4, 0 and 5 that fill the slot are one `store u32 83887107`."
   }
 ]

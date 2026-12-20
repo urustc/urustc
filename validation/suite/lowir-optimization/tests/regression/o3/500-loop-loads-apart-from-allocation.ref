@@ -102,13 +102,7 @@ function @main() -> i32 [role=entry] {
 
   block ^entry:
     %p = addr $data
-    store u8 3, %p
-    %p1 = index u8 %p, 1
-    store u8 4, %p1
-    %p2 = index u8 %p, 2
-    store u8 0, %p2
-    %p3 = index u8 %p, 3
-    store u8 5, %p3
+    store u32 83887107, %p
     %a = call i64 @encode(%p, 4, 64)
     %b = call i64 @guarded(%p, 6)
     %h = load i64 @hits

@@ -2343,3 +2343,349 @@ function @uniform(%i : i64) -> i64 [binding=strong, object=uniform, no_inline=ye
     assert!(uniform.contains("return i64 72340172838076673"), "{output}");
     assert!(!uniform.contains("@memset"), "{output}");
 }
+
+#[test]
+fn a_slot_indexed_by_a_value_keeps_what_it_holds() {
+    // An index of a slot by a value makes a pointer into the slot; it does
+    // not let the slot's address out.  A store through a pointer that was
+    // not made from the address cannot reach the slot, so what the slot
+    // holds is still known after it.  A store through the indexed pointer,
+    // a join of it with another pointer, and a call that may keep it each
+    // leave the slot to be read again.  An array iterator that keeps its
+    // position in the slot beside the bytes it copies out is a counted
+    // loop once the position is known, and unrolls to one store.
+    let source = r#"
+declare function @keep(%p : ptr) -> void [unwind=no, linkage=c, binding=strong, object=keep]
+
+function @kept(%out : i64, %i : i64, %v : i64) -> i64 [binding=strong, object=kept, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %d, %i
+    %b = load u8 %at
+    %o = copy ptr %out
+    store u8 %b, %o
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @written(%i : i64, %v : i64) -> i64 [binding=strong, object=written, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %p, %i
+    store u8 1, %at
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @joined(%out : ptr, %i : i64, %v : i64, %c : i64) -> i64 [binding=strong, object=joined, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %p, %i
+    %k = cmp eq i64 %c, 0
+    branch %k, ^a, ^b
+  block ^a:
+    jump ^b
+  block ^b:
+    %q = phi ptr [^entry: %at, ^a: %out]
+    store u8 1, %q
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @handed(%out : i64, %i : i64, %v : i64) -> i64 [binding=strong, object=handed, no_inline=yes] {
+  slot $s : obj<16x8>
+  block ^entry:
+    %p = addr $s
+    store i64 %v, %p
+    %d = index i8 %p, 8
+    store i64 7, %d
+    %at = index u8 %p, %i
+    call void @keep(%at)
+    store i64 %v, %p
+    %o = copy ptr %out
+    store u8 1, %o
+    %r = load i64 %p
+    return i64 %r
+}
+
+function @word(%o128 : i128, %len : i64, %value : u32) -> i64 [binding=strong, object=word, no_inline=yes] {
+  slot $it : obj<24x8>
+  block ^entry:
+    %oi = convert trunc i64 i128 %o128
+    %out = copy ptr %oi
+    %p = addr $it
+    store i64 0, %p
+    %e = index i8 [projection=field] %p, 8
+    store i64 4, %e
+    %d = index i8 [projection=field] %p, 16
+    %z = convert zext i64 u32 %value
+    store i64 %z, %d
+    %data = index u8 %p, 16
+    jump ^loop
+  block ^loop:
+    %n = phi i64 [^loop: %n1, ^entry: %len]
+    %i = phi i64 [^loop: %next, ^entry: 0]
+    %i1 = binary add i64 %i, 1
+    store i64 %i1, %p
+    %at = index u8 %data, %i
+    %b = load u8 %at
+    %o = index u8 %out, %n
+    store u8 %b, %o
+    %n1 = binary add i64 %n, 1
+    %next = load i64 %p
+    %c = cmp ne i64 %next, 4
+    branch %c, ^loop, ^done
+  block ^done:
+    return i64 %n1
+}
+"#;
+    let output = optimize(source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap_or_else(|| panic!("{output}"))
+            .to_string()
+    };
+    let kept = body("kept");
+    assert!(
+        !kept.contains("load i64") && kept.contains("return i64 %v"),
+        "{output}"
+    );
+    for name in ["written", "joined", "handed"] {
+        assert_eq!(body(name).matches("load i64").count(), 1, "{output}");
+    }
+    let word = body("word");
+    assert!(
+        !word.contains("branch") && !word.contains("store u8") && !word.contains("load"),
+        "{output}"
+    );
+    assert_eq!(word.matches("store u32 %value").count(), 1, "{output}");
+}
+
+#[test]
+fn stores_of_the_parts_of_one_value_become_one_store() {
+    // Neighbouring stores that hold the next bits of one value, low part
+    // at the low address, are one store of those bits: at literal offsets,
+    // at an index that moves by a literal, from the middle of a wider
+    // value, and for literal parts.  Parts stored high byte first are not
+    // the value as it lies in memory, and parts with a read between them
+    // cannot be stored at once: both keep their stores.
+    let source = r#"
+function @bytes(%out : ptr, %v : u32) -> void [binding=strong, object=bytes, no_inline=yes] {
+  block ^entry:
+    %b0 = convert trunc u8 u32 %v
+    store u8 %b0, %out
+    %s1 = binary ushr u32 %v, 8
+    %b1 = convert trunc u8 u32 %s1
+    %p1 = index u8 %out, 1
+    store u8 %b1, %p1
+    %s2 = binary ushr u32 %v, 16
+    %b2 = convert trunc u8 u32 %s2
+    %p2 = index u8 %out, 2
+    store u8 %b2, %p2
+    %s3 = binary ushr u32 %v, 24
+    %b3 = convert trunc u8 u32 %s3
+    %p3 = index u8 %out, 3
+    store u8 %b3, %p3
+    return void
+}
+
+function @at_index(%out : ptr, %n : i64, %v : u32) -> void [binding=strong, object=at_index, no_inline=yes] {
+  block ^entry:
+    %b0 = convert trunc u8 u32 %v
+    %p0 = index u8 %out, %n
+    store u8 %b0, %p0
+    %s1 = binary ushr u32 %v, 8
+    %b1 = convert trunc u8 u32 %s1
+    %n1 = binary add i64 %n, 1
+    %p1 = index u8 %out, %n1
+    store u8 %b1, %p1
+    %s2 = binary ushr u32 %v, 16
+    %b2 = convert trunc u8 u32 %s2
+    %n2 = binary add i64 %n, 2
+    %p2 = index u8 %out, %n2
+    store u8 %b2, %p2
+    %s3 = binary ushr u32 %v, 24
+    %b3 = convert trunc u8 u32 %s3
+    %n3 = binary add i64 %n, 3
+    %p3 = index u8 %out, %n3
+    store u8 %b3, %p3
+    return void
+}
+
+function @middle(%out : ptr, %v : i64) -> void [binding=strong, object=middle, no_inline=yes] {
+  block ^entry:
+    %s0 = binary ushr i64 %v, 16
+    %b0 = convert trunc u8 i64 %s0
+    store u8 %b0, %out
+    %s1 = binary ushr i64 %v, 24
+    %b1 = convert trunc u8 i64 %s1
+    %p1 = index u8 %out, 1
+    store u8 %b1, %p1
+    %s2 = binary ushr i64 %v, 32
+    %b2 = convert trunc u8 i64 %s2
+    %p2 = index u8 %out, 2
+    store u8 %b2, %p2
+    %s3 = binary ushr i64 %v, 40
+    %b3 = convert trunc u8 i64 %s3
+    %p3 = index u8 %out, 3
+    store u8 %b3, %p3
+    return void
+}
+
+function @literals(%out : ptr) -> void [binding=strong, object=literals, no_inline=yes] {
+  block ^entry:
+    store u8 1, %out
+    %p1 = index u8 %out, 1
+    store u8 2, %p1
+    %p2 = index u8 %out, 2
+    store u8 3, %p2
+    %p3 = index u8 %out, 3
+    store u8 4, %p3
+    return void
+}
+
+function @reversed(%out : ptr, %v : u32) -> void [binding=strong, object=reversed, no_inline=yes] {
+  block ^entry:
+    %s0 = binary ushr u32 %v, 24
+    %b0 = convert trunc u8 u32 %s0
+    store u8 %b0, %out
+    %s1 = binary ushr u32 %v, 16
+    %b1 = convert trunc u8 u32 %s1
+    %p1 = index u8 %out, 1
+    store u8 %b1, %p1
+    %s2 = binary ushr u32 %v, 8
+    %b2 = convert trunc u8 u32 %s2
+    %p2 = index u8 %out, 2
+    store u8 %b2, %p2
+    %b3 = convert trunc u8 u32 %v
+    %p3 = index u8 %out, 3
+    store u8 %b3, %p3
+    return void
+}
+
+function @read_between(%out : ptr, %other : ptr, %v : u32) -> u8 [binding=strong, object=read_between, no_inline=yes] {
+  block ^entry:
+    %b0 = convert trunc u8 u32 %v
+    store u8 %b0, %out
+    %x = load u8 %other
+    %s1 = binary ushr u32 %v, 8
+    %b1 = convert trunc u8 u32 %s1
+    %p1 = index u8 %out, 1
+    store u8 %b1, %p1
+    return u8 %x
+}
+"#;
+    let output = optimize(source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap_or_else(|| panic!("{output}"))
+            .to_string()
+    };
+    for name in ["bytes", "at_index", "middle", "literals"] {
+        let joined = body(name);
+        assert_eq!(joined.matches("store u32").count(), 1, "{output}");
+        assert!(!joined.contains("store u8"), "{output}");
+    }
+    assert!(body("bytes").contains("store u32 %v, %out"), "{output}");
+    assert!(
+        body("middle").contains("binary ushr i64 %v, 16"),
+        "{output}"
+    );
+    assert!(body("literals").contains("store u32 67305985"), "{output}");
+    assert_eq!(body("reversed").matches("store u8").count(), 4, "{output}");
+    assert_eq!(
+        body("read_between").matches("store u8").count(),
+        2,
+        "{output}"
+    );
+}
+
+#[test]
+fn a_branch_on_a_difference_tests_that_its_operands_differ() {
+    // A difference only a branch reads is nonzero where its operands
+    // differ, and is written as that comparison: a loop that leaves when
+    // its count reaches a bound this way is a counted loop, here four
+    // bytes copied out of a slot whose position is known.  A difference
+    // with another reader stays.
+    let source = r#"
+function @differ(%out : ptr, %a : i64, %b : i64) -> void [binding=strong, object=differ, no_inline=yes] {
+  block ^entry:
+    %d = binary sub i64 %a, %b
+    branch %d, ^yes, ^no
+  block ^yes:
+    store i64 %a, %out
+    return void
+  block ^no:
+    return void
+}
+
+function @both(%out : ptr, %a : i64, %b : i64) -> i64 [binding=strong, object=both, no_inline=yes] {
+  block ^entry:
+    %d = binary sub i64 %a, %b
+    branch %d, ^yes, ^no
+  block ^yes:
+    store i64 %a, %out
+    return i64 %d
+  block ^no:
+    return i64 %d
+}
+
+function @append(%dst : ptr, %at : i64, %word : u32) -> i64 [binding=strong, object=append, no_inline=yes] {
+  slot $state : obj<24x8>
+  block ^entry:
+    %cursor = addr $state
+    %bytes = index u8 %cursor, 8
+    store u32 %word, %bytes
+    jump ^copy
+  block ^copy:
+    %i = phi i64 [^entry: 0, ^copy: %again]
+    %pos = phi i64 [^entry: %at, ^copy: %end]
+    %next = binary add i64 %i, 1
+    store i64 %next, %cursor
+    %from = index u8 %bytes, %i
+    %byte = load u8 %from
+    %to = index u8 %dst, %pos
+    store u8 %byte, %to
+    %end = binary add i64 %pos, 1
+    %again = load i64 %cursor
+    %more = binary sub i64 4, %again
+    branch %more, ^copy, ^done
+  block ^done:
+    return i64 %end
+}
+"#;
+    let output = optimize(source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap_or_else(|| panic!("{output}"))
+            .to_string()
+    };
+    assert!(body("differ").contains("cmp ne i64 %a, %b"), "{output}");
+    assert!(!body("differ").contains("binary sub"), "{output}");
+    assert!(body("both").contains("binary sub i64 %a, %b"), "{output}");
+    let append = body("append");
+    assert!(!append.contains("branch"), "{output}");
+    assert!(!append.contains("load u8"), "{output}");
+    assert_eq!(append.matches("store u32").count(), 1, "{output}");
+}

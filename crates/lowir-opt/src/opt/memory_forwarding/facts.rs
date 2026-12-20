@@ -245,6 +245,9 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         {
             return Ok(false);
         }
+        if self.indexed_apart(a, b) || self.indexed_apart(b, a) {
+            return Ok(false);
+        }
         if (b.base == ValueKind::Temp
             && Self::sealed_global(self.c.sealed().map(Vec::as_slice), &self.opened, *a))
             || (a.base == ValueKind::Temp
@@ -292,6 +295,44 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 .copied()
                 .unwrap_or(0)
                 != 0)
+    }
+    // A slot that is only indexed by values is reached through its own
+    // address and the pointers those indexes made, never through a pointer
+    // that came from anywhere else. A temp made after the facts were gathered
+    // has no entry and is not told apart.
+    #[inline(always)]
+    fn indexed_apart(&self, slot: &AddressFacts, other: &AddressFacts) -> bool {
+        slot.base == ValueKind::Slot
+            && other.base == ValueKind::Temp
+            && self.escaped.get(slot.index as usize).copied() == Some(kIndexed)
+            && self
+                .inside
+                .get(other.index as usize)
+                .is_some_and(|&within| within != slot.index + 1)
+    }
+    // The slot (id + 1) v points into when it is a temp that a value index of
+    // a slot made, or one stepped from such a temp by a copy or a literal
+    // index; 0 otherwise.
+    #[inline(always)]
+    fn made_inside<'t>(
+        inside: &[u32],
+        address: &DenseSliceMut<'t, '_, AddressFacts>,
+        tmps: IndexSpace<'t>,
+        v: Value,
+    ) -> u32 {
+        if !v.is(ValueKind::Temp) {
+            return 0;
+        }
+        let Some(t) = tmps.get(v.index) else {
+            return 0;
+        };
+        let stored = address[t];
+        let root = match stored.base {
+            ValueKind::None => v.index,
+            ValueKind::Temp => stored.index,
+            _ => return 0,
+        };
+        inside.get(root as usize).copied().unwrap_or(0)
     }
     // sealed is the context's sealed table (None where it is null) and opened
     // the pass's opened list, passed apart so escapes can ask while it holds
@@ -622,6 +663,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         let inst = &instructions[s_id];
                         let slot = slots.expect(Self::facts_in(address, b, inst.ops[1]).index);
                         if inst.flags & IF_VOLATILE.0 != 0
+                            || escaped_d[slot] != 0
                             || (any_passed && passed.get(slot.usize()).copied().unwrap_or(0) != 0)
                         {
                             escaped_d[slot] = 1;
@@ -1210,6 +1252,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         self.passed.clear();
         self.any_passed = false;
         self.self_stores.clear();
+        self.inside.clear();
         crate::compat::cpp_try!(vector::assign(
             &mut self.address,
             b.temps.len(),
@@ -1218,6 +1261,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         self.allocation.clear();
         self.allocation_left.clear();
         let escaped = &mut self.escaped;
+        let inside = &mut self.inside;
         let address = &mut self.address;
         let opened = &mut self.opened;
         let passed = &mut self.passed;
@@ -1278,8 +1322,23 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                 i = inst.next;
                                 continue;
                             }
-                            if f.base == ValueKind::Slot {
-                                escaped_d[slots.expect(f.index)] = 1;
+                            let within = if f.base == ValueKind::Slot {
+                                escaped_d[slots.expect(f.index)] |= kIndexed;
+                                f.index + 1
+                            } else if f.base == ValueKind::Temp {
+                                inside.get(f.index as usize).copied().unwrap_or(0)
+                            } else {
+                                0
+                            };
+                            if within != 0 {
+                                if inside.is_empty() {
+                                    crate::compat::cpp_try!(vector::assign(
+                                        inside,
+                                        b.temps.len(),
+                                        0,
+                                    ));
+                                }
+                                inside[res.usize()] = within;
                             }
                             crate::compat::cpp_try!(Self::open_global(opened, watched, f));
                             i = inst.next;
@@ -1289,6 +1348,14 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                             || inst.op == Opcode::CopyObject
                             || inst.op == Opcode::ZeroInit
                         {
+                            if inst.op != Opcode::Phi && !inside.is_empty() {
+                                for v in [inst.ops[0], inst.ops[1]] {
+                                    let s = Self::made_inside(inside, &address_d, tmps, v);
+                                    if s != 0 {
+                                        escaped_d[slots.expect(s - 1)] = 1;
+                                    }
+                                }
+                            }
                             i = inst.next;
                             continue;
                         }
@@ -1307,6 +1374,15 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                     position = position.wrapping_add(1);
                                     if v.kind.0.wrapping_sub(1) >= 3 {
                                         return Ok::<(), BadAlloc>(());
+                                    }
+                                    if !inside.is_empty()
+                                        && !((inst.op == Opcode::Load && at == 0)
+                                            || (inst.op == Opcode::Store && at == 1))
+                                    {
+                                        let s = Self::made_inside(inside, &address_d, tmps, *v);
+                                        if s != 0 {
+                                            escaped_d[slots.expect(s - 1)] = 1;
+                                        }
                                     }
                                     if (inst.op == Opcode::Load && at == 0)
                                         || (inst.op == Opcode::Store && at == 1)
@@ -1426,7 +1502,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     (tmps, address_d, &mut lazy_alloc),
                     (slots, escaped_d),
                     watched,
-                    opened,
+                    (opened, inside),
                 )
             },
         ));
@@ -1447,8 +1523,28 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         ),
         (slots, mut escaped_d): (IndexSpace<'s>, DenseSliceMut<'s, '_, u8>),
         watched: Option<&[u8]>,
-        opened: &mut Vec<u32>,
+        (opened, inside): (&mut Vec<u32>, &[u32]),
     ) -> Result<(), BadAlloc> {
+        if !inside.is_empty() {
+            for &block in layout {
+                let mut i = blocks[block].first;
+                while let Some(id) = insts.next_link(i) {
+                    let inst = &instructions[id];
+                    if inst.op != Opcode::Phi {
+                        break;
+                    }
+                    let tried = for_each_operand_const(b, inst, |v| {
+                        let s = Self::made_inside(inside, &address_d, tmps, *v);
+                        if s != 0 {
+                            escaped_d[slots.expect(s - 1)] = 1;
+                        }
+                        Ok::<(), BadAlloc>(())
+                    });
+                    crate::compat::cpp_try!(tried);
+                    i = inst.next;
+                }
+            }
+        }
         let address_r = address_d.into_shared();
         let mut alloc_pair = lazy_alloc.pair_mut();
         for &block in layout {

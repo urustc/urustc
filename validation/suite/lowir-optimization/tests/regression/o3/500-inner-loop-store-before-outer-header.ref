@@ -24,17 +24,15 @@ function @fill() -> void [no_inline=yes] {
     %t10 = index i8 @cells, 36
     store i32 8, %t10
     %t11 = index i8 @cells, 40
-    store i32 4, %t11
-    %t12 = index i8 @cells, 44
-    store i32 0, %t12
-    %t13 = index i8 @cells, 48
-    store i32 7, %t13
-    %t14 = index i8 @cells, 52
-    store i32 3, %t14
-    %t15 = index i8 @cells, 56
-    store i32 10, %t15
-    %t16 = index i8 @cells, 60
-    store i32 6, %t16
+    store i64 4, %t11
+    %t12 = index i8 @cells, 48
+    store i32 7, %t12
+    %t13 = index i8 @cells, 52
+    store i32 3, %t13
+    %t14 = index i8 @cells, 56
+    store i32 10, %t14
+    %t15 = index i8 @cells, 60
+    store i32 6, %t15
     return void
 }
 function @rows(%n : i32) -> void [no_inline=yes] {

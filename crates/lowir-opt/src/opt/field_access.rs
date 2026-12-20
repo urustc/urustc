@@ -1197,6 +1197,32 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
                 break;
             }
         }
+        // An index that is a sum with a literal names the same place moved
+        // by the literal.
+        for _depth in 0..4 {
+            let Some(sum) = self.producer(place.index) else {
+                break;
+            };
+            if sum.op != Opcode::Binary
+                || sum.r#type.kind() != TypeKind::I64
+                || !sum.ops[0].is(ValueKind::Temp)
+                || !sum.ops[1].is(ValueKind::Integer)
+            {
+                break;
+            }
+            let by = self.body().literals[sum.ops[1].index as usize].low;
+            let by = if BinaryOp(sum.sub) == BinaryOp::Add {
+                by
+            } else if BinaryOp(sum.sub) == BinaryOp::Sub {
+                by.wrapping_neg()
+            } else {
+                break;
+            };
+            place.offset = place
+                .offset
+                .wrapping_add(by.wrapping_mul(place.scale) as i64);
+            place.index = sum.ops[0];
+        }
         place
     }
     fn beside(low: &Place, high: &Place, bytes: i64) -> bool {
@@ -1535,7 +1561,7 @@ impl<'a, 'ctx> FieldMoves<'a, 'ctx> {
     fn run(&mut self, words: bool) -> Result<bool, BadAlloc> {
         // The graph is traversed by IDs, reloading next after join; no
         // instruction or layout element reference spans a graph mutation.
-        let mut changed = false;
+        let mut changed = self.join_parts()?;
         for n in 0..self.body().layout.len() {
             let block = self.body().layout[n];
             let (mut first, mut before_first, mut prev) = (kNoId, kNoId, kNoId);
@@ -1611,3 +1637,5 @@ pub(super) use compare::JOIN_FIELD_TESTS;
 
 #[path = "field_access/snapshot.rs"]
 mod snapshot;
+#[path = "field_access/store_runs.rs"]
+mod store_runs;

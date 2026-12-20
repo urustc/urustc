@@ -2291,6 +2291,23 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.changed = true;
                 return Ok(());
             }
+            // A difference is nonzero where its operands differ. Written as
+            // that comparison the test is one the loop and edge analyses
+            // read; nothing else reads the difference.
+            if def.op == Opcode::Binary
+                && BinaryOp(def.sub) == BinaryOp::Sub
+                && def.r#type.kind() == TypeKind::I64
+                && cond.is(ValueKind::Temp)
+                && self.uses.get(cond.index as usize) == Some(&1)
+            {
+                let at = self.c.body.temps[cond.index as usize].def;
+                let test = self.inst_mut(at);
+                test.op = Opcode::Compare;
+                test.sub = ComparePredicate::Ne.0;
+                test.flags &= !(IF_NO_WRAP.0 | IF_EXACT.0);
+                self.changed = true;
+                return Ok(());
+            }
             // A logical not inverts the outgoing edges. Expose the original
             // value here so the next step can see through boolean conversions.
             if def.op == Opcode::Unary

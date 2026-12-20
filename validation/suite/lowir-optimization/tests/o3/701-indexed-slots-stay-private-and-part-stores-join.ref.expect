@@ -1,0 +1,31 @@
+# explicit-outcomes
+# The slot is only indexed: the store through a pointer made from an integer
+# leaves the count it holds known.
+none(load i64) in @kept
+has(/return i64 %v/) in @kept
+# A store through the indexed pointer, a join of it with another pointer, and
+# a function that keeps it each leave the count to be read again.
+count(load i64) == 1 in @written
+count(load i64) == 1 in @joined
+count(load i64) == 1 in @handed
+# The iterator's position is known: no loop is left, and the four bytes it
+# copied are one store of the value.
+none(branch) in @word
+none(store u8) in @word
+has(/store u32 %value/) in @word
+# The parts of one value at neighbouring places are one store.
+has(/store u32 %v, %out/) in @bytes
+none(store u8) in @bytes
+count(store u32) == 1 in @at_index
+none(store u8) in @at_index
+has(/binary ushr i64 %v, 16/) in @middle
+count(store u32) == 1 in @middle
+none(store u8) in @middle
+has(/store u32 67305985/) in @literals
+none(store u8) in @literals
+# High byte first, and parts with a read between them, keep their stores.
+count(store u8) == 4 in @reversed
+count(store u8) == 2 in @read_between
+# A difference only a branch reads is the test that its operands differ.
+has(/cmp ne i64 %a, %b/) in @differ
+none(binary sub) in @differ

@@ -219,6 +219,9 @@ struct MemoryForwarding<'a, 'ctx> {
     passed: Vec<u8>,
     opened: Vec<SymbolId>,
     escaped: Vec<u8>,
+    // One entry per temp once a slot is indexed by a value, else empty: the
+    // slot (id + 1) a pointer was made from by such an index, or 0.
+    inside: Vec<u32>,
     object_asked: Vec<u8>,
     object: Vec<Value>,
     strided: Vec<Strided>,
@@ -315,6 +318,11 @@ const kPhiLoadScan: u32 = 128;
 const kPreLoadPreds: u32 = 8;
 const kPreLoadEdges: u32 = 1;
 const kChainBlocks: usize = 3;
+// A slot's entry in escaped: 0 while every use of its address is seen at a
+// known offset, kIndexed while the only other uses index it by a value and
+// load or store through the result, and any other value once its address
+// may be held elsewhere.
+const kIndexed: u8 = 2;
 const kWritesKnown: u8 = 1;
 const kWritesStore: u8 = 2;
 const kWritesOpaque: u8 = 4;
@@ -358,6 +366,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             result_escaped: true,
             self_stores: Vec::new(),
             escaped: Vec::new(),
+            inside: Vec::new(),
             passed: Vec::new(),
             allocation: Vec::new(),
             allocation_left: Vec::new(),

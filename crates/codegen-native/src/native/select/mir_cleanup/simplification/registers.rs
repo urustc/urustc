@@ -1979,7 +1979,7 @@ pub(super) fn resolve_return_load(
     first: u32,
     end: u32,
     load: &Inst,
-    writes: &mut Option<crate::compat::owned::Owned<FrameWrites>>,
+    (writes, escapes): (&mut Option<crate::compat::owned::Owned<FrameWrites>>, bool),
     out: &mut Inst,
     composed: Option<&mut Vec<Inst>>,
 ) -> Result<bool, BadAlloc> {
@@ -2084,7 +2084,9 @@ pub(super) fn resolve_return_load(
                 ) {
                     break;
                 }
-            } else if frame_based(to) {
+            } else if frame_based(to) || escapes {
+                // Once a frame address has been taken, a write through any
+                // pointer may be a write to the bytes the load reads.
                 break;
             } else {
                 memory_written = true;
@@ -2231,7 +2233,7 @@ pub(super) fn forward_return_slots_once(function: &mut Function) -> Result<u32, 
                     block.first,
                     start,
                     &inst,
-                    &mut writes,
+                    (&mut writes, escapes),
                     &mut now[k],
                     if count == 1 {
                         Some(&mut composed)
@@ -2563,6 +2565,80 @@ mod dead_gpr_tests {
             inst.ops[idx] = o;
         }
         inst
+    }
+
+    #[test]
+    fn a_return_load_stays_behind_a_write_through_a_pointer_into_the_frame() {
+        let blk = |first: u32, count: u32| Block {
+            name: kNoId,
+            edge_from: kNoId,
+            edge_to: kNoId,
+            first,
+            count,
+            landing: false,
+            fallen_into: false,
+            r#loop: false,
+            counted: false,
+        };
+        let slot = || Operand::make_mem(kFrame, -24, kNoReg, 1);
+        let body = |taken: bool| {
+            let mut f = Function::default();
+            f.word_bytes = 8;
+            f.omit_frame_pointer = true;
+            f.insts.push(mk(
+                Op::Store,
+                TypeKind::I64,
+                &[slot(), Operand::make_reg(RDX)],
+            ));
+            // The pointer written through is an address inside the slot, or
+            // one that came in a register.
+            f.insts.push(if taken {
+                mk(
+                    Op::Lea,
+                    TypeKind::Ptr,
+                    &[
+                        Operand::make_reg(RSI),
+                        Operand::make_mem(kFrame, -24, RSI, 1),
+                    ],
+                )
+            } else {
+                mk(
+                    Op::Mov,
+                    TypeKind::I64,
+                    &[Operand::make_reg(RSI), Operand::make_reg(RDI)],
+                )
+            });
+            f.insts.push(mk(
+                Op::Store,
+                TypeKind::U8,
+                &[
+                    Operand::make_mem(RSI, 0, kNoReg, 1),
+                    Operand::make_imm(1, 0),
+                ],
+            ));
+            f.insts.push(mk(
+                Op::Load,
+                TypeKind::I64,
+                &[Operand::make_reg(RAX), slot()],
+            ));
+            f.insts.push(mk(Op::Ret, TypeKind::Void, &[]));
+            f.blocks.push(blk(0, 5));
+            f
+        };
+        // `mov %rdx,-24(frame); lea -24(frame,%rsi),%rsi; movb $1,(%rsi);
+        // mov -24(frame),%rax; ret`: the byte store may land in the slot, so
+        // the load reads memory and the slot's store stays.
+        let mut taken = body(true);
+        assert_eq!(forward_return_slots(&mut taken).unwrap(), 0);
+        assert_eq!(taken.insts[0].opcode(), Op::Store);
+        assert_eq!(taken.insts[3].opcode(), Op::Load);
+        // With no frame address taken the byte store cannot reach the slot:
+        // the load becomes a copy of the stored register and the store goes.
+        let mut apart = body(false);
+        assert_eq!(forward_return_slots(&mut apart).unwrap(), 1);
+        assert_eq!(apart.insts[0].opcode(), Op::Nop);
+        assert_eq!(apart.insts[3].opcode(), Op::Mov);
+        assert_eq!(apart.insts[3].ops[1].reg, RDX);
     }
 
     #[test]
