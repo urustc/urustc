@@ -1,5 +1,5 @@
-<svg data-original-label="Public O3 generated vs gcc; AMD EPYC 7763 64-Core Processor; revision e73996f7dadecdecf100166fd84e71ae395127d5" data-original-message="1.04×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Public O3 generated vs gcc; AMD EPYC 7763 64-Core Processor; revision e73996f7dadecdecf100166fd84e71ae395127d5; measured e73996f7dadecdecf100166fd84e71ae395127d5; 8 commits behind main: 1.04×">
-  <title>Public O3 generated vs gcc; AMD EPYC 7763 64-Core Processor; revision e73996f7dadecdecf100166fd84e71ae395127d5; measured e73996f7dadecdecf100166fd84e71ae395127d5; 8 commits behind main: 1.04×</title>
+<svg data-original-label="Public O3 generated vs gcc; AMD EPYC 9V45 96-Core Processor; revision 6d448031fa3a478a6fb0a0231d61e738939b31b7" data-original-message="1.04×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Public O3 generated vs gcc; AMD EPYC 9V45 96-Core Processor; revision 6d448031fa3a478a6fb0a0231d61e738939b31b7; measured 6d448031fa3a478a6fb0a0231d61e738939b31b7; 0 commits behind main: 1.04×">
+  <title>Public O3 generated vs gcc; AMD EPYC 9V45 96-Core Processor; revision 6d448031fa3a478a6fb0a0231d61e738939b31b7; measured 6d448031fa3a478a6fb0a0231d61e738939b31b7; 0 commits behind main: 1.04×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
