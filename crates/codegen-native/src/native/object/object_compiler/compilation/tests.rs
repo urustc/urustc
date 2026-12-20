@@ -1747,3 +1747,86 @@ function @scan_word(%text : ptr, %size : u32, %kinds : ptr) -> u32 [no_inline=ye
         "{start:#x}..{end:#x} {code:02x?}"
     );
 }
+
+#[test]
+fn a_nested_byte_scan_keeps_its_inner_back_edge_local() {
+    use crate::mir_h::Op;
+
+    // Two paths advance through the same input. The inner scan can repeat
+    // without visiting the code which handles other byte classes.
+    let source = r#"
+function @scan(%src : ptr, %types : ptr, %n : u32) -> u32 [no_inline=yes] {
+  block ^entry:
+    branch %n, ^classify, ^end
+  block ^classify:
+    %i = phi u32 [^entry: 0, ^advance: %next, ^outer: %resume]
+    %p = index inbounds u8 %src, %i
+    %byte = load u8 %p
+    %q = index inbounds u8 %types, %byte
+    %kind = load u8 %q
+    %low = binary and u8 %kind, 1
+    branch %low, ^advance, ^stop
+  block ^advance:
+    %next = binary add u32 %i, 1
+    %in = cmp ult u32 %next, %n
+    branch %in, ^classify, ^end
+  block ^stop:
+    %special = cmp eq u8 %byte, 47
+    branch %special, ^done, ^other
+  block ^other:
+    %mask = binary and u8 %kind, 2
+    branch %mask, ^skip, ^outer
+  block ^skip:
+    %step = binary add u32 %i, 1
+    jump ^outer
+  block ^outer:
+    %j = phi u32 [^skip: %step, ^other: %i]
+    %resume = binary add u32 %j, 1
+    %more = cmp ult u32 %resume, %n
+    branch %more, ^classify, ^end
+  block ^done:
+    return u32 %i
+  block ^end:
+    return u32 %n
+}
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"scan.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    let symbol = program
+        .symbols
+        .iter()
+        .position(|s| s.kind == SymbolKind::FunctionDefinition)
+        .unwrap();
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    selector.set_optimization_level(3);
+    let mut mir = Function::default();
+    selector
+        .select(&program, symbol as u32, &mut mir, 0)
+        .unwrap();
+    // The increment and byte test should form a contiguous cycle in either order.
+    assert!(
+        mir.blocks.windows(2).enumerate().any(|(start, pair)| {
+            let mut code = pair.iter().flat_map(|block| {
+                &mir.insts[block.first as usize..(block.first + block.count) as usize]
+            });
+            code.clone().any(|i| i.opcode() == Op::Load)
+                && code.clone().any(|i| i.opcode() == Op::Add)
+                && code
+                    .next_back()
+                    .is_some_and(|i| i.opcode() == Op::Jcc && i.ops[0].symbol as usize == start)
+        }),
+        "the scan's inner loop branches across unrelated blocks"
+    );
+}

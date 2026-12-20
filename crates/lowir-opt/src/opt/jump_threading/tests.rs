@@ -418,3 +418,69 @@ function @report(%run : i32) -> i32 {
     assert_eq!(output.matches("addr @data").count(), 1, "{output}");
     assert_eq!(output.matches("call i32 @emit(").count(), 2, "{output}");
 }
+
+const CHECKED_SCAN: &str = "
+declare function @fail() -> u32
+function @find(%src : ptr, %n : u32, %limit : u32) -> u32 {
+  block ^entry:
+    branch %n, ^scan, ^end
+  block ^scan:
+    %i = phi u32 [^entry: 0, ^advance: %next]
+    %p = index u8 %src, %i
+    %byte = load u8 %p
+    branch %byte, ^found, ^advance
+  block ^advance:
+    %next = binary add u32 %i, 1
+    %more = cmp ult u32 %next, %n
+    branch %more, ^scan, ^end
+  block ^found:
+    %outside = cmp uge u32 %i, %n
+    branch %outside, ^bad, ^ok
+  block ^bad:
+    %res = call u32 @fail()
+    return u32 %res
+  block ^ok:
+    return u32 %i
+  block ^end:
+    return u32 %n
+}
+";
+
+#[test]
+fn every_edge_proves_the_index_below_the_same_bound() {
+    let inverted = CHECKED_SCAN
+        .replace("cmp ult u32 %next, %n", "cmp ule u32 %n, %next")
+        .replace("branch %more, ^scan, ^end", "branch %more, ^end, ^scan")
+        .replace("cmp uge u32 %i, %n", "cmp ule u32 %n, %i");
+    let strict = CHECKED_SCAN
+        .replace("cmp uge", "cmp ult")
+        .replace("branch %outside, ^bad, ^ok", "branch %outside, ^ok, ^bad");
+    for source in [CHECKED_SCAN, &inverted, &strict] {
+        let output = optimize(source);
+        assert!(!output.contains("call u32 @fail"), "{output}");
+    }
+}
+
+#[test]
+fn keep_the_check_if_an_incoming_index_can_be_outside() {
+    let changing_bound = CHECKED_SCAN
+        .replace(
+            "    %p = index",
+            "    %b = phi u32 [^entry: %n, ^advance: %limit]\n    %p = index",
+        )
+        .replace("cmp uge u32 %i, %n", "cmp uge u32 %i, %b")
+        .replace("cmp ult u32 %next, %n", "cmp ult u32 %next, %b");
+    for source in [
+        changing_bound,
+        CHECKED_SCAN.replace("entry: 0", "entry: 1"),
+        CHECKED_SCAN.replace("branch %n", "branch %limit"),
+        CHECKED_SCAN.replace("%next, %n", "%next, %limit"),
+        CHECKED_SCAN.replace("cmp ult", "cmp ule"),
+        CHECKED_SCAN.replace("cmp ult", "cmp lt"),
+        CHECKED_SCAN.replace("branch %more, ^scan, ^end", "branch %more, ^end, ^scan"),
+        CHECKED_SCAN.replace("branch %more, ^scan, ^end", "branch %more, ^scan, ^scan"),
+    ] {
+        let output = optimize(&source);
+        assert!(output.contains("call u32 @fail"), "{source}\n{output}");
+    }
+}

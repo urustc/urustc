@@ -16,24 +16,54 @@ fn opcode(inst: &Inst) -> Op {
 }
 
 const kRotateCap: u32 = 12;
-// At -O3 the loops were rotated before selection, and a test is copied to
-// the block that jumps to it only when it is one instruction and its two
-// jumps.  A longer copy runs no fewer instructions there, and every copy is
-// one more branch for the predictor to learn.
+// LowIR normally rotates loops at -O3. Keep ordinary copies to one
+// instruction and two jumps. A short load-dependent test can still close
+// an inner loop when jump threading has left it shared with the outer loop.
 const kRotateCapO3: u32 = 3;
-fn rotatable(f: &Function, b: u32) -> bool {
+const kScanCap: u32 = 5;
+
+fn closes_inner_loop(f: &Function, edge: u32, test: &Block) -> bool {
+    let end = (test.first + test.count) as usize;
+    f.insts[end - 2..end].iter().any(|branch| {
+        let target = branch.ops[0];
+        if target.kind != OperandKind::Label {
+            return false;
+        }
+        let body = &f.blocks[target.symbol as usize];
+        let end = (body.first + body.count) as usize;
+        let code = &f.insts[body.first as usize..end];
+        let [.., cond, jump] = code else {
+            return false;
+        };
+        opcode(cond) == Op::Jcc
+            && opcode(jump) == Op::Jmp
+            && [cond, jump]
+                .into_iter()
+                .any(|inst| inst.ops[0].kind == OperandKind::Label && inst.ops[0].symbol == edge)
+    })
+}
+
+fn rotatable(f: &Function, b: u32, edge: u32) -> bool {
     let block = &f.blocks[b as usize];
-    let cap = if f.o3_layout {
-        kRotateCapO3
-    } else {
-        kRotateCap
-    };
+    let cap = if f.o3_layout { kScanCap } else { kRotateCap };
     if b == 0 || block.landing || block.count < 2 || block.count > cap {
         return false;
     }
     let count = block.count as usize;
     let insts = &f.insts[block.first as usize..block.first as usize + count];
     if opcode(&insts[count - 1]) != Op::Jmp || opcode(&insts[count - 2]) != Op::Jcc {
+        return false;
+    }
+    // Copy onto a jump-only back edge only if the next iteration can
+    // branch straight back. Keep the original bound for forward tests.
+    if f.o3_layout
+        && block.count > kRotateCapO3
+        && !(f.word_bytes == 8
+            && b < edge
+            && f.blocks[edge as usize].count == 1
+            && closes_inner_loop(f, edge, block)
+            && loaded_condition(f, block))
+    {
         return false;
     }
     for inst in &insts[..count - 2] {
@@ -233,7 +263,7 @@ pub fn duplicate_short_tails(
             {
                 continue;
             }
-            if !rotatable(f, target)
+            if !rotatable(f, target, b)
                 || (target > b && !loaded_condition(f, &f.blocks[target as usize]))
             {
                 continue;

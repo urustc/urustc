@@ -449,6 +449,89 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
         false
     }
 
+    fn edge_condition(body: &FunctionBody, from: BlockId, to: BlockId) -> Option<(Value, bool)> {
+        let br = body
+            .instructions
+            .get(body.blocks[from as usize].last as usize)?;
+        if br.op != Opcode::Branch
+            || br.ops[1].index == br.ops[2].index
+            || !br.ops[0].is(ValueKind::Temp)
+            || (br.ops[1].index != to && br.ops[2].index != to)
+        {
+            return None;
+        }
+        Some((br.ops[0], br.ops[1].index == to))
+    }
+
+    fn edge_comparison(
+        body: &FunctionBody,
+        condition: Value,
+        taken: bool,
+        ty: Type,
+    ) -> Option<(Value, Value, ComparePredicate)> {
+        if condition.index < body.parameter_count {
+            return None;
+        }
+        let def = body.temps[condition.index as usize].def;
+        let cmp = body.instructions.get(def as usize)?;
+        if cmp.op != Opcode::Compare || cmp.r#type != ty {
+            return None;
+        }
+        let pred = ComparePredicate(cmp.sub);
+        Some((
+            cmp.ops[0],
+            cmp.ops[1],
+            if taken { pred } else { inverted(pred) },
+        ))
+    }
+
+    // A loop can start at zero under a nonzero length guard and check
+    // the next index before each back edge. The merged index is in range
+    // only if every incoming edge proves it against the same bound.
+    fn checked_index(&self, block: BlockId, index: Value, bound: Value, ty: Type) -> bool {
+        let body = self.body();
+        if !index.is(ValueKind::Temp)
+            || index.index < body.parameter_count
+            || !bound.is(ValueKind::Temp)
+        {
+            return false;
+        }
+        let def = body.temps[index.index as usize].def;
+        let Some(phi) = body.instructions.get(def as usize) else {
+            return false;
+        };
+        if phi.op != Opcode::Phi
+            || phi.r#type != ty
+            || !(2..=kPhiComparePreds).contains(&(phi.extra_count / 2))
+            || self.c.cfg.flags[block as usize] & (BF_HANDLER | BF_ADDRESS) != 0
+            || self.c.cfg.rpo.first() == Some(&block)
+        {
+            return false;
+        }
+        // A different phi in this block may change the bound on entry.
+        let first = body.blocks[block as usize].first;
+        if Self::compared_phis(&body.instructions, first, index, bound) != Some((def, kNoId)) {
+            return false;
+        }
+
+        let start = phi.extra_first as usize;
+        let inputs = &body.operands[start..start + phi.extra_count as usize];
+        inputs.as_chunks::<2>().0.iter().all(|&[pred, input]| {
+            let Some((condition, taken)) = Self::edge_condition(body, pred.index, block) else {
+                return false;
+            };
+            if condition == bound && taken && input.is(ValueKind::Integer) {
+                return body.temps[bound.index as usize].r#type == ty
+                    && normalize_integer(ty, body.literals[input.index as usize]).low == 0;
+            }
+            let Some((a, b, fact)) = Self::edge_comparison(body, condition, taken, ty) else {
+                return false;
+            };
+            (fact == ComparePredicate::Ult && a == input && b == bound)
+                || (fact == ComparePredicate::Ugt && b == input && a == bound)
+        })
+    }
+
     fn pair_path_outcome(
         &self,
         p: BlockId,
@@ -543,35 +626,12 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             }
         }
         let check_edge = |cur: BlockId, to: BlockId| -> i32 {
-            let last = body.blocks[cur as usize].last;
-            let Some(br) = body.instructions.get(last as usize) else {
+            let Some((condition, taken)) = Self::edge_condition(body, cur, to) else {
                 return -1;
             };
-            if br.op != Opcode::Branch
-                || br.ops[1].index == br.ops[2].index
-                || !br.ops[0].is(ValueKind::Temp)
-                || (br.ops[1].index != to && br.ops[2].index != to)
-            {
-                return -1;
-            }
-            let taken = br.ops[1].index == to;
-            let c = br.ops[0];
-            if c.index < body.parameter_count {
-                return -1;
-            }
-            let def = body.temps[c.index as usize].def;
-            let Some(cmp) = body.instructions.get(def as usize) else {
+            let Some((fa, fb, fpred)) = Self::edge_comparison(body, condition, taken, ty) else {
                 return -1;
             };
-            if cmp.op != Opcode::Compare || cmp.r#type != ty {
-                return -1;
-            }
-            let fpred = if taken {
-                ComparePredicate(cmp.sub)
-            } else {
-                inverted(ComparePredicate(cmp.sub))
-            };
-            let (fa, fb) = (cmp.ops[0], cmp.ops[1]);
             if same_compare_value(&body.literals, ty, fa, vx)
                 && same_compare_value(&body.literals, ty, fb, vy)
             {
@@ -656,6 +716,19 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 break;
             }
             d = next;
+        }
+        if ty.is_integer() && ty.kind() != TypeKind::I128 && unsigned_mask(qpred) != 0 {
+            for (index, bound, fact) in [
+                (vx, vy, ComparePredicate::Ult),
+                (vy, vx, ComparePredicate::Ugt),
+            ] {
+                if self.checked_index(p, index, bound, ty) {
+                    let decision = pair_decided_by(fact, qpred);
+                    if decision >= 0 {
+                        return if decision != 0 { on_true } else { on_false };
+                    }
+                }
+            }
         }
         kNoId
     }
