@@ -374,3 +374,47 @@ function @same_inputs(%a : u32, %b : u32, %c : u32, %out : ptr) -> u32 {
         "{output}"
     );
 }
+
+#[test]
+fn hoisted_address_survives_an_exception_from_the_entry_block() {
+    // Both arms use the same address. Threading the null edge must leave
+    // that definition reachable even when the entry call never returns.
+    let source = "
+declare function @lookup() -> ptr
+declare function @stop() -> void [return=noreturn]
+declare function @mark() -> void
+declare function @emit(%p : ptr, %n : i32) -> i32
+global @data = {
+  i32 9
+}
+
+function @report(%run : i32) -> i32 {
+  block ^entry:
+    eh_try ^handler
+    call void @stop()
+    unreachable
+  block ^handler:
+    branch %run, ^inspect, ^done
+  block ^done:
+    return i32 0
+  block ^inspect:
+    %p = call ptr @lookup()
+    %ready = cmp ne ptr %p, 0
+    branch %ready, ^setup, ^join
+  block ^setup:
+    call void @mark()
+    jump ^join
+  block ^join:
+    %address = addr @data
+    branch %p, ^yes, ^no
+  block ^yes:
+    %a = call i32 @emit(%address, 1)
+    return i32 %a
+  block ^no:
+    %b = call i32 @emit(%address, 2)
+    return i32 %b
+}";
+    let output = optimize(source);
+    assert_eq!(output.matches("addr @data").count(), 1, "{output}");
+    assert_eq!(output.matches("call i32 @emit(").count(), 2, "{output}");
+}

@@ -1352,7 +1352,13 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
                 && (inst.ops[0].is(ValueKind::Slot) || inst.ops[0].is(ValueKind::Symbol))
             {
                 unlink_after(body, s, prev, i);
-                let at = previous_in_block(body, entry, body.blocks[entry as usize].last);
+                // An exception can reach a handler before the entry terminator.
+                // A noreturn call can even make that entire suffix disappear.
+                let at = if cfg.flags[entry as usize] & BF_EH != 0 {
+                    kNoId
+                } else {
+                    previous_in_block(body, entry, body.blocks[entry as usize].last)
+                };
                 insert_after(body, entry, at, i);
             } else {
                 prev = i;
