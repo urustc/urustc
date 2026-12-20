@@ -1,0 +1,230 @@
+global @first : obj<256x8> [binding=internal] = zero
+global @second : obj<256x8> [binding=internal] = zero
+global @__vector_literal_00000000000000010000000000000000 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 0
+  i64 1
+}
+global @__vector_literal_00000000000000020000000000000002 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 2
+  i64 2
+}
+
+function @pick(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=256], %flag : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    branch %flag, ^left, ^right
+
+  block ^left:
+    copyobj 256x8 @first, %out
+    jump ^join
+
+  block ^right:
+    copyobj 256x8 @second, %out
+    jump ^join
+
+  block ^join:
+    %f = index i8 [projection=field] %out, 8
+    %v = load i64 %f
+    %w = binary add i64 %v, 1
+    store i64 %w, %f
+    return void
+}
+function @tally(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=256]) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    %t1 = load i64 @second
+    %t2 = index i8 [projection=field] @second, 8
+    %t3 = load v128 %t2
+    %t4 = index i8 [projection=field] @second, 24
+    %t5 = load v128 %t4
+    %t6 = index i8 [projection=field] @second, 40
+    %t7 = load v128 %t6
+    %t8 = index i8 [projection=field] @second, 56
+    %t9 = load i64 %t8
+    %t10 = index i8 [projection=field] @second, 64
+    %t11 = load i64 %t10
+    %t12 = index i8 [projection=field] @second, 72
+    %t13 = load v128 %t12
+    %t14 = index i8 [projection=field] @second, 88
+    %t15 = load v128 %t14
+    %t16 = index i8 [projection=field] @second, 104
+    %t17 = load v128 %t16
+    %t18 = index i8 [projection=field] @second, 120
+    %t19 = load i64 %t18
+    %t20 = index i8 [projection=field] @second, 128
+    %t21 = load i64 %t20
+    %t22 = index i8 [projection=field] @second, 136
+    %t23 = load v128 %t22
+    %t24 = index i8 [projection=field] @second, 152
+    %t25 = load v128 %t24
+    %t26 = index i8 [projection=field] @second, 168
+    %t27 = load v128 %t26
+    %t28 = index i8 [projection=field] @second, 184
+    %t29 = load v128 %t28
+    %t30 = index i8 [projection=field] @second, 200
+    %t31 = load v128 %t30
+    %t32 = index i8 [projection=field] @second, 216
+    %t33 = load v128 %t32
+    %t34 = index i8 [projection=field] @second, 232
+    %t35 = load v128 %t34
+    %s = binary add i64 %t1, %t11
+    %t = binary add i64 %t21, %s
+    store i64 %t1, %out
+    %t38 = index i8 [projection=field] %out, 8
+    store v128 %t3, %t38
+    %t39 = index i8 [projection=field] %out, 24
+    store v128 %t5, %t39
+    %t40 = index i8 [projection=field] %out, 40
+    store v128 %t7, %t40
+    %t41 = index i8 [projection=field] %out, 56
+    store i64 %t9, %t41
+    %t42 = index i8 [projection=field] %out, 64
+    store i64 %t11, %t42
+    %t43 = index i8 [projection=field] %out, 72
+    store v128 %t13, %t43
+    %t44 = index i8 [projection=field] %out, 88
+    store v128 %t15, %t44
+    %t45 = index i8 [projection=field] %out, 104
+    store v128 %t17, %t45
+    %t46 = index i8 [projection=field] %out, 120
+    store i64 %t19, %t46
+    %t47 = index i8 [projection=field] %out, 128
+    store i64 %t21, %t47
+    %t48 = index i8 [projection=field] %out, 136
+    store v128 %t23, %t48
+    %t49 = index i8 [projection=field] %out, 152
+    store v128 %t25, %t49
+    %t50 = index i8 [projection=field] %out, 168
+    store v128 %t27, %t50
+    %t51 = index i8 [projection=field] %out, 184
+    store v128 %t29, %t51
+    %t52 = index i8 [projection=field] %out, 200
+    store v128 %t31, %t52
+    %t53 = index i8 [projection=field] %out, 216
+    store v128 %t33, %t53
+    %t54 = index i8 [projection=field] %out, 232
+    store v128 %t35, %t54
+    %t55 = index i8 [projection=field] %out, 248
+    store i64 %t, %t55
+    return void
+}
+function @fill(%p : ptr, %base : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    %t1 = vector pzero
+    %t2 = addr @__vector_literal_00000000000000010000000000000000
+    %t3 = load v128 %t2
+    %t4 = vector paddq %t1, %t3
+    %t5 = vector fromi64 %base
+    %t6 = vector pshufd %t5, 68
+    %t7 = addr @__vector_literal_00000000000000020000000000000002
+    %t8 = load v128 %t7
+    %t9 = vector paddq %t6, %t4
+    store v128 %t9, %p
+    %t10 = vector paddq %t4, %t8
+    %t11 = index i8 %p, 16
+    %t12 = vector paddq %t6, %t10
+    store v128 %t12, %t11
+    %t13 = vector paddq %t10, %t8
+    %t14 = index i8 %p, 32
+    %t15 = vector paddq %t6, %t13
+    store v128 %t15, %t14
+    %t16 = vector paddq %t13, %t8
+    %t17 = index i8 %p, 48
+    %t18 = vector paddq %t6, %t16
+    store v128 %t18, %t17
+    %t19 = vector paddq %t16, %t8
+    %t20 = index i8 %p, 64
+    %t21 = vector paddq %t6, %t19
+    store v128 %t21, %t20
+    %t22 = vector paddq %t19, %t8
+    %t23 = index i8 %p, 80
+    %t24 = vector paddq %t6, %t22
+    store v128 %t24, %t23
+    %t25 = vector paddq %t22, %t8
+    %t26 = index i8 %p, 96
+    %t27 = vector paddq %t6, %t25
+    store v128 %t27, %t26
+    %t28 = vector paddq %t25, %t8
+    %t29 = index i8 %p, 112
+    %t30 = vector paddq %t6, %t28
+    store v128 %t30, %t29
+    %t31 = vector paddq %t28, %t8
+    %t32 = index i8 %p, 128
+    %t33 = vector paddq %t6, %t31
+    store v128 %t33, %t32
+    %t34 = vector paddq %t31, %t8
+    %t35 = index i8 %p, 144
+    %t36 = vector paddq %t6, %t34
+    store v128 %t36, %t35
+    %t37 = vector paddq %t34, %t8
+    %t38 = index i8 %p, 160
+    %t39 = vector paddq %t6, %t37
+    store v128 %t39, %t38
+    %t40 = vector paddq %t37, %t8
+    %t41 = index i8 %p, 176
+    %t42 = vector paddq %t6, %t40
+    store v128 %t42, %t41
+    %t43 = vector paddq %t40, %t8
+    %t44 = index i8 %p, 192
+    %t45 = vector paddq %t6, %t43
+    store v128 %t45, %t44
+    %t46 = vector paddq %t43, %t8
+    %t47 = index i8 %p, 208
+    %t48 = vector paddq %t6, %t46
+    store v128 %t48, %t47
+    %t49 = vector paddq %t46, %t8
+    %t50 = index i8 %p, 224
+    %t51 = vector paddq %t6, %t49
+    store v128 %t51, %t50
+    %t52 = vector paddq %t49, %t8
+    %t53 = index i8 %p, 240
+    %t54 = vector paddq %t6, %t52
+    store v128 %t54, %t53
+    return void
+}
+function @word(%p : ptr, %k : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %off = binary mul i64 %k, 8
+    %q = index i8 %p, %off
+    %v = load i64 %q
+    return i64 %v
+}
+function @main() -> i32 [role=entry] {
+  slot $r0 : obj<256x8>
+  slot $r1 : obj<256x8>
+  slot $r2 : obj<256x8>
+
+  block ^entry:
+    call void @fill(@first, 100)
+    call void @fill(@second, 1000)
+    %p0 = addr $r0
+    %p1 = addr $r1
+    %p2 = addr $r2
+    call void @pick(%p0, 1)
+    call void @pick(%p1, 0)
+    call void @tally(%p2)
+    %a0 = call i64 @word(%p0, 0)
+    %a1 = call i64 @word(%p0, 1)
+    %a2 = call i64 @word(%p0, 31)
+    %b0 = call i64 @word(%p1, 0)
+    %b1 = call i64 @word(%p1, 1)
+    %b2 = call i64 @word(%p1, 31)
+    %c0 = call i64 @word(%p2, 8)
+    %c1 = call i64 @word(%p2, 31)
+    %e0 = binary xor i64 %a0, 100
+    %e1 = binary xor i64 %a1, 102
+    %e2 = binary xor i64 %a2, 131
+    %e3 = binary xor i64 %b0, 1000
+    %e4 = binary xor i64 %b1, 1002
+    %e5 = binary xor i64 %b2, 1031
+    %e6 = binary xor i64 %c0, 1008
+    %e7 = binary xor i64 %c1, 3024
+    %o1 = binary or i64 %e0, %e1
+    %o2 = binary or i64 %e2, %o1
+    %o3 = binary or i64 %e3, %o2
+    %o4 = binary or i64 %e4, %o3
+    %o5 = binary or i64 %e5, %o4
+    %o6 = binary or i64 %e6, %o5
+    %o7 = binary or i64 %e7, %o6
+    %bad = cmp ne i64 %o7, 0
+    %code = convert zext i32 i1 %bad
+    return i32 %code
+}

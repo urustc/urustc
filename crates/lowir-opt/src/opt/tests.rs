@@ -3011,3 +3011,43 @@ fn a_join_of_literals_read_in_one_byte_is_decided_on_each_edge() {
     assert!(!output.contains("cmp eq u8"), "{output}");
     assert!(output.contains("store i64 0, %out"), "{output}");
 }
+
+#[test]
+fn a_large_slot_copied_out_whole_with_one_field_updated_stays_one_copy() {
+    // The slot is one of two objects, updated in one field and returned.
+    // Promoting that field would split the slot into a word per eightbyte:
+    // each copy in would become 32 loads, the join 32 phis and the copy
+    // out 32 stores.  Whole, the slot is the result and each path copies
+    // its object into it once.
+    let source = r#"function @pick(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=256], %flag : i64, %a : ptr [object_bytes=256], %b : ptr [object_bytes=256]) -> void [no_inline=yes] {
+  slot $held : obj<256x8>
+
+  block ^entry:
+    %p = addr $held
+    %c = cmp ne i64 %flag, 0
+    branch %c, ^left, ^right
+
+  block ^left:
+    copyobj 256x8 %a, %p
+    jump ^join
+
+  block ^right:
+    copyobj 256x8 %b, %p
+    jump ^join
+
+  block ^join:
+    %f = index i8 [projection=field] %p, 8
+    %v = load i64 %f
+    %w = binary add i64 %v, 1
+    store i64 %w, %f
+    copyobj 256x8 %p, %out
+    return void
+}
+"#;
+    let output = optimize(source);
+    assert!(!output.contains("phi"), "{output}");
+    assert_eq!(output.matches("copyobj 256x8").count(), 2, "{output}");
+    assert!(output.contains("copyobj 256x8 %a, %out"), "{output}");
+    assert!(output.contains("copyobj 256x8 %b, %out"), "{output}");
+    assert_eq!(output.matches(" load ").count(), 1, "{output}");
+}

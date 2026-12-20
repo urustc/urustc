@@ -21,6 +21,11 @@ const kMaxFields: u32 = 64;
 // Keep the old expansion limit for copies with no scalar field accesses.
 // Splitting those into filler words can prevent whole-copy forwarding.
 const kMaxCopyFields: u32 = 16;
+// Above that limit a slot copied out whole stays whole while no more than
+// this many loads and stores reach its fields: promoting them would turn
+// every copy of the whole into a move per eightbyte, and a choice of two
+// copies into one phi per eightbyte.
+const kCopiedSlotAccesses: usize = 2;
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct SlotAddress {
@@ -1195,7 +1200,7 @@ impl SlotAnalysis {
     fn settle(&mut self, size: u64, slot: SlotId) -> Result<bool, BadAlloc> {
         let s = slot as usize;
         if self.facts[s].copied_out
-            && self.facts[s].fields.is_empty()
+            && self.facts[s].fields.len() <= kCopiedSlotAccesses
             && size > 8 * u64::from(kMaxCopyFields)
         {
             return Ok(false);
