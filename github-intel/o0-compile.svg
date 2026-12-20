@@ -1,10 +1,10 @@
-<svg data-original-label="Public O0 compile vs gcc; INTEL(R) XEON(R) PLATINUM 8573C; revision af0499db322ce6ed4f8746ae337c0563a44952c1" data-original-message="3.16×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Public O0 compile vs gcc; INTEL(R) XEON(R) PLATINUM 8573C; revision af0499db322ce6ed4f8746ae337c0563a44952c1; measured af0499db322ce6ed4f8746ae337c0563a44952c1; 1 commits behind main: 3.16×">
-  <title>Public O0 compile vs gcc; INTEL(R) XEON(R) PLATINUM 8573C; revision af0499db322ce6ed4f8746ae337c0563a44952c1; measured af0499db322ce6ed4f8746ae337c0563a44952c1; 1 commits behind main: 3.16×</title>
+<svg data-original-label="Public O0 compile vs gcc; Intel(R) Xeon(R) 6975P-C; revision 001fa1df897a3652c297f031fffcb0b67cc8f60c" data-original-message="3.19×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Public O0 compile vs gcc; Intel(R) Xeon(R) 6975P-C; revision 001fa1df897a3652c297f031fffcb0b67cc8f60c; measured 001fa1df897a3652c297f031fffcb0b67cc8f60c; 0 commits behind main: 3.19×">
+  <title>Public O0 compile vs gcc; Intel(R) Xeon(R) 6975P-C; revision 001fa1df897a3652c297f031fffcb0b67cc8f60c; measured 001fa1df897a3652c297f031fffcb0b67cc8f60c; 0 commits behind main: 3.19×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
     <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="52" lengthAdjust="spacingAndGlyphs">CI Intel</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">3.16×</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">3.19×</text>
 </svg>
