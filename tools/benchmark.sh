@@ -65,13 +65,15 @@ FILES
       mv "$archive.tmp" "$archive"
     fi
     echo "5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c  $archive" | sha256sum --check
+    status=0
     python3 scripts/boost_benchmarks.py run \
       --archive "$RUNNER_TEMP/boost_1_92_0.tar.bz2" \
-      --compiler dev/cppgm --output obj/boost --jobs "$(nproc)"
+      --compiler dev/cppgm --output obj/boost --jobs "$(nproc)" || status=$?
     if [ -f obj/boost/summary.md ]; then
       cat obj/boost/summary.md >> "$GITHUB_STEP_SUMMARY"
     fi
     python3 scripts/boost_benchmarks.py collect obj/boost obj/boost-evidence
+    exit "$status"
     ;;
   godot)
     evidence <<'FILES'
