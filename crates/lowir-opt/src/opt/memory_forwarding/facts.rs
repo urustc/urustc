@@ -1233,22 +1233,11 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             ),
         )
     }
-    #[inline(never)]
-    pub(super) fn escapes(&mut self) -> Result<(), BadAlloc> {
-        // The body is only read here; the scratch tables are separate fields,
-        // reached field by field so the body stays borrowed beside them.
-        // address and allocation have one entry per temp and escaped one per
-        // slot, assigned here or left empty and tested; a result indexes them
-        // only when it is not kNoId.
+    #[inline(always)]
+    fn reset_escape_facts(&mut self) -> Result<(), BadAlloc> {
         let b = &*self.c.body;
-        let program = self.c.program();
         crate::compat::cpp_try!(vector::assign(&mut self.escaped, b.slots.len(), 0));
         self.opened.clear();
-        let watched = self
-            .c
-            .sealed()
-            .map(Vec::as_slice)
-            .filter(|sealed| !sealed.is_empty());
         self.passed.clear();
         self.any_passed = false;
         self.self_stores.clear();
@@ -1260,6 +1249,52 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         ));
         self.allocation.clear();
         self.allocation_left.clear();
+        Ok(())
+    }
+
+    // Only a nonconstant index needs a separate record of the originating
+    // slot. A further index inherits the slot of the pointer it steps from.
+    #[inline(always)]
+    fn record_indexed_slot<'s>(
+        facts: AddressFacts,
+        result: ValidIdx<'_>,
+        temp_count: usize,
+        inside: &mut Vec<u32>,
+        slots: IndexSpace<'s>,
+        escaped: &mut DenseSliceMut<'s, '_, u8>,
+    ) -> Result<(), BadAlloc> {
+        let within = if facts.base == ValueKind::Slot {
+            escaped[slots.expect(facts.index)] |= kIndexed;
+            facts.index + 1
+        } else if facts.base == ValueKind::Temp {
+            inside.get(facts.index as usize).copied().unwrap_or(0)
+        } else {
+            0
+        };
+        if within != 0 {
+            if inside.is_empty() {
+                vector::assign(inside, temp_count, 0)?;
+            }
+            inside[result.usize()] = within;
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    pub(super) fn escapes(&mut self) -> Result<(), BadAlloc> {
+        self.reset_escape_facts()?;
+        // The body is only read here; the scratch tables are separate fields,
+        // reached field by field so the body stays borrowed beside them.
+        // address and allocation have one entry per temp and escaped one per
+        // slot, assigned here or left empty and tested; a result indexes them
+        // only when it is not kNoId.
+        let b = &*self.c.body;
+        let program = self.c.program();
+        let watched = self
+            .c
+            .sealed()
+            .map(Vec::as_slice)
+            .filter(|sealed| !sealed.is_empty());
         let escaped = &mut self.escaped;
         let inside = &mut self.inside;
         let address = &mut self.address;
@@ -1322,24 +1357,14 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                 i = inst.next;
                                 continue;
                             }
-                            let within = if f.base == ValueKind::Slot {
-                                escaped_d[slots.expect(f.index)] |= kIndexed;
-                                f.index + 1
-                            } else if f.base == ValueKind::Temp {
-                                inside.get(f.index as usize).copied().unwrap_or(0)
-                            } else {
-                                0
-                            };
-                            if within != 0 {
-                                if inside.is_empty() {
-                                    crate::compat::cpp_try!(vector::assign(
-                                        inside,
-                                        b.temps.len(),
-                                        0,
-                                    ));
-                                }
-                                inside[res.usize()] = within;
-                            }
+                            Self::record_indexed_slot(
+                                f,
+                                res,
+                                b.temps.len(),
+                                inside,
+                                slots,
+                                &mut escaped_d,
+                            )?;
                             crate::compat::cpp_try!(Self::open_global(opened, watched, f));
                             i = inst.next;
                             continue;
@@ -1395,22 +1420,8 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                             return Ok(());
                                         };
                                         let a = address_d[t];
-                                        if a.base.0 < 2 {
-                                            if let Some((alloc_r, alloc_left_d)) =
-                                                alloc_pair.as_mut()
-                                                && inst.op != Opcode::Compare
-                                                && let Some(al) = tmps.get(alloc_r[t])
-                                            {
-                                                alloc_left_d[al] = 1;
-                                            }
-                                            return Ok(());
-                                        }
-                                        if a.base == ValueKind::Symbol {
-                                            if let Some(sealed) = watched {
-                                                crate::compat::cpp_try!(Self::open_operand(
-                                                    opened, sealed, a.index
-                                                ));
-                                            }
+                                        if a.base.0 < 2 || a.base == ValueKind::Symbol {
+                                            Self::open_global(opened, watched, a)?;
                                             if let Some((alloc_r, alloc_left_d)) =
                                                 alloc_pair.as_mut()
                                                 && inst.op != Opcode::Compare
