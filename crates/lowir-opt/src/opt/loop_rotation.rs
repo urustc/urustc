@@ -918,9 +918,11 @@ pub fn rotate_loops(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     pass.run()
 }
 pub fn rotate_loops_o3(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    // Splitting a conditional back edge in Wasm duplicates the test and
-    // adds moves for the value leaving the structured loop.
-    let conditional = !is_wasm(context.program().target);
+    // Splitting a conditional back edge adds moves at Wasm loop exits and
+    // can stop AArch64 loop phis sharing the incoming parameter registers.
+    // AArch64 keeps its dedicated two-block rotation in conditional_latch.
+    let target = context.program().target;
+    let conditional = !is_wasm(target) && !is_aarch64(target);
     let mut pass = LoopRotation::new(context, conditional);
     pass.run()
 }
