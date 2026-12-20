@@ -56,9 +56,13 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
         let mut test = ExitTest::default();
         let mut ivs = Vec::new();
         if !crate::compat::cpp_try!(self.exit_test(lp, &mut test, &mut ivs, false)) {
-            return Ok(test.ordered
-                && self.effect_free(lp)
-                && crate::compat::cpp_try!(self.fold_exit_values(lp, &mut test, &ivs)));
+            if !test.ordered {
+                return Ok(false);
+            }
+            if self.effect_free(lp) {
+                return self.fold_exit_values(lp, &mut test, &ivs);
+            }
+            return self.counted_fill(lp, &mut test, &ivs);
         }
         // Nested transforms borrow no context reference from this scope.
         {

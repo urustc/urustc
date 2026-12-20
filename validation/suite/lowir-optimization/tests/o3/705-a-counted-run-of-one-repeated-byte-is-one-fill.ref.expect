@@ -1,0 +1,29 @@
+# explicit-outcomes
+# Each counted run of one repeated byte is one fill in front of where the
+# loop was, and no loop is left.
+has(/@__cppgm_builtin_memset\(%p, 255, %n\)/) in @ordered
+count(call) == 1 in @ordered
+none(branch) in @ordered
+none(store u8) in @ordered
+# The run from a first index starts at that element, is as long as the
+# counter's exit value says, and that value is what the function returns.
+has(/index u32 %p, %first/) in @from
+has(/cmp ult i64 %first, %n/) in @from
+count(call) == 1 in @from
+none(branch) in @from
+none(store u32) in @from
+# A signed bound below zero is a run of nothing, and the byte may be a value
+# the loop does not change.
+has(/cmp gt i64 %n, 0/) in @signed
+has(/convert zext i32 u8 %b/) in @signed
+count(call) == 1 in @signed
+none(branch) in @signed
+none(store u8) in @signed
+# The pointer that steps beside the counter starts the fill and ends past it.
+has(/cmp ugt i64 %n, 1/) in @stepped
+count(call) == 1 in @stepped
+none(branch) in @stepped
+none(store u16) in @stepped
+# A word whose bytes differ is not a fill.
+none(call) in @mixed
+has(/store u32 1/) in @mixed

@@ -2511,6 +2511,185 @@ function @uniform(%i : i64) -> i64 [binding=strong, object=uniform, no_inline=ye
 }
 
 #[test]
+fn a_counted_run_of_one_repeated_byte_is_one_fill() {
+    // A loop that stores one repeated byte at every step of a counted run is
+    // one fill of the run, whatever test leaves it: the count is the one a
+    // loop's exit values are computed from.  @ordered counts from zero and
+    // @from from a first index, with the counter read after the loop;
+    // @signed has a signed bound and stores a parameter; @stepped stores
+    // through a pointer that steps beside a counter starting at one, and
+    // the pointer is read after the loop.  A word whose bytes differ, a
+    // volatile store and a store narrower than the step each keep the loop.
+    let source = r#"
+function @ordered(%p : ptr, %n : i64) -> void [binding=strong, object=ordered, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: 0, ^body: %j]
+    %c = cmp ult i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    %a = index u8 %p, %i
+    store u8 255, %a
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return void
+}
+function @from(%p : ptr, %first : i64, %n : i64) -> i64 [binding=strong, object=from, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: %first, ^body: %j]
+    %c = cmp ult i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    %a = index u32 %p, %i
+    store u32 4294967295, %a
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return i64 %i
+}
+function @signed(%p : ptr, %n : i64, %b : u8) -> void [binding=strong, object=signed, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: 0, ^body: %j]
+    %c = cmp lt i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    %a = index u8 %p, %i
+    store u8 %b, %a
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return void
+}
+function @stepped(%p : ptr, %n : i64) -> ptr [binding=strong, object=stepped, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: 1, ^body: %j]
+    %q = phi ptr [^entry: %p, ^body: %r]
+    %c = cmp ult i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    store u16 0, %q
+    %r = index u16 %q, 1
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return ptr %q
+}
+function @mixed(%p : ptr, %n : i64) -> void [binding=strong, object=mixed, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: 0, ^body: %j]
+    %c = cmp ult i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    %a = index u32 %p, %i
+    store u32 1, %a
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return void
+}
+function @watched(%p : ptr, %n : i64) -> void [binding=strong, object=watched, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: 0, ^body: %j]
+    %c = cmp ult i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    %a = index u8 %p, %i
+    store volatile u8 255, %a
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return void
+}
+function @strided(%p : ptr, %n : i64) -> void [binding=strong, object=strided, no_inline=yes] {
+  block ^entry:
+    jump ^head
+  block ^head:
+    %i = phi i64 [^entry: 0, ^body: %j]
+    %c = cmp ult i64 %i, %n
+    branch %c, ^body, ^done
+  block ^body:
+    %a = index u16 %p, %i
+    store u8 0, %a
+    %j = binary add i64 %i, 1
+    jump ^head
+  block ^done:
+    return void
+}
+"#;
+    let output = optimize(source);
+    let body = |name: &str| {
+        output
+            .split(&format!("function @{name}("))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .unwrap_or_else(|| panic!("{output}"))
+            .to_string()
+    };
+    let ordered = body("ordered");
+    assert!(
+        ordered.contains("@__cppgm_builtin_memset(%p, 255, %n)"),
+        "{output}"
+    );
+    assert!(
+        !ordered.contains("phi") && !ordered.contains("store") && !ordered.contains("branch"),
+        "{output}"
+    );
+    let from = body("from");
+    assert!(from.contains("index u32 %p, %first"), "{output}");
+    assert_eq!(
+        from.matches("@__cppgm_builtin_memset(").count(),
+        1,
+        "{output}"
+    );
+    assert!(from.contains("cmp ult i64 %first, %n"), "{output}");
+    assert!(from.contains("select i64"), "{output}");
+    assert!(
+        !from.contains("phi") && !from.contains("store") && !from.contains("branch"),
+        "{output}"
+    );
+    let signed = body("signed");
+    assert!(signed.contains("convert zext i32 u8 %b"), "{output}");
+    assert!(signed.contains("cmp gt i64 %n, 0"), "{output}");
+    assert_eq!(
+        signed.matches("@__cppgm_builtin_memset(%p, ").count(),
+        1,
+        "{output}"
+    );
+    assert!(
+        !signed.contains("phi") && !signed.contains("store") && !signed.contains("branch"),
+        "{output}"
+    );
+    let stepped = body("stepped");
+    assert!(stepped.contains("cmp ugt i64 %n, 1"), "{output}");
+    assert_eq!(
+        stepped.matches("@__cppgm_builtin_memset(%p, 0, ").count(),
+        1,
+        "{output}"
+    );
+    assert!(
+        !stepped.contains("phi") && !stepped.contains("store") && !stepped.contains("branch"),
+        "{output}"
+    );
+    for kept in ["mixed", "watched", "strided"] {
+        let kept = body(kept);
+        assert!(kept.contains("phi") && kept.contains("store"), "{output}");
+        assert!(!kept.contains("@__cppgm_builtin_memset"), "{output}");
+    }
+}
+
+#[test]
 fn a_slot_indexed_by_a_value_keeps_what_it_holds() {
     // An index of a slot by a value makes a pointer into the slot; it does
     // not let the slot's address out.  A store through a pointer that was

@@ -575,6 +575,256 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
             Ok(())
         }
     }
+    /// A loop that stores one repeated byte at every step of a counted run
+    /// becomes a single fill of the run in front of it. The store's address
+    /// is the counter's element of a base the loop does not change, or a
+    /// pointer that advances by the stored size beside the counter. The
+    /// count is the one the exit values are computed from, so a loop left
+    /// by an ordered test (`i < n`) fills as one left by an equality does.
+    pub(super) fn counted_fill(
+        &mut self,
+        lp: u32,
+        test: &mut ExitTest,
+        ivs: &[Induction],
+    ) -> Result<bool, BadAlloc> {
+        let pre = self.forest.loops[lp as usize].preheader;
+        let header = self.forest.loops[lp as usize].header;
+        if self.c.level < 2 || pre == kNoId || test.exiting != header || !self.fill_available() {
+            return Ok(false);
+        }
+        let mut read = Vec::new();
+        let mut tested = None;
+        if !crate::compat::cpp_try!(self.exit_reads(lp, test, ivs, &mut read, &mut tested)) {
+            return Ok(false);
+        }
+        let counter = ivs[tested.expect("exit_reads found tested induction")];
+        if counter.pointer || (counter.step_bytes != 1 && counter.step_bytes != -1) {
+            return Ok(false);
+        }
+        let mut store = kNoId;
+        let mut start = Value::none();
+        let mut base = Value::none();
+        let mut element = Type::scalar(TypeKind::Void);
+        // The scan and the address walk only read; the ids they leave are
+        // independent of the body.
+        {
+            let body = self.body();
+            let c = &*self.c;
+            let cfg = &self.c.cfg;
+            let l = &self.forest.loops[lp as usize];
+            for &b in &l.blocks {
+                let mut i = r!(body, blocks, b).first;
+                while i != kNoId {
+                    let inst = r!(body, instructions, i);
+                    if inst.op == Opcode::Store {
+                        if store != kNoId || inst.flags & IF_VOLATILE.0 != 0 {
+                            return Ok(false);
+                        }
+                        store = i;
+                    } else if inst.op != Opcode::Jump && inst.op != Opcode::Branch {
+                        if inst.op == Opcode::Load || !is_pure(&inst) {
+                            return Ok(false);
+                        }
+                        if inst.op == Opcode::Binary {
+                            let op = BinaryOp(inst.sub);
+                            if op == BinaryOp::Div
+                                || op == BinaryOp::Mod
+                                || op == BinaryOp::UDiv
+                                || op == BinaryOp::UMod
+                            {
+                                return Ok(false);
+                            }
+                        }
+                    }
+                    i = inst.next;
+                }
+            }
+            if store == kNoId {
+                return Ok(false);
+            }
+            let at = r!(c, block_of, store);
+            if at == header || !(*cfg).dominates(at, l.latches[0]) {
+                return Ok(false);
+            }
+            let st = r!(body, instructions, store);
+            let size = storage_bytes(st.r#type);
+            if !st.r#type.is_integer() || size == 0 || size > 8 {
+                return Ok(false);
+            }
+            if st.ops[0].is(ValueKind::Integer) {
+                if repeated_byte_literal(body, st.r#type, st.ops[0]).is_none() {
+                    return Ok(false);
+                }
+            } else if size != 1 || !st.ops[0].is(ValueKind::Temp) || !self.invariant(lp, st.ops[0])
+            {
+                return Ok(false);
+            }
+            let counts = |mut v: Value| {
+                let mut step = 0;
+                while step < 4 && v.is(ValueKind::Temp) {
+                    if v.index == counter.value {
+                        return true;
+                    }
+                    let def = r!(body, temps, v.index).def;
+                    if def == kNoId || r!(body, instructions, def).op != Opcode::Copy {
+                        return false;
+                    }
+                    v = r!(body, instructions, def).ops[0];
+                    step += 1;
+                }
+                false
+            };
+            let mut address = st.ops[1];
+            let mut step = 0;
+            while step < 4 && address.is(ValueKind::Temp) {
+                let mut stepped = None;
+                for iv in ivs {
+                    if iv.pointer && iv.value == address.index {
+                        stepped = Some(iv);
+                    }
+                }
+                if let Some(iv) = stepped {
+                    if iv.step_bytes == size as i64 {
+                        start = iv.init;
+                    }
+                    break;
+                }
+                let def = r!(body, temps, address.index).def;
+                if def == kNoId {
+                    break;
+                }
+                let d = r!(body, instructions, def);
+                if d.op == Opcode::Copy {
+                    address = d.ops[0];
+                    step += 1;
+                    continue;
+                }
+                if d.op == Opcode::Index
+                    && storage_bytes(d.r#type) == size
+                    && counter.step_bytes == 1
+                    && r!(body, temps, counter.value).r#type.kind() == TypeKind::I64
+                    && counts(d.ops[1])
+                    && self.invariant(lp, d.ops[0])
+                {
+                    base = d.ops[0];
+                    element = d.r#type;
+                }
+                break;
+            }
+            if start.is(ValueKind::None) && base.is(ValueKind::None) {
+                return Ok(false);
+            }
+        }
+        let memset = crate::compat::cpp_try!(self.fill_symbol());
+        if memset == kNoId {
+            return Ok(false);
+        }
+        // Copied instructions survive vector growth, and the emitter takes
+        // the body as an argument.
+        {
+            let body = self.body_mut();
+            let st = r!(body, instructions, store);
+            let size = storage_bytes(st.r#type);
+            let location = st.location;
+            let mut at = previous_in_block(body, pre, r!(body, blocks, pre).last);
+            let mut emit = move |mut inst: Instruction,
+                                 result: Type,
+                                 body: &mut FunctionBody|
+                  -> Result<Value, BadAlloc> {
+                inst.location = location;
+                let id = crate::compat::cpp_try!(append_instruction(body, inst));
+                let fresh = crate::compat::cpp_try!(append_temp(body, result, id));
+                w!(body, instructions, id).result = fresh;
+                insert_after(body, pre, at, id);
+                at = id;
+                Ok(Value::temp(fresh))
+            };
+            let i64 = Type::scalar(TypeKind::I64);
+            let ptr = body.pointer_type();
+            let trips = if test.trips >= 0 {
+                crate::compat::cpp_try!(integer_value(body, integer_literal(test.trips)))
+            } else {
+                let ty = r!(body, temps, counter.value).r#type;
+                let mut sub = make_instruction(Opcode::Binary, ty);
+                sub.sub = BinaryOp::Sub.0;
+                if counter.step_bytes == 1 {
+                    sub.ops[0] = test.bound;
+                    sub.ops[1] = counter.init;
+                } else {
+                    sub.ops[0] = counter.init;
+                    sub.ops[1] = test.bound;
+                }
+                let mut count = crate::compat::cpp_try!(emit(sub, ty, body));
+                if test.ordered {
+                    let mut entered = make_instruction(Opcode::Compare, ty);
+                    entered.sub = test.entered.0;
+                    entered.ops[0] = counter.init;
+                    entered.ops[1] = test.bound;
+                    let runs = crate::compat::cpp_try!(emit(entered, i64, body));
+                    let mut choose = make_instruction(Opcode::Select, ty);
+                    choose.ops[0] = runs;
+                    choose.ops[1] = count;
+                    choose.ops[2] =
+                        crate::compat::cpp_try!(integer_value(body, integer_literal(0)));
+                    count = crate::compat::cpp_try!(emit(choose, ty, body));
+                }
+                if ty.kind() != TypeKind::I64 {
+                    let mut widen = make_instruction(Opcode::Convert, i64);
+                    widen.sub = ConvertOp::ZExt.0;
+                    set_convert_source_type(&mut widen, ty);
+                    widen.ops[0] = count;
+                    count = crate::compat::cpp_try!(emit(widen, i64, body));
+                }
+                count
+            };
+            let bytes = if size == 1 {
+                trips
+            } else {
+                let mut scale = make_instruction(Opcode::Binary, i64);
+                scale.sub = BinaryOp::Mul.0;
+                scale.ops[0] = trips;
+                scale.ops[1] =
+                    crate::compat::cpp_try!(integer_value(body, integer_literal(size as i64)));
+                crate::compat::cpp_try!(emit(scale, i64, body))
+            };
+            if start.is(ValueKind::None) {
+                let zero = counter.init.is(ValueKind::Integer)
+                    && r!(body, literals, counter.init.index).low == 0
+                    && r!(body, literals, counter.init.index).high == 0;
+                start = if zero {
+                    base
+                } else {
+                    let mut first = make_instruction(Opcode::Index, element);
+                    first.ops[0] = base;
+                    first.ops[1] = counter.init;
+                    crate::compat::cpp_try!(emit(first, ptr, body))
+                };
+            }
+            let byte = if st.ops[0].is(ValueKind::Integer) {
+                let v = (r!(body, literals, st.ops[0].index).low & 0xff) as i64;
+                crate::compat::cpp_try!(integer_value(body, integer_literal(v)))
+            } else {
+                let mut widen = make_instruction(Opcode::Convert, Type::scalar(TypeKind::I32));
+                widen.sub = ConvertOp::ZExt.0;
+                set_convert_source_type(&mut widen, st.r#type);
+                widen.ops[0] = st.ops[0];
+                crate::compat::cpp_try!(emit(widen, Type::scalar(TypeKind::I32), body))
+            };
+            let mut call = make_instruction(Opcode::Call, ptr);
+            call.ops[0] = Value::symbol(memset);
+            let args = [start, byte, bytes];
+            let called = append_operands(body, &args, 3);
+            call.extra_first = crate::compat::cpp_try!(called);
+            call.extra_count = 3;
+            crate::compat::cpp_try!(emit(call, ptr, body));
+        }
+        // The fill has stored everything the loop stores, so the loop is
+        // left the way one with no effect is: its exit values computed and
+        // the loop bypassed. Should that fail, the loop stores the same
+        // bytes again.
+        crate::compat::cpp_try!(self.fold_exit_values(lp, test, ivs));
+        Ok(true)
+    }
     pub(super) fn wide_fill_pattern(
         &self,
         lp: u32,
