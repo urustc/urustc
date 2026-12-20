@@ -2044,90 +2044,114 @@ function @demo() -> i64 [binding=strong] {
 
 #[test]
 fn evex_operand_banks_and_broadcasts_select_the_correct_encoding() {
-    // GNU as --64, Intel syntax. Check the bytes without executing AVX-512.
-    let cases = [
+    assert_intel_encodings(&[
         (
             "vcmpps k7{k1},zmm27,zmm21,1",
-            &[0x62, 0xb1, 0x24, 0x41, 0xc2, 0xfd, 0x01][..],
+            &[0x62, 0xb1, 0x24, 0x41, 0xc2, 0xfd, 0x01],
         ),
         (
             "vcmpps k0,xmm3,xmm2,1",
-            &[0x62, 0xf1, 0x64, 0x08, 0xc2, 0xc2, 0x01][..],
+            &[0x62, 0xf1, 0x64, 0x08, 0xc2, 0xc2, 0x01],
         ),
         (
             "vcmpps k4{k3},zmm4,dword ptr [rdi+508]{1to16},3",
-            &[0x62, 0xf1, 0x5c, 0x5b, 0xc2, 0x67, 0x7f, 0x03][..],
+            &[0x62, 0xf1, 0x5c, 0x5b, 0xc2, 0x67, 0x7f, 0x03],
         ),
-        (
-            "vcmpps ymm13,ymm14,ymm7,1",
-            &[0xc5, 0x0c, 0xc2, 0xef, 0x01][..],
-        ),
+        ("vcmpps ymm13,ymm14,ymm7,1", &[0xc5, 0x0c, 0xc2, 0xef, 0x01]),
         (
             "vextractf64x4 ymm30{k2}{z},zmm28,0",
-            &[0x62, 0x03, 0xfd, 0xca, 0x1b, 0xe6, 0x00][..],
+            &[0x62, 0x03, 0xfd, 0xca, 0x1b, 0xe6, 0x00],
         ),
         (
             "vextractf64x4 [rdi+96]{k3},zmm25,1",
-            &[0x62, 0x63, 0xfd, 0x4b, 0x1b, 0x4f, 0x03, 0x01][..],
+            &[0x62, 0x63, 0xfd, 0x4b, 0x1b, 0x4f, 0x03, 0x01],
         ),
         (
             "vpbroadcastw zmm27{k1}{z},r9d",
-            &[0x62, 0x42, 0x7d, 0xc9, 0x7b, 0xd9][..],
+            &[0x62, 0x42, 0x7d, 0xc9, 0x7b, 0xd9],
         ),
         (
             "vpbroadcastw xmm1,edx",
-            &[0x62, 0xf2, 0x7d, 0x08, 0x7b, 0xca][..],
+            &[0x62, 0xf2, 0x7d, 0x08, 0x7b, 0xca],
         ),
         (
             "vpbroadcastw zmm0,xmm1",
-            &[0x62, 0xf2, 0x7d, 0x48, 0x79, 0xc1][..],
+            &[0x62, 0xf2, 0x7d, 0x48, 0x79, 0xc1],
         ),
-        (
-            "vpbroadcastw xmm1,xmm3",
-            &[0xc4, 0xe2, 0x79, 0x79, 0xcb][..],
-        ),
+        ("vpbroadcastw xmm1,xmm3", &[0xc4, 0xe2, 0x79, 0x79, 0xcb]),
         (
             "vpbroadcastw zmm0,word ptr [r8+254]",
-            &[0x62, 0xd2, 0x7d, 0x48, 0x79, 0x40, 0x7f][..],
+            &[0x62, 0xd2, 0x7d, 0x48, 0x79, 0x40, 0x7f],
         ),
         (
             "vaddph zmm28{k3}{z},zmm23,zmm14",
-            &[0x62, 0x45, 0x44, 0xc3, 0x58, 0xe6][..],
+            &[0x62, 0x45, 0x44, 0xc3, 0x58, 0xe6],
         ),
         (
             "vmulph zmm0,zmm3,word ptr [rdi+254]{1to32}",
-            &[0x62, 0xf5, 0x64, 0x58, 0x59, 0x47, 0x7f][..],
+            &[0x62, 0xf5, 0x64, 0x58, 0x59, 0x47, 0x7f],
         ),
         (
             "vminph ymm2,ymm3,ymm4",
-            &[0x62, 0xf5, 0x64, 0x28, 0x5d, 0xd4][..],
+            &[0x62, 0xf5, 0x64, 0x28, 0x5d, 0xd4],
         ),
         (
             "vmaxph xmm3,xmm5,xmm1",
-            &[0x62, 0xf5, 0x54, 0x08, 0x5f, 0xd9][..],
+            &[0x62, 0xf5, 0x54, 0x08, 0x5f, 0xd9],
         ),
         // Unprefixed VPDPBUSD defaults to EVEX even for low XMM and YMM registers.
         (
             "vpdpbusd xmm1,xmm2,xmm3",
-            &[0x62, 0xf2, 0x6d, 0x08, 0x50, 0xcb][..],
+            &[0x62, 0xf2, 0x6d, 0x08, 0x50, 0xcb],
         ),
         (
             "vpdpbusd ymm9,ymm10,ymm11",
-            &[0x62, 0x52, 0x2d, 0x28, 0x50, 0xcb][..],
+            &[0x62, 0x52, 0x2d, 0x28, 0x50, 0xcb],
         ),
         (
             "vpdpbusd zmm0,zmm16,zmm17",
-            &[0x62, 0xb2, 0x7d, 0x40, 0x50, 0xc1][..],
+            &[0x62, 0xb2, 0x7d, 0x40, 0x50, 0xc1],
         ),
         (
             "vpdpbusd zmm31{k6}{z},zmm23,zmmword ptr [r8+64]",
-            &[0x62, 0x42, 0x45, 0xc6, 0x50, 0x78, 0x01][..],
+            &[0x62, 0x42, 0x45, 0xc6, 0x50, 0x78, 0x01],
         ),
         (
             "vpdpbusd zmm4,zmm5,dword ptr [rsi+8]{1to16}",
-            &[0x62, 0xf2, 0x55, 0x58, 0x50, 0x66, 0x02][..],
+            &[0x62, 0xf2, 0x55, 0x58, 0x50, 0x66, 0x02],
         ),
-    ];
+    ]);
+}
+
+#[test]
+fn vex_permutations_and_conversions_encode_control_and_source_width() {
+    assert_intel_encodings(&[
+        (
+            "vpermilps ymm13,ymm12,13",
+            &[0xc4, 0x43, 0x7d, 0x04, 0xec, 0x0d],
+        ),
+        (
+            "vpermilpd xmm10,xmmword ptr [r8+32],1",
+            &[0xc4, 0x43, 0x79, 0x05, 0x50, 0x20, 0x01],
+        ),
+        ("vcvtdq2ps xmm1,xmm2", &[0xc5, 0xf8, 0x5b, 0xca]),
+        (
+            "vcvtdq2ps ymm1,ymmword ptr [rdi]",
+            &[0xc5, 0xfc, 0x5b, 0x0f],
+        ),
+        (
+            "vcvtph2ps xmm4,qword ptr [rsi]",
+            &[0xc4, 0xe2, 0x79, 0x13, 0x26],
+        ),
+        (
+            "vcvtph2ps ymm5,xmmword ptr [rsi]",
+            &[0xc4, 0xe2, 0x7d, 0x13, 0x2e],
+        ),
+    ]);
+}
+
+// GNU as --64, Intel syntax. Check the bytes without requiring the host extensions.
+fn assert_intel_encodings(cases: &[(&str, &[u8])]) {
     let mut source = String::from(
         r#"declare function @sample() -> void
 assembly @code intel readwrite 1 0 0 0 { text ""#,
@@ -2148,7 +2172,7 @@ assembly_function @sample {
     let mut program = Program::new().unwrap();
     let mut error = ByteString::new();
     let text = ByteString::from_bytes(source.as_bytes()).unwrap();
-    let name = ByteString::from_bytes(b"evex.lowir").unwrap();
+    let name = ByteString::from_bytes(b"vector.lowir").unwrap();
     assert!(
         matches!(
             read_program_text(&mut program, &text, &name, &mut error),
@@ -2181,7 +2205,7 @@ assembly_function @sample {
         })
         .unwrap();
     let mut offset = 0;
-    for (insn, expected) in cases {
+    for &(insn, expected) in cases {
         assert_eq!(
             &code.bytes[offset..offset + expected.len()],
             expected,

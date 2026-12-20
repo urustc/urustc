@@ -1,0 +1,4 @@
+vcvtdq2ps
+vpermilps
+vpermilpd
+vcvtph2ps

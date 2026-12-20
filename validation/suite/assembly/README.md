@@ -123,8 +123,12 @@ Non-temporal forms include the scalar SSE4a stores and VEX or EVEX
 `vmovntdqa` loads. These loads require memory and have no write mask.
 The VEX form tables in `x86_asm_model.h` add XMM/YMM moves, packed and scalar
 arithmetic, comparisons, shuffles, variable/immediate shifts, lane
-insertion/extraction, broadcasts, mask extraction and fused arithmetic. Preserve
-scalar memory widths and merged upper lanes. Explicit XMM/YMM views must agree
+insertion/extraction, broadcasts, mask extraction and fused arithmetic.
+Support the immediate forms of `vpermilps` and `vpermilpd` within each
+128-bit lane. For `vcvtdq2ps`, the source and destination have equal width.
+For `vcvtph2ps`, read four or eight half-precision values from an XMM
+register or from 64 or 128 bits of memory, according to the destination.
+Preserve scalar memory widths and merged upper lanes. Explicit XMM/YMM views must agree
 with the form; reject mixed widths, oversized control bytes and legacy prefixes
 before VEX. Support `vzeroupper` and `vzeroall`. Native observers check CPU support
 before executing feature-dependent forms. Use `obj<32xalign>` or `obj<64xalign>` storage for 256/512-bit operand payloads
