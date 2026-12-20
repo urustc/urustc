@@ -172,6 +172,10 @@ from 16-bit memory. Support packed half-precision `vaddph`, `vmulph`, `vminph`
 and `vmaxph`, including broadcasts from 16-bit memory. `vextractf64x4`
 extracts a 256-bit half from a ZMM register into a YMM register or memory.
 `vpbroadcastw` can also broadcast the low word of a 32-bit general register.
+Use EVEX for `vpdpbusd` at all three vector widths. Accumulate each group
+of four unsigned bytes times signed bytes into a 32-bit lane. The last
+source can be a vector, full-width memory or a broadcast of four bytes
+from memory. Support merging and zeroing masks on the destination.
 For `vcmpps`, a vector result selects VEX and a mask result selects EVEX.
 The mask form takes its width from the first vector source and accepts a
 write mask without zeroing. Static rounding, suppression modifiers and other

@@ -1267,6 +1267,11 @@ pub fn evex_forms() -> &'static [EvexForm] {
             flags: 3,
         },
         EvexForm {
+            form: VexForm!(b"vpdpbusd", L::Nds, 0x50, 2, 1, 0, 7, 0, 0, 0),
+            element_bits: 32,
+            flags: 7,
+        },
+        EvexForm {
             form: VexForm!(b"vaddph", L::Nds, 0x58, 5, 0, 0, 7, 0, 0, 0),
             element_bits: 16,
             flags: 7,

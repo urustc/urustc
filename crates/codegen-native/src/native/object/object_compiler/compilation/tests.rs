@@ -2106,6 +2106,27 @@ fn evex_operand_banks_and_broadcasts_select_the_correct_encoding() {
             "vmaxph xmm3,xmm5,xmm1",
             &[0x62, 0xf5, 0x54, 0x08, 0x5f, 0xd9][..],
         ),
+        // Unprefixed VPDPBUSD defaults to EVEX even for low XMM and YMM registers.
+        (
+            "vpdpbusd xmm1,xmm2,xmm3",
+            &[0x62, 0xf2, 0x6d, 0x08, 0x50, 0xcb][..],
+        ),
+        (
+            "vpdpbusd ymm9,ymm10,ymm11",
+            &[0x62, 0x52, 0x2d, 0x28, 0x50, 0xcb][..],
+        ),
+        (
+            "vpdpbusd zmm0,zmm16,zmm17",
+            &[0x62, 0xb2, 0x7d, 0x40, 0x50, 0xc1][..],
+        ),
+        (
+            "vpdpbusd zmm31{k6}{z},zmm23,zmmword ptr [r8+64]",
+            &[0x62, 0x42, 0x45, 0xc6, 0x50, 0x78, 0x01][..],
+        ),
+        (
+            "vpdpbusd zmm4,zmm5,dword ptr [rsi+8]{1to16}",
+            &[0x62, 0xf2, 0x55, 0x58, 0x50, 0x66, 0x02][..],
+        ),
     ];
     let mut source = String::from(
         r#"declare function @sample() -> void
