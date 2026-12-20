@@ -1,0 +1,18 @@
+# explicit-outcomes
+# The value made, the one read and the one changed share one slot: the only
+# copy left is the one to the caller's object.
+count(copyobj) == 1 in @chain
+count(addr) == 1 in @chain
+has(/copyobj 320x8 %\w+, %out/) in @chain
+# Either source is made in the slot that is read.
+none(copyobj) in @either
+count(addr) == 1 in @either
+count(call @make) == 2 in @either
+# A source that is read again, one that is made again and a destination that
+# is read before the copy each keep their own slot and the copy.
+count(copyobj) == 1 in @kept
+count(addr) == 2 in @kept
+count(copyobj) == 1 in @remade
+count(addr) == 2 in @remade
+count(copyobj) == 1 in @between
+count(addr) == 2 in @between

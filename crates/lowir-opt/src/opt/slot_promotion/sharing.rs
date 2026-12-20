@@ -241,6 +241,7 @@ fn collect_slot_events(
     let num_blocks = context.body.layout.len();
     // 4. Build compact per-block instruction access events and ever_written/has_mut_call.
     let mut accesses: Vec<Access> = Vec::new();
+    let mut moves: Vec<Move> = Vec::new();
     let mut event_spans: Vec<(u32, u16)> = Vec::new();
     let mut block_events: Vec<(u32, u32)> = Vec::new();
     vector::reserve(&mut block_events, num_blocks)?;
@@ -315,6 +316,27 @@ fn collect_slot_events(
                                 },
                             )?;
                         }
+                        // A copy from the start of one slot to the start of
+                        // another is a move when the source is never read
+                        // again: the two can then be one slot.
+                        if let Some((from, 0, _)) = slot_of_val(inst.ops[0], root, off)
+                            && let Some((to, 0, _)) = slot_of_val(inst.ops[1], root, off)
+                            && from != to
+                            && slot_to_cand[from as usize] != u16::MAX
+                            && slot_to_cand[to as usize] != u16::MAX
+                            && accesses.len() as u32 - acc_start == 2
+                        {
+                            vector::push(
+                                &mut moves,
+                                Move {
+                                    event: event_spans.len() as u32,
+                                    copy: i,
+                                    from: slot_to_cand[from as usize],
+                                    to: slot_to_cand[to as usize],
+                                    bytes: inst.immediate as u64,
+                                },
+                            )?;
+                        }
                     }
                     Opcode::ZeroInit => {
                         if let Some((_s, o, _d)) = slot_of_val(inst.ops[0], root, off) {
@@ -364,6 +386,7 @@ fn collect_slot_events(
 
     Ok(SlotEvents {
         accesses,
+        moves,
         event_spans,
         block_events,
         need_kill,
@@ -525,10 +548,68 @@ fn live_slots(
 fn share_compatible_slots(
     context: &mut FunctionContext,
     cands: &[Candidate],
-    meets: &[u64],
+    meets: &mut [u64],
+    joins: &[Move],
     words: usize,
 ) -> Result<bool, BadAlloc> {
     let slot_count = context.body.slots.len();
+    let cand_count = cands.len();
+    // Slots a move joins become one class when nothing else keeps them
+    // apart, the widest move first. A class is placed as one candidate: its
+    // first member is its largest and no less aligned than the others, and
+    // holds the row of everything any member meets.
+    let mut class: Vec<u16> = Vec::new();
+    let mut members: Vec<u64> = Vec::new();
+    if !joins.is_empty() {
+        vector::reserve(&mut class, cand_count)?;
+        for ci in 0..cand_count {
+            vector::push(&mut class, ci as u16)?;
+        }
+        vector::assign(&mut members, cand_count * words, 0u64)?;
+        for ci in 0..cand_count {
+            set_bit(&mut members[ci * words..(ci + 1) * words], ci);
+        }
+        let mut order: Vec<u32> = Vec::new();
+        vector::reserve(&mut order, joins.len())?;
+        for k in 0..joins.len() {
+            vector::push(&mut order, k as u32)?;
+        }
+        order.sort_unstable_by(|&a, &b| {
+            joins[b as usize]
+                .bytes
+                .cmp(&joins[a as usize].bytes)
+                .then_with(|| a.cmp(&b))
+        });
+        for &k in &order {
+            let mv = joins[k as usize];
+            let (x, y) = (class[mv.from as usize], class[mv.to as usize]);
+            if x == y {
+                continue;
+            }
+            let (keep, gone) = if x < y {
+                (x as usize, y as usize)
+            } else {
+                (y as usize, x as usize)
+            };
+            if cands[keep].align < cands[gone].align
+                || !disjoint_slice(
+                    &members[keep * words..(keep + 1) * words],
+                    &meets[gone * words..(gone + 1) * words],
+                )
+            {
+                continue;
+            }
+            for w in 0..words {
+                members[keep * words + w] |= members[gone * words + w];
+                meets[keep * words + w] |= meets[gone * words + w];
+            }
+            for c in class.iter_mut() {
+                if *c as usize == gone {
+                    *c = keep as u16;
+                }
+            }
+        }
+    }
     // 10. Greedy largest-first, tightest-fit coloring.
     #[derive(Clone, Copy)]
     struct Group {
@@ -543,6 +624,9 @@ fn share_compatible_slots(
     let mut merged = 0usize;
 
     for (ci, cand) in cands.iter().enumerate() {
+        if !class.is_empty() && class[ci] as usize != ci {
+            continue;
+        }
         let my_meets = &meets[ci * words..(ci + 1) * words];
         let mut best: Option<usize> = None;
         let mut best_bytes = u64::MAX;
@@ -556,10 +640,10 @@ fn share_compatible_slots(
                 best_bytes = g.bytes;
             }
         }
-        if let Some(gi) = best {
+        let gi = if let Some(gi) = best {
             remap[cand.slot as usize] = cands[groups[gi].leader].slot;
-            set_bit(&mut held_bits[gi * words..(gi + 1) * words], ci);
             merged += 1;
+            gi
         } else {
             let gi = groups.len();
             vector::push(
@@ -571,7 +655,18 @@ fn share_compatible_slots(
                 },
             )?;
             vector::resize(&mut held_bits, (gi + 1) * words, 0u64)?;
-            set_bit(&mut held_bits[gi * words..(gi + 1) * words], ci);
+            gi
+        };
+        set_bit(&mut held_bits[gi * words..(gi + 1) * words], ci);
+        if !class.is_empty() {
+            let leader = cands[groups[gi].leader].slot;
+            for other in ci + 1..cand_count {
+                if class[other] as usize == ci {
+                    remap[cands[other].slot as usize] = leader;
+                    set_bit(&mut held_bits[gi * words..(gi + 1) * words], other);
+                    merged += 1;
+                }
+            }
         }
     }
 
@@ -579,14 +674,37 @@ fn share_compatible_slots(
         return Ok(false);
     }
 
-    // 11. Rewrite slot operands to their group leaders.
+    // A move between two slots that are now one copies nothing.
+    let mut dead: Vec<u8> = Vec::new();
+    for mv in joins {
+        let place = |c: u16| {
+            let slot = cands[c as usize].slot;
+            let mapped = remap[slot as usize];
+            if mapped != kNoId { mapped } else { slot }
+        };
+        if place(mv.from) == place(mv.to) {
+            if dead.is_empty() {
+                vector::assign(&mut dead, context.body.instructions.len(), 0u8)?;
+            }
+            dead[mv.copy as usize] = 1;
+        }
+    }
+
+    // 11. Rewrite slot operands to their group leaders, without the moves
+    // that copy nothing.
     let body = &mut *context.body;
     for at in 0..body.layout.len() {
         let b = body.layout[at];
+        let mut prev = kNoId;
         let mut i = body.blocks[b as usize].first;
         while i != kNoId {
+            let next = body.instructions[i as usize].next;
+            if !dead.is_empty() && dead[i as usize] != 0 {
+                unlink_after(body, b, prev, i);
+                i = next;
+                continue;
+            }
             let inst = &mut body.instructions[i as usize];
-            let next = inst.next;
             let operands = &mut body.operands;
             for_each_operand_mut(operands, inst, |v| {
                 if v.is(ValueKind::Slot) {
@@ -597,6 +715,7 @@ fn share_compatible_slots(
                 }
                 Ok::<(), BadAlloc>(())
             })?;
+            prev = i;
             i = next;
         }
     }
@@ -716,20 +835,24 @@ fn share_compatible_slots(
     }
     Ok(true)
 }
+// The rows of slots that meet, and the moves that do not make their two slots
+// meet.
 fn slot_interference(
     cands: &[Candidate],
     events: &SlotEvents,
     init_in: &[u64],
     live: LiveSlots,
     words: usize,
-) -> Result<Vec<u64>, BadAlloc> {
+) -> Result<(Vec<u64>, Vec<Move>), BadAlloc> {
     let SlotEvents {
         accesses,
+        moves,
         event_spans,
         block_events,
         need_kill,
         ..
     } = events;
+    let mut joins: Vec<Move> = Vec::new();
     let cand_count = cands.len();
     let LiveSlots {
         live_out,
@@ -773,9 +896,30 @@ fn slot_interference(
         for ev_idx in (ev_start..ev_end).rev() {
             let (as_start, as_len) = event_spans[ev_idx as usize];
             let slice = &accesses[as_start as usize..(as_start as usize + as_len as usize)];
+            // A move whose source is not read afterwards does not keep its
+            // two slots apart: in one slot the copy is no copy at all. Each
+            // still meets everything else that is active after it, and the
+            // source meets the destination where that held something before.
+            let mut moved: Option<Move> = None;
+            if !moves.is_empty()
+                && let Ok(at) = moves.binary_search_by_key(&ev_idx, |m| m.event)
+                && !has_bit(&cur_live, moves[at].from as usize)
+            {
+                moved = Some(moves[at]);
+                vector::push(&mut joins, moves[at])?;
+            }
             // Every slot touched by this instruction interferes with active_after and peers.
             for &acc in slice {
                 let m = &mut meets[acc.cand as usize * words..(acc.cand as usize + 1) * words];
+                if let Some(mv) = moved {
+                    let other = if acc.cand == mv.from { mv.to } else { mv.from };
+                    let met = has_bit(m, other as usize);
+                    or_and_slice(m, &cur_live, &cur_init);
+                    if !met {
+                        clear_bit(m, other as usize);
+                    }
+                    continue;
+                }
                 or_and_slice(m, &cur_live, &cur_init);
                 for &peer in slice {
                     set_bit(m, peer.cand as usize);
@@ -852,7 +996,7 @@ fn slot_interference(
         }
     }
 
-    Ok(meets)
+    Ok((meets, joins))
 }
 fn trace_slot_roots(context: &FunctionContext) -> Result<Option<SlotRoots>, BadAlloc> {
     let slot_count = context.body.slots.len();
@@ -1034,8 +1178,19 @@ struct SlotRoots {
     escaped: Vec<u8>,
     touched: Vec<u8>,
 }
+// A block copy from the start of slot `from` to the start of slot `to`, in
+// the order of the events.
+#[derive(Clone, Copy)]
+struct Move {
+    event: u32,
+    copy: InstId,
+    from: u16,
+    to: u16,
+    bytes: u64,
+}
 struct SlotEvents {
     accesses: Vec<Access>,
+    moves: Vec<Move>,
     event_spans: Vec<(u32, u16)>,
     block_events: Vec<(u32, u32)>,
     need_kill: Vec<[u64; 4]>,
@@ -1191,7 +1346,7 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     }
 
     let live = live_slots(context, &cands, &events, &block_to_idx, words)?;
-    let meets = slot_interference(&cands, &events, &init_in, live, words)?;
+    let (mut meets, joins) = slot_interference(&cands, &events, &init_in, live, words)?;
 
-    share_compatible_slots(context, &cands, &meets, words)
+    share_compatible_slots(context, &cands, &mut meets, &joins, words)
 }
