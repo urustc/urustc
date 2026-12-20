@@ -38,7 +38,7 @@ struct TailMergeScratch {
     remap: Vec<BlockId>,
     inst_offsets: Vec<u32>,
     inst_ids: Vec<InstId>,
-    keyed: Vec<(TermKey, BlockId)>,
+    keyed: Vec<(TermKey, u32)>, // key and position in body.layout
     pending: Vec<(TempId, TempId)>,
     reps: Vec<BlockId>,
     live: Vec<BlockId>,
@@ -739,7 +739,7 @@ pub fn tail_merge(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
             scratch.keyed.clear();
             {
                 let body = &*context.body;
-                for &b in &body.layout {
+                for (position, &b) in body.layout.iter().enumerate() {
                     let s = scratch.inst_offsets[b as usize * 2];
                     let e = scratch.inst_offsets[b as usize * 2 + 1];
                     if b == entry
@@ -752,7 +752,10 @@ pub fn tail_merge(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
                     let Some(key) = term_key(body, b, &scratch.def_block) else {
                         continue;
                     };
-                    vector::push(&mut scratch.keyed, (key, b))?;
+                    // Forward references can change block IDs when LowIR is read
+                    // back. Keep the first matching tail in layout order so its
+                    // debug locations survive both compilation paths.
+                    vector::push(&mut scratch.keyed, (key, position as u32))?;
                 }
             }
             if scratch.keyed.len() < 2 {
@@ -849,7 +852,7 @@ fn merge_whole_blocks(
             if g_end - g_start >= 2 {
                 scratch.reps.clear();
                 for idx in g_start..g_end {
-                    let b = scratch.keyed[idx].1;
+                    let b = body.layout[scratch.keyed[idx].1 as usize];
                     if scratch.dead[b as usize] != 0 || scratch.touched[b as usize] != 0 {
                         continue;
                     }
@@ -953,7 +956,7 @@ fn plan_suffix_splits(
             if g_end - g_start >= 2 {
                 scratch.live.clear();
                 for idx in g_start..g_end {
-                    let b = scratch.keyed[idx].1;
+                    let b = body.layout[scratch.keyed[idx].1 as usize];
                     if scratch.dead[b as usize] == 0 && scratch.touched[b as usize] == 0 {
                         vector::push(&mut scratch.live, b)?;
                     }
