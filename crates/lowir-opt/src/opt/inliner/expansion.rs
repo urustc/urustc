@@ -1804,11 +1804,16 @@ impl<
                 crate::compat::cpp_try!(vector::push(&mut self.folded_constants_, constant));
             }
         }
-        let mut e = self.folded_first_[g as usize];
-        while e != kNoId {
-            let entry = self.folded_entries_[e as usize];
-            let made = entry.first as usize..(entry.first as usize + entry.count as usize);
-            if self.folded_constants_[made] == self.folded_constants_[first..] {
+        let cap = if hint { kFoldedHintCap } else { kFoldedCap };
+        match fold_cache::lookup(
+            &self.folded_entries_,
+            self.folded_first_[g as usize],
+            &self.folded_constants_,
+            first,
+            cap,
+            self.options_.level,
+        ) {
+            fold_cache::Lookup::Hit(entry) => {
                 self.folded_constants_.truncate(first);
                 if entry.copy == kNoId
                     || u64::from(entry.size) > self.folded_budget_
@@ -1819,7 +1824,13 @@ impl<
                 self.folded_budget_ = self.folded_budget_.wrapping_sub(u64::from(entry.size));
                 return Ok(entry.copy);
             }
-            e = entry.next;
+            fold_cache::Lookup::Skip => {
+                // Charge each distinct skipped key once against the existing
+                // limit, without cloning and simplifying the body again.
+                self.remember_fold(g, first, kNoId, 0, false)?;
+                return Ok(kNoId);
+            }
+            fold_cache::Lookup::Miss => {}
         }
         // std::to_string on uint32 and string concatenation use the existing
         // byte-string small-string storage; the decimal buffer is stack-only.
@@ -1916,22 +1927,17 @@ impl<
         ));
         let folded = shape_of::<false>(self.program_, copy, self.nounwind_, None);
         let folded = crate::compat::cpp_try!(folded);
-        let cap = if hint { kFoldedHintCap } else { kFoldedCap };
         let usable = !folded.eh && !folded.r#unsafe && folded.size <= cap;
         if !usable {
             self.release(copy);
-            self.folded_failures_[g as usize] = self.folded_failures_[g as usize].wrapping_add(1);
         }
-        let entry = FoldedEntry {
-            next: self.folded_first_[g as usize],
-            first: first as u32,
-            count: (self.folded_constants_.len() - first) as u32,
-            copy: if usable { copy } else { kNoId },
-            size: folded.size,
-            unwinds: folded.unwinds,
-        };
-        self.folded_first_[g as usize] = self.folded_entries_.len() as u32;
-        crate::compat::cpp_try!(vector::push(&mut self.folded_entries_, entry));
+        self.remember_fold(
+            g,
+            first,
+            if usable { copy } else { kNoId },
+            folded.size,
+            folded.unwinds,
+        )?;
         if !usable
             || u64::from(folded.size) > self.folded_budget_
             || (handler_code && folded.unwinds)
@@ -3131,6 +3137,8 @@ pub fn run_source_inline_wave(
 
 #[path = "expansion/call_expansion.rs"]
 mod call_expansion;
+#[path = "expansion/fold_cache.rs"]
+mod fold_cache;
 #[path = "expansion/slot_cost.rs"]
 mod slot_cost;
 use call_expansion::{
