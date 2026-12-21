@@ -8,7 +8,7 @@ An asterisk marks a result at least 10 commits behind main, or outside its histo
 |---|---|---|---|---|---|---|
 | Public programs | EPYC | AMD EPYC 7763 64-Core Processor | [`26ca4594d`](https://github.com/urustc/urustc/commit/26ca4594d6efae92be6e21481565455eae8d265a) | 2026-12-21T03:52:46Z | 1 commits | [Results](epyc/report.md) |
 | cppgm | EPYC | AMD EPYC 7763 64-Core Processor | [`26ca4594d`](https://github.com/urustc/urustc/commit/26ca4594d6efae92be6e21481565455eae8d265a) | 2026-12-21T03:52:46Z | 1 commits | [Results](epyc/self-build.md) |
-| index-cpp | EPYC | AMD EPYC 7763 64-Core Processor | [`26ca4594d`](https://github.com/urustc/urustc/commit/26ca4594d6efae92be6e21481565455eae8d265a) | 2026-12-21T03:52:46Z | 1 commits | [Results](index-cpp/epyc/report.md) |
+| index-cpp | EPYC | AMD EPYC 7763 64-Core Processor | [`f854074f0`](https://github.com/urustc/urustc/commit/f854074f08eac9fdf9ad7473b6989694245accc1) | 2026-12-21T04:19:52Z | 0 commits | [Results](index-cpp/epyc/report.md) |
 | simdjson | EPYC | AMD EPYC 7763 64-Core Processor | [`f16d89ba7`](https://github.com/urustc/urustc/commit/f16d89ba783d193c86089b79e6b1f193ac8789ac) | 2026-12-20T22:01:55Z | 2 commits | [Results](simdjson/epyc/report.md) |
 | godot | EPYC | AMD EPYC 7763 64-Core Processor | [`f16d89ba7`](https://github.com/urustc/urustc/commit/f16d89ba783d193c86089b79e6b1f193ac8789ac) | 2026-12-20T22:01:55Z | 2 commits | [Results](godot/epyc/report.md) |
 | boost/o3 | EPYC | AMD EPYC 7763 64-Core Processor | [`26ca4594d`](https://github.com/urustc/urustc/commit/26ca4594d6efae92be6e21481565455eae8d265a) | 2026-12-21T03:52:46Z | 1 commits | [Results](boost/o3/epyc/report.md) |
