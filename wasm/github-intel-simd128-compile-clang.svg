@@ -1,5 +1,5 @@
-<svg data-original-label="Wasm simd128 compile vs Clang; Intel(R) Xeon(R) 6975P-C; revision f16d89ba783d193c86089b79e6b1f193ac8789ac" data-original-message="7.76×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm simd128 compile vs Clang; Intel(R) Xeon(R) 6975P-C; revision f16d89ba783d193c86089b79e6b1f193ac8789ac; measured f16d89ba783d193c86089b79e6b1f193ac8789ac; 0 commits behind main: 7.76×">
-  <title>Wasm simd128 compile vs Clang; Intel(R) Xeon(R) 6975P-C; revision f16d89ba783d193c86089b79e6b1f193ac8789ac; measured f16d89ba783d193c86089b79e6b1f193ac8789ac; 0 commits behind main: 7.76×</title>
+<svg data-original-label="Wasm simd128 compile vs Clang; Intel(R) Xeon(R) 6975P-C; revision f16d89ba783d193c86089b79e6b1f193ac8789ac" data-original-message="7.76×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Wasm simd128 compile vs Clang; Intel(R) Xeon(R) 6975P-C; revision f16d89ba783d193c86089b79e6b1f193ac8789ac; measured f16d89ba783d193c86089b79e6b1f193ac8789ac; 1 commits behind main: 7.76×">
+  <title>Wasm simd128 compile vs Clang; Intel(R) Xeon(R) 6975P-C; revision f16d89ba783d193c86089b79e6b1f193ac8789ac; measured f16d89ba783d193c86089b79e6b1f193ac8789ac; 1 commits behind main: 7.76×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
