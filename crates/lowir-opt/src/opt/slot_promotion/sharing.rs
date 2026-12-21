@@ -915,7 +915,8 @@ fn share_compatible_slots(
     }
 
     // Recoloring unrelated temporaries in cleanup-heavy functions can
-    // make stack accesses more expensive. Require a copy to disappear.
+    // make stack accesses more expensive. Outside result forwarding,
+    // require a copy to disappear.
     if require_move && dead.is_empty() {
         return Ok(false);
     }
@@ -1435,13 +1436,23 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     }
     let mut has_eh = false;
     let mut has_copy = false;
+    let mut copies_result = false;
     {
         let body = &*context.body;
         for &b in &body.layout {
             let mut i = body.blocks[b as usize].first;
             while i != kNoId {
                 let inst = &body.instructions[i as usize];
-                has_copy |= inst.op == Opcode::CopyObject;
+                if inst.op == Opcode::CopyObject {
+                    has_copy = true;
+                    if inst.ops[1] == Value::temp(0)
+                        && inst.immediate > 0
+                        && exclusive_result_bytes(context.program(), context.symbol)
+                            == inst.immediate as u64
+                    {
+                        copies_result = true;
+                    }
+                }
                 if is_eh_instruction(inst.op) {
                     has_eh = true;
                 } else if matches!(
@@ -1462,6 +1473,9 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     if has_eh && !has_copy {
         return Ok(false);
     }
+    // A whole copy to an exclusive result can disappear in the following
+    // return-slot pass, after sharing has combined the source slots.
+    let require_move = has_eh && !copies_result;
     let Some(roots) = trace_slot_roots(context)? else {
         return Ok(false);
     };
@@ -1537,7 +1551,7 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
         eh.as_ref(),
         words,
     )?;
-    if has_eh && events.moves.is_empty() {
+    if require_move && events.moves.is_empty() {
         return Ok(false);
     }
     let gen_init = &events.gen_init;
@@ -1611,8 +1625,8 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     let live = live_slots(context, &cands, &events, &block_to_idx, eh.as_ref(), words)?;
     let (mut meets, joins) = slot_interference(&cands, &events, &init_in, live, words)?;
 
-    if has_eh && joins.is_empty() {
+    if require_move && joins.is_empty() {
         return Ok(false);
     }
-    share_compatible_slots(context, &cands, &mut meets, &joins, words, has_eh)
+    share_compatible_slots(context, &cands, &mut meets, &joins, words, require_move)
 }
