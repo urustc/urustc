@@ -396,3 +396,183 @@ pub fn record_nounwind_calls(
     }
     Ok(())
 }
+
+const kMaxEhStackNodes: usize = 256;
+const kMaxEhStackDepth: u8 = 16;
+
+#[derive(Clone, Copy)]
+pub struct EhStackNode {
+    pub handler: BlockId,
+    pub parent: u32,
+    pub is_try: bool,
+    pub inside: bool,
+    depth: u8,
+}
+
+pub struct EhStacks {
+    pub entry: Vec<u32>,
+    pub nodes: Vec<EhStackNode>,
+    pub handler_edges: Vec<(BlockId, BlockId)>,
+}
+
+fn push_eh_stack(
+    nodes: &mut Vec<EhStackNode>,
+    handler: BlockId,
+    parent: u32,
+    is_try: bool,
+    inside: bool,
+) -> Result<Option<u32>, BadAlloc> {
+    let depth = nodes[parent as usize].depth.saturating_add(1);
+    if depth > kMaxEhStackDepth {
+        return Ok(None);
+    }
+    for (idx, n) in nodes.iter().enumerate().skip(1) {
+        if n.handler == handler && n.parent == parent && n.is_try == is_try && n.inside == inside {
+            return Ok(Some(idx as u32));
+        }
+    }
+    if nodes.len() >= kMaxEhStackNodes {
+        return Ok(None);
+    }
+    vector::push(
+        nodes,
+        EhStackNode {
+            handler,
+            parent,
+            is_try,
+            inside,
+            depth,
+        },
+    )?;
+    Ok(Some((nodes.len() - 1) as u32))
+}
+
+pub fn step_eh_stack(nodes: &[EhStackNode], stack: u32, inst: &Instruction) -> u32 {
+    match inst.op {
+        Opcode::EhTry | Opcode::EhCleanup if inst.ops[0].is(ValueKind::Block) => {
+            let h = inst.ops[0].index;
+            let is_try = inst.op == Opcode::EhTry;
+            for (idx, n) in nodes.iter().enumerate().skip(1) {
+                if n.handler == h && n.parent == stack && n.is_try == is_try && !n.inside {
+                    return idx as u32;
+                }
+            }
+            stack
+        }
+        Opcode::EhEnd if stack != 0 => nodes[stack as usize].parent,
+        _ => stack,
+    }
+}
+
+pub fn collect_eh_stacks(
+    program: &Program,
+    body: &FunctionBody,
+    cfg: &Cfg,
+) -> Result<Option<EhStacks>, BadAlloc> {
+    if cfg.handler.is_empty() || body.layout.is_empty() {
+        return Ok(Some(EhStacks {
+            entry: Vec::new(),
+            nodes: Vec::new(),
+            handler_edges: Vec::new(),
+        }));
+    }
+    let mut nodes = Vec::new();
+    vector::push(
+        &mut nodes,
+        EhStackNode {
+            handler: kNoId,
+            parent: 0,
+            is_try: false,
+            inside: false,
+            depth: 0,
+        },
+    )?;
+    let mut entry = Vec::new();
+    vector::assign(&mut entry, body.blocks.len(), kNoId)?;
+    let mut handler_edges = Vec::new();
+    let mut work = Vec::new();
+    let root = body.layout[0];
+    entry[root as usize] = 0;
+    vector::push(&mut work, root)?;
+    let succ_first = cfg.succ.offsets();
+    let succ_targets = cfg.succ.targets();
+    while let Some(b) = work.pop() {
+        let mut stack = entry[b as usize];
+        let mut i = body.blocks[b as usize].first;
+        while i != kNoId {
+            let inst = &body.instructions[i as usize];
+            match inst.op {
+                Opcode::EhTry | Opcode::EhCleanup if inst.ops[0].is(ValueKind::Block) => {
+                    let Some(next) = push_eh_stack(
+                        &mut nodes,
+                        inst.ops[0].index,
+                        stack,
+                        inst.op == Opcode::EhTry,
+                        false,
+                    )?
+                    else {
+                        return Ok(None);
+                    };
+                    stack = next;
+                }
+                Opcode::EhEnd => {
+                    if stack == 0 {
+                        return Ok(None);
+                    }
+                    stack = nodes[stack as usize].parent;
+                }
+                Opcode::EhCleanup | Opcode::EhCatch | Opcode::EhCatchAll | Opcode::EhFilter => {}
+                _ if may_unwind(program, inst) => {
+                    let mut k = stack;
+                    while k != 0 {
+                        let node = nodes[k as usize];
+                        if !node.inside {
+                            vector::push(&mut handler_edges, (b, node.handler))?;
+                            let h_stack = if node.is_try {
+                                node.parent
+                            } else {
+                                let Some(hs) = push_eh_stack(
+                                    &mut nodes,
+                                    node.handler,
+                                    node.parent,
+                                    false,
+                                    true,
+                                )?
+                                else {
+                                    return Ok(None);
+                                };
+                                hs
+                            };
+                            let cur = entry[node.handler as usize];
+                            if cur == kNoId {
+                                entry[node.handler as usize] = h_stack;
+                                vector::push(&mut work, node.handler)?;
+                            } else if cur != h_stack {
+                                return Ok(None);
+                            }
+                        }
+                        k = node.parent;
+                    }
+                }
+                _ => {}
+            }
+            i = inst.next;
+        }
+        for &s in
+            &succ_targets[succ_first[b as usize] as usize..succ_first[b as usize + 1] as usize]
+        {
+            let cur = entry[s as usize];
+            if cur == kNoId {
+                entry[s as usize] = stack;
+                vector::push(&mut work, s)?;
+            } else if cur != stack {
+                return Ok(None);
+            }
+        }
+    }
+    Ok(Some(EhStacks {
+        entry,
+        nodes,
+        handler_edges,
+    }))
+}

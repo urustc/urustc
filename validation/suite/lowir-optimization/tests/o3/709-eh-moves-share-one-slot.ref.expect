@@ -1,0 +1,11 @@
+# explicit-outcomes
+# Moves across cleanup regions collapse into one slot with no copy left.
+none(copyobj) in @eh_chain
+count(addr) == 2 in @eh_chain
+none(copyobj) in @eh_dead_after_throw
+count(addr) == 1 in @eh_dead_after_throw
+# Slots live in a cleanup handler stay separate from mutated or overwritten
+# peers.
+count(copyobj) == 1 in @eh_handler_reads_source
+count(addr) == 2 in @eh_handler_reads_source
+count(addr) == 2 in @eh_overwritten_after_throw

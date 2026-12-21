@@ -1,3 +1,4 @@
+use super::super::eh_regions_cpp::{EhStacks, collect_eh_stacks, step_eh_stack};
 use super::super::function_ir_h::*;
 use super::super::lowir_instruction_h::*;
 use super::super::lowir_program_h::*;
@@ -10,6 +11,146 @@ const kBitsetBudget: usize = 1 << 18;
 const kMaxDataflowSweeps: usize = 32;
 const kMixedRoot: u32 = u32::MAX - 1;
 const kMaxByteMaskSize: u64 = 256;
+
+struct EhInfo {
+    stacks: EhStacks,
+    handler_preds_first: Vec<u32>,
+    handler_preds: Vec<u32>,
+    block_has_throws: Vec<u8>,
+}
+
+#[derive(Clone, Copy)]
+struct ThrowEvent {
+    event: u32,
+    first: u32,
+    count: u16,
+}
+
+fn collect_eh_info(
+    context: &FunctionContext,
+    block_to_idx: &[u32],
+) -> Result<Option<EhInfo>, BadAlloc> {
+    let body = &*context.body;
+    let Some(stacks) = collect_eh_stacks(context.program(), body, &context.cfg)? else {
+        return Ok(None);
+    };
+    let num_blocks = body.layout.len();
+    let mut block_has_throws = Vec::new();
+    vector::assign(&mut block_has_throws, num_blocks, 0u8)?;
+    let mut edges: Vec<(u32, u32)> = Vec::new();
+    for &(from_b, to_b) in &stacks.handler_edges {
+        let fi = block_to_idx[from_b as usize];
+        let ti = block_to_idx[to_b as usize];
+        if fi == kNoId || ti == kNoId {
+            return Ok(None);
+        }
+        block_has_throws[fi as usize] = 1;
+        vector::push(&mut edges, (fi, ti))?;
+    }
+    edges.sort_unstable_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    edges.dedup();
+    let mut handler_preds_first = Vec::new();
+    let mut handler_preds = Vec::new();
+    vector::assign(&mut handler_preds_first, num_blocks + 1, 0u32)?;
+    vector::reserve(&mut handler_preds, edges.len())?;
+    for &(_from, to) in &edges {
+        handler_preds_first[to as usize + 1] += 1;
+    }
+    for hi in 0..num_blocks {
+        handler_preds_first[hi + 1] += handler_preds_first[hi];
+    }
+    for &(from, _to) in &edges {
+        vector::push(&mut handler_preds, from)?;
+    }
+    Ok(Some(EhInfo {
+        stacks,
+        handler_preds_first,
+        handler_preds,
+        block_has_throws,
+    }))
+}
+
+fn next_stamp(stamp: &mut u32, touched_stamp: &mut [u32]) {
+    *stamp = stamp.wrapping_add(1);
+    if *stamp == 0 {
+        touched_stamp.fill(0);
+        *stamp = 1;
+    }
+}
+
+impl SlotEvents {
+    fn handlers_at(&self, event: u32) -> &[u32] {
+        if self.throws.is_empty() {
+            return &[];
+        }
+        let Ok(at) = self.throws.binary_search_by_key(&event, |t| t.event) else {
+            return &[];
+        };
+        let t = self.throws[at];
+        &self.throw_handlers[t.first as usize..t.first as usize + t.count as usize]
+    }
+}
+
+fn add_handler_liveness(live: &mut [u64], live_in: &[u64], handlers: &[u32]) {
+    let words = live.len();
+    for &hi in handlers {
+        let hbase = hi as usize * words;
+        for w in 0..words {
+            live[w] |= live_in[hbase + w];
+        }
+    }
+}
+
+// Transfer over the normal edge. A call that initializes a result on success
+// may throw before writing any of it. Join the handler's live set afterwards.
+#[inline]
+fn step_slot_liveness(
+    cands: &[Candidate],
+    need_kill: &[[u64; 4]],
+    slice: &[Access],
+    live: &mut [u64],
+    killed_since_use: &mut [[u64; 4]],
+    touched_stamp: &mut [u32],
+    stamp: u32,
+) {
+    for &acc in slice {
+        if let AccessKind::Write { off: wo, bytes } = acc.kind {
+            let c = acc.cand as usize;
+            let also_read = slice
+                .iter()
+                .any(|a| a.cand == acc.cand && !matches!(a.kind, AccessKind::Write { .. }));
+            if also_read {
+                continue;
+            }
+            if touched_stamp[c] != stamp {
+                touched_stamp[c] = stamp;
+                killed_since_use[c] = [0u64; 4];
+            }
+            if cands[c].bytes <= kMaxByteMaskSize {
+                if wo >= 0 {
+                    mask_or(
+                        &mut killed_since_use[c],
+                        byte_mask(wo as u64, bytes, cands[c].bytes),
+                    );
+                    let nk = need_kill[c];
+                    if mask_nonzero(nk) && mask_covers(killed_since_use[c], nk) {
+                        clear_bit(live, c);
+                    }
+                }
+            } else if wo == 0 && bytes >= cands[c].bytes {
+                clear_bit(live, c);
+            }
+        }
+    }
+    for &acc in slice {
+        if matches!(acc.kind, AccessKind::Read | AccessKind::MutCall) {
+            let c = acc.cand as usize;
+            touched_stamp[c] = stamp;
+            killed_since_use[c] = [0u64; 4];
+            set_bit(live, c);
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Candidate {
@@ -193,7 +334,7 @@ fn classify_call_access(
             _ => AccessKind::MutCall,
         };
     }
-    if !inst.ops[0].is(ValueKind::Symbol) || inst.flags & IF_SIGNATURE.0 != 0 {
+    if !matching_direct_call(program, inst) {
         return AccessKind::MutCall;
     }
     let sym_id = inst.ops[0].index;
@@ -234,6 +375,8 @@ fn collect_slot_events(
     cands: &[Candidate],
     slot_to_cand: &[u16],
     roots: &SlotRoots,
+    block_to_idx: &[u32],
+    eh: Option<&EhInfo>,
     words: usize,
 ) -> Result<SlotEvents, BadAlloc> {
     let SlotRoots { root, off, .. } = roots;
@@ -242,6 +385,8 @@ fn collect_slot_events(
     // 4. Build compact per-block instruction access events and ever_written/has_mut_call.
     let mut accesses: Vec<Access> = Vec::new();
     let mut moves: Vec<Move> = Vec::new();
+    let mut throws: Vec<ThrowEvent> = Vec::new();
+    let mut throw_handlers: Vec<u32> = Vec::new();
     let mut event_spans: Vec<(u32, u16)> = Vec::new();
     let mut block_events: Vec<(u32, u32)> = Vec::new();
     vector::reserve(&mut block_events, num_blocks)?;
@@ -258,9 +403,21 @@ fn collect_slot_events(
         for (bi, &b) in body.layout.iter().enumerate() {
             let ev_start = event_spans.len() as u32;
             let gen_slice = &mut gen_init[bi * words..(bi + 1) * words];
+            let mut eh_stack = eh.map_or(kNoId, |info| {
+                if info.stacks.entry.is_empty() {
+                    kNoId
+                } else {
+                    info.stacks.entry[b as usize]
+                }
+            });
             let mut i = body.blocks[b as usize].first;
             while i != kNoId {
                 let inst = &body.instructions[i as usize];
+                if let Some(info) = eh
+                    && eh_stack != kNoId
+                {
+                    eh_stack = step_eh_stack(&info.stacks.nodes, eh_stack, inst);
+                }
                 let acc_start = accesses.len() as u32;
                 let mut record = |v: Value, kind: AccessKind| -> Result<(), BadAlloc> {
                     let Some((s, _o, _direct)) = slot_of_val(v, root, off) else {
@@ -362,8 +519,40 @@ fn collect_slot_events(
                     }
                     _ => {}
                 }
+                let mut has_throw = false;
+                if let Some(info) = eh
+                    && eh_stack != kNoId
+                    && eh_stack != 0
+                    && !is_eh_instruction(inst.op)
+                    && may_unwind(program, inst)
+                {
+                    let h_first = throw_handlers.len() as u32;
+                    let mut k = eh_stack;
+                    while k != 0 {
+                        let node = info.stacks.nodes[k as usize];
+                        if !node.inside {
+                            let hi = block_to_idx[node.handler as usize];
+                            if hi != kNoId {
+                                vector::push(&mut throw_handlers, hi)?;
+                            }
+                        }
+                        k = node.parent;
+                    }
+                    let h_count = (throw_handlers.len() as u32) - h_first;
+                    if h_count > 0 {
+                        vector::push(
+                            &mut throws,
+                            ThrowEvent {
+                                event: event_spans.len() as u32,
+                                first: h_first,
+                                count: h_count as u16,
+                            },
+                        )?;
+                        has_throw = true;
+                    }
+                }
                 let acc_len = (accesses.len() as u32) - acc_start;
-                if acc_len > 0 {
+                if acc_len > 0 || has_throw {
                     vector::push(&mut event_spans, (acc_start, acc_len as u16))?;
                 }
                 i = inst.next;
@@ -387,6 +576,8 @@ fn collect_slot_events(
     Ok(SlotEvents {
         accesses,
         moves,
+        throws,
+        throw_handlers,
         event_spans,
         block_events,
         need_kill,
@@ -398,6 +589,7 @@ fn live_slots(
     cands: &[Candidate],
     events: &SlotEvents,
     block_to_idx: &[u32],
+    eh: Option<&EhInfo>,
     words: usize,
 ) -> Result<LiveSlots, BadAlloc> {
     let SlotEvents {
@@ -423,14 +615,10 @@ fn live_slots(
     let mut stamp = 0u32;
 
     for (bi, &(ev_start, ev_end)) in block_events.iter().enumerate() {
-        if ev_start == ev_end {
+        if ev_start == ev_end || eh.is_some_and(|info| info.block_has_throws[bi] != 0) {
             continue;
         }
-        stamp = stamp.wrapping_add(1);
-        if stamp == 0 {
-            touched_stamp.fill(0);
-            stamp = 1;
-        }
+        next_stamp(&mut stamp, &mut touched_stamp);
         let u_slice = &mut use_b[bi * words..(bi + 1) * words];
         let k_slice = &mut kill_b[bi * words..(bi + 1) * words];
         for ev_idx in (ev_start..ev_end).rev() {
@@ -492,6 +680,10 @@ fn live_slots(
     let mut live_out = Vec::new();
     vector::assign_copy(&mut live_in, &use_b)?;
     vector::assign(&mut live_out, num_blocks * words, 0u64)?;
+    let mut scratch_live = Vec::new();
+    if eh.is_some() {
+        vector::assign(&mut scratch_live, words, 0u64)?;
+    }
     {
         let cfg = &context.cfg;
         let succ_first = cfg.succ.offsets();
@@ -519,11 +711,41 @@ fn live_slots(
                         }
                     }
                 }
-                for w in 0..words {
-                    let next_in = use_b[base + w] | (live_out[base + w] & !kill_b[base + w]);
-                    if next_in != live_in[base + w] {
-                        live_in[base + w] = next_in;
-                        any_change = true;
+                if eh.is_some_and(|info| info.block_has_throws[bi] != 0) {
+                    let (ev_start, ev_end) = block_events[bi];
+                    scratch_live.copy_from_slice(&live_out[base..base + words]);
+                    next_stamp(&mut stamp, &mut touched_stamp);
+                    for ev_idx in (ev_start..ev_end).rev() {
+                        let (start, len) = event_spans[ev_idx as usize];
+                        let slice = &accesses[start as usize..start as usize + len as usize];
+                        step_slot_liveness(
+                            cands,
+                            need_kill,
+                            slice,
+                            &mut scratch_live,
+                            &mut killed_since_use,
+                            &mut touched_stamp,
+                            stamp,
+                        );
+                        let handlers = events.handlers_at(ev_idx);
+                        if !handlers.is_empty() {
+                            add_handler_liveness(&mut scratch_live, &live_in, handlers);
+                            next_stamp(&mut stamp, &mut touched_stamp);
+                        }
+                    }
+                    for w in 0..words {
+                        if scratch_live[w] != live_in[base + w] {
+                            live_in[base + w] = scratch_live[w];
+                            any_change = true;
+                        }
+                    }
+                } else {
+                    for w in 0..words {
+                        let next_in = use_b[base + w] | (live_out[base + w] & !kill_b[base + w]);
+                        if next_in != live_in[base + w] {
+                            live_in[base + w] = next_in;
+                            any_change = true;
+                        }
                     }
                 }
             }
@@ -539,6 +761,7 @@ fn live_slots(
     }
 
     Ok(LiveSlots {
+        live_in,
         live_out,
         killed_since_use,
         touched_stamp,
@@ -866,6 +1089,7 @@ fn slot_interference(
     let mut joins: Vec<Move> = Vec::new();
     let cand_count = cands.len();
     let LiveSlots {
+        live_in,
         live_out,
         mut killed_since_use,
         mut touched_stamp,
@@ -899,12 +1123,14 @@ fn slot_interference(
             }
         }
         cur_live.copy_from_slice(&live_out[base..base + words]);
-        stamp = stamp.wrapping_add(1);
-        if stamp == 0 {
-            touched_stamp.fill(0);
-            stamp = 1;
-        }
+        next_stamp(&mut stamp, &mut touched_stamp);
         for ev_idx in (ev_start..ev_end).rev() {
+            let handlers = events.handlers_at(ev_idx);
+            // A write can take place before the unwind, so the destination
+            // must also interfere with every slot live in a handler.
+            if !handlers.is_empty() {
+                add_handler_liveness(&mut cur_live, &live_in, handlers);
+            }
             let (as_start, as_len) = event_spans[ev_idx as usize];
             let slice = &accesses[as_start as usize..(as_start as usize + as_len as usize)];
             // A move whose source is not read afterwards does not keep its
@@ -936,43 +1162,18 @@ fn slot_interference(
                     set_bit(m, peer.cand as usize);
                 }
             }
-            // Step cur_live backward across this instruction.
-            for &acc in slice {
-                if let AccessKind::Write { off: wo, bytes } = acc.kind {
-                    let c = acc.cand as usize;
-                    let also_read = slice
-                        .iter()
-                        .any(|a| a.cand == acc.cand && !matches!(a.kind, AccessKind::Write { .. }));
-                    if also_read {
-                        continue;
-                    }
-                    if touched_stamp[c] != stamp {
-                        touched_stamp[c] = stamp;
-                        killed_since_use[c] = [0u64; 4];
-                    }
-                    if cands[c].bytes <= kMaxByteMaskSize {
-                        if wo >= 0 {
-                            mask_or(
-                                &mut killed_since_use[c],
-                                byte_mask(wo as u64, bytes, cands[c].bytes),
-                            );
-                            let nk = need_kill[c];
-                            if mask_nonzero(nk) && mask_covers(killed_since_use[c], nk) {
-                                clear_bit(&mut cur_live, c);
-                            }
-                        }
-                    } else if wo == 0 && bytes >= cands[c].bytes {
-                        clear_bit(&mut cur_live, c);
-                    }
-                }
-            }
-            for &acc in slice {
-                if matches!(acc.kind, AccessKind::Read | AccessKind::MutCall) {
-                    let c = acc.cand as usize;
-                    touched_stamp[c] = stamp;
-                    killed_since_use[c] = [0u64; 4];
-                    set_bit(&mut cur_live, c);
-                }
+            step_slot_liveness(
+                cands,
+                need_kill,
+                slice,
+                &mut cur_live,
+                &mut killed_since_use,
+                &mut touched_stamp,
+                stamp,
+            );
+            if !handlers.is_empty() {
+                add_handler_liveness(&mut cur_live, &live_in, handlers);
+                next_stamp(&mut stamp, &mut touched_stamp);
             }
             // Step cur_init backward from init_after(ev_idx) to init_before(ev_idx).
             while let Some(&(ev, c)) = clears_init.last() {
@@ -1202,12 +1403,15 @@ struct Move {
 struct SlotEvents {
     accesses: Vec<Access>,
     moves: Vec<Move>,
+    throws: Vec<ThrowEvent>,
+    throw_handlers: Vec<u32>,
     event_spans: Vec<(u32, u16)>,
     block_events: Vec<(u32, u32)>,
     need_kill: Vec<[u64; 4]>,
     gen_init: Vec<u64>,
 }
 struct LiveSlots {
+    live_in: Vec<u64>,
     live_out: Vec<u64>,
     killed_since_use: Vec<[u64; 4]>,
     touched_stamp: Vec<u32>,
@@ -1222,22 +1426,23 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     {
         return Ok(false);
     }
+    let mut has_eh = false;
     {
         let body = &*context.body;
         for &b in &body.layout {
             let mut i = body.blocks[b as usize].first;
             while i != kNoId {
                 let inst = &body.instructions[i as usize];
-                if is_eh_instruction(inst.op)
-                    || matches!(
-                        inst.op,
-                        Opcode::FrameAddress
-                            | Opcode::VaStart
-                            | Opcode::VaArg
-                            | Opcode::Asm
-                            | Opcode::StackAlloc
-                    )
-                {
+                if is_eh_instruction(inst.op) {
+                    has_eh = true;
+                } else if matches!(
+                    inst.op,
+                    Opcode::FrameAddress
+                        | Opcode::VaStart
+                        | Opcode::VaArg
+                        | Opcode::Asm
+                        | Opcode::StackAlloc
+                ) {
                     return Ok(false);
                 }
                 i = inst.next;
@@ -1295,8 +1500,6 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
         slot_to_cand[c.slot as usize] = ci as u16;
     }
 
-    let events = collect_slot_events(context, &cands, &slot_to_cand, &roots, words)?;
-    let gen_init = &events.gen_init;
     // 5. Build CFG and map BlockId -> layout index.
     context.ensure_cfg_light()?;
     let mut block_to_idx = Vec::new();
@@ -1304,6 +1507,25 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     for (bi, &b) in context.body.layout.iter().enumerate() {
         block_to_idx[b as usize] = bi as u32;
     }
+    let eh = if has_eh {
+        let Some(info) = collect_eh_info(context, &block_to_idx)? else {
+            return Ok(false);
+        };
+        Some(info)
+    } else {
+        None
+    };
+
+    let events = collect_slot_events(
+        context,
+        &cands,
+        &slot_to_cand,
+        &roots,
+        &block_to_idx,
+        eh.as_ref(),
+        words,
+    )?;
+    let gen_init = &events.gen_init;
 
     // 6. Forward may-be-initialized dataflow.
     let mut init_in = Vec::new();
@@ -1337,6 +1559,21 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
                         }
                     }
                 }
+                if let Some(info) = eh.as_ref() {
+                    let hrange = info.handler_preds_first[bi] as usize
+                        ..info.handler_preds_first[bi + 1] as usize;
+                    for &pi in &info.handler_preds[hrange] {
+                        let pbase = pi as usize * words;
+                        for w in 0..words {
+                            let before = init_in[base + w];
+                            let after = before | init_out[pbase + w];
+                            if after != before {
+                                init_in[base + w] = after;
+                                any_change = true;
+                            }
+                        }
+                    }
+                }
                 for w in 0..words {
                     let out = init_in[base + w] | gen_init[base + w];
                     if out != init_out[base + w] {
@@ -1356,7 +1593,7 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
         }
     }
 
-    let live = live_slots(context, &cands, &events, &block_to_idx, words)?;
+    let live = live_slots(context, &cands, &events, &block_to_idx, eh.as_ref(), words)?;
     let (mut meets, joins) = slot_interference(&cands, &events, &init_in, live, words)?;
 
     share_compatible_slots(context, &cands, &mut meets, &joins, words)

@@ -1562,7 +1562,351 @@ pub fn coalesce_copies(context: &mut FunctionContext) -> Result<bool, BadAlloc> 
     pass.run()
 }
 
+fn is_result_ptr(b: &FunctionBody, mut v: Value, result: Value) -> bool {
+    for _ in 0..8 {
+        if v == result {
+            return true;
+        }
+        if !v.is(ValueKind::Temp)
+            || v.index < b.parameter_count
+            || b.temps[v.index as usize].def == kNoId
+        {
+            return false;
+        }
+        let d = b.instructions[b.temps[v.index as usize].def as usize];
+        if d.op == Opcode::Copy && d.r#type.is_pointer() {
+            v = d.ops[0];
+        } else {
+            return false;
+        }
+    }
+    false
+}
+
+fn slot_of_ptr(b: &FunctionBody, mut v: Value) -> SlotId {
+    for _ in 0..8 {
+        if v.is(ValueKind::Slot) {
+            return v.index;
+        }
+        if !v.is(ValueKind::Temp)
+            || v.index < b.parameter_count
+            || b.temps[v.index as usize].def == kNoId
+        {
+            return kNoId;
+        }
+        let d = b.instructions[b.temps[v.index as usize].def as usize];
+        if d.op == Opcode::Addr && d.ops[0].is(ValueKind::Slot) {
+            return d.ops[0].index;
+        } else if d.op == Opcode::Copy && d.r#type.is_pointer() {
+            v = d.ops[0];
+        } else {
+            return kNoId;
+        }
+    }
+    kNoId
+}
+
+struct ReturnedCopies {
+    slot: SlotId,
+    copies: Vec<InstId>,
+    copy_blocks: Vec<BlockId>,
+    return_blocks: u32,
+    copy_aligned: bool,
+    deferred: bool,
+}
+
+fn returned_slot_copies(
+    b: &FunctionBody,
+    result: Value,
+    allow_deferred: bool,
+) -> Result<ReturnedCopies, BadAlloc> {
+    let mut slot = kNoId;
+    let mut copies = Vec::new();
+    let mut copy_blocks = Vec::new();
+    let mut return_blocks = 0u32;
+    let mut copy_aligned = true;
+    for &block in &b.layout {
+        let last = b.blocks[block as usize].last;
+        if last == kNoId || b.instructions[last as usize].op != Opcode::Return {
+            continue;
+        }
+        return_blocks = return_blocks.wrapping_add(1);
+        let prev = previous_in_block(b, block, last);
+        if prev == kNoId {
+            continue;
+        }
+        let copy = b.instructions[prev as usize];
+        if copy.op != Opcode::CopyObject || !is_result_ptr(b, copy.ops[1], result) {
+            continue;
+        }
+        let s = slot_of_ptr(b, copy.ops[0]);
+        if s == kNoId
+            || storage_bytes(b.slots[s as usize].r#type) != copy.immediate as u64
+            || (slot != kNoId && s != slot)
+        {
+            continue;
+        }
+        if copy.sub < b.slots[s as usize].r#type.align_log2() as u8 {
+            copy_aligned = false;
+        }
+        slot = s;
+        crate::compat::cpp_try!(vector::push(&mut copies, prev));
+        crate::compat::cpp_try!(vector::push(&mut copy_blocks, block));
+    }
+    if slot != kNoId || !allow_deferred {
+        return Ok(ReturnedCopies {
+            slot,
+            copies,
+            copy_blocks,
+            return_blocks,
+            copy_aligned,
+            deferred: false,
+        });
+    }
+    // At -O3, a move into the exclusive return slot may be followed by
+    // destructor cleanups of unrelated locals before the actual return.
+    for &block in &b.layout {
+        let mut i = b.blocks[block as usize].first;
+        while i != kNoId {
+            let inst = b.instructions[i as usize];
+            if inst.op == Opcode::CopyObject && is_result_ptr(b, inst.ops[1], result) {
+                let s = slot_of_ptr(b, inst.ops[0]);
+                if s == kNoId
+                    || storage_bytes(b.slots[s as usize].r#type) != inst.immediate as u64
+                    || (slot != kNoId && s != slot)
+                {
+                    return Ok(ReturnedCopies {
+                        slot: kNoId,
+                        copies,
+                        copy_blocks,
+                        return_blocks,
+                        copy_aligned: false,
+                        deferred: true,
+                    });
+                }
+                if inst.sub < b.slots[s as usize].r#type.align_log2() as u8 {
+                    copy_aligned = false;
+                }
+                slot = s;
+                crate::compat::cpp_try!(vector::push(&mut copies, i));
+                crate::compat::cpp_try!(vector::push(&mut copy_blocks, block));
+            }
+            i = inst.next;
+        }
+    }
+    Ok(ReturnedCopies {
+        slot,
+        copies,
+        copy_blocks,
+        return_blocks,
+        copy_aligned,
+        deferred: true,
+    })
+}
+
+fn deferred_copies_valid(
+    context: &mut FunctionContext,
+    slot: SlotId,
+    of_slot: &[u8],
+    copies: &[InstId],
+    copy_blocks: &[BlockId],
+    slot_used: &[u8],
+) -> Result<bool, BadAlloc> {
+    use super::eh_regions_cpp::{collect_eh_stacks, step_eh_stack};
+    context.ensure_cfg_light()?;
+    let program = context.program();
+    let b = &*context.body;
+    let Some(eh) = collect_eh_stacks(program, b, &context.cfg)? else {
+        return Ok(false);
+    };
+    let has_eh = !eh.entry.is_empty();
+    let succ_first = context.cfg.succ.offsets();
+    let succ_targets = context.cfg.succ.targets();
+    // 1. Every path from entry to any normal Return must pass through `copies`.
+    let mut visited = Vec::new();
+    let mut work = Vec::new();
+    crate::compat::cpp_try!(vector::assign(&mut visited, b.blocks.len(), 0u8));
+    let root = b.layout[0];
+    visited[root as usize] = 1;
+    crate::compat::cpp_try!(vector::push(&mut work, root));
+    while let Some(blk) = work.pop() {
+        let mut stack = if has_eh { eh.entry[blk as usize] } else { 0 };
+        let mut covered = false;
+        let mut i = b.blocks[blk as usize].first;
+        while i != kNoId {
+            if copies.contains(&i) {
+                covered = true;
+                break;
+            }
+            let inst = &b.instructions[i as usize];
+            if inst.op == Opcode::Return {
+                return Ok(false);
+            }
+            if has_eh && stack != kNoId {
+                stack = step_eh_stack(&eh.nodes, stack, inst);
+                if may_unwind(program, inst) {
+                    let mut k = stack;
+                    while k != 0 {
+                        let node = eh.nodes[k as usize];
+                        if !node.inside && node.is_try && visited[node.handler as usize] == 0 {
+                            visited[node.handler as usize] = 1;
+                            crate::compat::cpp_try!(vector::push(&mut work, node.handler));
+                        }
+                        k = node.parent;
+                    }
+                }
+            }
+            i = inst.next;
+        }
+        if !covered {
+            for &s in &succ_targets
+                [succ_first[blk as usize] as usize..succ_first[blk as usize + 1] as usize]
+            {
+                if visited[s as usize] == 0 {
+                    visited[s as usize] = 1;
+                    crate::compat::cpp_try!(vector::push(&mut work, s));
+                }
+            }
+        }
+    }
+    // 2. Neither normal paths nor active EH handlers after any copy may touch `slot`.
+    let is_slot = |v: Value| {
+        (v.is(ValueKind::Slot) && v.index == slot)
+            || (v.is(ValueKind::Temp) && of_slot[v.index as usize] != 0)
+    };
+    visited.fill(0);
+    work.clear();
+    for (&copy_id, &block) in copies.iter().zip(copy_blocks.iter()) {
+        let mut stack = if has_eh { eh.entry[block as usize] } else { 0 };
+        if has_eh && stack != kNoId {
+            let mut j = b.blocks[block as usize].first;
+            while j != kNoId && j != copy_id {
+                stack = step_eh_stack(&eh.nodes, stack, &b.instructions[j as usize]);
+                j = b.instructions[j as usize].next;
+            }
+        }
+        let mut i = b.instructions[copy_id as usize].next;
+        while i != kNoId {
+            let inst = &b.instructions[i as usize];
+            let mut hit = false;
+            let Ok(()) = for_each_operand_const(b, inst, |v| -> Result<(), Infallible> {
+                hit = hit || is_slot(*v);
+                Ok(())
+            });
+            if hit {
+                return Ok(false);
+            }
+            if has_eh && stack != kNoId {
+                stack = step_eh_stack(&eh.nodes, stack, inst);
+                if may_unwind(program, inst) {
+                    let mut k = stack;
+                    while k != 0 {
+                        let node = eh.nodes[k as usize];
+                        if !node.inside && visited[node.handler as usize] == 0 {
+                            visited[node.handler as usize] = 1;
+                            crate::compat::cpp_try!(vector::push(&mut work, node.handler));
+                        }
+                        k = node.parent;
+                    }
+                }
+            }
+            i = inst.next;
+        }
+        for &s in &succ_targets
+            [succ_first[block as usize] as usize..succ_first[block as usize + 1] as usize]
+        {
+            if visited[s as usize] == 0 {
+                visited[s as usize] = 1;
+                crate::compat::cpp_try!(vector::push(&mut work, s));
+            }
+        }
+    }
+    while let Some(blk) = work.pop() {
+        if slot_used[blk as usize] != 0 || copy_blocks.contains(&blk) {
+            return Ok(false);
+        }
+        for &s in
+            &succ_targets[succ_first[blk as usize] as usize..succ_first[blk as usize + 1] as usize]
+        {
+            if visited[s as usize] == 0 {
+                visited[s as usize] = 1;
+                crate::compat::cpp_try!(vector::push(&mut work, s));
+            }
+        }
+        if has_eh {
+            let mut stack = eh.entry[blk as usize];
+            if stack != kNoId {
+                let mut i = b.blocks[blk as usize].first;
+                while i != kNoId {
+                    let inst = &b.instructions[i as usize];
+                    stack = step_eh_stack(&eh.nodes, stack, inst);
+                    if may_unwind(program, inst) {
+                        let mut k = stack;
+                        while k != 0 {
+                            let node = eh.nodes[k as usize];
+                            if !node.inside && visited[node.handler as usize] == 0 {
+                                visited[node.handler as usize] = 1;
+                                crate::compat::cpp_try!(vector::push(&mut work, node.handler));
+                            }
+                            k = node.parent;
+                        }
+                    }
+                    i = inst.next;
+                }
+            }
+        }
+    }
+    Ok(true)
+}
+
+fn rewrite_returned_slot(b: &mut FunctionBody, slot: SlotId, result: Value, copies: &[InstId]) {
+    for bi in 0..b.layout.len() {
+        let block = b.layout[bi];
+        let mut i = b.blocks[block as usize].first;
+        let mut prev = kNoId;
+        while i != kNoId {
+            let next = b.instructions[i as usize].next;
+            if copies.contains(&i) {
+                unlink_after(b, block, prev, i);
+                i = next;
+                continue;
+            }
+            let inst = &mut b.instructions[i as usize];
+            if !(inst.op == Opcode::Addr && inst.ops[0].is(ValueKind::Slot)) {
+                let Ok(()) = for_each_operand_mut(
+                    &mut b.operands,
+                    inst,
+                    #[inline(always)]
+                    |v| -> Result<(), Infallible> {
+                        if v.is(ValueKind::Slot) && v.index == slot {
+                            *v = result;
+                        }
+                        Ok(())
+                    },
+                );
+            }
+            if inst.op == Opcode::Addr
+                && inst.ops[0].is(ValueKind::Slot)
+                && inst.ops[0].index == slot
+            {
+                inst.op = Opcode::Copy;
+                inst.ops[0] = result;
+            }
+            prev = i;
+            i = next;
+        }
+    }
+}
+
 pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    name_returned_slot_with(context, false)
+}
+
+pub fn name_returned_slot_o3(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    name_returned_slot_with(context, true)
+}
+
+fn name_returned_slot_with(context: &mut FunctionContext, o3: bool) -> Result<bool, BadAlloc> {
     let program = context.program();
     let b = &*context.body;
     let function = &program.functions[program.symbols[context.symbol as usize].detail as usize];
@@ -1582,53 +1926,23 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
         return Ok(false);
     }
     let result = Value::temp(ret);
-    let mut slot = kNoId;
-    let mut copies = Vec::new();
-    let slot_of = {
-        #[inline(always)]
-        |v: Value| -> SlotId {
-            if v.is(ValueKind::Slot) {
-                return v.index;
-            }
-            if !v.is(ValueKind::Temp)
-                || v.index < b.parameter_count
-                || b.temps[v.index as usize].def == kNoId
-            {
-                return kNoId;
-            }
-            let d = b.instructions[b.temps[v.index as usize].def as usize];
-            if d.op == Opcode::Addr && d.ops[0].is(ValueKind::Slot) {
-                d.ops[0].index
-            } else {
-                kNoId
-            }
-        }
-    };
-    for bi in 0..b.layout.len() {
-        let block = b.layout[bi];
-        let last = b.blocks[block as usize].last;
-        if last == kNoId || b.instructions[last as usize].op != Opcode::Return {
-            continue;
-        }
-        let prev = previous_in_block(b, block, last);
-        if prev == kNoId {
-            continue;
-        }
-        let copy = b.instructions[prev as usize];
-        if copy.op != Opcode::CopyObject || copy.ops[1] != result {
-            continue;
-        }
-        let s = slot_of(copy.ops[0]);
-        if s == kNoId
-            || storage_bytes(b.slots[s as usize].r#type) != copy.immediate as u64
-            || (slot != kNoId && s != slot)
-        {
-            continue;
-        }
-        slot = s;
-        crate::compat::cpp_try!(vector::push(&mut copies, prev));
-    }
+    let allow_deferred = o3 && exclusive_result_bytes(program, context.symbol) > 0;
+    let ReturnedCopies {
+        slot,
+        copies,
+        copy_blocks,
+        return_blocks,
+        copy_aligned,
+        deferred,
+    } = returned_slot_copies(b, result, allow_deferred)?;
     if slot == kNoId {
+        return Ok(false);
+    }
+    let slot_bytes = storage_bytes(b.slots[slot as usize].r#type);
+    let exclusive_ok =
+        o3 && copy_aligned && exclusive_result_bytes(program, context.symbol) == slot_bytes;
+    let exclusive_full = exclusive_ok && (deferred || (copies.len() as u32) == return_blocks);
+    if deferred && !exclusive_ok {
         return Ok(false);
     }
     let mut of_slot = Vec::new();
@@ -1675,6 +1989,8 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
     crate::compat::cpp_try!(vector::assign(&mut last_slot, b.blocks.len(), 0u32));
     let mut slot_used = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut slot_used, b.blocks.len(), 0u8));
+    let mut call_non_sret_slot = false;
+    let mut escaped_slot_call = false;
     for bi in 0..b.layout.len() {
         let block = b.layout[bi];
         let mut position = 0u32;
@@ -1715,20 +2031,47 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
                         Opcode::Load => k == 0,
                         Opcode::Store => k == 1,
                         Opcode::CopyObject => k == 0 || k == 1,
-                        Opcode::ZeroInit | Opcode::Index => k == 0,
-                        Opcode::Copy => inst.r#type.is_pointer(),
+                        Opcode::ZeroInit => k == 0,
+                        Opcode::Index | Opcode::Copy
+                            if k == 0 && (inst.op == Opcode::Index || inst.r#type.is_pointer()) =>
+                        {
+                            // Reject an alias missed by the layout-order walk when
+                            // its defining block follows its use in the layout.
+                            inst.result != kNoId
+                                && (!s || of_slot[inst.result as usize] != 0)
+                                && (!r || of_result[inst.result as usize] != 0)
+                        }
                         Opcode::Addr => true,
-                        Opcode::Call => {
-                            k >= 3
-                                && callee.is_some_and(|signature| {
-                                    let argument = k - 3;
-                                    argument < signature.parameter_count
-                                        && program.parameters
-                                            [signature.first_parameter as usize + argument as usize]
-                                            .metadata
-                                            .pass
-                                            == super::ir_symbol_model_h::PPM_INDIRECT_RESULT
-                                })
+                        Opcode::Call if k >= 3 => {
+                            let argument = k - 3;
+                            let indirect = callee.is_some_and(|signature| {
+                                argument < signature.parameter_count
+                                    && program.parameters
+                                        [signature.first_parameter as usize + argument as usize]
+                                        .metadata
+                                        .pass
+                                        == super::ir_symbol_model_h::PPM_INDIRECT_RESULT
+                            });
+                            // A builtin may return its first argument or a pointer
+                            // into it. The slot walk does not follow call results.
+                            let unkept = unkept_argument(program, &inst, argument)
+                                || (argument == 0
+                                    && inst.result == kNoId
+                                    && alias_arg0_builtin(program, &inst).is_some());
+                            if indirect {
+                                if deferred && !unkept {
+                                    escaped_slot_call = true;
+                                }
+                                true
+                            } else if exclusive_full && s && !r {
+                                call_non_sret_slot = true;
+                                if !unkept {
+                                    escaped_slot_call = true;
+                                }
+                                true
+                            } else {
+                                false
+                            }
                         }
                         _ => false,
                     };
@@ -1739,7 +2082,11 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
             if !ok {
                 return Ok(false);
             }
-            if uses_result && !copy && first_result[block as usize] == u32::MAX {
+            if uses_result
+                && !copy
+                && !(inst.op == Opcode::Copy && inst.r#type.is_pointer())
+                && first_result[block as usize] == u32::MAX
+            {
                 first_result[block as usize] = position;
             }
             if uses_slot && !copy {
@@ -1750,10 +2097,16 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
             position = position.wrapping_add(1);
         }
     }
+    if escaped_slot_call {
+        return Ok(false);
+    }
     for bi in 0..b.layout.len() {
         let block = b.layout[bi];
         if first_result[block as usize] == u32::MAX {
             continue;
+        }
+        if call_non_sret_slot || deferred {
+            return Ok(false);
         }
         let last = b.blocks[block as usize].last;
         if last == kNoId
@@ -1764,43 +2117,12 @@ pub fn name_returned_slot(context: &mut FunctionContext) -> Result<bool, BadAllo
             return Ok(false);
         }
     }
-    let b = &mut *context.body;
-    for bi in 0..b.layout.len() {
-        let block = b.layout[bi];
-        let mut i = b.blocks[block as usize].first;
-        let mut prev = kNoId;
-        while i != kNoId {
-            let next = b.instructions[i as usize].next;
-            if copies.contains(&i) {
-                unlink_after(b, block, prev, i);
-                i = next;
-                continue;
-            }
-            let inst = &mut b.instructions[i as usize];
-            if !(inst.op == Opcode::Addr && inst.ops[0].is(ValueKind::Slot)) {
-                let Ok(()) = for_each_operand_mut(
-                    &mut b.operands,
-                    inst,
-                    #[inline(always)]
-                    |v| -> Result<(), Infallible> {
-                        if v.is(ValueKind::Slot) && v.index == slot {
-                            *v = result;
-                        }
-                        Ok(())
-                    },
-                );
-            }
-            if inst.op == Opcode::Addr
-                && inst.ops[0].is(ValueKind::Slot)
-                && inst.ops[0].index == slot
-            {
-                inst.op = Opcode::Copy;
-                inst.ops[0] = result;
-            }
-            prev = i;
-            i = next;
-        }
+    if deferred
+        && !deferred_copies_valid(context, slot, &of_slot, &copies, &copy_blocks, &slot_used)?
+    {
+        return Ok(false);
     }
+    rewrite_returned_slot(&mut context.body, slot, result, &copies);
     Ok(true)
 }
 

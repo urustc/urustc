@@ -1,4 +1,4 @@
-use super::optimize;
+use super::{body_of, optimize};
 
 #[test]
 fn share_slots_enables_tail_merge_and_widens_trunc_branch_select() {
@@ -210,26 +210,16 @@ function @between(%seed : i64) -> i64 [binding=strong, object=between, no_inline
 
 "#;
     let output = optimize(source);
-    let body_of = |name: &str| {
-        output
-            .split(&format!("function @{name}("))
-            .nth(1)
-            .unwrap()
-            .split("\n}\n")
-            .next()
-            .unwrap()
-            .to_string()
-    };
-    let chain = body_of("chain");
+    let chain = body_of(&output, "chain");
     assert_eq!(chain.matches("  slot ").count(), 1, "{chain}");
     assert_eq!(chain.matches("copyobj").count(), 1, "{chain}");
     assert!(chain.contains(", %out\n"), "{chain}");
-    let either = body_of("either");
+    let either = body_of(&output, "either");
     assert_eq!(either.matches("  slot ").count(), 1, "{either}");
     assert_eq!(either.matches("copyobj").count(), 0, "{either}");
     assert_eq!(either.matches("call void @make").count(), 2, "{either}");
     for name in ["kept", "remade", "between"] {
-        let body = body_of(name);
+        let body = body_of(&output, name);
         assert_eq!(body.matches("  slot ").count(), 2, "{name}:\n{body}");
         assert_eq!(body.matches("copyobj").count(), 1, "{name}:\n{body}");
     }
@@ -365,4 +355,243 @@ function @word(%o128 : i128, %len : i64, %value : u32) -> i64 [binding=strong, o
         "{output}"
     );
     assert_eq!(word.matches("store u32 %value").count(), 1, "{output}");
+}
+
+#[test]
+fn eh_moves_share_one_slot_and_handler_live_slots_stay_apart() {
+    let source = r#"
+declare function @may_panic(%x : i64) -> void
+declare function @drop_other(%p : ptr) -> void
+declare function @abort_cleanup() -> void [return=noreturn, unwind=no]
+declare function @resume_ex(%e : ptr) -> void [return=noreturn]
+
+function @make(%out : ptr, %seed : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    store i64 %seed, %out
+    %q = index i64 %out, 39
+    %t = binary add i64 %seed, 39
+    store i64 %t, %q
+    return void
+}
+
+function @bump(%p : ptr) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = load i64 %p
+    %b = binary add i64 %a, 1
+    store i64 %b, %p
+    return void
+}
+
+function @sum(%p : ptr) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = load i64 %p
+    %q = index i64 %p, 39
+    %b = load i64 %q
+    %s = binary add i64 %a, %b
+    return i64 %s
+}
+
+function @eh_move_chain(%seed : i64) -> i64 [binding=strong, object=eh_move_chain, no_inline=yes] {
+  slot $s0 : obj<320x8>
+  slot $s1 : obj<320x8>
+  slot $s2 : obj<320x8>
+  slot $other : obj<8x8>
+  slot $ex : ptr
+  block ^entry:
+    %a0 = addr $s0
+    call void @make(%a0, %seed)
+    %ao = addr $other
+    store i64 %seed, %ao
+    eh_cleanup ^land1
+    call void @may_panic(%seed)
+    eh_end
+    call void @bump(%a0)
+    %a1 = addr $s1
+    copyobj 320x8 %a0, %a1
+    eh_cleanup ^land2
+    call void @may_panic(%seed)
+    eh_end
+    call void @bump(%a1)
+    %a2 = addr $s2
+    copyobj 320x8 %a1, %a2
+    %r = call i64 @sum(%a2)
+    call void @drop_other(%ao)
+    return i64 %r
+  block ^land1:
+    eh_cleanup
+    %e1 = exception ptr
+    eh_end
+    store ptr %e1, $ex
+    jump ^clean1
+  block ^land2:
+    eh_cleanup
+    %e2 = exception ptr
+    eh_end
+    store ptr %e2, $ex
+    jump ^clean2
+  block ^clean1:
+    eh_try ^stop1
+    call void @drop_other(%ao)
+    eh_end
+    jump ^res
+  block ^clean2:
+    eh_try ^stop2
+    call void @drop_other(%ao)
+    eh_end
+    jump ^res
+  block ^stop1:
+    eh_catch_all, 1
+    %se1 = exception ptr
+    jump ^abort
+  block ^stop2:
+    eh_catch_all, 1
+    %se2 = exception ptr
+    jump ^abort
+  block ^abort:
+    call void @abort_cleanup()
+    unreachable
+  block ^res:
+    %re = load ptr $ex
+    call void @resume_ex(%re)
+    unreachable
+}
+
+function @eh_dead_after_throw(%seed : i64) -> i64 [binding=strong, object=eh_dead_after_throw, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $second : obj<320x8>
+  slot $ex : ptr
+  block ^entry:
+    %a = addr $first
+    call void @make(%a, %seed)
+    eh_cleanup ^land1
+    call void @may_panic(%seed)
+    eh_end
+    %b = addr $second
+    copyobj 320x8 %a, %b
+    call void @bump(%b)
+    %r = call i64 @sum(%b)
+    return i64 %r
+  block ^land1:
+    eh_cleanup
+    %e1 = exception ptr
+    eh_end
+    store ptr %e1, $ex
+    %d = call i64 @sum(%a)
+    call void @may_panic(%d)
+    %re = load ptr $ex
+    call void @resume_ex(%re)
+    unreachable
+}
+
+function @eh_handler_reads_source(%seed : i64) -> i64 [binding=strong, object=eh_handler_reads_source, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $second : obj<320x8>
+  slot $ex : ptr
+  block ^entry:
+    %a = addr $first
+    call void @make(%a, %seed)
+    %b = addr $second
+    copyobj 320x8 %a, %b
+    store i64 999, %b
+    eh_cleanup ^land1
+    call void @may_panic(%seed)
+    eh_end
+    %r = call i64 @sum(%b)
+    return i64 %r
+  block ^land1:
+    eh_cleanup
+    %e1 = exception ptr
+    eh_end
+    store ptr %e1, $ex
+    %d = call i64 @sum(%a)
+    call void @may_panic(%d)
+    %re = load ptr $ex
+    call void @resume_ex(%re)
+    unreachable
+}
+
+function @eh_overwritten_after_throw(%seed : i64) -> i64 [binding=strong, object=eh_overwritten_after_throw, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $other : obj<320x8>
+  slot $ex : ptr
+  block ^entry:
+    %a = addr $first
+    call void @make(%a, %seed)
+    %b = addr $other
+    call void @make(%b, 50)
+    eh_cleanup ^land1
+    call void @may_panic(%seed)
+    eh_end
+    zeroinit 320x8 %a
+    store i64 7, %a
+    %x = call i64 @sum(%a)
+    %y = call i64 @sum(%b)
+    %r = binary add i64 %x, %y
+    return i64 %r
+  block ^land1:
+    eh_cleanup
+    %e1 = exception ptr
+    eh_end
+    store ptr %e1, $ex
+    %d = call i64 @sum(%a)
+    call void @may_panic(%d)
+    %re = load ptr $ex
+    call void @resume_ex(%re)
+    unreachable
+}
+
+function @fill_or_throw(%out : ptr [pass=indirect_result, alias=exclusive_result, object_bytes=320], %seed : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    call void @may_panic(%seed)
+    zeroinit 320x8 %out
+    store i64 7, %out
+    return void
+}
+
+function @eh_throwing_write(%seed : i64) -> i64 [binding=strong, object=eh_throwing_write, no_inline=yes] {
+  slot $first : obj<320x8>
+  slot $other : obj<320x8>
+  slot $ex : ptr
+  block ^entry:
+    %a = addr $first
+    call void @make(%a, %seed)
+    %b = addr $other
+    call void @make(%b, 50)
+    %y = call i64 @sum(%b)
+    eh_cleanup ^land1
+    call void @fill_or_throw(%a, %seed)
+    eh_end
+    %x = call i64 @sum(%a)
+    %r = binary add i64 %x, %y
+    return i64 %r
+  block ^land1:
+    eh_cleanup
+    %e1 = exception ptr
+    eh_end
+    store ptr %e1, $ex
+    %d = call i64 @sum(%a)
+    call void @may_panic(%d)
+    %re = load ptr $ex
+    call void @resume_ex(%re)
+    unreachable
+}
+"#;
+    let output = optimize(source);
+    let chain = body_of(&output, "eh_move_chain");
+    assert_eq!(chain.matches("obj<320x8>").count(), 1, "{chain}");
+    assert_eq!(chain.matches("copyobj").count(), 0, "{chain}");
+    let dead = body_of(&output, "eh_dead_after_throw");
+    assert_eq!(dead.matches("obj<320x8>").count(), 1, "{dead}");
+    assert_eq!(dead.matches("copyobj").count(), 0, "{dead}");
+    let reads = body_of(&output, "eh_handler_reads_source");
+    assert_eq!(reads.matches("obj<320x8>").count(), 2, "{reads}");
+    assert_eq!(reads.matches("copyobj").count(), 1, "{reads}");
+    let overwritten = body_of(&output, "eh_overwritten_after_throw");
+    assert_eq!(
+        overwritten.matches("obj<320x8>").count(),
+        2,
+        "{overwritten}"
+    );
+    let throwing = body_of(&output, "eh_throwing_write");
+    assert_eq!(throwing.matches("obj<320x8>").count(), 2, "{throwing}");
 }

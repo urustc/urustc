@@ -966,14 +966,44 @@ pub fn noalias_parameter_apart(
     }
     is_noalias_param(ow) && is_noalias_param(oo)
 }
+/// Whether `call` directly invokes `call.ops[0]` with its declared parameter
+/// types, including when `record_nounwind_calls` attached a nounwind signature.
+pub fn matching_direct_call(program: &Program, call: &Instruction) -> bool {
+    if call.op != Opcode::Call || !call.ops[0].is(ValueKind::Symbol) {
+        return false;
+    }
+    if call.flags & IF_SIGNATURE.0 == 0 {
+        return true;
+    }
+    let Some(sym) = program.symbols.get(call.ops[0].index as usize) else {
+        return false;
+    };
+    if !super::lowir_program_h::is_function_kind(sym.kind) {
+        return false;
+    }
+    let Some(func) = program.functions.get(sym.detail as usize) else {
+        return false;
+    };
+    let declared = &program.signatures[func.signature as usize];
+    let Some(site) = program.signatures.get(call.immediate as usize) else {
+        return false;
+    };
+    declared.boundary.arity == super::ir_symbol_model_h::CAM_FIXED
+        && site.boundary.arity == super::ir_symbol_model_h::CAM_FIXED
+        && declared.parameter_count == site.parameter_count
+        && declared.result == site.result
+        && program
+            .parameter_list(declared)
+            .iter()
+            .zip(program.parameter_list(site))
+            .all(|(a, b)| a.r#type == b.r#type)
+}
 pub fn unkept_argument(program: &Program, call: &Instruction, k: u32) -> bool {
-    call.op == Opcode::Call
-        && call.flags & IF_SIGNATURE.0 == 0
-        && k < 64
+    k < 64
         && k < call.extra_count
-        && call.ops[0].is(ValueKind::Symbol)
         && (call.ops[0].index as usize) < program.unkept_parameters.len()
         && ((program.unkept_parameters[call.ops[0].index as usize] >> k) & 1) != 0
+        && matching_direct_call(program, call)
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum AliasArg0Builtin {

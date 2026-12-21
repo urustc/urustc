@@ -789,6 +789,27 @@ slots distinct, hoist repeated 64-bit x86-64 loop literals
 (`wide_loop_literals`), and combine adjacent 32-bit loads compared against
 halves of a 64-bit word (`join_load_word_compare`).
 
+In `708-a-large-slot-copied-out-whole-with-one-field-updated-stays-one-copy`,
+`pick` chooses between two 256-byte objects and updates one word. Copy the
+chosen object into the result once per path and update the word there.
+Avoid splitting every word at the join. The control, `tally`, reads three
+words and updates a fourth.
+
+In `709-eh-moves-share-one-slot`, extend non-escaping slot sharing and move
+joining across exception-handling regions (`eh_chain`, `eh_dead_after_throw`):
+track active handler stacks so slots dead on both normal and unwind paths
+collapse into one slot and drop their move copies, while keeping slots live in
+a cleanup handler or overwritten only after a potentially throwing call apart
+(`eh_handler_reads_source`, `eh_overwritten_after_throw`).
+
+In `710-exclusive-result-named-across-calls-and-cleanup`, name a returned local
+slot directly as the caller's exclusive indirect result even when unkept helper
+calls operate on it or unrelated cleanups run between the move into the result
+and `return` (`chain_and_deferred_drop`), while preserving copies when the slot
+may escape to an unknown call (`captured_before_drop`), when a return path
+leaves the result unwritten (`partial_return`), or when a post-copy
+cleanup handler can still observe the slot (`post_copy_handler_read`).
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

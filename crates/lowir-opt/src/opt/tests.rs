@@ -33,6 +33,18 @@ fn optimize_for_target(source: &str, split_integer_reductions: bool) -> String {
     String::from_utf8(text.as_bytes().to_vec()).unwrap()
 }
 
+fn body_of<'a>(output: &'a str, name: &str) -> &'a str {
+    output
+        .split_once(&format!("function @{name}("))
+        .unwrap_or_else(|| panic!("missing function @{name}"))
+        .1
+        .split_once("\n}\n")
+        .expect("unterminated function")
+        .0
+}
+
+#[path = "copy_coalescing/tests.rs"]
+mod copy_coalescing;
 #[path = "integer_patterns/tests.rs"]
 mod integer_patterns;
 #[path = "jump_threading/tests.rs"]
@@ -2109,16 +2121,6 @@ fn a_call_weighs_the_same_in_a_caller_of_any_size() {
             sum = format!("%t{i}");
         }
         let _ = writeln!(source, "    return i64 {sum}\n}}\n");
-    };
-    let body_of = |output: &str, name: &str| -> String {
-        output
-            .split(&format!("function @{name}("))
-            .nth(1)
-            .unwrap()
-            .split("\n}\n")
-            .next()
-            .unwrap()
-            .to_string()
     };
 
     // One call at the end of 1600 and of 3200 straight-line instructions: the

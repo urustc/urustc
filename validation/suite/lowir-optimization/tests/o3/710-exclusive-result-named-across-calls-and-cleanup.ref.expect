@@ -1,0 +1,13 @@
+# explicit-outcomes
+# The moved chain builds directly in %out with no 560-byte local slot or copy.
+none(copyobj) in @chain_and_deferred_drop
+count(addr) == 1 in @chain_and_deferred_drop
+has(/call void @init_big\(%out, %v\)/) in @chain_and_deferred_drop
+# Escaped slots, partial return paths, and post-copy handler reads keep their
+# local slot and copy.
+count(copyobj) == 1 in @captured_before_drop
+count(addr) == 2 in @captured_before_drop
+count(copyobj) == 1 in @partial_return
+count(addr) == 2 in @partial_return
+count(copyobj) == 1 in @post_copy_handler_read
+count(addr) == 1 in @post_copy_handler_read

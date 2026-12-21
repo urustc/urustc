@@ -997,12 +997,13 @@ fn simplify_function(
         if let Some(nw) = context.nounwind_mut() {
             nw[symbol as usize] = proven as u8;
         }
+        let name_returned = if level >= 3 {
+            &NAME_RETURNED_SLOT_O3
+        } else {
+            &NAME_RETURNED_SLOT
+        };
         if level >= 2
-            && crate::compat::cpp_try!(run_pass(
-                context,
-                &NAME_RETURNED_SLOT,
-                c"name_returned_slot",
-            ))
+            && crate::compat::cpp_try!(run_pass(context, name_returned, c"name_returned_slot",))
         {
             crate::compat::cpp_try!(scalar_rounds(context));
         }
@@ -1695,6 +1696,33 @@ fn resize_symbol_facts(context: &mut FunctionContext) -> Result<(), StringError>
 
     Ok(())
 }
+fn finish_late_slot_cleanup(context: &mut FunctionContext<'_>) -> Result<bool, StringError> {
+    let mut changed = false;
+    if context.body.slots.len() >= 2
+        && run_pass(
+            context,
+            &super::slot_promotion_cpp::SHARE_NONESCAPING_SLOTS,
+            c"share_nonescaping_slots",
+        )?
+    {
+        changed = true;
+    }
+    // Sharing can expose a second move into the caller's result.
+    if !context.body.slots.is_empty()
+        && exclusive_result_bytes(context.program(), context.symbol) != 0
+    {
+        for _ in 0..2 {
+            if !run_pass(context, &NAME_RETURNED_SLOT_O3, c"name_returned_slot")? {
+                break;
+            }
+            run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+            run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+            changed = true;
+        }
+    }
+    Ok(changed)
+}
+
 fn finish_optimization_passes(
     context: &mut FunctionContext<'_>,
     options: &OptimizerOptions,
@@ -1902,14 +1930,7 @@ fn finish_optimization_passes(
         run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         changed = true;
     }
-    if options.level >= 3
-        && context.body.slots.len() >= 2
-        && run_pass(
-            context,
-            &super::slot_promotion_cpp::SHARE_NONESCAPING_SLOTS,
-            c"share_nonescaping_slots",
-        )?
-    {
+    if options.level >= 3 && finish_late_slot_cleanup(context)? {
         changed = true;
     }
     if options.level >= 3 && run_pass(context, &super::cfg_cleanup_cpp::TAIL_MERGE, c"tail_merge")?
@@ -2086,6 +2107,9 @@ fn finish_constant_probes(
 
 static NAME_RETURNED_SLOT: PassFunction = PassFunction {
     run: super::copy_coalescing_cpp::name_returned_slot,
+};
+static NAME_RETURNED_SLOT_O3: PassFunction = PassFunction {
+    run: super::copy_coalescing_cpp::name_returned_slot_o3,
 };
 
 pub fn parse_inline_limit(
