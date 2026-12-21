@@ -76,7 +76,7 @@ def hosted(compiler, gcc, work, print_test, clang):
             if subprocess.check_output([program]) != b'42':
                 raise SystemExit('Incorrect std::print output')
             continue
-        for name in ('library', 'views', 'format'):
+        for name in ('library', 'views', 'format', 'templates'):
             subprocess.run([*compile_cpp, CASES / f'{name}.cc', '-o', obj], check=True)
             subprocess.run([gcc, obj, '-o', program], check=True)
             subprocess.run([program], check=True)

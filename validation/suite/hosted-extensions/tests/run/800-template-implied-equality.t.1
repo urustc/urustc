@@ -1,0 +1,13 @@
+template<class Key> struct Ticket {
+    int number;
+    auto operator<=>(const Ticket&) const = default;
+};
+template<class Key> struct Counter {
+    int count;
+    friend auto operator<=>(const Counter&, const Counter&) = default;
+};
+int main() {
+    Ticket<int> a{1}, b{1}, c{2};
+    Counter<long> x{6}, y{7};
+    return !(a == b) || a != b || a == c || !(x != y);
+}

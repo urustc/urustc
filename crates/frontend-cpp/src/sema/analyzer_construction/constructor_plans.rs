@@ -786,6 +786,21 @@ impl<'a> Analyzer<'a> {
             location,
         ));
         InstantiationContext::with(self, depth, false, pending.limit, || {
+            if member_ref.is_static.get() {
+                let init = req(member_ref.member_initializer.get());
+                self.initialize_variable(
+                    member,
+                    req(member_ref.base.r#type.get()),
+                    init,
+                    pending.scope,
+                    location,
+                )?;
+                return self.record_constant_initializer(
+                    member.as_in_arena(),
+                    Some(init),
+                    Some(pending.scope),
+                );
+            }
             self.member_default_initializer(member, pending.scope)
         })
     }

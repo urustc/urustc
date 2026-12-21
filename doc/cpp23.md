@@ -30,6 +30,8 @@ urc -std=c++23 -O3 counter.cc -o counter
 
 ## Language support
 
+* A parameterless lambda can omit `()` before a trailing return type,
+  `mutable`, `constexpr` or `noexcept`. For example, `[] -> int { return 42; }`.
 * `auto(x)` and `auto{x}` deduce a value type and evaluate the expression once.
 * Explicit object parameters work in named members and recursive generic
   lambdas. Use the named receiver to access members.
@@ -47,12 +49,21 @@ The compiler selects eligible special members for destruction, triviality and
 argument passing. Constant evaluation can dispatch virtual calls on live
 objects with a known dynamic type, including calls during construction.
 
+Starting with v0.15.5, a template template parameter can default to a
+qualified name such as `std::map`. A class template can declare a static
+`constexpr` member whose initializer is valid only for the specializations
+that use it. A pointer to a data member such as `&Record::value` works as
+a `template<auto>` argument. A defaulted `operator<=>` in a class template
+can supply equality even when no ordering operation is used first.
+
 ## Hosted checks and limits
 
 The profile covers part of C++23. Header availability and behavior depend on
 the host toolchain. On Linux x86-64, the tests use unmodified libstdc++ 13.3
 for `std::expected`, enum metadata, `byteswap`, `contains`, `chunk`, `join_with`
-and `std::format`. They check that malformed constant format strings are
+and `std::format`. The template example checks the default container and
+compares `std::variant` values containing a class template specialization.
+The tests check that malformed constant format strings are
 rejected. The separate `std::print` example needs newer headers and was tested
 with libstdc++ 15.2. Other library versions and operations can still fail.
 

@@ -810,6 +810,11 @@ impl<'a> Analyzer<'a> {
     ) -> Result<bool, AnalyzerFailure> {
         use super::super::ast_expressions_h::ExprKind;
         use super::super::ast_types_h::InitializerKind;
+        if entity.initializer_pending().get() && entity.is_static.get() {
+            self.instantiate_member_initializer(
+                self.arena_.own_graph(self.arena_.graph_of(entity)),
+            )?;
+        }
         let Some(facts) = entity.templ.get() else {
             return Ok(entity.defined.get());
         };

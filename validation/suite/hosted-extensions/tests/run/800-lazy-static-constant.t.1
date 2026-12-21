@@ -1,0 +1,14 @@
+struct Empty {};
+struct Marked { static constexpr int code = 11; };
+template<class Tag> struct Entry {
+    static constexpr int code = Tag::code;
+    static constexpr int next = code + 1;
+    int count = 3;
+};
+static_assert(sizeof(Entry<Empty>::code) == sizeof(int));
+static_assert(Entry<Marked>::next == 12);
+int main() {
+    Entry<Empty> empty;
+    Entry<Marked> marked;
+    return empty.count != 3 || marked.code != 11 || Entry<Marked>::next != 12;
+}

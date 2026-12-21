@@ -1,0 +1,9 @@
+template<class T> constexpr T increment(T n) {
+    return [n] -> T { return n + 1; }();
+}
+static_assert(increment(7) == 8);
+int main() {
+    int n = 3;
+    auto next = [n] mutable noexcept -> int { return ++n; };
+    return next() != 4 || next() != 5 || n != 3;
+}

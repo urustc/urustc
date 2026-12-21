@@ -1,0 +1,7 @@
+struct Sample { int first, second; };
+template<auto Field> constexpr int read(const Sample& s) { return s.*Field; }
+static_assert(read<&Sample::second>({2, 9}) == 9);
+int main() {
+    Sample s{5, 8};
+    return read<&Sample::first>(s) != 5 || read<&Sample::second>(s) != 8;
+}

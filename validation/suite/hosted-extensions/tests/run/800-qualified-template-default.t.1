@@ -1,0 +1,12 @@
+namespace storage {
+template<class Key, class Value> struct Pair { Key key; Value value; };
+}
+namespace store = storage;
+template<template<class, class> class Entry = store::Pair>
+struct Record {
+    Entry<char, int> item;
+};
+int main() {
+    Record<> data{{'A', 19}};
+    return data.item.key != 'A' || data.item.value != 19;
+}

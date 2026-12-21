@@ -780,6 +780,11 @@ impl<'a> Analyzer<'a> {
         }
         let member_scope = self.member_scope_.get();
         if self.class_depth_.get() != 0
+            && !(function_ref.defaulted.get()
+                && function_ref.is_operator.get()
+                && super::token_kind_h::IsComparisonOperatorToken(
+                    function_ref.operator_token.get(),
+                ))
             && !function_ref.templated.get()
             && (Self::instance_class(member_scope)
                 || (!self.class_instantiations_.is_empty()

@@ -1179,6 +1179,18 @@ impl<'a> Analyzer<'a> {
                 if where_ref.kind == ScopeKind::Class && !qualified {
                     variable.set_link_ref_node(|v| &v.member_initializer, Some(init_node));
                 }
+                // Instantiating a class declares its static member. Its
+                // initializer is needed later, unless it supplies the type.
+                if s.is_static
+                    && s.is_constexpr
+                    && !qualified
+                    && !s.auto_type
+                    && !bound_from_list
+                    && Self::instance_class(Some(where_ref))
+                {
+                    self.defer_member_initializer(variable_ref, lookup)?;
+                    return Ok(ty);
+                }
                 deferred = !crate::compat::cpp_try!(
                     self.typed_initializer(variable, ty, init_ref, lookup, location,)
                 );

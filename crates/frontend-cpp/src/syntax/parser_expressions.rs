@@ -2368,6 +2368,8 @@ impl<'a, E: ParserThrown, G: ExpressionDeps<'a, E>> Staged<'a, E, G> {
             {
                 return Ok(None);
             }
+        }
+        if flags & LAMBDA_HAS_DECLARATOR != 0 || this.st().cxx23_ {
             while this.st().at(TokenKind::KW_MUTABLE, 0)?
                 || this.st().at(TokenKind::KW_CONSTEXPR, 0)?
                 || this.st().at(TokenKind::KW_CONSTEVAL, 0)?
@@ -2409,7 +2411,7 @@ impl<'a, E: ParserThrown, G: ExpressionDeps<'a, E>> Staged<'a, E, G> {
                         return Ok(None);
                     }
                 }
-            } else if this.st().accept(TokenKind::KW_THROW)? {
+            } else if flags & LAMBDA_HAS_DECLARATOR != 0 && this.st().accept(TokenKind::KW_THROW)? {
                 flags |= LAMBDA_HAS_THROW;
                 lambda.set(|l| &l.flags, flags);
                 let Some(types) = G::parse_throw_types(this.rb())? else {

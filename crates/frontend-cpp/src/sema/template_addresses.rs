@@ -727,17 +727,6 @@ impl<'a> Analyzer<'a> {
         {
             entity = None;
         }
-        if self.cxx20_.get()
-            && let Some(variable) = entity.and_then(GraphRef::downcast::<VariableEntity>)
-        {
-            let variable = variable.get();
-            if variable.base.r#type.get().must().is_reference()
-                || variable.member.get()
-                || variable.is_predefined_name()
-            {
-                entity = None;
-            }
-        }
         if address
             && e.get()
                 .facts
@@ -773,6 +762,17 @@ impl<'a> Analyzer<'a> {
                     Some(member),
                 )
             )));
+        }
+        if self.cxx20_.get()
+            && let Some(variable) = entity.and_then(GraphRef::downcast::<VariableEntity>)
+        {
+            let variable = variable.get();
+            if variable.base.r#type.get().must().is_reference()
+                || variable.member.get()
+                || variable.is_predefined_name()
+            {
+                entity = None;
+            }
         }
         if let Some(owner) = entity
             && matches!(owner.kind(), EntityKind::Variable | EntityKind::Function)

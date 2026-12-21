@@ -576,7 +576,9 @@ impl<'a> Analyzer<'a> {
             }
         }
         let name = spec.name()?;
-        if name.get().typename_keyword.get() {
+        // A type-only parsing context can imply typename on a qualified
+        // default. Only a written typename rules out a template name.
+        if name.get().typename_keyword.get() && !name.get().typename_implied.get() {
             return None;
         }
         let last = name.get().last_component();

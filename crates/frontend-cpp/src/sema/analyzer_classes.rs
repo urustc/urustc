@@ -2273,6 +2273,23 @@ impl<'a> Analyzer<'a> {
         Ok(Some(class.upcast()))
     }
 
+    pub(super) fn defer_member_initializer(
+        &self,
+        member: &'a VariableEntity,
+        scope: ArenaNode<'a, Scope>,
+    ) -> Result<(), AnalyzerFailure> {
+        member.initializer_pending().set(true);
+        self.pending_member_initializers_.set(
+            ptr::from_ref(member).cast(),
+            self.pending_member_scopes_.len() as u32,
+        )?;
+        self.pending_member_scopes_.push(PendingMemberInitializer {
+            scope,
+            limit: self.names_.limit(),
+        })?;
+        Ok(())
+    }
+
     #[inline(never)]
     pub(super) fn finish_class_nesting(&self, first: usize) -> Result<(), AnalyzerFailure> {
         let saved_reserved = self.deferring_reserved_.get();
@@ -2318,17 +2335,7 @@ impl<'a> Analyzer<'a> {
                     || facts.role.get() == TemplateRole::MemberInstance)
                 && !facts.explicit_specialization.get()
             {
-                member.initializer_pending().set(true);
-                crate::compat::cpp_try!(self.pending_member_initializers_.set(
-                    ptr::from_ref(member).cast(),
-                    self.pending_member_scopes_.len() as u32,
-                ));
-                crate::compat::cpp_try!(self.pending_member_scopes_.push(
-                    PendingMemberInitializer {
-                        scope: entry.parent.must(),
-                        limit: self.names_.limit(),
-                    },
-                ));
+                self.defer_member_initializer(member, entry.parent.must())?;
                 i += 1;
                 continue;
             }

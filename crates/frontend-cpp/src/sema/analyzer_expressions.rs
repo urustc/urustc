@@ -1415,6 +1415,12 @@ impl<'a> Analyzer<'a> {
         use super::entity_records_h::ConstantState;
         let var_ref = variable.get();
         let var_type = var_ref.base.r#type.get().must();
+        if var_ref.initializer_pending().get() {
+            if self.unevaluated_.get() != 0 {
+                return self.demand_variable(variable).map_err(Into::into);
+            }
+            self.instantiate_member_initializer(self.arena_.own_graph(variable))?;
+        }
         if var_ref.constant.get() == ConstantState::Unknown
             && !var_ref.templ.is_null()
             && IsIntegralOrUnscopedEnum(var_type)
