@@ -1,8 +1,17 @@
-# urustc
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="doc/brand/urustc-dark.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="doc/brand/urustc.png">
+    <source media="(prefers-color-scheme: dark)" srcset="doc/brand/urustc-dark.gif">
+    <img src="doc/brand/urustc.gif" width="378" alt="urustc — Universal Rust Compiler (urc)">
+  </picture>
+</h1>
 
-[![Tests](https://github.com/urustc/urustc/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/urustc/urustc/actions/workflows/tests.yml)
-[![Benchmark queue](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg)](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml)
-<a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict compiler tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
+<p align="center">
+  <a href="https://github.com/urustc/urustc/actions/workflows/tests.yml"><img height="20" alt="Tests" src="https://github.com/urustc/urustc/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml"><img height="20" alt="Benchmark queue" src="https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml/badge.svg"></a>
+  <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict compiler tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
+</p>
 
 This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.11 for historical comparisons. The Rust language frontend currently exposes only the shared target and program types.
 
