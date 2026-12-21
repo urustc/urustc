@@ -1651,6 +1651,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
             let result_bytes = exclusive_result_bytes(program, self.c.symbol);
             let noalias_params = noalias_param_mask(program, self.c.symbol);
             let instructions = InstructionWindow::new(body);
+            let (mut cleanup, mut end) = (false, false);
             let mut quiet = true;
             for &b in &self.forest.loops[lp as usize].blocks {
                 let mut i = r!(body, blocks, b).first;
@@ -1718,10 +1719,22 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                     } else if may_write_memory(program, inst)
                         || (inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 != 0)
                     {
-                        return Ok(false);
+                        // A checked access can have a cleanup around it even
+                        // when the only throwing call is on an exit path.
+                        match inst.op {
+                            Opcode::EhCleanup if !cleanup => cleanup = true,
+                            Opcode::EhEnd if !end => end = true,
+                            _ => return Ok(false),
+                        }
                     }
                     i = inst.next;
                 }
+            }
+            // The markers themselves do not write. Only cross a single
+            // cleanup pair in a read-only loop with no calls or unwind
+            // edges. Keep all the usual load and preheader safety checks.
+            if cleanup != end || (cleanup && (!quiet || !writes.is_empty())) {
+                return Ok(false);
             }
             if !writes.is_empty() && self.hoist_escaped.len() != body.slots.len() {
                 self.hoist_escaped = crate::compat::cpp_try!(escaped_slots(body, true));

@@ -2215,6 +2215,74 @@ fn a_cold_function_rotates_its_loops() {
 }
 
 #[test]
+fn checked_loop_loads_can_leave_a_cleanup_whose_throwing_call_is_on_an_exit() {
+    let source = r#"
+declare function @bounds(%index : i64, %length : i64) -> void [return=noreturn]
+declare function @cleanup() -> void [unwind=no]
+declare function @change(%data : ptr) -> void
+
+function @sum(%vec : ptr, %ids : ptr, %count : i64) -> i64 {
+  block ^entry:
+    %empty = cmp eq i64 %count, 0
+    branch %empty, ^zero, ^loop
+  block ^zero:
+    return i64 0
+  block ^loop:
+    %i = phi i64 [^entry: 0, ^valid: %next]
+    %total = phi i64 [^entry: 0, ^valid: %sum]
+    %idp = index i64 %ids, %i
+    %id = load i64 %idp
+    eh_cleanup ^drop
+    %base = load ptr %vec
+    %lp = index u8 %vec, 16
+    %length = load i64 %lp
+    %bad = cmp uge i64 %id, %length
+    branch %bad, ^fail, ^valid
+  block ^fail:
+    call void @bounds(%id, %length)
+    unreachable
+  block ^valid:
+    %valuep = index i64 %base, %id
+    %value = load i64 %valuep
+    eh_end
+    %sum = binary add i64 %total, %value
+    %next = binary add i64 %i, 1
+    %more = cmp ult i64 %next, %count
+    branch %more, ^loop, ^exit
+  block ^exit:
+    return i64 %sum
+  block ^drop:
+    call void @cleanup()
+    resume
+}
+"#;
+    let optimized = optimize(source);
+    let body = body_of(&optimized, "sum");
+    let (before, inside) = body.split_once("eh_cleanup").unwrap();
+    assert!(before.contains("load ptr %vec"), "{body}");
+    assert!(!inside.contains("load ptr %vec"), "{body}");
+    assert!(inside.contains("call void @bounds("), "{body}");
+    assert!(inside.contains("call void @cleanup()"), "{body}");
+
+    // A call or store can change the next iteration's vector. Volatile
+    // reads themselves must run once per iteration.
+    for replacement in [
+        "call void @change(%vec)\n    %base = load ptr %vec",
+        "store i64 %id, %ids\n    %base = load ptr %vec",
+        "%base = load volatile ptr %vec",
+    ] {
+        let control = source.replace("%base = load ptr %vec", replacement);
+        let optimized = optimize(&control);
+        let body = body_of(&optimized, "sum");
+        let (_, inside) = body.split_once("eh_cleanup").unwrap();
+        assert!(
+            inside.contains("load ptr %vec") || inside.contains("load volatile ptr %vec"),
+            "{body}"
+        );
+    }
+}
+
+#[test]
 fn a_step_of_an_outer_loop_stays_out_of_the_inner_loop() {
     // Each of five records is paired with every later one.  The inner
     // loop's way out is the outer loop's way back, and the outer loop
