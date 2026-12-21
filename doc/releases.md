@@ -73,6 +73,12 @@ definitions, aliases and COMDAT groups can still share a lifetime. Use a
 linker root such as `-Wl,-u,entry_name` for an entry reached only by name.
 Section splitting does not skip optimization or code generation.
 
+Starting with v0.15.5, Linux x86-64 object builds with function sections
+also associate each ordinary function's exception table with its code.
+GNU ld and LLD can discard those tables with unused functions. Extra
+section headers can increase the size of intermediate objects. COMDAT
+groups retain their existing ownership rules.
+
 ## Build from either source archive
 
 Each archive extracts into `urustc-<tag>/`. Use separate directories when
