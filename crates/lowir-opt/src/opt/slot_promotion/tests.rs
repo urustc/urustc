@@ -596,3 +596,72 @@ function @eh_throwing_write(%seed : i64) -> i64 [binding=strong, object=eh_throw
         assert!(!body.contains("copyobj"), "{body}");
     }
 }
+
+#[test]
+fn empty_pointer_barrier_keeps_the_argument_private_to_its_own_slot() {
+    let source = r#"
+assembly @barrier intel readwrite 1 0 0 1 {
+  operand ptr 0 -1 1 0 0 {
+    alternative 1 0 -1 {
+      group (rax:0)
+      group (rcx:0)
+    }
+  }
+}
+
+declare function @may_panic(%seed : i64) -> void
+
+function @fill(%p : ptr, %v : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    store i64 %v, %p
+    %q = index i64 %p, 39
+    store i64 11, %q
+    return void
+}
+
+function @sum(%p : ptr) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %a = load i64 %p
+    %q = index i64 %p, 39
+    %b = load i64 %q
+    %r = binary add i64 %a, %b
+    return i64 %r
+}
+
+function @shift(%input : ptr, %v : i64) -> i64 {
+  slot $before : obj<320x8>
+  slot $after : obj<320x8>
+  block ^entry:
+    %a = addr $before
+    call void @fill(%a, %v)
+    asm @barrier(%input)
+    eh_cleanup ^handler
+    call void @may_panic(%v)
+    eh_end
+    %b = addr $after
+    copyobj 320x8 %a, %b
+    %r = call i64 @sum(%b)
+    return i64 %r
+  block ^handler:
+    resume
+}
+"#;
+    let output = optimize(source);
+    let shift = body_of(&output, "shift");
+    assert!(shift.contains("asm @barrier("), "{shift}");
+    assert!(!shift.contains("copyobj 320x8"), "{shift}");
+
+    for control in [
+        source.replace("@barrier(%input)", "@barrier(%a)"),
+        source.replace(
+            "asm @barrier(%input)",
+            "%field = index i64 %a, 2\n    asm @barrier(%field)",
+        ),
+        source.replacen("\n}", "\n  text \"nop\"\n}", 1),
+    ] {
+        let output = optimize(&control);
+        let shift = body_of(&output, "shift");
+        assert!(shift.contains("asm @barrier("), "{shift}");
+        assert!(shift.contains("copyobj 320x8"), "{shift}");
+    }
+}

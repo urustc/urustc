@@ -1453,15 +1453,22 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
                         copies_result = true;
                     }
                 }
+                // An empty pointer barrier cannot name another slot through
+                // the frame. trace_slot_roots still marks any address passed
+                // to the barrier as escaping, including a derived address.
+                if inst.op == Opcode::Asm
+                    && !super::super::lowir_assembly_h::empty_pointer_barrier(
+                        context.program(),
+                        inst,
+                    )
+                {
+                    return Ok(false);
+                }
                 if is_eh_instruction(inst.op) {
                     has_eh = true;
                 } else if matches!(
                     inst.op,
-                    Opcode::FrameAddress
-                        | Opcode::VaStart
-                        | Opcode::VaArg
-                        | Opcode::Asm
-                        | Opcode::StackAlloc
+                    Opcode::FrameAddress | Opcode::VaStart | Opcode::VaArg | Opcode::StackAlloc
                 ) {
                     return Ok(false);
                 }

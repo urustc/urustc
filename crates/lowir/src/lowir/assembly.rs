@@ -91,6 +91,50 @@ impl Drop for AssemblyModule {
         drop(std::mem::take(&mut self.templates));
     }
 }
+/// An opaque use of a single pointer in a register. There is no assembly
+/// text that could name the frame directly. The instruction still has its
+/// read/write memory effect, including on memory reached via its operand.
+pub fn empty_pointer_barrier(program: &Program, inst: &Instruction) -> bool {
+    if inst.op != Opcode::Asm || inst.extra_count != 1 {
+        return false;
+    }
+    let Some(module) = program.assembly.get() else {
+        return false;
+    };
+    let Some(template) = module.templates.get(inst.immediate as usize) else {
+        return false;
+    };
+    let t = template.base_;
+    if t.piece_count != 0
+        || t.memory != AssemblyMemory::ReadWrite
+        || t.properties != model::AP_SIDE_EFFECT
+        || t.state_read != 0
+        || t.state_write != 0
+        || t.clobber_count != 0
+        || t.environment != 0
+        || t.operand_count != 1
+        || t.argument_count != 1
+    {
+        return false;
+    }
+    let Some(operand) = module.operands.get(t.first_operand as usize) else {
+        return false;
+    };
+    let op = operand.base_;
+    operand.r#type.is_pointer()
+        && op.flags == model::AO_READ
+        && op.input == 0
+        && !op.input_storage
+        && op.output == model::kNoId
+        && op.alternative_count == 1
+        && module
+            .alternatives
+            .get(op.first_alternative as usize)
+            .is_some_and(|a| {
+                a.locations == model::AL_REGISTER && a.matching == model::kNoId && !a.early_write
+            })
+}
+
 pub fn assembly_may_unwind(program: &Program, inst: &Instruction) -> bool {
     inst.op == Opcode::Asm
         && program.assembly.get().is_some_and(|module| {
