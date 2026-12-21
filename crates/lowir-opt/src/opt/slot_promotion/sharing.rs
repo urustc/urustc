@@ -774,6 +774,7 @@ fn share_compatible_slots(
     meets: &mut [u64],
     joins: &[Move],
     words: usize,
+    require_move: bool,
 ) -> Result<bool, BadAlloc> {
     let slot_count = context.body.slots.len();
     let cand_count = cands.len();
@@ -911,6 +912,12 @@ fn share_compatible_slots(
             }
             dead[mv.copy as usize] = 1;
         }
+    }
+
+    // Recoloring unrelated temporaries in cleanup-heavy functions can
+    // make stack accesses more expensive. Require a copy to disappear.
+    if require_move && dead.is_empty() {
+        return Ok(false);
     }
 
     // 11. Rewrite slot operands to their group leaders, without the moves
@@ -1427,12 +1434,14 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
         return Ok(false);
     }
     let mut has_eh = false;
+    let mut has_copy = false;
     {
         let body = &*context.body;
         for &b in &body.layout {
             let mut i = body.blocks[b as usize].first;
             while i != kNoId {
                 let inst = &body.instructions[i as usize];
+                has_copy |= inst.op == Opcode::CopyObject;
                 if is_eh_instruction(inst.op) {
                     has_eh = true;
                 } else if matches!(
@@ -1450,6 +1459,9 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
         }
     }
 
+    if has_eh && !has_copy {
+        return Ok(false);
+    }
     let Some(roots) = trace_slot_roots(context)? else {
         return Ok(false);
     };
@@ -1525,6 +1537,9 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
         eh.as_ref(),
         words,
     )?;
+    if has_eh && events.moves.is_empty() {
+        return Ok(false);
+    }
     let gen_init = &events.gen_init;
 
     // 6. Forward may-be-initialized dataflow.
@@ -1596,5 +1611,8 @@ pub fn share_nonescaping_slots(context: &mut FunctionContext) -> Result<bool, Ba
     let live = live_slots(context, &cands, &events, &block_to_idx, eh.as_ref(), words)?;
     let (mut meets, joins) = slot_interference(&cands, &events, &init_in, live, words)?;
 
-    share_compatible_slots(context, &cands, &mut meets, &joins, words)
+    if has_eh && joins.is_empty() {
+        return Ok(false);
+    }
+    share_compatible_slots(context, &cands, &mut meets, &joins, words, has_eh)
 }

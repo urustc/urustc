@@ -551,13 +551,17 @@ function @fill_or_throw(%out : ptr [pass=indirect_result, alias=exclusive_result
 function @eh_throwing_write(%seed : i64) -> i64 [binding=strong, object=eh_throwing_write, no_inline=yes] {
   slot $first : obj<320x8>
   slot $other : obj<320x8>
+  slot $moved : obj<320x8>
   slot $ex : ptr
   block ^entry:
     %a = addr $first
     call void @make(%a, %seed)
     %b = addr $other
     call void @make(%b, 50)
-    %y = call i64 @sum(%b)
+    %c = addr $moved
+    copyobj 320x8 %b, %c
+    call void @bump(%c)
+    %y = call i64 @sum(%c)
     eh_cleanup ^land1
     call void @fill_or_throw(%a, %seed)
     eh_end
@@ -586,12 +590,9 @@ function @eh_throwing_write(%seed : i64) -> i64 [binding=strong, object=eh_throw
     let reads = body_of(&output, "eh_handler_reads_source");
     assert_eq!(reads.matches("obj<320x8>").count(), 2, "{reads}");
     assert_eq!(reads.matches("copyobj").count(), 1, "{reads}");
-    let overwritten = body_of(&output, "eh_overwritten_after_throw");
-    assert_eq!(
-        overwritten.matches("obj<320x8>").count(),
-        2,
-        "{overwritten}"
-    );
-    let throwing = body_of(&output, "eh_throwing_write");
-    assert_eq!(throwing.matches("obj<320x8>").count(), 2, "{throwing}");
+    for name in ["eh_overwritten_after_throw", "eh_throwing_write"] {
+        let body = body_of(&output, name);
+        assert_eq!(body.matches("obj<320x8>").count(), 2, "{body}");
+        assert!(!body.contains("copyobj"), "{body}");
+    }
 }
