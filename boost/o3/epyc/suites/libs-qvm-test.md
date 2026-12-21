@@ -4,140 +4,140 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| math_test.test | RUN | 0.254561 | 0.653474 | 0.802859 | 0.002073 | 0.002150 | 0.002209 |
-| mat_traits_array_test.test | RUN | 0.198524 | 0.658177 | 0.612476 | 0.001408 | 0.001291 | 0.001670 |
-| mat_traits_std_array_test.test | RUN | 0.198580 | 0.505756 | 0.646971 | 0.001529 | 0.001594 | 0.001423 |
-| vec_traits_array_test.test | RUN | 0.174067 | 0.500168 | 0.528825 | 0.001476 | 0.001651 | 0.001350 |
-| vec_traits_gnuc_test.test | RUN | 0.324214 | 0.625864 | 1.092104 | 0.001601 | 0.001753 | 0.001598 |
-| vec_traits_std_array_test.test | RUN | 0.174308 | 0.396011 | 0.542146 | 0.001477 | 0.001616 | 0.001483 |
-| quat_traits_array_test.test | RUN | 0.171673 | 0.530073 | 0.538442 | 0.001460 | 0.001641 | 0.001438 |
-| quat_traits_std_array_test.test | RUN | 0.173126 | 0.408534 | 0.546914 | 0.001453 | 0.001658 | 0.001414 |
-| access_m_test.test | RUN | 0.268024 | 0.964601 | 1.160746 | 0.001391 | 0.001874 | 0.001662 |
-| access_m_fail1.test | COMPILE_FAIL | 0.026477 | 0.042541 | 0.070299 | — | — | — |
-| access_m_fail2.test | COMPILE_FAIL | 0.026335 | 0.044310 | 0.082301 | — | — | — |
-| access_q_test.test | RUN | 0.231056 | 0.490605 | 0.699774 | 0.001755 | 0.001762 | 0.001832 |
-| access_q_fail.test | COMPILE_FAIL | 0.020244 | 0.032776 | 0.068150 | — | — | — |
-| access_v_test.test | RUN | 0.227640 | 0.516196 | 0.690779 | 0.001340 | 0.001712 | 0.001651 |
-| access_v_fail1.test | COMPILE_FAIL | 0.018357 | 0.032826 | 0.063794 | — | — | — |
-| access_v_fail2.test | COMPILE_FAIL | 0.018248 | 0.032553 | 0.059198 | — | — | — |
-| assign_test.test | RUN | 0.336426 | 0.794379 | 1.213412 | 0.001495 | 0.001836 | 0.001777 |
-| to_string_test.test | RUN | 0.407843 | 1.307452 | 7.090502 | 0.001438 | 0.001864 | 0.001930 |
-| cmp_vv_test.test | RUN | 0.280089 | 0.668044 | 0.837488 | 0.001347 | 0.001708 | 0.001923 |
-| cross_test.test | RUN | 0.283100 | 0.586735 | 0.876636 | 0.001640 | 0.001933 | 0.001575 |
-| div_eq_vs_test.test | RUN | 0.261510 | 0.561846 | 0.823530 | 0.001718 | 0.001764 | 0.001849 |
-| div_vs_test.test | RUN | 0.272002 | 0.684259 | 0.876592 | 0.001392 | 0.001748 | 0.001765 |
-| dot_vv_test.test | RUN | 0.262952 | 0.619535 | 0.782432 | 0.001564 | 0.001799 | 0.001369 |
-| eq_vv_test.test | RUN | 0.282718 | 0.695908 | 0.898850 | 0.001500 | 0.001510 | 0.001594 |
-| mag_v_test.test | RUN | 0.262458 | 0.591039 | 0.792805 | 0.001580 | 0.001518 | 0.001464 |
-| mag_sqr_v_test.test | RUN | 0.260971 | 0.561745 | 0.746677 | 0.001608 | 0.001800 | 0.001480 |
-| minus_v_test.test | RUN | 0.267070 | 0.655526 | 0.810897 | 0.001322 | 0.001698 | 0.001755 |
-| minus_eq_vv_test.test | RUN | 0.265243 | 0.644715 | 0.864805 | 0.001475 | 0.001694 | 0.001792 |
-| minus_vv_test.test | RUN | 0.274075 | 0.694685 | 0.904813 | 0.001600 | 0.001790 | 0.001586 |
-| mul_eq_vs_test.test | RUN | 0.265822 | 0.544761 | 0.826590 | 0.001418 | 0.001711 | 0.001590 |
-| mul_vs_test.test | RUN | 0.277972 | 0.695907 | 0.854640 | 0.001549 | 0.001846 | 0.001528 |
-| mul_sv_test.test | RUN | 0.272263 | 0.674106 | 0.887259 | 0.001273 | 0.001863 | 0.001643 |
-| mul_vm_test.test | RUN | 0.382994 | 1.196272 | 1.272451 | 0.001604 | 0.001549 | 0.001808 |
-| normalize_v_test.test | RUN | 0.287560 | 0.851577 | 0.917822 | 0.001636 | 0.001769 | 0.001738 |
-| plus_eq_vv_test.test | RUN | 0.268962 | 0.632563 | 0.865012 | 0.001212 | 0.001717 | 0.001554 |
-| plus_vv_test.test | RUN | 0.279515 | 0.695651 | 0.864812 | 0.001476 | 0.001845 | 0.001441 |
-| scalar_cast_v_test.test | RUN | 0.257786 | 0.523441 | 0.798218 | 0.001481 | 0.001730 | 0.001624 |
-| vec_index_test.test | RUN | 0.224718 | 0.520047 | 0.711330 | 0.001681 | 0.001546 | 0.001430 |
-| vec_register_test.test | RUN | 0.147711 | 0.481669 | 0.511855 | 0.001740 | 0.001778 | 0.001594 |
-| cmp_mm_test.test | RUN | 0.450844 | 1.502057 | 1.749854 | 0.001767 | 0.001506 | 0.001782 |
-| determinant_test.test | RUN | 0.298170 | 0.764833 | 0.990404 | 0.001787 | 0.001469 | 0.001788 |
-| div_eq_ms_test.test | RUN | 0.309010 | 0.715132 | 1.118587 | 0.001816 | 0.001662 | 0.001722 |
-| div_ms_test.test | RUN | 0.354817 | 1.126820 | 1.339945 | 0.001714 | 0.001523 | 0.001752 |
-| eq_mm_test.test | RUN | 0.432665 | 1.356795 | 1.639694 | 0.001744 | 0.001872 | 0.001665 |
-| minus_m_test.test | RUN | 0.353134 | 1.096314 | 1.282839 | 0.001666 | 0.001818 | 0.001816 |
-| minus_eq_mm_test.test | RUN | 0.329326 | 1.031208 | 1.195217 | 0.001505 | 0.001775 | 0.001565 |
-| minus_mm_test.test | RUN | 0.371226 | 1.298148 | 1.366613 | 0.001744 | 0.001877 | 0.001798 |
-| mul_eq_mm_test.test | RUN | 0.305404 | 0.962067 | 1.074918 | 0.001798 | 0.001384 | 0.001778 |
-| mul_eq_ms_test.test | RUN | 0.307754 | 0.712731 | 1.069362 | 0.001793 | 0.001455 | 0.001877 |
-| mul_mm_test.test | RUN | 0.461055 | 2.119876 | 1.736548 | 0.001594 | 0.001698 | 0.001602 |
-| mul_ms_test.test | RUN | 0.358764 | 1.153302 | 1.414114 | 0.001506 | 0.001785 | 0.001814 |
-| mul_sm_test.test | RUN | 0.368314 | 1.126662 | 1.359883 | 0.001682 | 0.001594 | 0.001977 |
-| mul_mv_test.test | RUN | 0.385257 | 1.194646 | 1.374243 | 0.001692 | 0.001630 | 0.001825 |
-| inverse_m_test.test | RUN | 0.480733 | 2.154466 | 1.929361 | 0.001812 | 0.001773 | 0.001770 |
-| plus_eq_mm_test.test | RUN | 0.334770 | 1.032385 | 1.133305 | 0.001752 | 0.001817 | 0.001708 |
-| plus_mm_test.test | RUN | 0.369102 | 1.302854 | 1.442914 | 0.001763 | 0.001868 | 0.001592 |
-| scalar_cast_m_test.test | RUN | 0.288350 | 0.592826 | 0.897703 | 0.001632 | 0.001798 | 0.001877 |
-| mat_index_test.test | RUN | 0.234128 | 0.568712 | 0.730303 | 0.001722 | 0.001716 | 0.001626 |
-| cmp_qq_test.test | RUN | 0.262322 | 0.520721 | 0.740811 | 0.001566 | 0.001714 | 0.001749 |
-| conjugate_test.test | RUN | 0.251869 | 0.558833 | 0.761540 | 0.001654 | 0.001790 | 0.001650 |
-| normalize_q_test.test | RUN | 0.260946 | 0.590484 | 0.781156 | 0.001584 | 0.001714 | 0.001596 |
-| div_eq_qs_test.test | RUN | 0.254939 | 0.516496 | 0.737505 | 0.001635 | 0.001548 | 0.001777 |
-| div_qs_test.test | RUN | 0.258985 | 0.560469 | 0.748290 | 0.001682 | 0.001852 | 0.001603 |
-| dot_qq_test.test | RUN | 0.253767 | 0.529917 | 0.754762 | 0.001530 | 0.001840 | 0.001676 |
-| eq_qq_test.test | RUN | 0.261193 | 0.571896 | 0.758265 | 0.001538 | 0.001843 | 0.001758 |
-| inverse_q_test.test | RUN | 0.306371 | 0.719471 | 0.953073 | 0.001785 | 0.001739 | 0.001697 |
-| mag_q_test.test | RUN | 0.257758 | 0.542972 | 0.734027 | 0.001601 | 0.001815 | 0.001754 |
-| mag_sqr_q_test.test | RUN | 0.263652 | 0.540992 | 0.743808 | 0.001532 | 0.001882 | 0.001817 |
-| minus_q_test.test | RUN | 0.261269 | 0.539797 | 0.739215 | 0.001688 | 0.001708 | 0.001864 |
-| minus_eq_qq_test.test | RUN | 0.260997 | 0.556177 | 0.765274 | 0.001693 | 0.001766 | 0.001746 |
-| minus_qq_test.test | RUN | 0.250995 | 0.556215 | 0.750344 | 0.001644 | 0.001754 | 0.001605 |
-| mul_eq_qs_test.test | RUN | 0.259634 | 0.508996 | 0.748589 | 0.001586 | 0.001814 | 0.001609 |
-| mul_qs_test.test | RUN | 0.261729 | 0.531437 | 0.795336 | 0.001723 | 0.001748 | 0.001946 |
-| mul_qv_test.test | RUN | 0.313919 | 0.759464 | 1.002027 | 0.001840 | 0.001916 | 0.001762 |
-| mul_qq_test.test | RUN | 0.304840 | 0.762035 | 0.916198 | 0.001645 | 0.001674 | 0.001512 |
-| mul_eq_qq_test.test | RUN | 0.306556 | 0.729165 | 0.977304 | 0.001752 | 0.001589 | 0.001602 |
-| plus_eq_qq_test.test | RUN | 0.260334 | 0.541111 | 0.780725 | 0.001772 | 0.001692 | 0.001580 |
-| plus_qq_test.test | RUN | 0.262091 | 0.533968 | 0.715218 | 0.001760 | 0.001843 | 0.001821 |
-| scalar_cast_q_test.test | RUN | 0.263730 | 0.501034 | 0.764815 | 0.001703 | 0.001657 | 0.001722 |
-| slerp_test.test | RUN | 0.280607 | 1.045653 | 0.930311 | 0.018091 | 0.014582 | 0.015754 |
-| convert_to_test.test | RUN | 0.377612 | 0.942851 | 1.348810 | 0.001773 | 0.001691 | 0.002010 |
-| rot_mat_test.test | RUN | 0.618410 | 4.201856 | 4.286198 | 0.054081 | 0.038422 | 0.035624 |
-| rot_quat_test.test | RUN | 0.311000 | 0.881930 | 1.016238 | 0.001444 | 0.001838 | 0.001836 |
-| rotx_mat_test.test | RUN | 0.331250 | 1.145408 | 1.246752 | 0.001710 | 0.001836 | 0.001717 |
-| rotx_quat_test.test | RUN | 0.310281 | 0.743540 | 0.913903 | 0.001572 | 0.001811 | 0.001678 |
-| roty_mat_test.test | RUN | 0.337030 | 1.144946 | 1.275183 | 0.001716 | 0.001858 | 0.001712 |
-| roty_quat_test.test | RUN | 0.302746 | 0.742093 | 0.830193 | 0.001637 | 0.001808 | 0.001717 |
-| rotz_mat_test.test | RUN | 0.334642 | 1.284113 | 1.305273 | 0.001618 | 0.001620 | 0.001904 |
-| rotz_quat_test.test | RUN | 0.307251 | 0.756009 | 0.856871 | 0.001572 | 0.001710 | 0.001466 |
-| zero_vec_test.test | RUN | 0.261111 | 0.638712 | 0.760881 | 0.001677 | 0.001563 | 0.001439 |
-| zero_mat_test.test | RUN | 0.322470 | 1.050111 | 1.140981 | 0.001702 | 0.001797 | 0.001596 |
-| zero_quat_test.test | RUN | 0.255919 | 0.528125 | 0.772134 | 0.001494 | 0.001614 | 0.001434 |
-| identity_mat_test.test | RUN | 0.297880 | 0.802695 | 0.980631 | 0.001562 | 0.001660 | 0.001349 |
-| identity_quat_test.test | RUN | 0.256787 | 0.511053 | 0.784209 | 0.001695 | 0.001800 | 0.001706 |
-| col_test.test | RUN | 0.465682 | 1.624586 | 2.172203 | 0.001592 | 0.001762 | 0.001704 |
-| col_mat_test.test | RUN | 0.317503 | 0.728281 | 1.045576 | 0.001620 | 0.001860 | 0.001870 |
-| neg_col_test.test | RUN | 0.353551 | 1.062288 | 1.330216 | 0.001740 | 0.001806 | 0.001688 |
-| neg_row_test.test | RUN | 0.369626 | 1.045033 | 1.325684 | 0.001688 | 0.001407 | 0.001371 |
-| del_col_test.test | RUN | 0.377490 | 1.153262 | 1.311611 | 0.001837 | 0.001932 | 0.001920 |
-| del_row_test.test | RUN | 0.365868 | 1.139049 | 1.362894 | 0.001653 | 0.001882 | 0.001780 |
-| del_row_col_test.test | RUN | 0.519452 | 2.156965 | 2.524863 | 0.001726 | 0.001857 | 0.001691 |
-| swap_cols_test.test | RUN | 0.644246 | 2.915645 | 3.167662 | 0.001698 | 0.001629 | 0.001518 |
-| swap_rows_test.test | RUN | 0.657101 | 3.054828 | 3.162331 | 0.001566 | 0.001534 | 0.001847 |
-| diag_test.test | RUN | 0.316666 | 0.762508 | 1.072442 | 0.001737 | 0.001802 | 0.001820 |
-| diag_mat_test.test | RUN | 0.334599 | 0.771797 | 0.990945 | 0.001637 | 0.001810 | 0.001572 |
-| row_test.test | RUN | 0.473980 | 1.671831 | 2.134808 | 0.001608 | 0.001786 | 0.001658 |
-| row_mat_test.test | RUN | 0.322403 | 0.725079 | 0.955256 | 0.001876 | 0.001768 | 0.002130 |
-| transpose_test.test | RUN | 0.364780 | 1.133238 | 1.410601 | 0.001740 | 0.001820 | 0.001670 |
-| translation_test.test | RUN | 0.294773 | 0.711089 | 1.026008 | 0.001379 | 0.001624 | 0.001290 |
-| translation_mat_test.test | RUN | 0.333897 | 0.745517 | 1.098909 | 0.001680 | 0.001743 | 0.001713 |
-| swizzle_const_fail.test | COMPILE_FAIL | 0.114534 | 0.206083 | 0.336477 | — | — | — |
-| swizzle2_test2.test | RUN | 0.139500 | 0.306141 | 0.409568 | 0.001324 | 0.001513 | 0.001714 |
-| swizzle2_test3.test | RUN | 0.137638 | 0.318688 | 0.431639 | 0.001488 | 0.001726 | 0.001454 |
-| swizzle2_test4.test | RUN | 0.141215 | 0.305024 | 0.410180 | 0.001410 | 0.001716 | 0.001287 |
-| swizzle2_test.test | RUN | 0.428734 | 0.832282 | 1.396910 | 0.001672 | 0.001326 | 0.001626 |
-| swizzle3_test2.test | RUN | 0.151469 | 0.323689 | 0.474549 | 0.001301 | 0.001852 | 0.001343 |
-| swizzle3_test3.test | RUN | 0.149915 | 0.330860 | 0.474260 | 0.001625 | 0.001848 | 0.001363 |
-| swizzle3_test4.test | RUN | 0.154200 | 0.323339 | 0.486185 | 0.001412 | 0.001715 | 0.001795 |
-| swizzle3_test.test | RUN | 0.429870 | 0.871431 | 1.373937 | 0.001643 | 0.001820 | 0.001770 |
-| swizzle4_test2.test | RUN | 0.253853 | 0.461943 | 0.814895 | 0.001606 | 0.001974 | 0.001818 |
-| swizzle4_test3.test | RUN | 0.261137 | 0.489173 | 0.841341 | 0.001426 | 0.001604 | 0.001756 |
-| swizzle4_test4.test | RUN | 0.261907 | 0.455718 | 0.805348 | 0.001655 | 0.001592 | 0.001757 |
-| swizzle4_test.test | RUN | 0.434226 | 0.930854 | 1.416791 | 0.001548 | 0.001906 | 0.001878 |
-| deduce_scalar_test.test | COMPILE | 0.021441 | 0.044282 | 0.073818 | — | — | — |
-| deduce_scalar_mq_test.test | RUN | 0.167222 | 0.353793 | 0.483821 | 0.001677 | 0.001776 | 0.001765 |
-| deduce_scalar_mv_test.test | RUN | 0.199647 | 0.410209 | 0.601690 | 0.001644 | 0.001654 | 0.001830 |
-| deduce_scalar_fail.test | COMPILE_FAIL | 0.017866 | 0.029976 | 0.059020 | — | — | — |
-| deduce_mat_test.test | COMPILE | 0.020503 | 0.041584 | 0.068683 | — | — | — |
-| deduce_quat_test.test | COMPILE | 0.018057 | 0.040714 | 0.065324 | — | — | — |
-| deduce_vec_test.test | COMPILE | 0.019699 | 0.040570 | 0.059771 | — | — | — |
-| interop_test.test | RUN | 0.200319 | 0.518682 | 0.886632 | 0.000814 | 0.000833 | 0.001616 |
-| transform_test.test | RUN | 0.354872 | 0.701603 | 1.066150 | 0.001252 | 0.001238 | 0.001329 |
-| projection_test.test | RUN | 0.260086 | 0.600171 | 0.851241 | 0.001284 | 0.001422 | 0.001357 |
-| scalar_traits_test.test | COMPILE | 0.020654 | 0.042756 | 0.070973 | — | — | — |
+| math_test.test | RUN | 0.347343 | 0.875077 | 1.239536 | 0.002549 | 0.002395 | 0.002704 |
+| mat_traits_array_test.test | RUN | 0.281020 | 0.895749 | 0.979381 | 0.001834 | 0.001720 | 0.001502 |
+| mat_traits_std_array_test.test | RUN | 0.280886 | 0.714302 | 0.961675 | 0.001494 | 0.001834 | 0.001815 |
+| vec_traits_array_test.test | RUN | 0.237266 | 0.694434 | 0.845705 | 0.001846 | 0.001804 | 0.001892 |
+| vec_traits_gnuc_test.test | RUN | 0.452005 | 0.887857 | 1.694605 | 0.001764 | 0.001782 | 0.002013 |
+| vec_traits_std_array_test.test | RUN | 0.239607 | 0.540634 | 0.843336 | 0.001765 | 0.001874 | 0.001918 |
+| quat_traits_array_test.test | RUN | 0.236163 | 0.735248 | 0.786385 | 0.001774 | 0.001766 | 0.001898 |
+| quat_traits_std_array_test.test | RUN | 0.234285 | 0.552505 | 0.781701 | 0.001874 | 0.001752 | 0.002021 |
+| access_m_test.test | RUN | 0.377010 | 1.363679 | 1.795941 | 0.001772 | 0.002172 | 0.001789 |
+| access_m_fail1.test | COMPILE_FAIL | 0.033829 | 0.060399 | 0.111945 | — | — | — |
+| access_m_fail2.test | COMPILE_FAIL | 0.036414 | 0.064443 | 0.133021 | — | — | — |
+| access_q_test.test | RUN | 0.313098 | 0.674950 | 1.067298 | 0.002071 | 0.001866 | 0.001796 |
+| access_q_fail.test | COMPILE_FAIL | 0.028237 | 0.045123 | 0.097652 | — | — | — |
+| access_v_test.test | RUN | 0.316648 | 0.721099 | 1.074718 | 0.001769 | 0.002075 | 0.002106 |
+| access_v_fail1.test | COMPILE_FAIL | 0.025205 | 0.044182 | 0.088172 | — | — | — |
+| access_v_fail2.test | COMPILE_FAIL | 0.023731 | 0.045198 | 0.084885 | — | — | — |
+| assign_test.test | RUN | 0.467498 | 1.121927 | 1.946361 | 0.001826 | 0.002152 | 0.001703 |
+| to_string_test.test | RUN | 0.558990 | 1.781524 | 10.143678 | 0.001838 | 0.002086 | 0.002073 |
+| cmp_vv_test.test | RUN | 0.393232 | 0.947019 | 1.348106 | 0.001843 | 0.001880 | 0.001904 |
+| cross_test.test | RUN | 0.392254 | 0.862211 | 1.298982 | 0.001912 | 0.002225 | 0.002302 |
+| div_eq_vs_test.test | RUN | 0.363745 | 0.784179 | 1.297725 | 0.001919 | 0.002055 | 0.001986 |
+| div_vs_test.test | RUN | 0.371654 | 0.956964 | 1.379185 | 0.001776 | 0.002286 | 0.002108 |
+| dot_vv_test.test | RUN | 0.368778 | 0.834793 | 1.189810 | 0.001687 | 0.002008 | 0.001890 |
+| eq_vv_test.test | RUN | 0.399153 | 0.959427 | 1.387571 | 0.001644 | 0.002100 | 0.001921 |
+| mag_v_test.test | RUN | 0.356055 | 0.803073 | 1.263715 | 0.001957 | 0.002150 | 0.001767 |
+| mag_sqr_v_test.test | RUN | 0.355637 | 0.761459 | 1.154247 | 0.001780 | 0.002124 | 0.001762 |
+| minus_v_test.test | RUN | 0.364487 | 0.897030 | 1.354268 | 0.001720 | 0.002142 | 0.001588 |
+| minus_eq_vv_test.test | RUN | 0.361694 | 0.888574 | 1.326540 | 0.001699 | 0.002030 | 0.001896 |
+| minus_vv_test.test | RUN | 0.373224 | 0.920633 | 1.252985 | 0.001791 | 0.001958 | 0.001822 |
+| mul_eq_vs_test.test | RUN | 0.355239 | 0.772493 | 1.306798 | 0.001802 | 0.002097 | 0.001561 |
+| mul_vs_test.test | RUN | 0.373004 | 0.939569 | 1.285817 | 0.001986 | 0.002196 | 0.001690 |
+| mul_sv_test.test | RUN | 0.372585 | 0.931064 | 1.395813 | 0.001851 | 0.002112 | 0.002224 |
+| mul_vm_test.test | RUN | 0.511108 | 1.689184 | 2.038098 | 0.001844 | 0.002028 | 0.002080 |
+| normalize_v_test.test | RUN | 0.381833 | 1.169102 | 1.277932 | 0.001855 | 0.001908 | 0.002092 |
+| plus_eq_vv_test.test | RUN | 0.360244 | 0.875390 | 1.333251 | 0.001757 | 0.001921 | 0.002149 |
+| plus_vv_test.test | RUN | 0.384460 | 0.949516 | 1.349987 | 0.001770 | 0.002175 | 0.001759 |
+| scalar_cast_v_test.test | RUN | 0.353216 | 0.704330 | 1.215928 | 0.001943 | 0.001932 | 0.001778 |
+| vec_index_test.test | RUN | 0.306952 | 0.713961 | 1.006379 | 0.001772 | 0.001980 | 0.001548 |
+| vec_register_test.test | RUN | 0.204243 | 0.636098 | 0.763516 | 0.002138 | 0.002177 | 0.001810 |
+| cmp_mm_test.test | RUN | 0.626753 | 2.066337 | 2.657654 | 0.002082 | 0.002021 | 0.002016 |
+| determinant_test.test | RUN | 0.417435 | 1.047440 | 1.487909 | 0.002105 | 0.002142 | 0.002020 |
+| div_eq_ms_test.test | RUN | 0.420066 | 0.987402 | 1.679542 | 0.001819 | 0.001738 | 0.001868 |
+| div_ms_test.test | RUN | 0.491697 | 1.556680 | 2.028134 | 0.001977 | 0.001860 | 0.002128 |
+| eq_mm_test.test | RUN | 0.604233 | 1.785314 | 2.420860 | 0.001868 | 0.002008 | 0.001595 |
+| minus_m_test.test | RUN | 0.486416 | 1.395428 | 1.930668 | 0.001803 | 0.002053 | 0.002076 |
+| minus_eq_mm_test.test | RUN | 0.462213 | 1.398439 | 1.820453 | 0.001715 | 0.002238 | 0.001769 |
+| minus_mm_test.test | RUN | 0.512110 | 1.796330 | 2.088596 | 0.002023 | 0.002186 | 0.002070 |
+| mul_eq_mm_test.test | RUN | 0.423333 | 1.339302 | 1.617255 | 0.001484 | 0.001861 | 0.002061 |
+| mul_eq_ms_test.test | RUN | 0.426198 | 0.958999 | 1.699652 | 0.001995 | 0.002164 | 0.002038 |
+| mul_mm_test.test | RUN | 0.620747 | 2.934152 | 2.633104 | 0.002056 | 0.002120 | 0.001827 |
+| mul_ms_test.test | RUN | 0.502563 | 1.561940 | 2.093404 | 0.002096 | 0.002030 | 0.001973 |
+| mul_sm_test.test | RUN | 0.495251 | 1.549654 | 2.101217 | 0.001962 | 0.001980 | 0.002105 |
+| mul_mv_test.test | RUN | 0.534316 | 1.686623 | 2.107482 | 0.001837 | 0.001908 | 0.002118 |
+| inverse_m_test.test | RUN | 0.678717 | 2.983370 | 2.793909 | 0.002123 | 0.001848 | 0.001826 |
+| plus_eq_mm_test.test | RUN | 0.455959 | 1.415977 | 1.805108 | 0.001904 | 0.001891 | 0.002016 |
+| plus_mm_test.test | RUN | 0.514337 | 1.826325 | 2.155182 | 0.001854 | 0.002079 | 0.001917 |
+| scalar_cast_m_test.test | RUN | 0.412010 | 0.853780 | 1.351296 | 0.001726 | 0.002008 | 0.001792 |
+| mat_index_test.test | RUN | 0.318130 | 0.768255 | 1.208094 | 0.001997 | 0.002078 | 0.002072 |
+| cmp_qq_test.test | RUN | 0.349061 | 0.731185 | 1.117646 | 0.002078 | 0.001827 | 0.001992 |
+| conjugate_test.test | RUN | 0.343907 | 0.727204 | 1.171540 | 0.002028 | 0.002234 | 0.001852 |
+| normalize_q_test.test | RUN | 0.358908 | 0.829308 | 1.224852 | 0.001771 | 0.001893 | 0.001755 |
+| div_eq_qs_test.test | RUN | 0.343719 | 0.729202 | 1.185364 | 0.001803 | 0.001838 | 0.001963 |
+| div_qs_test.test | RUN | 0.348821 | 0.741186 | 1.189309 | 0.002116 | 0.001779 | 0.002110 |
+| dot_qq_test.test | RUN | 0.350918 | 0.724158 | 1.217587 | 0.001821 | 0.002219 | 0.001983 |
+| eq_qq_test.test | RUN | 0.357119 | 0.763895 | 1.195030 | 0.001858 | 0.002204 | 0.001925 |
+| inverse_q_test.test | RUN | 0.421096 | 1.000144 | 1.526241 | 0.001817 | 0.001967 | 0.002084 |
+| mag_q_test.test | RUN | 0.347753 | 0.735603 | 1.144781 | 0.002108 | 0.001906 | 0.002104 |
+| mag_sqr_q_test.test | RUN | 0.349562 | 0.746543 | 1.173984 | 0.001933 | 0.002062 | 0.002032 |
+| minus_q_test.test | RUN | 0.351849 | 0.775738 | 1.207964 | 0.001841 | 0.001902 | 0.002056 |
+| minus_eq_qq_test.test | RUN | 0.357090 | 0.742727 | 1.169348 | 0.001812 | 0.001739 | 0.002069 |
+| minus_qq_test.test | RUN | 0.351724 | 0.766798 | 1.155824 | 0.002042 | 0.001940 | 0.001640 |
+| mul_eq_qs_test.test | RUN | 0.345362 | 0.706413 | 1.200504 | 0.001780 | 0.002214 | 0.002058 |
+| mul_qs_test.test | RUN | 0.336646 | 0.754216 | 1.234311 | 0.002074 | 0.002160 | 0.002082 |
+| mul_qv_test.test | RUN | 0.442127 | 1.031940 | 1.574396 | 0.002024 | 0.001910 | 0.002056 |
+| mul_qq_test.test | RUN | 0.406356 | 1.057388 | 1.521054 | 0.002012 | 0.001924 | 0.001885 |
+| mul_eq_qq_test.test | RUN | 0.417308 | 1.045639 | 1.454440 | 0.001717 | 0.001996 | 0.001886 |
+| plus_eq_qq_test.test | RUN | 0.344820 | 0.774087 | 1.213426 | 0.001966 | 0.002077 | 0.002095 |
+| plus_qq_test.test | RUN | 0.353706 | 0.774256 | 1.202903 | 0.001966 | 0.002086 | 0.001921 |
+| scalar_cast_q_test.test | RUN | 0.353312 | 0.708567 | 1.172907 | 0.002094 | 0.002034 | 0.001842 |
+| slerp_test.test | RUN | 0.383311 | 1.456866 | 1.403060 | 0.024838 | 0.020521 | 0.021034 |
+| convert_to_test.test | RUN | 0.515873 | 1.322175 | 2.133338 | 0.001876 | 0.002094 | 0.002194 |
+| rot_mat_test.test | RUN | 0.864027 | 5.859196 | 6.188540 | 0.070247 | 0.054660 | 0.050277 |
+| rot_quat_test.test | RUN | 0.418132 | 1.245439 | 1.519961 | 0.002058 | 0.002216 | 0.002038 |
+| rotx_mat_test.test | RUN | 0.437304 | 1.615667 | 1.925448 | 0.001828 | 0.002052 | 0.002014 |
+| rotx_quat_test.test | RUN | 0.426771 | 1.033170 | 1.384260 | 0.002114 | 0.002110 | 0.002033 |
+| roty_mat_test.test | RUN | 0.461556 | 1.604447 | 1.908554 | 0.002120 | 0.002289 | 0.002011 |
+| roty_quat_test.test | RUN | 0.425136 | 1.041435 | 1.431054 | 0.001998 | 0.002040 | 0.002144 |
+| rotz_mat_test.test | RUN | 0.474874 | 1.796311 | 1.809165 | 0.001816 | 0.001958 | 0.001932 |
+| rotz_quat_test.test | RUN | 0.439299 | 1.065993 | 1.430638 | 0.002052 | 0.002154 | 0.001778 |
+| zero_vec_test.test | RUN | 0.382678 | 0.900374 | 1.298619 | 0.002088 | 0.001791 | 0.001910 |
+| zero_mat_test.test | RUN | 0.453508 | 1.475356 | 1.621470 | 0.001766 | 0.002226 | 0.002134 |
+| zero_quat_test.test | RUN | 0.356705 | 0.780270 | 1.186906 | 0.002148 | 0.002072 | 0.002028 |
+| identity_mat_test.test | RUN | 0.429852 | 1.087053 | 1.518979 | 0.001954 | 0.002246 | 0.002130 |
+| identity_quat_test.test | RUN | 0.360046 | 0.727034 | 1.149898 | 0.002072 | 0.002278 | 0.001958 |
+| col_test.test | RUN | 0.655193 | 2.347182 | 3.252050 | 0.001965 | 0.002068 | 0.002114 |
+| col_mat_test.test | RUN | 0.438460 | 1.050358 | 1.502201 | 0.001757 | 0.002332 | 0.002124 |
+| neg_col_test.test | RUN | 0.496376 | 1.522076 | 2.017805 | 0.001938 | 0.002119 | 0.002082 |
+| neg_row_test.test | RUN | 0.498446 | 1.501441 | 2.031777 | 0.001851 | 0.002217 | 0.001944 |
+| del_col_test.test | RUN | 0.510150 | 1.652941 | 2.030714 | 0.002082 | 0.002232 | 0.002044 |
+| del_row_test.test | RUN | 0.507850 | 1.612737 | 2.048992 | 0.001970 | 0.002328 | 0.002050 |
+| del_row_col_test.test | RUN | 0.717745 | 3.063282 | 3.852733 | 0.002013 | 0.002154 | 0.002002 |
+| swap_cols_test.test | RUN | 0.883323 | 4.144678 | 4.627769 | 0.002026 | 0.002155 | 0.002093 |
+| swap_rows_test.test | RUN | 0.899110 | 4.289560 | 4.546929 | 0.001861 | 0.002047 | 0.002031 |
+| diag_test.test | RUN | 0.436405 | 1.071495 | 1.796695 | 0.002101 | 0.002039 | 0.001812 |
+| diag_mat_test.test | RUN | 0.465412 | 1.074024 | 1.502300 | 0.002038 | 0.002004 | 0.002016 |
+| row_test.test | RUN | 0.670108 | 2.297759 | 3.210394 | 0.001929 | 0.002312 | 0.002045 |
+| row_mat_test.test | RUN | 0.445117 | 0.999730 | 1.508290 | 0.002210 | 0.001911 | 0.002064 |
+| transpose_test.test | RUN | 0.516249 | 1.598178 | 2.072560 | 0.002000 | 0.002010 | 0.002098 |
+| translation_test.test | RUN | 0.400629 | 1.001093 | 1.526179 | 0.002124 | 0.001989 | 0.001762 |
+| translation_mat_test.test | RUN | 0.453673 | 1.024502 | 1.629387 | 0.001647 | 0.001724 | 0.001698 |
+| swizzle_const_fail.test | COMPILE_FAIL | 0.156275 | 0.304810 | 0.512590 | — | — | — |
+| swizzle2_test2.test | RUN | 0.196604 | 0.422494 | 0.604537 | 0.002219 | 0.001820 | 0.002091 |
+| swizzle2_test3.test | RUN | 0.188905 | 0.432019 | 0.596693 | 0.001874 | 0.002004 | 0.001816 |
+| swizzle2_test4.test | RUN | 0.193611 | 0.422458 | 0.674867 | 0.001830 | 0.001834 | 0.002202 |
+| swizzle2_test.test | RUN | 0.590415 | 1.196347 | 2.140055 | 0.002027 | 0.001964 | 0.002134 |
+| swizzle3_test2.test | RUN | 0.212981 | 0.462851 | 0.738375 | 0.001822 | 0.001878 | 0.001716 |
+| swizzle3_test3.test | RUN | 0.216509 | 0.463163 | 0.721620 | 0.001780 | 0.002204 | 0.001706 |
+| swizzle3_test4.test | RUN | 0.216640 | 0.451578 | 0.738608 | 0.001695 | 0.002148 | 0.002282 |
+| swizzle3_test.test | RUN | 0.596746 | 1.248356 | 2.208533 | 0.001746 | 0.001639 | 0.001780 |
+| swizzle4_test2.test | RUN | 0.361352 | 0.664147 | 1.304500 | 0.001876 | 0.002120 | 0.002102 |
+| swizzle4_test3.test | RUN | 0.361068 | 0.680029 | 1.260036 | 0.001712 | 0.001978 | 0.002105 |
+| swizzle4_test4.test | RUN | 0.373486 | 0.701469 | 1.305534 | 0.002069 | 0.001893 | 0.002080 |
+| swizzle4_test.test | RUN | 0.629123 | 1.342990 | 2.131353 | 0.002006 | 0.002202 | 0.002068 |
+| deduce_scalar_test.test | COMPILE | 0.030683 | 0.064214 | 0.110633 | — | — | — |
+| deduce_scalar_mq_test.test | RUN | 0.231298 | 0.516085 | 0.807188 | 0.001898 | 0.001863 | 0.002022 |
+| deduce_scalar_mv_test.test | RUN | 0.277545 | 0.568326 | 0.932241 | 0.001773 | 0.001922 | 0.002024 |
+| deduce_scalar_fail.test | COMPILE_FAIL | 0.026653 | 0.038801 | 0.085015 | — | — | — |
+| deduce_mat_test.test | COMPILE | 0.029076 | 0.057463 | 0.093432 | — | — | — |
+| deduce_quat_test.test | COMPILE | 0.027935 | 0.055789 | 0.092476 | — | — | — |
+| deduce_vec_test.test | COMPILE | 0.025875 | 0.055997 | 0.094384 | — | — | — |
+| interop_test.test | RUN | 0.293767 | 0.683482 | 1.407800 | 0.000871 | 0.000972 | 0.002048 |
+| transform_test.test | RUN | 0.534237 | 1.058899 | 1.642525 | 0.001691 | 0.001602 | 0.001472 |
+| projection_test.test | RUN | 0.308109 | 0.770128 | 1.238009 | 0.001654 | 0.001498 | 0.001486 |
+| scalar_traits_test.test | COMPILE | 0.028058 | 0.059360 | 0.097107 | — | — | — |
 
 ## Native runtime replay
 
@@ -145,136 +145,136 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 0.882×† | 0.853×, 0.911× | 1.089× |
-| clang | 0.949×† | 0.984×, 0.914× | 0.919× |
+| gcc | 0.920×† | 0.902×, 0.938× | 0.943× |
+| clang | 1.021× | 1.015×, 1.026× | 1.022× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1363 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/50676103268).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1360 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/50725813871).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| access_m_test.test | 10 | 0.000993s | 0.000975s | 0.001006s | byte equality observed |
-| access_q_test.test | 10 | 0.001006s | 0.000971s | 0.000988s | byte equality observed |
-| access_v_test.test | 10 | 0.001014s | 0.000982s | 0.000985s | byte equality observed |
-| assign_test.test | 10 | 0.000990s | 0.000985s | 0.000982s | byte equality observed |
-| cmp_mm_test.test | 10 | 0.000997s | 0.000972s | 0.000981s | byte equality observed |
-| cmp_qq_test.test | 10 | 0.000987s | 0.000971s | 0.000989s | byte equality observed |
-| cmp_vv_test.test | 10 | 0.000988s | 0.000968s | 0.001005s | byte equality observed |
-| col_mat_test.test | 10 | 0.001012s | 0.000973s | 0.001001s | byte equality observed |
-| col_test.test | 10 | 0.001007s | 0.000983s | 0.000980s | byte equality observed |
-| conjugate_test.test | 10 | 0.000987s | 0.000989s | 0.000991s | byte equality observed |
-| convert_to_test.test | 10 | 0.001020s | 0.000984s | 0.000984s | byte equality observed |
-| cross_test.test | 10 | 0.000970s | 0.001003s | 0.001007s | byte equality observed |
-| deduce_scalar_mq_test.test | 10 | 0.001024s | 0.000971s | 0.000999s | byte equality observed |
-| deduce_scalar_mv_test.test | 10 | 0.000991s | 0.000985s | 0.000976s | byte equality observed |
-| del_col_test.test | 10 | 0.000995s | 0.000990s | 0.000991s | byte equality observed |
-| del_row_col_test.test | 10 | 0.001002s | 0.001021s | 0.001001s | byte equality observed |
-| del_row_test.test | 10 | 0.000992s | 0.000979s | 0.001009s | byte equality observed |
-| determinant_test.test | 10 | 0.001000s | 0.001012s | 0.000991s | byte equality observed |
-| diag_mat_test.test | 10 | 0.000993s | 0.000990s | 0.001014s | byte equality observed |
-| diag_test.test | 10 | 0.000964s | 0.000987s | 0.000985s | byte equality observed |
-| div_eq_ms_test.test | 10 | 0.001006s | 0.000982s | 0.001015s | byte equality observed |
-| div_eq_qs_test.test | 10 | 0.000993s | 0.000984s | 0.001008s | byte equality observed |
-| div_eq_vs_test.test | 10 | 0.000992s | 0.000984s | 0.001035s | byte equality observed |
-| div_ms_test.test | 10 | 0.001005s | 0.000987s | 0.001007s | byte equality observed |
-| div_qs_test.test | 10 | 0.001002s | 0.000985s | 0.000956s | byte equality observed |
-| div_vs_test.test | 10 | 0.000993s | 0.000989s | 0.000969s | byte equality observed |
-| dot_qq_test.test | 10 | 0.000987s | 0.000979s | 0.001005s | byte equality observed |
-| dot_vv_test.test | 10 | 0.001010s | 0.000960s | 0.000989s | byte equality observed |
-| eq_mm_test.test | 10 | 0.001003s | 0.000989s | 0.001069s | byte equality observed |
-| eq_qq_test.test | 10 | 0.000976s | 0.000973s | 0.000996s | byte equality observed |
-| eq_vv_test.test | 10 | 0.001000s | 0.000979s | 0.001010s | byte equality observed |
-| identity_mat_test.test | 10 | 0.000983s | 0.000969s | 0.000973s | byte equality observed |
-| identity_quat_test.test | 10 | 0.001013s | 0.000995s | 0.000996s | byte equality observed |
-| interop_test.test | 10 | 0.000478s | 0.000463s | 0.000986s | byte equality observed |
-| inverse_m_test.test | 10 | 0.001035s | 0.001056s | 0.001042s | byte equality observed |
-| inverse_q_test.test | 10 | 0.001028s | 0.000986s | 0.000990s | byte equality observed |
-| mag_q_test.test | 10 | 0.000983s | 0.001004s | 0.001015s | byte equality observed |
-| mag_sqr_q_test.test | 10 | 0.000994s | 0.000990s | 0.001000s | byte equality observed |
-| mag_sqr_v_test.test | 10 | 0.000991s | 0.000999s | 0.000980s | byte equality observed |
-| mag_v_test.test | 10 | 0.001013s | 0.001017s | 0.001022s | byte equality observed |
-| mat_index_test.test | 10 | 0.001024s | 0.000990s | 0.001072s | byte equality observed |
-| mat_traits_array_test.test | 10 | 0.001012s | 0.000995s | 0.001009s | byte equality observed |
-| mat_traits_std_array_test.test | 10 | 0.000977s | 0.000985s | 0.000975s | byte equality observed |
-| math_test.test | 10 | 0.001529s | 0.001465s | 0.001361s | byte equality observed |
-| minus_eq_mm_test.test | 10 | 0.000986s | 0.000977s | 0.000990s | byte equality observed |
-| minus_eq_qq_test.test | 10 | 0.000998s | 0.000984s | 0.000987s | byte equality observed |
-| minus_eq_vv_test.test | 10 | 0.000997s | 0.000983s | 0.000982s | byte equality observed |
-| minus_m_test.test | 10 | 0.000991s | 0.001001s | 0.001002s | byte equality observed |
-| minus_mm_test.test | 10 | 0.001012s | 0.000990s | 0.001026s | byte equality observed |
-| minus_q_test.test | 10 | 0.001011s | 0.000982s | 0.001018s | byte equality observed |
-| minus_qq_test.test | 10 | 0.001005s | 0.001015s | 0.001038s | byte equality observed |
-| minus_v_test.test | 10 | 0.000975s | 0.000992s | 0.001062s | byte equality observed |
-| minus_vv_test.test | 10 | 0.000999s | 0.000982s | 0.000999s | byte equality observed |
-| mul_eq_mm_test.test | 10 | 0.000985s | 0.000981s | 0.000998s | byte equality observed |
-| mul_eq_ms_test.test | 10 | 0.000984s | 0.000998s | 0.001012s | byte equality observed |
-| mul_eq_qq_test.test | 10 | 0.001006s | 0.001058s | 0.001045s | byte equality observed |
-| mul_eq_qs_test.test | 10 | 0.000992s | 0.001007s | 0.001025s | byte equality observed |
-| mul_eq_vs_test.test | 10 | 0.000991s | 0.000978s | 0.001017s | byte equality observed |
-| mul_mm_test.test | 10 | 0.001005s | 0.000966s | 0.001032s | byte equality observed |
-| mul_ms_test.test | 10 | 0.001028s | 0.000999s | 0.001018s | byte equality observed |
-| mul_mv_test.test | 10 | 0.000999s | 0.000992s | 0.001046s | byte equality observed |
-| mul_qq_test.test | 10 | 0.001043s | 0.000995s | 0.001034s | byte equality observed |
-| mul_qs_test.test | 10 | 0.001006s | 0.000981s | 0.001020s | byte equality observed |
-| mul_qv_test.test | 10 | 0.001008s | 0.000988s | 0.001014s | byte equality observed |
-| mul_sm_test.test | 10 | 0.001019s | 0.000965s | 0.001067s | byte equality observed |
-| mul_sv_test.test | 10 | 0.001012s | 0.000965s | 0.001077s | byte equality observed |
-| mul_vm_test.test | 10 | 0.001004s | 0.001006s | 0.001027s | byte equality observed |
-| mul_vs_test.test | 10 | 0.001022s | 0.000978s | 0.001054s | byte equality observed |
-| neg_col_test.test | 10 | 0.001009s | 0.000981s | 0.001063s | byte equality observed |
-| neg_row_test.test | 10 | 0.001038s | 0.000990s | 0.001049s | byte equality observed |
-| normalize_q_test.test | 10 | 0.001013s | 0.000983s | 0.001062s | byte equality observed |
-| normalize_v_test.test | 10 | 0.001031s | 0.000984s | 0.001063s | byte equality observed |
-| plus_eq_mm_test.test | 10 | 0.001040s | 0.001022s | 0.001057s | byte equality observed |
-| plus_eq_qq_test.test | 10 | 0.001023s | 0.000982s | 0.001045s | byte equality observed |
-| plus_eq_vv_test.test | 10 | 0.000996s | 0.001012s | 0.001082s | byte equality observed |
-| plus_mm_test.test | 10 | 0.000988s | 0.000982s | 0.001041s | byte equality observed |
-| plus_qq_test.test | 10 | 0.001025s | 0.000984s | 0.001053s | byte equality observed |
-| plus_vv_test.test | 10 | 0.000993s | 0.000976s | 0.001082s | byte equality observed |
-| projection_test.test | 10 | 0.001017s | 0.000988s | 0.001067s | byte equality observed |
-| quat_traits_array_test.test | 10 | 0.001002s | 0.000994s | 0.001087s | byte equality observed |
-| quat_traits_std_array_test.test | 10 | 0.000994s | 0.000950s | 0.001053s | byte equality observed |
-| rot_mat_test.test | 1 | 0.037327s | 0.024869s | 0.028712s | byte equality observed |
-| rot_quat_test.test | 10 | 0.000980s | 0.000950s | 0.001067s | byte equality observed |
-| rotx_mat_test.test | 10 | 0.000965s | 0.000982s | 0.001084s | byte equality observed |
-| rotx_quat_test.test | 10 | 0.000983s | 0.000999s | 0.001062s | byte equality observed |
-| roty_mat_test.test | 10 | 0.001032s | 0.001007s | 0.001083s | byte equality observed |
-| roty_quat_test.test | 10 | 0.001019s | 0.000978s | 0.001071s | byte equality observed |
-| rotz_mat_test.test | 10 | 0.001055s | 0.000986s | 0.001110s | byte equality observed |
-| rotz_quat_test.test | 10 | 0.001015s | 0.000972s | 0.001062s | byte equality observed |
-| row_mat_test.test | 10 | 0.001024s | 0.000983s | 0.001056s | byte equality observed |
-| row_test.test | 10 | 0.001007s | 0.000976s | 0.001078s | byte equality observed |
-| scalar_cast_m_test.test | 10 | 0.001022s | 0.000976s | 0.001078s | byte equality observed |
-| scalar_cast_q_test.test | 10 | 0.000991s | 0.000983s | 0.001102s | byte equality observed |
-| scalar_cast_v_test.test | 10 | 0.000987s | 0.000966s | 0.001045s | byte equality observed |
-| slerp_test.test | 2 | 0.013582s | 0.011284s | 0.013225s | byte equality observed |
-| swap_cols_test.test | 10 | 0.000955s | 0.000970s | 0.001057s | byte equality observed |
-| swap_rows_test.test | 10 | 0.000981s | 0.000992s | 0.001066s | byte equality observed |
-| swizzle2_test.test | 10 | 0.001003s | 0.001035s | 0.001062s | byte equality observed |
-| swizzle2_test2.test | 10 | 0.000994s | 0.000986s | 0.001023s | byte equality observed |
-| swizzle2_test3.test | 10 | 0.001036s | 0.001012s | 0.001071s | byte equality observed |
-| swizzle2_test4.test | 10 | 0.001003s | 0.001019s | 0.001051s | byte equality observed |
-| swizzle3_test.test | 10 | 0.000995s | 0.001029s | 0.001075s | byte equality observed |
-| swizzle3_test2.test | 10 | 0.001021s | 0.001000s | 0.001041s | byte equality observed |
-| swizzle3_test3.test | 10 | 0.001001s | 0.000970s | 0.001068s | byte equality observed |
-| swizzle3_test4.test | 10 | 0.000991s | 0.000996s | 0.001076s | byte equality observed |
-| swizzle4_test.test | 10 | 0.001000s | 0.000989s | 0.001042s | byte equality observed |
-| swizzle4_test2.test | 10 | 0.000985s | 0.000984s | 0.001069s | byte equality observed |
-| swizzle4_test3.test | 10 | 0.000994s | 0.000989s | 0.001075s | byte equality observed |
-| swizzle4_test4.test | 10 | 0.001027s | 0.001017s | 0.001063s | byte equality observed |
-| to_string_test.test | 10 | 0.001019s | 0.001064s | 0.001088s | byte equality observed |
-| transform_test.test | 10 | 0.001032s | 0.001002s | 0.001074s | byte equality observed |
-| translation_mat_test.test | 10 | 0.000984s | 0.000985s | 0.001081s | byte equality observed |
-| translation_test.test | 10 | 0.000986s | 0.001011s | 0.001084s | byte equality observed |
-| transpose_test.test | 10 | 0.001005s | 0.000986s | 0.001067s | byte equality observed |
-| vec_index_test.test | 10 | 0.001011s | 0.001013s | 0.001071s | byte equality observed |
-| vec_register_test.test | 10 | 0.001021s | 0.000983s | 0.001066s | byte equality observed |
-| vec_traits_array_test.test | 10 | 0.001021s | 0.000991s | 0.001068s | byte equality observed |
-| vec_traits_gnuc_test.test | 10 | 0.001009s | 0.000981s | 0.001072s | byte equality observed |
-| vec_traits_std_array_test.test | 10 | 0.000977s | 0.001013s | 0.001089s | byte equality observed |
-| zero_mat_test.test | 10 | 0.000996s | 0.000993s | 0.001037s | byte equality observed |
-| zero_quat_test.test | 10 | 0.000999s | 0.001002s | 0.001045s | byte equality observed |
-| zero_vec_test.test | 10 | 0.001014s | 0.001043s | 0.001075s | byte equality observed |
+| access_m_test.test | 10 | 0.001233s | 0.001252s | 0.001238s | byte equality observed |
+| access_q_test.test | 10 | 0.001205s | 0.001207s | 0.001245s | byte equality observed |
+| access_v_test.test | 10 | 0.001266s | 0.001203s | 0.001264s | byte equality observed |
+| assign_test.test | 10 | 0.001214s | 0.001194s | 0.001264s | byte equality observed |
+| cmp_mm_test.test | 10 | 0.001234s | 0.001227s | 0.001258s | byte equality observed |
+| cmp_qq_test.test | 10 | 0.001227s | 0.001225s | 0.001205s | byte equality observed |
+| cmp_vv_test.test | 10 | 0.001253s | 0.001193s | 0.001225s | byte equality observed |
+| col_mat_test.test | 10 | 0.001243s | 0.001215s | 0.001299s | byte equality observed |
+| col_test.test | 10 | 0.001231s | 0.001283s | 0.001204s | byte equality observed |
+| conjugate_test.test | 10 | 0.001231s | 0.001279s | 0.001255s | byte equality observed |
+| convert_to_test.test | 10 | 0.001222s | 0.001243s | 0.001236s | byte equality observed |
+| cross_test.test | 10 | 0.001251s | 0.001246s | 0.001253s | byte equality observed |
+| deduce_scalar_mq_test.test | 10 | 0.001221s | 0.001263s | 0.001257s | byte equality observed |
+| deduce_scalar_mv_test.test | 10 | 0.001241s | 0.001255s | 0.001229s | byte equality observed |
+| del_col_test.test | 10 | 0.001286s | 0.001194s | 0.001278s | byte equality observed |
+| del_row_col_test.test | 10 | 0.001235s | 0.001243s | 0.001228s | byte equality observed |
+| del_row_test.test | 10 | 0.001214s | 0.001276s | 0.001212s | byte equality observed |
+| determinant_test.test | 10 | 0.001246s | 0.001262s | 0.001288s | byte equality observed |
+| diag_mat_test.test | 10 | 0.001238s | 0.001233s | 0.001297s | byte equality observed |
+| diag_test.test | 10 | 0.001215s | 0.001227s | 0.001238s | byte equality observed |
+| div_eq_ms_test.test | 10 | 0.001221s | 0.001232s | 0.001223s | byte equality observed |
+| div_eq_qs_test.test | 10 | 0.001244s | 0.001280s | 0.001216s | byte equality observed |
+| div_eq_vs_test.test | 10 | 0.001228s | 0.001216s | 0.001202s | byte equality observed |
+| div_ms_test.test | 10 | 0.001237s | 0.001225s | 0.001210s | byte equality observed |
+| div_qs_test.test | 10 | 0.001224s | 0.001267s | 0.001281s | byte equality observed |
+| div_vs_test.test | 10 | 0.001224s | 0.001225s | 0.001257s | byte equality observed |
+| dot_qq_test.test | 10 | 0.001239s | 0.001235s | 0.001257s | byte equality observed |
+| dot_vv_test.test | 10 | 0.001253s | 0.001250s | 0.001249s | byte equality observed |
+| eq_mm_test.test | 8 | 0.001241s | 0.001277s | 0.001247s | byte equality observed |
+| eq_qq_test.test | 10 | 0.001215s | 0.001233s | 0.001261s | byte equality observed |
+| eq_vv_test.test | 10 | 0.001231s | 0.001210s | 0.001289s | byte equality observed |
+| identity_mat_test.test | 10 | 0.001198s | 0.001201s | 0.001214s | byte equality observed |
+| identity_quat_test.test | 10 | 0.001228s | 0.001230s | 0.001200s | byte equality observed |
+| interop_test.test | 10 | 0.000580s | 0.000590s | 0.001161s | byte equality observed |
+| inverse_m_test.test | 10 | 0.001299s | 0.001260s | 0.001273s | byte equality observed |
+| inverse_q_test.test | 10 | 0.001201s | 0.001210s | 0.001253s | byte equality observed |
+| mag_q_test.test | 10 | 0.001244s | 0.001251s | 0.001263s | byte equality observed |
+| mag_sqr_q_test.test | 10 | 0.001246s | 0.001264s | 0.001219s | byte equality observed |
+| mag_sqr_v_test.test | 10 | 0.001247s | 0.001244s | 0.001235s | byte equality observed |
+| mag_v_test.test | 10 | 0.001241s | 0.001221s | 0.001303s | byte equality observed |
+| mat_index_test.test | 10 | 0.001216s | 0.001208s | 0.001225s | byte equality observed |
+| mat_traits_array_test.test | 10 | 0.001244s | 0.001262s | 0.001247s | byte equality observed |
+| mat_traits_std_array_test.test | 10 | 0.001197s | 0.001207s | 0.001204s | byte equality observed |
+| math_test.test | 10 | 0.001842s | 0.001771s | 0.001603s | byte equality observed |
+| minus_eq_mm_test.test | 10 | 0.001222s | 0.001231s | 0.001184s | byte equality observed |
+| minus_eq_qq_test.test | 10 | 0.001242s | 0.001234s | 0.001174s | byte equality observed |
+| minus_eq_vv_test.test | 10 | 0.001244s | 0.001240s | 0.001181s | byte equality observed |
+| minus_m_test.test | 10 | 0.001233s | 0.001246s | 0.001237s | byte equality observed |
+| minus_mm_test.test | 10 | 0.001272s | 0.001242s | 0.001256s | byte equality observed |
+| minus_q_test.test | 10 | 0.001244s | 0.001225s | 0.001254s | byte equality observed |
+| minus_qq_test.test | 10 | 0.001263s | 0.001198s | 0.001214s | byte equality observed |
+| minus_v_test.test | 10 | 0.001237s | 0.001199s | 0.001215s | byte equality observed |
+| minus_vv_test.test | 9 | 0.001231s | 0.001191s | 0.001222s | byte equality observed |
+| mul_eq_mm_test.test | 10 | 0.001219s | 0.001240s | 0.001248s | byte equality observed |
+| mul_eq_ms_test.test | 10 | 0.001181s | 0.001263s | 0.001216s | byte equality observed |
+| mul_eq_qq_test.test | 9 | 0.001224s | 0.001239s | 0.001199s | byte equality observed |
+| mul_eq_qs_test.test | 10 | 0.001195s | 0.001211s | 0.001237s | byte equality observed |
+| mul_eq_vs_test.test | 10 | 0.001186s | 0.001212s | 0.001184s | byte equality observed |
+| mul_mm_test.test | 10 | 0.001230s | 0.001258s | 0.001224s | byte equality observed |
+| mul_ms_test.test | 10 | 0.001241s | 0.001240s | 0.001260s | byte equality observed |
+| mul_mv_test.test | 10 | 0.001233s | 0.001225s | 0.001269s | byte equality observed |
+| mul_qq_test.test | 10 | 0.001228s | 0.001242s | 0.001273s | byte equality observed |
+| mul_qs_test.test | 10 | 0.001255s | 0.001220s | 0.001298s | byte equality observed |
+| mul_qv_test.test | 10 | 0.001219s | 0.001196s | 0.001282s | byte equality observed |
+| mul_sm_test.test | 10 | 0.001198s | 0.001253s | 0.001242s | byte equality observed |
+| mul_sv_test.test | 10 | 0.001201s | 0.001202s | 0.001231s | byte equality observed |
+| mul_vm_test.test | 9 | 0.001259s | 0.001231s | 0.001280s | byte equality observed |
+| mul_vs_test.test | 10 | 0.001214s | 0.001290s | 0.001268s | byte equality observed |
+| neg_col_test.test | 10 | 0.001188s | 0.001213s | 0.001231s | byte equality observed |
+| neg_row_test.test | 10 | 0.001196s | 0.001280s | 0.001243s | byte equality observed |
+| normalize_q_test.test | 10 | 0.001254s | 0.001243s | 0.001369s | byte equality observed |
+| normalize_v_test.test | 10 | 0.001208s | 0.001222s | 0.001273s | byte equality observed |
+| plus_eq_mm_test.test | 10 | 0.001236s | 0.001260s | 0.001262s | byte equality observed |
+| plus_eq_qq_test.test | 10 | 0.001229s | 0.001213s | 0.001298s | byte equality observed |
+| plus_eq_vv_test.test | 10 | 0.001308s | 0.001211s | 0.001352s | byte equality observed |
+| plus_mm_test.test | 10 | 0.001214s | 0.001220s | 0.001435s | byte equality observed |
+| plus_qq_test.test | 10 | 0.001206s | 0.001247s | 0.001431s | byte equality observed |
+| plus_vv_test.test | 10 | 0.001246s | 0.001221s | 0.001393s | byte equality observed |
+| projection_test.test | 10 | 0.001222s | 0.001204s | 0.001390s | byte equality observed |
+| quat_traits_array_test.test | 10 | 0.001220s | 0.001245s | 0.001377s | byte equality observed |
+| quat_traits_std_array_test.test | 10 | 0.001198s | 0.001184s | 0.001371s | byte equality observed |
+| rot_mat_test.test | 1 | 0.046417s | 0.034673s | 0.046675s | byte equality observed |
+| rot_quat_test.test | 10 | 0.001123s | 0.001115s | 0.001382s | byte equality observed |
+| rotx_mat_test.test | 10 | 0.001134s | 0.001141s | 0.001376s | byte equality observed |
+| rotx_quat_test.test | 10 | 0.001154s | 0.001287s | 0.001381s | byte equality observed |
+| roty_mat_test.test | 10 | 0.001284s | 0.001264s | 0.001433s | byte equality observed |
+| roty_quat_test.test | 10 | 0.001256s | 0.001305s | 0.001428s | byte equality observed |
+| rotz_mat_test.test | 10 | 0.001271s | 0.001278s | 0.001512s | byte equality observed |
+| rotz_quat_test.test | 10 | 0.001216s | 0.001210s | 0.001472s | byte equality observed |
+| row_mat_test.test | 10 | 0.001260s | 0.001260s | 0.001446s | byte equality observed |
+| row_test.test | 10 | 0.001227s | 0.001261s | 0.001448s | byte equality observed |
+| scalar_cast_m_test.test | 10 | 0.001230s | 0.001310s | 0.001477s | byte equality observed |
+| scalar_cast_q_test.test | 10 | 0.001289s | 0.001260s | 0.001383s | byte equality observed |
+| scalar_cast_v_test.test | 10 | 0.001188s | 0.001205s | 0.001370s | byte equality observed |
+| slerp_test.test | 2 | 0.020673s | 0.015304s | 0.019812s | byte equality observed |
+| swap_cols_test.test | 10 | 0.001290s | 0.001213s | 0.001398s | byte equality observed |
+| swap_rows_test.test | 10 | 0.001351s | 0.001280s | 0.001393s | byte equality observed |
+| swizzle2_test.test | 10 | 0.001401s | 0.001336s | 0.001388s | byte equality observed |
+| swizzle2_test2.test | 10 | 0.001428s | 0.001321s | 0.001422s | byte equality observed |
+| swizzle2_test3.test | 10 | 0.001400s | 0.001348s | 0.001395s | byte equality observed |
+| swizzle2_test4.test | 10 | 0.001428s | 0.001368s | 0.001453s | byte equality observed |
+| swizzle3_test.test | 10 | 0.001439s | 0.001406s | 0.001445s | byte equality observed |
+| swizzle3_test2.test | 10 | 0.001444s | 0.001368s | 0.001425s | byte equality observed |
+| swizzle3_test3.test | 10 | 0.001429s | 0.001424s | 0.001428s | byte equality observed |
+| swizzle3_test4.test | 10 | 0.001460s | 0.001397s | 0.001432s | byte equality observed |
+| swizzle4_test.test | 10 | 0.001440s | 0.001411s | 0.001431s | byte equality observed |
+| swizzle4_test2.test | 10 | 0.001461s | 0.001391s | 0.001456s | byte equality observed |
+| swizzle4_test3.test | 10 | 0.001479s | 0.001444s | 0.001450s | byte equality observed |
+| swizzle4_test4.test | 10 | 0.001442s | 0.001433s | 0.001425s | byte equality observed |
+| to_string_test.test | 10 | 0.001487s | 0.001483s | 0.001479s | byte equality observed |
+| transform_test.test | 10 | 0.001448s | 0.001407s | 0.001485s | byte equality observed |
+| translation_mat_test.test | 10 | 0.001425s | 0.001434s | 0.001431s | byte equality observed |
+| translation_test.test | 10 | 0.001437s | 0.001442s | 0.001436s | byte equality observed |
+| transpose_test.test | 10 | 0.001459s | 0.001441s | 0.001477s | byte equality observed |
+| vec_index_test.test | 10 | 0.001419s | 0.001406s | 0.001473s | byte equality observed |
+| vec_register_test.test | 10 | 0.001449s | 0.001424s | 0.001459s | byte equality observed |
+| vec_traits_array_test.test | 10 | 0.001427s | 0.001435s | 0.001456s | byte equality observed |
+| vec_traits_gnuc_test.test | 10 | 0.001428s | 0.001439s | 0.001455s | byte equality observed |
+| vec_traits_std_array_test.test | 10 | 0.001485s | 0.001452s | 0.001480s | byte equality observed |
+| zero_mat_test.test | 10 | 0.001453s | 0.001448s | 0.001453s | byte equality observed |
+| zero_quat_test.test | 10 | 0.001444s | 0.001444s | 0.001472s | byte equality observed |
+| zero_vec_test.test | 10 | 0.001440s | 0.001444s | 0.001468s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/50676103268).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/50725813871).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
