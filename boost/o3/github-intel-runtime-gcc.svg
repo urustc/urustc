@@ -1,5 +1,5 @@
-<svg data-original-label="Boost runtime CPU vs gcc" data-original-message="1.03×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost runtime CPU vs gcc; INTEL(R) XEON(R) PLATINUM 8573C; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 9 commits behind main: 1.03×">
-  <title>Boost runtime CPU vs gcc; INTEL(R) XEON(R) PLATINUM 8573C; measured d108bbbd621fc5c84179950cbcf1fe19645076b3; 9 commits behind main: 1.03×</title>
+<svg data-original-label="Boost runtime CPU vs gcc" data-original-message="1.03×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost runtime CPU vs gcc; Intel(R) Xeon(R) 6975P-C; measured f16d89ba783d193c86089b79e6b1f193ac8789ac; 0 commits behind main: 1.03×">
+  <title>Boost runtime CPU vs gcc; Intel(R) Xeon(R) 6975P-C; measured f16d89ba783d193c86089b79e6b1f193ac8789ac; 0 commits behind main: 1.03×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
