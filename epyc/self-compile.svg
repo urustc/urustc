@@ -1,5 +1,5 @@
-<svg data-original-label="self compile speed vs gcc" data-original-message="3.7×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="self compile speed vs gcc; AMD EPYC 9V74 80-Core Processor; measured f5550e724633a4955336fdbf60f1b9ceed27fc5e; 6 commits behind main: 3.7×">
-  <title>self compile speed vs gcc; AMD EPYC 9V74 80-Core Processor; measured f5550e724633a4955336fdbf60f1b9ceed27fc5e; 6 commits behind main: 3.7×</title>
+<svg data-original-label="self compile speed vs gcc" data-original-message="3.7×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="self compile speed vs gcc; AMD EPYC 7763 64-Core Processor; measured 26ca4594d6efae92be6e21481565455eae8d265a; 1 commits behind main: 3.7×">
+  <title>self compile speed vs gcc; AMD EPYC 7763 64-Core Processor; measured 26ca4594d6efae92be6e21481565455eae8d265a; 1 commits behind main: 3.7×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
