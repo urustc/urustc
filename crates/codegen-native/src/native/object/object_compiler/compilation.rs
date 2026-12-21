@@ -1804,7 +1804,8 @@ impl<'a> ObjectCompiler<'a> {
         crate::compat::cpp_try!(vector::resize(&mut lsda_section, self.unwind_.len(), 0u32,));
         let mut lsda_offset = Vec::new();
         crate::compat::cpp_try!(vector::resize(&mut lsda_offset, self.unwind_.len(), 0u64,));
-        let (mut shared_lsda, mut lsda_name) = (0, 0);
+        let mut shared_lsda = 0;
+        let mut lsda_names = [0; 2];
         let (mut any_lsda, mut plain) = (false, false);
         for entry in &self.unwind_ {
             if !(&self.ranges_)[entry.range as usize].dropped {
@@ -1828,28 +1829,38 @@ impl<'a> ObjectCompiler<'a> {
             let range = (&self.ranges_)[entry.range as usize];
             let comdat =
                 range.symbol < self.program_symbols_ && self.comdat_definition(p, range.symbol);
-            if lsda_name == 0 {
-                lsda_name =
-                    crate::compat::cpp_try!((*out).add_string(&b".gcc_except_table\0"[..17]));
+            // GNU ld -r rejects ordered and ordinary sections of the same
+            // name. Keep the ordered tables separate from those produced
+            // by other compilers and from our own unsplit or grouped tables.
+            let ordered = !comdat && self.function_sections_ && !self.assembly_text_;
+            let name = &mut lsda_names[usize::from(ordered)];
+            if *name == 0 {
+                *name = crate::compat::cpp_try!(out.add_string(if ordered {
+                    b".gcc_except_table.urc.ordered"
+                } else {
+                    b".gcc_except_table"
+                }));
             }
-            let index;
-            if comdat {
-                index =
-                    crate::compat::cpp_try!((*out).add_section(lsda_name, SectionKind::Rodata, 4,));
-                crate::compat::cpp_try!(vector::push(
-                    &mut self.group_members_,
-                    (range.symbol, index),
-                ));
+            // A live FDE retains the whole input section containing its LSDA.
+            // Let section GC discard each dead function's table with its code.
+            let index = if !ordered && !comdat && shared_lsda != 0 {
+                shared_lsda
             } else {
-                if shared_lsda == 0 {
-                    shared_lsda = crate::compat::cpp_try!((*out).add_section(
-                        lsda_name,
-                        SectionKind::Rodata,
-                        4
+                let index = crate::compat::cpp_try!(out.add_section(*name, SectionKind::Rodata, 4));
+                if comdat {
+                    crate::compat::cpp_try!(vector::push(
+                        &mut self.group_members_,
+                        (range.symbol, index),
                     ));
+                } else if ordered {
+                    // LLD conservatively marks non-code FDE targets live.
+                    // Associate each ungrouped LSDA with the owning text.
+                    out.sections[index as usize].link_order = range.section;
+                } else {
+                    shared_lsda = index;
                 }
-                index = shared_lsda;
-            }
+                index
+            };
             let section = &mut (&mut out.sections)[index as usize];
             let offset = align_up(section.bytes.len() as u64, 4);
             crate::compat::cpp_try!(vector::resize(&mut section.bytes, offset as usize, 0,));

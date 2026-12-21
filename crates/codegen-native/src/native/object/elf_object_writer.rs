@@ -317,6 +317,10 @@ impl<'a, const ELF32: bool> Encoder<'a, ELF32> {
                 section_type(from.kind)
             };
             section.flags = section_flags(from);
+            if from.link_order != 0 {
+                section.flags |= kShfLinkOrder;
+                section.link = self.content_index_[from.link_order as usize];
+            }
             let nobits = from.kind == SectionKind::Bss || from.kind == SectionKind::TlsBss;
             section.size = if nobits {
                 from.size

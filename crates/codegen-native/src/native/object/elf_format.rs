@@ -28,6 +28,7 @@ pub const kShfExecinstr: u64 = 0x4;
 pub const kShfMerge: u64 = 0x10;
 pub const kShfStrings: u64 = 0x20;
 pub const kShfInfoLink: u64 = 0x40;
+pub const kShfLinkOrder: u64 = 0x80;
 pub const kShfGroup: u64 = 0x200;
 pub const kShfTls: u64 = 0x400;
 pub const kShnLoreserve: u32 = 0xff00;

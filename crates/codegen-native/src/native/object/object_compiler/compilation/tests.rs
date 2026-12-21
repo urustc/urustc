@@ -2215,3 +2215,146 @@ assembly_function @sample {
     }
     assert_eq!(code.bytes[offset], 0xc3);
 }
+
+#[test]
+fn elf_cleanup_tables_follow_function_sections_and_keep_weak_groups() {
+    let source = r#"
+declare function @may_throw(%id : i32) -> void
+declare function @cleanup(%id : i32) -> void [unwind=no]
+function @first() -> void {
+  block ^entry:
+    eh_cleanup ^release
+    call void @may_throw(1)
+    eh_end
+    return void
+  block ^release:
+    call void @cleanup(1)
+    resume
+}
+function @second() -> void {
+  block ^entry:
+    eh_cleanup ^release
+    call void @may_throw(2)
+    eh_end
+    return void
+  block ^release:
+    call void @cleanup(2)
+    resume
+}
+function @weak() -> void [binding=weak] {
+  block ^entry:
+    eh_cleanup ^release
+    call void @may_throw(3)
+    eh_end
+    return void
+  block ^release:
+    call void @cleanup(3)
+    resume
+}
+"#;
+    for split in [false, true] {
+        let mut program = Program::new().unwrap();
+        let mut error = ByteString::new();
+        let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+        let name = ByteString::from_bytes(b"lsda.lowir").unwrap();
+        assert!(
+            matches!(
+                read_program_text(&mut program, &text, &name, &mut error),
+                Ok(true)
+            ),
+            "{}",
+            String::from_utf8_lossy(error.as_bytes())
+        );
+        let mut out = ObjectFile::new().unwrap();
+        assert!(
+            compile_object(
+                &mut program,
+                &mut out,
+                &mut error,
+                None,
+                (EhModel::Host, 0, true),
+                (Target::Linux, true, split),
+                X86CodeOptions::default(),
+            )
+            .unwrap(),
+            "{}",
+            String::from_utf8_lossy(error.as_bytes())
+        );
+
+        let section_name = |index: usize| {
+            CStr::from_bytes_until_nul(&out.strings[out.sections[index].name as usize..])
+                .unwrap()
+                .to_bytes()
+        };
+        let frame = (1..out.sections.len())
+            .find(|&i| section_name(i) == b".eh_frame")
+            .unwrap();
+        let mut plain = Vec::new();
+        let mut grouped = Vec::new();
+        let mut owner = 0;
+        for reloc in &out.sections[frame].relocations {
+            let index = out.symbols[reloc.symbol as usize].section as usize;
+            if index != 0 && section_name(index) == b".text" {
+                owner = index as u32;
+            }
+            if index == 0 || !section_name(index).starts_with(b".gcc_except_table") {
+                continue;
+            }
+            let section = &out.sections[index];
+            assert!(reloc.addend >= 0 && (reloc.addend as u64) < section.size);
+            if section.group == object::kNoGroup {
+                assert_ne!(owner, 0);
+                let expected: &[u8] = if split {
+                    b".gcc_except_table.urc.ordered"
+                } else {
+                    b".gcc_except_table"
+                };
+                assert_eq!(section_name(index), expected);
+                assert_eq!(section.link_order, if split { owner } else { 0 });
+                plain.push((index, reloc.addend));
+            } else {
+                assert_eq!(section_name(index), b".gcc_except_table");
+                assert_eq!(section.link_order, 0);
+                let group = &out.groups[section.group as usize];
+                assert!(group.sections.contains(&(index as u32)));
+                assert!(
+                    group
+                        .sections
+                        .iter()
+                        .any(|&i| section_name(i as usize) == b".text")
+                );
+                grouped.push(reloc.addend);
+            }
+        }
+        assert_eq!(grouped, [0]);
+        assert_eq!(plain.len(), 2);
+        check_elf_link_order(&out);
+        if split {
+            assert_ne!(plain[0].0, plain[1].0);
+            assert_eq!((plain[0].1, plain[1].1), (0, 0));
+        } else {
+            assert_eq!(plain[0].0, plain[1].0);
+            assert_ne!(plain[0].1, plain[1].1);
+        }
+    }
+}
+
+fn check_elf_link_order(out: &ObjectFile) {
+    // The group precedes the content sections in ELF. An internal section
+    // ID copied straight to sh_link would point at the wrong function.
+    let mut bytes = Vec::new();
+    crate::elf_object_h::encode_elf_object(out, &mut bytes).unwrap();
+    let table = u64::from_le_bytes(bytes[40..48].try_into().unwrap()) as usize;
+    let groups = out.groups.len();
+    assert_ne!(groups, 0);
+    for (index, section) in out.sections.iter().enumerate().skip(1) {
+        let start = table + 64 * (groups + index);
+        let header = &bytes[start..start + 64];
+        let flags = u64::from_le_bytes(header[8..16].try_into().unwrap());
+        let link = u32::from_le_bytes(header[40..44].try_into().unwrap());
+        assert_eq!(flags & 0x80 != 0, section.link_order != 0);
+        if section.link_order != 0 {
+            assert_eq!(link as usize, groups + section.link_order as usize);
+        }
+    }
+}

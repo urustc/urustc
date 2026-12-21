@@ -105,6 +105,8 @@ pub struct Section {
     pub merge_size: u32,
     pub merge_strings: bool,
     pub elf_note: bool,
+    /// ELF link-order target in the object section table. Zero means none.
+    pub link_order: u32,
 }
 impl Default for Section {
     fn default() -> Self {
@@ -119,6 +121,7 @@ impl Default for Section {
             merge_size: 0,
             merge_strings: false,
             elf_note: false,
+            link_order: 0,
         }
     }
 }
