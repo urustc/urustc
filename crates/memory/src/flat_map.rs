@@ -282,6 +282,43 @@ impl<Key: Copy + CppDefault + PartialEq, Value: Copy + CppDefault, Hash: FlatMap
         self.get(key).is_some()
     }
 
+    /// Insert a missing key or return a copy of the previous value without
+    /// replacing it. Reuse the first vacant slot unless a resize moves it.
+    #[inline(always)]
+    pub fn insert_if_absent(
+        &mut self,
+        key: &Key,
+        value: &Value,
+    ) -> Result<Option<Value>, BadAlloc> {
+        let hash = Self::hash_of(key);
+        let mut position = hash as usize;
+        loop {
+            match self.find_hash_match(position, hash) {
+                ProbeMatch::Empty(index) => {
+                    if self.needs_grow_for_insert() {
+                        self.grow()?;
+                        position = hash as usize;
+                        continue;
+                    }
+                    let inserted = self.write_slot_at(index, hash, *key, *value, true, false);
+                    debug_assert!(inserted);
+                    return Ok(None);
+                }
+                ProbeMatch::Candidate {
+                    key: found,
+                    value,
+                    index,
+                    ..
+                } => {
+                    if found == *key {
+                        return Ok(Some(value));
+                    }
+                    position = index + 1;
+                }
+            }
+        }
+    }
+
     // The source requires key to be absent, and increments count unconditionally.
     #[inline(always)]
     pub fn insert(&mut self, key: &Key, value: &Value) -> Result<(), BadAlloc> {
@@ -709,5 +746,37 @@ mod recycle_tests {
         }
         back.insert(&3, &33).unwrap();
         assert_eq!(back.get(&3), Some(&33));
+    }
+}
+
+#[cfg(test)]
+mod insertion_tests {
+    use super::{FlatMap, FlatMapHash};
+
+    #[derive(Default)]
+    struct Collide;
+    impl FlatMapHash<u64> for Collide {
+        fn hash(&self, _: &u64) -> u64 {
+            1
+        }
+    }
+
+    #[test]
+    fn insert_if_absent_preserves_existing_values_across_collisions_and_growth() {
+        let mut map = FlatMap::<u64, u64, Collide>::new();
+        for n in 0..65 {
+            assert_eq!(map.insert_if_absent(&n, &(n + 10)).unwrap(), None);
+            let capacity = map.capacity_;
+            for key in 0..=n {
+                assert_eq!(map.insert_if_absent(&key, &0).unwrap(), Some(key + 10));
+            }
+            assert_eq!(map.capacity_, capacity);
+            assert_eq!(map.size(), n as usize + 1);
+        }
+        map.clear().unwrap();
+        for key in 0..65 {
+            assert_eq!(map.insert_if_absent(&key, &key).unwrap(), None);
+            assert_eq!(map.get(&key), Some(&key));
+        }
     }
 }

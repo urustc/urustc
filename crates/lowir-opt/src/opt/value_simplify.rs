@@ -107,6 +107,16 @@ impl FlatMapHash<ExprKey> for ExprHash {
         h ^ (h >> 32)
     }
 }
+// The dominator walk pushes and pops both undo marks with the block.
+// Keep their lifetimes together and reuse the allocation between rounds.
+#[derive(Clone, Copy)]
+struct DomFrame {
+    block: BlockId,
+    next_child: u32,
+    nonzero_mark: usize,
+    equal_mark: usize,
+}
+
 // The reference members retain raw owner identities. Instruction parameters
 // that can be edited are IDs: reacquire the slot for each write, and keep only
 // Copy snapshots across nested demands and vector growth.
@@ -134,6 +144,7 @@ struct Simplifier<'a, 'ctx> {
     equal: Vec<Value>,
     equal_count: u32,
     equal_undo: Vec<TempId>,
+    frames: Vec<DomFrame>,
     returned_powers: [ReturnedPower; 16],
     returned_power_count: u32,
 }
@@ -506,6 +517,7 @@ struct Pool {
     walked: Vec<u8>,
     nonzero_undo: Vec<TempId>,
     equal_undo: Vec<TempId>,
+    frames: Vec<DomFrame>,
 }
 impl Default for Pool {
     fn default() -> Self {
@@ -525,11 +537,13 @@ impl Default for Pool {
             walked: Vec::new(),
             nonzero_undo: Vec::new(),
             equal_undo: Vec::new(),
+            frames: Vec::new(),
         }
     }
 }
 impl Drop for Pool {
     fn drop(&mut self) {
+        drop(mem::take(&mut self.frames));
         drop(mem::take(&mut self.equal_undo));
         drop(mem::take(&mut self.nonzero_undo));
         drop(mem::take(&mut self.walked));
@@ -549,6 +563,7 @@ impl Drop for Pool {
 }
 impl Drop for Simplifier<'_, '_> {
     fn drop(&mut self) {
+        drop(mem::take(&mut self.frames));
         drop(mem::take(&mut self.equal_undo));
         drop(mem::take(&mut self.equal));
         drop(mem::take(&mut self.nonzero_undo));
@@ -604,6 +619,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             equal: Vec::new(),
             equal_count: 0,
             equal_undo: Vec::new(),
+            frames: Vec::new(),
             returned_powers: [ReturnedPower { symbol: 0, bits: 0 }; 16],
             returned_power_count: 0,
         }
@@ -840,6 +856,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         vector::swap(&mut self.walked, &mut pool.walked);
         vector::swap(&mut self.nonzero_undo, &mut pool.nonzero_undo);
         vector::swap(&mut self.equal_undo, &mut pool.equal_undo);
+        vector::swap(&mut self.frames, &mut pool.frames);
     }
     fn mark_finite(&mut self, v: Value) -> Result<(), BadAlloc> {
         if v.is(ValueKind::Temp)
@@ -930,14 +947,26 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 id = next;
                 continue;
             }
+            // Operand replacement does not change the opcode. A resultless
+            // terminator or marker has no expression to simplify. Branches
+            // and calls still have their own rewrites, and stores establish
+            // nonnull facts even when they have no result.
+            let op = inst.op;
+            let expression = inst.result != kNoId || matches!(op, Opcode::Call | Opcode::Branch);
             if self.substitute_pending(inst, self.has_replacements || self.equal_count != 0) {
                 self.substitute_candidate(id);
             }
-            if let Some(resume) = self.simplify_patterns(block, &mut prev, id, next)? {
-                id = resume;
-                continue;
-            }
-            if self.rewrite_and_fold(block, prev, id, before_fatal_exit)? {
+            if expression {
+                if let Some(resume) = self.simplify_patterns(block, &mut prev, id, next)? {
+                    id = resume;
+                    continue;
+                }
+                if self.rewrite_and_fold(block, prev, id, before_fatal_exit)? {
+                    id = next;
+                    continue;
+                }
+            } else if !matches!(op, Opcode::Load | Opcode::Store) {
+                prev = id;
                 id = next;
                 continue;
             }
@@ -987,23 +1016,34 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     mem::swap(&mut key.a, &mut key.b);
                     key.sub = swapped(ComparePredicate(inst.sub)).0;
                 }
-                let found = self.table.find_mut(&key);
-                if let Some(found_ref) = found.as_deref()
-                    && if found_ref.block == block {
-                        true
+                let value = Available {
+                    temp: result,
+                    block,
+                    ordinal: if block_opener == kNoId {
+                        0
                     } else {
-                        // The earlier block dominates this one.
-                        let cfg = &self.c.cfg;
-                        let a = found_ref.block as usize;
-                        if let (Some(&a_in), Some(&a_out)) = (cfg.dom_in.get(a), cfg.dom_out.get(a))
-                        {
-                            a_in <= *cfg.dom_in.get(block_idx).must()
-                                && *cfg.dom_out.get(block_idx).must() <= a_out
-                        } else {
-                            false
-                        }
+                        *self.ordinal.get(id as usize).must()
+                    },
+                };
+                let Some(found_ref) = self.table.insert_if_absent(&key, &value)? else {
+                    prev = id;
+                    id = next;
+                    continue;
+                };
+                let dominates = if found_ref.block == block {
+                    true
+                } else {
+                    // The earlier block dominates this one.
+                    let cfg = &self.c.cfg;
+                    let a = found_ref.block as usize;
+                    if let (Some(&a_in), Some(&a_out)) = (cfg.dom_in.get(a), cfg.dom_out.get(a)) {
+                        a_in <= *cfg.dom_in.get(block_idx).must()
+                            && *cfg.dom_out.get(block_idx).must() <= a_out
+                    } else {
+                        false
                     }
-                {
+                };
+                if dominates {
                     if *self.handler_reached.get(block_idx).must() != 0 {
                         let opener = if found_ref.block == block {
                             block_opener
@@ -1031,20 +1071,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                     id = next;
                     continue;
                 }
-                let value = Available {
-                    temp: result,
-                    block,
-                    ordinal: if block_opener == kNoId {
-                        0
-                    } else {
-                        *self.ordinal.get(id as usize).must()
-                    },
-                };
-                if let Some(found) = found {
-                    *found = value;
-                } else {
-                    crate::compat::cpp_try!(self.table.insert(&key, &value));
-                }
+                // A matching expression on another path did not dominate
+                // this use. Only this case needs to replace a previous entry.
+                *self.table.find_mut(&key).must() = value;
             }
             prev = id;
             id = next;
@@ -1572,6 +1601,18 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             }
         }
     }
+    #[inline(always)]
+    fn enter(&mut self, block: BlockId) -> Result<(), BadAlloc> {
+        vector::push(
+            &mut self.frames,
+            DomFrame {
+                block,
+                next_child: 0,
+                nonzero_mark: self.nonzero_undo.len(),
+                equal_mark: self.equal_undo.len(),
+            },
+        )
+    }
     fn run(&mut self, before_fatal_exit: &mut dyn FnMut()) -> Result<bool, BadAlloc> {
         self.returned_power_count = 0;
         crate::compat::cpp_try!(self.c.ensure_cfg());
@@ -1593,7 +1634,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if self.c.cfg.rpo.is_empty() {
             return Ok(false);
         }
-        let mut stack = Vec::new();
+        self.frames.clear();
         crate::compat::cpp_try!(vector::assign(
             &mut self.nonzero,
             self.c.body.temps.len(),
@@ -1611,28 +1652,23 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             0,
         ));
         crate::compat::cpp_try!(self.c.entry_block_of(Some(&SIMPLIFY_VALUES), true));
-        let mut nonzero_marks = Vec::new();
-        let mut equal_marks = Vec::new();
-        crate::compat::cpp_try!(self.index_openers());
-        crate::compat::cpp_try!(vector::push(&mut equal_marks, 0usize));
+        self.index_openers()?;
         let entry = self.c.cfg.rpo[0];
-        crate::compat::cpp_try!(vector::push(&mut stack, (entry, 0u32)));
-        crate::compat::cpp_try!(vector::push(&mut nonzero_marks, self.nonzero_undo.len(),));
-        crate::compat::cpp_try!(self.process_block(entry, before_fatal_exit));
-        while let Some(top) = stack.last_mut() {
-            let b = top.0;
-            let k = top.1;
-            top.1 = k.wrapping_add(1);
+        self.enter(entry)?;
+        self.process_block(entry, before_fatal_exit)?;
+        while let Some(top) = self.frames.last_mut() {
+            let b = top.block;
+            let k = top.next_child;
+            top.next_child = k.wrapping_add(1);
             let child = self.c.cfg.tree.csr.row_slice(b).get(k as usize).copied();
             if let Some(child) = child {
-                crate::compat::cpp_try!(vector::push(&mut stack, (child, 0u32)));
-                crate::compat::cpp_try!(vector::push(&mut nonzero_marks, self.nonzero_undo.len(),));
-                crate::compat::cpp_try!(vector::push(&mut equal_marks, self.equal_undo.len(),));
-                crate::compat::cpp_try!(self.edge_facts(child));
-                crate::compat::cpp_try!(self.process_block(child, before_fatal_exit));
+                self.enter(child)?;
+                self.edge_facts(child)?;
+                self.process_block(child, before_fatal_exit)?;
                 continue;
             }
-            let equal_mark = equal_marks.pop().must();
+            let equal_mark = top.equal_mark;
+            let nonzero_mark = top.nonzero_mark;
             if self.equal_undo.len() > equal_mark {
                 let equal = self.equal.as_mut_slice();
                 let undo = &self.equal_undo[equal_mark..];
@@ -1645,7 +1681,6 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.equal_count = self.equal_count.wrapping_sub(popped);
                 self.equal_undo.truncate(equal_mark);
             }
-            let nonzero_mark = nonzero_marks.pop().must();
             if self.nonzero_undo.len() > nonzero_mark {
                 let nonzero = self.nonzero.as_mut_slice();
                 let finite = self.finite.as_mut_slice();
@@ -1660,7 +1695,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 }
                 self.nonzero_undo.truncate(nonzero_mark);
             }
-            stack.pop();
+            self.frames.pop();
         }
         self.finish(false);
         if self.c.level >= 3 && self.merge_diamonds()? {

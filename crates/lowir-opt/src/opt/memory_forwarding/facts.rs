@@ -199,6 +199,11 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         )
     }
     #[inline(always)]
+    fn same_base_overlap(a: &AddressFacts, a_bytes: u64, b: &AddressFacts, b_bytes: u64) -> bool {
+        a.offset < b.offset.wrapping_add(b_bytes as i64)
+            && b.offset < a.offset.wrapping_add(a_bytes as i64)
+    }
+    #[inline(always)]
     pub(super) fn may_alias(
         &mut self,
         a: &AddressFacts,
@@ -210,8 +215,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         let kb = b.base != ValueKind::None;
         if ka && kb {
             if a.base == b.base && a.index == b.index {
-                return Ok(a.offset < b.offset.wrapping_add(b_bytes as i64)
-                    && b.offset < a.offset.wrapping_add(a_bytes as i64));
+                return Ok(Self::same_base_overlap(a, a_bytes, b, b_bytes));
             }
             return Ok((a.base == ValueKind::Temp || b.base == ValueKind::Temp)
                 && crate::compat::cpp_try!(self.pointer_may_alias(a, a_bytes, b, b_bytes)));
@@ -1022,23 +1026,31 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         let generation = self.generation;
         let mut kept = 0;
         let count = self.store.live_len();
+        let local =
+            w.base == ValueKind::Slot && self.escaped.get(w.index as usize).copied() == Some(0);
         for k in 0..count {
-            let (found_at, found_bytes, apart) = {
-                let found = &self.store.live_entry(k).known;
-                if found.generation != generation {
-                    continue;
-                }
-                let f = &found.at;
-                let apart = typed.is_some_and(|writer_type| {
-                    typed_apart(true, writer_type, found.typed, found.r#type)
-                        && !(w.base != ValueKind::None && w.base == f.base && w.index == f.index)
-                });
-                (*f, found.bytes, apart)
-            };
-            if !apart
-                && !self.noalias_write_apart(&w, &found_at, false)
-                && crate::compat::cpp_try!(self.may_alias(&w, bytes, &found_at, found_bytes))
+            let found = &self.store.live_entry(k).known;
+            if found.generation != generation {
+                continue;
+            }
+            let f = found.at;
+            let found_bytes = found.bytes;
+            // For a known common base neither types nor noalias can
+            // distinguish the accesses. A nonescaping slot can only
+            // overlap an access whose base is that very slot.
+            let kill = if w.base != ValueKind::None && w.base == f.base && w.index == f.index {
+                Self::same_base_overlap(&w, bytes, &f, found_bytes)
+            } else if local
+                || (matches!(w.base, ValueKind::Slot | ValueKind::Symbol)
+                    && matches!(f.base, ValueKind::Slot | ValueKind::Symbol))
             {
+                false
+            } else {
+                !typed.is_some_and(|t| typed_apart(true, t, found.typed, found.r#type))
+                    && !self.noalias_write_apart(&w, &f, false)
+                    && self.may_alias(&w, bytes, &f, found_bytes)?
+            };
+            if kill {
                 crate::compat::cpp_try!(self.store.drop_live_entry_with(
                     k,
                     |entry| entry.known,
