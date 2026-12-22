@@ -3,7 +3,7 @@ use super::analysis_cpp::{resolve_temp, visit_resolved_operands};
 use super::call_abi_cpp::{Error, classify_call, classify_i386_call};
 use super::call_abi_h::{CallLayout, CallLayoutCache, call_argument_types};
 use super::function_selector_h::Selecting;
-use super::lowir_program_h::{FunctionBody, Parameter, Program, Signature};
+use super::lowir_program_h::{FunctionBody, Parameter, Program, Signature, SymbolKind};
 use super::lowir_types_h::TypeKind;
 use crate::compat::indexed::{DenseSlice, DenseSliceMut, IndexSpace};
 use crate::compat::node::Must as _;
@@ -899,9 +899,7 @@ impl<'q> Selecting<'q> {
                 let expr = self.state_.addrs_[addr as usize];
                 if expr.kind == AddrKind::Symbol
                     && expr.index == kNoId
-                    && super::lowir_program_h::is_global_kind(
-                        (&self.program().symbols)[expr.base as usize].kind,
-                    )
+                    && address_names_call_cell(self.program(), expr.base)
                 {
                     cell = expr.base;
                     cell_offset = expr.disp as i32;
@@ -2380,6 +2378,16 @@ fn boundary_flags(sig: &Signature) -> u16 {
         0
     })
 }
+// A folded relocation can yield `addr @import` for an opaque symbol such
+// as a weak function. Its address is already the callee. Only known storage
+// permits an implicit load, as in a call through a global pointer cell.
+fn address_names_call_cell(program: &Program, base: u32) -> bool {
+    let symbol = &program.symbols[base as usize];
+    symbol.kind == SymbolKind::GlobalDefinition
+        || (symbol.kind == SymbolKind::GlobalDeclaration
+            && program.globals[symbol.detail as usize].typed)
+}
+
 fn cold_call_flags(program: &super::lowir_program_h::Program, callee: &Value, cell: u32) -> u16 {
     if callee.kind == ValueKind::Symbol
         && cell == kNoId
