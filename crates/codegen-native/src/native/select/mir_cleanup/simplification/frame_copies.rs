@@ -635,6 +635,25 @@ impl<'a> HomeForwarding<'a> {
             }
         }
         crate::compat::sort::sort(&mut self.homes_, |a, b| a < b);
+        // The entry block always starts without known register contents,
+        // even if a back edge targets it. Only successors need a dataflow pass.
+        if self.n_ == 1 {
+            self.transfer_rewrite(0, &mut [kHoldsNothing; 16])?;
+        } else {
+            self.forward_across_blocks()?;
+        }
+        if !self.field_reads_.is_empty() && !removable_frame_storage(self.f_, true) {
+            for read in &self.field_reads_ {
+                self.f_.insts[read.0 as usize] = read.1;
+            }
+            self.removed_ = self.removed_.wrapping_sub(self.field_reads_.len() as u32);
+            self.extractions_.clear();
+        }
+        crate::compat::cpp_try!(insert_frame_extractions(self.f_, &mut self.extractions_));
+        Ok(self.removed_)
+    }
+
+    fn forward_across_blocks(&mut self) -> Result<(), BadAlloc> {
         crate::compat::cpp_try!(self.edges());
         let n = self.n_ as usize;
         let mut out_buf = Vec::new();
@@ -710,15 +729,7 @@ impl<'a> HomeForwarding<'a> {
                 crate::compat::cpp_try!(self.transfer_rewrite(b as u32, &mut input_buf[b]));
             }
         }
-        if !self.field_reads_.is_empty() && !removable_frame_storage(self.f_, true) {
-            for read in &self.field_reads_ {
-                self.f_.insts[read.0 as usize] = read.1;
-            }
-            self.removed_ = self.removed_.wrapping_sub(self.field_reads_.len() as u32);
-            self.extractions_.clear();
-        }
-        crate::compat::cpp_try!(insert_frame_extractions(self.f_, &mut self.extractions_));
-        Ok(self.removed_)
+        Ok(())
     }
 }
 pub fn forward_frame_copies(f: &mut Function, objects: &Vec<FrameObject>) -> Result<u32, BadAlloc> {
