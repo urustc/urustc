@@ -182,6 +182,13 @@ preserves the behaviour of every defined input program; each higher level
 may do everything the lower one does and more.  What the levels do is
 your design.
 
+When moving an address calculation closer to its uses, check both control
+flow and the order of the printed blocks. Every ordinary use of a temporary
+must follow its definition in the text, even if the definition dominates
+the use. Phi inputs refer to incoming edges and may name later definitions.
+The [reverse layout case](tests/regression/o3/711-shared-address-in-reverse-layout.t)
+reads a byte only when all three guards succeed.
+
 For each LowIR or `--emit-lowir` driver fixture `x.t`, the course checks:
 
 - the tool's exit status agrees with `x.ref.exit_status`;

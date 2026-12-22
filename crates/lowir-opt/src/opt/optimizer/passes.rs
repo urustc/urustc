@@ -163,11 +163,26 @@ thread_local! {
     static CONTEXT_POOL: std::cell::RefCell<std::mem::ManuallyDrop<Option<ContextPool>>> =
         const { std::cell::RefCell::new(std::mem::ManuallyDrop::new(None)) };
 }
-// Registered once at first context_pool demand. Host teardown has no live
-// contexts or pool guards, and this process-lifetime callback does not unwind.
+// Registered once at first context_pool demand. A verifier can call
+// exit(3) while its context has the scratch checked out. The process
+// is ending in that case. The active pool cannot be borrowed or dropped.
 extern "C" fn drop_context_pool(_: *mut std::ffi::c_void) {
-    CONTEXT_POOL.with(|cell| drop(cell.borrow_mut().take()));
+    CONTEXT_POOL.with(|cell| {
+        if let Ok(mut guard) = cell.try_borrow_mut() {
+            drop(guard.take());
+        }
+    });
 }
+
+#[cfg(test)]
+#[test]
+fn teardown_during_verifier_exit_leaves_checked_out_context_alone() {
+    with_context_pool(|_| drop_context_pool(std::ptr::null_mut()));
+    CONTEXT_POOL.with(|cell| assert!(cell.borrow().is_some()));
+    drop_context_pool(std::ptr::null_mut());
+    CONTEXT_POOL.with(|cell| assert!(cell.borrow().is_none()));
+}
+
 #[cold]
 #[inline(never)]
 fn init_context_pool(slot: &mut Option<ContextPool>) -> &mut ContextPool {

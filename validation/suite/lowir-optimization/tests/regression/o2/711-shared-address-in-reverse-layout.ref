@@ -1,0 +1,46 @@
+global @packet : obj<8x1> = {
+  u8 1
+  u8 42
+  u8 1
+  u8 1
+  u8 0
+  u8 93
+  u8 1
+  u8 1
+}
+
+function @read_byte(%base : ptr, %offset : i64) -> u8 [no_inline=yes] {
+  block ^entry:
+    %p = index u8 %base, %offset
+    %last = load u8 %p
+    branch %last, ^middle, ^missing
+
+  block ^middle:
+    %t3 = index u8 %base, %offset
+    %tail = index i8 %t3, -1
+    %b = load u8 %tail
+    branch %b, ^first, ^missing
+
+  block ^first:
+    %t6 = index u8 %base, %offset
+    %head = index i8 %t6, -3
+    %a = load u8 %head
+    branch %a, ^read, ^missing
+
+  block ^missing:
+    return u8 0
+
+  block ^read:
+    %data = index i8 %t6, -2
+    %value = load u8 %data
+    return u8 %value
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %hit = call u8 @read_byte(@packet, 3)
+    %miss = call u8 @read_byte(@packet, 7)
+    %delta = binary xor u8 %hit, 42
+    %bad = binary or u8 %miss, %delta
+    %code = convert zext i32 u8 %bad
+    return i32 %code
+}

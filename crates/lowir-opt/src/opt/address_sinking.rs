@@ -1266,14 +1266,19 @@ pub fn sink_addresses(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     if !context.costs.scaled_memory_operands {
         return Ok(false);
     }
-    let changed = AddressSinking::new(context).run()?;
+    let mut changed = AddressSinking::new(context).run()?;
     if changed {
         AddressSinking::new(context).run()?;
     }
-    if !target_model_h::is_aarch64(context.program().target) {
-        return Ok(changed);
+    if target_model_h::is_aarch64(context.program().target) {
+        let scaled = fold_index_scales(context)?;
+        let placed = place_memory_addresses(context)?;
+        changed = share_index_bases(context)? || placed || scaled || changed;
     }
-    let scaled = fold_index_scales(context)?;
-    let placed = place_memory_addresses(context)?;
-    Ok(share_index_bases(context)? || placed || scaled || changed)
+    if changed {
+        // A new copy can dominate a use in a block that precedes its
+        // definition in layout order. Non-phi uses require both orders.
+        super::cfg_cleanup_cpp::restore_definition_order(context)?;
+    }
+    Ok(changed)
 }

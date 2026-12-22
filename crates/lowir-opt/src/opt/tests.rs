@@ -43,6 +43,37 @@ fn body_of<'a>(output: &'a str, name: &str) -> &'a str {
         .0
 }
 
+#[test]
+fn sunk_index_precedes_uses_in_reverse_layout() {
+    // Sinking twice leaves a copy in ^step shared with ^end. Validate
+    // the pass and round-trip the text, including a possible reordering.
+    let output = optimize(
+        r#"
+function @check(%base : ptr, %off : i64) -> u8 {
+  block ^start:
+    %p = index u8 %base, %off
+    %a = load u8 %p
+    branch %a, ^next, ^no
+  block ^end:
+    %r = index i8 %p, -2
+    %c = load u8 %r
+    return u8 %c
+  block ^step:
+    %s = index i8 %p, -3
+    %d = load u8 %s
+    branch %d, ^end, ^no
+  block ^next:
+    %q = index i8 %p, -1
+    %b = load u8 %q
+    branch %b, ^step, ^no
+  block ^no:
+    return u8 0
+}
+"#,
+    );
+    optimize(&output);
+}
+
 #[path = "copy_coalescing/tests.rs"]
 mod copy_coalescing;
 #[path = "integer_patterns/tests.rs"]
