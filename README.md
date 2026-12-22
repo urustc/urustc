@@ -19,7 +19,7 @@ This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AA
 
 ## Downloads
 
-[Download v0.15.5](https://github.com/urustc/urustc/releases/tag/v0.15.5) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+[Download v0.15.6](https://github.com/urustc/urustc/releases/tag/v0.15.6) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -31,6 +31,8 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
+
+**v0.15.6** fixes a crash in code generated at `-O2` and `-O3` when a shared address moved past a use in the printed LowIR. Pass verification now preserves its diagnostic and exit status. The optimizer also removes redundant bounds checks, rejoins fields of the same integer and uses the host library for eligible stack copies. The LowIR library retains ABI 6.
 
 **v0.15.5** fixes qualified template defaults, lazy instantiation of static constants, pointer-to-member template arguments and implicit equality in class templates. C++23 lambdas can omit empty parentheses before a trailing return type. On Linux, `-ffunction-sections` lets the linker discard unused exception tables. The optimizer can hoist loads across a cleanup in a read-only loop and reuse unrelated stack space across an empty pointer barrier. The LowIR library retains ABI 6.
 
