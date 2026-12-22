@@ -2358,3 +2358,93 @@ fn check_elf_link_order(out: &ObjectFile) {
         }
     }
 }
+
+#[test]
+fn frame_pair_helpers_pass_words_in_registers() {
+    use crate::mir_h::Op;
+    let source = r#"
+function @pack_parts(%addr : ptr, %len : i64) -> i128 {
+  slot $v : obj<16x8>
+  block ^entry:
+    store ptr %addr, $v
+    %base = addr $v
+    %high = index u8 %base, 8
+    store i64 %len, %high
+    %pair = load i128 $v
+    return i128 %pair
+}
+
+function @take_high(%pair : i128) -> i64 {
+  slot $v : obj<16x8>
+  block ^entry:
+    store i128 %pair, $v
+    %base = addr $v
+    %high = index u8 %base, 8
+    %length = load i64 %high
+    return i64 %length
+}
+
+function @take_pointer(%pair : i128) -> ptr {
+  slot $v : obj<16x8>
+  block ^entry:
+    store i128 %pair, $v
+    %addr = load ptr $v
+    return ptr %addr
+}
+
+function @outside(%dst : ptr, %src : ptr) -> void {
+  block ^entry:
+    %tmp = load i128 %src
+    store i128 %tmp, %dst
+    return void
+}
+
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"pair.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    assert_eq!(program.order.len(), 4);
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    for level in [0, 1, 3] {
+        selector.set_optimization_level(level);
+        for (ix, &symbol) in program.order.iter().enumerate() {
+            let mut mir = Function::default();
+            selector.select(&program, symbol, &mut mir, 0).unwrap();
+            let code = mir.blocks.iter().flat_map(|block| {
+                &mir.insts[block.first as usize..(block.first + block.count) as usize]
+            });
+            let wide = code
+                .clone()
+                .filter(|inst| inst.opcode() == Op::Wide)
+                .count();
+            let memory = code
+                .clone()
+                .filter(|inst| matches!(inst.opcode(), Op::Load | Op::Store))
+                .count();
+            if level == 0 || ix == 3 {
+                // Unoptimized selection and accesses through caller
+                // pointers keep their existing wide moves.
+                assert!(wide > 0, "case {ix} at {level}");
+            } else {
+                // Packing an address and length, and extracting either
+                // word, each fit entirely in registers.
+                assert!(
+                    wide == 0 && memory == 0 && mir.stack_size == 0,
+                    "case {ix} at {level}"
+                );
+            }
+        }
+    }
+}
