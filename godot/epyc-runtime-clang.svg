@@ -1,10 +1,10 @@
-<svg data-original-label="godot runtime-clang; AMD EPYC 9V74 80-Core Processor; revision 42e918baec98e52dd1c54dca7a403805d4b6403a" data-original-message="0.98×" data-reference-moved="strings 37.39 to 40.16 ms per pass" data-original-color="326128" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="godot runtime-clang; AMD EPYC 9V74 80-Core Processor; revision 42e918baec98e52dd1c54dca7a403805d4b6403a; reference moved: strings 37.39 to 40.16 ms per pass; measured 42e918baec98e52dd1c54dca7a403805d4b6403a; 6 commits behind main: 0.98×†">
-  <title>godot runtime-clang; AMD EPYC 9V74 80-Core Processor; revision 42e918baec98e52dd1c54dca7a403805d4b6403a; reference moved: strings 37.39 to 40.16 ms per pass; measured 42e918baec98e52dd1c54dca7a403805d4b6403a; 6 commits behind main: 0.98×†</title>
+<svg data-original-label="godot runtime-clang; AMD EPYC 9V45 96-Core Processor; revision 789542cbbe959ac1a83c9a3ae189fbc13360f4cd" data-original-message="0.98×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="godot runtime-clang; AMD EPYC 9V45 96-Core Processor; revision 789542cbbe959ac1a83c9a3ae189fbc13360f4cd; measured 789542cbbe959ac1a83c9a3ae189fbc13360f4cd; 3 commits behind main: 0.98×">
+  <title>godot runtime-clang; AMD EPYC 9V45 96-Core Processor; revision 789542cbbe959ac1a83c9a3ae189fbc13360f4cd; measured 789542cbbe959ac1a83c9a3ae189fbc13360f4cd; 3 commits behind main: 0.98×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#475569"/>
+    <rect x="64" width="56" height="24" fill="#336128"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="31" lengthAdjust="spacingAndGlyphs">EPYC</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="44" lengthAdjust="spacingAndGlyphs">0.98×†</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">0.98×</text>
 </svg>
