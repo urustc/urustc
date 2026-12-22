@@ -1,10 +1,10 @@
-<svg data-original-label="index-cpp compile-gcc; AMD EPYC 9V45 96-Core Processor; revision c3803b826e8be30ec5ad3727dcca95cb74699e07" data-original-message="6.48×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="index-cpp compile-gcc; AMD EPYC 9V45 96-Core Processor; revision c3803b826e8be30ec5ad3727dcca95cb74699e07; measured c3803b826e8be30ec5ad3727dcca95cb74699e07; 4 commits behind main: 6.48×">
-  <title>index-cpp compile-gcc; AMD EPYC 9V45 96-Core Processor; revision c3803b826e8be30ec5ad3727dcca95cb74699e07; measured c3803b826e8be30ec5ad3727dcca95cb74699e07; 4 commits behind main: 6.48×</title>
+<svg data-original-label="index-cpp compile-gcc; AMD EPYC 7763 64-Core Processor; revision d39ec895698d62a10bd96a3b712f0953f80f752b" data-original-message="6.29×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="index-cpp compile-gcc; AMD EPYC 7763 64-Core Processor; revision d39ec895698d62a10bd96a3b712f0953f80f752b; measured d39ec895698d62a10bd96a3b712f0953f80f752b; 1 commits behind main: 6.29×">
+  <title>index-cpp compile-gcc; AMD EPYC 7763 64-Core Processor; revision d39ec895698d62a10bd96a3b712f0953f80f752b; measured d39ec895698d62a10bd96a3b712f0953f80f752b; 1 commits behind main: 6.29×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
     <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="31" lengthAdjust="spacingAndGlyphs">EPYC</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">6.48×</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">6.29×</text>
 </svg>
