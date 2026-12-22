@@ -1,4 +1,4 @@
-use super::optimize;
+use super::{body_of, optimize};
 
 const REJOIN: &str = "
 function @rejoin(%x : i64, %y : i64) -> i64 {
@@ -116,4 +116,44 @@ function @pair(%a : i64, %b : i64) -> i64 {
 }";
     assert!(!optimize(pair).contains("binary or"));
     assert!(optimize(&pair.replace("%b, 32", "%b, 31")).contains("binary or"));
+}
+
+#[test]
+fn shared_complement_requires_the_same_selected_bits() {
+    let source = r#"
+function @search_mask(%x : i64) -> i64 {
+  block ^entry:
+    %control = binary sub i64 %x, 2314885530818453536
+    %high = unary bitnot i64 %x
+    %a = binary and i64 %control, %high
+    %quote = binary xor i64 %x, 2459565876494606882
+    %notq = unary bitnot i64 %quote
+    %q = binary sub i64 %quote, 72340172838076673
+    %b = binary and i64 %q, %notq
+    %ab = binary or i64 %a, %b
+    %slash = binary xor i64 %x, 6655295901103053916
+    %nots = unary bitnot i64 %slash
+    %s = binary sub i64 %slash, 72340172838076673
+    %c = binary and i64 %s, %nots
+    %all = binary or i64 %c, %ab
+    %selected = binary and i64 %all, -9187201950435737472
+    return i64 %selected
+}
+
+"#;
+    let out = optimize(source);
+    let body = body_of(&out, "search_mask");
+    assert_eq!(body.matches("unary bitnot").count(), 1, "{body}");
+
+    for different in [
+        source.replace("6655295901103053916", "6655295901103054044"),
+        source.replace("-9187201950435737472", "-9187201950435737470"),
+        source
+            .replace("%x : i64", "%x : i64, %y : i64")
+            .replace("xor i64 %x, 6655", "xor i64 %y, 6655"),
+    ] {
+        let out = optimize(&different);
+        let body = body_of(&out, "search_mask");
+        assert!(body.matches("unary bitnot").count() > 1, "{body}");
+    }
 }

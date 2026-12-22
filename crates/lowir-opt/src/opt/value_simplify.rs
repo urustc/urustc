@@ -1456,6 +1456,14 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             self.affine_constant(block, prev, id)?
         } else if op == Opcode::Select {
             simplify_floor_correction(&mut *self.c, block, prev, id)?
+        } else if op == Opcode::Binary
+            && BinaryOp(sub) == BinaryOp::And
+            && self.inst(id).ops[1].is(ValueKind::Integer)
+            && self
+                .producer_view(self.inst(id).ops[0])
+                .is_some_and(|p| p.op == Opcode::Binary && BinaryOp(p.sub) == BinaryOp::Or)
+        {
+            self.factor_masked_complements(block, prev, id)?
         } else if op == Opcode::Binary && BinaryOp(sub) == BinaryOp::UShr {
             self.project_or(block, prev, id)?
         } else {
