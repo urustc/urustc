@@ -1200,74 +1200,76 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
         })
     }
     #[inline(never)]
-    fn dominance_frontiers(&mut self, scratch: &mut Scratch) -> Result<(), BadAlloc> {
+    fn dominance_frontiers<'b>(
+        &mut self,
+        blks: IndexSpace<'b>,
+        handler_preds: BoundCsr<'b, 'b, '_>,
+        found: &mut Vec<(BlockId, BlockId)>,
+        last: &mut Vec<BlockId>,
+    ) -> Result<(), BadAlloc> {
         let cfg = &self.c.cfg;
-        let n = cfg.block_count as usize;
-        let found = retained(&mut scratch.found, 2);
-        let last = retained(&mut scratch.last, 3);
         found.clear();
-        crate::compat::cpp_try!(vector::assign(last, n, kNoId));
-        IndexSpace::with(n, |blks| -> Result<(), BadAlloc> {
-            let rpo = cfg.rpo.bind(blks);
-            let pred = cfg.pred.bind(blks, blks);
-            let flags = blks.slice(&cfg.flags);
-            let idom = cfg.idom.bind_dense(blks, blks);
-            {
-                let mut last_d = blks.slice_mut(last);
-                for &b in rpo {
-                    let preds = pred.row(b);
-                    if preds.len() < 2 {
+        crate::compat::cpp_try!(vector::assign(last, blks.len(), kNoId));
+        let rpo = cfg.rpo.bind(blks);
+        let pred = cfg.pred.bind(blks, blks);
+        let flags = blks.slice(&cfg.flags);
+        let idom = cfg.idom.bind_dense(blks, blks);
+        {
+            let mut last_d = blks.slice_mut(last);
+            for &b in rpo {
+                let preds = pred.row(b);
+                // A cleanup can join several throw sites without any normal
+                // predecessors. A live phi there must prevent promotion.
+                let exceptional = handler_preds.row(b);
+                if preds.len() + exceptional.len() < 2 {
+                    continue;
+                }
+                let stop = idom[b];
+                for &p in preds.iter().chain(exceptional) {
+                    if flags[p] & BF_REACHABLE == 0 {
                         continue;
                     }
-                    let stop = idom[b];
-                    for &p in preds {
-                        if flags[p] & BF_REACHABLE == 0 {
-                            continue;
+                    let mut runner = p.opt();
+                    while let Some(r) = runner.get() {
+                        if runner == stop {
+                            break;
                         }
-                        let mut runner = p.opt();
-                        while let Some(r) = runner.get() {
-                            if runner == stop {
-                                break;
-                            }
-                            if last_d[r] != b.raw() {
-                                last_d[r] = b.raw();
-                                crate::compat::cpp_try!(vector::push(found, (r.raw(), b.raw())));
-                            }
-                            runner = idom[r];
+                        if last_d[r] != b.raw() {
+                            last_d[r] = b.raw();
+                            crate::compat::cpp_try!(vector::push(found, (r.raw(), b.raw())));
                         }
+                        runner = idom[r];
                     }
                 }
             }
-            crate::compat::cpp_try!(self.df.build_counted_with_scratch(
-                blks,
-                blks,
-                last,
-                |counts| {
-                    for &(from, _) in found.iter() {
-                        if let Some(f0) = blks.get(from) {
-                            let c = &mut counts[f0];
-                            *c = c.wrapping_add(1);
-                        } else {
-                            debug_assert!((from as usize) < blks.len());
-                        }
+        }
+        crate::compat::cpp_try!(self.df.build_counted_with_scratch(
+            blks,
+            blks,
+            last,
+            |counts| {
+                for &(from, _) in found.iter() {
+                    if let Some(f0) = blks.get(from) {
+                        let c = &mut counts[f0];
+                        *c = c.wrapping_add(1);
+                    } else {
+                        debug_assert!((from as usize) < blks.len());
                     }
-                },
-                || {},
-                |writer| -> Result<(), BadAlloc> {
-                    for &(from, to) in found.iter() {
-                        if let (Some(f0), Some(t0)) = (blks.get(from), blks.get(to)) {
-                            writer.put(f0, t0);
-                        } else {
-                            debug_assert!(
-                                (from as usize) < blks.len() && (to as usize) < blks.len()
-                            );
-                        }
+                }
+            },
+            || {},
+            |writer| -> Result<(), BadAlloc> {
+                for &(from, to) in found.iter() {
+                    if let (Some(f0), Some(t0)) = (blks.get(from), blks.get(to)) {
+                        writer.put(f0, t0);
+                    } else {
+                        debug_assert!((from as usize) < blks.len() && (to as usize) < blks.len());
                     }
-                    Ok(())
-                },
-            ));
-            Ok(())
-        })
+                }
+                Ok(())
+            },
+        ));
+        Ok(())
     }
     #[inline(never)]
     fn place_phis(&mut self, scratch: &mut Scratch) -> Result<(), BadAlloc> {
@@ -1398,6 +1400,12 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
                             handler_first,
                             handler_preds,
                             |handler_pred_csr| {
+                                self.dominance_frontiers(
+                                    blks,
+                                    handler_pred_csr,
+                                    retained(&mut scratch.found, 2),
+                                    retained(&mut scratch.last, 3),
+                                )?;
                                 self.place_candidates(
                                     (blks, slts, cands),
                                     (def_csr, read_csr),
@@ -1979,7 +1987,6 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
             self.kept_body = true;
             return Ok(true);
         }
-        crate::compat::cpp_try!(self.dominance_frontiers(scratch));
         crate::compat::cpp_try!(self.place_phis(scratch));
         let (kept, any_acc) = IndexSpace::with(self.c.body.slots.len(), |slts| {
             let candidate = slts.slice(&self.candidate);

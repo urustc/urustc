@@ -779,3 +779,58 @@ function @checked_total(%rows : ptr, %ids : ptr, %count : i64) -> i64 {
     assert_eq!(sum.matches("call i64 @record").count(), 2, "{sum}");
     assert!(sum.contains("load i64 $total"), "{sum}");
 }
+
+#[test]
+fn shared_cleanup_needs_the_value_at_each_throw_site() {
+    let source = r#"
+declare function @may_throw(%x : i64) -> void
+declare function @observe(%value : i64, %tag : i64) -> void [unwind=no]
+declare function @resume_ex(%e : ptr) -> void [return=noreturn]
+
+function @choose(%x : i64) -> void {
+  slot $value : i64
+  slot $tag : i64
+  block ^entry:
+    store i64 0, $value
+    store i64 42, $tag
+    %test = cmp eq i64 %x, 1
+    branch %test, ^one, ^two
+  block ^one:
+    store i64 1, $value
+    eh_cleanup ^land
+    call void @may_throw(%x)
+    eh_end
+    return void
+  block ^two:
+    store i64 2, $value
+    eh_cleanup ^land
+    call void @may_throw(%x)
+    eh_end
+    return void
+  block ^land:
+    eh_cleanup
+    %exc = exception ptr
+    eh_end
+    %v = load i64 $value
+    %t = load i64 $tag
+    call void @observe(%v, %t)
+    call void @resume_ex(%exc)
+    unreachable
+}
+"#;
+    for level in 1..=3 {
+        let output = super::optimize_at_level(source, false, level);
+        let body = body_of(&output, "choose");
+        let slot = body
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("%v = load i64 "))
+            .unwrap_or_else(|| panic!("-O{level}: {body}"));
+        for value in [1, 2] {
+            assert!(
+                body.contains(&format!("store i64 {value}, {slot}")),
+                "-O{level}: {body}"
+            );
+        }
+        assert!(body.contains("@observe(%v, 42)"), "-O{level}: {body}");
+    }
+}
