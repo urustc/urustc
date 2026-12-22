@@ -665,3 +665,117 @@ function @shift(%input : ptr, %v : i64) -> i64 {
         assert!(shift.contains("copyobj 320x8"), "{shift}");
     }
 }
+
+#[test]
+fn borrow_a_checked_sum_after_the_loop() {
+    let src = r#"
+declare function @record(%value : ptr) -> i64
+declare function @bounds(%id : i64) -> void [return=noreturn]
+declare function @cleanup() -> void [unwind=no]
+
+function @checked_total(%rows : ptr, %ids : ptr, %count : i64) -> i64 {
+  slot $total : i64
+  block ^entry:
+    store i64 0, $total
+    %empty = cmp eq i64 %count, 0
+    branch %empty, ^exit, ^loop
+  block ^loop:
+    %i = phi i64 [^entry: 0, ^valid: %next]
+    %p = index i64 %ids, %i
+    %id = load i64 %p
+    eh_cleanup ^drop
+    %base = load ptr %rows
+    %lp = index u8 %rows, 8
+    %len = load i64 %lp
+    %ok = cmp ult i64 %id, %len
+    branch %ok, ^valid, ^fail
+  block ^fail:
+    call void @bounds(%id)
+    unreachable
+  block ^valid:
+    %q = index i64 %base, %id
+    %item = load i64 %q
+    eh_end
+    %old = load i64 $total
+    %sum = binary add i64 %old, %item
+    store i64 %sum, $total
+    %next = binary add i64 %i, 1
+    %more = cmp ult i64 %next, %count
+    branch %more, ^loop, ^exit
+  block ^exit:
+    %ptr = addr $total
+    %val = call i64 @record(%ptr)
+    return i64 %val
+  block ^drop:
+    call void @cleanup()
+    resume
+}
+
+"#;
+    let out = optimize(src);
+    let sum = body_of(&out, "checked_total");
+    assert_eq!(sum.matches("store i64").count(), 1, "{sum}");
+    assert!(!sum.contains("load i64 $total"), "{sum}");
+    assert!(sum.contains("call i64 @record"), "{sum}");
+    assert!(sum.contains("call void @bounds"), "{sum}");
+
+    // A handler merged into the entry by inlining cannot observe the borrow.
+    let before = src
+        .replace(
+            "declare function @record",
+            "declare function @prep() -> void\ndeclare function @record",
+        )
+        .replace(
+            "  block ^entry:",
+            r#"  block ^start:
+    eh_cleanup ^before
+    call void @prep()
+    eh_end
+    jump ^entry
+  block ^before:
+    %ex = exception ptr
+    eh_end
+    %ok_before = cmp eq ptr %ex, 0
+    branch %ok_before, ^entry, ^panic_before
+  block ^panic_before:
+    call void @bounds(0)
+    unreachable
+  block ^entry:"#,
+        );
+    let out = optimize(&before);
+    let sum = body_of(&out, "checked_total");
+    assert_eq!(sum.matches("store i64").count(), 1, "{sum}");
+
+    // A cleanup after the callback must see the replacement value.
+    let after_throw = src
+        .replace("    %ptr = addr", "    eh_cleanup ^after\n    %ptr = addr")
+        .replace(
+            "    return i64 %val",
+            r#"    eh_end
+    return i64 %val
+  block ^after:
+    %seen = load i64 $total
+    call void @bounds(%seen)
+    unreachable"#,
+        );
+    let out = optimize(&after_throw);
+    let sum = body_of(&out, "checked_total");
+    assert!(sum.contains("load i64 $total"), "{sum}");
+
+    // The callback can overwrite the integer. A subsequent read must see it.
+    let after = src.replace("return i64 %val", "%v = load i64 $total\n    return i64 %v");
+    let out = optimize(&after);
+    let sum = body_of(&out, "checked_total");
+    let (_, tail) = sum.split_once("call i64 @record").unwrap();
+    assert!(tail.contains("load i64"), "{sum}");
+
+    // Escaping before the loop makes aliases from other calls possible.
+    let early = src.replace("    %ptr = addr $total\n", "").replace(
+        "    %empty =",
+        "    %ptr = addr $total\n    %unused = call i64 @record(%ptr)\n    %empty =",
+    );
+    let out = optimize(&early);
+    let sum = body_of(&out, "checked_total");
+    assert_eq!(sum.matches("call i64 @record").count(), 2, "{sum}");
+    assert!(sum.contains("load i64 $total"), "{sum}");
+}

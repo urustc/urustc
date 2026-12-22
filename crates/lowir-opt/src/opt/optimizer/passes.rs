@@ -444,7 +444,7 @@ use super::math_calls_cpp::COMBINE_SIN_COS;
 use super::math_calls_cpp::GUARD_LIBRARY_MATH_CALLS;
 use super::memory_forwarding_cpp::FORWARD_MEMORY;
 use super::select_formation_cpp::FORM_SELECTS;
-use super::slot_promotion_cpp::{PROMOTE_LATE_FLOAT_FIELDS, PROMOTE_SLOTS};
+use super::slot_promotion_cpp::{PROMOTE_LATE_FLOAT_FIELDS, PROMOTE_SLOTS, SPLIT_FINAL_ADDRESSES};
 use super::store_motion_cpp::PROMOTE_LOOP_MEMORY;
 use super::strength_reduction_cpp::REDUCE_STRENGTH;
 use super::strength_reduction_cpp::SINK_COUNTER_STEPS;
@@ -1265,6 +1265,14 @@ fn finish_loops(
     {
         let mut changed = false;
         let level = options.level;
+        if level >= 3
+            && !options.minimize_size
+            && super::slot_promotion_cpp::has_final_address_candidate(context)
+            && run_pass(context, &SPLIT_FINAL_ADDRESSES, c"split_final_addresses")?
+        {
+            run_pass(context, &PROMOTE_SLOTS, c"promote_slots")?;
+            changed = true;
+        }
         if level >= 3 && run_pass(context, &SEPARATE_LOOP_NESTS, c"separate_loop_nests")? {
             run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
             changed = true;
