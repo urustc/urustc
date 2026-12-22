@@ -46,6 +46,56 @@ fn keep_unrelated_or_misaligned_fields() {
 }
 
 #[test]
+fn rejoin_an_integer_from_more_than_two_fields() {
+    let input = "
+function @word(%x : i64, %y : i64) -> i64 {
+  block ^entry:
+    %low = convert trunc u32 i64 %x
+    %p = convert zext i64 u32 %low
+    %at32 = binary ushr i64 %x, 32
+    %half = convert trunc u16 i64 %at32
+    %h = convert zext i64 u16 %half
+    %m = binary shl i64 %h, 32
+    %a = binary or i64 %p, %m
+    %at48 = binary ushr i64 %x, 48
+    %byte = convert trunc u8 i64 %at48
+    %v = convert zext i64 u8 %byte
+    %s = binary shl i64 %v, 48
+    %b = binary or i64 %a, %s
+    %last = binary ushr i64 %x, 56
+    %t = binary shl i64 %last, 56
+    %whole = binary or i64 %b, %t
+    return i64 %whole
+}";
+    for source in [
+        input.to_owned(),
+        input.replace("ushr", "shr"),
+        input
+            .replace("%p, %m", "%m, %p")
+            .replace("%a, %s", "%s, %a")
+            .replace("%b, %t", "%t, %b"),
+        input.replace(
+            "%p = convert zext i64 u32 %low",
+            "%p = binary and i64 %x, 4294967295",
+        ),
+    ] {
+        let output = optimize(&source);
+        assert!(output.contains("return i64 %x"), "{output}");
+    }
+    for source in [
+        input.replace("%x, 48", "%y, 48"),
+        input.replace("%x, 32", "%x, 31"),
+        input.replace("%v, 48", "%v, 47"),
+        input.replace("u16", "u8"),
+        input.replace("zext i64 u8", "sext i64 u8"),
+        input.replace("%a, %s", "%p, %s"),
+    ] {
+        let output = optimize(&source);
+        assert!(!output.contains("return i64 %x"), "{source}\n{output}");
+    }
+}
+
+#[test]
 fn discard_only_bits_shifted_past_the_result() {
     let tag = "
 function @tag(%a : i64) -> u8 {

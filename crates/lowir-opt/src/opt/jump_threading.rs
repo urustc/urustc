@@ -1164,6 +1164,52 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
         Ok(())
     }
 
+    fn pair_query(
+        &self,
+        ty: Type,
+        pred: ComparePredicate,
+        x: Value,
+        k: Value,
+    ) -> Option<(TempId, TempId, ComparePredicate)> {
+        if k.is(ValueKind::Temp) {
+            return (x.index != k.index).then(|| canonical_pair(x.index, k.index, pred));
+        }
+        // A wrapping difference or XOR is zero exactly when its operands
+        // are equal. Query the dominating relation without rewriting the
+        // arithmetic: a later path can still need the remaining length.
+        if !self.o3
+            || !ty.is_integer()
+            || !k.is(ValueKind::Integer)
+            || x.index < self.parameter_count
+        {
+            return None;
+        }
+        let test = match (
+            pred,
+            normalize_integer(ty, self.literals[k.index as usize]).low,
+        ) {
+            (ComparePredicate::Eq | ComparePredicate::Ule, 0) | (ComparePredicate::Ult, 1) => {
+                ComparePredicate::Eq
+            }
+            (ComparePredicate::Ne | ComparePredicate::Ugt, 0) | (ComparePredicate::Uge, 1) => {
+                ComparePredicate::Ne
+            }
+            _ => return None,
+        };
+        let def = self
+            .insts
+            .next_link(self.temps[self.tmps.get(x.index)?].def)?;
+        let d = &self.instructions[def];
+        let [a, b, _] = d.ops;
+        (d.op == Opcode::Binary
+            && matches!(BinaryOp(d.sub), BinaryOp::Sub | BinaryOp::Xor)
+            && d.r#type == ty
+            && a.is(ValueKind::Temp)
+            && b.is(ValueKind::Temp)
+            && a.index != b.index)
+            .then(|| canonical_pair(a.index, b.index, test))
+    }
+
     fn rewrite(&mut self, b: ValidIdx<'b>) -> Result<(), BadAlloc> {
         let mut i = self.blocks[b].first;
         while let Some(idx) = self.insts.next_link(i) {
@@ -1221,13 +1267,14 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
             let inst = *inst_ref;
             let mut pred = ComparePredicate(inst.sub);
             let (mut x, mut k) = (inst.ops[0], inst.ops[1]);
-            if self.known[res_idx].is(ValueKind::None)
-                && x.is(ValueKind::Temp)
-                && k.is(ValueKind::Temp)
-                && x.index != k.index
-            {
-                if !self.rels.is_empty() {
-                    let (qa, qb, qpred) = canonical_pair(x.index, k.index, pred);
+            if !x.is(ValueKind::Temp) {
+                mem::swap(&mut x, &mut k);
+                pred = swapped(pred);
+            }
+            if self.known[res_idx].is(ValueKind::None) && x.is(ValueKind::Temp) {
+                if !self.rels.is_empty()
+                    && let Some((qa, qb, qpred)) = self.pair_query(inst.r#type, pred, x, k)
+                {
                     let mut checked = 0u32;
                     let (mut unsigned, mut signed) = (0b111u8, 0b111u8);
                     for &f in self.rels.iter().rev() {
@@ -1266,6 +1313,8 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                     }
                 }
                 if self.o3
+                    && k.is(ValueKind::Temp)
+                    && x.index != k.index
                     && self.known[res_idx].is(ValueKind::None)
                     && inst.r#type.is_integer()
                     && (!self.rels.is_empty()
@@ -1288,10 +1337,6 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                         &mut self.undo,
                     ));
                 }
-            }
-            if !x.is(ValueKind::Temp) {
-                mem::swap(&mut x, &mut k);
-                pred = swapped(pred);
             }
             let mut bits = Literal { low: 0, high: 0 };
             if !x.is(ValueKind::Temp) || !literal_of(self.literals, k, &mut bits) {

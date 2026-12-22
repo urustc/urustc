@@ -1132,9 +1132,50 @@ impl<'a> IntegerPatterns<'a> {
         inst.ops[0] = cut.ops[0];
         true
     }
-    // Splitting aggregate slots into fields can expose the two halves of
-    // an unchanged integer. The left shift discards any sign extension.
-    fn rejoined_value(&self, upper: Value, lower: Value, ty: Type, split: u64) -> Option<Value> {
+    // An exact-width truncate followed by a zero extension retains precisely
+    // the low "bits" bits. A sign extension could overwrite a higher field.
+    fn low_field(&self, lo: &Instruction, ty: Type, bits: u64) -> Option<Value> {
+        if lo.op != Opcode::Convert
+            || ConvertOp(lo.sub) != ConvertOp::ZExt
+            || !convert_source_type(lo).is_integer()
+            || u64::from(type_bits(convert_source_type(lo).kind())) != bits
+        {
+            return None;
+        }
+        let cut = self.producer(lo.ops[0])?;
+        (cut.op == Opcode::Convert
+            && ConvertOp(cut.sub) == ConvertOp::Trunc
+            && convert_source_type(&cut) == ty)
+            .then_some(cut.ops[0])
+    }
+
+    // Recognize (zext(trunc(original >> start))) << start. Require the
+    // exact interval [start, end) of the same scalar, including both shifts.
+    fn restored_field(&self, v: Value, ty: Type, original: Value, end: u64) -> Option<u64> {
+        let width = type_bits(ty.kind());
+        let mut start = 0;
+        let put = self.binary(v, width, BinaryOp::Shl, &mut start)?;
+        if start == 0 || start >= end || !start.is_multiple_of(8) {
+            return None;
+        }
+        let field = self.producer(self.retyped(put.ops[0], width))?;
+        let source = self.low_field(&field, ty, end - start)?;
+        let mut offset = 0;
+        let read = self
+            .binary(source, width, BinaryOp::UShr, &mut offset)
+            .or_else(|| self.binary(source, width, BinaryOp::Shr, &mut offset))?;
+        (offset == start && read.r#type == ty && read.ops[0] == original).then_some(start)
+    }
+
+    // Splitting aggregate slots can expose an unchanged integer as a series
+    // of fields. The top field's left shift discards any sign extension.
+    fn rejoined_value(
+        &self,
+        upper: Value,
+        mut lower: Value,
+        ty: Type,
+        mut split: u64,
+    ) -> Option<Value> {
         let width = type_bits(ty.kind());
         let mut read = 0;
         let shift = self
@@ -1144,25 +1185,23 @@ impl<'a> IntegerPatterns<'a> {
             return None;
         }
         let original = shift.ops[0];
-        let lo = self.producer(self.retyped(lower, width))?;
-        if lo.op == Opcode::Binary && BinaryOp(lo.sub) == BinaryOp::And {
-            let mut mask = 0;
-            let keep = self.binary(lower, width, BinaryOp::And, &mut mask)?;
-            return (mask == (1u64 << split) - 1 && keep.ops[0] == original).then_some(original);
+        loop {
+            let lo = self.producer(self.retyped(lower, width))?;
+            if lo.op == Opcode::Binary && BinaryOp(lo.sub) == BinaryOp::And {
+                let mut mask = 0;
+                let keep = self.binary(lower, width, BinaryOp::And, &mut mask)?;
+                return (mask == (1u64 << split) - 1 && keep.ops[0] == original)
+                    .then_some(original);
+            }
+            if lo.op != Opcode::Binary || BinaryOp(lo.sub) != BinaryOp::Or {
+                return self.low_field(&lo, ty, split).filter(|&v| v == original);
+            }
+            // Peel one whole field at a time, at most seven on a 64-bit word.
+            (split, lower) = (0..2).find_map(|k| {
+                let start = self.restored_field(lo.ops[k], ty, original, split)?;
+                Some((start, lo.ops[1 - k]))
+            })?;
         }
-        if lo.op != Opcode::Convert
-            || ConvertOp(lo.sub) != ConvertOp::ZExt
-            || !convert_source_type(&lo).is_integer()
-            || u64::from(type_bits(convert_source_type(&lo).kind())) != split
-        {
-            return None;
-        }
-        let cut = self.producer(lo.ops[0])?;
-        (cut.op == Opcode::Convert
-            && ConvertOp(cut.sub) == ConvertOp::Trunc
-            && cut.ops[0] == original
-            && convert_source_type(&cut) == ty)
-            .then_some(original)
     }
 
     fn field_step(&mut self, inst: &mut Instruction) -> Result<bool, BadAlloc> {

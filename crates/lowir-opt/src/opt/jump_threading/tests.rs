@@ -484,3 +484,64 @@ fn keep_the_check_if_an_incoming_index_can_be_outside() {
         assert!(output.contains("call u32 @fail"), "{source}\n{output}");
     }
 }
+
+#[test]
+fn strict_bounds_prove_the_remainder_nonempty() {
+    let source = "
+declare function @invalid() -> void
+
+function @first(%n : i64, %i : i64) -> i64 {
+  block ^entry:
+    %in = cmp ult i64 %i, %n
+    branch %in, ^slice, ^past
+  block ^slice:
+    %left = binary sub i64 %n, %i
+    %nonempty = cmp uge i64 %left, 1
+    branch %nonempty, ^body, ^empty
+  block ^body:
+    return i64 7
+  block ^empty:
+    call void @invalid()
+    return i64 91
+  block ^past:
+    return i64 0
+}";
+    for op in ["sub", "xor"] {
+        let input = source.replace("binary sub", &format!("binary {op}"));
+        for (test, inverted) in [("uge", false), ("ult", true), ("ugt", false), ("ule", true)] {
+            let bound = i32::from(matches!(test, "uge" | "ult"));
+            let mut case = input.replace("uge i64 %left, 1", &format!("{test} i64 %left, {bound}"));
+            if inverted {
+                case = case.replace("^body, ^empty", "^empty, ^body");
+            }
+            let result = optimize(&case);
+            assert!(!result.contains("call void @invalid"), "{case}\n{result}");
+            assert!(
+                result.contains("cmp ult") && result.contains("7"),
+                "{result}"
+            );
+        }
+    }
+    for case in [
+        source.replace("return i64 7", "return i64 %left"),
+        source
+            .replace("return i64 7", "return i64 %left")
+            .replace("uge i64 %left, 1", "ule i64 1, %left"),
+    ] {
+        let result = optimize(&case);
+        assert!(!result.contains("call void @invalid"), "{case}\n{result}");
+        assert!(result.contains("binary sub"), "{result}");
+    }
+    for case in [
+        source.replace("cmp ult", "cmp ule"),
+        source.replace("%left, 1", "%left, 2"),
+        source.replace("cmp uge", "cmp ge"),
+        source.replace("binary sub", "binary add"),
+        source
+            .replace("%i : i64", "%i : i64, %j : i64")
+            .replace("sub i64 %n, %i", "sub i64 %n, %j"),
+    ] {
+        let result = optimize(&case);
+        assert!(result.contains("call void @invalid"), "{case}\n{result}");
+    }
+}
