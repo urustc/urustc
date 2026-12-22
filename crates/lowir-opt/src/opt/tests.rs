@@ -3067,6 +3067,57 @@ function @copies(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
     let copies = symbol(&program, b"copies");
     assert!(!call_library_for_long_copies(&mut program, copies, 512, 3072).unwrap());
     assert_eq!(written(&program).matches("copyobj").count(), 5);
+
+    let slots = r#"
+function @spill(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
+  slot $a : obj<3072x16>
+  slot $b : obj<3072x16>
+  block ^entry:
+    copyobj 1008x16 %src, $a
+    copyobj 512x8 $a, $b
+    copyobj 3071x1 $b, %dst
+    copyobj 511x1 %src, $a
+    copyobj 3072x8 $a, %dst
+    copyobj 512x8 %src, %dst
+    return void
+}
+"#;
+    let mut program = read(slots);
+    let spill = symbol(&program, b"spill");
+    assert!(call_library_for_long_copies(&mut program, spill, 512, 3072).unwrap());
+    let text = written(&program);
+    assert_eq!(
+        text.matches("call ptr @__cppgm_builtin_memmove(").count(),
+        3,
+        "{text}"
+    );
+    assert_eq!(
+        text.matches("call ptr @__cppgm_builtin_memcpy(").count(),
+        1,
+        "{text}"
+    );
+    assert_eq!(text.matches(" = addr $").count(), 4, "{text}");
+    assert!(
+        text.contains("copyobj 511x1") && text.contains("copyobj 3072x8"),
+        "{text}"
+    );
+    read(&text);
+
+    let conflict = format!(
+        "global @__cppgm_builtin_memmove : obj<8x8> [binding=internal] = {{\n  i64 0\n}}\n{slots}"
+    );
+    let mut program = read(&conflict);
+    let spill = symbol(&program, b"spill");
+    assert!(call_library_for_long_copies(&mut program, spill, 512, 3072).unwrap());
+    let text = written(&program);
+    assert!(!text.contains(" = addr $"), "{text}");
+    assert_eq!(text.matches("copyobj").count(), 5, "{text}");
+    assert_eq!(
+        text.matches("call ptr @__cppgm_builtin_memcpy(").count(),
+        1,
+        "{text}"
+    );
+    read(&text);
 }
 
 #[test]
