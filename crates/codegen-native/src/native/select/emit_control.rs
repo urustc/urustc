@@ -2112,13 +2112,28 @@ impl<'q> Selecting<'q> {
         tree.narrow = narrow;
         tree.fallback = fallback;
         tree.location = self.state_.location_;
+        // With one byte window entirely in a word, use the original byte
+        // as the bit index. Unset bits below the first case fall through.
+        let lo = if wfirst == wpast
+            || (self.state_.level_ >= 3
+                && !self.state_.i386_
+                && test_kind == TypeKind::U8
+                && selector.reg != self.state_.emit_scratch_
+                && wfirst == 0
+                && wpast == clusters.len()
+                && clusters[wpast - 1].hi < 64)
+        {
+            0
+        } else {
+            clusters[wfirst].lo
+        };
         for i in 0..clusters.len() {
             if i >= wfirst && i < wpast {
                 if i == wfirst {
                     crate::compat::cpp_try!(vector::push(
                         &mut tree.tests,
                         SwitchTest {
-                            lo: clusters[wfirst].lo,
+                            lo,
                             hi: clusters[wpast - 1].hi,
                             target: fallback,
                             window: true,
@@ -2126,7 +2141,6 @@ impl<'q> Selecting<'q> {
                     ));
                 }
                 let c = clusters[i];
-                let lo = clusters[wfirst].lo;
                 let bits = (if c.hi - c.lo == 63 {
                     !0u64
                 } else {

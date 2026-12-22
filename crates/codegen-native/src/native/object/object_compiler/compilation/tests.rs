@@ -2448,3 +2448,70 @@ function @outside(%dst : ptr, %src : ptr) -> void {
         }
     }
 }
+
+#[test]
+fn one_byte_switch_window_can_start_at_bit_zero() {
+    use crate::mir_h::Op;
+    let source = r#"
+function @space(%ch : u8) -> i32 {
+  block ^entry:
+    switch %ch, ^out, 9:^hit, 10:^hit, 13:^hit, 32:^hit
+  block ^hit:
+    return i32 1
+  block ^out:
+    return i32 0
+}
+function @boundary(%ch : u8) -> i32 {
+  block ^entry:
+    switch %ch, ^out, 9:^hit, 10:^hit, 13:^hit, 63:^hit
+  block ^hit:
+    return i32 1
+  block ^out:
+    return i32 0
+}
+function @larger(%ch : u8) -> i32 {
+  block ^entry:
+    switch %ch, ^out, 9:^hit, 10:^hit, 13:^hit, 64:^hit
+  block ^hit:
+    return i32 1
+  block ^out:
+    return i32 0
+}
+
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"switch.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    selector.set_optimization_level(3);
+    assert_eq!(program.order.len(), 3);
+    for (ix, &symbol) in program.order.iter().enumerate() {
+        let mut mir = Function::default();
+        selector.select(&program, symbol, &mut mir, 0).unwrap();
+        let code = mir.blocks.iter().flat_map(|block| {
+            &mir.insts[block.first as usize..(block.first + block.count) as usize]
+        });
+        let limit = [32, 63, 64][ix];
+        let base = if limit >= 64 { 9 } else { 0 };
+        let mask = ((1u128 << 9) | (1u128 << 10) | (1u128 << 13) | (1u128 << limit)) >> base;
+        assert!(code.clone().any(|op| op.opcode() == Op::Bt), "{ix}");
+        assert!(
+            code.clone().any(|op| op.opcode() == Op::Mov
+                && op.ops[1].is_imm()
+                && op.ops[1].imm as u64 == mask as u64),
+            "{ix}"
+        );
+    }
+}
