@@ -2378,14 +2378,15 @@ fn boundary_flags(sig: &Signature) -> u16 {
         0
     })
 }
-// A folded relocation can yield `addr @import` for an opaque symbol such
-// as a weak function. Its address is already the callee. Only known storage
-// permits an implicit load, as in a call through a global pointer cell.
+
+// A folded relocation can yield `addr @import` for a weak function. An
+// opaque declaration, even one sized like a pointer, does not establish
+// a pointer cell. Only a declared `ptr` warrants an implicit load there.
 fn address_names_call_cell(program: &Program, base: u32) -> bool {
     let symbol = &program.symbols[base as usize];
     symbol.kind == SymbolKind::GlobalDefinition
         || (symbol.kind == SymbolKind::GlobalDeclaration
-            && program.globals[symbol.detail as usize].typed)
+            && program.globals[symbol.detail as usize].r#type.is_pointer())
 }
 
 fn cold_call_flags(program: &super::lowir_program_h::Program, callee: &Value, cell: u32) -> u16 {
