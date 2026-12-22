@@ -554,7 +554,30 @@ impl<'q> Selecting<'q> {
         Ok(())
     }
 
+    fn record_dead_frame_stores(&mut self, dead: u32) {
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            self.stats().dead_frame_stores =
+                self.stats().dead_frame_stores.wrapping_add(dead as u64);
+        }
+        #[cfg(feature = "telemetry-off")]
+        {
+            self.stats().dead_frame_stores.add_value(dead as u64);
+        }
+    }
+
     fn simplify_machine_blocks(&mut self) -> Result<(), Error> {
+        if self.split_o0_pair_ && !self.state_.frame_pinned_ {
+            // Expose the return registers first so reload forwarding can
+            // eliminate the remaining stack traffic in the same block.
+            forward_return_slots(self.out())?;
+            forward_home_reloads(self.out())?;
+            let (out, state) = self.out_state();
+            let dead = drop_dead_frame_stores(out, &state.frame_objects_)?;
+            drop_unused_frame(out);
+            self.record_dead_frame_stores(dead);
+            return Ok(());
+        }
         if self.state_.level_ >= 1 && self.body().code_labels.is_empty() {
             merge_constant_stores(self.out());
             crate::compat::cpp_try!(forward_return_slots(self.out()));
@@ -584,15 +607,7 @@ impl<'q> Selecting<'q> {
                         &state.frame_objects_
                     )));
                 }
-                #[cfg(not(feature = "telemetry-off"))]
-                {
-                    self.stats().dead_frame_stores =
-                        self.stats().dead_frame_stores.wrapping_add(dead as u64);
-                }
-                #[cfg(feature = "telemetry-off")]
-                {
-                    self.stats().dead_frame_stores.add_value(dead as u64);
-                }
+                self.record_dead_frame_stores(dead);
             } else if self.state_.level_ >= 3 && !self.state_.i386_ {
                 drop_dead_gpr_writes(self.out());
             }

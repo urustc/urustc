@@ -1168,6 +1168,10 @@ impl<'q> Selecting<'q> {
         }
         Ok(())
     }
+    pub(super) fn small_pair_body(&self) -> bool {
+        self.body().blocks.len() == 1 && self.body().instructions.len() <= 16
+    }
+
     // The x86 emitter already uses R11 for two eight-byte loads and
     // stores here. Make that sequence visible to frame forwarding when a
     // small leaf joins or splits the two words of a register pair.
@@ -1185,21 +1189,42 @@ impl<'q> Selecting<'q> {
                 && op.disp & 7 == 0
                 && op.disp.checked_add(15).is_some()
         };
-        if self.state_.level_ < 1
-            || self.state_.i386_
+        if self.state_.i386_
             || self.state_.eh_model_ != EhModel::Host
             || self.program().target != super::target_h::Target::Linux
             || !self.program().debug.is_null()
             || inst.flags & IF_VOLATILE.0 != 0
             || !matches!(inst.op, Opcode::Load | Opcode::Store)
-            || self.body().blocks.len() != 1
+            || !self.small_pair_body()
             || !self.body().code_labels.is_empty()
-            || self.body().instructions.len() > 16
             || !direct(&to)
             || !direct(&from)
             || to.disp.abs_diff(from.disp) < 16
         {
             return Ok(false);
+        }
+        if self.state_.level_ == 0 && !self.split_o0_pair_ {
+            // Only straight-line data transfers qualify. In particular, a
+            // call can return twice and level zero skips that call analysis.
+            if self.state_.frame_pinned_
+                || self.output().variadic
+                || !self.body().instructions.iter().all(|other| {
+                    other.flags & IF_VOLATILE.0 == 0
+                        && matches!(
+                            other.op,
+                            Opcode::Const
+                                | Opcode::Copy
+                                | Opcode::Addr
+                                | Opcode::Index
+                                | Opcode::Load
+                                | Opcode::Store
+                                | Opcode::Return
+                        )
+                })
+            {
+                return Ok(false);
+            }
+            self.split_o0_pair_ = true;
         }
         let scratch = Operand::make_reg(R11);
         for shift in [0, 8] {

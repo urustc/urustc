@@ -50,6 +50,8 @@ pub struct Selecting<'q> {
     pub(super) assembly_plans_: &'q mut OrderedMap<u32, Shared<AssemblyPlan>>,
     pub(super) assembly_environment_: &'q mut NullableOwned<AssemblyEnvironment>,
     pub(super) assembly_target_: Target,
+    /// Set only when this selection split a private pair at level zero.
+    pub(super) split_o0_pair_: bool,
     pub(super) program_: &'q Program,
     pub(super) body_: &'q FunctionBody,
     pub(super) signature_: &'q Signature,

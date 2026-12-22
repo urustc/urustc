@@ -76,6 +76,7 @@ impl<'q> Selecting<'q> {
             assembly_plans_: &mut selector.assembly_plans_,
             assembly_environment_: &mut selector.assembly_environment_,
             assembly_target_: selector.assembly_target_,
+            split_o0_pair_: false,
             program_: program,
             body_: body,
             signature_: signature,

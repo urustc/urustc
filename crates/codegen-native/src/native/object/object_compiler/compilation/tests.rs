@@ -2359,6 +2359,23 @@ fn check_elf_link_order(out: &ObjectFile) {
     }
 }
 
+fn frame_pair_program(source: &str) -> Program {
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"pair.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    program
+}
+
 #[test]
 fn frame_pair_helpers_pass_words_in_registers() {
     use crate::mir_h::Op;
@@ -2400,24 +2417,12 @@ function @outside(%dst : ptr, %src : ptr) -> void {
 }
 
 "#;
-    let mut program = Program::new().unwrap();
-    let mut error = ByteString::new();
-    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
-    let name = ByteString::from_bytes(b"pair.lowir").unwrap();
-    assert!(
-        matches!(
-            read_program_text(&mut program, &text, &name, &mut error),
-            Ok(true)
-        ),
-        "{}",
-        String::from_utf8_lossy(error.as_bytes())
-    );
-    program.target = Target::Linux;
+    let program = frame_pair_program(source);
     assert_eq!(program.order.len(), 4);
     let mut selector = Selector::create().unwrap();
     selector.set_target(Target::Linux);
     selector.set_eh_model(EhModel::Host);
-    for level in [0, 1, 3] {
+    for level in [0, 1, 2, 3] {
         selector.set_optimization_level(level);
         for (ix, &symbol) in program.order.iter().enumerate() {
             let mut mir = Function::default();
@@ -2433,9 +2438,8 @@ function @outside(%dst : ptr, %src : ptr) -> void {
                 .clone()
                 .filter(|inst| matches!(inst.opcode(), Op::Load | Op::Store))
                 .count();
-            if level == 0 || ix == 3 {
-                // Unoptimized selection and accesses through caller
-                // pointers keep their existing wide moves.
+            if ix == 3 {
+                // Accesses through caller pointers keep their wide moves.
                 assert!(wide > 0, "case {ix} at {level}");
             } else {
                 // Packing an address and length, and extracting either
@@ -2447,6 +2451,63 @@ function @outside(%dst : ptr, %src : ptr) -> void {
             }
         }
     }
+}
+
+#[test]
+fn level_zero_frame_pairs_require_small_plain_leaf_functions() {
+    use crate::mir_h::Op;
+
+    let mut selector = Selector::create().unwrap();
+    selector.set_optimization_level(0);
+    let mut keeps_wide = |extra: &str, access: &str, target: Target, eh: EhModel| {
+        let source = format!(
+            r#"
+declare function @setjmp(%env : ptr) -> i32 [linkage=c, binding=strong]
+function @project(%pair : i128, %env : ptr) -> ptr {{
+  slot $v : obj<16x8>
+  block ^entry:
+    store {access}i128 %pair, $v
+    {extra}
+    %addr = load ptr $v
+    return ptr %addr
+}}
+"#
+        );
+        let mut program = frame_pair_program(&source);
+        program.target = target;
+        selector.set_target(target);
+        selector.set_eh_model(eh);
+        let mut mir = Function::default();
+        selector
+            .select(&program, *program.order.last().unwrap(), &mut mir, 0)
+            .unwrap();
+        mir.insts.iter().any(|inst| inst.opcode() == Op::Wide)
+    };
+    // Three instructions plus padding put the same transfer on either
+    // side of the limit. Reuse the selector across all the exclusions.
+    let mut padding = String::new();
+    for i in 0..13 {
+        padding.push_str(&format!("%v{i} = copy ptr %env\n    "));
+    }
+    assert!(!keeps_wide(&padding, "", Target::Linux, EhModel::Host));
+    padding.push_str("%v13 = copy ptr %env");
+    assert!(keeps_wide(&padding, "", Target::Linux, EhModel::Host));
+    assert!(keeps_wide(
+        "%rc = call i32 @setjmp(%env)",
+        "",
+        Target::Linux,
+        EhModel::Host
+    ));
+    assert!(keeps_wide("", "volatile ", Target::Linux, EhModel::Host));
+    assert!(keeps_wide(
+        "%read = load volatile ptr %env",
+        "",
+        Target::Linux,
+        EhModel::Host
+    ));
+    assert!(keeps_wide("", "", Target::MacOS, EhModel::Host));
+    assert!(keeps_wide("", "", Target::Linux, EhModel::Course));
+    assert!(!keeps_wide("", "", Target::Linux, EhModel::Host));
 }
 
 #[test]

@@ -509,14 +509,18 @@ impl<'q> Selecting<'q> {
             .into());
         }
         self.state_.frame_size_ = size as u32;
-        crate::compat::cpp_try!(vector::push(
-            &mut self.state_.frame_objects_,
-            FrameObject {
-                offset: -(self.state_.frame_size_ as i32),
-                bytes: bytes as u32,
-                align,
-            },
-        ));
+        // Only frame cleanup uses the object table. At level zero the
+        // only eligible functions are small enough to split a pair.
+        if self.state_.level_ >= 1 || self.small_pair_body() {
+            crate::compat::cpp_try!(vector::push(
+                &mut self.state_.frame_objects_,
+                FrameObject {
+                    offset: -(self.state_.frame_size_ as i32),
+                    bytes: bytes as u32,
+                    align,
+                },
+            ));
+        }
         Ok(-(self.state_.frame_size_ as i32))
     }
     pub fn add_binding(
