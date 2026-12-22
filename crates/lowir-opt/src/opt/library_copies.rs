@@ -115,12 +115,15 @@ pub fn call_library_for_long_copies(
     body: &mut FunctionBody,
     least: u64,
     below: u64,
+    no_builtin: bool,
 ) -> Result<bool, BadAlloc> {
     if body.pointer_bytes != 8 {
         return Ok(false);
     }
     let pointer = body.pointer_type();
-    let mut callees = [None; 2];
+    // Freestanding C can supply just the existing pointer-copy helper.
+    // Treat memmove as unavailable there so slot copies stay inline.
+    let mut callees = [None, no_builtin.then_some(kNoId)];
     let mut changed = false;
     for at in 0..body.layout.len() {
         let block = body.layout[at];

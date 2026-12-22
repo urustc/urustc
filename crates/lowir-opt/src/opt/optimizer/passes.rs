@@ -381,7 +381,10 @@ pub fn call_library_for_long_copies(
     below: u64,
 ) -> Result<bool, BadAlloc> {
     super::passes_h::with_function_body(program, symbol, |program, body| {
-        super::library_copies_cpp::call_library_for_long_copies(program, body, least, below)
+        let no_builtin = program.symbols[symbol as usize].metadata.facts.no_builtin;
+        super::library_copies_cpp::call_library_for_long_copies(
+            program, body, least, below, no_builtin,
+        )
     })
 }
 

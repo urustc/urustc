@@ -3106,18 +3106,21 @@ function @spill(%dst : ptr, %src : ptr) -> void [no_inline=yes] {
     let conflict = format!(
         "global @__cppgm_builtin_memmove : obj<8x8> [binding=internal] = {{\n  i64 0\n}}\n{slots}"
     );
-    let mut program = read(&conflict);
-    let spill = symbol(&program, b"spill");
-    assert!(call_library_for_long_copies(&mut program, spill, 512, 3072).unwrap());
-    let text = written(&program);
-    assert!(!text.contains(" = addr $"), "{text}");
-    assert_eq!(text.matches("copyobj").count(), 5, "{text}");
-    assert_eq!(
-        text.matches("call ptr @__cppgm_builtin_memcpy(").count(),
-        1,
-        "{text}"
-    );
-    read(&text);
+    let freestanding = slots.replace("no_inline=yes", "no_inline=yes, no_builtin=yes");
+    for source in [conflict, freestanding] {
+        let mut program = read(&source);
+        let spill = symbol(&program, b"spill");
+        assert!(call_library_for_long_copies(&mut program, spill, 512, 3072).unwrap());
+        let text = written(&program);
+        assert!(!text.contains(" = addr $"), "{text}");
+        assert_eq!(text.matches("copyobj").count(), 5, "{text}");
+        assert_eq!(
+            text.matches("call ptr @__cppgm_builtin_memcpy(").count(),
+            1,
+            "{text}"
+        );
+        read(&text);
+    }
 }
 
 #[test]
