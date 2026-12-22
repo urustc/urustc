@@ -8,7 +8,9 @@
 use std::alloc::Layout;
 use std::cell::{Cell, RefCell};
 use std::io;
-use std::sync::Mutex;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use urc_common::compat::BadAlloc;
 use urc_common::compat::RuntimeError;
 use urc_common::compat::byte_string::{ByteString, StringError};
@@ -29,7 +31,7 @@ enum Event {
     Refused(usize, usize),
     /// A release: size, alignment.
     Release(usize, usize),
-    /// Whether the probed descriptor was still open at the release before.
+    /// Whether the descriptor still referred to the output file at buffer release.
     DescriptorOpen(bool),
 }
 use Event::*;
@@ -40,7 +42,7 @@ thread_local! {
     static WATCHING: Cell<bool> = const { Cell::new(false) };
     static SEEN: Cell<usize> = const { Cell::new(0) };
     static REFUSE: Cell<u128> = const { Cell::new(0) };
-    static PROBE: Cell<i32> = const { Cell::new(-1) };
+    static PROBE: RefCell<Option<(PathBuf, FileId)>> = const { RefCell::new(None) };
     static COUNT: Cell<usize> = const { Cell::new(0) };
     static EVENTS: RefCell<[Option<Event>; LOG_EVENTS]> =
         const { RefCell::new([None; LOG_EVENTS]) };
@@ -63,18 +65,11 @@ fn record(event: Event) {
     });
 }
 
-/// Whether `descriptor` is open in this process: its `/proc/self/fd` entry
-/// exists. Called from the deallocation hook, so it must not allocate: the
-/// path is formatted into a stack buffer, std converts a path this short
-/// to a C string on the stack, and an OS error needs no allocation.
-fn descriptor_open(descriptor: i32) -> bool {
-    use std::io::Write;
-    let mut name = [0u8; 32];
-    let mut cursor = std::io::Cursor::new(&mut name[..]);
-    write!(cursor, "/proc/self/fd/{descriptor}").unwrap();
-    let length = cursor.position() as usize;
-    let path = std::str::from_utf8(&name[..length]).unwrap();
-    std::fs::symlink_metadata(path).is_ok()
+type FileId = (u64, u64);
+
+fn file_id(path: &Path) -> io::Result<FileId> {
+    let metadata = std::fs::metadata(path)?;
+    Ok((metadata.dev(), metadata.ino()))
 }
 
 struct Recorder;
@@ -107,10 +102,12 @@ impl AllocationPolicy for Recorder {
             return;
         }
         record(Release(layout.size(), layout.align()));
-        let probe = PROBE.with(Cell::get);
-        if probe >= 0 {
-            record(DescriptorOpen(descriptor_open(probe)));
-        }
+        // The short proc path is prepared before watch so the hook allocates nothing.
+        PROBE.with_borrow(|probe| {
+            if let Some((path, expected)) = probe {
+                record(DescriptorOpen(file_id(path).ok() == Some(*expected)));
+            }
+        });
     }
 }
 
@@ -941,28 +938,31 @@ fn float_input_requests() {
 
 // ---------------------------------------------------------------- FileOutput
 
-/// File-output tests share descriptor numbers, so they run one at a time.
-static FILES: Mutex<()> = Mutex::new(());
-
-fn scratch_path(name: &str) -> std::path::PathBuf {
+fn scratch_path(name: &str) -> PathBuf {
     let directory = std::env::temp_dir().join(format!("cleanroom-io-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     directory.join(name)
 }
 
-fn byte_path(path: &std::path::Path) -> ByteString {
+fn byte_path(path: &Path) -> ByteString {
     use std::os::unix::ffi::OsStrExt;
     ByteString::from_bytes(path.as_os_str().as_bytes()).unwrap()
 }
 
-fn contents(path: &std::path::Path) -> Vec<u8> {
+fn contents(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// The lowest free descriptor, which the next open will get.
-fn next_descriptor() -> i32 {
-    use std::os::fd::AsRawFd;
-    std::fs::File::open("/dev/null").unwrap().as_raw_fd()
+/// Other threads can open, close or reuse any descriptor number while we
+/// check. Only the test owning this scratch file can have it open.
+fn file_is_open(expected: FileId) -> bool {
+    std::fs::read_dir("/proc/self/fd")
+        .unwrap()
+        .any(|entry| match file_id(&entry.unwrap().path()) {
+            Ok(id) => id == expected,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+            Err(e) => panic!("cannot inspect open file: {e}"),
+        })
 }
 
 fn pattern(length: usize, seed: u8) -> Vec<u8> {
@@ -972,7 +972,6 @@ fn pattern(length: usize, seed: u8) -> Vec<u8> {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn file_output_open_and_not_open() {
-    let _serial = FILES.lock().unwrap();
     let missing = byte_path(&scratch_path("no-such-directory").join("file"));
     let (file, events) = watch(&[], || FileOutput::open(&missing).unwrap());
     assert_eq!(events, []);
@@ -999,16 +998,14 @@ fn file_output_open_and_not_open() {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn file_output_buffer_failure_closes_the_descriptor() {
-    let _serial = FILES.lock().unwrap();
     let path = scratch_path("refused");
     std::fs::write(&path, b"old").unwrap();
     let name = byte_path(&path);
-    let descriptor = next_descriptor();
+    let id = file_id(&path).unwrap();
     let (result, events) = watch(&[0], || FileOutput::open(&name));
     assert!(matches!(result, Err(BadAlloc)));
     assert_eq!(events, [Refused(8192, 1)]);
-    assert!(!descriptor_open(descriptor));
-    assert_eq!(next_descriptor(), descriptor);
+    assert!(!file_is_open(id));
     // The file was created (here: truncated) before the buffer request.
     assert_eq!(contents(&path), b"");
 }
@@ -1016,7 +1013,6 @@ fn file_output_buffer_failure_closes_the_descriptor() {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn file_output_bulk_writes_at_the_append_limit() {
-    let _serial = FILES.lock().unwrap();
     for (pending, size, direct) in [
         (0, 8190, false),
         (0, 8191, true),
@@ -1050,7 +1046,6 @@ fn file_output_bulk_writes_at_the_append_limit() {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn file_output_characters_fill_the_whole_buffer() {
-    let _serial = FILES.lock().unwrap();
     let path = scratch_path("characters");
     let mut file = FileOutput::open(&byte_path(&path)).unwrap();
     let bytes = pattern(8192 * 2 + 5, 3);
@@ -1086,14 +1081,15 @@ fn file_output_characters_fill_the_whole_buffer() {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn file_output_releases_the_buffer_before_closing() {
-    let _serial = FILES.lock().unwrap();
     let path = scratch_path("order");
     for explicit in [true, false] {
-        let descriptor = next_descriptor();
         let mut file = FileOutput::open(&byte_path(&path)).unwrap();
-        assert!(descriptor_open(descriptor));
+        let descriptor = file.descriptor().unwrap().as_raw_fd();
+        let id = file_id(&path).unwrap();
+        assert!(file_is_open(id));
         file.sputn(b"pending").unwrap();
-        PROBE.set(descriptor);
+        let link = PathBuf::from(format!("/proc/self/fd/{descriptor}"));
+        PROBE.set(Some((link, id)));
         let (closed, events) = watch(&[], || {
             if explicit {
                 file.close()
@@ -1102,10 +1098,10 @@ fn file_output_releases_the_buffer_before_closing() {
                 true
             }
         });
-        PROBE.set(-1);
+        PROBE.set(None);
         assert!(closed);
         assert_eq!(events, [Release(8192, 1), DescriptorOpen(true)]);
-        assert!(!descriptor_open(descriptor));
+        assert!(!file_is_open(id));
         assert_eq!(contents(&path), b"pending");
     }
 }
@@ -1113,7 +1109,6 @@ fn file_output_releases_the_buffer_before_closing() {
 #[test]
 #[cfg_attr(miri, ignore)]
 fn file_output_write_failure_keeps_the_pending_bytes() {
-    let _serial = FILES.lock().unwrap();
     let full = ByteString::from_bytes(b"/dev/full").unwrap();
     let mut file = FileOutput::open(&full).unwrap();
     assert!(file.is_open());
@@ -1139,7 +1134,6 @@ fn file_output_partial_write_keeps_and_rewrites_the_pending_bytes() {
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::OpenOptionsExt;
     use urc_common::compat::host_file::{make_fifo, set_nonblocking, set_pipe_capacity};
-    let _serial = FILES.lock().unwrap();
     let fifo = scratch_path("fifo");
     let _ = std::fs::remove_file(&fifo);
     let name = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
