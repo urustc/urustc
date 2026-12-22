@@ -1168,6 +1168,56 @@ impl<'q> Selecting<'q> {
         }
         Ok(())
     }
+    // The x86 emitter already uses R11 for two eight-byte loads and
+    // stores here. Make that sequence visible to frame forwarding when a
+    // small leaf joins or splits the two words of a register pair.
+    fn direct_pair_move(
+        &mut self,
+        inst: &Instruction,
+        to: Operand,
+        from: Operand,
+    ) -> Result<bool, Error> {
+        let direct = |op: &Operand| {
+            op.kind == OperandKind::Mem
+                && op.reg == kFrame
+                && op.index == kNoReg
+                && op.symbol == kNoId
+                && op.disp & 7 == 0
+                && op.disp.checked_add(15).is_some()
+        };
+        if self.state_.level_ < 1
+            || self.state_.i386_
+            || self.state_.eh_model_ != EhModel::Host
+            || self.program().target != super::target_h::Target::Linux
+            || !self.program().debug.is_null()
+            || inst.flags & IF_VOLATILE.0 != 0
+            || !matches!(inst.op, Opcode::Load | Opcode::Store)
+            || self.body().blocks.len() != 1
+            || !self.body().code_labels.is_empty()
+            || self.body().instructions.len() > 16
+            || !direct(&to)
+            || !direct(&from)
+            || to.disp.abs_diff(from.disp) < 16
+        {
+            return Ok(false);
+        }
+        let scratch = Operand::make_reg(R11);
+        for shift in [0, 8] {
+            crate::compat::cpp_try!(self.emit2(
+                Op::Load,
+                TypeKind::I64,
+                scratch,
+                from.displaced(shift)
+            ));
+            crate::compat::cpp_try!(self.emit2(
+                Op::Store,
+                TypeKind::I64,
+                to.displaced(shift),
+                scratch
+            ));
+        }
+        Ok(true)
+    }
     pub fn store_result_memory(
         &mut self,
         inst: &Instruction,
@@ -1181,6 +1231,9 @@ impl<'q> Selecting<'q> {
             } else if ty == TypeKind::F80 {
                 crate::compat::cpp_try!(self.emit2(Op::FMov, TypeKind::F80, home, *src));
             } else if ty == TypeKind::I128 {
+                if crate::compat::cpp_try!(self.direct_pair_move(inst, home, *src)) {
+                    return Ok(());
+                }
                 let mir = crate::compat::cpp_try!(self.emit3(
                     Op::Wide,
                     TypeKind::I128,
@@ -1590,6 +1643,9 @@ impl<'q> Selecting<'q> {
                 if kind == TypeKind::F80 {
                     crate::compat::cpp_try!(self.emit2(Op::FMov, kind, mem, src));
                 } else if kind == TypeKind::I128 {
+                    if crate::compat::cpp_try!(self.direct_pair_move(inst, mem, src)) {
+                        return Ok(());
+                    }
                     crate::compat::cpp_try!(self.emit2(Op::Wide, kind, mem, src)).sub =
                         WideOp::Move.0;
                 } else {

@@ -2358,3 +2358,259 @@ fn check_elf_link_order(out: &ObjectFile) {
         }
     }
 }
+
+#[test]
+fn frame_pair_helpers_pass_words_in_registers() {
+    use crate::mir_h::Op;
+    let source = r#"
+function @pack_parts(%addr : ptr, %len : i64) -> i128 {
+  slot $v : obj<16x8>
+  block ^entry:
+    store ptr %addr, $v
+    %base = addr $v
+    %high = index u8 %base, 8
+    store i64 %len, %high
+    %pair = load i128 $v
+    return i128 %pair
+}
+
+function @take_high(%pair : i128) -> i64 {
+  slot $v : obj<16x8>
+  block ^entry:
+    store i128 %pair, $v
+    %base = addr $v
+    %high = index u8 %base, 8
+    %length = load i64 %high
+    return i64 %length
+}
+
+function @take_pointer(%pair : i128) -> ptr {
+  slot $v : obj<16x8>
+  block ^entry:
+    store i128 %pair, $v
+    %addr = load ptr $v
+    return ptr %addr
+}
+
+function @outside(%dst : ptr, %src : ptr) -> void {
+  block ^entry:
+    %tmp = load i128 %src
+    store i128 %tmp, %dst
+    return void
+}
+
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"pair.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    assert_eq!(program.order.len(), 4);
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    for level in [0, 1, 3] {
+        selector.set_optimization_level(level);
+        for (ix, &symbol) in program.order.iter().enumerate() {
+            let mut mir = Function::default();
+            selector.select(&program, symbol, &mut mir, 0).unwrap();
+            let code = mir.blocks.iter().flat_map(|block| {
+                &mir.insts[block.first as usize..(block.first + block.count) as usize]
+            });
+            let wide = code
+                .clone()
+                .filter(|inst| inst.opcode() == Op::Wide)
+                .count();
+            let memory = code
+                .clone()
+                .filter(|inst| matches!(inst.opcode(), Op::Load | Op::Store))
+                .count();
+            if level == 0 || ix == 3 {
+                // Unoptimized selection and accesses through caller
+                // pointers keep their existing wide moves.
+                assert!(wide > 0, "case {ix} at {level}");
+            } else {
+                // Packing an address and length, and extracting either
+                // word, each fit entirely in registers.
+                assert!(
+                    wide == 0 && memory == 0 && mir.stack_size == 0,
+                    "case {ix} at {level}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn one_byte_switch_window_can_start_at_bit_zero() {
+    use crate::mir_h::Op;
+    let source = r#"
+function @space(%ch : u8) -> i32 {
+  block ^entry:
+    switch %ch, ^out, 9:^hit, 10:^hit, 13:^hit, 32:^hit
+  block ^hit:
+    return i32 1
+  block ^out:
+    return i32 0
+}
+function @boundary(%ch : u8) -> i32 {
+  block ^entry:
+    switch %ch, ^out, 9:^hit, 10:^hit, 13:^hit, 63:^hit
+  block ^hit:
+    return i32 1
+  block ^out:
+    return i32 0
+}
+function @larger(%ch : u8) -> i32 {
+  block ^entry:
+    switch %ch, ^out, 9:^hit, 10:^hit, 13:^hit, 64:^hit
+  block ^hit:
+    return i32 1
+  block ^out:
+    return i32 0
+}
+
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"switch.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    selector.set_optimization_level(3);
+    assert_eq!(program.order.len(), 3);
+    for (ix, &symbol) in program.order.iter().enumerate() {
+        let mut mir = Function::default();
+        selector.select(&program, symbol, &mut mir, 0).unwrap();
+        let code = mir.blocks.iter().flat_map(|block| {
+            &mir.insts[block.first as usize..(block.first + block.count) as usize]
+        });
+        let limit = [32, 63, 64][ix];
+        let base = if limit >= 64 { 9 } else { 0 };
+        let mask = ((1u128 << 9) | (1u128 << 10) | (1u128 << 13) | (1u128 << limit)) >> base;
+        assert!(code.clone().any(|op| op.opcode() == Op::Bt), "{ix}");
+        assert!(
+            code.clone().any(|op| op.opcode() == Op::Mov
+                && op.ops[1].is_imm()
+                && op.ops[1].imm as u64 == mask as u64),
+            "{ix}"
+        );
+    }
+}
+
+#[test]
+fn incoming_parameter_projections_are_shared() {
+    use crate::mir_h::{Op, kFrame};
+    // Four live fields keep the register carrying the low word busy.
+    // A projection in one arm cannot dominate projections in the others,
+    // but the parameter word kept by the selector is available at entry.
+    let source = r#"
+function @window_with_fields(%fields : ptr, %pair : i128) -> i64 {
+  block ^entry:
+    %high = binary ushr i128 %pair, 64
+    %len = convert trunc i64 i128 %high
+    %field0 = index u8 %fields, 0
+    %t0 = load i64 %field0
+    %field1 = index u8 %fields, 8
+    %t1 = load i64 %field1
+    %field2 = index u8 %fields, 16
+    %t2 = load i64 %field2
+    %field3 = index u8 %fields, 24
+    %t3 = load i64 %field3
+    switch %len, ^many, 0:^empty, 1:^one, 2:^two, 3:^three
+  block ^empty:
+    return i64 0
+  block ^one:
+    %base1 = convert trunc i64 i128 %pair
+    %ptr1 = copy ptr %base1
+    %n1 = load u8 %ptr1
+    %r1 = convert zext i64 u8 %n1
+    %sum1_0 = binary add i64 %r1, %t0
+    %sum1_1 = binary add i64 %sum1_0, %t1
+    %sum1_2 = binary add i64 %sum1_1, %t2
+    %sum1_3 = binary add i64 %sum1_2, %t3
+    return i64 %sum1_3
+  block ^two:
+    %base2 = convert trunc i64 i128 %pair
+    %ptr2 = copy ptr %base2
+    %n2 = load u16 %ptr2
+    %r2 = convert zext i64 u16 %n2
+    %sum2_0 = binary sub i64 %r2, %t0
+    %sum2_1 = binary sub i64 %sum2_0, %t1
+    %sum2_2 = binary sub i64 %sum2_1, %t2
+    %sum2_3 = binary sub i64 %sum2_2, %t3
+    return i64 %sum2_3
+  block ^three:
+    %base3 = convert trunc i64 i128 %pair
+    %ptr3 = copy ptr %base3
+    %offset = index u8 %ptr3, 2
+    %n3 = load u8 %offset
+    %r3 = convert zext i64 u8 %n3
+    %sum3_0 = binary xor i64 %r3, %t0
+    %sum3_1 = binary xor i64 %sum3_0, %t1
+    %sum3_2 = binary xor i64 %sum3_1, %t2
+    %sum3_3 = binary xor i64 %sum3_2, %t3
+    return i64 %sum3_3
+  block ^many:
+    %base4 = convert trunc i64 i128 %pair
+    %ptr4 = copy ptr %base4
+    %n4 = load u32 %ptr4
+    %r4 = convert zext i64 u32 %n4
+    %sum4_0 = binary add i64 %r4, %t0
+    %sum4_1 = binary add i64 %sum4_0, %t1
+    %sum4_2 = binary add i64 %sum4_1, %t2
+    %sum4_3 = binary add i64 %sum4_2, %t3
+    return i64 %sum4_3
+}
+
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"pair.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    assert_eq!(program.order.len(), 1);
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    selector.set_optimization_level(1);
+    let mut mir = Function::default();
+    selector
+        .select(&program, program.order[0], &mut mir, 0)
+        .unwrap();
+    let mut code = mir
+        .blocks
+        .iter()
+        .flat_map(|block| &mir.insts[block.first as usize..(block.first + block.count) as usize]);
+    assert!(
+        code.all(|i| i.opcode() != Op::Wide
+            && i.ops[..i.nops as usize].iter().all(|op| op.reg != kFrame)),
+        "each branch should read the low word from a register"
+    );
+}

@@ -2221,6 +2221,10 @@ pub fn promote_late_float_fields(context: &mut FunctionContext) -> Result<bool, 
     Ok(changed)
 }
 
+#[path = "slot_promotion/final_address.rs"]
+mod final_address;
+pub use final_address::{SPLIT_FINAL_ADDRESSES, has_final_address_candidate};
+
 #[path = "slot_promotion/sharing.rs"]
 mod sharing;
 pub use sharing::{SHARE_NONESCAPING_SLOTS, share_nonescaping_slots};

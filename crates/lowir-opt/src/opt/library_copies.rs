@@ -1,3 +1,5 @@
+#[path = "library_copies/checked.rs"]
+mod checked;
 use super::function_ir_h::*;
 use super::ir_symbol_model_h as ir_model;
 use super::lowir_builder_cpp::{integer_literal, make_instruction};
@@ -5,6 +7,7 @@ use super::lowir_instruction_h::*;
 use super::lowir_program_h::*;
 use super::lowir_types_h::*;
 use crate::compat::{BadAlloc, vector};
+pub use checked::{JOIN_CHECKED_MOVES, has_snapshot_slot};
 
 // The library's copy, declared the way the loop idioms declare theirs. kNoId
 // when the program has given the name to something else.

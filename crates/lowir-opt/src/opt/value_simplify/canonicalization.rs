@@ -1041,6 +1041,121 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             query.eval(v, r#type, depth)
         })
     }
+    // In byte searches each class contributes (value & !word), with one
+    // final mask selecting the interesting bits. An XOR that leaves every
+    // selected bit alone does not change the shared complement at those bits.
+    fn masked_term(&self, v: Value, mask: u64) -> Option<(Value, Value, Value)> {
+        let and = self.producer(v)?;
+        if and.op != Opcode::Binary || BinaryOp(and.sub) != BinaryOp::And {
+            return None;
+        }
+        for k in 0..2 {
+            let other = and.ops[k];
+            let Some(inv) = self.producer(other) else {
+                continue;
+            };
+            if inv.op != Opcode::Unary
+                || inv.r#type != and.r#type
+                || UnaryOp(inv.sub) != UnaryOp::BitNot
+            {
+                continue;
+            }
+            let mut base = inv.ops[0];
+            if let Some(x) = self.producer(base)
+                && x.op == Opcode::Binary
+                && x.r#type == and.r#type
+                && BinaryOp(x.sub) == BinaryOp::Xor
+                && x.ops[1].is(ValueKind::Integer)
+                && self.c.body.literals[x.ops[1].index as usize].low & mask == 0
+            {
+                base = x.ops[0];
+            }
+            return Some((base, other, and.ops[1 - k]));
+        }
+        None
+    }
+
+    pub(super) fn factor_masked_complements(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<bool, BadAlloc> {
+        let root = *self.inst(id);
+        let ty = root.r#type;
+        if ty.kind() != TypeKind::I64 || !root.ops[1].is(ValueKind::Integer) {
+            return Ok(false);
+        }
+        let mask = self.c.body.literals[root.ops[1].index as usize].low;
+        let mut terms = [Value::none(); 4];
+        let mut pending = [Value::none(); 4];
+        pending[0] = root.ops[0];
+        let (mut n, mut count) = (1, 0);
+        let mut common = None;
+        while n != 0 {
+            n -= 1;
+            let v = pending[n];
+            let Some(inst) = self.producer(v) else {
+                return Ok(false);
+            };
+            if inst.r#type != ty || self.uses.get(v.index as usize) != Some(&1) {
+                return Ok(false);
+            }
+            if inst.op == Opcode::Binary && BinaryOp(inst.sub) == BinaryOp::Or {
+                if count + n + 2 > terms.len() {
+                    return Ok(false);
+                }
+                pending[n..n + 2].copy_from_slice(&inst.ops[..2]);
+                n += 2;
+                continue;
+            }
+            if count == 0 && n == 0 {
+                return Ok(false);
+            }
+            let Some((base, inv, term)) = self.masked_term(v, mask) else {
+                return Ok(false);
+            };
+            if common.get_or_insert((base, inv)).0 != base {
+                return Ok(false);
+            }
+            terms[count] = term;
+            count += 1;
+        }
+        let Some((_, shared)) = common else {
+            return Ok(false);
+        };
+        // Keep the original definitions intact. Only the masked use changes.
+        let mut left = terms[0];
+        for (op, right) in terms[1..count]
+            .iter()
+            .map(|&x| (BinaryOp::Or, x))
+            .chain([(BinaryOp::And, shared)])
+        {
+            let mut inst = make_instruction(Opcode::Binary, ty);
+            inst.sub = op.0;
+            inst.location = root.location;
+            inst.ops[0] = left;
+            inst.ops[1] = right;
+            let at = append_instruction(self.body_mut(), inst)?;
+            let result = append_temp(self.body_mut(), ty, at)?;
+            self.inst_mut(at).result = result;
+            insert_after(self.body_mut(), block, *prev, at);
+            *prev = at;
+            left = Value::temp(result);
+        }
+        self.inst_mut(id).ops[0] = left;
+        self.grow_facts()?;
+        for v in terms[..count].iter().chain([&shared]) {
+            if v.is(ValueKind::Temp) {
+                let uses = &mut self.uses[v.index as usize];
+                *uses = uses.saturating_add(1);
+            }
+        }
+        let start = self.uses.len() - count;
+        self.uses[start..].fill(1);
+        Ok(true)
+    }
+
     pub(super) fn mask_or(&mut self, id: InstId) -> bool {
         let inst = *self.inst(id);
         if inst.op != Opcode::Binary
