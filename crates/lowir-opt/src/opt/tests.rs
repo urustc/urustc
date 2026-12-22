@@ -9,6 +9,10 @@ fn optimize(source: &str) -> String {
 }
 
 fn optimize_for_target(source: &str, split_integer_reductions: bool) -> String {
+    optimize_at_level(source, split_integer_reductions, 3)
+}
+
+fn optimize_at_level(source: &str, split_integer_reductions: bool, level: i32) -> String {
     let mut program = Program::new().unwrap();
     let mut error = ByteString::new();
     let text = ByteString::from_bytes(source.as_bytes()).unwrap();
@@ -22,7 +26,7 @@ fn optimize_for_target(source: &str, split_integer_reductions: bool) -> String {
         String::from_utf8_lossy(error.as_bytes())
     );
     let opts = OptimizerOptions {
-        level: 3,
+        level,
         split_integer_reductions,
         verify_passes: true,
         ..Default::default()

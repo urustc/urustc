@@ -1749,6 +1749,20 @@ fn finish_late_slot_cleanup(context: &mut FunctionContext<'_>) -> Result<bool, S
     Ok(changed)
 }
 
+fn join_checked_moves(
+    context: &mut FunctionContext,
+    options: &OptimizerOptions,
+) -> Result<bool, StringError> {
+    if options.minimize_size || !super::library_copies_cpp::has_snapshot_slot(&context.body) {
+        return Ok(false);
+    }
+    run_pass(
+        context,
+        &super::library_copies_cpp::JOIN_CHECKED_MOVES,
+        c"join_checked_moves",
+    )
+}
+
 fn finish_optimization_passes(
     context: &mut FunctionContext<'_>,
     options: &OptimizerOptions,
@@ -1956,6 +1970,7 @@ fn finish_optimization_passes(
         run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         changed = true;
     }
+    changed = join_checked_moves(context, options)? || changed;
     if options.level >= 3 && finish_late_slot_cleanup(context)? {
         changed = true;
     }
@@ -2758,6 +2773,8 @@ fn finish_program_optimization(
                         )))
                         || changed;
                     changed = crate::compat::cpp_try!(narrow_fields(context, false)) || changed;
+                    // Level one finishes here. Only higher levels reach finish_function.
+                    changed = join_checked_moves(context, options)? || changed;
                     if changed {
                         crate::compat::cpp_try!(context.compact_body());
                     }
