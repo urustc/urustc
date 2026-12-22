@@ -4,55 +4,55 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| function_test.test | RUN | 0.278161 | 1.568230 | 1.388406 | 0.001457 | 0.001504 | 0.001490 |
-| function_test_no_rtti.test | RUN | 0.282459 | 1.531056 | 1.366138 | 0.001560 | 0.001610 | 0.001789 |
-| function_n_test.test | RUN | 0.269579 | 1.290540 | 1.174726 | 0.001636 | 0.001924 | 0.001765 |
-| allocator_test.test | RUN | 0.216564 | 0.730302 | 0.806128 | 0.001746 | 0.002012 | 0.001868 |
-| stateless_test.test | RUN | 0.167576 | 0.409884 | 0.507387 | 0.001810 | 0.001714 | 0.001781 |
-| lambda_test.test | RUN | 0.359142 | 0.956073 | 1.086825 | 0.001815 | 0.001786 | 0.001644 |
-| function_test_fail1.test | COMPILE_FAIL | 0.126300 | 0.260589 | 0.361711 | — | — | — |
-| function_test_fail2.test | COMPILE_FAIL | 0.125892 | 0.274191 | 0.352501 | — | — | — |
-| function_30.test | COMPILE | 0.132287 | 0.279345 | 0.368019 | — | — | — |
-| function_30_repeat.test | COMPILE | 0.132736 | 0.279270 | 0.381114 | — | — | — |
-| function_arith_cxx98.test | RUN | 0.168001 | 0.488929 | 0.558289 | 0.001878 | 0.001898 | 0.001668 |
-| function_arith_portable.test | RUN | 0.172706 | 0.449632 | 0.526640 | 0.001812 | 0.001562 | 0.001875 |
-| sum_avg_cxx98.test | RUN | 0.163955 | 0.396989 | 0.485336 | 0.001464 | 0.001626 | 0.001505 |
-| sum_avg_portable.test | RUN | 0.168437 | 0.360019 | 0.473776 | 0.001764 | 0.001917 | 0.001758 |
-| mem_fun_cxx98.test | RUN | 0.188507 | 0.558423 | 0.627166 | 0.001784 | 0.001918 | 0.001902 |
-| mem_fun_portable.test | RUN | 0.181233 | 0.497466 | 0.608688 | 0.001636 | 0.001367 | 0.001507 |
-| std_bind_cxx98.test | RUN | 0.175081 | 0.457252 | 0.512030 | 0.001842 | 0.001524 | 0.001747 |
-| std_bind_portable.test | RUN | 0.173221 | 0.413622 | 0.499457 | 0.001768 | 0.001791 | 0.001759 |
-| function_ref_cxx98.test | RUN | 0.166225 | 0.361666 | 0.476457 | 0.001822 | 0.001720 | 0.001706 |
-| function_ref_portable.test | RUN | 0.164687 | 0.357603 | 0.486144 | 0.001734 | 0.001579 | 0.001593 |
-| contains_test.test | RUN | 0.201570 | 0.733093 | 0.750258 | 0.001501 | 0.001736 | 0.001710 |
-| contains2_test.test | RUN | 0.183411 | 0.543373 | 0.575915 | 0.001867 | 0.001554 | 0.001684 |
-| nothrow_swap.test | RUN | 0.175734 | 0.445669 | 0.559114 | 0.001653 | 0.001944 | 0.001840 |
-| rvalues_test.test | RUN | 0.200492 | 0.603400 | 0.641544 | 0.001665 | 0.001916 | 0.001787 |
-| function_typeof_test.test | COMPILE | 0.133135 | 0.276659 | 0.341315 | — | — | — |
-| result_arg_types_test.test | RUN | 0.176449 | 0.426126 | 0.611756 | 0.001562 | 0.001615 | 0.001587 |
-| result_arg_n_types_test.test | RUN | 0.198513 | 0.469147 | 0.688172 | 0.001916 | 0.001686 | 0.001738 |
-| test_bad_function_call_shared.test | RUN | 0.170351 | 0.390397 | 0.529157 | 0.001715 | 0.001935 | 0.001986 |
-| test_bad_function_call_static.test | RUN | 0.162137 | 0.405956 | 0.506679 | 0.001618 | 0.001655 | 0.001653 |
-| mixed_cxxstd_shared.test | RUN | 0.177548 | 0.489751 | 0.574016 | 0.001736 | 0.001739 | 0.001744 |
-| mixed_cxxstd_static.test | RUN | 0.185806 | 0.456161 | 0.555468 | 0.001786 | 0.001902 | 0.001481 |
-| mixed_cxxstd_shared_0x.test | RUN | 0.182365 | 0.459104 | 0.602792 | 0.001762 | 0.002260 | 0.001948 |
-| mixed_cxxstd_static_0x.test | RUN | 0.177916 | 0.461254 | 0.519033 | 0.001660 | 0.001799 | 0.001717 |
-| mixed_cxxstd_shared_14.test | RUN | 0.181071 | 0.471850 | 0.580785 | 0.001942 | 0.001777 | 0.001630 |
-| mixed_cxxstd_static_14.test | RUN | 0.177198 | 0.457101 | 0.539270 | 0.001598 | 0.001676 | 0.001837 |
-| return_function_shared.test | RUN | 0.176144 | 0.466855 | 0.540131 | 0.001814 | 0.002160 | 0.001990 |
-| return_function_static.test | RUN | 0.172211 | 0.474547 | 0.568153 | 0.001846 | 0.001653 | 0.001564 |
-| return_function_shared_0x.test | RUN | 0.173913 | 0.452544 | 0.560541 | 0.001940 | 0.001852 | 0.001987 |
-| return_function_static_0x.test | RUN | 0.177324 | 0.459927 | 0.564209 | 0.001784 | 0.001846 | 0.001804 |
-| return_function_shared_14.test | RUN | 0.174563 | 0.453379 | 0.542785 | 0.001896 | 0.001912 | 0.002020 |
-| return_function_static_14.test | RUN | 0.171581 | 0.471625 | 0.536934 | 0.001730 | 0.001831 | 0.001799 |
-| quick.test | RUN | 0.180056 | 0.451165 | 0.557509 | 0.001840 | 0.001545 | 0.001530 |
-| issue_42.test | COMPILE | 0.136835 | 0.309505 | 0.356989 | — | — | — |
-| fn_eq_bind_test.test | RUN | 0.234620 | 0.644918 | 0.796128 | 0.001656 | 0.001986 | 0.001738 |
-| contains_test_no_rtti.test | RUN | 0.210406 | 0.706140 | 0.770946 | 0.001294 | 0.002047 | 0.001678 |
-| contains2_test_no_rtti.test | RUN | 0.188773 | 0.524486 | 0.594425 | 0.001475 | 0.001729 | 0.001435 |
-| contains3_test.test | RUN | 0.177173 | 0.429652 | 0.549792 | 0.001634 | 0.001816 | 0.001307 |
-| contains3_test_no_rtti.test | RUN | 0.120670 | 0.347922 | 0.366943 | 0.001440 | 0.001517 | 0.001250 |
-| issue_53.test | COMPILE | 0.104884 | 0.247129 | 0.261609 | — | — | — |
+| function_test.test | RUN | 0.288286 | 1.473423 | 1.346868 | 0.001450 | 0.001647 | 0.001496 |
+| function_test_no_rtti.test | RUN | 0.283888 | 1.456818 | 1.336689 | 0.001608 | 0.001758 | 0.001615 |
+| function_n_test.test | RUN | 0.260795 | 1.215983 | 1.142970 | 0.001576 | 0.001766 | 0.001657 |
+| allocator_test.test | RUN | 0.213740 | 0.690508 | 0.784256 | 0.001746 | 0.001747 | 0.001666 |
+| stateless_test.test | RUN | 0.166658 | 0.381169 | 0.493778 | 0.001774 | 0.001522 | 0.001674 |
+| lambda_test.test | RUN | 0.358034 | 0.896948 | 1.066292 | 0.001734 | 0.001638 | 0.001627 |
+| function_test_fail1.test | COMPILE_FAIL | 0.123375 | 0.257579 | 0.346521 | — | — | — |
+| function_test_fail2.test | COMPILE_FAIL | 0.125360 | 0.268803 | 0.355888 | — | — | — |
+| function_30.test | COMPILE | 0.128470 | 0.271701 | 0.364736 | — | — | — |
+| function_30_repeat.test | COMPILE | 0.127691 | 0.282109 | 0.375753 | — | — | — |
+| function_arith_cxx98.test | RUN | 0.173071 | 0.453045 | 0.530080 | 0.001783 | 0.001468 | 0.001701 |
+| function_arith_portable.test | RUN | 0.164897 | 0.425480 | 0.538676 | 0.001517 | 0.001541 | 0.001786 |
+| sum_avg_cxx98.test | RUN | 0.162710 | 0.365896 | 0.503356 | 0.001503 | 0.001807 | 0.001656 |
+| sum_avg_portable.test | RUN | 0.161331 | 0.342275 | 0.454358 | 0.001639 | 0.001747 | 0.001674 |
+| mem_fun_cxx98.test | RUN | 0.184446 | 0.519380 | 0.594492 | 0.001507 | 0.001294 | 0.001626 |
+| mem_fun_portable.test | RUN | 0.180432 | 0.485684 | 0.558884 | 0.001562 | 0.001740 | 0.001646 |
+| std_bind_cxx98.test | RUN | 0.171802 | 0.438840 | 0.516768 | 0.001282 | 0.001670 | 0.001531 |
+| std_bind_portable.test | RUN | 0.168520 | 0.407680 | 0.474296 | 0.001709 | 0.001825 | 0.001567 |
+| function_ref_cxx98.test | RUN | 0.161847 | 0.376771 | 0.505629 | 0.001584 | 0.001535 | 0.001388 |
+| function_ref_portable.test | RUN | 0.160294 | 0.336125 | 0.480357 | 0.001506 | 0.001636 | 0.001490 |
+| contains_test.test | RUN | 0.201243 | 0.688894 | 0.748629 | 0.001479 | 0.001700 | 0.001389 |
+| contains2_test.test | RUN | 0.183429 | 0.498880 | 0.603393 | 0.001702 | 0.001778 | 0.001447 |
+| nothrow_swap.test | RUN | 0.172209 | 0.477927 | 0.575127 | 0.001793 | 0.001738 | 0.001633 |
+| rvalues_test.test | RUN | 0.189666 | 0.567326 | 0.654838 | 0.001630 | 0.001813 | 0.001553 |
+| function_typeof_test.test | COMPILE | 0.131819 | 0.261506 | 0.371556 | — | — | — |
+| result_arg_types_test.test | RUN | 0.182524 | 0.402863 | 0.609638 | 0.001684 | 0.001669 | 0.001330 |
+| result_arg_n_types_test.test | RUN | 0.196574 | 0.442268 | 0.685776 | 0.001552 | 0.001796 | 0.001692 |
+| test_bad_function_call_shared.test | RUN | 0.162980 | 0.369360 | 0.519777 | 0.001912 | 0.001489 | 0.001702 |
+| test_bad_function_call_static.test | RUN | 0.161621 | 0.362428 | 0.499302 | 0.001418 | 0.001720 | 0.001755 |
+| mixed_cxxstd_shared.test | RUN | 0.174302 | 0.438438 | 0.554414 | 0.001664 | 0.001593 | 0.001715 |
+| mixed_cxxstd_static.test | RUN | 0.172910 | 0.446094 | 0.568996 | 0.001587 | 0.001594 | 0.001482 |
+| mixed_cxxstd_shared_0x.test | RUN | 0.164322 | 0.442177 | 0.532052 | 0.001816 | 0.001926 | 0.001934 |
+| mixed_cxxstd_static_0x.test | RUN | 0.163389 | 0.435488 | 0.567373 | 0.001750 | 0.001724 | 0.001644 |
+| mixed_cxxstd_shared_14.test | RUN | 0.170264 | 0.443920 | 0.540637 | 0.001822 | 0.001922 | 0.001635 |
+| mixed_cxxstd_static_14.test | RUN | 0.171101 | 0.442877 | 0.549167 | 0.001745 | 0.001786 | 0.001690 |
+| return_function_shared.test | RUN | 0.171618 | 0.451708 | 0.552007 | 0.001698 | 0.001814 | 0.001838 |
+| return_function_static.test | RUN | 0.169890 | 0.449709 | 0.536628 | 0.001613 | 0.001539 | 0.001602 |
+| return_function_shared_0x.test | RUN | 0.167117 | 0.441570 | 0.546135 | 0.001728 | 0.001890 | 0.001425 |
+| return_function_static_0x.test | RUN | 0.169664 | 0.438725 | 0.552774 | 0.001746 | 0.001695 | 0.001636 |
+| return_function_shared_14.test | RUN | 0.170606 | 0.438786 | 0.572575 | 0.001567 | 0.001888 | 0.001449 |
+| return_function_static_14.test | RUN | 0.168786 | 0.427487 | 0.532720 | 0.001782 | 0.001817 | 0.001661 |
+| quick.test | RUN | 0.170843 | 0.446392 | 0.553086 | 0.001670 | 0.001596 | 0.001378 |
+| issue_42.test | COMPILE | 0.129833 | 0.284599 | 0.372018 | — | — | — |
+| fn_eq_bind_test.test | RUN | 0.219066 | 0.612571 | 0.786839 | 0.002319 | 0.001660 | 0.001493 |
+| contains_test_no_rtti.test | RUN | 0.201024 | 0.690975 | 0.752590 | 0.002611 | 0.001826 | 0.001174 |
+| contains2_test_no_rtti.test | RUN | 0.182822 | 0.495352 | 0.606078 | 0.001512 | 0.001742 | 0.001271 |
+| contains3_test.test | RUN | 0.170547 | 0.393284 | 0.550110 | 0.001698 | 0.001598 | 0.001716 |
+| contains3_test_no_rtti.test | RUN | 0.121055 | 0.320169 | 0.360619 | 0.001384 | 0.001259 | 0.001268 |
+| issue_53.test | COMPILE | 0.108646 | 0.246556 | 0.253636 | — | — | — |
 
 ## Native runtime replay
 
@@ -60,56 +60,56 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 0.995× | 0.990×, 1.000× | 0.990× |
-| clang | 1.004× | 0.999×, 1.010× | 0.994× |
+| gcc | 0.995× | 0.997×, 0.993× | 0.993× |
+| clang | 0.998× | 1.000×, 0.997× | 0.960× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1362 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/50959888631).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1361 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/50994538316).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| allocator_test.test | 10 | 0.000986s | 0.000976s | 0.000983s | byte equality observed |
-| contains2_test.test | 10 | 0.000996s | 0.000997s | 0.000989s | byte equality observed |
-| contains2_test_no_rtti.test | 10 | 0.000995s | 0.000984s | 0.000982s | byte equality observed |
-| contains3_test.test | 10 | 0.000991s | 0.000974s | 0.000983s | byte equality observed |
-| contains3_test_no_rtti.test | 10 | 0.001015s | 0.001015s | 0.001017s | byte equality observed |
-| contains_test.test | 10 | 0.001006s | 0.001020s | 0.000988s | byte equality observed |
-| contains_test_no_rtti.test | 10 | 0.001014s | 0.000982s | 0.001018s | byte equality observed |
-| fn_eq_bind_test.test | 10 | 0.000992s | 0.001030s | 0.000991s | byte equality observed |
-| function_arith_cxx98.test | 10 | 0.001008s | 0.001014s | 0.000998s | byte equality observed |
-| function_arith_portable.test | 10 | 0.000999s | 0.001014s | 0.000999s | byte equality observed |
-| function_n_test.test | 10 | 0.001009s | 0.001017s | 0.001038s | byte equality observed |
-| function_ref_cxx98.test | 10 | 0.000971s | 0.000999s | 0.000964s | byte equality observed |
-| function_ref_portable.test | 10 | 0.000982s | 0.000962s | 0.000979s | byte equality observed |
-| function_test.test | 10 | 0.001044s | 0.001038s | 0.001052s | byte equality observed |
-| function_test_no_rtti.test | 10 | 0.001070s | 0.001033s | 0.001040s | byte equality observed |
-| lambda_test.test | 10 | 0.001006s | 0.001005s | 0.000995s | byte equality observed |
-| mem_fun_cxx98.test | 10 | 0.001015s | 0.000987s | 0.000989s | byte equality observed |
-| mem_fun_portable.test | 10 | 0.001004s | 0.000994s | 0.001000s | byte equality observed |
-| mixed_cxxstd_shared.test | 10 | 0.001066s | 0.001069s | 0.001092s | byte equality observed |
-| mixed_cxxstd_shared_0x.test | 10 | 0.001084s | 0.001080s | 0.001055s | byte equality observed |
-| mixed_cxxstd_shared_14.test | 10 | 0.001084s | 0.001115s | 0.001084s | byte equality observed |
-| mixed_cxxstd_static.test | 10 | 0.001017s | 0.001005s | 0.001045s | byte equality observed |
-| mixed_cxxstd_static_0x.test | 10 | 0.001007s | 0.000984s | 0.000993s | byte equality observed |
-| mixed_cxxstd_static_14.test | 10 | 0.001006s | 0.001018s | 0.000999s | byte equality observed |
-| nothrow_swap.test | 10 | 0.001018s | 0.000974s | 0.001032s | byte equality observed |
-| quick.test | 10 | 0.000994s | 0.001036s | 0.000982s | byte equality observed |
-| result_arg_n_types_test.test | 10 | 0.000981s | 0.001020s | 0.001035s | byte equality observed |
-| result_arg_types_test.test | 10 | 0.001006s | 0.000971s | 0.000987s | byte equality observed |
-| return_function_shared.test | 10 | 0.001080s | 0.001090s | 0.001078s | byte equality observed |
-| return_function_shared_0x.test | 10 | 0.001080s | 0.001067s | 0.001078s | byte equality observed |
-| return_function_shared_14.test | 10 | 0.001069s | 0.001097s | 0.001114s | byte equality observed |
-| return_function_static.test | 10 | 0.000980s | 0.001007s | 0.000972s | byte equality observed |
-| return_function_static_0x.test | 10 | 0.000993s | 0.000990s | 0.001018s | byte equality observed |
-| return_function_static_14.test | 10 | 0.000990s | 0.000989s | 0.001024s | byte equality observed |
-| rvalues_test.test | 10 | 0.001002s | 0.001036s | 0.001033s | byte equality observed |
-| stateless_test.test | 10 | 0.000996s | 0.000983s | 0.000986s | byte equality observed |
-| std_bind_cxx98.test | 10 | 0.000990s | 0.000977s | 0.000984s | byte equality observed |
-| std_bind_portable.test | 10 | 0.000967s | 0.001000s | 0.000989s | byte equality observed |
-| sum_avg_cxx98.test | 10 | 0.000978s | 0.000996s | 0.000988s | byte equality observed |
-| sum_avg_portable.test | 10 | 0.000981s | 0.000985s | 0.000965s | byte equality observed |
-| test_bad_function_call_shared.test | 10 | 0.001107s | 0.001093s | 0.001097s | byte equality observed |
-| test_bad_function_call_static.test | 10 | 0.001003s | 0.001060s | 0.001012s | byte equality observed |
+| allocator_test.test | 10 | 0.000946s | 0.000928s | 0.000954s | byte equality observed |
+| contains2_test.test | 10 | 0.000950s | 0.000917s | 0.000961s | byte equality observed |
+| contains2_test_no_rtti.test | 10 | 0.000950s | 0.000927s | 0.000985s | byte equality observed |
+| contains3_test.test | 10 | 0.000964s | 0.000924s | 0.000957s | byte equality observed |
+| contains3_test_no_rtti.test | 10 | 0.000951s | 0.000947s | 0.000963s | byte equality observed |
+| contains_test.test | 10 | 0.000954s | 0.000980s | 0.000970s | byte equality observed |
+| contains_test_no_rtti.test | 10 | 0.000958s | 0.000980s | 0.000968s | byte equality observed |
+| fn_eq_bind_test.test | 10 | 0.000972s | 0.000995s | 0.000959s | byte equality observed |
+| function_arith_cxx98.test | 10 | 0.001004s | 0.001013s | 0.000976s | byte equality observed |
+| function_arith_portable.test | 10 | 0.001022s | 0.001012s | 0.000968s | byte equality observed |
+| function_n_test.test | 10 | 0.001014s | 0.000980s | 0.000987s | byte equality observed |
+| function_ref_cxx98.test | 10 | 0.000952s | 0.000964s | 0.000951s | byte equality observed |
+| function_ref_portable.test | 10 | 0.000989s | 0.001000s | 0.000957s | byte equality observed |
+| function_test.test | 10 | 0.001042s | 0.001027s | 0.001019s | byte equality observed |
+| function_test_no_rtti.test | 10 | 0.001030s | 0.001013s | 0.001039s | byte equality observed |
+| lambda_test.test | 10 | 0.000977s | 0.000981s | 0.000976s | byte equality observed |
+| mem_fun_cxx98.test | 10 | 0.000979s | 0.000982s | 0.000979s | byte equality observed |
+| mem_fun_portable.test | 10 | 0.000973s | 0.000976s | 0.000959s | byte equality observed |
+| mixed_cxxstd_shared.test | 10 | 0.001073s | 0.001086s | 0.001084s | byte equality observed |
+| mixed_cxxstd_shared_0x.test | 10 | 0.001056s | 0.001049s | 0.001065s | byte equality observed |
+| mixed_cxxstd_shared_14.test | 10 | 0.001061s | 0.001051s | 0.001104s | byte equality observed |
+| mixed_cxxstd_static.test | 10 | 0.000989s | 0.000983s | 0.000979s | byte equality observed |
+| mixed_cxxstd_static_0x.test | 10 | 0.000973s | 0.000975s | 0.000990s | byte equality observed |
+| mixed_cxxstd_static_14.test | 10 | 0.000969s | 0.000977s | 0.000996s | byte equality observed |
+| nothrow_swap.test | 10 | 0.000980s | 0.000973s | 0.000978s | byte equality observed |
+| quick.test | 10 | 0.000983s | 0.000997s | 0.000966s | byte equality observed |
+| result_arg_n_types_test.test | 10 | 0.000995s | 0.001023s | 0.001001s | byte equality observed |
+| result_arg_types_test.test | 10 | 0.000969s | 0.000962s | 0.001003s | byte equality observed |
+| return_function_shared.test | 10 | 0.001096s | 0.001050s | 0.001056s | byte equality observed |
+| return_function_shared_0x.test | 10 | 0.001072s | 0.001073s | 0.001093s | byte equality observed |
+| return_function_shared_14.test | 10 | 0.001081s | 0.001068s | 0.001063s | byte equality observed |
+| return_function_static.test | 10 | 0.000978s | 0.000987s | 0.000989s | byte equality observed |
+| return_function_static_0x.test | 10 | 0.000980s | 0.000976s | 0.000950s | byte equality observed |
+| return_function_static_14.test | 10 | 0.000994s | 0.000994s | 0.000994s | byte equality observed |
+| rvalues_test.test | 10 | 0.000982s | 0.001000s | 0.000975s | byte equality observed |
+| stateless_test.test | 10 | 0.000980s | 0.000971s | 0.000999s | byte equality observed |
+| std_bind_cxx98.test | 10 | 0.000974s | 0.000967s | 0.000976s | byte equality observed |
+| std_bind_portable.test | 10 | 0.000969s | 0.000992s | 0.000955s | byte equality observed |
+| sum_avg_cxx98.test | 10 | 0.000961s | 0.000982s | 0.000984s | byte equality observed |
+| sum_avg_portable.test | 10 | 0.000970s | 0.000952s | 0.000969s | byte equality observed |
+| test_bad_function_call_shared.test | 10 | 0.001097s | 0.001082s | 0.001101s | byte equality observed |
+| test_bad_function_call_static.test | 10 | 0.001026s | 0.000980s | 0.000999s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/50959888631).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/50994538316).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
