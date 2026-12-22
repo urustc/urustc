@@ -2066,6 +2066,12 @@ impl<'q> Selecting<'q> {
     pub fn find_incoming_words(&mut self) -> Result<(), EmitError> {
         {
             let body = self.body();
+            let share = self.state_.level_ == 1
+                && !self.state_.i386_
+                && self.state_.eh_model_ == EhModel::Host
+                && self.program().target == super::target_h::Target::Linux
+                && self.program().debug.is_null()
+                && body.code_labels.is_empty();
             self.for_each_inst(|this, id, _| {
                 let inst = &body.instructions[id as usize];
                 if this.state_.marks_[id as usize] & IM_DEAD != 0
@@ -2127,6 +2133,13 @@ impl<'q> Selecting<'q> {
                     &mut pair.hi
                 };
                 if part.kind != ValueKind::None {
+                    // A parameter word is defined at entry, even when the
+                    // first projection was in a conditional block. Share
+                    // the existing virtual word with other projections.
+                    if share && root.index < body.parameter_count && part.kind == ValueKind::Temp {
+                        this.state_.alias_[inst.result as usize] = *part;
+                        this.state_.temps_[inst.result as usize].flags |= TF_ALIAS;
+                    }
                     return Ok(());
                 }
                 *part = Value::temp(inst.result);

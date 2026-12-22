@@ -2515,3 +2515,102 @@ function @larger(%ch : u8) -> i32 {
         );
     }
 }
+
+#[test]
+fn incoming_parameter_projections_are_shared() {
+    use crate::mir_h::{Op, kFrame};
+    // Four live fields keep the register carrying the low word busy.
+    // A projection in one arm cannot dominate projections in the others,
+    // but the parameter word kept by the selector is available at entry.
+    let source = r#"
+function @window_with_fields(%fields : ptr, %pair : i128) -> i64 {
+  block ^entry:
+    %high = binary ushr i128 %pair, 64
+    %len = convert trunc i64 i128 %high
+    %field0 = index u8 %fields, 0
+    %t0 = load i64 %field0
+    %field1 = index u8 %fields, 8
+    %t1 = load i64 %field1
+    %field2 = index u8 %fields, 16
+    %t2 = load i64 %field2
+    %field3 = index u8 %fields, 24
+    %t3 = load i64 %field3
+    switch %len, ^many, 0:^empty, 1:^one, 2:^two, 3:^three
+  block ^empty:
+    return i64 0
+  block ^one:
+    %base1 = convert trunc i64 i128 %pair
+    %ptr1 = copy ptr %base1
+    %n1 = load u8 %ptr1
+    %r1 = convert zext i64 u8 %n1
+    %sum1_0 = binary add i64 %r1, %t0
+    %sum1_1 = binary add i64 %sum1_0, %t1
+    %sum1_2 = binary add i64 %sum1_1, %t2
+    %sum1_3 = binary add i64 %sum1_2, %t3
+    return i64 %sum1_3
+  block ^two:
+    %base2 = convert trunc i64 i128 %pair
+    %ptr2 = copy ptr %base2
+    %n2 = load u16 %ptr2
+    %r2 = convert zext i64 u16 %n2
+    %sum2_0 = binary sub i64 %r2, %t0
+    %sum2_1 = binary sub i64 %sum2_0, %t1
+    %sum2_2 = binary sub i64 %sum2_1, %t2
+    %sum2_3 = binary sub i64 %sum2_2, %t3
+    return i64 %sum2_3
+  block ^three:
+    %base3 = convert trunc i64 i128 %pair
+    %ptr3 = copy ptr %base3
+    %offset = index u8 %ptr3, 2
+    %n3 = load u8 %offset
+    %r3 = convert zext i64 u8 %n3
+    %sum3_0 = binary xor i64 %r3, %t0
+    %sum3_1 = binary xor i64 %sum3_0, %t1
+    %sum3_2 = binary xor i64 %sum3_1, %t2
+    %sum3_3 = binary xor i64 %sum3_2, %t3
+    return i64 %sum3_3
+  block ^many:
+    %base4 = convert trunc i64 i128 %pair
+    %ptr4 = copy ptr %base4
+    %n4 = load u32 %ptr4
+    %r4 = convert zext i64 u32 %n4
+    %sum4_0 = binary add i64 %r4, %t0
+    %sum4_1 = binary add i64 %sum4_0, %t1
+    %sum4_2 = binary add i64 %sum4_1, %t2
+    %sum4_3 = binary add i64 %sum4_2, %t3
+    return i64 %sum4_3
+}
+
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"pair.lowir").unwrap();
+    assert!(
+        matches!(
+            read_program_text(&mut program, &text, &name, &mut error),
+            Ok(true)
+        ),
+        "{}",
+        String::from_utf8_lossy(error.as_bytes())
+    );
+    program.target = Target::Linux;
+    assert_eq!(program.order.len(), 1);
+    let mut selector = Selector::create().unwrap();
+    selector.set_target(Target::Linux);
+    selector.set_eh_model(EhModel::Host);
+    selector.set_optimization_level(1);
+    let mut mir = Function::default();
+    selector
+        .select(&program, program.order[0], &mut mir, 0)
+        .unwrap();
+    let mut code = mir
+        .blocks
+        .iter()
+        .flat_map(|block| &mir.insts[block.first as usize..(block.first + block.count) as usize]);
+    assert!(
+        code.all(|i| i.opcode() != Op::Wide
+            && i.ops[..i.nops as usize].iter().all(|op| op.reg != kFrame)),
+        "each branch should read the low word from a register"
+    );
+}
