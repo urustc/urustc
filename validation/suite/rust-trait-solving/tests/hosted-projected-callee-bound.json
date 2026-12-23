@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-projected-callee-bound/main.rs",
+  "source_sha256": "6211f107b55a67e1ac289beaece0006564be697c0698d29122d78f7d2366eddc",
+  "stdout": "[\"a\", \"-\", \"-\"] [\"a\", \"a\"]\n[1, 2, 0, 0] 2\n[(\"p\", 1), (\"p\", 1)]\nSome('x')\n"
+}

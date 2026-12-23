@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-clause-by-another-name/main.rs",
+  "source_sha256": "8754efe545395255392d49f37983816c983c508c184c73fae2acde559689a977",
+  "stdout": "[\"a\", \"b\", \"a\"] [\"a\", \"b\", \"a\", \"a\"]\n7\n[\"c\", \"c\"]\nrl (Some(3), Some(3))\n"
+}
