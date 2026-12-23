@@ -1580,6 +1580,10 @@ pub(crate) struct Cx<'a> {
     /// use's type node, or `NONE`, and the message), which the body
     /// reports late ([`builtinwf`]); `None` elsewhere.
     pub(super) body_builtins: Option<Vec<(u32, &'static str)>>,
+    /// The functions with a closure whose written types hold aggregates
+    /// that require something of the body's lifetimes: a function's use
+    /// under such a type requires it ([`Cx::argument_needs`]).
+    pub(super) closure_bounds: FxMap<u32, ()>,
     /// Struct instances' completed last fields ([`tails`]).
     tail_memo: tails::TailMemo,
     /// With that feature, the module of each type-namespace use of an
@@ -2181,6 +2185,7 @@ impl<'a> Cx<'a> {
             deferred_nominals: k.no_core.then(Vec::new),
             deferred_uses: Some(Vec::new()),
             body_builtins: None,
+            closure_bounds: FxMap::default(),
             tail_memo: tails::TailMemo::default(),
             next_region: 1,
             annotation_regions: prepass::AnnotationRegions::default(),

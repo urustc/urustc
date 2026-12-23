@@ -1662,6 +1662,7 @@ impl Body<'_, '_> {
         let (t, fresh, uses, sites, open_uses, projected) = {
             let mut lower = Lower::new(self.file, Mode::Body, Some(&mut *self.inf), self.nodes);
             lower.annotation = true;
+            lower.closure = !late;
             lower.result = result.then_some(node);
             lower.declare(declared);
             lower.nominal = Some(Vec::new());

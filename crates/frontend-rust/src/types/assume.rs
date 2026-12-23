@@ -1943,7 +1943,7 @@ impl Cx<'_> {
     /// [`Cx::nominal_obligation`] of a body's use `u`, whose failing trait
     /// obligation has the body's message: an ordinary obligation's for
     /// another crate's type (`derive-crate-roots`).
-    fn body_obligation(
+    pub(super) fn body_obligation(
         &mut self,
         owner: u32,
         file: u32,
@@ -1977,6 +1977,12 @@ impl Cx<'_> {
     /// Checks the aggregate uses `lower` collected of a body annotation at
     /// `node`: the lifetime requirements its trait proofs carry between
     /// `owner`'s own lifetimes are the body's (checks them).
+    ///
+    /// Writing a closure's input or result does not prove its aggregates'
+    /// bounds there, whose lifetimes the uses of such a value pay (`|_:
+    /// Slot<'a, u8>| {}` with `struct Slot<'a, T: Valid<'a>>` and `impl
+    /// Valid<'static> for u8` holds until it is given to a function); its
+    /// projections normalize there.
     pub(super) fn check_body_uses(
         &mut self,
         owner: u32,
@@ -2018,6 +2024,14 @@ impl Cx<'_> {
                     deferred: false,
                     ..n
                 }));
+            }
+            if lower.closure
+                && u.projection == NONE
+                && let Some(needs) = self.proofs.needs.as_mut()
+                && needs.len() > before
+            {
+                needs.truncate(before);
+                self.closure_bounds.insert(owner, ());
             }
             let written = [u.projection, u.node].into_iter().find(|&n| n != NONE);
             for n in self.proofs.needs.iter_mut().flat_map(|n| &mut n[before..]) {

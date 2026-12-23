@@ -249,6 +249,9 @@ pub struct Lower<'l> {
     /// without regions; an expression path's normalize at their node (`<()
     /// as A>::Out::MAX`).
     pub annotation: bool,
+    /// A closure's written input or result, whose aggregates' bounds
+    /// require nothing of the body's lifetimes ([`Cx::check_body_uses`]).
+    pub closure: bool,
     /// The semantic view's rigid projections over a function's
     /// parameters this body lowering met outside fn pointers, by node,
     /// in order ([`Body::annotation_queries`], projection).
@@ -522,6 +525,7 @@ impl<'l> Lower<'l> {
             reused: crate::names::FxMap::default(),
             firsts: None,
             annotation: false,
+            closure: false,
             queried: Vec::new(),
             query_env: None,
             queries: Vec::new(),

@@ -1199,6 +1199,9 @@ impl Body<'_, '_> {
         self.cx.out.marks_values = self.cx.records_uses();
         self.cx.out.use_callables = self.cx.callable_env(self.def);
         let recorded = self.record_needs();
+        if self.cx.out.marks_values && self.cx.closure_bounds.contains_key(&self.def) {
+            self.unpaid_needs();
+        }
         self.cx.out.marks_values = false;
         self.cx.out.use_callables.clear();
         recorded
@@ -1218,6 +1221,67 @@ impl Body<'_, '_> {
             let key = crate::names::node_key(self.file, node.index());
             self.cx.out.object_needs.insert(key, needs);
         }
+    }
+
+    /// How many type arguments each value path writes, by node.
+    fn written_counts(&self) -> FxMap<u32, u32> {
+        (self.facts.iter())
+            .filter_map(|&(node, fact)| match fact {
+                PFact::WrittenArgs(written) => Some((node, written)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Sets which `'static` regions of the type arguments of function
+    /// `def` called at `node` are slots. A method call's or an overloaded
+    /// operator's inferred type arguments are all fresh in the region
+    /// check, `'static` ones too (rustc infers them; the typer's carry the
+    /// receiver's: `C.contains(&name)` for `C: &[&'static str]` and `name:
+    /// &'a str` takes `T = &'a str`).
+    fn fresh_slots(&mut self, node: NodeId, def: u32, written: &FxMap<u32, u32>) {
+        let kind = self.ast.node(node).kind;
+        let inferred = inferred_args(kind, || self.cx.receiver_params(def));
+        (self.cx.proofs.slot_statics, self.cx.proofs.slot_written) = (inferred, 0);
+        if inferred == 0
+            && let named = self.cx.reference(self.file, node, Ns::Value)
+            && infers_path_args(self.cx.k, kind, named)
+        {
+            self.cx.proofs.slot_statics = usize::MAX;
+            self.cx.proofs.slot_written = written.get(&node.index()).copied().unwrap_or(0);
+        }
+    }
+
+    /// Records what the aggregates among each used function's type
+    /// arguments need of their lifetimes, in a body whose closures' written
+    /// types left it unpaid ([`Cx::closure_bounds`]).
+    fn unpaid_needs(&mut self) {
+        let callees: Vec<(NodeId, T)> = (self.facts.iter())
+            .filter_map(|&(node, fact)| match fact {
+                PFact::Bounds(t) | PFact::Method { callee: t, .. } => {
+                    Some((NodeId::from_index(node), t))
+                }
+                _ => None,
+            })
+            .collect();
+        let written = self.written_counts();
+        for (node, callee) in callees {
+            let Some((def, targs, _)) = self.use_item(RegionUse::Callee(callee)) else {
+                continue;
+            };
+            if self.cx.k.defs[def as usize].kind != DefKind::Function {
+                continue;
+            }
+            self.fresh_slots(node, def, &written);
+            let site = (self.file, node);
+            let needs = self.cx.argument_needs(self.def, (def, targs), site);
+            if !needs.is_empty() {
+                let key = crate::names::node_key(self.file, node.index());
+                let known = &mut self.cx.out.use_needs;
+                known.entry(key).or_default().extend(needs);
+            }
+        }
+        (self.cx.proofs.slot_statics, self.cx.proofs.slot_written) = (0, 0);
     }
 
     fn record_needs(&mut self) -> super::TResult<()> {
@@ -1255,12 +1319,7 @@ impl Body<'_, '_> {
             }
             uses = consts;
         }
-        let written: FxMap<u32, u32> = (self.facts.iter())
-            .filter_map(|&(node, fact)| match fact {
-                PFact::WrittenArgs(written) => Some((node, written)),
-                _ => None,
-            })
-            .collect();
+        let written = self.written_counts();
         let mut local_cache = crate::names::FxMap::default();
         let mut field_cache = crate::names::FxMap::default();
         let quantified = !self.cx.out.traits.quantified.is_empty();
@@ -1298,24 +1357,9 @@ impl Body<'_, '_> {
             if args_only {
                 continue;
             }
-            // A method call's or an overloaded operator's inferred type
-            // arguments are all fresh in the region check, `'static` ones
-            // too (rustc infers them; the typer's carry the receiver's:
-            // `C.contains(&name)` for `C: &[&'static str]` and `name: &'a
-            // str` takes `T = &'a str`).
             let callee = matches!(item, RegionUse::Callee(_) | RegionUse::Signature(_));
-            let inferred = match callee {
-                true => inferred_args(self.ast.node(node).kind, || self.cx.receiver_params(def)),
-                false => 0,
-            };
-            if inferred > 0 {
-                self.cx.proofs.slot_statics = inferred;
-            } else if callee
-                && let named = self.cx.reference(self.file, node, Ns::Value)
-                && infers_path_args(self.cx.k, self.ast.node(node).kind, named)
-            {
-                self.cx.proofs.slot_statics = usize::MAX;
-                self.cx.proofs.slot_written = written.get(&node.index()).copied().unwrap_or(0);
+            if callee {
+                self.fresh_slots(node, def, &written);
             }
             let key = match item {
                 RegionUse::Step(_, k) => step_key(self.file, node.index(), k),
@@ -1377,6 +1421,28 @@ impl Cx<'_> {
                 self.out.use_outlives.insert(key, done);
             }
         }
+        self.forget_unnamed(mark, needs.iter().map(|n| n.0));
+        needs
+    }
+
+    /// What the bounds of the aggregates among a use's type arguments
+    /// `targs` require of its slots, in a body `owner` where not every
+    /// type has paid for its own ([`Cx::closure_bounds`]).
+    fn argument_needs(
+        &mut self,
+        owner: u32,
+        (def, targs): (u32, List),
+        (file, node): (u32, NodeId),
+    ) -> Vec<(RNode, RNode, u8)> {
+        let mark = self.out.types.mark();
+        let (_, labeled, _) = self.use_labels(def, targs);
+        let uses = super::elab::applications(&self.out.types, &labeled, 0);
+        let needs = self.recorded_needs((file, node), |cx| {
+            for u in &uses {
+                // (A bound that fails is reported where the type is written.)
+                let _ = cx.body_obligation(owner, file, node, u);
+            }
+        });
         self.forget_unnamed(mark, needs.iter().map(|n| n.0));
         needs
     }
