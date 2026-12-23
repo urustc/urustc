@@ -576,12 +576,12 @@ impl State {
             Level::Warn => {
                 let (file, offset) = self.physical(file, lo);
                 let at = (file, offset);
-                crate::diag::locate(&self.files, at, Some(at));
-                crate::diag::warning_in(lint.name(), file, offset, &message);
+                crate::diagnostics::locate(&self.files, at, Some(at));
+                crate::diagnostics::warning_in(lint.name(), file, offset, &message);
                 let mut notes = Vec::new();
                 self.frames(k, context, &mut notes);
                 for line in &notes {
-                    crate::diag::note(line);
+                    crate::diagnostics::note(line);
                 }
                 false
             }

@@ -3,7 +3,7 @@
 //! [`compile`] expands and resolves the crate a [`Request`] names, then
 //! writes the view it asks for or states the lowered program for a code
 //! generator. Everything the crate needs of the outside goes through its
-//! [`Host`]. Errors are reported through [`crate::diag`] as they are met.
+//! [`Host`]. Errors are reported through [`crate::diagnostics`] as they are met.
 
 mod checking;
 mod expansion;
@@ -169,7 +169,7 @@ pub fn compile(
 /// Reports why a file the request names was not written.
 fn written(done: Result<(), String>) -> Compiled<()> {
     done.map_err(|error| {
-        crate::diag::error(error);
+        crate::diagnostics::error(error);
         Stopped::Error
     })
 }

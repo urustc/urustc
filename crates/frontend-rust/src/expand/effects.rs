@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use super::State;
 use crate::cfg::{AttrEffect, Effect};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::names::{FxMap, node_key, walk};
 use crate::syntax::{Ast, NodeId};
 

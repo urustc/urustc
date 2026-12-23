@@ -4,7 +4,7 @@
 use super::expansion::{configuration, expand_crate};
 use super::{Compiled, Host, Request, Source, Stopped, View};
 use crate::records::EmitError;
-use crate::{ast_text, diag, literals, macros, names, tokens, trees};
+use crate::{ast_text, diagnostics, literals, macros, names, tokens, trees};
 use std::io::Write;
 
 /// Writes a view of the root source alone, or of the names of its crate.
@@ -38,7 +38,7 @@ pub(super) fn source(
             message,
             written,
         }) => {
-            diag::error_at(offset, message);
+            diagnostics::error_at(offset, message);
             written?;
             false
         }
@@ -57,7 +57,7 @@ fn crate_names(
     out: &mut dyn Write,
 ) -> Compiled<()> {
     let krate = names::resolve_crate(root, host, config).map_err(|error| {
-        diag::error(format_args!(
+        diagnostics::error(format_args!(
             "file {}: {}: {}",
             error.file, error.offset, error.message
         ));

@@ -415,7 +415,7 @@ impl Loader<'_> {
         let mut ast =
             syntax::parse_crate_with_docs(&text, self.config.edition, self.config.skip_docs)
                 .map_err(|error| {
-                    let error: crate::diag::SourceError = error.into();
+                    let error: crate::diagnostics::SourceError = error.into();
                     NameError::new(id, error.offset, error.message)
                 })?;
         if !self.defer_names {

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use urc_frontend_rust::compile::{self, Products, Source, Stopped, View};
-use urc_frontend_rust::diag;
+use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::metadata::Graph;
 use urc_frontend_rust::names::RootSource;
 use urc_frontend_rust::source::{self, Input};
@@ -49,18 +49,18 @@ pub fn main(args: &[OsString]) -> ExitCode {
             return ExitCode::from(EXIT_USAGE);
         }
         Err(Rejection::Unimplemented(what)) => {
-            diag::unimplemented(what);
-            return ExitCode::from(diag::EXIT_UNIMPLEMENTED);
+            diagnostics::unimplemented(what);
+            return ExitCode::from(diagnostics::EXIT_UNIMPLEMENTED);
         }
     };
     let output = Output::new(invocation.output.clone());
     match run(invocation, output) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(Failure::Reported) => ExitCode::from(diag::EXIT_ERROR),
-        Err(Failure::Unimplemented) => ExitCode::from(diag::EXIT_UNIMPLEMENTED),
+        Err(Failure::Reported) => ExitCode::from(diagnostics::EXIT_ERROR),
+        Err(Failure::Unimplemented) => ExitCode::from(diagnostics::EXIT_UNIMPLEMENTED),
         Err(Failure::Message(message)) => {
-            diag::error(message);
-            ExitCode::from(diag::EXIT_ERROR)
+            diagnostics::error(message);
+            ExitCode::from(diagnostics::EXIT_ERROR)
         }
     }
 }

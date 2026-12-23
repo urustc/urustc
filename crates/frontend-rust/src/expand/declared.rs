@@ -17,7 +17,7 @@
 use super::{Builtin, ExpandError, InvPos, Pending, Session};
 use crate::attr::{AttrInput, AttrKind};
 use crate::cfg::AttrEffect;
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::TokenKind;
 use crate::names::NONE;
 use crate::syntax::config;

@@ -12,7 +12,7 @@
 use super::builtins::flatten_nodes;
 use super::{Awaited, Eager, ExpandError, InvPos, Pending, Session, State};
 use crate::attr::{Attr, AttrInput, AttrKind};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Punct, TokenKind};
 use crate::literal::Literal;
 use crate::names::collect::Ctx;

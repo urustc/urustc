@@ -51,7 +51,7 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 
 use crate::cfg::Config;
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Span, TokenKind};
 use crate::macros::{self, Engine, Piece, Spelling};
 use crate::names::collect::{self, Collector, Ctx};
@@ -1389,9 +1389,9 @@ impl State {
     /// Tells the report that the error stated at `stated` is caused at
     /// `at` under expansion context `context`.
     fn tell(&self, k: &Crate, stated: (u32, u32), at: (u32, u32), context: u32) {
-        if crate::diag::active() {
+        if crate::diagnostics::active() {
             let site = self.use_site(k, at, context);
-            crate::diag::locate(&self.files, stated, site);
+            crate::diagnostics::locate(&self.files, stated, site);
         }
     }
 
@@ -1766,7 +1766,7 @@ pub fn expand_crate(
             ..FileInfo::default()
         });
     }
-    crate::diag::learn(&files);
+    crate::diagnostics::learn(&files);
     let mut engine = Engine::new();
     engine.macros.fragments.whole_statements = config.lists_definitions;
     let state = Box::new(State {
@@ -1885,7 +1885,7 @@ pub fn expand_crate(
         missing_attr: None,
     };
     let completed = session.complete(guests);
-    crate::diag::learn(&session.state().files);
+    crate::diagnostics::learn(&session.state().files);
     completed?;
     let mut state = session.c.pa8.take().expect("expansion state");
     let mut krate = std::mem::replace(&mut session.c.krate, Crate::empty());
@@ -2112,7 +2112,7 @@ impl Session<'_> {
             let unit = self.c.krate.files.len() as u32;
             let ast = crate::syntax::parse_crate_with_docs(&text, guest.edition, config.skip_docs)
                 .map_err(|e| {
-                    let e: crate::diag::SourceError = e.into();
+                    let e: crate::diagnostics::SourceError = e.into();
                     ExpandError {
                         file: unit,
                         offset: e.offset,

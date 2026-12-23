@@ -20,7 +20,7 @@
 
 use super::input::Input;
 use super::{Capture, Frag, Loc, Macros, Op, Pos, Spelling, msg};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Keyword, Lexer, Punct, Span, TokenKind};
 use crate::syntax::{self, FragmentRoot, Tok, can_begin_expr, classify};
 

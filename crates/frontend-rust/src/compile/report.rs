@@ -2,7 +2,7 @@
 
 use super::Stopped;
 use crate::bodies::IMPORTED_FILE;
-use crate::diag;
+use crate::diagnostics;
 use crate::expand::{ExpandError, Expanded};
 use crate::lints::LintError;
 use crate::lower::{INPUT, LowerError};
@@ -10,9 +10,9 @@ use crate::names::Crate;
 use crate::types::TypeError;
 
 pub(super) fn expansion(error: &ExpandError) -> Stopped {
-    diag::error_in(error.file, error.offset, &error.message);
+    diagnostics::error_in(error.file, error.offset, &error.message);
     for note in &error.notes {
-        diag::note(note);
+        diagnostics::note(note);
     }
     Stopped::Error
 }
@@ -34,7 +34,7 @@ pub(super) fn lint(expanded: &Expanded, error: LintError) -> Stopped {
 /// `offset`), else at its source.
 pub(super) fn typing(expanded: &Expanded, error: &TypeError) -> Stopped {
     if error.file == INPUT {
-        diag::error(format_args!("input: {}", error.message));
+        diagnostics::error(format_args!("input: {}", error.message));
     } else if error.file >= IMPORTED_FILE {
         let origin = (error.file - IMPORTED_FILE, error.offset);
         template(&expanded.krate, origin, error.message);
@@ -49,7 +49,7 @@ pub(super) fn typing(expanded: &Expanded, error: &TypeError) -> Stopped {
 /// source.
 pub(super) fn lowering(expanded: &Expanded, origins: &[(u32, u32)], error: &LowerError) -> Stopped {
     if error.file == INPUT {
-        diag::error(format_args!("input: {}", error.message));
+        diagnostics::error(format_args!("input: {}", error.message));
     } else if error.file >= IMPORTED_FILE {
         let origin = origins[(error.file - IMPORTED_FILE) as usize];
         template(&expanded.krate, origin, error.message);
@@ -62,13 +62,13 @@ pub(super) fn lowering(expanded: &Expanded, origins: &[(u32, u32)], error: &Lowe
 /// A fault in `body` of graph crate `krate`.
 fn template(k: &Crate, (krate, body): (u32, u32), message: &str) {
     let a = k.imported.artifact(krate);
-    diag::error(format_args!(
+    diagnostics::error(format_args!(
         "file crate {}[{}] body {body} site 0: 0: {message}",
         a.name, a.disambiguator
     ));
 }
 
 pub(super) fn unimplemented(what: &str) -> Stopped {
-    diag::unimplemented(what);
+    diagnostics::unimplemented(what);
     Stopped::Unimplemented
 }

@@ -2,7 +2,7 @@
 
 use super::{Compiled, Host, Request, Source, Stopped, report};
 use crate::cfg::{Config, SourceGate};
-use crate::diag;
+use crate::diagnostics;
 use crate::expand::Expanded;
 use crate::metadata::profiles::{BOOTSTRAP_PROFILE, SourceRole};
 
@@ -32,7 +32,7 @@ pub(super) fn expand_crate(
     } = role
         && let Err(message) = source.graph.source_provider(name, disambiguator)
     {
-        diag::error(format_args!("file 0: 0: {message}"));
+        diagnostics::error(format_args!("file 0: 0: {message}"));
         return Err(Stopped::Error);
     }
     let mut config = configuration(request);
@@ -77,7 +77,7 @@ pub(super) fn expand_crate(
         return Err(match at {
             Some((unit, offset)) => report::located(&expanded, (unit, offset, message)),
             None => {
-                diag::error(format_args!("input: {message}"));
+                diagnostics::error(format_args!("input: {message}"));
                 Stopped::Error
             }
         });

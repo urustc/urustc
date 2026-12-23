@@ -16,7 +16,7 @@ mod bodies;
 pub mod cfg;
 pub mod compile;
 mod constants;
-pub mod diag;
+pub mod diagnostics;
 mod drops;
 pub mod edition;
 pub mod expand;

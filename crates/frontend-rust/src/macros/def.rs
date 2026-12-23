@@ -11,7 +11,7 @@
 //! (128 groups), so the checks recurse.
 
 use super::{DefTok, Definition, Frag, Loc, Macros, Op, Rule, TPiece, Var};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Keyword, Punct, Span, TokenKind, keyword};
 use crate::names::intern::NameId;
 use crate::syntax::Capture;

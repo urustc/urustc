@@ -1,7 +1,7 @@
 //! Syntax errors of the expression parser.
 
 use crate::attr::{AttrError, AttrErrorKind};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{LexError, LexErrorKind};
 use crate::literal::{LiteralError, LiteralErrorKind};
 use crate::tree::{TreeError, TreeErrorKind};

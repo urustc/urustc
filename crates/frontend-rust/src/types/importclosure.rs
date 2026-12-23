@@ -60,7 +60,7 @@ impl Cx<'_> {
             .closure(entry)
             .map_err(|_| bad_import())?;
         if read(&mut r, Reader::u8)? != 1 {
-            crate::diag::give_up(read(&mut r, Reader::str)?);
+            crate::diagnostics::give_up(read(&mut r, Reader::str)?);
         }
         let (krate, ordinal) = (read(&mut r, Reader::u32)?, read(&mut r, Reader::u32)?);
         let def = k.imported.def_in(c, krate, ordinal);

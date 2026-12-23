@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use urc_frontend_rust::cfg::{CfgOption, Config};
-use urc_frontend_rust::diag;
+use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::expand::allocator;
 use urc_frontend_rust::lints::Level;
 use urc_frontend_rust::lints::commandline::CommandLine;
@@ -66,12 +66,12 @@ pub fn main(args: &[OsString]) -> ExitCode {
             report::finish();
             match done {
                 true => ExitCode::SUCCESS,
-                false => ExitCode::from(diag::EXIT_ERROR),
+                false => ExitCode::from(diagnostics::EXIT_ERROR),
             }
         }
         Err(refusal) => {
             report::refuse(&refusal);
-            ExitCode::from(diag::EXIT_ERROR)
+            ExitCode::from(diagnostics::EXIT_ERROR)
         }
     }
 }
@@ -363,7 +363,7 @@ fn stable(root: &Root, attributes: &Attributes) -> bool {
 /// Reports an error of the build: a counted one, which the summary
 /// follows.
 fn fail(message: String) -> Result<bool, String> {
-    diag::error(message);
+    diagnostics::error(message);
     Ok(false)
 }
 

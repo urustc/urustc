@@ -15,7 +15,7 @@ mod predicate;
 use std::collections::{HashMap, HashSet};
 
 use crate::attr::{AttrError, AttrErrorKind};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Lexer, Punct, TokenKind, keyword};
 use crate::literal::{self, Literal, LiteralErrorKind};
 

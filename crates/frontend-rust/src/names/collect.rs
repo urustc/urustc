@@ -23,7 +23,7 @@ use super::{
     Crate, DEF_TUPLE, DEF_UNIT, DefKind, FxMap, Module, NONE, NameError, Ns, PRIMITIVES, PUBLIC,
     ScopeKind, node_key,
 };
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::expand::imported::MacroUse;
 use crate::expand::{InvPos, State, attrs};
 use crate::syntax::generated::ItemContext;

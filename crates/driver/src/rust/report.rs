@@ -14,7 +14,7 @@ use std::rc::Rc;
 use super::files::{ANONYMOUS, Sources};
 use super::hosted;
 use super::render::{self, Diagnostic, Level, Span};
-use urc_frontend_rust::diag::{self, EXIT_ERROR, Place, Sink};
+use urc_frontend_rust::diagnostics::{self, EXIT_ERROR, Place, Sink};
 use urc_frontend_rust::names::FxMap;
 
 /// `--error-format`.
@@ -87,7 +87,7 @@ pub fn open(rendering: Rendering) {
         rendering,
         ..Report::default()
     }));
-    diag::install(Some(Box::new(Reporter)));
+    diagnostics::install(Some(Box::new(Reporter)));
 }
 
 /// The unit whose sources the diagnostics are in.

@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use urc_frontend_rust::cfg::CfgOption;
 use urc_frontend_rust::compile::{self, Products, Request, Source, Stopped, Until, View};
-use urc_frontend_rust::diag;
+use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::procedural::interface::library_identity;
 use urc_frontend_rust::expand::reads::Reads;
@@ -112,12 +112,12 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
     let graph = match libraries::graph(set, &unit.externs, &unit.search, hosts) {
         Ok(graph) => graph,
         Err(message) => {
-            diag::error(message);
+            diagnostics::error(message);
             return Outcome::default();
         }
     };
     if let Err(message) = inspect::verify(&graph) {
-        diag::error(message);
+        diagnostics::error(message);
         return Outcome::default();
     }
     let crates = libraries::linked(&graph);
@@ -215,7 +215,7 @@ pub fn build(
     let read = source::text(&Input::File(path.clone()), sources.read_root());
     let source = Source {
         root: RootSource {
-            text: read.map_err(diag::error).ok()?,
+            text: read.map_err(diagnostics::error).ok()?,
             path: path.clone(),
             identity: std::fs::canonicalize(path).ok(),
         },
@@ -226,14 +226,16 @@ pub fn build(
         Ok(products) => products,
         Err(Stopped::Error | Stopped::Unimplemented) => return None,
         Err(Stopped::Write(error)) => {
-            diag::error(error);
+            diagnostics::error(error);
             return None;
         }
     };
     let Some(program) = products.program.take() else {
         return Some((products, Vec::new()));
     };
-    let mut object = object::compile(program, code).map_err(diag::error).ok()?;
+    let mut object = object::compile(program, code)
+        .map_err(diagnostics::error)
+        .ok()?;
     object::bind_personality(&mut object);
     Some((products, object))
 }

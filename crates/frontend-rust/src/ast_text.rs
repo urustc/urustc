@@ -21,7 +21,7 @@
 use std::io::{self, Write};
 
 use crate::cfg::Config;
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::literals;
 use crate::records::{EmitError, Records};
 use crate::syntax::{self, Ast, ItemKind, Kind, ListId, NodeId, OptSpan, Vis};

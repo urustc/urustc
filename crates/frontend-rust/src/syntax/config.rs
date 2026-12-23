@@ -15,7 +15,7 @@ use std::ops::Range;
 use super::{Ast, Kind, NodeId, Owner};
 use crate::cfg::Config;
 use crate::cfg::{AttrEffect, Configurer, Effect};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Punct, TokenKind, keyword};
 use crate::tree::{Delim, Forest, NodeKind};
 

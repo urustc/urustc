@@ -32,7 +32,7 @@ use std::sync::OnceLock;
 use super::values::{expanding, expands_value};
 use super::{ExpandError, MacroKind, MacroRec, Resolved, Session, State};
 use crate::attr::{Attr, AttrInput, AttrKind, Safety};
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Punct, Span};
 use crate::names::collect::Ctx;
 use crate::names::intern::NameId;

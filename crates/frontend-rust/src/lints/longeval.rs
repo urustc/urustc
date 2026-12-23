@@ -57,8 +57,13 @@ pub fn allowance(
                     Some(lo) => state.physical(at.0, lo),
                     None => constant,
                 };
-                crate::diag::locate(&state.files, (file, offset), Some((file, offset)));
-                crate::diag::warning_in(Lint::LongRunningConstEval.name(), file, offset, MESSAGE);
+                crate::diagnostics::locate(&state.files, (file, offset), Some((file, offset)));
+                crate::diagnostics::warning_in(
+                    Lint::LongRunningConstEval.name(),
+                    file,
+                    offset,
+                    MESSAGE,
+                );
             }
         }
         Level::Allow | Level::Expect => {}

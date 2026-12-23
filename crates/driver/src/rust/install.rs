@@ -12,7 +12,7 @@ use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 
 use urc_frontend_rust::compile::{Request, Until, View, Wants};
-use urc_frontend_rust::diag;
+use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::lints::Level;
 use urc_frontend_rust::lints::commandline::CommandLine;
 use urc_frontend_rust::metadata::profiles::SourceRole;
@@ -161,7 +161,7 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
     match outputs::write(&set.archive(library.name), &bytes, Emit::Link) {
         Ok(()) => Ok(true),
         Err(message) => {
-            diag::error(message);
+            diagnostics::error(message);
             Ok(false)
         }
     }

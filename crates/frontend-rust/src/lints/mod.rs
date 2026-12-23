@@ -706,14 +706,14 @@ impl<'a> Linter<'a> {
     pub fn emit(held: &[Held]) {
         for warning in held {
             let located = &warning.located;
-            crate::diag::warning_in(
+            crate::diagnostics::warning_in(
                 warning.lint.name(),
                 located.file,
                 located.offset,
                 &located.message,
             );
             for note in &located.notes {
-                crate::diag::note(note);
+                crate::diagnostics::note(note);
             }
         }
     }
@@ -1316,14 +1316,14 @@ impl Linter<'_> {
                     });
                     return Ok(());
                 }
-                crate::diag::warning_in(
+                crate::diagnostics::warning_in(
                     lint.name(),
                     located.file,
                     located.offset,
                     &located.message,
                 );
                 for note in &located.notes {
-                    crate::diag::note(note);
+                    crate::diagnostics::note(note);
                 }
                 Ok(())
             }

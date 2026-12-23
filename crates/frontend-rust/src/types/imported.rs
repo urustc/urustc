@@ -713,9 +713,9 @@ impl Cx<'_> {
     /// the capability its provider lacked.
     pub(super) fn refuse_import(&self, def: u32) -> ! {
         if let Some((_, Decl::Opaque { missing, .. })) = self.k.imported.decl(def) {
-            crate::diag::give_up(missing);
+            crate::diagnostics::give_up(missing);
         }
-        crate::diag::exit(crate::diag::EXIT_UNIMPLEMENTED)
+        crate::diagnostics::exit(crate::diagnostics::EXIT_UNIMPLEMENTED)
     }
 
     /// Reserves imported struct `def`'s identity and record; its fields
@@ -1964,7 +1964,7 @@ impl Cx<'_> {
                 // (a trait's other impls' and a type's other members'
                 // templates are declared but may never be instantiated).
                 Some((_, crate::metadata::BodyRef::Refused(missing), _)) if named => {
-                    crate::diag::give_up(missing);
+                    crate::diagnostics::give_up(missing);
                 }
                 Some((_, crate::metadata::BodyRef::Template(_), true))
                     if !self.out.decoding.late && self.nameable(def) =>

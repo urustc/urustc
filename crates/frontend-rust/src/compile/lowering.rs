@@ -3,7 +3,7 @@
 
 use super::{Compiled, Request, Stopped, report};
 use crate::bodies;
-use crate::diag;
+use crate::diagnostics;
 use crate::drops;
 use crate::expand::Expanded;
 use crate::lints::linkage::{self, Linkage};
@@ -233,12 +233,12 @@ fn export_artifact(
         return Err(report::located(expanded, error));
     }
     if core && lowered.has_unsupported_generated(typed) {
-        diag::error(format_args!("input: {}", export::GENERATED_STORAGE));
+        diagnostics::error(format_args!("input: {}", export::GENERATED_STORAGE));
         return Err(Stopped::Error);
     }
     export::artifact(&expanded.krate, typed, identity, lowered).map_err(|what| match what {
         DOC_BODY => {
-            diag::error(format_args!(
+            diagnostics::error(format_args!(
                 "file 0: 0: {DOC_BODY} are outside the macro metadata profile"
             ));
             Stopped::Error

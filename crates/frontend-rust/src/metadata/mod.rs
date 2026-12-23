@@ -2836,6 +2836,6 @@ fn read_roles(r: &mut Reader<'_>, artifact: &Artifact) -> WResult<Vec<Role>> {
 /// Stops the client at a malformed record met after admission, with
 /// admission's diagnostic.
 pub fn refuse(Malformed(message): Malformed) -> ! {
-    crate::diag::error(message);
-    crate::diag::exit(crate::diag::EXIT_ERROR)
+    crate::diagnostics::error(message);
+    crate::diagnostics::exit(crate::diagnostics::EXIT_ERROR)
 }

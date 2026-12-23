@@ -14,7 +14,7 @@
 
 use std::ops::Range;
 
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{Keyword, Punct, Span, keyword};
 use crate::tree::{Delim, Forest, Node, NodeKind, Style, doc_comment, ident_name};
 

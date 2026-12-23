@@ -278,7 +278,7 @@ pub(super) fn compile(
     drop((typed, promoted, deprecations, checked_linter));
     let stated = crate::backend::state(&program);
     products.program = Some(stated.map_err(|why| {
-        crate::diag::error(format_args!("cannot state the program: {why}"));
+        crate::diagnostics::error(format_args!("cannot state the program: {why}"));
         Stopped::Error
     })?);
     Ok(products)

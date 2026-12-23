@@ -1246,7 +1246,7 @@ impl Session<'_> {
             edition,
         )
         .map_err(|error| {
-            let error = crate::diag::SourceError::from(error);
+            let error = crate::diagnostics::SourceError::from(error);
             Failure::Syntax(error.offset, error.message.into())
         })?;
         if parsed.end <= at

@@ -878,7 +878,7 @@ fn refuse_imported(k: &Crate, def: u32) {
         )) => missing,
         _ => return,
     };
-    crate::diag::give_up(missing);
+    crate::diagnostics::give_up(missing);
 }
 
 impl Walk<'_> {

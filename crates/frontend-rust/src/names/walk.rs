@@ -339,7 +339,7 @@ pub fn effective_attrs(
     src: &str,
     config: &Config,
     node: NodeId,
-) -> Result<Vec<AttrEffect>, crate::diag::SourceError> {
+) -> Result<Vec<AttrEffect>, crate::diagnostics::SourceError> {
     effective_attrs_with(ast, src, config, node, None)
 }
 
@@ -351,7 +351,7 @@ pub fn effective_attrs_with(
     config: &Config,
     node: NodeId,
     ext: Option<crate::cfg::Ext<'_>>,
-) -> Result<Vec<AttrEffect>, crate::diag::SourceError> {
+) -> Result<Vec<AttrEffect>, crate::diagnostics::SourceError> {
     let mut out = attr_effects_with(ast, src, config, node, ext)?;
     out.retain(|effect| effect.effect == Effect::Keep);
     Ok(out)
@@ -366,7 +366,7 @@ pub fn attr_effects_with(
     config: &Config,
     node: NodeId,
     ext: Option<crate::cfg::Ext<'_>>,
-) -> Result<Vec<AttrEffect>, crate::diag::SourceError> {
+) -> Result<Vec<AttrEffect>, crate::diagnostics::SourceError> {
     let mut out = Vec::new();
     let Kind::Attributed { .. } = ast.node(node).kind else {
         return Ok(out);
@@ -381,13 +381,13 @@ pub fn attr_effects_with(
             let capture = ast.attr_captures()[capture_id as usize];
             let Some((attr, _)) =
                 attr::parse_attribute(ast.attr_forest(), src, capture.first, capture.after)
-                    .map_err(crate::diag::SourceError::from)?
+                    .map_err(crate::diagnostics::SourceError::from)?
             else {
                 continue;
             };
             configurer
                 .apply(attr, &mut out)
-                .map_err(crate::diag::SourceError::from)?;
+                .map_err(crate::diagnostics::SourceError::from)?;
         }
         layer = owned;
     }

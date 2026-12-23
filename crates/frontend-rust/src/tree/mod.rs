@@ -16,7 +16,7 @@
 
 use std::ops::Range;
 
-use crate::diag::SourceError;
+use crate::diagnostics::SourceError;
 use crate::lexer::{LexError, LexErrorKind, Lexer, Punct, Span, Token, TokenKind};
 
 /// A delimiter pair.
