@@ -61,7 +61,9 @@ impl Body<'_, '_> {
                 }
                 // Arguments agree up to regions: `&S<[u8; 3]>` is not
                 // `&S<[u8; 2]>` (`structural-unsizing../branch` joined
-                // them at the first branch's type).
+                // them at the first branch's type). (A literal's type leaves
+                // its lifetimes out, `S { .. }` of `struct S<'a>`: it has
+                // another erased type than the one written.)
                 (
                     TyKind::Adt {
                         def: x, targs: a, ..
@@ -77,7 +79,6 @@ impl Body<'_, '_> {
                     for (&p, &q) in a.iter().zip(b) {
                         match (types.find_erased(p), types.find_erased(q)) {
                             (Some(p), Some(q)) if p == q => {}
-                            (Some(_), Some(_)) => return false,
                             _ => stack.push((p, q)),
                         }
                     }

@@ -538,7 +538,8 @@ impl Body<'_, '_> {
     /// (mutable ones toward a mutable target) and overloaded steps until a
     /// step has `y`'s shape, each step a [`PFact::CoerceStep`] (`deref_mut`
     /// toward a mutable target), then the reborrow of the last step's
-    /// referent. Whether it coerced: `false` when no step reaches `y`.
+    /// referent. Whether it coerced: `false` when no step reaches `y`, which
+    /// leaves none.
     pub(super) fn overloaded_coercion(
         &mut self,
         node: NodeId,
@@ -584,6 +585,28 @@ impl Body<'_, '_> {
         let Some(member) = self.cx.lang_member(lang.0, lang.1) else {
             return Ok(false);
         };
+        let (facts, uses) = (self.facts.len(), self.region_uses.len());
+        let coerced = self.coercion_steps(node, member, (from, to), (x, y, open), mutable)?;
+        if !coerced {
+            self.retract_reborrows(facts..self.facts.len());
+            self.region_uses.truncate(uses);
+        }
+        for n in outer.into_iter().filter(|_| coerced) {
+            self.record(n, to);
+        }
+        Ok(coerced)
+    }
+
+    /// The steps of [`Body::overloaded_coercion`] from `x` to `y` through
+    /// trait method `member`, one of them still `open`, and their reborrow.
+    fn coercion_steps(
+        &mut self,
+        node: NodeId,
+        member: (u32, u32),
+        (from, to): (T, T),
+        (x, y, open): (T, T, bool),
+        mutable: bool,
+    ) -> TResult<bool> {
         let (mut current, mut derefs) = (x, 1u8);
         for k in 0..STEP_COERCE {
             while !self.meets_target(current, y, open) {
@@ -604,9 +627,6 @@ impl Body<'_, '_> {
                     (from, current, y) = (known(self, from), known(self, current), known(self, y));
                 }
                 self.open_reborrow(node, (from, to), mutable, (current, y, derefs))?;
-                for n in outer {
-                    self.record(n, to);
-                }
                 return Ok(true);
             }
             if !self.derefs_overloaded(current) || !self.implements_deref(current)? {

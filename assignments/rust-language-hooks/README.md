@@ -272,6 +272,11 @@ of type `&Cow<'a, str>` can be cast to `&str` in an iterator callback.
 Use the selected `Deref` method and keep the borrow of the key alive
 for the resulting view.
 
+A value made by a literal can leave the lifetime in its type open. When it
+is [swapped with a field](../../validation/suite/rust-language-hooks/tests/spec/hosted-inferred-lifetime-swap/main.rs),
+the two borrowed types differ in that lifetime alone. Pass such a borrow
+as it is. `Deref` and `DerefMut` run only when the types themselves differ.
+
 A closure mapping [chunks of samples](../../validation/suite/rust-language-hooks/tests/spec/hosted-chunk-mask/main.rs)
 can use a precomputed mask by value on each call. Determine whether the
 mask is `Copy` from the associated type's declared bounds and inherited

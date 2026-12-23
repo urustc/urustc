@@ -317,6 +317,7 @@
     "pa26/tests/hosted-inferred-entry-tree.json",
     "pa26/tests/hosted-inferred-iterator-wrong.json",
     "pa26/tests/hosted-inferred-iterator.json",
+    "pa26/tests/hosted-inferred-lifetime-swap.json",
     "pa26/tests/hosted-inferred-operand-derived.json",
     "pa26/tests/hosted-inferred-operand-direct.json",
     "pa26/tests/hosted-inferred-operand-early.json",

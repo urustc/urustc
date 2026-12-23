@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-inferred-lifetime-swap/main.rs",
+  "source_sha256": "59c420ae0e8d03fc12f8d24003092c5a9da2cf3298bace1a2701875a2ff568ed",
+  "stdout": "[Entry { name: Some(\"first\"), key: 7 }, Entry { name: None, key: 0 }, Entry { name: Some(\"first\"), key: 7 }, Entry { name: None, key: 0 }]\nEntry { name: Some(\"first\"), key: 7 } 0\nEntry { name: None, key: 9 } 0\nEntry { name: None, key: 10 } 1\n"
+}
