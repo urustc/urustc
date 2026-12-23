@@ -182,6 +182,21 @@ impl Cx<'_> {
                 .all(|(def, args)| self.nominal_sizes_hold(owner, *def, args))
     }
 
+    /// Whether type `ty`, written in `owner`'s body, is well formed: by
+    /// its parts alone, or under what `owner`'s where clauses size (`let
+    /// all: &[Self]` under `where Self: Sized`).
+    pub(super) fn formed_in_body(&mut self, owner: u32, ty: TyId) -> bool {
+        let formed = self.out.types.is_well_formed(ty)
+            || owner != NONE && {
+                let sized = self.sized_params(owner);
+                let (types, records) = (&self.out.types, &self.out.records);
+                types.well_formed_where(ty, |t| {
+                    types.sized_given(t, &sized) || records.sized_assumed(types, t)
+                })
+            };
+        formed && self.tail_formed(ty)
+    }
+
     /// Whether the parts of `ty` that must be sized are, once the
     /// parameters in `sized` are.
     fn formed_given(&mut self, ty: TyId, sized: &[u32]) -> bool {

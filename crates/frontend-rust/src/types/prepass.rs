@@ -757,6 +757,7 @@ impl Body<'_, '_> {
         let next = self.cx.next_region;
         let (lowered, fresh) = {
             let mut lower = Lower::new(self.file, Mode::Body, Some(&mut *self.inf), self.nodes);
+            lower.owner = self.def;
             lower.declare(declared);
             lower.nominal = Some(Vec::new());
             let lowered = self.cx.alias_prefix(&mut lower, node, (base, 2)).ok();
@@ -949,6 +950,7 @@ impl Body<'_, '_> {
         let rows = self.cx.out.assoc.nodes.len();
         let (lowered, fresh, sites, alias, queries) = {
             let mut lower = Lower::new(self.file, Mode::Body, Some(&mut *self.inf), self.nodes);
+            lower.owner = self.def;
             lower.annotation = true;
             lower.query_env = env;
             lower.declare(declared);
@@ -1661,6 +1663,7 @@ impl Body<'_, '_> {
         let types = self.cx.out.types.listing_mark();
         let (t, fresh, uses, sites, open_uses, projected) = {
             let mut lower = Lower::new(self.file, Mode::Body, Some(&mut *self.inf), self.nodes);
+            lower.owner = self.def;
             lower.annotation = true;
             lower.closure = !late;
             lower.result = result.then_some(node);
@@ -1718,7 +1721,7 @@ impl Body<'_, '_> {
         }
         self.settle_annotation_sites(&sites, &alias)?;
         if let Some(ty) = t.as_canon()
-            && (!self.cx.out.types.is_well_formed(ty) || !self.cx.tail_formed(ty))
+            && !self.cx.formed_in_body(self.def, ty)
         {
             return Err(self.error(node, super::body::ILL_FORMED_BODY));
         }

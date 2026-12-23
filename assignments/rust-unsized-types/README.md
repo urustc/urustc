@@ -67,7 +67,9 @@ Support the following storage tails and conversions.
   reference or pointer layers. A method that adds `T: Sized` to its
   trait's `T: ?Sized` can cast to a thin `*const T` or a pointer to a
   struct ending in `T`. The bound applies only within that method
-  (`tests/spec/casts/scoped-sizedness/`).
+  (`tests/spec/casts/scoped-sizedness/`). A type written in the method's body
+  may then hold `T` [where only a sized type may stand](../../validation/suite/rust-unsized-types/tests/spec/hosted-sized-self-in-bodies/main.rs),
+  as in `<[Self]>::len(all)` under `where Self: Sized`.
 - Validate representation constraints and prefix/tail alignment, including
   `repr(C)`, transparent wrappers and packed storage. Packed tails require
   separate drop-related validation; `T: ?Sized` alone does not establish that

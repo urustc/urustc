@@ -190,6 +190,7 @@ impl super::body::Body<'_, '_> {
         self.inf.probe();
         let quiet = std::mem::replace(&mut self.cx.out.types.quiet, true);
         let mut lower = Lower::new(self.file, Mode::Body, Some(&mut *self.inf), &mut nodes);
+        lower.owner = self.def;
         lower.annotation = lowered.annotation;
         lower.declare(declared);
         lower.as_written = Some(AsWritten {

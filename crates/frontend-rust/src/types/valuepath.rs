@@ -1326,6 +1326,7 @@ impl<'c, 'a> Body<'c, 'a> {
             self.cx.out.types.listing_mark(),
         );
         let mut lower = Lower::new(self.file, Mode::Body, Some(&mut *self.inf), self.nodes);
+        lower.owner = self.def;
         let (params, _) = self.cx.out.generics_of(self.def);
         let declared: Vec<(u32, u32)> = params
             .iter()

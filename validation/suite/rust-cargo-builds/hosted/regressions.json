@@ -16,6 +16,7 @@
     "pa18/tests/hosted-shared-leaf.json",
     "pa18/tests/hosted-wrong-borrow.json",
     "pa20/tests/hosted-supertrait-item-before-declaration.json",
+    "pa22/tests/hosted-sized-self-in-bodies.json",
     "pa22/tests/hosted-thin-data.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",
     "pa25/tests/hosted-c-string-lengths.json",

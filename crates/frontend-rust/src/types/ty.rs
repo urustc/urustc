@@ -3135,12 +3135,11 @@ impl Types {
         }
     }
 
-    /// Whether `ty` is well formed once the parameters in `sized` are
-    /// sized (an owner's `where Self: Copy`): the positions
+    /// Whether `ty` is well formed where `is_sized` tells the sized types
+    /// (an owner's `where Self: Copy` sizes `Self`): the positions
     /// [`Types::derive_flags`] requires sized, checked again along the
     /// ill-formed parts only (a worklist, no recursion).
-    pub fn well_formed_given(&self, ty: TyId, sized: &[u32]) -> bool {
-        let is_sized = |t: TyId| self.sized_given(t, sized);
+    pub fn well_formed_where(&self, ty: TyId, is_sized: impl Fn(TyId) -> bool) -> bool {
         let mut work = vec![ty];
         while let Some(t) = work.pop() {
             if self.is_well_formed(t) {
@@ -3183,6 +3182,11 @@ impl Types {
             }
         }
         true
+    }
+
+    /// [`Types::well_formed_where`] the parameters in `sized` are sized.
+    pub fn well_formed_given(&self, ty: TyId, sized: &[u32]) -> bool {
+        self.well_formed_where(ty, |t| self.sized_given(t, sized))
     }
 
     /// One generic argument of a record: `region:R`, `type:ID`,

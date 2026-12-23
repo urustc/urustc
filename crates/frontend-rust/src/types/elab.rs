@@ -196,6 +196,9 @@ pub struct AliasSite {
 pub struct Lower<'l> {
     pub file: u32,
     pub mode: Mode,
+    /// The definition whose body writes the type (`NONE` elsewhere): its
+    /// where clauses size parameters there.
+    pub owner: u32,
     frames: Vec<Frame>,
     pub infer: Option<&'l mut Infer>,
     /// `(node, type)` of every lowered type node.
@@ -509,6 +512,7 @@ impl<'l> Lower<'l> {
         Lower {
             file,
             mode,
+            owner: NONE,
             frames: Vec::new(),
             infer,
             nodes,

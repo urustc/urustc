@@ -893,7 +893,7 @@ impl Cx<'_> {
             if lower.mode == Mode::Body
                 && let Some(ty) = t.as_canon()
                 && (self.out.types.is_unsized_param(param.def) || self.out.types.is_sized(ty))
-                && (!self.out.types.is_well_formed(ty) || !self.tail_formed(ty))
+                && !self.formed_in_body(lower.owner, ty)
             {
                 return Err(self.error(file, arg, super::body::ILL_FORMED_BODY));
             }
