@@ -1864,6 +1864,17 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 if !ok {
                     return Ok(false);
                 }
+                // Its one use must be here too: `next` is dropped.
+                let mut user = inst.next;
+                while !body.instructions[user as usize]
+                    .ops
+                    .contains(&Value::temp(inst.result))
+                {
+                    if user == last {
+                        return Ok(false);
+                    }
+                    user = body.instructions[user as usize].next;
+                }
                 count += 1;
                 cur = inst.next;
             }

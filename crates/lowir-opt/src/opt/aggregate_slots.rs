@@ -1482,6 +1482,22 @@ impl SlotAnalysis {
         if unique.is_empty() || unique.len() > kMaxFields as usize {
             return Ok(false);
         }
+        // A copy observes the full byte even if another path reads just
+        // its low bit. Use packed accesses to narrow only at the i1 load
+        // and to zero-extend an i1 store back into the byte.
+        let reads = &self.facts[s].reads;
+        if !reads.is_empty() {
+            for f in &mut unique {
+                if f.r#type.kind() == TypeKind::I1
+                    && reads
+                        .iter()
+                        .any(|&(start, end)| start <= f.offset && f.offset < end)
+                {
+                    f.r#type = Type::scalar(TypeKind::U8);
+                    f.packed = true;
+                }
+            }
+        }
         mem::swap(&mut self.facts[s].fields, &mut unique);
         Ok(true)
     }
