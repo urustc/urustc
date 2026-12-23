@@ -408,6 +408,23 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             && (v.index as usize) < self.uses.len()
             && self.uses[v.index as usize] == 1
     }
+    /// Whether an instruction of `inst`'s block after it, up to `last`,
+    /// reads its result. A block that merged tests skip is dropped with
+    /// what it computes, so a value read only later must keep it.
+    fn read_in_block(&self, inst: &Instruction, last: InstId) -> bool {
+        let body = self.body();
+        let mut user = inst.next;
+        loop {
+            let reader = &body.instructions[user as usize];
+            if reader.ops.contains(&Value::temp(inst.result)) {
+                return true;
+            }
+            if user == last {
+                return false;
+            }
+            user = reader.next;
+        }
+    }
     fn producer(&self, v: Value) -> Option<Instruction> {
         let body_ref = self.body();
         if !v.is(ValueKind::Temp)
@@ -1506,7 +1523,10 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
             let mut cur = body.blocks[next as usize].first;
             while cur != last {
                 let inst = &body.instructions[cur as usize];
-                if inst.result == kNoId || !self.used_once(Value::temp(inst.result)) {
+                if inst.result == kNoId
+                    || !self.used_once(Value::temp(inst.result))
+                    || !self.read_in_block(inst, last)
+                {
                     return Ok(false);
                 }
                 match inst.op {
@@ -1864,16 +1884,8 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 if !ok {
                     return Ok(false);
                 }
-                // Its one use must be here too: `next` is dropped.
-                let mut user = inst.next;
-                while !body.instructions[user as usize]
-                    .ops
-                    .contains(&Value::temp(inst.result))
-                {
-                    if user == last {
-                        return Ok(false);
-                    }
-                    user = body.instructions[user as usize].next;
+                if !self.read_in_block(inst, last) {
+                    return Ok(false);
                 }
                 count += 1;
                 cur = inst.next;

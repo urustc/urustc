@@ -1,0 +1,5 @@
+# explicit-outcomes
+
+# One test of the length, and the text's own pointer in the last block.
+count(branch) == 2 in @first_byte
+count(load) == 4 in @first_byte
