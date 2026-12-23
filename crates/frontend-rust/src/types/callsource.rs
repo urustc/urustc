@@ -817,7 +817,7 @@ pub(super) fn const_bound_message(
 
 /// The diagnostic ends type checking; its text lives as long as the
 /// process.
-fn leak(text: String) -> &'static str {
+pub(super) fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
 }
 
