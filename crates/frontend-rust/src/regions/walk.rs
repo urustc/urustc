@@ -3011,11 +3011,15 @@ impl<'r, 'a> Walk<'r, 'a> {
             return (self.node_type(node), false);
         };
         let mut params: Vec<RTy> = self.rx.rt.list(params).to_vec();
-        // Each formal input is well formed at the call, so its implied
-        // bounds hold there (rustc's `check_argument_types`: `x = s.pl()`
-        // for `fn pl(&self) -> &u8` on `W<'a>` keeps `'a` past `x`'s
-        // uses), when an argument does not leave first.
+        // The type arguments and each formal input are well formed at the
+        // call, so an input's implied bounds hold there (rustc's
+        // `check_argument_types`: `x = s.pl()` for `fn pl(&self) -> &u8`
+        // on `W<'a>` keeps `'a` past `x`'s uses), when an argument does
+        // not leave first.
         let formals = self.rx.g.edges.len();
+        if let TyKind::FnItem { def, targs, .. } = self.rx.rt.kind(c) {
+            self.arguments_wf(node, def, targs);
+        }
         let own = usize::from(recv.is_some());
         for (at, &p) in params.iter().enumerate() {
             let arg = at.checked_sub(own).and_then(|at| args.get(at));

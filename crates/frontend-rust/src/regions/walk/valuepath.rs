@@ -682,6 +682,10 @@ impl Walk<'_, '_> {
                 self.require(long, short, node);
             }
         }
+        // (A call requires it of its callee where it calls it.)
+        if self.reachable && self.written.args.is_none() {
+            self.arguments_wf(node, def, targs);
+        }
         self.callable_uses(node, def, &full, targs);
         self.use_needs(node, &full, targs);
         self.local_needs(node);
@@ -721,6 +725,20 @@ impl Walk<'_, '_> {
                 Some(graph::universal(index as u32))
             })
             .collect()
+    }
+
+    /// Requires the type arguments `targs` of the function `def` used at
+    /// `node` well formed, the inferred ones too: `register(|_:
+    /// Forever<T>| {})` for `fn register<X, F: Fn(X)>(_: F)` takes
+    /// `Forever<T>` for `X`, which its signature need not name. (rustc
+    /// proves it of each function's use, not of an aggregate's.)
+    pub(super) fn arguments_wf(&mut self, node: NodeId, def: u32, targs: ty::List) {
+        if self.rx.k.defs[def as usize].kind != DefKind::Function {
+            return;
+        }
+        for item in self.rx.rt.list(targs).to_vec() {
+            self.rx.require_known_wf(item, node.index());
+        }
     }
 
     pub(super) fn header_wf(&mut self, node: NodeId, def: u32, full: &[Rg], targs: ty::List) {
