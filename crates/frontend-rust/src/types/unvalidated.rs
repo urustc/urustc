@@ -868,17 +868,21 @@ impl Body<'_, '_> {
     }
 
     /// Whether an implementation header meets `p`'s application over its
-    /// first `nt` arguments and may give its value: the first that does
-    /// binds what they leave open, with the signatures its callable
-    /// conditions give the opaque types they are about, and the value
-    /// what those conditions decide. Gives the implementation and its
-    /// arguments.
+    /// first `nt` arguments and may give its value, and is about no type
+    /// that its callable conditions refuse (`impl<I, F: FnMut(I) -> u8>
+    /// Read<I> for F` for a struct): the first that does binds what they
+    /// leave open, with the signatures its callable conditions give the
+    /// opaque types they are about, and the value what those conditions
+    /// decide. Gives the implementation and its arguments.
     fn meets_header(&mut self, p: &Projection, nt: usize) -> Option<(u32, Vec<T>)> {
         let mut met = None;
         for imp in self.goal_candidates(p.owner, p.targs.first().copied()) {
             self.inf.probe();
             let vars = self.match_impl(imp, &p.targs[..nt]);
-            let meets = vars.is_some_and(|vars| self.defines_as(imp, p, &vars, p.var));
+            let self_def = self.cx.out.traits.impls[imp as usize].self_def;
+            let meets = vars.is_some_and(|vars| {
+                self.defines_as(imp, p, &vars, p.var) && !self.uncallable(self_def, &vars)
+            });
             self.inf.rollback();
             if meets {
                 met = Some((imp, self.left_to_conditions(imp, p.def)));
@@ -894,19 +898,59 @@ impl Body<'_, '_> {
         Some((imp, vars))
     }
 
+    /// Whether a callable condition of impl `self_def` under `vars` is about
+    /// a type that is not callable so. Run in a probe.
+    fn uncallable(&mut self, self_def: u32, vars: &[T]) -> bool {
+        if self.callables_refuted(self_def, vars) {
+            return true;
+        }
+        // (A source core's callable traits are traits as others.)
+        let traits = &self.cx.out.traits;
+        let callable = |def| {
+            traits
+                .lang_of(def)
+                .is_some_and(|l| l.callable_kind().is_some())
+        };
+        let conditions = traits.preds_of(self_def).iter().map(|q| q.tref);
+        let conditions: Vec<_> = conditions.filter(|q| callable(q.def)).collect();
+        conditions.into_iter().any(|q| {
+            let targs = self.cx.out.types.list(q.targs).to_vec();
+            let goal: Vec<T> = (targs.into_iter())
+                .map(|t| self.inf.instantiate(&mut self.cx.out.types, t, vars))
+                .collect();
+            matches!(self.select_goal(q.def, &goal, 0, None), Ok(Outcome::Failed))
+        })
+    }
+
     /// Whether impl `imp` under `vars` says what its definition of `p` is
     /// whatever inference leaves open: its header does, or the bounds of
-    /// the type the definition is an associated type of.
+    /// the type the definition is an associated type of, which it names
+    /// itself or by a condition (`type Out = T` where `A: Read<Out = T>`).
     fn states_definition(&mut self, imp: u32, p: &Projection, vars: &[T]) -> bool {
-        if self.left_to_conditions(imp, p.def) {
-            return false;
-        }
+        let left = self.left_to_conditions(imp, p.def);
         let traits = &self.cx.out.traits;
         let own = traits.impls[imp as usize].assoc.iter();
         let own = own.clone().find(|m| m.0 == p.def);
         let Some(&template) = own.and_then(|m| traits.assoc_ty.get(&m.1)) else {
             return false;
         };
+        if left {
+            let types = &self.cx.out.types;
+            let equality = traits
+                .preds_of(traits.impls[imp as usize].self_def)
+                .iter()
+                .find(|q| {
+                    traits.is_equality(q.tref.def)
+                        && types.list(q.tref.targs).last() == Some(&template)
+                });
+            let Some(q) = equality else {
+                return false;
+            };
+            let owner = traits.decls[traits.assoc_of[&q.tref.def] as usize].def;
+            let of = types.list(q.tref.targs)[0];
+            let of = (self.inf).instantiate(&mut self.cx.out.types, of, vars);
+            return self.stated_by_bounds(of, owner);
+        }
         let types = &self.cx.out.types;
         let TyKind::Projection { owner, targs, .. } = types.kind(template) else {
             return !types.has_projections(template);
