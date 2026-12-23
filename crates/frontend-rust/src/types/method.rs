@@ -33,14 +33,11 @@ use super::traits::TraitRef;
 use super::ty::{Region, Subst, TyId, TyKind};
 use super::unstable::{Named, Unready};
 use super::{Cx, TResult, UNSUPPORTED};
+use crate::metadata::{HEAD_SKIP_ARRAY, HEAD_SKIP_BOXED_SLICE};
 use crate::names::{DefKind, FxMap, NONE, Ns, ScopeKind};
 use crate::syntax::{Kind, ListId, NodeId};
 
 pub const NO_METHOD: &str = "no applicable method for this receiver";
-/// `#[rustc_skip_during_method_dispatch(array)]` ([`Cx::skip_dispatch`]).
-pub const SKIP_ARRAY: u8 = 1;
-/// `#[rustc_skip_during_method_dispatch(boxed_slice)]`.
-pub const SKIP_BOXED_SLICE: u8 = 2;
 pub const NO_INHERENT_METHOD: &str = "no applicable inherent method for this receiver";
 /// The method is missing from an aggregate receiver.
 const NO_NAMED_METHOD: &str = "no inherent method with this name";
@@ -87,9 +84,13 @@ impl Cx<'_> {
     }
 
     /// Trait `def`'s `#[rustc_skip_during_method_dispatch(..)]` flags
-    /// ([`SKIP_ARRAY`], [`SKIP_BOXED_SLICE`]; core's `IntoIterator`), read
-    /// on demand for a by-value array or boxed slice probe step.
+    /// ([`HEAD_SKIP_ARRAY`], [`HEAD_SKIP_BOXED_SLICE`]; core's
+    /// `IntoIterator`), read on demand for a by-value array or boxed slice
+    /// probe step.
     pub(super) fn skip_dispatch(&self, def: u32) -> u8 {
+        if self.k.imported.contains(def) {
+            return self.k.imported.trait_flags(def) & (HEAD_SKIP_ARRAY | HEAD_SKIP_BOXED_SLICE);
+        }
         let d = self.k.defs[def as usize];
         let Some(source) = self.k.files.get(d.file as usize) else {
             return 0;
@@ -107,22 +108,15 @@ impl Cx<'_> {
         }) else {
             return 0;
         };
-        let word = |w| {
+        crate::names::walk::dispatch_skips(|word| {
             crate::names::walk::lists_word(
                 &source.ast,
                 &source.text,
                 &attrs,
                 "rustc_skip_during_method_dispatch",
-                w,
+                word,
             )
-        };
-        let array = if word("array") { SKIP_ARRAY } else { 0 };
-        array
-            | if word("boxed_slice") {
-                SKIP_BOXED_SLICE
-            } else {
-                0
-            }
+        })
     }
 }
 
@@ -970,17 +964,16 @@ impl Body<'_, '_> {
 
     /// The `#[rustc_skip_during_method_dispatch]` flag a by-value probe
     /// step of the method call at `node` is subject to (rustc's
-    /// `consider_probe` of a trait candidate): [`SKIP_ARRAY`] for an
+    /// `consider_probe` of a trait candidate): [`HEAD_SKIP_ARRAY`] for an
     /// array before edition 2021 of the method name's origin (a 2018
-    /// macro's `$values.into_iter()`, the edition rules's hosted
-    /// `legacy_iter`), [`SKIP_BOXED_SLICE`] for a boxed slice before
-    /// 2024, else 0.
+    /// macro's `$values.into_iter()`), [`HEAD_SKIP_BOXED_SLICE`] for a
+    /// boxed slice before 2024, else 0.
     fn skipped_dispatch(&mut self, node: NodeId, step: T) -> u8 {
         let Kind::MethodCall(id) = self.ast.node(node).kind else {
             return 0;
         };
         let flag = match self.view(step) {
-            View::Array(..) | View::ArrayN(..) => SKIP_ARRAY,
+            View::Array(..) | View::ArrayN(..) => HEAD_SKIP_ARRAY,
             View::Adt(def, _) if def == self.cx.k.owned_box_def() => {
                 let resolved = self.resolve(step);
                 let boxed_slice = resolved.is_some_and(|ty| {
@@ -991,14 +984,14 @@ impl Body<'_, '_> {
                 if !boxed_slice {
                     return 0;
                 }
-                SKIP_BOXED_SLICE
+                HEAD_SKIP_BOXED_SLICE
             }
             _ => return 0,
         };
         let name = self.ast.method(id).name;
         let edition = self.cx.edition_at(self.file, name.lo);
         let skips = match flag {
-            SKIP_ARRAY => edition < crate::edition::Edition::E2021,
+            HEAD_SKIP_ARRAY => edition < crate::edition::Edition::E2021,
             _ => edition < crate::edition::Edition::E2024,
         };
         if skips { flag } else { 0 }

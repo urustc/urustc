@@ -210,7 +210,16 @@ impl Imported {
     /// Whether `def` is an imported trait with head flag `mark`
     /// ([`super::HEAD_SPECIALIZATION`] or its marker's).
     pub fn trait_mark(&self, def: u32, mark: u8) -> bool {
-        self.head_flags(def) & mark != 0 && self.kind(def) == Some(DeclKind::Trait)
+        self.trait_flags(def) & mark != 0
+    }
+
+    /// Imported trait `def`'s head flags; 0 for another declaration.
+    pub fn trait_flags(&self, def: u32) -> u8 {
+        match self.head_flags(def) {
+            0 => 0,
+            flags if self.kind(def) == Some(DeclKind::Trait) => flags,
+            _ => 0,
+        }
     }
 
     /// Whether imported function `def` was safe before edition 2024

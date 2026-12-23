@@ -672,6 +672,12 @@ pub const HEAD_FUNDAMENTAL: u8 = 128;
 /// function's others): a minimal specialization may add its bound.
 pub const HEAD_SPECIALIZATION: u8 = 16;
 pub const HEAD_SPECIALIZATION_MARKER: u8 = 32;
+/// The words of a trait's `#[rustc_skip_during_method_dispatch(array,
+/// boxed_slice)]` (version 43; the bits are a variant's others): a method
+/// call of an edition before the implementation for such a receiver was
+/// written does not find the trait's by-value methods on it.
+pub const HEAD_SKIP_ARRAY: u8 = 4;
+pub const HEAD_SKIP_BOXED_SLICE: u8 = 8;
 /// A function that was safe before edition 2024
 /// (`#[rustc_deprecated_safe_2024]`, version 41), in its head's `sub`.
 pub const HEAD_WAS_SAFE: u8 = 1;

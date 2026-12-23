@@ -752,6 +752,12 @@ fn contracts(
                     _ => crate::metadata::HEAD_SPECIALIZATION_MARKER,
                 };
             }
+            (Some("rustc_skip_during_method_dispatch"), None, _) if def != NONE => {
+                if let AttrInput::Group(group) = item.input {
+                    let lists = |word: &str| walk::group_lists(forest, src, group, word);
+                    *linter.coherence.entry(def).or_default() |= walk::dispatch_skips(lists);
+                }
+            }
             (Some("rustc_deprecated_safe_2024"), None, _) if def != NONE => {
                 *linter.coherence.entry(def).or_default() |= crate::metadata::HEAD_WAS_SAFE;
             }

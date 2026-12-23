@@ -440,15 +440,27 @@ pub fn lists_word(ast: &Ast, src: &str, attrs: &[AttrEffect], name: &str, word: 
         let AttrInput::Group(group) = item.input else {
             return false;
         };
-        item.path.is_word(forest, src, name)
-            && forest.children(group).any(|id| {
-                let node = forest.node(id);
-                matches!(
-                    node.kind,
-                    crate::tree::NodeKind::Token(crate::lexer::TokenKind::Ident)
-                ) && &src[node.span.range()] == word
-            })
+        item.path.is_word(forest, src, name) && group_lists(forest, src, group, word)
     })
+}
+
+/// Whether the word `word` is directly in the delimited `group`.
+pub fn group_lists(forest: &crate::tree::Forest, src: &str, group: u32, word: &str) -> bool {
+    forest.children(group).any(|id| {
+        let node = forest.node(id);
+        matches!(
+            node.kind,
+            crate::tree::NodeKind::Token(crate::lexer::TokenKind::Ident)
+        ) && &src[node.span.range()] == word
+    })
+}
+
+/// The head flags of a trait whose
+/// `#[rustc_skip_during_method_dispatch(..)]` lists the words that `lists`
+/// accepts.
+pub fn dispatch_skips(lists: impl Fn(&str) -> bool) -> u8 {
+    (u8::from(lists("array")) * crate::metadata::HEAD_SKIP_ARRAY)
+        | (u8::from(lists("boxed_slice")) * crate::metadata::HEAD_SKIP_BOXED_SLICE)
 }
 
 /// The identifiers listed by every `#[name(...)]` attribute, in order
