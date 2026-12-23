@@ -1,46 +1,21 @@
 # Rust code generation workloads
 
-These six source files are the imported benchmark inputs. The commands below describe the original RustGM harness. The [integration notes](../../../../doc/rust-integration.md#rust-benchmarks) tracks the urustc runner and reporting work.
-
-Use `make perf-codegen` to compare a prebuilt RustGM with the pinned rustc.
-It builds one small Rust library and six clients. It needs Linux x86-64,
-hardware instruction counters, the pinned Rust toolchain, GCC and GNU
-`size`. Inputs, linker arguments, raw measurements and the summary stay
-in `obj/codegen-bench/<run>/`. This is a maintainer tool. When the shared
-controller is configured, the command queues for an exclusive measurement slot.
-
-## Iterating
-
-The default candidate is `obj/toolchain/bin/rustgm`. To prepare it from a
-release build once, run `make toolchain TOOLCHAIN_ARGS='--compiler obj/rust/release/rustgm'`.
-Keep the old installation intact when comparing two RustGM versions.
+[run.py](run.py) builds one small Rust library and six clients with two or more
+compilers, runs the 21 cases below and compares instructions, cycles and the size of
+the machine code. The programs come from RustGM. It needs Linux x86-64, hardware
+counters (`perf`), GNU `size` and compilers with their libraries. This is a
+maintainer tool.
 
 ```sh
-make perf-codegen
-make perf-codegen CODEGEN_ARGS='--case scan --case control --run-only'
-make perf-codegen CODEGEN_ARGS='--baseline obj/old/bin/rustgm --candidate obj/new/bin/rustgm'
-make perf-codegen CODEGEN_ARGS='--level 0 --case lookup'
-make perf-codegen CODEGEN_ARGS='--level 0 --case minimal --also-metadata'
-make perf-codegen CODEGEN_ARGS='--case minimal --case active'
-make perf-codegen CODEGEN_ARGS='--case lowering-vectors --case lowering-tree --case control'
-make perf-codegen CODEGEN_ARGS='--case table --rows 1024'
-make perf-codegen CODEGEN_ARGS='--case active --run-only --assembly'
-make perf-codegen CODEGEN_ARGS='--case journal --case journal-call --run-only --assembly'
+python3 run.py bin/urustc rustc
+python3 run.py bin/urustc old/bin/urustc rustc --case scan --case control
+python3 run.py bin/urustc rustc --level 0 --case lookup
+python3 run.py bin/urustc rustc --case journal --keep /tmp/journal
 ```
 
-For a change confined to the compiler, pass `--candidate PATH --sysroot DIR`
-to use a compatible installation without rebuilding its libraries. The
-matching option for the baseline is `--baseline-sysroot DIR`. A fixed sysroot
-is useful for isolating a client-side change. Rebuild the libraries when
-the change affects their code, metadata or ABI, and use matching release
-builds for comparisons of compiler cost.
-
-For a quick check of generated code after fastcheck rebuilds the CLI,
-use a compatible fixed sysroot and omit compile comparisons.
-
-```sh
-make perf-codegen CODEGEN_ARGS='--baseline obj/toolchain/bin/rustgm --candidate obj/rust/dev-fast/rustgm --sysroot obj/toolchain --run-only --case scan'
-```
+Name the compiler under test first. Build its libraries with
+`urustc --urustc-build-sysroot` after a change that affects their code, metadata
+or ABI, and use release builds to compare the cost of compilation.
 
 ## What the cases measure
 
@@ -60,8 +35,8 @@ make perf-codegen CODEGEN_ARGS='--baseline obj/toolchain/bin/rustgm --candidate 
 | `table` | Lowering imported defaults into distinct static initializers with sparse nonempty overrides |
 
 The [lowering program](lowering.rs) from v1opus uses one executable for
-seven workloads. The runner checks both the case name and the hexadecimal
-checksum against the pinned rustc run.
+seven workloads. The runner compares the case name and the hexadecimal
+checksum that each compiler's program prints.
 
 | Case | Work |
 | --- | --- |
@@ -74,9 +49,8 @@ checksum against the pinned rustc run.
 Choose cases by the compiler path under investigation. The `minimal`,
 `table`, `journal` and `journal-call` cases each have their own executable.
 The remaining cases in the first table share `bench`. Selecting one of those
-shortens execution and retains the same compiler input. Compare `table` at 64
-and 1,024 rows to see how much compiler work, static data, symbol space and
-relocation space each row adds. Its short execution checks the table contents.
+shortens execution and retains the same compiler input. The short execution of
+`table` checks the contents of its 1,024 rows.
 
 For a change to cross-crate inlining, run `lookup` and `active` together.
 The first isolates the accessor while the second includes a queue traversal.
@@ -92,39 +66,24 @@ the updated record before restoring it. If only `journal` slows down,
 inspect the caller for new full-record copies after inlining. The simpler
 `undo` case boxes the old value immediately and can miss these copies.
 
-Use `--assembly` to inspect the exact linked programs after timing. This
-requires GNU `objdump`. For example, the `active` command above writes
-`base-bench.asm.gz` and `candidate-bench.asm.gz` beside `summary.json`.
-Open the listings with `zless`. Check for surviving calls, checks and copies
-inside the hot loop. The compiler may fold a helper into the caller.
+Use `--keep` to inspect the exact linked programs after timing, for example with
+`objdump -d`. Each compiler has a numbered folder. Check for surviving calls, checks
+and copies inside the hot loop. The compiler may fold a helper into the caller.
 
 ## Reading a result
 
-The first two columns compare **millions of retired user instructions**. The runner
-measures two identical baseline samples, then base, candidate, candidate
-and base. The change uses just those last four samples. A/A is the
-relative difference of the two controls. Pair spread is the larger relative
-difference within either measured pair. Repeat differences close to either
-spread before attributing them to the compiler. The last two columns give
-the paired mean elapsed times in milliseconds. They can vary with load.
-In particular, one repeated string instruction can copy many bytes. Use
-the elapsed times to check how a change in copy instructions affects speed.
+The table counts **millions of user instructions and cycles**, medians of
+`--repeat` runs that alternate between the compilers. The spread compares the runs of
+the first compiler. For each other compiler, a ratio above 1 means that the first one's
+program or compilation costs more. One repeated string instruction can copy many bytes,
+so use the cycles to judge a change in copy instructions. Cycles vary with load.
 
-Compilation includes child processes. With `--also-metadata`, the `.meta`
-rows measure separate `--emit=metadata` commands with the same dependencies.
-These commands skip the executable link. RustGM can still instantiate and
-lower bodies, so the difference between these rows and the native rows
-does not isolate the optimizer. The library row has no executable
-link. Client rows include linking with the same C driver and pinned
-`rust-lld`, one linker thread and section collection. Both compilers use
-edition 2024, one codegen unit, unwinding, the same optimization level (default 3), and
-disabled debug assertions and overflow checks. File, machine code and
-dynamic relocation sizes are in bytes. The JSON includes the complete
-section table, counters, wall times and peak resident sizes.
-`--run-only` builds each input once, then measures repeated executions.
-When comparing two RustGM builds, the runner separately builds and runs
-the pinned rustc oracle. A failed command, unexpected diagnostic, changed
-input, nondeterministic build or different checksum fails the comparison.
+Compilation includes child processes and the link with the host's `cc`. The library
+row has no link. All compilers use edition 2024, one codegen unit, unwinding, the
+same optimization level (default 3), and disabled debug assertions and overflow
+checks. `text` is the bytes of code and read-only data that GNU `size` reports.
+A failed command or a different output fails the comparison. `--json` writes the
+measurements to a file.
 
 Use the individual rows to identify regressions. There is no combined
 score. The mix of operations, procedural macros, project graph, and

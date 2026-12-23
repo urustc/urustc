@@ -282,6 +282,27 @@
           }
         }
       ]
+    },
+    {
+      "id": "rust-codegen",
+      "name": "Rust code generation",
+      "kind": "benchmark",
+      "documentation": "benchmarks/rust-codegen/README.md",
+      "configurations": [
+        {
+          "id": "default",
+          "name": "21 cases against rustc 1.98.0",
+          "optimizations": [
+            "O0",
+            "O3"
+          ],
+          "parameters": {
+            "target": "x86_64-unknown-linux-gnu",
+            "panic": "unwind",
+            "cases": 21
+          }
+        }
+      ]
     }
   ]
 }
