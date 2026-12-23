@@ -2619,12 +2619,21 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     fn body_obligation_now(&mut self, item: TyId) -> Option<&'static str> {
-        let message = self.cx.call_obligation_given(item, &[], &self.aliases)?;
-        let sized = self.cx.sized_params(self.def);
-        match sized.is_empty() {
-            true => Some(message),
-            false => self.cx.call_obligation_given(item, &sized, &self.aliases),
+        let given = super::envbounds::Given {
+            aliases: &self.aliases,
+            ..Default::default()
+        };
+        let message = self.cx.call_obligation_given(item, given)?;
+        let (sized, env) = (self.cx.sized_params(self.def), self.env());
+        if sized.is_empty() && env.is_empty() {
+            return Some(message);
         }
+        let given = super::envbounds::Given {
+            sized: &sized,
+            aliases: &self.aliases,
+            env: &env,
+        };
+        self.cx.call_obligation_given(item, given)
     }
 
     fn materialize(&mut self, node: NodeId, fact: PFact) -> TResult<Option<Fact>> {

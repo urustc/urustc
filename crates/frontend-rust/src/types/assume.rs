@@ -15,6 +15,7 @@
 
 use super::adt::{Adts, CLONE, CMP_TRAITS, COPY};
 use super::elab::{Lower, OUTPUT_LIFETIME};
+use super::envbounds::Given;
 use super::generics::SIZED_BOUND;
 use super::ty::{self, Region, Subst, TyId, TyKind, Types};
 use super::{Cx, Predicate, Subject, TResult, TypeError};
@@ -379,7 +380,7 @@ impl Adts {
     }
 
     /// Records `assumption` under its subject's erased key.
-    fn assume(&mut self, types: &Types, assumption: Assumption) {
+    pub(super) fn assume(&mut self, types: &Types, assumption: Assumption) {
         let Some((key, nodes)) = erased_key(types, assumption.subject, u32::MAX) else {
             return;
         };
@@ -768,7 +769,7 @@ fn regions_match(
 /// declared outlives predicates, those the inputs' references imply (a
 /// referent's regions outlive the reference's) and `'static` outliving
 /// every region.
-fn equal_regions(
+pub(super) fn equal_regions(
     types: &Types,
     predicates: &[Predicate],
     inputs: &[TyId],
@@ -1209,7 +1210,7 @@ impl Cx<'_> {
     /// The scope of a function's own assumptions: a trait or impl
     /// member's are its own, a free function's name its own parameters
     /// alone.
-    fn member_scope(&self, def: u32) -> u32 {
+    pub(super) fn member_scope(&self, def: u32) -> u32 {
         let traits = &self.out.traits;
         let member = self.out.inherent.members.contains_key(&def)
             || traits.impl_member.contains_key(&def)
@@ -1381,14 +1382,7 @@ impl Cx<'_> {
             return None;
         }
         if let TyKind::Param { def: param, .. } = self.out.types.kind(value) {
-            // An owner's parameter is so in this member alone.
-            match self.params_of(def).iter().any(|p| p.term == value) {
-                true => *self.out.records.param_bounds.entry(param).or_default() |= flag,
-                false => {
-                    let member = self.out.records.member_bounds.entry(def).or_default();
-                    member.push((param, flag));
-                }
-            }
+            self.assume_param(def, (param, value), flag);
             return Some(value);
         }
         let written = erased_key(&self.out.types, subject, u32::MAX)
@@ -1468,40 +1462,27 @@ impl Cx<'_> {
 
     /// The message of the first built-in trait of `need` that `ty` lacks.
     fn missing_trait(&mut self, ty: TyId, need: u8) -> Option<&'static str> {
-        self.missing_trait_given(ty, need, &[], &[])
+        self.missing_trait_given(ty, need, Given::default())
     }
 
-    /// [`Cx::missing_trait`] where the parameters `sized` are sized (a
-    /// body's sizing where clauses, `where Self: Sized`), over a body's
-    /// universal `aliases` (the semantic view's: an assumption on `<T
-    /// as A<'a>>::Out` meets `<T as A<'2>>::Out`).
+    /// [`Cx::missing_trait`] under what `given` adds: over a body's
+    /// universal aliases an assumption on `<T as A<'a>>::Out` meets `<T
+    /// as A<'2>>::Out`.
     pub(super) fn missing_trait_given(
         &mut self,
         ty: TyId,
         need: u8,
-        sized: &[u32],
-        aliases: &[Region],
+        given: Given<'_>,
     ) -> Option<&'static str> {
         // A sized-looking aggregate whose completed tail is unsized
         // (`size::<S<u16>>()` for `struct S<T: Value> { tail: T::Out }`).
         if need & SIZED_BOUND != 0 && self.out.types.is_sized(ty) && !self.tail_sized_here(ty) {
             return Some(ARGUMENT_SIZED);
         }
-        if need & COPY != 0
-            && !self
-                .out
-                .records
-                .implements_aliased(&self.out.types, ty, COPY, aliases)
-            && !self.owe_closure(ty, COPY)
-        {
+        if need & COPY != 0 && !self.copies_given(ty, COPY, given) && !self.owe_closure(ty, COPY) {
             return Some(ARGUMENT_COPY);
         }
-        if need & CLONE != 0
-            && !self
-                .out
-                .records
-                .implements_aliased(&self.out.types, ty, CLONE, aliases)
-            && !self.owe_closure(ty, CLONE)
+        if need & CLONE != 0 && !self.copies_given(ty, CLONE, given) && !self.owe_closure(ty, CLONE)
         {
             return Some(ARGUMENT_CLONE);
         }
@@ -1510,11 +1491,11 @@ impl Cx<'_> {
             && !self
                 .out
                 .records
-                .implements_cmp(&self.out.types, ty, need, aliases)
+                .implements_cmp(&self.out.types, ty, need, given.aliases)
         {
             return Some(super::solve::UNPROVED);
         }
-        if need & SIZED_BOUND != 0 && !self.out.types.sized_given(ty, sized) {
+        if need & SIZED_BOUND != 0 && !self.out.types.sized_given(ty, given.sized) {
             return Some(ARGUMENT_SIZED);
         }
         None
@@ -1535,14 +1516,11 @@ impl Cx<'_> {
     /// parameter's built-in bounds, then the composite subjects. A
     /// function item is a call or value of a function; a constructor
     /// item or an aggregate (a unit variant, a struct expression) uses
-    /// its aggregate's bounds. The using body's where clauses size the
-    /// parameters `sized` (a trait member's `where Self: Sized`); its
-    /// universal aliases are `aliases` ([`Cx::missing_trait_given`]).
+    /// its aggregate's bounds. `given` is what the using body adds.
     pub(super) fn call_obligation_given(
         &mut self,
         item: TyId,
-        sized: &[u32],
-        aliases: &[Region],
+        given: Given<'_>,
     ) -> Option<&'static str> {
         let (def, targs) = match self.out.types.kind(item) {
             TyKind::FnItem { def, targs, .. } => match self.out.records.variant_of.get(&def) {
@@ -1562,23 +1540,21 @@ impl Cx<'_> {
             return None;
         }
         let args: Vec<TyId> = self.out.types.list(targs).to_vec();
-        self.obligation_given(def, &args, sized, aliases)
+        self.obligation_given(def, &args, given)
     }
 
     /// The obligation of generic `def` (a function or an aggregate) that
     /// its type and const arguments `args` fail, if any.
     pub(super) fn obligation(&mut self, def: u32, args: &[TyId]) -> Option<&'static str> {
-        self.obligation_given(def, args, &[], &[])
+        self.obligation_given(def, args, Given::default())
     }
 
-    /// [`Cx::obligation`] where the parameters `sized` are sized, over
-    /// universal `aliases`.
+    /// [`Cx::obligation`] under what `given` adds.
     fn obligation_given(
         &mut self,
         def: u32,
         args: &[TyId],
-        sized: &[u32],
-        aliases: &[Region],
+        given: Given<'_>,
     ) -> Option<&'static str> {
         let params: Vec<(u32, TyId)> = self
             .params_of(def)
@@ -1603,12 +1579,12 @@ impl Cx<'_> {
             if param
                 && !resized
                 && !self.out.types.is_unsized_param(pdef)
-                && let Some(message) = self.missing_trait_given(arg, SIZED_BOUND, sized, aliases)
+                && let Some(message) = self.missing_trait_given(arg, SIZED_BOUND, given)
             {
                 return Some(message);
             }
             let need = if resized { need | SIZED_BOUND } else { need };
-            if let Some(message) = self.missing_trait_given(arg, need, sized, aliases) {
+            if let Some(message) = self.missing_trait_given(arg, need, given) {
                 return Some(written_sized(message));
             }
         }
@@ -1637,11 +1613,11 @@ impl Cx<'_> {
                 }
                 false => self.normalize_in(t, None),
             };
-            if let Some(message) = self.missing_trait_given(t, flag, sized, aliases) {
+            if let Some(message) = self.missing_trait_given(t, flag, given) {
                 return Some(written_sized(message));
             }
         }
-        self.quantified_obligation(def, args, sized, aliases)
+        self.quantified_obligation(def, args, given)
     }
 
     /// The obligation of `def`'s quantified built-in where-clauses under
@@ -1654,8 +1630,7 @@ impl Cx<'_> {
         &mut self,
         def: u32,
         args: &[TyId],
-        sized: &[u32],
-        aliases: &[Region],
+        given: Given<'_>,
     ) -> Option<&'static str> {
         let owed = self.out.records.quantified_bounds.get(&def)?.clone();
         let mark = self.out.types.mark();
@@ -1667,8 +1642,7 @@ impl Cx<'_> {
                     types: args,
                 },
             );
-            !self.out.types.has_projections(t)
-                && self.missing_trait_given(t, flag, sized, aliases).is_some()
+            !self.out.types.has_projections(t) && self.missing_trait_given(t, flag, given).is_some()
         });
         self.out.types.rollback(mark);
         failed.then_some(super::solve::UNPROVED)
@@ -1711,6 +1685,7 @@ impl Cx<'_> {
     /// once.
     pub(super) fn judge_deferred_uses(&mut self) -> TResult<()> {
         let mut decided = 0;
+        let mut env = Vec::new();
         for (owner, file, node, def, mut targs) in self.deferred_uses.take().unwrap_or_default() {
             // (One declaration's uses are deferred together.)
             if std::mem::replace(&mut decided, owner) != owner {
@@ -1719,16 +1694,21 @@ impl Cx<'_> {
                         self.assume_decided(def, subject, flag);
                     }
                 }
+                self.assume_environment(owner);
+                env = self.assumptions(owner);
             }
             let types = &self.out.types;
             if (targs.iter()).any(|&t| types.has_projections(t) && types.has_params(t)) {
-                let env = self.assumptions(owner);
                 for t in &mut targs {
                     *t = self.normalize_assuming(*t, &env);
                 }
             }
             let outer = self.out.records.member.replace(Some(owner));
-            let failed = self.obligation(def, &targs);
+            let given = Given {
+                env: &env,
+                ..Given::default()
+            };
+            let failed = self.obligation_given(def, &targs, given);
             self.out.records.member.set(outer);
             match failed {
                 Some(ARGUMENT_COPY) => return Err(self.error(file, node, NOMINAL_COPY)),
@@ -1797,23 +1777,37 @@ impl Cx<'_> {
         }
         let mut failed = self.obligation(u.def, &u.targs);
         // A member's sizing where clause (`where Self: Sized`) sizes its
-        // parameter in the member's types (`-> Mapped<Self, F>`).
-        if failed == Some(ARGUMENT_SIZED) && self.is_item_def(owner) {
-            let sized = self.sized_params(owner);
-            if !sized.is_empty() {
-                failed = self.obligation_given(u.def, &u.targs, &sized, &[]);
+        // parameter in the member's types (`-> Mapped<Self, F>`), and the
+        // environment of a declaration decides its projections.
+        if failed.is_some() && self.is_item_def(owner) {
+            let sized = match failed {
+                Some(ARGUMENT_SIZED) => self.sized_params(owner),
+                _ => Vec::new(),
+            };
+            let env = match self.deferred_uses {
+                None => self.assumptions(owner),
+                Some(_) => Vec::new(),
+            };
+            if !sized.is_empty() || !env.is_empty() {
+                let given = Given {
+                    sized: &sized,
+                    env: &env,
+                    ..Given::default()
+                };
+                failed = self.obligation_given(u.def, &u.targs, given);
             }
         }
         // A declaration is well formed under its own and its owner's
         // clauses on composite subjects (`impl<T> Tr for P<Option<T>>
         // where Option<T>: Copy`), which are assumptions, of what they
-        // normalize to as well, only once every predicate is recorded.
-        // So is a projection an impl defines what it stands for only once
-        // the impls are indexed (`W<<u8 as Tr>::Out>` for `struct W<T:
-        // Copy>`).
+        // normalize to as well, only once every predicate is recorded. So
+        // is what its item bounds give (`I: Source<Item: Clone>`), and a
+        // projection an impl defines what it stands for only once the
+        // impls are indexed (`W<<u8 as Tr>::Out>` for `struct W<T: Copy>`).
         if matches!(failed, Some(ARGUMENT_COPY | ARGUMENT_CLONE))
             && self.deferred_uses.is_some()
-            && ((u.targs.iter()).any(|&t| self.out.types.has_projections(t))
+            && (self.awaits_environment(&u.targs)
+                || (u.targs.iter()).any(|&t| self.out.types.has_projections(t))
                 || (self.clause_owners(owner).into_iter().flatten())
                     .any(|def| self.composite_clauses(def)))
         {
@@ -1845,7 +1839,7 @@ impl Cx<'_> {
             // stays the trait obligation.
             Some(super::solve::UNPROVED)
                 if self
-                    .quantified_obligation(u.def, &u.targs, &[], &[])
+                    .quantified_obligation(u.def, &u.targs, Given::default())
                     .is_none() =>
             {
                 Err(self.error(file, at, super::declproof::NOMINAL_TRAIT))
@@ -1900,23 +1894,23 @@ impl Cx<'_> {
         for arg in needs {
             let arg = self.normalize_in(arg, None);
             if self
-                .missing_trait_given(arg, SIZED_BOUND, &[], &[])
+                .missing_trait_given(arg, SIZED_BOUND, Given::default())
                 .is_none()
             {
                 continue;
             }
-            let given = sized.get_or_insert_with(|| {
+            let sized = &*sized.get_or_insert_with(|| {
                 if self.is_item_def(owner) {
                     self.sized_params(owner)
                 } else {
                     Vec::new()
                 }
             });
-            let given = given.clone();
-            if self
-                .missing_trait_given(arg, SIZED_BOUND, &given, &[])
-                .is_some()
-            {
+            let given = Given {
+                sized,
+                ..Given::default()
+            };
+            if self.missing_trait_given(arg, SIZED_BOUND, given).is_some() {
                 return false;
             }
         }

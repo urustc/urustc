@@ -89,6 +89,7 @@ mod declwf;
 pub mod destructure;
 pub mod discr;
 mod dispatch;
+mod envbounds;
 mod evalproof;
 mod family;
 mod familycond;
@@ -1512,6 +1513,10 @@ impl Typed {
 /// declaration ([`Cx::deferred_uses`]).
 type DeferredUse = (u32, u32, NodeId, u32, Vec<TyId>);
 
+/// A union field `(union, file, node, type)` whose `Copy` its union's
+/// environment may give ([`Cx::deferred_unions`]).
+type DeferredUnion = (u32, u32, NodeId, TyId);
+
 /// The crate-wide checking context.
 pub(crate) struct Cx<'a> {
     pub k: &'a Crate,
@@ -1578,6 +1583,9 @@ pub(crate) struct Cx<'a> {
     /// names a projection: judged once those clauses are assumptions and
     /// the impls are indexed ([`Cx::judge_deferred_uses`]); `None` after.
     pub(super) deferred_uses: Option<Vec<DeferredUse>>,
+    /// Union fields not known to be free of destruction, judged with
+    /// those, and the crate's NoDrop declarations that decide them.
+    deferred_unions: (Vec<DeferredUnion>, nodrop::SourceNoDrop),
     /// While a body's annotation or written arguments are checked, the
     /// built-in Copy and Clone failures of their aggregate uses (the
     /// use's type node, or `NONE`, and the message), which the body
@@ -2188,6 +2196,7 @@ impl<'a> Cx<'a> {
             deferred_wheres: Vec::new(),
             deferred_nominals: k.no_core.then(Vec::new),
             deferred_uses: Some(Vec::new()),
+            deferred_unions: Default::default(),
             body_builtins: None,
             closure_bounds: FxMap::default(),
             tail_memo: tails::TailMemo::default(),

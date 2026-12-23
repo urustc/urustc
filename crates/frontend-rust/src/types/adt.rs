@@ -1955,6 +1955,24 @@ impl Cx<'_> {
             }
             let normal = self.normal_field(def, field);
             if let Some(message) = self.union_field_error(normal, nodrop) {
+                if !self.awaits_environment(&[normal]) {
+                    return Err(self.error(file, node, message));
+                }
+                self.deferred_unions.1 = nodrop;
+                self.deferred_unions.0.push((def, file, node, normal));
+            }
+        }
+        Ok(())
+    }
+
+    /// Judges the union fields left to their unions' environments (`union
+    /// U<I> where I: Source, I::Item: Copy { a: I::Item }`).
+    pub(super) fn judge_deferred_unions(&mut self) -> TResult<()> {
+        let (fields, nodrop) = std::mem::take(&mut self.deferred_unions);
+        for (def, file, node, ty) in fields {
+            self.assume_environment(def);
+            let ty = self.normal_field(def, ty);
+            if let Some(message) = self.union_field_error(ty, nodrop) {
                 return Err(self.error(file, node, message));
             }
         }

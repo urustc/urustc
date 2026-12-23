@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-projection-copy-bounds/main.rs",
+  "source_sha256": "30626861ca6a4be8ca3ed086685665c415c6b546e7d42dd82d508e17d8bf2bcd",
+  "stdout": "Clause { window: Some(Window { seen: [1, 2] }) }\nWindow { seen: [3] } Window { seen: [3] }\n[105, 105] Window { seen: [7, 7, 106] }\n(9, 106)\n[\"a\", \"a\", \"b\", \"b\"]\n"
+}

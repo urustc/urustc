@@ -527,6 +527,7 @@ impl Cx<'_> {
         self.out.library_types.body = self.out.types.len() as u32;
         // A member's bounds on its owner's parameters hold in its body
         // only.
+        self.assume_environment(def);
         self.out.records.enter_body(def);
         let checked = super::body::check_function(self, scratch, def);
         self.out.records.enter_body(NONE);

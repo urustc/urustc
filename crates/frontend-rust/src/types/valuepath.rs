@@ -398,7 +398,11 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         // Its closed quantified built-in clauses are owed (`where
         // for<'a> &'a mut u8: Copy`).
-        if let Some(message) = self.cx.quantified_obligation(def, &[], &[], &self.aliases) {
+        let given = super::envbounds::Given {
+            aliases: &self.aliases,
+            ..Default::default()
+        };
+        if let Some(message) = self.cx.quantified_obligation(def, &[], given) {
             return Err(self.error(node, message));
         }
         let mut t = T::canon(self.cx.normalize_in_kept(item));

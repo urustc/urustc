@@ -2783,6 +2783,7 @@ impl Cx<'_> {
             }
         }
         self.judge_deferred_uses()?;
+        self.judge_deferred_unions()?;
         // Functions' predicate nodes, normalized once the impls are indexed
         // (an impl member's `Self::Len` is the impl's own definition).
         if self.semantics {

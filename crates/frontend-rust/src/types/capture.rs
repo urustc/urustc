@@ -356,7 +356,13 @@ impl Cx<'_> {
         }
         for c in std::mem::take(&mut self.closure_owed.copies) {
             self.out.records.enter_body(c.body);
-            let message = self.missing_trait_given(c.ty, c.need, &[], &c.aliases);
+            let env = self.assumptions(c.body);
+            let given = super::envbounds::Given {
+                sized: &[],
+                aliases: &c.aliases,
+                env: &env,
+            };
+            let message = self.missing_trait_given(c.ty, c.need, given);
             self.out.records.enter_body(NONE);
             if let Some(message) = message {
                 fail(self.error(c.file, c.node, message));
