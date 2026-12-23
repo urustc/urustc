@@ -122,7 +122,7 @@ impl Walk<'_, '_> {
                 self.frames[at].broke = true;
             }
             let reachable = self.reachable;
-            self.frames[at].done.add(Place::Local, reachable);
+            self.frames[at].done.add(false, reachable);
             return local(output);
         }
         if let (Some(residual), Some(callee)) = (residual, callee)

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-static-value-promotion/main.rs",
+  "source_sha256": "ab0ba3b4afd3d33f6d0983ed6f5dff145e6279c7559d5bdd0cf449bb68c00a5f",
+  "stdout": "one: 1 [2, 3]\ntwo: 5 [2, 3] 1 [2, 3]\nbuilt: 3 [2, 3] 3 [2, 3]\nbound: 1 [2, 3]\npicked: 1 [2, 3]\nfirst: 1 [2, 3]\nsecond: 1 [2, 3] 5 [2, 3]\n"
+}

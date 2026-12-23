@@ -1112,13 +1112,14 @@ impl Rx<'_> {
     /// (`projected-initializer-patterns/selected-scalar`).
     fn initializer_body(&mut self, i: &InitRecord) -> TResult<()> {
         let typed = self.typed;
+        let of_static = self.k.defs[i.def as usize].kind == crate::names::DefKind::Static;
         if typed.constants.is_some() {
             self.reset(0);
             self.universe = 0;
             let ty = self.rt.import(&typed.types, i.ty, &mut |r, _| r);
             let root = NodeId::from_index(i.value.1);
             let mut w = walk::Walk::new(self, i.value.0, root, None, None);
-            w.initializer(root, ty);
+            w.initializer(root, ty, of_static);
             w.retire();
             return Ok(());
         }
@@ -1184,7 +1185,7 @@ impl Rx<'_> {
         let (file, node) = i.value;
         let root = NodeId::from_index(node);
         let mut w = walk::Walk::new(self, file, root, None, Some(i.def));
-        w.initializer(root, ty);
+        w.initializer(root, ty, of_static);
         w.retire();
         Ok(())
     }
@@ -1196,7 +1197,7 @@ impl Rx<'_> {
         let ty = self.rt.import(&self.typed.types, d.ty, &mut |r, _| r);
         let root = NodeId::from_index(d.node);
         let mut w = walk::Walk::new(self, d.file, root, None, None);
-        w.initializer(root, ty);
+        w.initializer(root, ty, false);
         w.retire();
     }
 

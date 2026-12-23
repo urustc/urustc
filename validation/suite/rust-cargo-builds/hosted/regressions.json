@@ -27,6 +27,7 @@
     "pa25/tests/hosted-nonzero-constant-patterns.json",
     "pa25/tests/hosted-null-check-undetermined.json",
     "pa25/tests/hosted-null-checks.json",
+    "pa25/tests/hosted-static-value-promotion.json",
     "pa26/tests/hosted-alias-variant-pattern-arguments.json",
     "pa26/tests/hosted-alias-variant-pattern.json",
     "pa26/tests/hosted-aliased-view-missing.json",

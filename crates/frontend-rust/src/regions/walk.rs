@@ -78,9 +78,13 @@ pub enum Place {
     /// Static storage (a static item, its fields and elements, or a
     /// lifetime-extended temporary of an initializer).
     Static,
+    /// Static storage under an index rustc does not promote, whose value
+    /// is no constant in a static's initializer either.
+    StaticBase,
     /// A constant value eligible for promotion (rustc's promotable
     /// rvalues): a shared borrow of it, or a mutable one of an empty
-    /// array, is `'static`. Reading static storage is not constant.
+    /// array, is `'static`. Reading static storage is constant only in a
+    /// static's initializer ([`Walk::constant_use`]).
     Const,
     /// Constant storage under an index rustc does not promote (not a
     /// known in-bounds constant): a borrow of it is still promoted (a
@@ -129,10 +133,10 @@ struct Completed {
 }
 
 impl Completed {
-    fn add(&mut self, place: Place, completes: bool) {
+    fn add(&mut self, constant: bool, completes: bool) {
         if completes {
             self.count += 1;
-            self.constant = place == Place::Const;
+            self.constant = constant;
         }
     }
 
@@ -214,6 +218,11 @@ pub struct Walk<'r, 'a> {
     /// Whether a `const fn` call of constant arguments is promoted here: in
     /// an initializer up to its first branch ([`Walk::promoted_call`]).
     promotes_calls: bool,
+    /// Whether the body is a static's initializer, outside its closures
+    /// and inline constants: only another static's value may read a
+    /// static, so only there does a promoted value (rustc's
+    /// `validate_place`).
+    reads_statics: bool,
     /// Whether the innermost block being walked is extending: its
     /// `super let` statements' storage and initializers extend as an
     /// enclosing `let`'s (rustc's `extended_super_lets`).
@@ -345,6 +354,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             ext_place: false,
             static_scope: false,
             promotes_calls: false,
+            reads_statics: false,
             block_ext: false,
             hint: None,
             join_target: None,
@@ -420,8 +430,9 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// An initializer's value: extending, so the temporaries it borrows
     /// in extending positions live in static storage (Reference
     /// `destructors.scope.lifetime-extension.static`).
-    pub fn initializer(&mut self, root: NodeId, target: RTy) {
+    pub fn initializer(&mut self, root: NodeId, target: RTy, of_static: bool) {
         self.extending = true;
+        self.reads_statics = of_static;
         self.static_scope = true;
         self.promotes_calls = true;
         self.expr(root, Some(target));
@@ -652,9 +663,11 @@ impl<'r, 'a> Walk<'r, 'a> {
                 flavor: crate::syntax::BlockFlavor::Const,
             } => {
                 let promotes = std::mem::replace(&mut self.promotes_calls, false);
+                let reads = std::mem::replace(&mut self.reads_statics, false);
                 let scope = std::mem::replace(&mut self.static_scope, true);
                 let v = self.block(node, stmts, tail, target, (true, hint));
                 self.promotes_calls = promotes;
+                self.reads_statics = reads;
                 self.static_scope = scope;
                 v
             }
@@ -792,9 +805,8 @@ impl<'r, 'a> Walk<'r, 'a> {
             {
                 waiting.push((site, v, self.reachable));
                 let place = match v.place {
-                    Place::Const => Place::Const,
                     place if v.ty == t => place,
-                    _ => Place::Local,
+                    place => constant(self.constant_use(place)),
                 };
                 return Val { ty: t, place };
             }
@@ -814,9 +826,8 @@ impl<'r, 'a> Walk<'r, 'a> {
                 self.note_coerced(node, target);
                 self.coerce(node, v, target, false);
                 let place = match v.place {
-                    Place::Const => Place::Const,
                     place if v.ty == target || self.in_place(node) => place,
-                    _ => Place::Local,
+                    place => constant(self.constant_use(place)),
                 };
                 Val { ty: target, place }
             }
@@ -969,7 +980,7 @@ impl<'r, 'a> Walk<'r, 'a> {
         };
         Val {
             ty: v.ty,
-            place: constant(v.place == Place::Const),
+            place: constant(self.constant_use(v.place)),
         }
     }
 
@@ -1054,7 +1065,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                             self.reachable = false;
                         }
                         place = v.place;
-                        if self.in_place != NONE && v.place != Place::Const {
+                        if self.in_place != NONE && !self.constant_use(v.place) {
                             own = Some(self.in_place_own);
                         }
                         template
@@ -1564,7 +1575,11 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
         match self.whole_place(place) {
             Place::Local => self.require(self.scope.0, r, node),
-            Place::Static | Place::Const | Place::ConstBase | Place::Upvar(_) => {}
+            Place::Static
+            | Place::StaticBase
+            | Place::Const
+            | Place::ConstBase
+            | Place::Upvar(_) => {}
             Place::Derefs(lo, hi) => {
                 for at in (lo..hi).rev() {
                     let (x, mutable) = self.derefs[at as usize];
@@ -1805,7 +1820,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                             region,
                             referent,
                         } => {
-                            if v.place == Place::Const {
+                            if self.constant_use(v.place) {
                                 self.const_deref = node.index();
                             }
                             Val {
@@ -1852,7 +1867,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                     let v = self.eval(operand, None);
                     Val {
                         ty: self.node_type(node),
-                        place: constant(v.place == Place::Const),
+                        place: constant(self.constant_use(v.place)),
                     }
                 }
                 // A `?`: its `branch` call and residual return.
@@ -1946,6 +1961,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 };
                 let place = match v.place {
                     Place::Const if !self.constant_index(index, len) => Place::ConstBase,
+                    Place::Static if !self.constant_index(index, len) => Place::StaticBase,
                     place => place,
                 };
                 Val { ty, place }
@@ -1992,7 +2008,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 let items: Vec<RTy> = vals.iter().map(|v| v.ty).collect();
                 Val {
                     ty: self.rx.rt.t.tuple(&items),
-                    place: constant(vals.iter().all(|v| v.place == Place::Const)),
+                    place: constant(vals.iter().all(|v| self.constant_use(v.place))),
                 }
             }
             Kind::Array(items) => {
@@ -2021,11 +2037,11 @@ impl<'r, 'a> Walk<'r, 'a> {
                     // its type from it.
                     if expected.is_some() || elem.is_some() && self.constructs(item) {
                         let v = self.element(item, elem);
-                        all_constant &= v.place == Place::Const;
+                        all_constant &= self.constant_use(v.place);
                         continue;
                     }
                     let v = self.operand(item);
-                    all_constant &= v.place == Place::Const;
+                    all_constant &= self.constant_use(v.place);
                     match elem {
                         None if v.ty != NEVER => {
                             let fresh = match self.element_reborrow(item, v.ty) {
@@ -2168,7 +2184,7 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
         Val {
             ty,
-            place: constant(copy || !mutable && v.place == Place::Const),
+            place: constant(copy || !mutable && self.constant_use(v.place)),
         }
     }
 
@@ -2333,7 +2349,7 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
         Val {
             ty,
-            place: constant(empty || v.place == Place::Const),
+            place: constant(empty || self.constant_use(v.place)),
         }
     }
 
@@ -2537,7 +2553,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             _ => {
                 let l = self.operand(left);
                 let r = self.operand(right);
-                let both = l.place == Place::Const && r.place == Place::Const;
+                let both = self.constant_use(l.place) && self.constant_use(r.place);
                 Val {
                     ty: self.node_type(node),
                     place: constant(both && self.infallible(node, op, left, right, l.ty)),
@@ -2663,7 +2679,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             );
         let out = Val {
             ty: target,
-            place: constant(v.place == Place::Const && !exposes),
+            place: constant(self.constant_use(v.place) && !exposes),
         };
         if v.ty == NEVER {
             return out;
@@ -3162,7 +3178,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             if v.ty == NEVER {
                 self.reachable = false;
             }
-            all_constant &= v.place == Place::Const;
+            all_constant &= self.constant_use(v.place);
         }
         // A variadic tail's arguments have no formal: each is evaluated
         // as written, its value used by the call.
@@ -3172,7 +3188,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             if v.ty == NEVER {
                 self.reachable = false;
             }
-            all_constant &= v.place == Place::Const;
+            all_constant &= self.constant_use(v.place);
         }
         self.operator_statics.remove(&node.index());
         if !self.reachable {
@@ -3353,7 +3369,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             if v.ty == NEVER {
                 self.reachable = false;
             }
-            all_constant &= v.place == Place::Const;
+            all_constant &= self.constant_use(v.place);
         }
         if targs != ty::List::EMPTY || !args.is_empty() {
             // The aggregate's predicates under its arguments (`S { x: &a
@@ -3377,7 +3393,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             }
             // The base is read only for the fields not given.
             let reads = self.update_fields(node, base, b.ty, (&args, targs), &mut given);
-            all_constant &= !reads || b.place == Place::Const;
+            all_constant &= !reads || self.constant_use(b.place);
         }
         Val {
             ty,

@@ -62,7 +62,7 @@ impl Walk<'_, '_> {
     /// its values coerced to the formals as a call's arguments are.
     pub(super) fn range_call(&mut self, node: NodeId, [start, end]: [NodeId; 2]) -> Val {
         let (c, v, direct) = self.method_receiver(node, start);
-        let first = v.place == Place::Const;
+        let first = self.constant_use(v.place);
         self.sig_node = node.index();
         let (ty, rest) = self.call_with(node, c, &[end], false, Some((start, v, direct)), None);
         Val {
@@ -102,7 +102,7 @@ impl Walk<'_, '_> {
             if v.ty == NEVER {
                 self.reachable = false;
             }
-            all_constant &= v.place == Place::Const;
+            all_constant &= self.constant_use(v.place);
         }
         Val {
             ty: self.adt(def, &[], targs),

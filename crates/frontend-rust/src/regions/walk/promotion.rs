@@ -4,7 +4,7 @@
 //! (`validate_local`); and which calls of constants are constant
 //! (`validate_call`).
 
-use super::Walk;
+use super::{Place, Walk};
 use crate::names::DefKind;
 use crate::regions::rty::RTy;
 use crate::syntax::{Kind, NodeId};
@@ -24,6 +24,14 @@ impl Walk<'_, '_> {
         let (k, typed) = (self.rx.k, self.rx.typed);
         self.promotes_calls && crate::types::is_const_fn(k, typed, def)
             || typed.is_promotable(k, def)
+    }
+
+    /// Whether the value a use reads from `place` is constant: a
+    /// constant's, or in a static's initializer another static's
+    /// (`Row::new().with(&[A])` of a static `A`), which rustc promotes as
+    /// the evaluation of a static may read one.
+    pub(super) fn constant_use(&self, place: Place) -> bool {
+        place == Place::Const || self.reads_statics && place == Place::Static
     }
 
     /// Whether borrowed operand `node` is a field or element: a mutable

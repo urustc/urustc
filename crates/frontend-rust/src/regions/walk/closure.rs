@@ -355,6 +355,7 @@ impl Walk<'_, '_> {
         let saved_reachable = self.reachable;
         let saved_extending = std::mem::replace(&mut self.extending, false);
         let saved_promotes = std::mem::replace(&mut self.promotes_calls, false);
+        let saved_reads = std::mem::replace(&mut self.reads_statics, false);
         let saved_hint = self.hint.take();
         let saved_waiting = self.waiting.take();
         let saved_captured = std::mem::take(&mut self.captured);
@@ -391,6 +392,7 @@ impl Walk<'_, '_> {
         });
         self.ret = saved_ret;
         self.promotes_calls = saved_promotes;
+        self.reads_statics = saved_reads;
         self.frames = saved_frames;
         self.reachable = saved_reachable;
         self.extending = saved_extending;

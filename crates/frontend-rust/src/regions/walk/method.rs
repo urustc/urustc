@@ -24,7 +24,7 @@ impl Walk<'_, '_> {
     /// and borrowed as type checking selected, then the arguments.
     pub(super) fn method_call(&mut self, node: NodeId, receiver: NodeId, args: &[NodeId]) -> Val {
         let (c, v, direct) = self.adjusted_receiver(node, receiver, true);
-        let first = v.place == Place::Const;
+        let first = self.constant_use(v.place);
         self.sig_node = node.index();
         let (ty, rest) = self.call_with(node, c, args, false, Some((receiver, v, direct)), None);
         if let Some(held) = self.held_autoref.take() {
@@ -263,7 +263,7 @@ impl Walk<'_, '_> {
                 place: self.autoref_place(operand, v, mutable),
                 mutable,
             };
-            v.place = constant(!mutable && held.place == Place::Const);
+            v.place = constant(!mutable && self.constant_use(held.place));
             if hold {
                 self.held_autoref = Some(held);
             } else {
@@ -377,7 +377,7 @@ impl Walk<'_, '_> {
         let ty = self.borrow_place(node, Held { place, mutable }, v.ty, keep);
         Val {
             ty,
-            place: constant(!mutable && place == Place::Const),
+            place: constant(!mutable && self.constant_use(place)),
         }
     }
 

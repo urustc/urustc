@@ -46,7 +46,8 @@ impl Walk<'_, '_> {
         let v = self.block(node, stmts, tail, target, (ext, hint));
         let mut frame = self.frames.pop().expect("the block frame");
         let completes = self.reachable && v.ty != NEVER;
-        frame.done.add(v.place, completes);
+        let constant = self.constant_use(v.place);
+        frame.done.add(constant, completes);
         if frame.broke {
             self.reachable = true;
         }
@@ -173,7 +174,8 @@ impl Walk<'_, '_> {
             self.frames[at].broke = true;
         }
         let completes = self.reachable;
-        self.frames[at].done.add(place, completes);
+        let constant = self.constant_use(place);
+        self.frames[at].done.add(constant, completes);
     }
 
     pub(super) fn if_chain(
@@ -209,7 +211,7 @@ impl Walk<'_, '_> {
             self.site = own.branch((node, current), then);
             let v = self.branch(then, target, (ext, hint));
             reach_any |= self.reachable;
-            done.add(v.place, self.reachable);
+            done.add(self.constant_use(v.place), self.reachable);
             branches.push((then, v.ty));
             places.push(v.place);
             leaves.push((then, v.ty, self.leaf.take()));
@@ -220,7 +222,7 @@ impl Walk<'_, '_> {
                     self.site = own.branch((node, current), els);
                     let v = self.branch(els, target, (ext, hint));
                     reach_any |= self.reachable;
-                    done.add(v.place, self.reachable);
+                    done.add(self.constant_use(v.place), self.reachable);
                     branches.push((els, v.ty));
                     places.push(v.place);
                     leaves.push((els, v.ty, self.leaf.take()));
@@ -654,7 +656,7 @@ impl Walk<'_, '_> {
             self.site = self.join_site(node, site).arm(node, body);
             let v = self.branch(body, target, (ext, hint));
             reach_any |= self.reachable;
-            done.add(v.place, self.reachable);
+            done.add(self.constant_use(v.place), self.reachable);
             let leaf = self.leaf.take();
             if let Some(joined) = joined
                 && v.ty != NEVER

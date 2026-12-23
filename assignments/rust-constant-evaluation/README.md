@@ -36,6 +36,9 @@ evaluating checked constant bodies, and inspecting the resulting values.
   function call in a runtime expression has no such permission
   ([table](../../validation/suite/rust-constant-evaluation/tests/spec/initializer-call-borrows/table.rs),
   [runtime control](../../validation/suite/rust-constant-evaluation/tests/spec/initializer-call-borrows/runtime.rs)).
+  Such an array can also hold
+  [another static's value](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-static-value-promotion/main.rs),
+  but only in a static's initializer.
 - Execute typed statements, loops, scalar operations, assignments, array
   construction, and the supported local borrows. Evaluate only the selected
   branches and short-circuit operands. A reached overflow, divide-by-zero

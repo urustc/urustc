@@ -399,7 +399,7 @@ impl Walk<'_, '_> {
     /// value gives it the value's.
     pub(super) fn copies_aggregate(&self, arg: NodeId, v: Val) -> bool {
         self.rx.rec.is_none()
-            && matches!(v.place, Place::Local | Place::Static)
+            && matches!(v.place, Place::Local | Place::Static | Place::StaticBase)
             && matches!(
                 self.rx.rt.kind(v.ty),
                 TyKind::Adt { .. } | TyKind::Tuple(_) | TyKind::Array { .. }
