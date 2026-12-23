@@ -57,6 +57,8 @@ inputs to satisfy the joint constraints, preserving each value and storage
 identity. Overlapping pairs are invalid. GNU immediate constraints see the
 operand's machine-mode bits, including sign extension of narrow constants.
 GNU `i` accepts link-time symbol addresses; `n` requires a numeric constant.
+When a pointer operand in a register [names a symbol](tests/spec/200-symbol-register-input.t),
+load the symbol's address into that register.
 Transport symbol identities and byte addends through LowIR. Support
 RIP-relative addresses with numeric or symbol displacements, GOT-relative addresses and direct symbol
 calls. Preserve declared stack effects and ABI alignment at assembly calls;

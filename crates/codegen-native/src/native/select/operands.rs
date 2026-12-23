@@ -245,6 +245,9 @@ impl<'q> Selecting<'q> {
             ValueKind::Integer | ValueKind::Float => {
                 Ok(crate::compat::cpp_try!(self.imm_for(value, ty)))
             }
+            // A pointer's symbol is its address (an assembly register that
+            // holds a global's).
+            ValueKind::Symbol if ty.is_pointer() => Ok(self.symbol_operand(value.index, 0)),
             _ => Err(crate::compat::cpp_try!(BackendError::from_cstr(
                 c"operand requires a numeric literal, not a storage location or symbol",
             ))
