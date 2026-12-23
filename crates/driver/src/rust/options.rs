@@ -199,6 +199,9 @@ pub struct Options {
     pub rendering: Rendering,
     /// `--urustc-build-sysroot`: prepare the installed libraries.
     pub build_sysroot: bool,
+    /// `--urustc-last-library=NAME`: end `--urustc-build-sysroot` with this
+    /// one.
+    pub last_library: Option<String>,
     /// `--urustc-build-library=SET:NAME`: compile one of them, as
     /// `--urustc-build-sysroot` asks its processes to.
     pub build_library: Option<String>,
@@ -243,6 +246,7 @@ const LONG: &[(&str, Arity)] = &[
     ("remap-path-scope", Many),
     ("urustc-build-library", Single),
     ("urustc-build-sysroot", Flag),
+    ("urustc-last-library", Single),
     ("sysroot", Single),
     ("target", Single),
     ("test", Flag),
@@ -412,6 +416,7 @@ impl Parser {
             "test" => options.test = true,
             "urustc-build-library" => options.build_library = Some(value),
             "urustc-build-sysroot" => options.build_sysroot = true,
+            "urustc-last-library" => options.last_library = Some(value),
             "O" => options.codegen.opt_level = 3,
             // No debug information is written (the census's difference).
             "g" => {}

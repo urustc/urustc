@@ -15,6 +15,16 @@ pub const ALLOCATOR: &str = "urustc_allocator";
 /// The disambiguator of `core`.
 pub const CORE: &str = "core_1_98_88d9";
 
+/// The folder of the Rust sources in the paths that a compiled library
+/// keeps, as rustc's own release has it. The libraries are the same
+/// wherever the sources they were compiled from are.
+pub const RELEASED: &str = "/rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea";
+
+/// The file that `path`, a library's, names in the Rust sources `folder`.
+pub fn released(folder: &Path, path: &Path) -> Option<PathBuf> {
+    Some(folder.join(path.strip_prefix(RELEASED).ok()?))
+}
+
 /// Where a library's source is.
 #[derive(Clone, Copy)]
 enum Source {
@@ -168,17 +178,21 @@ pub fn set(unwind: bool) -> impl Iterator<Item = &'static Library> {
 
 impl Library {
     /// Its root in the sysroot's Rust sources.
-    pub fn root(&self, sources: &Path) -> Root {
-        match self.source {
-            Source::Library(root) => Root {
-                path: sources.join("library").join(root),
-                text: None,
-            },
-            Source::Own(text) => Root {
-                path: PathBuf::from(format!("{}.rs", self.name)),
-                text: Some(text().into_bytes()),
-            },
-        }
+    pub fn root(&self, sources: &Path) -> Result<Root, String> {
+        let (path, text) = match self.source {
+            Source::Library(root) => {
+                let root = Path::new("library").join(root);
+                let real = sources.join(&root);
+                let text = std::fs::read(&real)
+                    .map_err(|error| format!("cannot read {}: {error}", real.display()))?;
+                (Path::new(RELEASED).join(root), text)
+            }
+            Source::Own(text) => (format!("{}.rs", self.name).into(), text().into_bytes()),
+        };
+        Ok(Root {
+            path,
+            text: Some(text),
+        })
     }
 
     /// Its configuration options in the unwinding set, or the aborting one.
@@ -193,7 +207,21 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
-    use super::set;
+    use std::path::Path;
+
+    use super::{RELEASED, released, set};
+
+    #[test]
+    fn a_library_path_names_a_file_of_the_sources() {
+        let root = set(false).find_map(|library| library.root(Path::new("/none")).err());
+        assert!(root.is_some_and(|why| why.contains("/none/library/")));
+        let path = format!("{RELEASED}/library/core/src/lib.rs");
+        assert_eq!(
+            released(Path::new("/src"), Path::new(&path)).as_deref(),
+            Some(Path::new("/src/library/core/src/lib.rs"))
+        );
+        assert!(released(Path::new("/src"), Path::new("/src/lib.rs")).is_none());
+    }
 
     #[test]
     fn the_unwinding_set_extends_the_aborting_one() {

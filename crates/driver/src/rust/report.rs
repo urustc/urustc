@@ -8,10 +8,11 @@
 
 use std::cell::RefCell;
 use std::io::{IsTerminal, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use super::files::{ANONYMOUS, Sources};
+use super::hosted;
 use super::render::{self, Diagnostic, Level, Span};
 use urc_frontend_rust::diag::{self, EXIT_ERROR, Place, Sink};
 use urc_frontend_rust::names::FxMap;
@@ -56,6 +57,8 @@ pub struct Rendering {
 struct Report {
     rendering: Rendering,
     sources: Option<Rc<Sources>>,
+    /// Where the installed libraries' sources are, if anywhere.
+    library: PathBuf,
     /// The requested path of each source unit seen so far.
     units: Vec<Box<str>>,
     /// Where the unit's crate caused the location reported last, when
@@ -90,6 +93,12 @@ pub fn open(rendering: Rendering) {
 /// The unit whose sources the diagnostics are in.
 pub fn compile(sources: &Rc<Sources>) {
     with(|report| report.sources = Some(sources.clone()));
+}
+
+/// The folder of the Rust sources that the installed libraries' paths are
+/// in.
+pub fn library(folder: PathBuf) {
+    with(|report| report.library = folder);
 }
 
 /// Hands the frontend's diagnostics to the thread's report.
@@ -323,7 +332,11 @@ impl Report {
         };
         // A file that failed to parse is no unit yet: the one read last.
         let path = match self.units.get(unit as usize) {
-            Some(path) => path.clone(),
+            // A library's file is shown where it is, if it is here.
+            Some(path) => match hosted::released(&self.library, Path::new(&**path)) {
+                Some(found) if found.is_file() => normalized(&found),
+                _ => path.clone(),
+            },
             None => {
                 let read = self.sources.as_ref().and_then(|s| s.last_read());
                 read.map_or_else(|| self.root(), |path| normalized(&path))

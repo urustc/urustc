@@ -149,9 +149,9 @@ pub fn graph(
     let own = own.filter(|own| externs.iter().all(|used| used.name != own.alias));
     // The sysroot's first, as the crates they are the same for all.
     let named: Vec<_> = own.chain(named).collect();
-    if !named.iter().any(|used| used.alias == "std") {
+    if !named.iter().any(|used| used.alias == "core") {
         return Err(format!(
-            "can't find crate for `std`: the sysroot has no libraries under {}",
+            "can't find crate for `core`: the sysroot has no libraries under {}",
             set.folder.display()
         ));
     }

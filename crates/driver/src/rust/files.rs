@@ -1,6 +1,7 @@
 //! The process as a compilation sees it: files, environment variables,
 //! macro hosts, and the reads that a unit's dep-info lists.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -12,7 +13,7 @@ use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost};
 use urc_frontend_rust::expand::reads::Reads;
 use urc_frontend_rust::names::{Provided, SourceProvider};
 
-use super::macrohost;
+use super::{hosted, macrohost};
 
 /// The name of a crate read from standard input, as rustc spells it.
 pub const ANONYMOUS: &str = "<anon>";
@@ -39,6 +40,9 @@ impl Root {
 #[derive(Debug, Default)]
 pub struct Sources {
     pub root: Root,
+    /// Where the Rust sources are, for a unit that is one of the
+    /// installed libraries: their paths are [`hosted::RELEASED`]'s.
+    library: Option<PathBuf>,
     /// Whether reads are the unit's: its root is loaded.
     reading: Cell<bool>,
     reads: RefCell<Reads>,
@@ -48,6 +52,16 @@ impl Sources {
     pub fn new(root: Root) -> Rc<Sources> {
         Rc::new(Sources {
             root,
+            ..Sources::default()
+        })
+    }
+
+    /// The sources of an installed library, from the Rust sources in
+    /// `folder`.
+    pub fn library(root: Root, folder: PathBuf) -> Rc<Sources> {
+        Rc::new(Sources {
+            root,
+            library: Some(folder),
             ..Sources::default()
         })
     }
@@ -117,11 +131,18 @@ impl<'a> Files<'a> {
             sources.note(path);
         }
     }
+
+    /// Where the file at `path` is.
+    fn locate<'p>(&self, path: &'p Path) -> Cow<'p, Path> {
+        let library = self.sources.as_ref().and_then(|s| s.library.as_deref());
+        let found = library.and_then(|folder| hosted::released(folder, path));
+        found.map_or(Cow::Borrowed(path), Cow::Owned)
+    }
 }
 
 impl SourceProvider for Files<'_> {
     fn exists(&mut self, requested: &Path) -> bool {
-        requested.is_file()
+        self.locate(requested).is_file()
     }
 
     fn load(&mut self, requested: &Path) -> Result<Provided, String> {
@@ -135,8 +156,9 @@ impl SourceProvider for Files<'_> {
                 bytes: text.clone(),
             });
         }
-        let bytes = std::fs::read(requested).map_err(|error| error.to_string())?;
-        let identity = std::fs::canonicalize(requested).map_err(|error| error.to_string())?;
+        let path = self.locate(requested);
+        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+        let identity = std::fs::canonicalize(&path).map_err(|error| error.to_string())?;
         Ok(Provided { identity, bytes })
     }
 }
@@ -158,7 +180,7 @@ impl ExpandProvider for Files<'_> {
     }
 
     fn read_raw(&mut self, path: &Path) -> Result<Vec<u8>, String> {
-        let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+        let bytes = std::fs::read(self.locate(path)).map_err(|error| error.to_string())?;
         self.note(path);
         Ok(bytes)
     }

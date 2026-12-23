@@ -30,9 +30,13 @@ use super::{archive, outputs, report, unit};
 /// The optimization level of an installed object.
 const LEVEL: u32 = 3;
 
-/// Compiles and installs every library: whether it succeeded, or why the
-/// sysroot is refused.
-pub fn all(sysroot: &Sysroot) -> Result<bool, String> {
+/// Compiles and installs every library, or those up to `last`: whether it
+/// succeeded, or why the sysroot is refused.
+pub fn all(sysroot: &Sysroot, last: Option<&str>) -> Result<bool, String> {
+    if let Some(last) = last.filter(|&last| hosted::set(false).all(|library| library.name != last))
+    {
+        return Err(format!("unknown hosted library `{last}`"));
+    }
     let sets = [sysroot.set(false), sysroot.set(true)];
     for set in &sets {
         std::fs::create_dir_all(&set.folder)
@@ -42,14 +46,14 @@ pub fn all(sysroot: &Sysroot) -> Result<bool, String> {
     let done = std::thread::scope(|scope| {
         let threads = sets
             .each_ref()
-            .map(|set| scope.spawn(|| build(sysroot, set)));
+            .map(|set| scope.spawn(|| build(sysroot, set, last)));
         threads.map(|thread| thread.join().unwrap_or(false))
     });
     Ok(done == [true; 2])
 }
 
-/// Compiles the libraries of `set`.
-fn build(sysroot: &Sysroot, set: &Set) -> bool {
+/// Compiles the libraries of `set`, or those up to `last`.
+fn build(sysroot: &Sysroot, set: &Set, last: Option<&str>) -> bool {
     let mut running: Vec<Child> = Vec::new();
     let mut sound = true;
     for library in hosted::set(set.unwind) {
@@ -63,7 +67,7 @@ fn build(sysroot: &Sysroot, set: &Set) -> bool {
                 sound = false;
             }
         }
-        if !sound {
+        if !sound || last == Some(library.name) {
             break;
         }
     }
@@ -129,7 +133,8 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
         _ => Graph::load(&externs.collect::<Vec<_>>(), &[])?,
     };
     let request = request(library, &set)?;
-    let sources = Sources::new(library.root(&sysroot.sources()));
+    let folder = sysroot.sources();
+    let sources = Sources::library(library.root(&folder)?, folder);
     report::compile(&sources);
     let metadata = set.metadata(library.name);
     let publish = |bytes: &[u8]| {

@@ -85,8 +85,9 @@ fn run(options: &Options, empty: bool) -> Result<bool, String> {
         return say(&queries::version(options.verbose));
     }
     let sysroot = Sysroot::find(options.sysroot.as_deref())?;
+    report::library(sysroot.sources());
     if options.build_sysroot {
-        return install::all(&sysroot);
+        return install::all(&sysroot, options.last_library.as_deref());
     }
     if let Some(named) = &options.build_library {
         return install::one(&sysroot, named);
