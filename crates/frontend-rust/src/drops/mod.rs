@@ -88,6 +88,8 @@ pub struct Path {
     pub ident: RTy,
     /// The parent path, or [`NONE`] for a root.
     pub parent: u32,
+    /// The root key of the local or temporary it is a part of.
+    pub root: u32,
     pub sel: Sel,
     /// The end of the subtree interval `self..end`.
     pub end: u32,
@@ -309,8 +311,9 @@ enum Want {
 #[derive(Default)]
 pub struct Scratch {
     paths: Vec<Path>,
-    /// `(root key, selections)` to path.
-    index: FxMap<(u32, Vec<Sel>), u32>,
+    /// A path's part to that part's path.
+    parts_of: FxMap<(u32, Sel), u32>,
+    /// The `(root key, selections)` of the paths being collected.
     keys: Vec<(u32, Vec<Sel>)>,
     /// Per root key, its root path or [`NONE`].
     roots: Vec<u32>,
@@ -697,23 +700,24 @@ impl Planner<'_, '_> {
         if !self.is_tracked(root) {
             return;
         }
-        let sels = std::mem::take(&mut self.s.sels);
-        for len in 0..=sels.len() {
-            let key = (root, sels[..len].to_vec());
-            if !self.s.index.contains_key(&key) {
-                self.s.index.insert(key.clone(), 0);
-                self.s.keys.push(key);
-            }
+        if self.s.roots[root as usize] == NONE {
+            // Its number follows once all are sorted.
+            self.s.roots[root as usize] = 0;
+            self.s.keys.push((root, Vec::new()));
         }
-        self.s.sels = sels;
+        for len in 1..=self.s.sels.len() {
+            self.s.keys.push((root, self.s.sels[..len].to_vec()));
+        }
     }
 
     /// Collects the body's paths and numbers them.
     fn collect_paths(&mut self, local_count: usize) -> LResult<()> {
         let [_, values, stmts, _, _] = self.ranges();
-        self.s.index.clear();
+        self.s.parts_of.clear();
         self.s.keys.clear();
         self.s.paths.clear();
+        self.s.roots.clear();
+        self.s.roots.resize(values.len() + local_count, NONE);
         for local in 0..local_count as u32 {
             self.note(Place::Local(local));
         }
@@ -734,11 +738,11 @@ impl Planner<'_, '_> {
         }
         self.charge(stmts.len() as u64)?;
         let mut keys = std::mem::take(&mut self.s.keys);
-        arrays::split_runs(&mut keys);
         keys.sort_unstable();
-        let total = values.len() + local_count;
-        self.s.roots.clear();
-        self.s.roots.resize(total, NONE);
+        keys.dedup();
+        if arrays::split_runs(&mut keys) {
+            keys.sort_unstable();
+        }
         let mut stack: Vec<u32> = Vec::new();
         for (id, key) in keys.iter().enumerate() {
             let id = id as u32;
@@ -759,6 +763,7 @@ impl Planner<'_, '_> {
                 Some(&parent) => {
                     let sel = *key.1.last().expect("a child selects");
                     let ty = self.select_ty(self.s.paths[parent as usize].ty, sel);
+                    self.s.parts_of.insert((parent, sel), id);
                     (sel, ty, parent)
                 }
             };
@@ -766,6 +771,7 @@ impl Planner<'_, '_> {
                 ty,
                 ident: NONE,
                 parent,
+                root: key.0,
                 sel,
                 end: id + 1,
                 flag: NONE,
@@ -775,10 +781,6 @@ impl Planner<'_, '_> {
         let count = keys.len() as u32;
         for top in stack {
             self.s.paths[top as usize].end = count;
-        }
-        self.s.index.clear();
-        for (id, key) in keys.iter().enumerate() {
-            self.s.index.insert(key.clone(), id as u32);
         }
         self.s.keys = keys;
         Ok(())
@@ -934,10 +936,14 @@ impl Planner<'_, '_> {
         }
         for &q in chain.iter().rev() {
             let Path {
-                ty, sel, parent, ..
+                ty,
+                sel,
+                parent,
+                root,
+                ..
             } = self.s.paths[q as usize];
             let ident = match parent {
-                NONE => self.root_ident(self.s.keys[q as usize].0),
+                NONE => self.root_ident(root),
                 parent => {
                     let base = self.s.paths[parent as usize].ident;
                     self.select_ident(base, sel, ty)
@@ -1023,13 +1029,18 @@ impl Planner<'_, '_> {
     /// `false`.
     fn path_of(&mut self, place: Place) -> Option<(u32, bool)> {
         let (root, exact) = self.place_key(place)?;
-        if !self.is_tracked(root) {
+        let path = self.path_at(root, &self.s.sels)?;
+        Some((path, exact))
+    }
+
+    /// The path of the part `sels` select from root key `root`.
+    fn path_at(&self, root: u32, sels: &[Sel]) -> Option<u32> {
+        let whole = self.s.roots[root as usize];
+        if whole == NONE {
             return None;
         }
-        let key = (root, std::mem::take(&mut self.s.sels));
-        let found = self.s.index.get(&key).copied();
-        self.s.sels = key.1;
-        found.map(|path| (path, exact))
+        let part = |path, sel: &Sel| self.s.parts_of.get(&(path, *sel)).copied();
+        sels.iter().try_fold(whole, part)
     }
 
     // ----- dataflow -----
@@ -1357,7 +1368,7 @@ impl Planner<'_, '_> {
             while let Some(&(key, stmt, op)) = decisions.get(next)
                 && match key {
                     u32::MAX => root == u32::MAX,
-                    path => self.s.keys[path as usize].0 < root,
+                    path => self.s.paths[path as usize].root < root,
                 }
             {
                 let op = self.resolve(op);

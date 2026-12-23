@@ -17,15 +17,15 @@ pub(super) const ELEMENT: Sel = Sel::Elements(0, 1);
 type Key = (u32, Vec<Sel>);
 
 /// Splits the runs of several elements in `keys` where another child of
-/// the same array begins or ends.
-pub(super) fn split_runs(keys: &mut Vec<Key>) {
+/// the same array begins or ends, and returns whether there were any.
+pub(super) fn split_runs(keys: &mut Vec<Key>) -> bool {
     let run = |key: &Key| match key.1.last() {
         Some(&Sel::Elements(lo, hi)) => Some((lo, hi)),
         _ => None,
     };
     let is_run = |key: &Key| run(key).is_some_and(|(lo, hi)| hi - lo > 1);
     if !keys.iter().any(is_run) {
-        return;
+        return false;
     }
     let mut runs: FxMap<Key, Vec<(u32, u32)>> = FxMap::default();
     let parent = |key: &Key| (key.0, key.1[..key.1.len() - 1].to_vec());
@@ -55,6 +55,7 @@ pub(super) fn split_runs(keys: &mut Vec<Key>) {
             }
         }
     }
+    true
 }
 
 impl Planner<'_, '_> {
@@ -83,14 +84,10 @@ impl Planner<'_, '_> {
             return exact.then(|| (path, self.s.paths[path as usize].end));
         }
         let (root, _) = self.place_key(place)?;
-        let Some(&Sel::Elements(lo, hi)) = self.s.sels.last() else {
+        let Some((&Sel::Elements(lo, hi), array)) = self.s.sels.split_last() else {
             return None;
         };
-        let mut key = (root, std::mem::take(&mut self.s.sels));
-        key.1.pop();
-        let array = self.s.index.get(&key).copied();
-        self.s.sels = key.1;
-        let array = array?;
+        let array = self.path_at(root, array)?;
         let end = self.s.paths[array as usize].end;
         let (mut first, mut last) = (NONE, NONE);
         let mut next = array + 1;
