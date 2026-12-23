@@ -654,7 +654,7 @@ impl Walk<'_> {
                 true => match self.autos.get(&(p.def, goal[0])) {
                     Some(&holds) => holds,
                     None => {
-                        let holds = self.typed.auto_holds(&self.k.library.autos, p.def, goal[0]);
+                        let holds = self.typed.auto_holds(p.def, goal[0], 0);
                         self.autos.insert((p.def, goal[0]), holds);
                         holds
                     }

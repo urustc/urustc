@@ -282,7 +282,6 @@ impl super::Typed {
         depth: u32,
         env: Option<&[TraitRef]>,
     ) -> bool {
-        let partial = args.contains(&NONE);
         let self_def = self.traits.impls[imp as usize].self_def;
         if !self.callables_may_hold(self_def, args) {
             return false;
@@ -290,41 +289,63 @@ impl super::Typed {
         let Some(&(start, end)) = self.traits.pred_range.get(&self_def) else {
             return true;
         };
-        for at in start..end {
-            let p = self.traits.preds[at as usize].tref;
-            if self.traits.is_equality(p.def) {
-                if !self.equality_may_hold(imp, p, args) {
-                    return false;
-                }
-                continue;
-            }
-            if partial
-                && self
-                    .types
-                    .list(p.targs)
-                    .iter()
-                    .any(|&t| names_unbound(&self.types, t, args))
-            {
-                continue;
-            }
-            let items: Vec<TyId> = self.types.list(p.targs).to_vec();
-            let goal: Vec<TyId> = items
-                .into_iter()
-                .map(|t| {
-                    self.types.subst(
-                        t,
-                        super::ty::Subst {
-                            regions: None,
-                            types: args,
-                        },
-                    )
-                })
-                .collect();
-            if !self.goal_may_hold(p.def, &goal, depth, env) {
-                return false;
-            }
+        (start..end).all(|at| {
+            let clause = self.traits.preds[at as usize].tref;
+            self.clause_may_hold(imp, clause, args, depth, env)
+        })
+    }
+
+    /// Whether where-clause `clause` of impl `imp` under its arguments
+    /// `args` may hold ([`Self::where_may_hold_at`]).
+    pub(super) fn clause_may_hold(
+        &mut self,
+        imp: u32,
+        clause: TraitRef,
+        args: &[TyId],
+        depth: u32,
+        env: Option<&[TraitRef]>,
+    ) -> bool {
+        if self.traits.is_equality(clause.def) {
+            return self.equality_may_hold(imp, clause, args);
         }
-        true
+        let items: Vec<TyId> = self.types.list(clause.targs).to_vec();
+        if args.contains(&NONE) && items.iter().any(|&t| names_unbound(&self.types, t, args)) {
+            return true;
+        }
+        let under = super::ty::Subst {
+            regions: None,
+            types: args,
+        };
+        let goal: Vec<TyId> = (items.into_iter())
+            .map(|t| {
+                let t = self.types.subst(t, under);
+                self.settled(t)
+            })
+            .collect();
+        self.goal_may_hold(clause.def, &goal, depth, env)
+    }
+
+    /// Type `t` of a candidate's condition with its projections
+    /// normalized once it names no parameter and every impl is indexed:
+    /// `I::Item: Shape` at `I = Bytes` asks about `u8`. A condition met
+    /// while one is normalized keeps its projections and may hold
+    /// ([`Self::equality_may_hold`]'s bound on the recursion), as does one
+    /// past the recursion limit.
+    pub(super) fn settled(&mut self, t: TyId) -> TyId {
+        let types = &self.types;
+        if !types.has_projections(t)
+            || types.has_params(t)
+            || self.equality_probe
+            || !self.traits.all_indexed
+        {
+            return t;
+        }
+        self.equality_probe = true;
+        let outer = std::mem::replace(&mut self.normalize_overflow, false);
+        let normal = self.normalize(t);
+        let overflow = std::mem::replace(&mut self.normalize_overflow, outer);
+        self.equality_probe = false;
+        if overflow { t } else { normal }
     }
 
     /// Whether impl `self_def`'s callable bounds under its arguments
@@ -415,9 +436,11 @@ impl super::Typed {
         }
         // An auto trait is met by structure, which decides no candidate of
         // a body's: coherence tells no headers apart by it, and the goal is
-        // the selected implementation's requirement at the use.
-        if env.is_some() && self.traits.is_auto(def) {
-            return true;
+        // the selected implementation's requirement at the use. Without a
+        // body it is a condition like any other (`impl<I: Iterator + Send>
+        // Iterator for Counted<I>` at an instance).
+        if self.traits.is_auto(def) {
+            return env.is_some() || self.auto_holds(def, first, depth);
         }
         // A builtin language trait holds by its rule (a source core's
         // `impl<T: PointeeSized> BuiltinDeref for *const T` at `u32`).
@@ -630,9 +653,6 @@ impl super::Typed {
         self.where_may_hold_at(c, &args, depth + 1, env)
     }
 
-    /// The impl of trait `trait_def` concrete trait arguments `args`
-    /// select and its arguments (the impl's parameters by matching its
-    /// header, an unmatched one through its equalities).
     /// Whether each projection part a header match set aside
     /// ([`match_deferring`]) normalizes under the impl's arguments `out`
     /// to its counterpart (rustc's normalized impl header).
@@ -655,11 +675,26 @@ impl super::Typed {
         true
     }
 
+    /// The impl of trait `trait_def` concrete trait arguments `args`
+    /// select and its arguments (the impl's parameters by matching its
+    /// header, an unmatched one through its equalities).
     pub fn select_concrete(&mut self, trait_def: u32, args: &[TyId]) -> Option<(u32, Vec<TyId>)> {
-        let impls = self
-            .traits
-            .candidates(&self.types, trait_def, *args.first()?);
+        let found = self.matching_impls(trait_def, args);
+        self.pick_candidate(found)
+    }
+
+    /// The impls of trait `trait_def` whose headers concrete trait
+    /// arguments `args` match, each with its own arguments.
+    pub(super) fn matching_impls(
+        &mut self,
+        trait_def: u32,
+        args: &[TyId],
+    ) -> Vec<(u32, Vec<TyId>)> {
         let mut found: Vec<(u32, Vec<TyId>)> = Vec::new();
+        let Some(&first) = args.first() else {
+            return found;
+        };
+        let impls = self.traits.candidates(&self.types, trait_def, first);
         for imp in impls {
             let (self_def, tref) = {
                 let i = &self.traits.impls[imp as usize];
@@ -692,7 +727,7 @@ impl super::Typed {
             }
             found.push((imp, out));
         }
-        self.pick_candidate(found)
+        found
     }
 
     /// The callable a concrete trait member function item `item` selects:

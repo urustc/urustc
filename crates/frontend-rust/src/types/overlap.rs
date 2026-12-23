@@ -660,7 +660,11 @@ pub(super) fn impl_binds(
                 // and `&[T]`, core's `TryFrom<&'a [T]> for &'a [T; N]`
                 // beside `impl<T> From<T> for T`), never do.
                 match binds.get(&def) {
-                    Some(&prev) if prev != g && !types.has_params(prev) && !types.has_params(g) => {
+                    Some(&prev)
+                        if !super::assoc::same_erased(types, prev, g)
+                            && !types.has_params(prev)
+                            && !types.has_params(g) =>
+                    {
                         return None;
                     }
                     Some(&prev) if prev != g && !may_unify(types, prev, g, resolve) => return None,

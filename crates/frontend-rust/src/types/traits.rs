@@ -468,6 +468,9 @@ pub struct Traits {
     /// The traits whose source declaration prohibits explicit impls
     /// (`#[rustc_deny_explicit_impl]`).
     pub deny_explicit: FxMap<u32, ()>,
+    /// The published builtin auto traits ([`crate::names::library`]'s, by
+    /// index), whose pointer rules no impl states.
+    pub library_autos: [u32; 5],
     pub negative_head: FxMap<(u32, u64), Vec<u32>>,
     pub negative_blanket: FxMap<u32, Vec<u32>>,
     /// The `Self` templates of traits and impls, by `Self` definition.
@@ -1083,6 +1086,7 @@ impl Cx<'_> {
             }
         }
         // The published builtin auto traits follow the source traits.
+        self.out.traits.library_autos = k.library.autos;
         for def in k.library.autos {
             if def == NONE {
                 continue;

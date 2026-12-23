@@ -500,6 +500,11 @@ every condition completes. Defaults, including defaults involving Self, use thos
 same inference variables. Nested callable scopes preserve independent lifetime
 slots through this process. See `tests/spec/selection/inferred-parents/lowir/`.
 
+An instance of a generic body selects its members again for its concrete types.
+When several headers match, every condition counts there too, asked about the
+normal form of its subject: `S::Good: Priced` with `Good = Door` rules the impl
+out ([conditions on an item](../../validation/suite/rust-trait-solving/tests/spec/hosted-item-conditions-select/main.rs)).
+
 Normalize complete subject and argument graphs with bounded worklists. Retain
 the selected impl, member, substitutions and proof obligations for later phases.
 Keep immutable environments fixed for each query. A compatible candidate

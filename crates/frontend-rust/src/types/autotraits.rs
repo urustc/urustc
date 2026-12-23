@@ -17,7 +17,7 @@
 
 use super::generics::ParamDecl;
 use super::traits::TraitRef;
-use super::ty::{Region, Subst, TyId, TyKind, Types};
+use super::ty::{List, Region, Subst, TyId, TyKind, Types};
 use super::{Cx, TResult, TypeError};
 use crate::names::library::{
     AUTO_REF_UNWIND_SAFE, AUTO_SEND, AUTO_SYNC, AUTO_UNPIN, AUTO_UNWIND_SAFE,
@@ -788,15 +788,18 @@ impl Cx<'_> {
 }
 
 impl super::Typed {
-    /// Whether concrete type `ty` meets auto trait `def` after type
-    /// checking (`autos` the published builtin ones, by index): the
-    /// library's pointer rules, an explicit implementation of a nominal
-    /// family, else each component (fields under the aggregate's
-    /// arguments, normalized); an object by its listed traits, an opaque
-    /// type by its bounds or hidden type. A parameter, projection or a
-    /// walk past rustc's component budget is assumed to hold (object
-    /// slots: rustc's impossible predicates).
-    pub fn auto_holds(&mut self, autos: &[u32], def: u32, ty: TyId) -> bool {
+    /// Whether concrete type `ty` meets auto trait `def`: by the published
+    /// traits' pointer rules, else, when an impl of the trait names the
+    /// type's head, by the one that matches under its conditions, else by
+    /// each component (fields under the aggregate's arguments, normalized);
+    /// an object by its listed traits, an opaque type by its bounds or
+    /// hidden type. A goal met again holds, as auto traits are coinductive.
+    /// A parameter, a projection, a closure or aggregate not stated yet and
+    /// a walk past rustc's component budget are assumed to hold. The other
+    /// conditions of an impl are asked `depth` levels deep
+    /// ([`Self::goal_may_hold`]).
+    pub fn auto_holds(&mut self, def: u32, ty: TyId, depth: u32) -> bool {
+        let autos = self.traits.library_autos;
         let mut seen: FxMap<(u32, TyId), ()> = FxMap::default();
         let mut stack = vec![(def, ty)];
         let mut kids: Vec<TyId> = Vec::new();
@@ -808,26 +811,28 @@ impl super::Typed {
                 continue;
             }
             let kind = self.types.kind(t);
-            if let Some(rule) = autos
-                .iter()
-                .position(|&d| d == def)
-                .and_then(|i| library_rule(i, kind))
-            {
-                match rule {
-                    Rule::Fails => return false,
-                    Rule::Holds => {}
-                    Rule::Pointee(index) => stack.push((autos[index], pointee(kind))),
+            let rule = (autos.iter().position(|&d| d == def)).and_then(|i| library_rule(i, kind));
+            match rule {
+                Some(Rule::Fails) => return false,
+                Some(Rule::Holds) => continue,
+                Some(Rule::Pointee(index)) => {
+                    stack.push((autos[index], pointee(kind)));
+                    continue;
                 }
+                None => {}
+            }
+            if matches!(kind, TyKind::Dynamic { .. }) && self.object_meets_auto(def, t) {
                 continue;
+            }
+            let head = super::traits::head_key(&self.types, t);
+            if head.is_some() && self.traits.relevant(def, head) {
+                match self.auto_impl_holds(def, t, depth, &mut stack) {
+                    true => continue,
+                    false => return false,
+                }
             }
             kids.clear();
             match kind {
-                TyKind::Adt { .. } if self.select_concrete(def, &[t]).is_some() => {}
-                TyKind::Adt {
-                    def: adt, targs, ..
-                } if adt == self.adts.phantom_data => {
-                    kids.extend_from_slice(self.types.list(targs));
-                }
                 TyKind::Tuple(list) => kids.extend_from_slice(self.types.list(list)),
                 TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem) => {
                     kids.push(elem)
@@ -835,34 +840,18 @@ impl super::Typed {
                 TyKind::Pointer { pointee: e, .. } | TyKind::Reference { referent: e, .. } => {
                     kids.push(e)
                 }
-                TyKind::Adt {
-                    def: adt,
-                    args,
-                    targs,
-                } => {
-                    let Some(&at) = self.adts.of_def.get(&adt) else {
-                        continue;
-                    };
-                    let regions: Vec<Region> = self
-                        .types
-                        .list(args)
-                        .iter()
-                        .map(|&r| Region::from_raw(r))
-                        .collect();
-                    let targs: Vec<TyId> = self.types.list(targs).to_vec();
-                    let a = self.adts.adts[at as usize];
-                    for v in a.first..a.first + a.count {
-                        for at in 0..self.adts.variant_fields(v).len() {
-                            let f = self.adts.variant_fields(v)[at].ty;
-                            let f = self.types.subst(
-                                f,
-                                Subst {
-                                    regions: Some(&regions),
-                                    types: &targs,
-                                },
-                            );
-                            kids.push(self.normalize(f));
-                        }
+                TyKind::Adt { def, args, targs } => {
+                    self.auto_fields(def, args, targs, &mut kids);
+                }
+                TyKind::Closure { id, targs, .. } => {
+                    let shape = self.types.closures[id as usize];
+                    if shape.copy_fields {
+                        let fields = self.types.closure_fields(id, targs);
+                        let held = (shape.generated)
+                            .and_then(|_| self.types.closure_witnesses(id, targs))
+                            .unwrap_or(List::EMPTY);
+                        kids.extend_from_slice(self.types.list(fields));
+                        kids.extend_from_slice(self.types.list(held));
                     }
                 }
                 TyKind::Opaque { id, targs, .. } => {
@@ -878,11 +867,79 @@ impl super::Typed {
                         false => (self.opaques).applied(&mut self.types, t, &items, false),
                     });
                 }
-                TyKind::Dynamic { .. } if !self.object_meets_auto(def, t) => return false,
+                TyKind::Dynamic { .. } | TyKind::Foreign { .. } => return false,
                 _ => {}
             }
             stack.extend(kids.iter().rev().map(|&k| (def, k)));
         }
         true
+    }
+
+    /// Whether the impl of auto trait `def` that matches `ty` has
+    /// conditions that hold; those on auto traits join `goals`. An impl
+    /// that names the type's head rules out its structural proof, so
+    /// without a match the goal fails.
+    fn auto_impl_holds(
+        &mut self,
+        def: u32,
+        ty: TyId,
+        depth: u32,
+        goals: &mut Vec<(u32, TyId)>,
+    ) -> bool {
+        for (imp, args) in self.matching_impls(def, &[ty]) {
+            let self_def = self.traits.impls[imp as usize].self_def;
+            let (start, end) = (self.traits.pred_range.get(&self_def)).map_or((0, 0), |&r| r);
+            let clauses: Vec<TraitRef> = (start..end)
+                .map(|at| self.traits.preds[at as usize].tref)
+                .collect();
+            let (autos, others): (Vec<TraitRef>, Vec<TraitRef>) = clauses
+                .into_iter()
+                .partition(|c| self.traits.is_auto(c.def));
+            let holds = self.callables_may_hold(self_def, &args)
+                && (others.into_iter())
+                    .all(|c| self.clause_may_hold(imp, c, &args, depth + 1, None));
+            if !holds {
+                continue;
+            }
+            for clause in autos {
+                let subject = self.types.list(clause.targs)[0];
+                let under = Subst {
+                    regions: None,
+                    types: &args,
+                };
+                let subject = self.types.subst(subject, under);
+                goals.push((clause.def, self.settled(subject)));
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Adds the components of aggregate `def` over `args` and `targs`: a
+    /// `PhantomData`'s argument, else its fields' normal types.
+    fn auto_fields(&mut self, def: u32, args: List, targs: List, kids: &mut Vec<TyId>) {
+        if def == self.adts.phantom_data {
+            kids.extend_from_slice(self.types.list(targs));
+            return;
+        }
+        let Some(&at) = self.adts.of_def.get(&def) else {
+            return;
+        };
+        let regions: Vec<Region> = (self.types.list(args).iter())
+            .map(|&r| Region::from_raw(r))
+            .collect();
+        let targs: Vec<TyId> = self.types.list(targs).to_vec();
+        let a = self.adts.adts[at as usize];
+        for v in a.first..a.first + a.count {
+            for at in 0..self.adts.variant_fields(v).len() {
+                let field = self.adts.variant_fields(v)[at].ty;
+                let under = Subst {
+                    regions: Some(&regions),
+                    types: &targs,
+                };
+                let field = self.types.subst(field, under);
+                kids.push(self.normalize(field));
+            }
+        }
     }
 }

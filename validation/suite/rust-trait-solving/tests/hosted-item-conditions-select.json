@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-item-conditions-select/main.rs",
+  "source_sha256": "ee520f8fd58dfef4dc8c5eab57553740717e350a9ebaaa1c9cf246be27395624",
+  "stdout": "from 3\nask for a price\nfrom 3 / from 3\nask for a price / ask for a price\nask for a price\nfrom 3\nplum\nplum\n"
+}

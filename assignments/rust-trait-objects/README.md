@@ -130,6 +130,10 @@ existing LowIR backend contract.
   declaration rules still apply. Negative impls are outside the rust-trait-objects profile.
   Every thread can read a static that is not `mut`, so its type must be
   `Sync`, as in the [shared statics](../../validation/suite/rust-trait-objects/tests/spec/markers/shared-statics/static-sync-object.rs).
+  Decide a marker condition of an impl by the same structure when an
+  [instance selects its members](../../validation/suite/rust-trait-objects/tests/spec/hosted-marker-conditions-select/main.rs):
+  `impl<I: Iterator + Send> Iterator for Counted<I>` applies to a concrete `I`
+  although no impl says that `I` is `Send`.
   For [recursive fields](../../validation/suite/rust-trait-objects/tests/spec/markers/shared-statics/recursive/),
   a cycle of `Send` and `Sync` obligations can close provisionally. Check
   every other field, including those visited after the cycle closes.

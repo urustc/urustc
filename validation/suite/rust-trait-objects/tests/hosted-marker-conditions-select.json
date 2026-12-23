@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-marker-conditions-select/main.rs",
+  "source_sha256": "f56c04280f7e60830285c0cee08832f586f2fd158158a802b256b23bf7d0416d",
+  "stdout": "[3, 100, 4, 100]\n[true, true]\n[3, 4, 9]\n[Cell { value: 2 }]\n"
+}
