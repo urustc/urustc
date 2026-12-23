@@ -43,6 +43,7 @@ mod constplace;
 mod constptr;
 mod constsimd;
 mod constsimdlanes;
+mod constvalid;
 mod ctor;
 mod data;
 mod declintrinsic;
@@ -593,6 +594,9 @@ pub fn lower_crate(
         }
     }
     lower.inherent_constants(unit);
+    if let Err((def, message)) = lower.check_deferred() {
+        return Err(lower.value_error(def, message));
+    }
     let first = k.defs.len() as u32;
     // A suppressed inline constant's value is never read but as a
     // zero-length repeat's operand: empty.

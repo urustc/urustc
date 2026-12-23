@@ -59,7 +59,10 @@ impl Lower<'_> {
             // A transmute keeps its operand's bytes (the typer checked the
             // sizes; `usize::from_ne_bytes`).
             ("transmute" | "transmute_unchecked", &[x]) => {
-                return e.vals.get(&x).cloned().ok_or(Stop::Unsupported);
+                let from = self.b.values[e.frame.values + x as usize].ty;
+                let to = self.b.values[e.frame.values + id as usize].ty;
+                let x = e.vals.get(&x).cloned().ok_or(Stop::Unsupported)?;
+                return self.ev_transmute(from, to, x);
             }
             // The pointer transfers are the course `ptr` functions'
             // (core's `ptr::write_bytes` in `mem::zeroed`).
@@ -236,6 +239,20 @@ impl Lower<'_> {
             }
             _ => Err(Stop::Unsupported),
         }
+    }
+
+    /// The bytes `x` of a value of type `from` as a value of type `to`:
+    /// the padding of `from` is uninitialized.
+    fn ev_transmute(&mut self, from: TyId, to: TyId, x: Value) -> EResult<Value> {
+        let types = &self.typed.types;
+        let erased = |t: TyId| types.find_erased(t).unwrap_or(t);
+        if erased(from) == erased(to) {
+            return Ok(x);
+        }
+        let mut out = Rc::unwrap_or_clone(x);
+        self.push_padding(from, &mut out)?;
+        self.forge(to);
+        Ok(Rc::new(out))
     }
 
     /// Whether destroying a value of concrete type `t` runs code, as

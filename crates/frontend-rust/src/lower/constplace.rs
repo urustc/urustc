@@ -35,9 +35,6 @@
 //!   struct's to the end of its unsized tail) lie aligned in its object.
 //!   Liveness is not checked there: a copy of a dangling reference is
 //!   accepted.
-//! - A finished constant holds no pointer's bytes as a number
-//!   ([`Lower::numbers_hold_pointers`]); a copy on the way there may, as
-//!   rustc validates the final value.
 //!
 //! Each fault is the reference's message at the body's root. The checks
 //! cost a map lookup and a layout read per raw projection or access; the
@@ -53,10 +50,13 @@ const NULL_REFERENCE: &str = "constant reference is null";
 const DANGLING: &str = "constant reference is dangling without allocation provenance";
 const ADDRESS_BOUNDS: &str = "constant byte address is outside allocation bounds";
 const UNALIGNED: &str = "constant reference is unaligned";
-const UNINHABITED: &str = "constant reference requires inhabited storage";
+pub(super) const UNINHABITED: &str = "constant reference requires inhabited storage";
 const SLICE_BOUNDS: &str = "constant raw slice element is outside backing bounds";
 const RANGE_BOUNDS: &str = "constant range is out of bounds";
 const BYTES_UNALIGNED: &str = "constant raw byte access is unaligned";
+/// The two faults of a slice of other elements than its storage's.
+const SEQUENCE_BOUNDS: &str = "constant byte sequence exceeds its original allocation";
+const SEQUENCE_UNALIGNED: &str = "constant byte sequence is unaligned";
 const SHARED_UNALIGNED: &str = "constant raw shared reference is unaligned";
 const MUTABLE_UNALIGNED: &str = "constant raw mutable reference is unaligned";
 
@@ -106,56 +106,66 @@ impl Lower<'_> {
             return Raw::Aligned;
         }
         match self.object_ty(target) {
-            Some(t) if self.typed_at(t, addend, pointee) => Raw::Unaligned,
+            Some(t) if self.typed_view(t, addend, (pointee, 0)) => Raw::Unaligned,
             _ => Raw::UnalignedBytes,
         }
     }
 
-    /// Whether `want` (or, a slice, an array of its elements) is laid out
-    /// at `offset` of type `t`, through struct, tuple and array fields.
-    fn typed_at(&self, mut t: TyId, mut offset: u64, want: TyId) -> bool {
-        let (types, adts, layouts) = (&self.typed.types, &self.typed.adts, &self.typed.layouts);
-        let slice_elem = match types.kind(want) {
-            TyKind::Slice(elem) => Some(elem),
-            _ => None,
-        };
+    /// Whether `want` (or, a slice, an array of at least `len` of its
+    /// elements) is laid out at `offset` of type `t`, through struct, tuple
+    /// and array fields.
+    pub(super) fn typed_view(&self, t: TyId, offset: u64, (want, len): (TyId, u64)) -> bool {
+        match self.typed.types.kind(want) {
+            TyKind::Slice(elem) => self.typed_elements(t, offset, (elem, len), false),
+            _ => self.typed_elements(t, offset, (want, 1), true),
+        }
+    }
+
+    /// Whether an array of at least `len` values of type `want`, or (if
+    /// `one`) a value, is laid out at `offset` of type `t`.
+    pub(super) fn typed_elements(
+        &self,
+        t: TyId,
+        mut offset: u64,
+        (want, len): (TyId, u64),
+        one: bool,
+    ) -> bool {
+        let (types, layouts) = (&self.typed.types, &self.typed.layouts);
+        let erased = |t: TyId| types.find_erased(t).unwrap_or(t);
+        let (mut t, want) = (erased(t), erased(want));
         loop {
-            let array_of = |t: TyId| matches!(types.kind(t), TyKind::Array { elem, .. } if Some(elem) == slice_elem);
-            if offset == 0 && (t == want || array_of(t)) {
+            if one && offset == 0 && t == want {
                 return true;
             }
-            let fields: Vec<TyId> = match types.kind(t) {
-                TyKind::Tuple(list) => types.list(list).to_vec(),
-                TyKind::Array { elem, .. } => {
-                    let stride = layouts.get(elem).size;
-                    if stride == 0 {
-                        return false;
-                    }
-                    (t, offset) = (elem, offset % stride);
-                    continue;
+            if let TyKind::Array { elem, .. } = types.kind(t) {
+                let (stride, size) = (layouts.get(elem).size, layouts.get(t).size);
+                if stride == 0 {
+                    return offset == 0 && elem == want;
                 }
-                TyKind::Adt { .. } => match adts.of_ty(types, t).map(|a| &adts.adts[a as usize]) {
-                    Some(a) if !a.is_enum && !a.is_union => {
-                        adts.variant_fields(a.first).iter().map(|f| f.ty).collect()
-                    }
-                    _ => return false,
-                },
-                _ => return false,
-            };
-            let holding = (0..fields.len() as u32).find(|&i| {
-                let (at, size) = (layouts.offset(t, i), layouts.get(fields[i as usize]).size);
+                if offset.is_multiple_of(stride)
+                    && elem == want
+                    && len <= size.saturating_sub(offset) / stride
+                {
+                    return true;
+                }
+                (t, offset) = (elem, offset % stride);
+                continue;
+            }
+            let fields = self.product_fields(t).unwrap_or_default();
+            let holding = (0..).zip(fields).find(|&(i, field)| {
+                let (at, size) = (layouts.offset(t, i), layouts.get(field).size);
                 size > 0 && at <= offset && offset < at + size
             });
-            let Some(i) = holding else {
+            let Some((i, field)) = holding else {
                 return false;
             };
             offset -= layouts.offset(t, i);
-            t = fields[i as usize];
+            t = field;
         }
     }
 
     /// The type of object `target`'s storage.
-    fn object_ty(&self, target: u32) -> Option<TyId> {
+    pub(super) fn object_ty(&self, target: u32) -> Option<TyId> {
         match &self.data.targets[target as usize] {
             Target::Object(_, t) => Some(*t),
             Target::Static(def) => Some(self.static_ty(*def)),
@@ -246,56 +256,6 @@ impl Lower<'_> {
     pub(super) fn has_struct_tail(&self, t: TyId) -> bool {
         !self.typed.layouts.get(t).is_sized()
             && matches!(self.typed.types.kind(t), TyKind::Adt { .. })
-    }
-
-    /// Whether finished constant value `value` of type `t` holds a
-    /// pointer's bytes where the type has a number (a union's field or a
-    /// raw copy put them there). Only the parts of the type that
-    /// relocations lie in are walked; a union or an enum may hold any.
-    pub(super) fn numbers_hold_pointers(&self, t: TyId, value: &[Write]) -> bool {
-        let mut at: Vec<u64> = (value.iter())
-            .filter(|w| w.pointer_bytes().is_some())
-            .map(|w| w.offset)
-            .collect();
-        at.sort_unstable();
-        !at.is_empty() && self.number_at(t, 0, &at)
-    }
-
-    /// Whether type `t` at offset `base` has a number at one of the
-    /// ascending offsets `at`, all of them inside it.
-    fn number_at(&self, t: TyId, base: u64, at: &[u64]) -> bool {
-        use crate::types::ty;
-        let (types, adts, layouts) = (&self.typed.types, &self.typed.adts, &self.typed.layouts);
-        let fields: Vec<TyId> = match types.kind(t) {
-            TyKind::Pointer { .. } | TyKind::Reference { .. } | TyKind::Function { .. } => {
-                return false;
-            }
-            TyKind::Array { elem, .. } => {
-                let stride = layouts.get(elem).size.max(1);
-                return at
-                    .chunk_by(|a, b| (a - base) / stride == (b - base) / stride)
-                    .any(|part| self.number_at(elem, part[0] - (part[0] - base) % stride, part));
-            }
-            TyKind::Tuple(list) => types.list(list).to_vec(),
-            TyKind::Adt { .. } => match adts.of_ty(types, t).map(|a| &adts.adts[a as usize]) {
-                Some(a) if !a.is_enum && !a.is_union => {
-                    adts.variant_fields(a.first).iter().map(|f| f.ty).collect()
-                }
-                _ => return false,
-            },
-            _ => {
-                return t == ty::BOOL
-                    || t == ty::CHAR
-                    || ty::as_int(t).is_some()
-                    || ty::as_float(t).is_some();
-            }
-        };
-        fields.iter().enumerate().any(|(i, &field)| {
-            let from = base + layouts.offset(t, i as u32);
-            let to = from + layouts.get(field).size;
-            let part = &at[at.partition_point(|&o| o < from)..at.partition_point(|&o| o < to)];
-            !part.is_empty() && self.number_at(field, from, part)
-        })
     }
 
     /// Faults unless a field or array element at `offset` of raw place
@@ -391,6 +351,7 @@ impl Lower<'_> {
         if p.offset.checked_add(size).is_none_or(|end| end > object) {
             return Err(Stop::Fault(match p.len {
                 u64::MAX => super::constptr::ACCESS_BOUNDS,
+                _ if self.is_byte_sequence(target, p.offset, t) => SEQUENCE_BOUNDS,
                 _ => RANGE_BOUNDS,
             }));
         }
@@ -400,6 +361,7 @@ impl Lower<'_> {
         // (a packed field's) is the pointer's read.
         if align > 1 && self.address_align(target, p.offset) < align {
             return Err(Stop::Fault(match p.raw {
+                _ if self.is_byte_sequence(target, p.offset, t) => SEQUENCE_UNALIGNED,
                 Raw::UnalignedBytes => BYTES_UNALIGNED,
                 _ if mutable => MUTABLE_UNALIGNED,
                 _ => SHARED_UNALIGNED,
@@ -411,9 +373,23 @@ impl Lower<'_> {
         }
     }
 
+    /// Whether `t` is a slice whose elements are not those object `target`
+    /// has at `offset`: a view of its bytes.
+    fn is_byte_sequence(&self, target: u32, offset: u64, t: TyId) -> bool {
+        let TyKind::Slice(elem) = self.typed.types.kind(t) else {
+            return false;
+        };
+        let Some(storage) = self.object_ty(target) else {
+            return self.typed.layouts.get(elem).size != 1;
+        };
+        // (The end of an array is one of its elements'.)
+        let size = self.typed.layouts.get(storage).size.max(1);
+        !self.typed_view(storage, offset % size, (elem, 0))
+    }
+
     /// Faults if no value of type `t`, a slice of `len` elements, exists
     /// for a reference to have one.
-    fn check_inhabited(&self, t: TyId, len: u64) -> EResult<()> {
+    pub(super) fn check_inhabited(&self, t: TyId, len: u64) -> EResult<()> {
         let layouts = &self.typed.layouts;
         let inhabited = match self.typed.types.kind(t) {
             TyKind::Slice(elem) => len == 0 || layouts.get(elem).is_inhabited(),
@@ -464,15 +440,16 @@ impl Lower<'_> {
         let unaligned = need > 1 && super::constptr::lowered(align, addend) < need;
         if unaligned && wide {
             return Err(Stop::Fault(match mutable {
+                _ if self.is_byte_sequence(target, addend, referent) => SEQUENCE_UNALIGNED,
                 true => MUTABLE_UNALIGNED,
                 false => SHARED_UNALIGNED,
             }));
         }
         if addend.checked_add(size).is_none_or(|end| end > object) {
-            return Err(Stop::Fault(if wide {
-                RANGE_BOUNDS
-            } else {
-                super::constptr::ACCESS_BOUNDS
+            return Err(Stop::Fault(match wide {
+                true if self.is_byte_sequence(target, addend, referent) => SEQUENCE_BOUNDS,
+                true => RANGE_BOUNDS,
+                false => super::constptr::ACCESS_BOUNDS,
             }));
         }
         if unaligned {

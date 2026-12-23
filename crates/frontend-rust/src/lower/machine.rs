@@ -42,6 +42,7 @@ use std::rc::Rc;
 
 use super::constdrops::{Destroyed, Drops, Pending};
 use super::consteval::{Base, CPlace, EResult, EXPIRED, Eval, Stop, Value, bits_of};
+use super::constvalid::Forged;
 use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::{Lower, LowerError};
@@ -153,7 +154,9 @@ pub(super) struct Run {
     budget: Budget,
     /// The initializer's body, and the first target its run may create.
     body: usize,
-    first_target: u32,
+    pub(super) first_target: u32,
+    /// What it has made of other bytes so far.
+    pub(super) forged: Forged,
     /// The first of [`super::data::Data::made_writable`] its run makes.
     first_writable: u32,
     /// Whether the initializer is a constant's (not a static's).
@@ -179,6 +182,7 @@ impl Lower<'_> {
             budget: Budget::new(at),
             body: at,
             first_target: self.data.targets.len() as u32,
+            forged: Forged::default(),
             first_writable: self.data.made_writable.len() as u32,
             constant,
         }
@@ -192,6 +196,7 @@ impl Lower<'_> {
             budget: Budget::new(at),
             body: at,
             first_target: self.data.targets.len() as u32,
+            forged: Forged::default(),
             first_writable: self.data.made_writable.len() as u32,
             constant: true,
         }
@@ -202,8 +207,8 @@ impl Lower<'_> {
     /// created, a snapshot of a local whose frame has ended (a dangling
     /// pointer; objects named before the run were checked as their
     /// constants completed, or are promoted values, which borrow no
-    /// local), or holding a pointer where its type has a number. Linear
-    /// in the run's new objects' writes.
+    /// local). Linear in the run's new objects' writes. A value made of
+    /// other bytes is then checked whole ([`super::constvalid`]).
     fn final_fault(&self, run: &Run, value: &[Write]) -> Option<&'static str> {
         let mut seen: FxMap<u32, ()> = FxMap::default();
         let mut stack: Vec<&[Write]> = vec![value];
@@ -229,10 +234,10 @@ impl Lower<'_> {
             return Some(EXPIRED);
         }
         let result = self.b.bodies[run.body].result;
-        if let Err(Stop::Fault(fault)) = self.check_reference_value(result, value) {
-            return Some(fault);
+        match self.check_reference_value(result, value) {
+            Err(Stop::Fault(fault)) => Some(fault),
+            _ => None,
         }
-        (self.numbers_hold_pointers(result, value)).then_some(super::consteval::POINTER_BYTES)
     }
 
     /// The error for a final value of `run` that holds part of a pointer
@@ -712,7 +717,7 @@ impl Lower<'_> {
     /// Stores value `value` at `place`: a local (or its home), or a place
     /// projected from one or from a writable object.
     fn ev_store(&mut self, e: &mut Eval, place: Place, value: u32) -> EResult<()> {
-        let stored = e.vals.get(&value).cloned().ok_or(Stop::Unsupported)?;
+        let mut stored = e.vals.get(&value).cloned().ok_or(Stop::Unsupported)?;
         let mut size = self
             .typed
             .layouts
@@ -783,6 +788,8 @@ impl Lower<'_> {
                 self.check_store(t, p.permit, (p.offset, size))?;
                 if p.raw != super::consteval::Raw::No {
                     self.check_raw_access(p, size, true)?;
+                    let ty = self.b.values[e.frame.values + value as usize].ty;
+                    stored = self.forge_store((t, p.offset), ty, stored)?;
                 }
                 match &mut self.data.targets[t as usize] {
                     Target::Object(value, _) => Rc::make_mut(value),

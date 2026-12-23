@@ -280,6 +280,9 @@ pub struct Data {
     /// The shared references to storage with an `UnsafeCell` that
     /// pointers are derived from ([`super::constcells`]).
     pub(super) views: super::constcells::Views,
+    /// The runs that made values of other bytes, and what is checked of
+    /// their values ([`super::constvalid`]).
+    pub(super) validity: super::constvalid::Validity,
     /// The object targets snapshotting a local of a running body
     /// ([`super::machine`]): storage that expires with its frame, so a
     /// constant's final value must not reach one.
@@ -1210,6 +1213,10 @@ impl Lower<'_> {
             match self.attempt(&mut run)? {
                 Ok(value) => {
                     self.data.values.insert(def, value);
+                    if let Err(message) = self.finish_run(def, run.first_target, run.forged) {
+                        self.data.values.remove(&def);
+                        return Err(self.value_error(def, message));
+                    }
                     open.remove(&def);
                     path.pop();
                 }
@@ -1239,6 +1246,13 @@ impl Lower<'_> {
             }
         }
         Ok(())
+    }
+
+    /// An error in the finished value of `def`, at its initializer.
+    #[cold]
+    pub(super) fn value_error(&self, def: u32, message: &'static str) -> LowerError {
+        let (file, root) = self.b.bodies[self.init_of[def as usize] as usize].source;
+        self.node_error(file, root, message)
     }
 
     /// Whether `dep` is imported and its provider stated neither its value
@@ -1389,7 +1403,10 @@ impl Lower<'_> {
     /// machine ([`super::machine`]); its named constants are evaluated.
     /// `Err` names a constant or static a read needs first.
     fn attempt(&mut self, run: &mut Run) -> LResult<Result<Value, u32>> {
-        match self.run_body(run) {
+        let outer = std::mem::replace(&mut self.data.validity.run, run.forged);
+        let ended = self.run_body(run);
+        run.forged = std::mem::replace(&mut self.data.validity.run, outer);
+        match ended {
             Ok(value) => {
                 self.check_final(run, &value)?;
                 self.freeze(run);

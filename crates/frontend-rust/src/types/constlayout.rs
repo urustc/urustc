@@ -1145,9 +1145,9 @@ impl Eval<'_, '_> {
                     // A pointer's provenance is never null.
                     (NOT_NULL, _) => image.read_pointer(at)?.is_some() || image.read(at, 8)? != 0,
                     (_, Value::Int(bits, int)) => {
-                        in_ranges(types.pattern_ranges(pat), bits & super::discr::mask(int))
+                        types.pattern_has(pat, bits & super::discr::mask(int))
                     }
-                    (_, Value::Char(c)) => in_ranges(types.pattern_ranges(pat), u128::from(c)),
+                    (_, Value::Char(c)) => types.pattern_has(pat, u128::from(c)),
                     _ => return Err(NOT_CONSTANT.into()),
                 };
                 if !holds {
@@ -1531,10 +1531,7 @@ impl Eval<'_, '_> {
                 let width = self.layout_in(MTy { ty: base, env }, depth + 1)?.size;
                 match pat {
                     NOT_NULL => fill != 0,
-                    _ => in_ranges(
-                        types.pattern_ranges(pat),
-                        bits(width) & width_mask(width as u8),
-                    ),
+                    _ => types.pattern_has(pat, bits(width) & width_mask(width as u8)),
                 }
             }
             TyKind::Adt { def, targs, .. } => {
@@ -1648,14 +1645,6 @@ impl Eval<'_, '_> {
         self.resolve(pointee)
             .is_some_and(|m| matches!(self.cx.out.types.kind(m.ty), TyKind::Dynamic { .. }))
     }
-}
-
-/// Whether `bits` is in one of a range pattern's inclusive ranges.
-fn in_ranges(ranges: &[(u128, u128)], bits: u128) -> bool {
-    ranges.iter().any(|&(lo, hi)| match lo <= hi {
-        true => (lo..=hi).contains(&bits),
-        false => bits >= lo || bits <= hi,
-    })
 }
 
 /// A primitive's size: `bool` 1, `char` 4, an integer's or float's width.

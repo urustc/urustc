@@ -1103,6 +1103,15 @@ impl Types {
         &self.patterns[pat as usize]
     }
 
+    /// Whether `bits` is in one of range pattern `pat`'s ranges, which may
+    /// wrap around.
+    pub fn pattern_has(&self, pat: u32, bits: u128) -> bool {
+        (self.pattern_ranges(pat).iter()).any(|&(lo, hi)| match lo <= hi {
+            true => (lo..=hi).contains(&bits),
+            false => bits >= lo || bits <= hi,
+        })
+    }
+
     /// Pattern `pat` of table `from` in this table.
     pub fn pattern_from(&mut self, from: &Types, pat: u32) -> u32 {
         match pat {

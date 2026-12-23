@@ -200,7 +200,7 @@ impl Lower<'_> {
         if name == "simd_masked_store" {
             for k in 0..x.count.min(t_shape.count) {
                 if m.mask(x, k, MEMORY_MASK)? {
-                    self.ev_write_lane(p, k * size, size, &v.window(t_shape, k)?)?;
+                    self.ev_write_lane(p, k * size, size, v.window(t_shape, k)?)?;
                 }
             }
             return Ok(Rc::default());

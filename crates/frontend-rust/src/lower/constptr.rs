@@ -40,7 +40,7 @@ use crate::names::library::{
     PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_READ, PTR_READ_UNALIGNED, PTR_WRITE, PTR_WRITE_BYTES,
     PTR_WRITE_UNALIGNED,
 };
-use crate::types::ty::{TyId, TyKind};
+use crate::types::ty::{TyId, TyKind, UNIT};
 
 pub(super) const READ_UNALIGNED: &str = "constant raw pointer read is unaligned";
 pub(super) const WRITE_UNALIGNED: &str = "constant raw pointer write is unaligned";
@@ -97,7 +97,9 @@ impl Lower<'_> {
                 let Some(place) = place else {
                     return Ok(unit);
                 };
+                self.forge_view();
                 let read = self.ev_read(e, place, size)?;
+                let read = self.view_read(place, pointee, size, read);
                 self.check_scalar(pointee, &read)?;
                 Ok(read)
             }
@@ -106,7 +108,7 @@ impl Lower<'_> {
                 let need = if k == PTR_WRITE { align } else { 1 };
                 self.access(first, size, ACCESS_BOUNDS)?;
                 self.check_align(first, need, WRITE_UNALIGNED)?;
-                self.write_through(first, size, &stored)?;
+                self.write_through(first, size, (pointee, stored))?;
                 Ok(unit)
             }
             PTR_COPY | PTR_COPY_NONOVERLAPPING => {
@@ -125,7 +127,19 @@ impl Lower<'_> {
                 if k == PTR_COPY_NONOVERLAPPING && self.overlap(first, dst, bytes) {
                     return Err(Stop::Fault(OVERLAP));
                 }
-                self.write_through(dst, bytes, &read)?;
+                // Between storage of one type, padding stays padding.
+                // Elsewhere its bytes are moved uninitialized.
+                let count = count as u64;
+                let typed = self.holds_typed(first, (pointee, count))
+                    && self.holds_typed(dst, (pointee, count));
+                let (stored, read) = match typed {
+                    true => (pointee, read),
+                    false => {
+                        self.forge_view();
+                        (UNIT, self.view_read(source, UNIT, bytes, read))
+                    }
+                };
+                self.write_through(dst, bytes, (stored, read))?;
                 Ok(unit)
             }
             PTR_WRITE_BYTES => {
@@ -136,8 +150,8 @@ impl Lower<'_> {
                     return Ok(unit);
                 }
                 self.access(first, bytes, COUNTED_BOUNDS)?;
-                let stored = self.fill(pointee, byte, bytes)?;
-                self.write_through(first, bytes, &stored)?;
+                let stored = Rc::new(self.fill(pointee, byte, bytes)?);
+                self.write_through(first, bytes, (UNIT, stored))?;
                 Ok(unit)
             }
             // The volatile pair is runtime-only (refused before
@@ -200,6 +214,7 @@ impl Lower<'_> {
         size: u64,
     ) -> EResult<Value> {
         let p = moved(pointer(ptr), offset);
+        self.forge_view();
         match self.access(p, size, ACCESS_BOUNDS)? {
             Some(place) => self.ev_read(e, place, size),
             None => Ok(Rc::default()),
@@ -213,11 +228,11 @@ impl Lower<'_> {
         ptr: &[Write],
         offset: u64,
         size: u64,
-        stored: &[Write],
+        stored: Vec<Write>,
     ) -> EResult<()> {
         let p = moved(pointer(ptr), offset);
         self.access(p, size, ACCESS_BOUNDS)?;
-        self.write_through(p, size, stored)
+        self.write_through(p, size, (UNIT, Rc::new(stored)))
     }
 
     /// Faults with `message` unless pointer `p` is aligned to `need`.
@@ -334,10 +349,20 @@ impl Lower<'_> {
         origin(s) == origin(t) && x < y.saturating_add(bytes) && y < x.saturating_add(bytes)
     }
 
-    /// Writes `stored` over the `size` bytes pointer `p` addresses: a
-    /// static's storage is refused, then a shared reference's or a
-    /// read-only object's.
-    fn write_through(&mut self, p: Ptr, size: u64, stored: &[Write]) -> EResult<()> {
+    /// Whether pointer `p` addresses storage made with `count` values of
+    /// type `t`.
+    fn holds_typed(&self, p: Ptr, (t, count): (TyId, u64)) -> bool {
+        let Ptr::At { target, addend, .. } = p else {
+            return false;
+        };
+        let storage = self.object_ty(target);
+        storage.is_some_and(|s| self.typed_elements(s, addend, (t, count), count == 1))
+    }
+
+    /// Writes `stored`, of type `t` ([`UNIT`]: bytes of any type), over the
+    /// `size` bytes pointer `p` addresses: a static's storage is refused,
+    /// then a shared reference's or a read-only object's.
+    fn write_through(&mut self, p: Ptr, size: u64, (t, stored): (TyId, Value)) -> EResult<()> {
         let Ptr::At {
             target,
             addend,
@@ -347,10 +372,11 @@ impl Lower<'_> {
             return Err(Stop::Unsupported);
         };
         self.check_store(target, permit, (addend, size))?;
+        let stored = self.forge_store((target, addend), t, stored)?;
         let Target::Object(value, _) = &mut self.data.targets[target as usize] else {
             return Err(Stop::Unsupported);
         };
-        super::image::splice(Rc::make_mut(value), addend, size, stored).ok_or(Stop::Unsupported)
+        super::image::splice(Rc::make_mut(value), addend, size, &stored).ok_or(Stop::Unsupported)
     }
 
     /// Refuses a store of `size` bytes at `offset` of object `t` through a

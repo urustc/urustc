@@ -291,7 +291,7 @@ impl Lower<'_> {
                     let lane = match (set, name) {
                         (true, "simd_gather") => self.ev_read_lane(e, &ptr, 0, x.size)?,
                         (true, _) => {
-                            self.ev_write_lane(&ptr, 0, x.size, &own)?;
+                            self.ev_write_lane(&ptr, 0, x.size, own)?;
                             continue;
                         }
                         (false, _) => Rc::new(own),

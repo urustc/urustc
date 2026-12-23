@@ -348,12 +348,14 @@ impl Lower<'_> {
                     && adts.adts[adts.variants[variant as usize].adt as usize].is_union
                     && let &[field] = self.arg_list(args)
                 {
+                    let field = ty_of(field);
+                    self.push_padding(field, &mut out)?;
                     let layouts = &self.typed.layouts;
-                    let (used, size) = (layouts.get(ty_of(field)).size, layouts.get(value.ty).size);
-                    self.padding(ty_of(field), 0, &mut out)?;
+                    let (used, size) = (layouts.get(field).size, layouts.get(value.ty).size);
                     if used < size {
                         out.push(Write::uninit(used, size - used));
                     }
+                    self.forge_view();
                 }
                 out
             }
@@ -390,6 +392,7 @@ impl Lower<'_> {
                 .repeat_writes(value.ty, &get(o)?)
                 .ok_or(Stop::Unsupported)?,
             Rvalue::Constant(def) => {
+                self.forged_by(def);
                 return self.data.values.get(&def).cloned().ok_or(Stop::Need(def));
             }
             // A closed inherent constant read by an initializer no
@@ -398,6 +401,7 @@ impl Lower<'_> {
             Rvalue::Assoc { def, args }
                 if args == List::EMPTY && !self.typed.traits.member_of.contains_key(&def) =>
             {
+                self.forged_by(def);
                 return self.data.values.get(&def).cloned().ok_or(Stop::Need(def));
             }
             Rvalue::Constrain(o) => {
@@ -438,8 +442,10 @@ impl Lower<'_> {
                 // A read through a raw pointer.
                 if p.raw != Raw::No {
                     self.check_raw_access(p, size, false)?;
+                    self.forge_view();
                 }
                 let read = self.ev_read(e, p, size)?;
+                let read = self.view_read(p, value.ty, size, read);
                 self.check_scalar(value.ty, &read)?;
                 if e.machine
                     && let TyKind::Reference { referent, .. } = self.typed.types.kind(value.ty)
@@ -457,6 +463,10 @@ impl Lower<'_> {
                     && let TyKind::Reference { mutable, .. } = self.typed.types.kind(value.ty)
                 {
                     self.check_raw_reference(p, place_ty, mutable)?;
+                    match mutable {
+                        true => self.forge_mutable(p, place_ty),
+                        false => self.forge_view(),
+                    }
                 }
                 // An object reference's vtable joins its address.
                 match self.ev_table(e, v, value.ty, p.len)? {
@@ -659,6 +669,7 @@ impl Lower<'_> {
             }
             // An unsized tail field keeps its struct's length.
             ProjKind::Field(ordinal) => {
+                self.forge_field(base_ty, proj.ty);
                 let at = self.field_place(base_ty, ordinal, proj.ty, base.len);
                 let offset = base.offset + at.ok_or(Stop::Unsupported)?;
                 if base.raw != Raw::No {
@@ -743,13 +754,11 @@ impl Lower<'_> {
             Base::Temp(t) => (e.vals.get(&t).cloned().ok_or(Stop::Unsupported)?, false),
             Base::Target(t) if self.expired(t) => return Err(Stop::Fault(EXPIRED)),
             Base::Target(t) => {
+                if let Target::Static(def) = self.data.targets[t as usize] {
+                    self.forged_by(def);
+                }
                 let value = self.target_value(t)?;
-                let sorted = self.data.writable.contains_key(&t)
-                    || *(self.data.sorted.entry(t)).or_insert_with(|| {
-                        value
-                            .windows(2)
-                            .all(|w| w[0].offset + w[0].width() <= w[1].offset)
-                    });
+                let sorted = self.is_sorted(t, &value);
                 (value, sorted)
             }
             Base::Local(l) => return self.read_local(e, l, p.offset, size),
@@ -764,60 +773,15 @@ impl Lower<'_> {
         Ok(Rc::new(read))
     }
 
-    /// Pushes to `out` the padding of a value of type `t` at `at`, as
-    /// runs of uninitialized bytes: the gaps of a tuple's or struct's
-    /// fields and of their own fields, each array element's (an enum's
-    /// and a union's bytes count as written). At most `MAX_WRITES` runs.
-    fn padding(&self, t: TyId, at: u64, out: &mut Vec<Write>) -> EResult<()> {
-        let (types, adts, layouts) = (&self.typed.types, &self.typed.adts, &self.typed.layouts);
-        let fields: Vec<TyId> = match types.kind(t) {
-            TyKind::Tuple(list) => types.list(list).to_vec(),
-            TyKind::Array { elem, .. } => {
-                let mut one = Vec::new();
-                self.padding(elem, 0, &mut one)?;
-                let len = array_len(self, t).unwrap_or(0);
-                if one.is_empty() || len == 0 {
-                    return Ok(());
-                }
-                if (out.len() as u64).saturating_add(len.saturating_mul(one.len() as u64))
-                    > super::data::MAX_WRITES
-                {
-                    return Err(Stop::Unsupported);
-                }
-                let stride = layouts.get(elem).size;
-                for i in 0..len {
-                    out.extend(
-                        one.iter()
-                            .map(|w| Write::uninit(at + i * stride + w.offset, w.width())),
-                    );
-                }
-                return Ok(());
-            }
-            TyKind::Adt { .. } => match adts.of_ty(types, t).map(|a| &adts.adts[a as usize]) {
-                Some(a) if !a.is_enum && !a.is_union => {
-                    adts.variant_fields(a.first).iter().map(|f| f.ty).collect()
-                }
-                _ => return Ok(()),
-            },
-            _ => return Ok(()),
-        };
-        let mut spans: Vec<(u64, u32)> = (0..fields.len() as u32)
-            .map(|i| (layouts.offset(t, i), i))
-            .collect();
-        spans.sort_unstable();
-        let mut cursor = 0;
-        for (offset, i) in spans {
-            if offset > cursor {
-                out.push(Write::uninit(at + cursor, offset - cursor));
-            }
-            self.padding(fields[i as usize], at + offset, out)?;
-            cursor = cursor.max(offset + layouts.get(fields[i as usize]).size);
-        }
-        let size = layouts.get(t).size;
-        if size > cursor {
-            out.push(Write::uninit(at + cursor, size - cursor));
-        }
-        Ok(())
+    /// Whether the writes of target `t`'s value are sorted by offset,
+    /// without overlap.
+    pub(super) fn is_sorted(&mut self, t: u32, value: &[Write]) -> bool {
+        self.data.writable.contains_key(&t)
+            || *(self.data.sorted.entry(t)).or_insert_with(|| {
+                value
+                    .windows(2)
+                    .all(|w| w[0].offset + w[0].width() <= w[1].offset)
+            })
     }
 
     /// Rejects a scalar read of uninitialized bytes or of a pointer's
