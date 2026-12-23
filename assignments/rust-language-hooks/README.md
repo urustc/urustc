@@ -197,6 +197,13 @@ its layout needs only the box pointer. Cleanup also needs the type
 inside the box. Follow owned boxes through a recursive enum and run the
 leaf destructor once, even when the function reads only a scalar field.
 
+A box owns [the places inside it](../../validation/suite/rust-language-hooks/tests/spec/hosted-boxed-places/main.rs),
+which are as mutable as the place that holds the box. A write, a mutable
+borrow or a capture that changes them needs a mutable binding, unless it
+goes through a reference or raw pointer that the box holds. A field can be
+moved out of `*b` like a field of a local. An element that an index selects,
+or a field of a type that implements `Drop`, cannot.
+
 A const function can [match a borrowed enum](../../validation/suite/rust-language-hooks/tests/spec/hosted-const-box-role/main.rs)
 and read a field through a `Box` in one arm. A constant initializer can
 select an arm with no box, while a runtime call reads the boxed field.

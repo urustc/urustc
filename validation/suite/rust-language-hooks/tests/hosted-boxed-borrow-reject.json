@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-boxed-borrow-reject/main.rs",
+  "source_sha256": "c8f23ab31eb5bc02e58bf5bfcdf226185ab37b136245aa5a398c275859f4c1b4",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot mutably borrow an immutable local"
+  }
+}

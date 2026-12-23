@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-boxed-places/main.rs",
+  "source_sha256": "824fbe8ebbd70934079ec1ee2c3cfbb440b0c57d580b49dfc798ef69a02cb537",
+  "stdout": "first! [5, 12, 5]\nSome([1, 6, 3])\n2 4\nfirst! / first! was 22\nyx\n"
+}

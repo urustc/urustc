@@ -101,6 +101,19 @@ pub(super) struct GuardScratch {
 }
 
 impl Protection<'_> {
+    /// Whether the type of `place` itself implements `Drop`.
+    pub fn has_destructor(&self, place: Place) -> bool {
+        let ty = match place {
+            Place::Local(local) => self.b.locals[self.locals + local as usize].ty,
+            Place::Temporary(v) => self.b.values[self.values + v as usize].ty,
+            Place::Projection(p) => self.b.projections[self.projections + p as usize].ty,
+            Place::Static(_) => return false,
+        };
+        let adts = &self.typed.adts;
+        adts.of_ty(&self.typed.types, ty)
+            .is_some_and(|adt| adts.adts[adt as usize].drop != NONE)
+    }
+
     /// Reports each violation's statement source and message.
     pub fn check(&self, s: &mut GuardScratch, report: &mut dyn FnMut(u32, &'static str)) {
         let guards = &self.b.guards;

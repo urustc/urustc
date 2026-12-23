@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-boxed-write-reject/main.rs",
+  "source_sha256": "c3cef57d61e78e2e7444fbe49fbc8ef1f5d32994bc3dd643df817b6ffd4d6290",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot assign through an immutable local"
+  }
+}

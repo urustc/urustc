@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-boxed-field-reject/main.rs",
+  "source_sha256": "cf19eb7a2ea149ea7b392f0e45dae82420379f004cd505ae30ff33bb16420caf",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot move a non-Copy field out of a type that implements Drop"
+  }
+}

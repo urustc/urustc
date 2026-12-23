@@ -16,7 +16,7 @@
 //! grouped by root, so a store or read visits only its root's paths.
 
 use super::protect::{Protection, Resolved, Sel, conflicts};
-use crate::bodies::{Place, Rvalue, StmtKind};
+use crate::bodies::{Place, ProjKind, Rvalue, StmtKind};
 use crate::names::{FxMap, NONE};
 
 /// Marks a statement's move of a whole local (the low bits).
@@ -52,6 +52,20 @@ fn key(sels: &[Sel]) -> (u8, u64) {
         Some(&Sel::Elements(lo, _)) => (2, lo),
         _ => (0, 0),
     }
+}
+
+/// Whether `place` could be moved out of what owns it: it is no element an
+/// index selects and no field of a type that implements `Drop`.
+fn is_movable(res: &Protection<'_>, mut place: Place) -> bool {
+    while let Place::Projection(p) = place {
+        let proj = res.b.projections[res.projections + p as usize];
+        match proj.kind {
+            ProjKind::Index(_) | ProjKind::Range { .. } => return false,
+            ProjKind::Field(_) if res.has_destructor(proj.base) => return false,
+            _ => place = proj.base,
+        }
+    }
+    true
 }
 
 /// What a by-value read moves.
@@ -145,8 +159,9 @@ impl Moves {
             if self.through_view(res, place) && !res.is_capture(res.b.stmts[at].source) {
                 continue;
             }
-            // An empty subarray holds nothing to move.
-            if is_empty(&buf.sels) {
+            // An empty subarray holds nothing to move, and what cannot be
+            // moved is an error there, not at a later read.
+            if is_empty(&buf.sels) || !is_movable(res, place) {
                 continue;
             }
             // A union's move stays a path too: a store to one of its

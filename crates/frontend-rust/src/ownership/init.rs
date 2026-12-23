@@ -259,11 +259,12 @@ impl<'a> Analysis<'a> {
                 ProjKind::Deref { .. } => {
                     deref = true;
                     raw = self.is_raw_pointer(proj.base);
-                    let view = matches!(proj.base, Place::Local(local)
-                        if self.b.locals[self.locals + local as usize].role == Role::View);
-                    // alloc's `Box` owns its pointee: `*b` moves.
-                    referent |= !view && !self.is_box(proj.base);
-                    drop_field &= view;
+                    let view = self.is_view(proj.base);
+                    // alloc's `Box` owns its pointee: `*b` moves, and what
+                    // cannot move out of a local cannot out of `*b`.
+                    let owned = view || self.is_box(proj.base);
+                    referent |= !owned;
+                    drop_field &= owned;
                 }
                 ProjKind::Index(_) | ProjKind::Range { .. } => {
                     index = true;
@@ -282,6 +283,12 @@ impl<'a> Analysis<'a> {
             raw,
             drop_field,
         }
+    }
+
+    /// Whether `place` is a guard view of another place.
+    fn is_view(&self, place: Place) -> bool {
+        matches!(place, Place::Local(local)
+            if self.b.locals[self.locals + local as usize].role == Role::View)
     }
 
     /// Whether `place` holds alloc's `Box`.
@@ -313,15 +320,7 @@ impl<'a> Analysis<'a> {
 
     /// Whether `place` holds a nominal type with a custom destructor.
     fn has_destructor(&self, place: Place) -> bool {
-        let ty = match place {
-            Place::Local(local) => self.b.locals[self.locals + local as usize].ty,
-            Place::Temporary(v) => self.b.values[self.values + v as usize].ty,
-            Place::Projection(p) => self.b.projections[self.projections + p as usize].ty,
-            Place::Static(_) => return false,
-        };
-        let adts = &self.typed.adts;
-        adts.of_ty(&self.typed.types, ty)
-            .is_some_and(|adt| adts.adts[adt as usize].drop != NONE)
+        self.resolver().has_destructor(place)
     }
 
     /// The root local of `place`, if any.
@@ -893,9 +892,15 @@ impl<'a> Analysis<'a> {
                 return;
             }
         }
-        // As rustc's `check_access_permissions`, only a local that may
-        // have been initialized is reported immutable; a never
-        // initialized one has its uninitialized parent or array.
+        self.check_immutable_store(local, place, source);
+    }
+
+    /// A store into `place`, which `local` owns, needs a mutable binding.
+    /// As rustc's `check_access_permissions`, only a local that may have
+    /// been initialized is reported immutable; a never initialized one has
+    /// its uninitialized parent or array.
+    fn check_immutable_store(&mut self, local: u32, place: Place, source: u32) {
+        let record = self.b.locals[self.locals + local as usize];
         if !record.mutable && Self::test(&self.s.cur_written, local) {
             match self.captured_binding(place) {
                 Some(true) => {}
@@ -1040,7 +1045,8 @@ impl<'a> Analysis<'a> {
             return;
         }
         let chain = self.chain(place);
-        let (Place::Local(local), false) = (chain.root, chain.deref) else {
+        // What a box holds is as mutable as the place of the box.
+        let (Place::Local(local), false) = (chain.root, chain.referent) else {
             return;
         };
         let record = self.b.locals[self.locals + local as usize];
@@ -1093,7 +1099,8 @@ impl<'a> Analysis<'a> {
     /// stops at a guard view.
     fn check_referent_store(&mut self, place: Place, source: u32) -> bool {
         let (mut at, mut deref) = (place, false);
-        let mut field = None;
+        // Whether the place so far is the box's own that was dereferenced.
+        let (mut owned, mut field) = (true, None);
         while let Place::Projection(p) = at {
             let proj = self.b.projections[self.projections + p as usize];
             at = proj.base;
@@ -1126,6 +1133,8 @@ impl<'a> Analysis<'a> {
                     }
                 }
                 self.read(proj.base, source, true, DEREF_UNINITIALIZED);
+            }
+            if owned {
                 // A by-value capture is its binding's place: through a
                 // borrowed environment it is as mutable as the binding
                 // (`captures/immutable-owned-field`).
@@ -1135,6 +1144,11 @@ impl<'a> Analysis<'a> {
                     self.violation(source, IMMUTABLE_CAPTURED);
                     break;
                 }
+                // What a box holds is as mutable as the place of the box.
+                if self.is_box(proj.base) {
+                    continue;
+                }
+                owned = false;
             }
             if !mutable {
                 self.permission(source, SHARED);
@@ -1147,6 +1161,9 @@ impl<'a> Analysis<'a> {
             if self.is_raw_pointer(proj.base) {
                 break;
             }
+        }
+        if let (true, true, Place::Local(local)) = (deref, owned, at) {
+            self.check_immutable_store(local, place, source);
         }
         deref
     }
@@ -1203,7 +1220,7 @@ impl<'a> Analysis<'a> {
                     Place::Static(def) => self.static_move(stmt.source, def),
                     _ => self.forbidden_move(stmt.source, MOVE_STATIC, CONST_MOVE_STATIC),
                 }
-            } else if !chain.deref && chain.index {
+            } else if chain.index && !self.is_view(chain.root) {
                 self.forbidden_move(stmt.source, MOVE_INDEX, CONST_MOVE_INDEX);
             }
         }

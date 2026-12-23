@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-boxed-element-reject/main.rs",
+  "source_sha256": "4054e4c3c63bb148d8071b6786d8e0b0a007921c1382e8881aee05db5e0e22ce",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot move a non-Copy value through array indexing"
+  }
+}
