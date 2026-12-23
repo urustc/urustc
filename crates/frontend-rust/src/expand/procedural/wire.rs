@@ -16,6 +16,7 @@
 //! and its bytes, and a list its length and its elements.
 
 use std::io::{self, Read, Write};
+use std::rc::Rc;
 
 /// Both ends state it: raised with any change of this file's format.
 pub const VERSION: u32 = 1;
@@ -154,8 +155,8 @@ pub enum LitKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Literal {
     pub kind: LitKind,
-    pub symbol: String,
-    pub suffix: Option<String>,
+    pub symbol: Rc<str>,
+    pub suffix: Option<Rc<str>>,
     pub span: u32,
 }
 
@@ -176,7 +177,7 @@ pub enum Tree {
         span: u32,
     },
     Ident {
-        sym: String,
+        sym: Rc<str>,
         raw: bool,
         span: u32,
     },
@@ -208,7 +209,9 @@ pub struct Spaced {
     pub capture: Option<u32>,
 }
 
-pub type Stream = Vec<Spaced>;
+/// Trees in order. A macro clones streams at every level it walks, so clones
+/// share their trees.
+pub type Stream = Rc<Vec<Spaced>>;
 
 /// Whether every span in `stream` is below `spans` and every capture below
 /// `captures`: a host can name only what it was given.
@@ -492,7 +495,7 @@ impl Reader {
                 capture,
             });
         }
-        Ok(stream)
+        Ok(Rc::new(stream))
     }
 
     fn tree(&mut self, head: u8, depth: u32) -> io::Result<Tree> {
@@ -511,7 +514,7 @@ impl Reader {
                 }
             }
             IDENT => Tree::Ident {
-                sym: self.text()?,
+                sym: self.text()?.into(),
                 raw: own,
                 span: self.word()?,
             },
@@ -543,9 +546,9 @@ impl Reader {
         };
         Ok(Literal {
             kind,
-            symbol: self.text()?,
+            symbol: self.text()?.into(),
             suffix: match suffixed {
-                true => Some(self.text()?),
+                true => Some(self.text()?.into()),
                 false => None,
             },
             span: self.word()?,

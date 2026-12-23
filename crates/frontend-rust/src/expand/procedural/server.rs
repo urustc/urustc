@@ -1526,15 +1526,15 @@ impl Callbacks<'_> {
                 if !minus || matches!(kind, LitKind::Integer | LitKind::Float) =>
             {
                 let symbol = if minus {
-                    format!("-{symbol}")
+                    format!("-{symbol}").into()
                 } else {
-                    symbol.to_owned()
+                    symbol.into()
                 };
                 reply.flag(false);
                 let tree = Tree::Literal(Literal {
                     kind,
                     symbol,
-                    suffix: suffix.map(str::to_owned),
+                    suffix: suffix.map(Into::into),
                     span: CALL_SITE,
                 });
                 reply.stream(&[Spaced {

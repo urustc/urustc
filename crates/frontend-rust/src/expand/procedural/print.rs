@@ -483,10 +483,7 @@ fn space_between(a: &TT, b: &TT, edition: EditionOf<'_>) -> bool {
                 delim: Delimiter::Parenthesis,
                 ..
             },
-        ) if *raw
-            || matches!(sym.as_str(), "fn" | "Self" | "pub")
-            || !reserved(sym, edition(*span)) =>
-        {
+        ) if *raw || matches!(&**sym, "fn" | "Self" | "pub") || !reserved(sym, edition(*span)) => {
             false
         }
         (

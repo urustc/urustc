@@ -4,6 +4,8 @@
 //! of both delimiters. The host sees bridge trees: one `Punct` per
 //! character, and the spacing the compilation recorded as marks it only
 //! carries back ([`marks`]).
+use std::rc::Rc;
+
 use super::wire::{Delimiter, LitKind, Literal, Spaced, Tree, marks};
 use crate::lexer::{Lexer, Punct, TokenKind};
 use crate::names::nfc_normalized;
@@ -25,7 +27,7 @@ pub enum Tok {
     /// Punctuation, glued: `::`, `+=`, `..=`.
     Op(&'static str),
     Ident {
-        sym: String,
+        sym: Rc<str>,
         raw: bool,
         /// An identifier a `$x:ident` substitution made (rustc's `NtIdent`
         /// in a stream the macro has not rebuilt): printing spaces it from
@@ -34,11 +36,11 @@ pub enum Tok {
         nt: bool,
     },
     /// A lifetime; `sym` lacks the quote.
-    Lifetime { sym: String, raw: bool },
+    Lifetime { sym: Rc<str>, raw: bool },
     Lit {
         kind: LitKind,
-        symbol: String,
-        suffix: Option<String>,
+        symbol: Rc<str>,
+        suffix: Option<Rc<str>>,
     },
     /// A documentation comment; `data` is its text after `///`, `//!`,
     /// `/**` or `/*!` (before `*/`).
@@ -239,8 +241,8 @@ pub fn from_wire(stream: &[Spaced]) -> Vec<TT> {
 fn literal_trees(out: &mut Vec<TT>, literal: &Literal, spacing: Spacing) {
     let numeric = matches!(literal.kind, LitKind::Integer | LitKind::Float);
     let (minus, symbol) = match literal.symbol.strip_prefix('-') {
-        Some(rest) if numeric => (true, rest),
-        _ => (false, literal.symbol.as_str()),
+        Some(rest) if numeric => (true, rest.into()),
+        _ => (false, literal.symbol.clone()),
     };
     if minus {
         push_tree(
@@ -255,7 +257,7 @@ fn literal_trees(out: &mut Vec<TT>, literal: &Literal, spacing: Spacing) {
     out.push(TT::Token {
         tok: Tok::Lit {
             kind: literal.kind,
-            symbol: symbol.to_owned(),
+            symbol,
             suffix: literal.suffix.clone(),
         },
         span: literal.span,
@@ -427,7 +429,11 @@ pub fn to_wire(stream: &[TT], split: &mut dyn FnMut(u32, usize, usize) -> u32) -
                                 kind: LitKind::Str,
                                 // Each character escaped on its own, as rustc does:
                                 // a combining mark is escaped anywhere.
-                                symbol: data.chars().flat_map(char::escape_debug).collect(),
+                                symbol: Rc::from(
+                                    data.chars()
+                                        .flat_map(char::escape_debug)
+                                        .collect::<String>(),
+                                ),
                                 suffix: None,
                                 span,
                             })),
@@ -438,7 +444,7 @@ pub fn to_wire(stream: &[TT], split: &mut dyn FnMut(u32, usize, usize) -> u32) -
                                 open: span,
                                 close: span,
                                 entire: span,
-                                stream: body,
+                                stream: Rc::new(body),
                             },
                             marks: flag,
                             capture: None,
@@ -467,7 +473,7 @@ pub fn to_wire(stream: &[TT], split: &mut dyn FnMut(u32, usize, usize) -> u32) -
                         open: *open,
                         close: *close,
                         entire: *entire,
-                        stream: to_wire(stream, split),
+                        stream: Rc::new(to_wire(stream, split)),
                     },
                     marks: open_flag | joint_mark(*close_spacing),
                     capture: *capture,
@@ -648,21 +654,21 @@ pub fn token_of(kind: TokenKind, text: &str) -> Option<Tok> {
         TokenKind::Punct(_) => Tok::Op(op(text)?),
         // Symbols are NFC, as rustc's lexer makes them.
         TokenKind::Ident => Tok::Ident {
-            sym: nfc_normalized(text).into_owned(),
+            sym: nfc_normalized(text).into(),
             raw: false,
             nt: false,
         },
         TokenKind::RawIdent => Tok::Ident {
-            sym: nfc_normalized(&text[2..]).into_owned(),
+            sym: nfc_normalized(&text[2..]).into(),
             raw: true,
             nt: false,
         },
         TokenKind::Lifetime => Tok::Lifetime {
-            sym: nfc_normalized(&text[1..]).into_owned(),
+            sym: nfc_normalized(&text[1..]).into(),
             raw: false,
         },
         TokenKind::RawLifetime => Tok::Lifetime {
-            sym: nfc_normalized(&text[3..]).into_owned(),
+            sym: nfc_normalized(&text[3..]).into(),
             raw: true,
         },
         TokenKind::OuterLineDoc | TokenKind::InnerLineDoc => Tok::Doc {
@@ -679,8 +685,8 @@ pub fn token_of(kind: TokenKind, text: &str) -> Option<Tok> {
             let (kind, symbol, suffix) = literal_parts(kind, text)?;
             Tok::Lit {
                 kind,
-                symbol: symbol.to_owned(),
-                suffix: suffix.map(str::to_owned),
+                symbol: symbol.into(),
+                suffix: suffix.map(Rc::from),
             }
         }
     })
@@ -787,7 +793,7 @@ pub fn spelling(tok: &Tok) -> String {
     match tok {
         Tok::Op(text) => (*text).to_owned(),
         Tok::Ident { sym, raw: true, .. } => format!("r#{sym}"),
-        Tok::Ident { sym, .. } => sym.clone(),
+        Tok::Ident { sym, .. } => sym.to_string(),
         Tok::Lifetime { sym, raw: true } => format!("'r#{sym}"),
         Tok::Lifetime { sym, .. } => format!("'{sym}"),
         Tok::Lit {

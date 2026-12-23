@@ -2,7 +2,7 @@
 //! entries, and the expansion of a target crate's invocations of them.
 //!
 //! urustc cannot load a macro crate into itself, so a macro crate becomes a
-//! host: the original `proc_macro` library, the macro crate, the course's
+//! host: the original `proc_macro` library, the macro crate, the compiler's
 //! bridge server and a generated harness, compiled in one whole-graph
 //! session. An interface session first expands the macro crate and writes
 //! its entries ([`interface`]) and the harness that registers them in
@@ -26,8 +26,13 @@ pub mod root;
 pub mod server;
 pub mod tokens;
 pub mod wire;
+#[cfg(test)]
+mod wire_tests;
 
 use std::path::PathBuf;
+
+/// The source of [`wire`], which the bridge's server has as its module.
+pub const WIRE: &str = include_str!("wire.rs");
 
 /// The procedural-macro options of one compilation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
