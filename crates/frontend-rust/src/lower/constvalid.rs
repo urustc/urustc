@@ -26,8 +26,6 @@
 //! may have initialized padding (a zeroed struct) is marked, and its
 //! absent bytes are zeros.
 
-use std::rc::Rc;
-
 use super::Lower;
 use super::consteval::{Base, CPlace, EResult, NO_LEN, POINTER_BYTES, Stop, Value, bits_of};
 use super::data::{MAX_WRITES, Target, Write};
@@ -131,7 +129,7 @@ impl Image {
     }
 
     fn window(&self, at: u64, size: u64) -> Vec<Write> {
-        super::image::window(&self.writes, true, at, size).unwrap_or_default()
+        super::image::window(&self.writes, at, size).unwrap_or_default()
     }
 }
 
@@ -186,10 +184,10 @@ impl Lower<'_> {
         if !(from || over) || self.typed_view(storage, offset, (t, NO_LEN)) {
             return Ok(stored);
         }
-        let mut out = Rc::unwrap_or_clone(stored);
+        let mut out = stored.into_writes();
         self.push_padding(t, &mut out)?;
         self.data.validity.run.padding |= over;
-        Ok(Rc::new(out))
+        Ok(Value::new(out))
     }
 
     /// Marks the run as making a mutable reference to raw place `p` as type
@@ -267,13 +265,13 @@ impl Lower<'_> {
     /// lead to, those into statics if `follow`.
     fn check_value(&mut self, def: u32, follow: bool) -> Checked {
         let ty = self.b.bodies[self.init_of[def as usize] as usize].result;
-        let mut writes = Vec::clone(&self.data.values[&def]);
+        let mut writes = self.data.values[&def].to_vec();
         writes.sort_unstable_by_key(|w| w.offset);
         let forged = self.data.validity.defs.get(&def).copied();
         let forged = forged.unwrap_or_default();
         let image = Image {
             special: writes.iter().any(special),
-            writes: Rc::new(writes),
+            writes: Value::new(writes),
             padded: None,
             full: forged.values,
             cyclic: false,
@@ -322,7 +320,7 @@ impl Lower<'_> {
             &Target::Static(def) => (self.static_ty(def), self.forged_target(target)),
             Target::Text(bytes) => {
                 return Some(Image {
-                    writes: Rc::new(super::consteval::byte_writes(bytes)),
+                    writes: Value::new(super::consteval::byte_writes(bytes)),
                     special: false,
                     padded: None,
                     full: true,
@@ -369,26 +367,17 @@ impl Lower<'_> {
     }
 
     /// The writes of target `t`, an object or a static with a value, by
-    /// offset: sorted once.
-    fn sorted_value(&mut self, t: u32) -> Option<Value> {
+    /// offset.
+    fn sorted_value(&self, t: u32) -> Option<Value> {
         let value = match &self.data.targets[t as usize] {
             Target::Object(value, _) => value,
             Target::Static(def) => self.data.values.get(def)?,
             _ => return None,
         };
-        let mut value = Rc::clone(value);
-        if !self.is_sorted(t, &value) {
-            Rc::make_mut(&mut value).sort_unstable_by_key(|w| w.offset);
-            match &mut self.data.targets[t as usize] {
-                Target::Object(held, _) => *held = Rc::clone(&value),
-                &mut Target::Static(def) => {
-                    self.data.values.insert(def, Rc::clone(&value));
-                }
-                _ => {}
-            }
-            self.data.sorted.insert(t, true);
-        }
-        Some(value)
+        Some(match self.data.writable.contains_key(&t) {
+            true => value.clone(),
+            false => value.sorted().clone(),
+        })
     }
 
     /// Checks the references into statics that had no value when a value
@@ -793,7 +782,7 @@ impl Lower<'_> {
         }
         let size = layouts.get(layout.tag).size;
         let tag = at + u64::from(layout.tag_offset);
-        let tag = super::image::window(writes, true, tag, size)?;
+        let tag = super::image::window(writes, tag, size)?;
         if layout.flags & NULL_CARRIER != 0 {
             return Some(self.carried_variant(layout.tag, &tag, layouts.carrier(t)?));
         }
@@ -975,7 +964,7 @@ impl Lower<'_> {
         if runs.is_empty() {
             return read;
         }
-        let mut read = Rc::unwrap_or_clone(read);
+        let mut read = read.into_writes();
         read.sort_unstable_by_key(|w| w.offset);
         let held = read.len();
         for (from, to) in runs {
@@ -986,6 +975,6 @@ impl Lower<'_> {
                 read.push(Write::uninit(at, bytes));
             }
         }
-        Rc::new(read)
+        Value::new(read)
     }
 }

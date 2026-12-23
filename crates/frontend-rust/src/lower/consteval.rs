@@ -25,8 +25,6 @@
 //! constant or static is not evaluated yet stops with [`Stop::Need`] so
 //! the caller evaluates it first and resumes.
 
-use std::rc::Rc;
-
 use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::machine::Slot;
@@ -40,8 +38,7 @@ use crate::types::compactlayout::Carrier;
 use crate::types::layout::NULL_CARRIER;
 use crate::types::ty::{self, List, TyId, TyKind};
 
-/// A constant value, shared by the constants and objects that hold it.
-pub(super) type Value = Rc<Vec<Write>>;
+pub(super) use super::constvalue::Value;
 
 /// The length of a place that is not a slice or `str`.
 pub(super) const NO_LEN: u64 = u64::MAX;
@@ -222,7 +219,7 @@ impl Lower<'_> {
                 }
             }
         }
-        Ok(Rc::clone(&e.vals[&root]))
+        Ok(Value::clone(&e.vals[&root]))
     }
 
     /// The values and projections `node` is computed from.
@@ -373,7 +370,7 @@ impl Lower<'_> {
                         .iter()
                         .find(|w| w.offset == 8)
                         .map_or(0, |w| w.bits);
-                    return Ok(Rc::new(write(len, 8)));
+                    return Ok(Value::new(write(len, 8)));
                 }
                 // A promotable `const fn`'s call runs its body.
                 if !self.is_ctor(def) && self.typed.is_promotable(self.k, def) {
@@ -508,13 +505,13 @@ impl Lower<'_> {
             }
             _ => return Err(Stop::Unsupported),
         };
-        Ok(Rc::new(out))
+        Ok(Value::new(out))
     }
 
     /// An aggregate's writes (a packed field's relocation may sit at an
     /// unaligned offset: the entry stores it).
     fn ev_aggregate(&self, t: TyId, variant: u32, parts: &[Value]) -> EResult<Vec<Write>> {
-        let slices: Vec<&[Write]> = parts.iter().map(|p| p.as_slice()).collect();
+        let slices: Vec<&[Write]> = parts.iter().map(|p| &p[..]).collect();
         self.aggregate_writes(t, variant, &slices)
             .ok_or(Stop::Unsupported)
     }
@@ -750,16 +747,24 @@ impl Lower<'_> {
 
     /// The `size` bytes of value at place `p`.
     pub(super) fn ev_read(&mut self, e: &Eval, p: CPlace, size: u64) -> EResult<Value> {
-        let (whole, sorted) = match e.base(p.base) {
-            Base::Temp(t) => (e.vals.get(&t).cloned().ok_or(Stop::Unsupported)?, false),
+        let mut in_order = false;
+        let whole = match e.base(p.base) {
+            Base::Temp(t) => e.vals.get(&t).cloned().ok_or(Stop::Unsupported)?,
             Base::Target(t) if self.expired(t) => return Err(Stop::Fault(EXPIRED)),
             Base::Target(t) => {
-                if let Target::Static(def) = self.data.targets[t as usize] {
-                    self.forged_by(def);
+                match &self.data.targets[t as usize] {
+                    &Target::Static(def) => self.forged_by(def),
+                    // A loop over a text's bytes reads them one by one.
+                    Target::Text(bytes) => {
+                        let at = |offset: u64| offset.min(bytes.len() as u64) as usize;
+                        let read = at(p.offset)..at(p.offset.saturating_add(size));
+                        return Ok(Value::new(byte_writes(&bytes[read])));
+                    }
+                    _ => {}
                 }
-                let value = self.target_value(t)?;
-                let sorted = self.is_sorted(t, &value);
-                (value, sorted)
+                // An object a reference writes keeps its writes sorted.
+                in_order = self.data.writable.contains_key(&t);
+                self.target_value(t)?
             }
             Base::Local(l) => return self.read_local(e, l, p.offset, size),
             // An address has no bytes to read.
@@ -768,20 +773,11 @@ impl Lower<'_> {
         if p.offset == 0 && whole.iter().all(|w| w.offset + w.width() <= size) {
             return Ok(whole);
         }
-        let read = super::image::window(&whole, sorted, p.offset, size)
-            .ok_or(Stop::Fault(POINTER_BYTES))?;
-        Ok(Rc::new(read))
-    }
-
-    /// Whether the writes of target `t`'s value are sorted by offset,
-    /// without overlap.
-    pub(super) fn is_sorted(&mut self, t: u32, value: &[Write]) -> bool {
-        self.data.writable.contains_key(&t)
-            || *(self.data.sorted.entry(t)).or_insert_with(|| {
-                value
-                    .windows(2)
-                    .all(|w| w[0].offset + w[0].width() <= w[1].offset)
-            })
+        let read = match in_order {
+            true => super::image::window(&whole, p.offset, size),
+            false => whole.window(p.offset, size),
+        };
+        read.map(Value::new).ok_or(Stop::Fault(POINTER_BYTES))
     }
 
     /// Rejects a scalar read of uninitialized bytes or of a pointer's
@@ -840,8 +836,8 @@ impl Lower<'_> {
                 Err(Stop::StaticOnly(INTERIOR))
             }
             Target::Static(def) => self.data.values.get(def).cloned().ok_or(Stop::Need(*def)),
-            Target::Object(value, _) => Ok(Rc::clone(value)),
-            Target::Text(bytes) => Ok(Rc::new(byte_writes(bytes))),
+            Target::Object(value, _) => Ok(Value::clone(value)),
+            Target::Text(bytes) => Ok(Value::new(byte_writes(bytes))),
             Target::Function(_) | Target::Table(..) => Err(Stop::Unsupported),
         }
     }
@@ -895,9 +891,9 @@ impl Lower<'_> {
                 // storage with an `UnsafeCell`, is storage its reference
                 // writes.
                 if self.mutable_pointer(t) || shared && self.holds_cell(place_ty, p.len) {
-                    let mut writes = Vec::clone(&value);
+                    let mut writes = value.to_vec();
                     writes.sort_unstable_by_key(|w| w.offset);
-                    let target = self.target(Target::Object(Rc::new(writes), temp_ty));
+                    let target = self.target(Target::Object(Value::new(writes), temp_ty));
                     self.make_writable(target);
                     (target, p.offset)
                 } else {
@@ -1292,11 +1288,11 @@ impl Lower<'_> {
             .of_ty(&self.typed.types, t)
             .is_some_and(|a| adts.adts[a as usize].is_enum);
         if !is_enum {
-            return Ok(Rc::new(write(0, bytes)));
+            return Ok(Value::new(write(0, bytes)));
         }
         let layout = *self.typed.layouts.get(t);
         let tag = match layout.tag {
-            NONE => Rc::default(),
+            NONE => Value::default(),
             tag => {
                 let at = CPlace {
                     offset: p.offset + u64::from(layout.tag_offset),
@@ -1306,7 +1302,7 @@ impl Lower<'_> {
             }
         };
         let discr = self.tag_discriminant(t, &tag)?;
-        Ok(Rc::new(write(discr & mask(bytes), bytes)))
+        Ok(Value::new(write(discr & mask(bytes), bytes)))
     }
 
     /// The length an unsizing conversion of thin reference or raw

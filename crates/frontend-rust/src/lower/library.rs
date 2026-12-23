@@ -245,10 +245,7 @@ impl Lower<'_> {
     /// The value of published primitive constant `def` (`u8::MAX`): its
     /// bits in the primitive's width; of an imported constant or static,
     /// its provider's.
-    pub(super) fn primitive_value(
-        &mut self,
-        def: u32,
-    ) -> Option<std::rc::Rc<Vec<super::data::Write>>> {
+    pub(super) fn primitive_value(&mut self, def: u32) -> Option<super::consteval::Value> {
         // An imported static's value is its packed leaves, laid out
         // here; the typer read it first, so it has one. A pointer leaf
         // (version 32) is a shared reference into its target static.
@@ -305,7 +302,7 @@ impl Lower<'_> {
                 );
             }
             writes.sort_unstable_by_key(|w| w.offset);
-            return Some(std::rc::Rc::new(writes));
+            return Some(super::consteval::Value::new(writes));
         }
         // An imported constant's value is its provider's image.
         if let Some((
@@ -321,13 +318,15 @@ impl Lower<'_> {
                 0 => Vec::new(),
                 len => super::consteval::write(u128::from_le_bytes(word), len as u32),
             };
-            return Some(std::rc::Rc::new(writes));
+            return Some(super::consteval::Value::new(writes));
         }
         let (index, min) = self.k.primitive_const_index(def)?;
         let ty = crate::types::ty::prim(index as u32);
         let bits = crate::types::library::max_bits(ty, min)?;
         let bytes = crate::types::library::const_bytes(ty);
-        Some(std::rc::Rc::new(super::consteval::write(bits, bytes)))
+        Some(super::consteval::Value::new(super::consteval::write(
+            bits, bytes,
+        )))
     }
 
     /// Lowers library instance `i` (`<[T]>::len`, a compound assignment

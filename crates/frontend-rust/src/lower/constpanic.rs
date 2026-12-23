@@ -40,8 +40,8 @@ impl Lower<'_> {
                     return None;
                 };
                 let size = self.typed.layouts.get(referent).size;
-                let inner = super::image::window(whole, false, addend, size)?;
-                self.panic_text(referent, &std::rc::Rc::new(inner))
+                let inner = whole.window(addend, size)?;
+                self.panic_text(referent, &Value::new(inner))
             }
             // The text's address, and twice its length and one more in
             // place of the address of arguments (`Arguments::from_str`).

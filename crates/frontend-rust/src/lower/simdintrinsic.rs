@@ -507,7 +507,7 @@ impl Lower<'_> {
                 }
                 Rvalue::Constant(def) if !self.suppressed_inline(def) => {
                     self.evaluate(def)?;
-                    let value = std::rc::Rc::clone(&self.data.values[&def]);
+                    let value = super::consteval::Value::clone(&self.data.values[&def]);
                     let view = super::constsimd::LaneView::of(&value);
                     let shape = super::constsimd::Shape {
                         elem: ty::U32,

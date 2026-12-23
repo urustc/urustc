@@ -42,19 +42,14 @@ fn piece(w: &Write, from: u64, to: u64, out: &mut Vec<Write>) -> Option<()> {
     Some(())
 }
 
-/// Bytes `[offset, offset + size)` of `writes` (sorted by offset when
-/// `sorted`), relative to `offset`; `None` when it cuts a relocation.
-pub(super) fn window(writes: &[Write], sorted: bool, offset: u64, size: u64) -> Option<Vec<Write>> {
+/// Bytes `[offset, offset + size)` of sorted `writes`, relative to
+/// `offset`; `None` when it cuts a relocation.
+pub(super) fn window(writes: &[Write], offset: u64, size: u64) -> Option<Vec<Write>> {
     let end = offset + size;
-    let candidates = if sorted {
-        let lo = writes.partition_point(|w| w.offset < offset);
-        let hi = writes.partition_point(|w| w.offset < end);
-        &writes[lo.saturating_sub(1)..hi]
-    } else {
-        writes
-    };
+    let lo = writes.partition_point(|w| w.offset < offset);
+    let hi = writes.partition_point(|w| w.offset < end);
     let mut out = Vec::new();
-    for w in candidates {
+    for w in &writes[lo.saturating_sub(1)..hi] {
         let (from, to) = (w.offset.max(offset), (w.offset + w.width()).min(end));
         if from < to {
             piece(w, from, to, &mut out)?;
@@ -164,19 +159,16 @@ mod tests {
     fn narrow_store_keeps_the_wide_scalars_other_bytes() {
         let mut writes = vec![scalar(0, 4, 0x1234_5678)];
         splice(&mut writes, 0, 1, &[scalar(0, 1, 5)]).expect("no relocation");
-        let read = window(&writes, true, 0, 4).expect("no relocation");
+        let read = window(&writes, 0, 4).expect("no relocation");
         assert_eq!(scalar_bits(&read), Some(0x1234_5605));
     }
 
     #[test]
     fn wide_read_of_a_narrow_field_sees_its_uninitialized_tail() {
         let writes = vec![scalar(0, 1, 7), Write::uninit(1, 7)];
-        let read = window(&writes, true, 4, 4).expect("no relocation");
+        let read = window(&writes, 4, 4).expect("no relocation");
         assert_eq!(scalar_bits(&read), None);
-        assert_eq!(
-            scalar_bits(&window(&writes, false, 0, 1).expect("bytes")),
-            Some(7)
-        );
+        assert_eq!(scalar_bits(&window(&writes, 0, 1).expect("bytes")), Some(7));
     }
 
     #[test]
@@ -186,7 +178,7 @@ mod tests {
         splice(&mut writes, 0, 4, &[]).expect("a fragment");
         assert_eq!(writes.len(), 1);
         assert_eq!(writes[0].pointer_bytes(), Some((4, 4)));
-        let low = window(&[pointer], true, 0, 4).expect("a fragment");
+        let low = window(&[pointer], 0, 4).expect("a fragment");
         splice(&mut writes, 0, 4, &low).expect("joined");
         assert_eq!(writes.len(), 1);
         assert_eq!(writes[0].target(), Some((3, 16)));
@@ -196,8 +188,8 @@ mod tests {
     fn swapped_halves_stay_fragments() {
         let pointer = Write::reloc(0, 3, 16);
         let (low, high) = (
-            window(&[pointer], true, 0, 4).expect("low"),
-            window(&[pointer], true, 4, 4).expect("high"),
+            window(&[pointer], 0, 4).expect("low"),
+            window(&[pointer], 4, 4).expect("high"),
         );
         let mut writes = Vec::new();
         splice(&mut writes, 0, 4, &high).expect("stored");

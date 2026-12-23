@@ -8,8 +8,6 @@
 //! field or element of the temporary (rustc validates only the
 //! candidate's base) forms those projections over the data global.
 
-use std::rc::Rc;
-
 use super::aggr::{Addr, At};
 use super::func::Frame;
 use super::{LResult, Lower};
@@ -66,14 +64,14 @@ impl Lower<'_> {
         // A zero-sized value's backing holds nothing to evaluate (its
         // operands still ran for their effects).
         let writes = if layout.size == 0 {
-            Rc::new(Vec::new())
+            super::consteval::Value::default()
         } else {
             match self.promoted_value(frame, t)? {
                 Some(writes) => writes,
                 None => return Ok(None),
             }
         };
-        Ok(Some(self.data_global(Vec::clone(&writes), ty)))
+        Ok(Some(self.data_global(writes.to_vec(), ty)))
     }
 
     /// The temporaries at the root of a promoted borrow's field and index

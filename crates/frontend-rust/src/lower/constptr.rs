@@ -30,8 +30,6 @@
 //! in sixteen-byte scalars. Each costs the writes it moves plus a binary
 //! search in the destination.
 
-use std::rc::Rc;
-
 use super::Lower;
 use super::consteval::{Base, CPlace, EResult, Eval, Stop, Value, bits_of};
 use super::data::{MAX_WRITES, Permit, Target, Write};
@@ -88,7 +86,7 @@ impl Lower<'_> {
         let layout = self.typed.layouts.get(pointee);
         let (size, align) = (layout.size, u64::from(layout.align));
         let first = pointer(&get(0)?);
-        let unit = Rc::default();
+        let unit = Value::default();
         match k {
             PTR_READ | PTR_READ_UNALIGNED => {
                 let need = if k == PTR_READ { align } else { 1 };
@@ -150,7 +148,7 @@ impl Lower<'_> {
                     return Ok(unit);
                 }
                 self.access(first, bytes, COUNTED_BOUNDS)?;
-                let stored = Rc::new(self.fill(pointee, byte, bytes)?);
+                let stored = Value::new(self.fill(pointee, byte, bytes)?);
                 self.write_through(first, bytes, (UNIT, stored))?;
                 Ok(unit)
             }
@@ -217,7 +215,7 @@ impl Lower<'_> {
         self.forge_view();
         match self.access(p, size, ACCESS_BOUNDS)? {
             Some(place) => self.ev_read(e, place, size),
-            None => Ok(Rc::default()),
+            None => Ok(Value::default()),
         }
     }
 
@@ -232,7 +230,7 @@ impl Lower<'_> {
     ) -> EResult<()> {
         let p = moved(pointer(ptr), offset);
         self.access(p, size, ACCESS_BOUNDS)?;
-        self.write_through(p, size, (UNIT, Rc::new(stored)))
+        self.write_through(p, size, (UNIT, Value::new(stored)))
     }
 
     /// Faults with `message` unless pointer `p` is aligned to `need`.
@@ -376,7 +374,7 @@ impl Lower<'_> {
         let Target::Object(value, _) = &mut self.data.targets[target as usize] else {
             return Err(Stop::Unsupported);
         };
-        super::image::splice(Rc::make_mut(value), addend, size, &stored).ok_or(Stop::Unsupported)
+        super::image::splice(value.writes_mut(), addend, size, &stored).ok_or(Stop::Unsupported)
     }
 
     /// Refuses a store of `size` bytes at `offset` of object `t` through a

@@ -390,7 +390,7 @@ impl Lower<'_> {
             None => {
                 let value = self.location_value(file, node, true)?;
                 let target = self.target(Target::Object(
-                    std::rc::Rc::new(value),
+                    super::consteval::Value::new(value),
                     self.typed.callers.location,
                 ));
                 self.data.site_objects.insert((file, node), target);

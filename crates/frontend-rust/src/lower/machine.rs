@@ -39,8 +39,6 @@
 //! terminators. A fault (a limit, an overflow, an out-of-bounds index)
 //! is reported at the root of the body executing it.
 
-use std::rc::Rc;
-
 use super::constdrops::{Destroyed, Drops, Pending};
 use super::consteval::{Base, CPlace, EResult, EXPIRED, Eval, Stop, Value, bits_of};
 use super::constvalid::Forged;
@@ -408,7 +406,7 @@ impl Lower<'_> {
                 && let Some(value) = args.get(i as usize)
             {
                 let slot = Slot {
-                    value: Rc::clone(value),
+                    value: Value::clone(value),
                     sorted: false,
                 };
                 e.locals.insert(l as u32, slot);
@@ -430,10 +428,10 @@ impl Lower<'_> {
     /// `top` at its current node passes: its own, or its site's.
     fn machine_location(&mut self, top: &Activation) -> Result<Value, Halt> {
         if let Some(location) = &top.location {
-            return Ok(Rc::clone(location));
+            return Ok(Value::clone(location));
         }
         match self.location_pointer(top.e.frame.file, top.node) {
-            Ok(writes) => Ok(Rc::new(writes)),
+            Ok(writes) => Ok(Value::new(writes)),
             Err(message) => Err(self.halt(top.body, top.node, Stop::Fault(message))),
         }
     }
@@ -616,7 +614,7 @@ impl Lower<'_> {
                 let place_ty = self.place_type(top.e.frame, view.place);
                 let address = self.ev_address(&top.e, p, crate::types::ty::UNIT, place_ty)?;
                 let slot = Slot {
-                    value: Rc::new(address),
+                    value: Value::new(address),
                     sorted: true,
                 };
                 top.e.locals.insert(view.view, slot);
@@ -638,7 +636,7 @@ impl Lower<'_> {
             }
             Term::Return(value) => {
                 let value = top.e.vals.get(&value).ok_or(Stop::Unsupported)?;
-                return Ok(Flow::Return(Rc::clone(value)));
+                return Ok(Flow::Return(Value::clone(value)));
             }
             Term::Unreachable
             | Term::Open
@@ -676,7 +674,7 @@ impl Lower<'_> {
             && self.mono.drop_glue.contains_key(&(at as u32))
             && let Some(pointer) = self.arg_list(args).first().and_then(|o| e.vals.get(o))
         {
-            return Ok(Some(Callee::Glue(at as u32, Rc::clone(pointer))));
+            return Ok(Some(Callee::Glue(at as u32, Value::clone(pointer))));
         }
         let body = self.sym_body(at, item);
         // `const_eval_select` runs its compile-time function; a
@@ -769,10 +767,10 @@ impl Lower<'_> {
                     .get(self.b.locals[e.frame.locals + l as usize].ty)
                     .size;
                 let slot = e.locals.entry(l).or_insert_with(|| Slot {
-                    value: Rc::new(uninitialized(local_size)),
+                    value: Value::new(uninitialized(local_size)),
                     sorted: true,
                 });
-                let writes = Rc::make_mut(&mut slot.value);
+                let writes = slot.value.writes_mut();
                 if !slot.sorted {
                     writes.sort_unstable_by_key(|w| w.offset);
                     slot.sorted = true;
@@ -794,7 +792,7 @@ impl Lower<'_> {
                     stored = self.forge_store((t, p.offset), ty, stored)?;
                 }
                 match &mut self.data.targets[t as usize] {
-                    Target::Object(value, _) => Rc::make_mut(value),
+                    Target::Object(value, _) => value.writes_mut(),
                     _ => return Err(Stop::Unsupported),
                 }
             }
@@ -850,7 +848,7 @@ impl Lower<'_> {
             return false;
         };
         match (&self.data.targets[latest as usize], e.locals.get(&l)) {
-            (Target::Object(held, _), Some(slot)) => !Rc::ptr_eq(held, &slot.value),
+            (Target::Object(held, _), Some(slot)) => !held.is(&slot.value),
             _ => false,
         }
     }
@@ -868,11 +866,11 @@ impl Lower<'_> {
         }
         let local_ty = self.b.locals[e.frame.locals + l as usize].ty;
         let mut writes = match e.locals.remove(&l) {
-            Some(slot) => Rc::unwrap_or_clone(slot.value),
+            Some(slot) => slot.value.into_writes(),
             None => uninitialized(self.typed.layouts.get(local_ty).size),
         };
         writes.sort_unstable_by_key(|w| w.offset);
-        let target = self.target(Target::Object(Rc::new(writes), local_ty));
+        let target = self.target(Target::Object(Value::new(writes), local_ty));
         self.data.expiring.insert(target, ());
         self.make_writable(target);
         self.record_object(e, l, target);
@@ -1003,14 +1001,17 @@ impl Lower<'_> {
     /// first store).
     pub(super) fn read_local(&self, e: &Eval, l: u32, offset: u64, size: u64) -> EResult<Value> {
         let Some(slot) = e.locals.get(&l) else {
-            return Ok(Rc::default());
+            return Ok(Value::default());
         };
         let local_ty = self.b.locals[e.frame.locals + l as usize].ty;
         if offset == 0 && size >= self.typed.layouts.get(local_ty).size {
-            return Ok(Rc::clone(&slot.value));
+            return Ok(Value::clone(&slot.value));
         }
-        let read = super::image::window(&slot.value, slot.sorted, offset, size);
-        read.map(Rc::new)
+        let read = match slot.sorted {
+            true => super::image::window(&slot.value, offset, size),
+            false => slot.value.window(offset, size),
+        };
+        read.map(Value::new)
             .ok_or(Stop::Fault(super::consteval::POINTER_BYTES))
     }
 
@@ -1031,7 +1032,7 @@ impl Lower<'_> {
             .and_then(|objects| objects.last());
         if let Some(&t) = latest
             && let Target::Object(held, _) = &self.data.targets[t as usize]
-            && Rc::ptr_eq(held, &value)
+            && held.is(&value)
         {
             return Ok(t);
         }

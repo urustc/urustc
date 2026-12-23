@@ -38,7 +38,6 @@ use crate::names::library::{
 use crate::types::constintrinsic::algebraic;
 use crate::types::layout::INHABITED;
 use crate::types::ty::{TyId, TyKind};
-use std::rc::Rc;
 
 /// The reference's fault for a field ordinal past the variant's.
 const FIELD_BOUNDS: &str = "source offset_of field ordinal is out of bounds";
@@ -98,7 +97,7 @@ impl Lower<'_> {
                     e.vals.get(&b).ok_or(Stop::Unsupported)?,
                 );
                 let known = self.guaranteed_cmp(a, b)?;
-                return Ok(Rc::new(write(u128::from(known), 1)));
+                return Ok(Value::new(write(u128::from(known), 1)));
             }
             // The enum behind the reference's tag (`mem::discriminant`).
             ("discriminant_value", &[p]) => {
@@ -115,7 +114,7 @@ impl Lower<'_> {
                 let p = e.vals.get(&p).ok_or(Stop::Unsupported)?;
                 let (size, align) = self.ev_value_shape(t.ok_or(Stop::Unsupported)?, p)?;
                 let value = if name == "size_of_val" { size } else { align };
-                return Ok(Rc::new(write(u128::from(value), 8)));
+                return Ok(Value::new(write(u128::from(value), 8)));
             }
             // The lane kernels ([`super::constsimd`]).
             (n, _) if n.starts_with("simd_") => {
@@ -140,14 +139,14 @@ impl Lower<'_> {
         if let (Some(op), &[t], &[x, y]) = (algebraic(name), &targs[..], &args[..]) {
             let bytes = float_bytes(t).ok_or(Stop::Unsupported)?;
             let value = float_binary(op, bytes, x, y, bytes);
-            return value.map(Rc::new).ok_or(Stop::Unsupported);
+            return value.map(Value::new).ok_or(Stop::Unsupported);
         }
         if let Some((bits, bytes)) = super::floatintrinsic::const_float(name, &targs, &args) {
-            return Ok(Rc::new(write(bits, bytes)));
+            return Ok(Value::new(write(bits, bytes)));
         }
         match (name, targs.as_slice(), args.as_slice()) {
-            ("overflow_checks", [], []) => Ok(Rc::new(write(1, 1))),
-            ("offset_of", &[t], &[variant, field]) => Ok(Rc::new(write(
+            ("overflow_checks", [], []) => Ok(Value::new(write(1, 1))),
+            ("offset_of", &[t], &[variant, field]) => Ok(Value::new(write(
                 u128::from(self.field_offset(t, variant, field)?),
                 8,
             ))),
@@ -164,7 +163,7 @@ impl Lower<'_> {
                     "ctlz" => x.leading_zeros() - (128 - width),
                     _ => x.trailing_zeros().min(width),
                 };
-                Ok(Rc::new(write(u128::from(count), 4)))
+                Ok(Value::new(write(u128::from(count), 4)))
             }
             // A validity assertion of an inhabited type holds
             // (`mem::zeroed`); an uninhabited one's is outside the
@@ -173,7 +172,7 @@ impl Lower<'_> {
                 "assert_zero_valid" | "assert_mem_uninitialized_valid" | "assert_inhabited",
                 &[t],
                 &[],
-            ) if self.typed.layouts.get(t).flags & INHABITED != 0 => Ok(Rc::new(Vec::new())),
+            ) if self.typed.layouts.get(t).flags & INHABITED != 0 => Ok(Value::new(Vec::new())),
             // A vector of one scalar lane value (core's `Simd::splat`
             // constants).
             ("simd_splat", &[v, lane], &[x]) => {
@@ -185,7 +184,7 @@ impl Lower<'_> {
                     return Err(Stop::Unsupported);
                 }
                 let lanes = (0..size / width).filter(|_| x != 0);
-                Ok(Rc::new(
+                Ok(Value::new(
                     lanes
                         .map(|i| Write {
                             offset: i * width,
@@ -202,7 +201,7 @@ impl Lower<'_> {
                 let text = self.target(Target::Text(name.into()));
                 let mut out = vec![Write::reloc(0, text, 0)];
                 push_len(&mut out, len);
-                Ok(Rc::new(out))
+                Ok(Value::new(out))
             }
             // A type's identity as `TypeId`'s two words
             // ([`super::typename`]).
@@ -216,7 +215,7 @@ impl Lower<'_> {
                 let words = [(0, bits as u64), (8, (bits >> 64) as u64)]
                     .into_iter()
                     .filter(|w| w.1 != 0);
-                Ok(Rc::new(
+                Ok(Value::new(
                     words
                         .map(|(offset, w)| Write {
                             offset,
@@ -230,7 +229,7 @@ impl Lower<'_> {
             // inline constant, hashbrown's `T::NEEDS_DROP`).
             ("needs_drop", &[t], &[]) => {
                 let needs = self.type_needs_drop(t).ok_or(Stop::Unsupported)?;
-                Ok(Rc::new(write(u128::from(needs), 1)))
+                Ok(Value::new(write(u128::from(needs), 1)))
             }
             // A sized type's size and alignment (`SizedTypeProperties`).
             ("size_of" | "align_of", &[t], &[]) => {
@@ -243,7 +242,7 @@ impl Lower<'_> {
                 } else {
                     u64::from(layout.align)
                 };
-                Ok(Rc::new(write(u128::from(value), 8)))
+                Ok(Value::new(write(u128::from(value), 8)))
             }
             _ => Err(Stop::Unsupported),
         }
@@ -257,10 +256,10 @@ impl Lower<'_> {
         if erased(from) == erased(to) {
             return Ok(x);
         }
-        let mut out = Rc::unwrap_or_clone(x);
+        let mut out = x.into_writes();
         self.push_padding(from, &mut out)?;
         self.forge(to);
-        Ok(Rc::new(out))
+        Ok(Value::new(out))
     }
 
     /// Whether destroying a value of concrete type `t` runs code, as
@@ -319,11 +318,11 @@ impl Lower<'_> {
             return Err(Stop::Unsupported);
         };
         if self.typed.layouts.get(metadata).size == 0 {
-            return Ok(Rc::new(Vec::new()));
+            return Ok(Value::new(Vec::new()));
         }
         let value = e.vals.get(&ptr).ok_or(Stop::Unsupported)?;
         // (An empty slice's length may be unwritten.)
-        Ok(Rc::new(match value.iter().find(|w| w.offset == 8) {
+        Ok(Value::new(match value.iter().find(|w| w.offset == 8) {
             Some(&word) => vec![Write { offset: 0, ..word }],
             None => write(0, 8),
         }))
@@ -366,7 +365,7 @@ impl Lower<'_> {
                 bits: u128::from(delta),
             },
         };
-        Ok(Rc::new(match moved.bits {
+        Ok(Value::new(match moved.bits {
             0 if moved.bytes == 8 => Vec::new(),
             _ => vec![moved],
         }))
@@ -394,7 +393,7 @@ impl Lower<'_> {
             8 => Ok(data.clone()),
             16 => {
                 let words = data.iter().filter(|w| w.offset < 8).copied();
-                Ok(Rc::new(
+                Ok(Value::new(
                     words
                         .chain(meta.iter().map(|w| Write {
                             offset: w.offset + 8,

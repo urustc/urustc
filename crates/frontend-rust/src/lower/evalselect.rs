@@ -8,8 +8,6 @@
 //! function's after every other walk ([`crate::monomorphization`]), so only the
 //! machine's calls reach it.
 
-use std::rc::Rc;
-
 use super::aggr::Repr;
 use super::consteval::{EResult, Eval, POINTER_BYTES, Stop, Value};
 use super::func::Frame;
@@ -45,9 +43,10 @@ impl Lower<'_> {
         for (at, &field) in self.typed.types.list(items).iter().enumerate() {
             let offset = self.typed.layouts.offset(tuple_ty, at as u32);
             let size = self.typed.layouts.get(field).size;
-            let part = super::image::window(whole, false, offset, size)
+            let part = whole
+                .window(offset, size)
                 .ok_or(Stop::Fault(POINTER_BYTES))?;
-            fields.push(Rc::new(part));
+            fields.push(Value::new(part));
         }
         Ok((body as usize, fields))
     }

@@ -39,7 +39,6 @@ use crate::lowered::{BinOp, ConvOp, Operand, Ty};
 use crate::types::compactlayout::Carrier;
 use crate::types::layout::INHABITED;
 use crate::types::ty::{self, TyId};
-use std::rc::Rc;
 
 /// An `exact_div` whose division has a remainder.
 const INEXACT: &str = "constant exact division has a remainder";
@@ -85,7 +84,7 @@ impl Lower<'_> {
                     let offset = self.typed.layouts.offset(result, field);
                     out.extend(part.into_iter().map(|w| Write { offset, ..w }));
                 }
-                return Ok(Some(Rc::new(out)));
+                return Ok(Some(Value::new(out)));
             }
             ("unchecked_shl" | "unchecked_shr", &[x, y]) => {
                 let amount = match targs.get(1).and_then(|&u| self.int_shape(u)) {
@@ -124,7 +123,7 @@ impl Lower<'_> {
                 } else {
                     x.trailing_zeros()
                 };
-                return Ok(Some(Rc::new(write(u128::from(count), 4))));
+                return Ok(Some(Value::new(write(u128::from(count), 4))));
             }
             ("three_way_compare", &[x, y]) => {
                 let order = if signed {
@@ -132,7 +131,7 @@ impl Lower<'_> {
                 } else {
                     (x & int.mask).cmp(&(y & int.mask))
                 };
-                return Ok(Some(Rc::new(write(u128::from(order as i8 as u8), 1))));
+                return Ok(Some(Value::new(write(u128::from(order as i8 as u8), 1))));
             }
             ("disjoint_bitor", &[x, y]) => {
                 if x & y & int.mask != 0 {
@@ -142,7 +141,7 @@ impl Lower<'_> {
             }
             _ => return Ok(None),
         };
-        Ok(Some(Rc::new(write(out & int.mask, bytes))))
+        Ok(Some(Value::new(write(out & int.mask, bytes))))
     }
 }
 

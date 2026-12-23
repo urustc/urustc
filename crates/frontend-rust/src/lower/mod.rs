@@ -45,6 +45,7 @@ mod constptr;
 mod constsimd;
 mod constsimdlanes;
 mod constvalid;
+mod constvalue;
 mod ctor;
 mod data;
 mod declintrinsic;
@@ -615,7 +616,7 @@ pub fn lower_crate(
     // zero-length repeat's operand: empty.
     for (i, inline) in b.inlines.iter().enumerate() {
         if inline.suppressed {
-            let empty = std::rc::Rc::new(Vec::new());
+            let empty = constvalue::Value::default();
             lower.data.values.insert(first + i as u32, empty);
         }
     }

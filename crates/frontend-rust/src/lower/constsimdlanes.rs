@@ -40,8 +40,6 @@
 //!   `simd_expose_provenance` and `simd_with_exposed_provenance` keep each
 //!   lane's bytes.
 
-use std::rc::Rc;
-
 use super::Lower;
 use super::consteval::{EResult, Eval, Stop, Value, bits_of, mask, write};
 use super::constsimd::{LaneView, MEMORY_MASK, Shape, moved_lanes};
@@ -126,7 +124,7 @@ impl Lower<'_> {
                 for k in 0..x.count {
                     bits |= u128::from(v.mask(x, k, BITMASK_LANE)?) << k;
                 }
-                Rc::new(write(bits, bytes as u32))
+                Value::new(write(bits, bytes as u32))
             }
             (_, [v, seed]) if name.ends_with("_ordered") => {
                 self.ev_fold(name, (x, result), v, Some(seed))?
@@ -167,7 +165,7 @@ impl Lower<'_> {
                 }
                 let all = name == "simd_reduce_all";
                 let truth = if all { set == x.count } else { set != 0 };
-                return Ok(Rc::new(write(u128::from(truth), 1)));
+                return Ok(Value::new(write(u128::from(truth), 1)));
             }
             _ => return Err(Stop::Unsupported),
         };
@@ -194,7 +192,7 @@ impl Lower<'_> {
             };
         }
         let bytes = self.typed.layouts.get(result).size as u32;
-        Ok(Rc::new(write(acc & mask(bytes), bytes)))
+        Ok(Value::new(write(acc & mask(bytes), bytes)))
     }
 
     /// The lane maps over vectors of `x`'s lanes: saturation, bit kernels,
@@ -294,7 +292,7 @@ impl Lower<'_> {
                             self.ev_write_lane(&ptr, 0, x.size, own)?;
                             continue;
                         }
-                        (false, _) => Rc::new(own),
+                        (false, _) => Value::new(own),
                     };
                     out.extend(lane.iter().map(|w| Write {
                         offset: w.offset + k * x.size,
@@ -302,8 +300,8 @@ impl Lower<'_> {
                     }));
                 }
                 match name {
-                    "simd_gather" => Rc::new(out),
-                    _ => Rc::default(),
+                    "simd_gather" => Value::new(out),
+                    _ => Value::default(),
                 }
             }
             ("simd_arith_offset", &[t, u], [pointers, offsets]) => {
@@ -317,19 +315,19 @@ impl Lower<'_> {
                 for k in 0..x.count {
                     let ptr = pointers.window(x, k)?;
                     let count = offsets.bits(o, k)? as u64;
-                    let moved = self.ev_offset(pointee, &Rc::new(ptr), count)?;
+                    let moved = self.ev_offset(pointee, &Value::new(ptr), count)?;
                     out.extend(moved.iter().map(|w| Write {
                         offset: w.offset + k * x.size,
                         ..*w
                     }));
                 }
-                Rc::new(out)
+                Value::new(out)
             }
             (
                 "simd_cast_ptr" | "simd_expose_provenance" | "simd_with_exposed_provenance",
                 _,
                 [v],
-            ) => Rc::clone(v),
+            ) => Value::clone(v),
             _ => return Ok(None),
         };
         Ok(Some(value))

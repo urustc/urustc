@@ -48,7 +48,6 @@ use crate::syntax::NodeId;
 use crate::types::layout::NULL_CARRIER;
 use crate::types::ty::{TyId, TyKind};
 use crate::types::{Bits, Scalar};
-use std::rc::Rc;
 
 const CYCLE: &str = "cycle in enum discriminant or constant dependencies";
 
@@ -301,11 +300,6 @@ pub struct Data {
     /// The objects a mutable static's value reaches through mutable
     /// pointers ([`Lower::keep_mutable`]).
     mutable_memory: crate::names::FxSet<u32>,
-    /// Per read-only target read so far, whether its value's writes are
-    /// sorted by offset without overlap (an immutable value, so a read
-    /// windows it by binary search: a constant indexing a large static
-    /// costs no scan of its image).
-    pub(super) sorted: FxMap<u32, bool>,
     /// Per target, an object's global ([`NONE`] before; statics and texts
     /// are found by identity).
     object_global: Vec<u32>,
@@ -404,9 +398,9 @@ impl Lower<'_> {
             Repr::Obj { size, align, .. } => (size, align),
             Repr::Scalar(ty) => {
                 self.evaluate(def)?;
-                let value = Rc::clone(&self.data.values[&def]);
+                let value = Value::clone(&self.data.values[&def]);
                 // A procedure's address is its symbol's.
-                if let [w] = value.as_slice()
+                if let [w] = &value[..]
                     && let Some((target, 0)) = w.target()
                     && let Target::Function(callee) = self.data.targets[target as usize]
                 {
@@ -489,7 +483,7 @@ impl Lower<'_> {
             return self.foreign_global(def);
         }
         self.evaluate(def)?;
-        let writes = Vec::clone(&self.data.values[&def]);
+        let writes = self.data.values[&def].to_vec();
         let t = self.b.bodies[self.init_of[def as usize] as usize].result;
         if self.static_mutable(def) {
             self.keep_mutable(&writes);
@@ -880,7 +874,7 @@ impl Lower<'_> {
                 continue;
             };
             if self.data.mutable_memory.insert(t) {
-                let value = std::rc::Rc::clone(value);
+                let value = Value::clone(value);
                 self.keep_mutable(&value);
             }
             let global = self.data.object_global[t as usize];
@@ -902,7 +896,7 @@ impl Lower<'_> {
                 self.text_global(&bytes)
             }
             Target::Object(value, ty) => {
-                let (writes, ty) = (Vec::clone(value), *ty);
+                let (writes, ty) = (value.to_vec(), *ty);
                 let global = self.data_global(writes, ty);
                 self.data.object_global[t as usize] = global;
                 if self.data.mutable_memory.contains(&t) {

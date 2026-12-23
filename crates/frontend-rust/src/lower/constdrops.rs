@@ -13,8 +13,6 @@
 //! An object's destructor (through its table), a `Box`'s and a packed
 //! field's are outside the machine.
 
-use std::rc::Rc;
-
 use super::Lower;
 use super::consteval::{Base, CPlace, EResult, Eval, NO_LEN, Raw, Stop, Value, push_len};
 use super::data::{Permit, Target, Write};
@@ -169,7 +167,7 @@ impl Lower<'_> {
         &self,
         drops: &mut Drops,
         callee: u32,
-        value: &[Write],
+        value: &Value,
     ) -> EResult<()> {
         let at = referent(value);
         let Some(&(recipe, _)) = self.mono.slice_glue.get(&callee) else {
@@ -182,7 +180,7 @@ impl Lower<'_> {
             }
             return Ok(());
         };
-        let len = super::image::window(value, false, 8, 8).ok_or(Stop::Unsupported)?;
+        let len = value.window(8, 8).ok_or(Stop::Unsupported)?;
         let len = super::consteval::bits_of(&len) as u64;
         drops
             .queue
@@ -349,9 +347,9 @@ impl Lower<'_> {
             return Ok(());
         }
         let value = e.vals.get(&v).ok_or(Stop::Unsupported)?;
-        let mut writes = Vec::clone(value);
+        let mut writes = value.to_vec();
         writes.sort_unstable_by_key(|w| w.offset);
-        let target = self.target(Target::Object(Rc::new(writes), ty));
+        let target = self.target(Target::Object(Value::new(writes), ty));
         self.make_writable(target);
         e.temporaries.insert(v, target);
         Ok(())
@@ -403,5 +401,5 @@ fn address(p: CPlace) -> Value {
     if p.len != NO_LEN {
         push_len(&mut out, p.len);
     }
-    Rc::new(out)
+    Value::new(out)
 }

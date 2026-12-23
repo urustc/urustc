@@ -47,7 +47,6 @@
 //! its relocation. [`super::constsimdlanes`] has the other kernels.
 
 use std::borrow::Cow;
-use std::rc::Rc;
 
 use super::Lower;
 use super::consteval::{EResult, Eval, Stop, Value, bits_of, mask, write};
@@ -100,7 +99,7 @@ impl Lower<'_> {
             }
             ("simd_extract" | "simd_extract_dyn", [v, i], _) => {
                 let k = lane_index(x, i)?;
-                Rc::new(LaneView::of(v).window(x, k)?)
+                Value::new(LaneView::of(v).window(x, k)?)
             }
             ("simd_insert" | "simd_insert_dyn", [v, i, lane], _) => {
                 let k = lane_index(x, i)?;
@@ -203,20 +202,20 @@ impl Lower<'_> {
                     self.ev_write_lane(p, k * size, size, v.window(t_shape, k)?)?;
                 }
             }
-            return Ok(Rc::default());
+            return Ok(Value::default());
         }
         let mut out = Vec::new();
         for k in 0..t_shape.count {
             let lane = match k < x.count && m.mask(x, k, MEMORY_MASK)? {
                 true => self.ev_read_lane(e, p, k * size, size)?,
-                false => Rc::new(v.window(t_shape, k)?),
+                false => Value::new(v.window(t_shape, k)?),
             };
             out.extend(lane.iter().map(|w| Write {
                 offset: w.offset + k * size,
                 ..*w
             }));
         }
-        Ok(Rc::new(out))
+        Ok(Value::new(out))
     }
 
     /// The discriminant of constant `SimdAlign` argument `t`.
@@ -271,7 +270,7 @@ impl Lower<'_> {
                 });
             }
         }
-        Ok(Rc::new(out))
+        Ok(Value::new(out))
     }
 
     /// The `as` cast kind between lane types `from` and `to`.
@@ -345,14 +344,14 @@ impl<'v> LaneView<'v> {
     /// The bytes of lane `k` of `shape`'s lanes, relative to the lane (a
     /// pointer lane's relocation kept).
     pub(super) fn window(&self, shape: Shape, k: u64) -> EResult<Vec<Write>> {
-        let read = super::image::window(&self.0, true, k * shape.size, shape.size);
+        let read = super::image::window(&self.0, k * shape.size, shape.size);
         read.ok_or(Stop::Unsupported)
     }
 
     /// The bits of lane `k` of `shape`'s lanes; pointer bytes are the
     /// fault.
     pub(super) fn bits(&self, shape: Shape, k: u64) -> EResult<u128> {
-        let read = super::image::window(&self.0, true, k * shape.size, shape.size);
+        let read = super::image::window(&self.0, k * shape.size, shape.size);
         let pointer = Stop::Fault(super::consteval::POINTER_BYTES);
         let read = read.ok_or(pointer)?;
         if read.iter().any(|w| w.pointer_bytes().is_some()) {
@@ -386,7 +385,7 @@ pub(super) fn moved_lanes(
             ..w
         }));
     }
-    Ok(Rc::new(out))
+    Ok(Value::new(out))
 }
 
 /// The lane index value `i` of a vector of `shape`'s lanes, or the
