@@ -1624,6 +1624,7 @@ impl Cx<'_> {
                 .and_then(|()| self.check_where_projections(owner))
                 .and_then(|()| self.check_clause_subjects(owner))
                 .and_then(|()| self.check_owner_preds(owner))
+                .and_then(|()| self.callable_bounds_formed(owner))
                 .map(|()| self.callable_bound_needs(owner))
                 .and_then(
                     |()| match (copy_cover.as_ref(), self.out.traits.impl_of.get(&owner)) {

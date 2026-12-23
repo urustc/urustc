@@ -933,7 +933,7 @@ impl Cx<'_> {
     /// the built-in bounds a member's own clauses put on its impl's or
     /// trait's parameters (`impl<T> S<T> { fn f() where W<T>: L, T: Copy
     /// }`).
-    fn owner_uses_hold(
+    pub(super) fn owner_uses_hold(
         &mut self,
         owner: u32,
         file: u32,
@@ -943,11 +943,23 @@ impl Cx<'_> {
         if uses.is_empty() {
             return Ok(());
         }
+        // An associated type's clauses hold under its trait's too (`trait
+        // T { type A: B; type C: D<S<Self::A>>; }` for `struct S<T: B>`).
+        let traits = &self.out.traits;
+        let of_trait = traits.assoc_of.contains_key(&owner)
+            && uses.iter().any(|u| !traits.preds_of(u.def).is_empty());
+        let outer = of_trait.then(|| {
+            let env = self.clause_assumptions(owner);
+            self.proofs.env.replace((owner, env))
+        });
         let own = self.own_param_bounds(owner);
         let saved = self.assume_param_bounds(&own);
         let mut uses = uses.iter();
         let checked = uses.try_for_each(|u| self.nominal_obligation(owner, file, node, u));
         self.restore_param_bounds(saved);
+        if let Some(outer) = outer {
+            self.proofs.env = outer;
+        }
         // A clause's use is judged as any requirement: only a signature's
         // and a field's name the quantified bound.
         checked.map_err(|e| match e.message {

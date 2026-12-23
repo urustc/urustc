@@ -1,19 +1,20 @@
-//! What a declared callable bound `F: Fn(A) -> B` needs of lifetimes at
-//! its declaration (rustc's well-formedness of the clause): its inputs,
+//! What a declared callable bound `F: Fn(A) -> B` needs at its
+//! declaration (rustc's well-formedness of the clause): its inputs,
 //! the arguments its trait is applied to, and its output, the value of
-//! `FnOnce::Output`. `F: FnOnce(&'a T)` alone needs `T: 'a`, as `F:
-//! Take<&'a T>` does.
+//! `FnOnce::Output`. `F: FnOnce(&'a T)` alone needs `T: 'a`, and `F:
+//! FnOnce(S<T>)` what `S` declares of `T`, as `F: Take<..>` does.
 //!
 //! The inputs are one argument, a tuple: where one names a lifetime the
 //! bound's own binder binds, none of them is checked.
 
-use super::Cx;
 use super::callable::Callable;
-use super::declproof::escapes_deep;
+use super::declproof::{escapes_deep, shift_out};
 use super::declregions::{ARGUMENT_LIFETIME, RNode, local_node};
+use super::elab::{NominalUse, applications};
 use super::quantified::REQUIRED;
 use super::traits::TraitRef;
 use super::ty::{Region, TyId, TyKind};
+use super::{Cx, TResult};
 use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::{Kind, NodeId};
 
@@ -34,17 +35,78 @@ impl Cx<'_> {
         owners.extend(on_types.map(|(&owner, _)| owner));
         let bounded: Vec<(u32, TyId)> = (self.callables.iter())
             .flat_map(|(&owner, bounds)| bounds.iter().map(move |c| (owner, c.sig)))
-            .filter(|&(_, sig)| types.has_regions(sig) || types.has_params(sig))
             .collect();
         owners.extend_from_slice(&self.callable_supers.traits);
         for (owner, sig) in bounded {
             self.callable_pairs(sig, &mut pairs);
-            if !pairs.is_empty() || self.out.types.has_projections(sig) {
+            if !pairs.is_empty()
+                || self.out.types.has_projections(sig)
+                || !self.callable_nominals(sig).is_empty()
+            {
                 owners.push(owner);
                 pairs.clear();
             }
         }
         self.out.types.rollback(mark);
+    }
+
+    /// Checks what the aggregates `owner`'s own callable bounds name declare
+    /// of their arguments, each at its bound (`F: Fn(S<T>)` for `struct S<T:
+    /// A>`).
+    pub(super) fn callable_bounds_formed(&mut self, owner: u32) -> TResult<()> {
+        let file = self.k.defs[owner as usize].file;
+        if file == NONE {
+            return Ok(());
+        }
+        for c in self.declared_callables(owner) {
+            let uses = self.callable_nominals(c.sig);
+            self.owner_uses_hold(owner, file, NodeId::from_index(c.bound as u32), &uses)?;
+        }
+        Ok(())
+    }
+
+    /// The callable bounds `owner` declares, a trait's supertraits among
+    /// them.
+    fn declared_callables(&mut self, owner: u32) -> Vec<Callable> {
+        let mut bounds = self.callables.get(&owner).cloned().unwrap_or_default();
+        if self.callable_supers.traits.contains(&owner) {
+            bounds.extend(self.supertrait_bounds(owner));
+        }
+        bounds
+    }
+
+    /// The aggregate applications callable signature `sig` names, as its
+    /// owner writes them. One that names a lifetime of the signature's
+    /// binder is not checked.
+    fn callable_nominals(&mut self, sig: TyId) -> Vec<NominalUse> {
+        let mut found = Vec::new();
+        for item in self.callable_items(sig) {
+            if !escapes_deep(&self.out.types, item, 1) {
+                let item = shift_out(&mut self.out.types, item, 1);
+                found.extend(applications(&self.out.types, &[item], 0));
+                continue;
+            }
+            for mut u in applications(&self.out.types, &[item], 0) {
+                let own = |r: &Region| r.as_bound().is_some_and(|(d, _)| d == 0);
+                let types = &mut self.out.types;
+                if u.binders > 0
+                    || u.regions.iter().any(own)
+                    || u.targs.iter().any(|&t| escapes_deep(types, t, 1))
+                {
+                    continue;
+                }
+                for t in &mut u.targs {
+                    *t = shift_out(types, *t, 1);
+                }
+                for r in &mut u.regions {
+                    if let Some((d, k)) = r.as_bound() {
+                        *r = Region::bound(d - 1, k);
+                    }
+                }
+                found.push(u);
+            }
+        }
+        found
     }
 
     /// Records what `owner`'s own callable bounds need, each at its bound.
@@ -53,13 +115,9 @@ impl Cx<'_> {
         if file == NONE {
             return;
         }
-        let mut bounds = self.callables.get(&owner).cloned().unwrap_or_default();
-        if self.callable_supers.traits.contains(&owner) {
-            bounds.extend(self.supertrait_bounds(owner));
-        }
         let saved = self.proofs.site;
         let mut pairs = Vec::new();
-        for c in bounds {
+        for c in self.declared_callables(owner) {
             self.wf_pairs(c.subject, 0, &mut pairs);
             self.proofs.site = (file, c.bound as u32, REQUIRED);
             for (long, short) in pairs.drain(..) {
@@ -115,18 +173,24 @@ impl Cx<'_> {
 
     /// The outlives pairs callable signature `sig` needs.
     fn callable_pairs(&mut self, sig: TyId, out: &mut Vec<(RNode, RNode)>) {
+        for item in self.callable_items(sig) {
+            self.wf_pairs(item, 1, out);
+        }
+        out.retain(|&(long, short)| !local_node(long) && !local_node(short));
+    }
+
+    /// The types of callable signature `sig` that are checked where a bound
+    /// declares it, a binder down.
+    fn callable_items(&self, sig: TyId) -> Vec<TyId> {
         let TyKind::Function { params, result, .. } = self.out.types.kind(sig) else {
-            return;
+            return Vec::new();
         };
         let mut items = match self.inputs_escape(sig) {
             true => Vec::new(),
             false => self.out.types.list(params).to_vec(),
         };
         items.push(result);
-        for item in items {
-            self.wf_pairs(item, 1, out);
-        }
-        out.retain(|&(long, short)| !local_node(long) && !local_node(short));
+        items
     }
 
     /// Whether an input of callable signature `sig` names a lifetime of
