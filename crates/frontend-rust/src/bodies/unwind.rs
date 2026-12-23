@@ -15,9 +15,11 @@
 //!
 //! In a hosted unit the chains share their ends: an edge's goes on in the
 //! chain of the last edge every way here passes, from the first place that
-//! both destroy and nothing changed since ([`Builder::share_chain`]). A
-//! body's cleanup so grows with its owned values, not with its calls times
-//! them.
+//! both destroy and nothing changed since ([`Builder::share_chain`]). What
+//! a place still holds is then known where it is destroyed. Once a body has
+//! repeated its cleanup [`REPEATS`] times over for that, its edges share
+//! changed places too and drop flags tell. A body's cleanup so grows with
+//! its owned values, not with its calls times them.
 //!
 //! Under `--panic=abort` only a call that can carry a foreign unwind has
 //! an edge: of a foreign function or through a function pointer with an
@@ -32,6 +34,11 @@ use super::{Block, Place, StmtKind, Term};
 use crate::names::{FxMap, NONE};
 use crate::syntax::NodeId;
 use crate::types::ty::{TyId, TyKind};
+
+/// How often a body may destroy its owned values in cleanup chains, on
+/// average, to keep drop flags out of them, past the first [`FREE`] parts.
+const REPEATS: u32 = 2;
+const FREE: u32 = 64;
 
 /// Which calls and exits of a LowIR body have unwind edges.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,6 +97,14 @@ pub(super) struct Chains {
     /// the first `scanned`.
     changed: FxMap<Place, u32>,
     scanned: u32,
+    /// Per owner that fields were moved out of, how many parts its
+    /// destruction has, and the types it is destroyed field by field in.
+    widths: FxMap<Place, u32>,
+    opened: FxMap<(Place, TyId), ()>,
+    /// The parts of every place some chain destroys, and how many the
+    /// chains repeat.
+    parts: u32,
+    repeated: u32,
 }
 
 impl Chains {
@@ -99,6 +114,9 @@ impl Chains {
         self.anchors.clear();
         self.changed.clear();
         self.scanned = 0;
+        self.widths.clear();
+        self.opened.clear();
+        (self.parts, self.repeated) = (0, 0);
     }
 
     /// Counts a new block.
@@ -340,14 +358,17 @@ impl Builder<'_> {
     /// the chain that destroys the others: the longest end of the chain of
     /// the last edge every way here passes that destroys the same places,
     /// none of them stored to, moved out of or destroyed since. What is
-    /// initialized at either edge is so the same.
+    /// initialized at either edge is so the same. Past the body's budget
+    /// for repeating places, they may have changed.
     fn share_chain(&mut self) -> (usize, u32) {
         let count = self.chains.places.len();
         let anchor = self.chains.anchors[self.cursor as usize];
         let Some(&Edge { chain, stmts, .. }) = self.chains.edges.get(anchor as usize) else {
+            self.chains.parts += count as u32;
             return (count, NONE);
         };
         if count == 0 || chain == NONE {
+            self.chains.parts += count as u32;
             return (count, NONE);
         }
         self.scan_changes(stmts);
@@ -358,13 +379,28 @@ impl Builder<'_> {
         }
         let first = count - chains.links[at as usize].length as usize;
         let (mut own, mut rest) = (first, at);
+        // What is left to share when places that changed are not repeated.
+        let mut same = (first, at);
         for (i, place) in chains.places.iter().enumerate().skip(first) {
             let link = chains.links[at as usize];
             at = link.next;
-            if link.place != *place || chains.changed.get(place).is_some_and(|&s| s >= stmts) {
+            if link.place != *place {
+                (own, rest) = (i + 1, at);
+                same = (own, rest);
+            } else if chains.changed.get(place).is_some_and(|&s| s >= stmts) {
                 (own, rest) = (i + 1, at);
             }
         }
+        let repeats = chains.places[same.0..own].iter();
+        let repeats: u32 = repeats
+            .map(|place| chains.widths.get(place).map_or(1, |width| 1 + width))
+            .sum();
+        let chains = &mut self.chains;
+        chains.parts += same.0 as u32;
+        if chains.repeated + repeats > FREE + REPEATS * chains.parts {
+            return same;
+        }
+        chains.repeated += repeats;
         (own, rest)
     }
 
@@ -385,10 +421,27 @@ impl Builder<'_> {
                 }
                 _ => continue,
             };
-            chains.changed.insert(self.owner_of(place), at);
+            let owner = self.owner_of(place);
+            chains.changed.insert(owner, at);
+            self.open_owner(&mut chains, owner, place);
         }
         chains.scanned = self.out.stmts.len() as u32;
         self.chains = chains;
+    }
+
+    /// Counts the parts `owner` is destroyed in once `place`, in it, was
+    /// moved: the other fields around it.
+    fn open_owner(&self, chains: &mut Chains, owner: Place, mut place: Place) {
+        while let Place::Projection(p) = place {
+            place = self.out.projections[(self.base_projection + p) as usize].base;
+            let ty = self.place_ty(place);
+            if chains.opened.insert((owner, ty), ()).is_none() {
+                let mut fields = Vec::new();
+                crate::drops::fields_of(self.typed, ty, &mut fields);
+                *chains.widths.entry(owner).or_default() += fields.len() as u32;
+                chains.parts += fields.len() as u32;
+            }
+        }
     }
 
     /// The local, static or temporary `place` is in or behind.

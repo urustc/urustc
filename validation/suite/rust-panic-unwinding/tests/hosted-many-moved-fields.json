@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-many-moved-fields/main.rs",
+  "source_sha256": "45657e309957bf5bf0f225817ae7ffc883284e7c7a11dfb0f71a7d5656e066b6",
+  "stdout": "true 1000 true\n[0, 1, 2, 3, 4] [997, 998, 999]\ntrue 1000 true\n[1, 2, 4, 5, 7] [997, 998, 999]\ntrue 1000 true\n[1, 2, 4, 5, 7] [997, 998, 999]\nfalse 1000 true\n[1, 2, 4, 5, 7] [995, 997, 998]\n"
+}
