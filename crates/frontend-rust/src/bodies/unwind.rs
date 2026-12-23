@@ -314,6 +314,12 @@ impl Builder<'_> {
         self.edges == super::Edges::Unwind && self.drops && self.live()
     }
 
+    /// Whether the unit is a hosted one, whose cleanup chains share their
+    /// ends.
+    pub(super) fn shares_chains(&self) -> bool {
+        self.k.hosted && self.typed.layouts.source
+    }
+
     fn unwind_edge(&mut self, split: bool, keep: (u32, u32, u32), source: NodeId) {
         if self.resume == NONE {
             self.resume = self.alloc_block();
@@ -330,7 +336,7 @@ impl Builder<'_> {
         let next = self.alloc_block();
         self.chains.places.clear();
         self.chain_of(keep);
-        let (own, rest) = match self.k.hosted && self.typed.layouts.source {
+        let (own, rest) = match self.shares_chains() {
             true => self.share_chain(),
             false => (self.chains.places.len(), NONE),
         };

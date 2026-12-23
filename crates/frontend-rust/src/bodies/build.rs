@@ -2549,7 +2549,8 @@ impl<'a> Builder<'a> {
         let place = self.assigned_place(node);
         // The incoming value is evaluated, then the old one destroyed (a
         // diverging value leaves no value).
-        if value != NONE && self.needs_drop(self.value_ty(value)) {
+        let replaces = value != NONE && self.needs_drop(self.value_ty(value));
+        if replaces {
             self.emit(
                 StmtKind::Drop {
                     place,
@@ -2559,6 +2560,11 @@ impl<'a> Builder<'a> {
             );
         }
         self.store(place, value, node);
+        // What the old value's destructor leaves by unwinding is the store,
+        // and nothing the expression around the assignment does after it.
+        if replaces && self.shares_chains() {
+            self.cleanup_point(self.depth(), self.owned_floor(), NONE, node);
+        }
         let v = self.unit(node);
         self.finish(node, v);
     }

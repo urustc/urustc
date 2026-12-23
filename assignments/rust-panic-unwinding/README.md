@@ -62,6 +62,9 @@ it on either exit from the destructor. After a panic, the next action is
 cleanup. Only a normal return can continue to the next statement. If the
 only remaining work is a single nonthrowing store, each exit can perform
 its own store. This keeps later ordinary calls out of the handler path.
+The assignment may stand [inside a larger expression](../../validation/suite/rust-panic-unwinding/tests/spec/hosted-unwinding-replacement/main.rs),
+such as a call's argument: what the expression evaluates after it is not
+part of either exit, and operands evaluated before it are cleaned up.
 Evaluate the destination and the new value just once. When a single
 local goes out of scope without a replacement, the same two exits
 apply. Skip the store and keep the outer scope's cleanup on the
