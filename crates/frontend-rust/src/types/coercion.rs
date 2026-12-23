@@ -4,7 +4,7 @@
 //! unsizing), deciding a reference join's branches, deref coercions and
 //! the reborrows the region check relates.
 
-use super::body::{Body, PFact};
+use super::body::{Body, Expect, PFact};
 use super::infer::{T, VarKind, View};
 use super::ty::{self, Region, TyKind};
 use super::writeback::DeferredBorrow;
@@ -219,6 +219,48 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// Type `from` of a value to coerce to `to`, or to what the other
+    /// branches of its `if` or `match` or elements of its array are. An unknown source takes what the
+    /// pending goals decide first (rustc's coercion resolves its source with
+    /// obligations: `U::m(7u8)` under `U: B<<T as A>::Out, _> + B<u8, u8>`
+    /// is a `u8`, `conflicting-arguments`; `x.cast()` under a supertrait's
+    /// `CastInto<i16>` is an `i16`, `projected-receivers/wrong-target`;
+    /// `o.as_ref()` of a `Box<dyn A>` is a `&dyn A`).
+    fn settle_source(&mut self, from: T, to: Option<T>) -> TResult<T> {
+        if self.goals.is_empty() {
+            return Ok(from);
+        }
+        let open = match (self.view(from), to) {
+            (View::Var(var), _) => self.inf.var_kind(var) == VarKind::General,
+            (View::Reference(_, _, x), None) => {
+                matches!(self.view(x), View::Var(var) if self.inf.var_kind(var) == VarKind::General)
+            }
+            (_, Some(to)) => self.open_unsizing_source(from, to),
+            _ => false,
+        };
+        if !open {
+            return Ok(from);
+        }
+        self.progress_source_goals(from)?;
+        let from = self.inf.shallow(from);
+        // What they decided gives a referent's projection its form.
+        if self.inf.has_projection_work() && matches!(self.view(from), View::Reference(..)) {
+            self.normalize_projections()?;
+        }
+        Ok(from)
+    }
+
+    /// Settles type `t` of a branch or array element before it meets the
+    /// other ones or the expected type ([`Body::settle_source`]): `&?T` would unify with
+    /// the first other reference.
+    pub(super) fn settle_branch(&mut self, t: T, expect: Expect) -> TResult<()> {
+        let to = match expect {
+            Expect::Has(to) if !self.has_vars(to) => Some(to),
+            _ => None,
+        };
+        self.settle_source(t, to).map(|_| ())
+    }
+
     fn coerce_at(&mut self, node: NodeId, from: T, to: T) -> TResult<()> {
         // A where-clause pick's path coerced as a value consults the
         // assumptions there (`bound-argument-function-value-accept`).
@@ -240,22 +282,7 @@ impl<'c, 'a> Body<'c, 'a> {
         if !self.inf.open_results.is_empty() {
             self.open_source = self.open_result(from);
         }
-        // An unknown source takes what the pending goals decide first
-        // (rustc's coercion resolves its source with obligations:
-        // `U::m(7u8)` under `U: B<<T as A>::Out, _> + B<u8, u8>` is a
-        // `u8`, `conflicting-arguments`; `x.cast()` under a supertrait's
-        // `CastInto<i16>` is an `i16`, `projected-receivers/wrong-target`).
-        if !self.goals.is_empty()
-            && (matches!(self.view(from), View::Var(var) if self.inf.var_kind(var) == VarKind::General)
-                || self.open_unsizing_source(from, to))
-        {
-            self.progress_source_goals(from)?;
-            from = self.inf.shallow(from);
-            // What they decided gives a referent's projection its form.
-            if self.inf.has_projection_work() && matches!(self.view(from), View::Reference(..)) {
-                self.normalize_projections()?;
-            }
-        }
+        from = self.settle_source(from, Some(to))?;
         if from == T::canon(ty::NEVER) {
             self.inf.mark_diverging(to);
             self.adjust(node, AdjustKind::Never, to);

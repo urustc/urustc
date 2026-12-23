@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "fixtures": [
+    "pa9/tests/hosted-open-branch-values.json",
     "pa9/tests/hosted-open-reference-coercions.json",
     "pa15/tests/hosted-empty-array-branches.json",
     "pa15/tests/hosted-function-pointer-cast-reject.json",

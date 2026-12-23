@@ -325,6 +325,7 @@ impl Body<'_, '_> {
                 nevers.push(body);
                 continue;
             }
+            self.settle_branch(t, expect)?;
             joined = Some(match joined {
                 None => {
                     self.settle_expected(t, expect);

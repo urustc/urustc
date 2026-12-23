@@ -380,6 +380,7 @@ impl Body<'_, '_> {
             self.div = false;
             let then_ty = self.expr(then, expect)?;
             if els.is_some() {
+                self.settle_branch(then_ty, expect)?;
                 self.settle_expected(then_ty, expect);
             }
             let then_div = self.div;
@@ -396,6 +397,7 @@ impl Body<'_, '_> {
                 Some(els) => {
                     self.div = false;
                     let t = self.expr(els, expect)?;
+                    self.settle_branch(t, expect)?;
                     break Some((els, t, self.div));
                 }
                 None => break None,

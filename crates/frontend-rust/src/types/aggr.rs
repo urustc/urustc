@@ -389,6 +389,12 @@ impl Body<'_, '_> {
         let hint = elem;
         for (at, &item) in items.iter().enumerate() {
             let t = self.expr(item, Expect::Has(hint))?;
+            let target = if expected {
+                Expect::Has(hint)
+            } else {
+                Expect::None
+            };
+            self.settle_branch(t, target)?;
             if at > 0
                 && let Some(merged) = self.pointer_lub(elem, t)
             {
