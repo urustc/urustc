@@ -228,6 +228,11 @@ wrapper](../../validation/suite/rust-language-hooks/tests/spec/hosted-length-wra
 `Copy` proof for its field. A `Clone` implementation alone cannot justify
 copying through an index, through a shared borrow, or from a static.
 
+A length such as [`[A, B, C].len()`](../../validation/suite/rust-language-hooks/tests/spec/hosted-early-length-impls/main.rs)
+looks up a method while the crate's declarations are still being read.
+The lookup can reach the crate's own implementations of a library trait,
+whose associated types and bounds come from the library's metadata.
+
 Mark a derived `Clone::clone` method `#[inline]`. When an item derives
 both `Clone` and `Copy` and has no type parameters, its generated clone
 can return `*self`. If the library supplies the `trivial_clone` trait,

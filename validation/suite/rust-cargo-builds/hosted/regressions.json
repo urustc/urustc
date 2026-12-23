@@ -267,6 +267,7 @@
     "pa26/tests/hosted-destructor-field-bounds.json",
     "pa26/tests/hosted-dyn-visitor-wrong-input.json",
     "pa26/tests/hosted-dyn-visitor.json",
+    "pa26/tests/hosted-early-length-impls.json",
     "pa26/tests/hosted-extended-references-escape.json",
     "pa26/tests/hosted-extended-references.json",
     "pa26/tests/hosted-fallible-groups.json",

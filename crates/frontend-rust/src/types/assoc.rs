@@ -1321,23 +1321,33 @@ impl Cx<'_> {
                 if self.out.def_ty[own as usize] == NONE {
                     continue;
                 }
-                let (file, _, item) = self.item_of(decl);
-                let ItemKind::TypeAlias { bounds, .. } = item.kind else {
-                    continue;
-                };
                 let head = self
                     .out
                     .traits
                     .assoc_ty
                     .get(&own)
                     .and_then(|&t| super::traits::head_key(&self.out.types, t));
+                let mut name = |t: u32| {
+                    if t != trait_def && !named.contains(&(t, head)) {
+                        named.push((t, head));
+                    }
+                };
+                // Another crate's declaration has its bounds as predicates
+                // (`impl<T> Deref for W<T>` at the length `[1, 2].len()`).
+                if self.k.defs[decl as usize].file == NONE {
+                    let traits = &self.out.traits;
+                    let bounds = traits.preds_of(decl).iter().map(|p| p.tref.def);
+                    bounds.filter(|&t| !traits.is_equality(t)).for_each(name);
+                    continue;
+                }
+                let (file, _, item) = self.item_of(decl);
+                let ItemKind::TypeAlias { bounds, .. } = item.kind else {
+                    continue;
+                };
                 for &b in self.k.files[file as usize].ast.list(bounds) {
                     let bound = crate::syntax::NodeId::from_index(b);
-                    if let Some(t) = self.user_trait_of(file, bound)
-                        && t != trait_def
-                        && !named.contains(&(t, head))
-                    {
-                        named.push((t, head));
+                    if let Some(t) = self.user_trait_of(file, bound) {
+                        name(t);
                     }
                 }
             }

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-early-length-impls/main.rs",
+  "source_sha256": "fa4594cc041311117043cd488fdfab8a14bede44459c3a6f10e119d5a0ead231",
+  "stdout": "[Copper, Iron, Tin] [\"Copper\", \"Iron\", \"Tin\"]\n[1, 1, 1, 1] 6 3\n2 Units(3)\n[2, 1, 0]\n"
+}
