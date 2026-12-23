@@ -18,6 +18,7 @@
 use std::rc::Rc;
 
 use super::body::Body;
+use super::callsugar::Sugar;
 use super::elab::{Lower, Mode};
 use super::infer::{T, VarKind, View};
 use super::solve::{Commit, Goal, Outcome};
@@ -471,6 +472,11 @@ impl Cx<'_> {
                 let mut nodes = Vec::new();
                 let mut lower = Lower::new(bfile, Mode::Signature, None, &mut nodes);
                 lower.declare(lifetimes.clone());
+                // A callable supertrait's elided input lifetimes are its
+                // binder's too (`trait Rule: Fn(&u32) -> bool`).
+                lower.sugar = self
+                    .callable_sugar(bfile, value, super_def)
+                    .map(|_| Sugar::after(&lower, own.len()));
                 lower.quantifier = Some((own, lower.frame_depth()));
                 let Ok(s) = self.trait_ref(&mut lower, value, super_def, T::canon(term)) else {
                     continue;

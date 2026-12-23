@@ -211,6 +211,10 @@ LowIR instances.
   lifetimes included. A [closure that returns its input](../../validation/suite/rust-closures/tests/spec/hosted-closure-object-output-reject/main.rs)
   cannot promise a `'static` result, and neither can
   [a parameter](../../validation/suite/rust-closures/tests/spec/hosted-parameter-object-output-reject/main.rs) whose bound says otherwise.
+  The object's trait may take its signature from a supertrait, as in
+  `trait Rule: Fn(&u32) -> bool`. Each elided lifetime in that bound is the
+  signature's own, chosen by each call
+  ([example](../../validation/suite/rust-closures/tests/spec/hosted-callable-supertrait-objects/main.rs)).
   An [inferred collection](../../validation/suite/rust-closures/tests/spec/pending-callback-inputs/collections/)
   may obtain its type from two branches. The empty branch determines
   the container and the other branch supplies the item through a trait

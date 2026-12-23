@@ -35,6 +35,7 @@
     "pa23/tests/hosted-marker-conditions-select.json",
     "pa23/tests/hosted-shortened-object-arms.json",
     "pa24/tests/hosted-attributed-field-captures.json",
+    "pa24/tests/hosted-callable-supertrait-objects.json",
     "pa24/tests/hosted-closure-object-output-reject.json",
     "pa24/tests/hosted-expected-input-lifetimes.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",

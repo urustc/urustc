@@ -61,6 +61,19 @@ impl Sugar {
         super::ty::Region::bound(depth + self.levels, index)
     }
 
+    /// A fresh state for a bound lowering in `lower` whose binder
+    /// declares `declared` lifetimes: the elided ones follow them.
+    pub(super) fn after(lower: &Lower<'_>, declared: usize) -> Sugar {
+        Sugar {
+            depth: lower.frame_depth(),
+            base: declared as u32,
+            count: 0,
+            output: false,
+            canonical: false,
+            levels: 0,
+        }
+    }
+
     /// The state inside an object type among the arguments.
     pub fn nested(self) -> Sugar {
         Sugar {
@@ -288,15 +301,7 @@ impl Cx<'_> {
 
     /// A fresh sugar state for a bound lowering in `lower`.
     pub(super) fn sugar_state(&self, lower: &Lower<'_>) -> Sugar {
-        let base = self.quantifier.as_ref().map_or(0, |q| q.len() as u32);
-        Sugar {
-            depth: lower.frame_depth(),
-            base,
-            count: 0,
-            output: false,
-            canonical: false,
-            levels: 0,
-        }
+        Sugar::after(lower, self.quantifier.as_ref().map_or(0, Vec::len))
     }
 
     /// The sugar state of an object whose principal is source callable
