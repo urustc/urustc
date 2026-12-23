@@ -22,7 +22,7 @@
 //! unsizing metadata's array ([`Adts::sized_tail`]).
 
 use super::Cx;
-use super::adt::{Adts, CLONE, COPY};
+use super::adt::{Adts, CLONE, COPY, aggregates_named, last_unsized, tail_of};
 use super::generics::SIZED_BOUND;
 use super::ty::{self, List, Subst, TyId, TyKind, Types};
 use crate::names::FxMap;
@@ -57,22 +57,40 @@ impl Tail {
 }
 
 /// Per struct instance, its completed (normalized, region-erased) last
-/// field type, valid while the type table sees no rollback; and the
-/// struct definitions whose sized-looking identity may hide an unsized
-/// tail.
+/// field type, valid while the type table sees no rollback.
 #[derive(Default)]
 pub struct TailMemo {
     rollbacks: u32,
     of: FxMap<TyId, TyId>,
+}
+
+/// What the structs' last fields decide ([`Cx::settle_tails`]): the
+/// definitions whose sized-looking identity may hide an unsized tail, and
+/// which structs a later declaration can change.
+#[derive(Default)]
+pub(super) struct SettledTails {
+    /// Whether every struct is settled and typing is over: only those
+    /// filled since are open.
+    closed: bool,
+    /// The imported structs filled since the last settling.
+    pub(super) filled: Vec<u32>,
+    /// How many trait declarations' associated types are in `relaxed`.
+    traits: usize,
+    /// Per aggregate, the sized structs whose last field names it.
+    named_by: FxMap<u32, Vec<u32>>,
+    /// Per aggregate, the structs whose tail path passes it, and per
+    /// associated type declaration, those whose path ends at it.
+    passed_by: FxMap<u32, Vec<u32>>,
+    ends_at: FxMap<u32, Vec<u32>>,
     /// Structs whose last field reaches a relaxed (`?Sized`) projection
     /// along its tail (directly or through another such struct): their
     /// instances' sized bits come from the reserved identity, so their
-    /// tails are read ([`Cx::settle_projected_tails`]).
+    /// tails are read.
     projected: FxMap<u32, ()>,
     /// The associated type declarations relaxed ([`relaxed_assoc`]) by
     /// their completed bounds: their projections carry the sized bit of
     /// every projection, so declaration and use checks read their storage
-    /// tails ([`Cx::settle_projected_tails`]).
+    /// tails.
     relaxed: FxMap<u32, ()>,
 }
 
@@ -403,50 +421,122 @@ impl Cx<'_> {
     /// field reaches a relaxed projection, or some associated type is
     /// declared relaxed.
     pub(super) fn has_projected_tails(&self) -> bool {
-        !self.tail_memo.relaxed.is_empty() || !self.tail_memo.projected.is_empty()
+        let tails = &self.out.decoding.tails;
+        !tails.relaxed.is_empty() || !tails.projected.is_empty()
     }
 
     /// Whether `ty` may have an unsized tail its sized bit does not show:
     /// it is unsized, or its tail path reaches a struct whose last field
     /// is projected or a relaxed projection.
     pub(super) fn tail_may_unsize(&self, ty: TyId) -> bool {
-        let types = &self.out.types;
+        let (types, tails) = (&self.out.types, &self.out.decoding.tails);
         !types.is_sized(ty)
             || self.has_projected_tails()
-                && path_reaches(
-                    types,
-                    &self.tail_memo.projected,
-                    ty,
-                    &self.tail_memo.relaxed,
-                )
+                && path_reaches(types, &tails.projected, ty, &tails.relaxed)
     }
 
-    /// Records the structs whose last field reaches a projection along
-    /// its tail ([`TailMemo::projected`]), once every field is
-    /// elaborated: a struct is projected when its tail path ([`path_reaches`])
-    /// ends at a relaxed projection or passes a projected struct. Each
-    /// struct's path is walked once, recording the structs it passes; the
-    /// projected set then grows along those edges reversed (a worklist), so
-    /// a chain of n such structs costs O(n), not a pass per link.
-    pub(super) fn settle_projected_tails(&mut self) {
-        self.settle_relaxed_assocs();
-        let types = &self.out.types;
-        let mut passed_by: FxMap<u32, Vec<u32>> = FxMap::default();
-        let mut work: Vec<u32> = Vec::new();
-        for (&def, &adt) in &self.out.records.of_def {
-            let a = self.out.records.adts[adt as usize];
-            if a.is_enum || a.count == 0 {
+    /// Settles what the structs' last fields decide, once those of every
+    /// reached struct are complete: which structs are unsized
+    /// ([`Self::settle_unsized`]), the instances' sized bits, and which
+    /// structs reach a projection ([`Self::settle_projected`]). While the
+    /// crate is typed its own structs' fields are elaborated in turn, so
+    /// all are settled again; afterwards only the imported ones that a
+    /// demand filled ([`SettledTails::filled`]).
+    pub(super) fn settle_tails(&mut self) {
+        let mut tails = std::mem::take(&mut self.out.decoding.tails);
+        let mut structs = std::mem::take(&mut tails.filled);
+        if !tails.closed {
+            tails.closed = self.out.decoding.late;
+            tails.traits = 0;
+            tails.named_by.clear();
+            tails.passed_by.clear();
+            tails.ends_at.clear();
+            structs.clear();
+            structs.extend(self.out.records.of_def.keys());
+        }
+        self.settle_unsized(&mut tails, &mut structs);
+        self.out.types.refresh_sizes();
+        self.settle_projected(&mut tails, &structs);
+        self.out.decoding.tails = tails;
+    }
+
+    /// The type of struct `def`'s last field, once it has one.
+    fn last_field(&self, def: u32) -> Option<TyId> {
+        let records = &self.out.records;
+        let a = records.adts[records.of_def[&def] as usize];
+        if a.is_enum || a.count == 0 {
+            return None;
+        }
+        records.variant_fields(a.first).last().map(|f| f.ty)
+    }
+
+    /// Marks unsized the structs whose last field reaches an aggregate
+    /// that a later declaration made unsized (its fields' elaboration saw
+    /// it sized): `struct V<T: ?Sized>(u16, X<T>)`, `struct S { x: U }`,
+    /// `struct S { x: W<[u8]> }` or `struct S { x: (u8, U) }` before `X`,
+    /// `U` or `W` (a nominal type does not stay sized because its identity
+    /// was reserved before its fields completed). A worklist from each
+    /// unsized one of `structs` to the structs whose last field names it;
+    /// each recheck walks that field's tail ([`last_unsized`]), so the
+    /// work is linear in the definitions and their last fields' types.
+    /// Adds to `structs` those whose path an unsized one lengthens.
+    fn settle_unsized(&mut self, tails: &mut SettledTails, structs: &mut Vec<u32>) {
+        let mut work = Vec::new();
+        let mut named = Vec::new();
+        for &def in structs.iter() {
+            if !self.out.types.is_sized(self.out.def_ty[def as usize]) {
+                work.push(def);
                 continue;
             }
-            let Some(last) = self.out.records.variant_fields(a.first).last() else {
+            let Some(last) = self.last_field(def) else {
                 continue;
             };
-            let mut t = last.ty;
+            named.clear();
+            aggregates_named(&self.out.types, last, &mut named);
+            named.sort_unstable();
+            named.dedup();
+            for &inner in named.iter().filter(|&&inner| inner != def) {
+                tails.named_by.entry(inner).or_default().push(def);
+            }
+        }
+        while let Some(inner) = work.pop() {
+            structs.extend(tails.passed_by.get(&inner).into_iter().flatten());
+            for outer in tails.named_by.remove(&inner).unwrap_or_default() {
+                let ty = self.out.def_ty[outer as usize];
+                let Some(last) = self.last_field(outer) else {
+                    continue;
+                };
+                let types = &self.out.types;
+                if types.is_sized(ty) && last_unsized(types, &self.out.records, last) {
+                    let tail = tail_of(types, last);
+                    self.out.types.mark_unsized(ty, tail);
+                    work.push(outer);
+                }
+            }
+        }
+    }
+
+    /// Records those of `structs` whose last field reaches a projection
+    /// along its tail ([`SettledTails::projected`]): a struct is projected
+    /// when its tail path ([`path_reaches`]) ends at a relaxed projection
+    /// or passes a projected struct. Each struct's path is walked once,
+    /// recording the structs it passes; the projected set then grows along
+    /// those edges reversed (a worklist), so a chain of n such structs
+    /// costs O(n), not a pass per link.
+    fn settle_projected(&self, tails: &mut SettledTails, structs: &[u32]) {
+        let mut work: Vec<u32> = Vec::new();
+        self.settle_relaxed_assocs(tails, &mut work);
+        let types = &self.out.types;
+        for &def in structs {
+            let Some(mut t) = self.last_field(def) else {
+                continue;
+            };
             for _ in 0..TAIL_DEPTH {
                 let next = match types.kind(t) {
                     TyKind::Projection { def: assoc, .. } => {
-                        if relaxed_assoc(&self.out.records, assoc) {
-                            work.push(def);
+                        match relaxed_assoc(&self.out.records, assoc) {
+                            true => work.push(def),
+                            false => tails.ends_at.entry(assoc).or_default().push(def),
                         }
                         None
                     }
@@ -454,7 +544,10 @@ impl Cx<'_> {
                     TyKind::Adt {
                         def: inner, targs, ..
                     } => {
-                        passed_by.entry(inner).or_default().push(def);
+                        tails.passed_by.entry(inner).or_default().push(def);
+                        if tails.projected.contains_key(&inner) {
+                            work.push(def);
+                        }
                         types
                             .tail_param(inner)
                             .and_then(|at| types.list(targs).get(at as usize).copied())
@@ -468,8 +561,8 @@ impl Cx<'_> {
             }
         }
         while let Some(def) = work.pop() {
-            if self.tail_memo.projected.insert(def, ()).is_none()
-                && let Some(users) = passed_by.get(&def)
+            if tails.projected.insert(def, ()).is_none()
+                && let Some(users) = tails.passed_by.get(&def)
             {
                 work.extend_from_slice(users);
             }
@@ -477,28 +570,28 @@ impl Cx<'_> {
     }
 
     /// Records the associated type declarations whose projections may be
-    /// unsized ([`TailMemo::relaxed`]): relaxed by their own bounds, in a
-    /// trait without where-clauses (`where Self::Out: Copy` bounds the
+    /// unsized ([`SettledTails::relaxed`]): relaxed by their own bounds, in
+    /// a trait without where-clauses (`where Self::Out: Copy` bounds the
     /// declaration too, but is recorded only when the trait is checked,
     /// after the declaration size checks; such a declaration keeps the
-    /// sized bit). One pass over the declarations.
-    fn settle_relaxed_assocs(&mut self) {
-        let traits = &self.out.traits;
-        for (&def, &at) in &traits.assoc_of {
-            if !relaxed_assoc(&self.out.records, def) {
-                continue;
-            }
-            // A stated library trait's (`Index::Output`) has none.
-            let trait_def = traits.decls[at as usize].def;
-            if self.k.defs[trait_def as usize].file == crate::names::NONE {
-                self.tail_memo.relaxed.insert(def, ());
-                continue;
-            }
-            let (_, _, item) = self.item_of(trait_def);
-            if item.where_clause == crate::syntax::ListId::EMPTY {
-                self.tail_memo.relaxed.insert(def, ());
+    /// sized bit). One pass over the declarations not yet recorded; pushes
+    /// to `work` the structs whose path ends at one of them.
+    fn settle_relaxed_assocs(&self, tails: &mut SettledTails, work: &mut Vec<u32>) {
+        let decls = &self.out.traits.decls;
+        for decl in &decls[tails.traits..] {
+            for &def in &decl.assoc {
+                if !relaxed_assoc(&self.out.records, def) {
+                    continue;
+                }
+                // A stated library trait's (`Index::Output`) has none.
+                let stated = self.k.defs[decl.def as usize].file == crate::names::NONE;
+                if stated || self.item_of(decl.def).2.where_clause == crate::syntax::ListId::EMPTY {
+                    tails.relaxed.insert(def, ());
+                    work.extend(tails.ends_at.get(&def).into_iter().flatten());
+                }
             }
         }
+        tails.traits = decls.len();
     }
 
     /// [`Self::storage_tail`]; `memo` keeps the instances' completed last

@@ -3083,9 +3083,7 @@ fn check_declarations(cx: &mut Cx<'_>) -> TResult<()> {
         }
         cx.elaborate_opaque_bounds();
     }
-    cx.settle_unsized_tails();
-    cx.out.types.refresh_sizes();
-    cx.settle_projected_tails();
+    cx.settle_tails();
     cx.check_const_wf()?;
     cx.check_early_uses()?;
     cx.infer_nominal()?;

@@ -924,6 +924,41 @@ impl Cx<'_> {
     /// `Split<'_, T, P>` for any `T`, as the reference); its other
     /// where-clauses are its selection's ([`Body::select_goal`]).
     pub fn source_copy_impls(&mut self) {
+        self.apply_copy_impls(0..self.out.traits.impls.len());
+    }
+
+    /// [`Self::source_copy_impls`] once typing is over, when the impls
+    /// from `from` on were stated and indexed since: it derives the bits
+    /// of the aggregates those impls are of, each from all its impls. The
+    /// first time all are derived again: typing recorded the crate's own
+    /// composite where-clauses after it derived them.
+    pub(super) fn late_copy_impls(&mut self, from: usize) {
+        use super::traits::Lang;
+        if !std::mem::replace(&mut self.out.decoding.copies_closed, true) {
+            return self.source_copy_impls();
+        }
+        let traits = &self.out.traits;
+        let langs = [Lang::Copy, Lang::Clone].map(|lang| traits.lang_trait(lang));
+        let mut of: Vec<u32> = Vec::new();
+        for i in &traits.impls[from..] {
+            if !langs.contains(&Some(i.tref.def)) {
+                continue;
+            }
+            let subject = self.out.types.list(i.tref.targs).first();
+            let key = subject.and_then(|&t| super::traits::head_key(&self.out.types, t));
+            let Some(key) = key else { continue };
+            for lang in langs.into_iter().flatten() {
+                of.extend_from_slice(traits.by_head.get(&(lang, key)).map_or(&[], |v| v));
+            }
+        }
+        of.sort_unstable();
+        of.dedup();
+        self.apply_copy_impls(of.into_iter().map(|at| at as usize));
+    }
+
+    /// Gives the aggregates of the Copy and Clone impls among `impls`,
+    /// which holds all such impls of each, their built-in bits.
+    fn apply_copy_impls(&mut self, impls: impl Iterator<Item = usize>) {
         use super::traits::Lang;
         let traits = &self.out.traits;
         let copy = traits.lang_trait(Lang::Copy);
@@ -937,7 +972,7 @@ impl Cx<'_> {
         // over its own distinct parameters.
         let mut found: FxMap<u32, (u8, u64)> = FxMap::default();
         let mut templates: FxMap<u32, (bool, Vec<BuiltinTemplate>)> = FxMap::default();
-        for i in &traits.impls {
+        for i in impls.map(|at| &traits.impls[at]) {
             let flag = match Some(i.tref.def) {
                 d if d == copy => COPY | CLONE,
                 d if d == clone => CLONE,
@@ -1611,54 +1646,6 @@ impl Cx<'_> {
         data_discr || (unit_discr && has_data)
     }
 
-    /// Marks unsized the structs whose last field reaches an aggregate
-    /// that a later declaration made unsized ([`Self::variant_fields`] saw
-    /// it sized): `struct V<T: ?Sized>(u16, X<T>)`, `struct S { x: U }`,
-    /// `struct S { x: W<[u8]> }` or `struct S { x: (u8, U) }` before `X`,
-    /// `U` or `W` (a nominal type does not stay sized because its identity
-    /// was reserved before its fields completed). A worklist from each
-    /// unsized aggregate to the structs whose last field names it; each
-    /// recheck walks that field's tail ([`last_unsized`]), so the work is
-    /// linear in the definitions and their last fields' types.
-    pub fn settle_unsized_tails(&mut self) {
-        let mut dependents: FxMap<u32, Vec<u32>> = FxMap::default();
-        let mut work = Vec::new();
-        let mut named = Vec::new();
-        for (&def, &adt) in &self.out.records.of_def {
-            let a = self.out.records.adts[adt as usize];
-            if a.is_enum {
-                continue;
-            }
-            if !self.out.types.is_sized(a.ty) {
-                work.push(def);
-                continue;
-            }
-            if let Some(last) = self.out.records.variant_fields(a.first).last() {
-                named.clear();
-                aggregates_named(&self.out.types, last.ty, &mut named);
-                named.sort_unstable();
-                named.dedup();
-                for &inner in named.iter().filter(|&&inner| inner != def) {
-                    dependents.entry(inner).or_default().push(def);
-                }
-            }
-        }
-        while let Some(inner) = work.pop() {
-            for outer in dependents.remove(&inner).unwrap_or_default() {
-                let a = self.out.records.adts[self.out.records.of_def[&outer] as usize];
-                let Some(last) = self.out.records.variant_fields(a.first).last() else {
-                    continue;
-                };
-                let types = &self.out.types;
-                if types.is_sized(a.ty) && last_unsized(types, &self.out.records, last.ty) {
-                    let tail = tail_of(types, last.ty);
-                    self.out.types.mark_unsized(a.ty, tail);
-                    work.push(outer);
-                }
-            }
-        }
-    }
-
     fn variant_fields(&mut self, adt: u32, variant: u32, list: ListId) -> TResult<()> {
         let a = self.out.records.adts[adt as usize];
         let file = a.file;
@@ -2245,7 +2232,7 @@ pub(super) fn mentions_param(types: &Types, ty: TyId, index: u32) -> bool {
 }
 
 /// The aggregate definitions `ty` names anywhere (pushed to `out`).
-fn aggregates_named(types: &Types, ty: TyId, out: &mut Vec<u32>) {
+pub(super) fn aggregates_named(types: &Types, ty: TyId, out: &mut Vec<u32>) {
     let mut stack = vec![ty];
     while let Some(t) = stack.pop() {
         match types.kind(t) {
@@ -2273,7 +2260,7 @@ fn aggregates_named(types: &Types, ty: TyId, out: &mut Vec<u32>) {
 /// as settled so far: through tuples' last items and each unsized
 /// aggregate's tail parameter (an instance's own bit was derived when it
 /// was interned, before a later declaration cleared its identity's).
-fn last_unsized(types: &Types, adts: &Adts, ty: TyId) -> bool {
+pub(super) fn last_unsized(types: &Types, adts: &Adts, ty: TyId) -> bool {
     let mut t = ty;
     for _ in 0..64 {
         match types.kind(t) {

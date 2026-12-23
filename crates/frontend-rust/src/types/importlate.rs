@@ -134,12 +134,10 @@ impl Cx<'_> {
             self.register_source_drops_of(role.unwrap_or(NONE), from.impls);
         }
         if copies {
-            self.source_copy_impls();
+            self.late_copy_impls(from.impls);
         }
         if self.out.records.fields.len() > from.fields {
-            self.settle_unsized_tails();
-            self.out.types.refresh_sizes();
-            self.settle_projected_tails();
+            self.settle_tails();
             self.with_records(|out| out.normalize_fields(from.fields));
         }
         // A closed signature that writes projections is read as its

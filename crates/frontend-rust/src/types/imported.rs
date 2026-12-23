@@ -73,6 +73,11 @@ pub(crate) struct Decoding {
     /// What the declarations stated after typing derive their records
     /// from ([`Cx::settle_late`]).
     pub(super) settled: super::importlate::Marks,
+    /// Whether the Copy and Clone impls' bits were derived since typing
+    /// ended ([`Cx::late_copy_impls`]).
+    pub(super) copies_closed: bool,
+    /// What the structs' last fields decided ([`Cx::settle_tails`]).
+    pub(super) tails: super::tails::SettledTails,
     /// The declarations the client names: a refused template of one
     /// stops the client at once; another's stops it only when an
     /// instance demands it ([`crate::monomorphization`]).
@@ -1344,7 +1349,7 @@ impl Cx<'_> {
         // tail parameter's argument is (a `?Sized` parameter, directly or
         // as an aggregate's tail: `derived-sizing`); an aggregate tail
         // reserved sized settles with the crate's
-        // ([`Cx::settle_unsized_tails`]).
+        // ([`Cx::settle_tails`]).
         let last = self
             .out
             .records
@@ -1359,6 +1364,7 @@ impl Cx<'_> {
             let tail = super::adt::tail_of(&self.out.types, last);
             self.out.types.mark_unsized(t, tail);
         }
+        self.out.decoding.tails.filled.push(def);
         Ok(())
     }
 
@@ -2138,9 +2144,7 @@ impl Cx<'_> {
             self.source_copy_impls();
         }
         if self.out.records.fields.len() > from_fields {
-            self.settle_unsized_tails();
-            self.out.types.refresh_sizes();
-            self.settle_projected_tails();
+            self.settle_tails();
         }
         self.auto_frontiers = Default::default();
         self.proofs = Default::default();
