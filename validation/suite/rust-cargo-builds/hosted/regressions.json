@@ -7,6 +7,7 @@
     "pa15/tests/hosted-function-pointer-casts.json",
     "pa16/tests/hosted-attributed-field-values.json",
     "pa17/tests/hosted-borrowed-variant-plans.json",
+    "pa17/tests/hosted-tested-variants.json",
     "pa17/tests/hosted-variant-plans.json",
     "pa18/tests/hosted-byte-arguments.json",
     "pa18/tests/hosted-direct-and-pointer.json",

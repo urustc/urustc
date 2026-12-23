@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-tested-variants/main.rs",
+  "source_sha256": "a341d4dd970b73bc95b8209fe751996bfc71d16efbfb3ed88693f7d382f08b80",
+  "stdout": "error: [20]\nno error: []\ncounted: []\nfollowed: [13, 12, 11]\nassigned: [1]\nborrowed: [2, 3]\ncaptured: [4]\npointed: [2, 3]\npartly: [100]\npartly: [100]\nturns: [200, 200, 200, 1]\nfollowed: [13, 12, 11, 1]\nassigned: [1]\nborrowed: [1]\ncaptured: [1]\npointed: [1]\npartly: [1, 100]\npartly: [1, 100]\nturns: [200, 200, 200, 200, 1]\nfollowed: [13, 12, 11, 2, 3]\nassigned: [2, 3]\nborrowed: [2, 3]\ncaptured: [2, 3]\npointed: [2, 3]\npartly: [100, 3, 2]\npartly: [100, 2, 3]\nturns: [2, 3, 200, 200, 200, 1]\nfollowed: [13, 12, 11, 4]\nassigned: [4]\nborrowed: [4]\ncaptured: [4]\npointed: [4]\npartly: [100, 4]\npartly: [100, 4]\nturns: [4, 200, 200, 200, 1]\nfollowed: [13, 12, 11]\nassigned: [1]\nborrowed: [2, 3]\ncaptured: [4]\npointed: [2, 3]\npartly: [100]\npartly: [100]\nturns: [200, 200, 200, 1]\n",
+  "lowir_checks": [
+    "@past_error lacks rg\\.drop",
+    "@counted lacks \\^1:[^\\^]*rg\\.drop"
+  ]
+}

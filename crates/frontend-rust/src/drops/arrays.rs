@@ -14,7 +14,7 @@ use crate::types::ty::{TyId, TyKind};
 pub(super) const ELEMENT: Sel = Sel::Elements(0, 1);
 
 /// A body's path keys: root and selections.
-type Key = (u32, Vec<Sel>);
+pub(super) type Key = (u32, Vec<Sel>);
 
 /// Splits the runs of several elements in `keys` where another child of
 /// the same array begins or ends, and returns whether there were any.

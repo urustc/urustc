@@ -60,6 +60,7 @@ pub(super) fn live_drops(
         facts: NONE,
         args: List::EMPTY,
         precise: true,
+        follows_tests: false,
         need_liveness: false,
     };
     planner.replay()

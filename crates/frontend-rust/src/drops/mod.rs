@@ -18,6 +18,9 @@
 //!   element intervals), each part decided by its own path or by the
 //!   nearest enclosing path's flag.
 //!
+//! A hosted unit's flow also follows the branches on an enum's variant
+//! ([`variants`]).
+//!
 //! A destruction of a place no path reaches exactly (behind an index, or
 //! through a reference) destroys the whole initialized value.
 //!
@@ -45,6 +48,7 @@ mod precise;
 mod rebase;
 mod recipe;
 pub mod settle;
+mod variants;
 
 pub use constfn::{check_const_fn_drops, is_const_checked_body};
 pub use dropck::{Dropck, Required};
@@ -95,6 +99,9 @@ pub struct Path {
     pub end: u32,
     /// The drop flag, or [`NONE`].
     pub flag: u32,
+    /// Whether only variant tests name the path ([`variants`]): it moves
+    /// and is stored with its parent.
+    pub tested: bool,
 }
 
 /// How one destruction runs.
@@ -360,6 +367,8 @@ pub struct Scratch {
     /// static place (a store into a `static mut` whose type has drop
     /// glue).
     statics: std::cell::OnceCell<FxMap<u32, TyId>>,
+    /// The variant tests the flow follows, by block.
+    tests: Vec<variants::Test>,
 }
 
 /// Plans every body of a crate built with destruction.
@@ -466,6 +475,7 @@ pub fn plan_bodies_into(
             facts,
             args,
             precise: false,
+            follows_tests: !template && typed.layouts.source && k.hosted,
             need_liveness,
         };
         typed.adts.enter_body(b.bodies[at].def);
@@ -503,6 +513,9 @@ struct Planner<'a, 'r> {
     /// test's edges uninitialize the paths of the variants it excludes,
     /// a mutable borrow initializes; the plan's flags follow neither.
     precise: bool,
+    /// Whether the flow follows variant tests ([`variants`]): a concrete
+    /// body's of a hosted unit.
+    follows_tests: bool,
     /// Whether the loan checker will read `plan.live` for these bodies.
     need_liveness: bool,
 }
@@ -740,6 +753,15 @@ impl Planner<'_, '_> {
         let mut keys = std::mem::take(&mut self.s.keys);
         keys.sort_unstable();
         keys.dedup();
+        let tested = match self.follows_tests {
+            true => self.note_tests(&keys)?,
+            false => Vec::new(),
+        };
+        if !tested.is_empty() {
+            keys.extend_from_slice(&tested);
+            keys.sort_unstable();
+        }
+        let mut tested = tested.iter().peekable();
         if arrays::split_runs(&mut keys) {
             keys.sort_unstable();
         }
@@ -775,6 +797,7 @@ impl Planner<'_, '_> {
                 sel,
                 end: id + 1,
                 flag: NONE,
+                tested: tested.next_if_eq(&key).is_some(),
             });
             stack.push(id);
         }
@@ -783,6 +806,9 @@ impl Planner<'_, '_> {
             self.s.paths[top as usize].end = count;
         }
         self.s.keys = keys;
+        if self.follows_tests {
+            self.number_tests();
+        }
         Ok(())
     }
 
@@ -1192,6 +1218,8 @@ impl Planner<'_, '_> {
             }
             let tested = if self.precise {
                 self.tested_variant(record.term)
+            } else if self.follows_tests {
+                self.test_of(block)
             } else {
                 None
             };
@@ -1207,7 +1235,11 @@ impl Planner<'_, '_> {
                 let out = match tested {
                     Some((path, variant)) => {
                         edge.clone_from(&cur);
-                        self.exclude_variants(&mut edge, path, variant, then)?;
+                        if self.precise {
+                            self.exclude_variants(&mut edge, path, variant, then)?;
+                        } else {
+                            self.leave_variants(&mut edge, (path, variant), then)?;
+                        }
                         &edge
                     }
                     None => &cur,
@@ -1646,10 +1678,7 @@ impl Planner<'_, '_> {
             return Ok(None);
         }
         if !dead && !self.is_own_frame(path) {
-            return Ok(Some(Op::Whole {
-                recipe: self.want(ty, Want::Path(path)),
-                flag: NONE,
-            }));
+            return self.elaborate_rest(path, NONE, state);
         }
         if let Some(op) = self.elaborate_box(path, state)? {
             return Ok(op);
@@ -1658,10 +1687,16 @@ impl Planner<'_, '_> {
         // destroyed whole under its flag (`if c { take(t) }`). One with
         // tracked parts opens, each untracked part under the path's flag
         // and not opened further.
-        if dead && end == path + 1 && !self.is_own_frame(path) {
-            let flag = self.flag_of(path);
-            let recipe = self.want(ty, Want::Path(path));
-            return Ok(Some(Op::Whole { recipe, flag }));
+        if dead && !self.is_divided(path) && !self.is_own_frame(path) {
+            let owner = self.flag_owner(path);
+            let fresh = self.s.paths[owner as usize].flag == NONE;
+            let flag = self.flag_of(owner);
+            let op = self.elaborate_rest(path, flag, state)?;
+            if op.is_none() && fresh {
+                self.s.paths[owner as usize].flag = NONE;
+                self.s.flags -= 1;
+            }
+            return Ok(op);
         }
         if let Some(adt) = self.open_enum(ty) {
             return self.elaborate_enum(path, adt, state);
@@ -1740,6 +1775,7 @@ impl Planner<'_, '_> {
         for v in a.first..a.first + a.count {
             let variant = self.typed.adts.variants[v as usize];
             let mut parts = Vec::new();
+            let mut holds = false;
             for i in variant.first..variant.first + variant.count {
                 let field = self.typed.adts.fields[i as usize].ty;
                 if !self.needs_drop(field) {
@@ -1751,11 +1787,15 @@ impl Planner<'_, '_> {
                     Some(child) => self.elaborate(child, state)?,
                     None => self.shallow(path, Sel::Field(index), field, state),
                 };
-                live |= op.is_some();
+                holds |= op.is_some();
                 parts.push(Part {
                     offset,
                     op: op.unwrap_or(Op::Nothing),
                 });
+            }
+            live |= holds;
+            if self.follows_tests && !holds {
+                continue;
             }
             let first = self.s.parts.len() as u32;
             self.s.parts.extend_from_slice(&parts);

@@ -261,7 +261,21 @@ impl Lower<'_> {
             Op::Fields { first, end } => {
                 (first..end).all(|at| self.calls_once(self.plan.parts[at as usize].op))
             }
-            Op::Variants { .. } | Op::Elements { .. } | Op::Box { .. } => false,
+            Op::Variants { first, end, .. } => {
+                first + 1 == end && self.is_one_call(self.plan.parts[first as usize].op)
+            }
+            Op::Elements { .. } | Op::Box { .. } => false,
+        }
+    }
+
+    /// Whether `op` is one call exactly.
+    fn is_one_call(&self, op: Op) -> bool {
+        match op {
+            Op::Fields { first, end } | Op::Variants { first, end, .. } => {
+                first + 1 == end && self.is_one_call(self.plan.parts[first as usize].op)
+            }
+            Op::Nothing => false,
+            op => self.calls_once(op),
         }
     }
 
