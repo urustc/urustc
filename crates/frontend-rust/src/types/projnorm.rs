@@ -538,6 +538,9 @@ impl Body<'_, '_> {
             if p.targs.iter().any(|&t| self.has_vars(t)) || self.projection_candidate(&p) {
                 continue;
             }
+            if let Some(error) = self.unmet_output(&p) {
+                return Err(error);
+            }
             let message = match self.ast.node(node).kind {
                 Kind::Call { .. } => self.unvalidated_result(&p, node),
                 Kind::MethodCall(_) | Kind::GenericMethodCall { .. }

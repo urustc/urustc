@@ -229,10 +229,17 @@ impl Body<'_, '_> {
         let Ok(tr) = self.expr(right, super::body::Expect::None) else {
             return e;
         };
-        if own {
-            return self.unproved(node, def, &[tl, tr]);
+        match own {
+            true => self.unproved(node, def, &[tl, tr]),
+            false => self.with_operands(e, def, &[tl, tr]),
         }
-        match self.unimplemented_text(def, &[tl, tr], "") {
+    }
+
+    /// The mismatch `e` of operands `targs` of an operator of trait `def`,
+    /// with what the trait says of their types.
+    #[cold]
+    pub(super) fn with_operands(&mut self, e: TypeError, def: u32, targs: &[T]) -> TypeError {
+        match self.unimplemented_text(def, targs, "") {
             Some(text) if !text.is_empty() => TypeError {
                 message: Box::leak(format!("{}: {text}", e.message).into_boxed_str()),
                 ..e

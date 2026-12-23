@@ -2070,7 +2070,10 @@ impl Body<'_, '_> {
                     }
                     self.source_operator(node, lang)?;
                 }
-                self.meet_operands(node, tl, tr)?;
+                if let Err(e) = self.meet_operands(node, tl, tr) {
+                    let lang = crate::names::library::op_index(op).unwrap_or(0);
+                    return Err(self.unmet_operands(e, (lang, SOURCE_LANGS[lang]), &[tl, tr]));
+                }
                 if matches!(op, Div | Rem) {
                     self.note_operand_constant(left);
                     self.note_operand_constant(right);

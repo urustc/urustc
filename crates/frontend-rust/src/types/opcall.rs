@@ -23,10 +23,11 @@
 //! before the base's array test.
 
 use super::body::{Body, OpClass, PFact};
-use super::infer::{T, VarKind, View};
+use super::infer::{Projection, T, VarKind, View};
 use super::solve::Outcome;
 use super::ty::{TyId, TyKind};
 use super::{Cx, TResult};
+use crate::names::NONE;
 use crate::names::library::{self, LibTrait};
 use crate::syntax::{Kind, NodeId};
 
@@ -693,17 +694,11 @@ impl Body<'_, '_> {
                 self.normalize_projections()?;
             }
         }
-        // `str` is no scalar: it compares through its `PartialEq` impl, as
-        // rustc's (`text[a] == text[b]`, `*x == *y` for `x: &str`).
-        let builtin = |b: &mut Self, t: T| match b.view(t) {
-            View::Prim => b.inf.shallow(t).as_canon() != Some(super::ty::STR),
-            View::Never => true,
-            View::Var(var) => b.inf.var_kind(var) != VarKind::General,
-            _ => false,
-        };
         let lang = comparison_lang(op);
-        if builtin(self, tl) && builtin(self, tr) {
-            self.meet_operands(node, tl, tr)?;
+        if self.is_scalar(tl) && self.is_scalar(tr) {
+            if let Err(e) = self.meet_operands(node, tl, tr) {
+                return Err(self.unmet_operands(e, (lang, comparison_method(op).1), &[tl, tr]));
+            }
             self.source_operator(node, lang)?;
             return Ok(None);
         }
@@ -734,6 +729,69 @@ impl Body<'_, '_> {
         self.push_member_goal(node, member.0, vec![tl, tr], None);
         self.source_operator_result(node, member.1, (tl, tr), 1)
             .map(Some)
+    }
+
+    /// Whether `t` is a scalar or an open number, whose operators are
+    /// builtin. `str` is none: it compares through its `PartialEq` impl, as
+    /// rustc's (`text[a] == text[b]`, `*x == *y` for `x: &str`).
+    pub(super) fn is_scalar(&mut self, t: T) -> bool {
+        match self.view(t) {
+            View::Prim => self.inf.shallow(t).as_canon() != Some(super::ty::STR),
+            View::Never => true,
+            View::Var(var) => self.inf.var_kind(var) != VarKind::General,
+            _ => false,
+        }
+    }
+
+    /// The mismatch `e` of the builtin operator whose trait and method a
+    /// source core gives by `operator`, with what the trait says of the
+    /// operands' types `targs`.
+    #[cold]
+    pub(super) fn unmet_operands(
+        &mut self,
+        e: super::TypeError,
+        operator: (usize, &str),
+        targs: &[T],
+    ) -> super::TypeError {
+        match self.cx.source_op_member(operator.0, operator.1) {
+            Some((def, _)) => self.with_operands(e, def, targs),
+            None => e,
+        }
+    }
+
+    /// The mismatch of operator `node`'s operands `targs`, which its trait
+    /// `def` does not take, when they are scalars: the operator is builtin
+    /// though their types were known after it (`(|i| stride * i)(1u32)`).
+    #[cold]
+    pub(super) fn unmet_scalars(
+        &mut self,
+        node: NodeId,
+        def: u32,
+        targs: &[T],
+    ) -> Option<super::TypeError> {
+        if !targs.iter().all(|&t| self.is_scalar(t)) {
+            return None;
+        }
+        let e = self.error(node, super::INCOMPATIBLE);
+        Some(self.with_operands(e, def, targs))
+    }
+
+    /// The error of projection `p`, whose application over complete
+    /// arguments fails, when it is the `Output` of an operator: the
+    /// operator's, though a call may take it as its closure's result.
+    #[cold]
+    pub(super) fn unmet_output(&mut self, p: &Projection) -> Option<super::TypeError> {
+        if p.brought == NONE {
+            return None;
+        }
+        let node = NodeId::from_index(p.brought);
+        if !self.owes_output(node, p.owner) {
+            return None;
+        }
+        self.unmet_scalars(node, p.owner, &p.targs).or_else(|| {
+            let message = self.refused(p);
+            Some(self.error(node, message))
+        })
     }
 
     /// Records operator `node` as the call of trait `trait_def`'s method

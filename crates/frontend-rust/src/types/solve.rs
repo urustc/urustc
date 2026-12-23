@@ -1207,8 +1207,10 @@ impl Body<'_, '_> {
                 && !self.projection_candidate(&p)
                 && (p.equality || !self.own_member(&p, NodeId::from_index(site)))
             {
-                let message = self.refused(&p);
-                failed = Some(self.error(NodeId::from_index(site), message));
+                failed = self.unmet_output(&p).or_else(|| {
+                    let message = self.refused(&p);
+                    Some(self.error(NodeId::from_index(site), message))
+                });
                 break;
             }
         }
@@ -1304,9 +1306,9 @@ impl Body<'_, '_> {
                 self.error(goal.node, PARENT)
             }
             _ if self.open_index(goal.node, &goal.targs) => self.error(goal.node, OPEN_INPUTS),
-            _ if goal.top() && self.owes_output(goal.node, goal.def) => {
-                self.error(goal.node, super::declproof::PROJECTION_VALIDATED)
-            }
+            _ if goal.top() && self.owes_output(goal.node, goal.def) => self
+                .unmet_scalars(goal.node, goal.def, &goal.targs)
+                .unwrap_or_else(|| self.error(goal.node, super::declproof::PROJECTION_VALIDATED)),
             _ if self.projected_assumption(goal) => self.error(goal.node, NEEDS_NORMALIZATION),
             _ if let Some(message) = self.callable_failure(goal.def, &goal.targs) => {
                 let node = match message == super::INCOMPATIBLE
