@@ -28,6 +28,7 @@ pub fn compile(program: Program, code: Code) -> Result<Vec<u8>, String> {
         function_sections: code.sections,
         data_sections: code.sections,
     };
+    super::inspect::write_program(&program)?;
     compile_object_with_sections(program, code.level, code.shared, sections)
         .map_err(|why| format!("cannot compile the program's object: {why}"))
 }

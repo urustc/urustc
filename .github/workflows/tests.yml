@@ -122,6 +122,8 @@ jobs:
           casefile=validation/suite/tokens-and-literals/tests/310-extended-range
           valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
             target/validation/dev/posttoken < "$casefile.t" | cmp "$casefile.ref" -
+      - name: Check that public LowIR reproduces the direct Rust objects
+        run: python3 validation/suite/rust-course/maintainer/round_trip.py target/release --every 10
       - name: Check C++23 headers and expected ABI with GCC 13
         if: matrix.ubuntu == '24.04' && matrix.host == 'g++'
         run: python3 tools/check_cpp23.py target/release/urc

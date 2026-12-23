@@ -117,7 +117,8 @@ def crates(app, case, stage, cwd, folder, env):
     return flags, units
 
 
-def compile_case(app, case, mode, stage, cwd, folder, env):
+def arguments(app, case, mode, stage, cwd, folder, env):
+    """The command and input of `case`, with the LowIR of the crates it uses."""
     args = [app, mode, '--edition=' + case.get('edition', '2024'), *case.get('args', [])]
     if 'cap_lints' in case:
         args.extend(['--cap-lints', case['cap_lints']])
@@ -145,8 +146,13 @@ def compile_case(app, case, mode, stage, cwd, folder, env):
         if 'prelude' in case:
             data = (cwd / stage / case['prelude']).read_bytes()
         data += (cwd / path).read_bytes()
+    return args, data, units
+
+
+def compile_case(app, case, mode, stage, cwd, folder, env):
+    args, data, units = arguments(app, case, mode, stage, cwd, folder, env)
     result = run(args, cwd, env, data, allow=(0, 1))
-    if result.returncode and metadata.exists():
+    if result.returncode and (folder / 'provider.rgm').exists():
         raise ValueError('rejected program published metadata')
     return result, units
 

@@ -81,25 +81,21 @@ mod rep {
 
 use rep::{ArgumentFact, Instruction, Literal, Slot, Value};
 
-/// Small non-negative integer literals `0..SMALL_LITS` deduplicated per body.
-const SMALL_LITS: usize = 64;
-
 /// The buffers of the body being written, kept between bodies.
+#[derive(Default)]
 pub(super) struct Scratch {
     insts: Vec<Instruction>,
     pool: Vec<Value>,
     lits: Vec<Literal>,
     slots: Vec<Slot>,
     facts: Vec<ArgumentFact>,
-    /// Epoch stamping `temps`, `objs`, `labels`, and `small_lits`.
+    /// Epoch stamping `temps`, `objs` and `labels`.
     epoch: u32,
     /// The library's temporary of each `%tN` and each `%oN`, stamped by `epoch`.
     temps: Vec<(u32, u32)>,
     objs: Vec<(u32, u32)>,
     /// The library's block of each label `^bN`, stamped by `epoch`, and the blocks named.
     labels: Vec<(u32, u32)>,
-    /// Epoch-stamped literal pool index for small non-negative integer constants `0..64`.
-    small_lits: [(u32, u32); SMALL_LITS],
     blocks: u32,
     /// The blocks in label order.
     layout: Vec<u32>,
@@ -107,27 +103,6 @@ pub(super) struct Scratch {
     block: u32,
     /// The function's result word and C-ABI object result.
     result: (u64, Option<ObjAbi>),
-}
-
-impl Default for Scratch {
-    fn default() -> Self {
-        Scratch {
-            insts: Vec::new(),
-            pool: Vec::new(),
-            lits: Vec::new(),
-            slots: Vec::new(),
-            facts: Vec::new(),
-            epoch: 0,
-            temps: Vec::new(),
-            objs: Vec::new(),
-            labels: Vec::new(),
-            small_lits: [(0, 0); SMALL_LITS],
-            blocks: 0,
-            layout: Vec::new(),
-            block: 0,
-            result: (0, None),
-        }
-    }
 }
 
 /// `ids[at]` if stamped with `epoch`, or no ID.
@@ -172,7 +147,6 @@ impl Scratch {
             self.temps.clear();
             self.objs.clear();
             self.labels.clear();
-            self.small_lits = [(0, 0); SMALL_LITS];
             self.epoch = 1;
         }
         let epoch = self.epoch;
@@ -276,23 +250,9 @@ impl Scratch {
         )
     }
 
-    /// A literal of the body and the value naming it (deduplicating small integers `0..64`).
+    /// A literal of the body and the value naming it.
     #[inline(always)]
     fn literal(&mut self, (kind, float_kind, bits): Encoded) -> Value {
-        if kind == values::INTEGER
-            && float_kind == 0
-            && bits.high == 0
-            && bits.low < SMALL_LITS as u64
-        {
-            let slot = &mut self.small_lits[bits.low as usize];
-            if slot.0 == self.epoch {
-                return rep::value(kind, 0, slot.1);
-            }
-            let idx = self.lits.len() as u32;
-            self.lits.push(rep::literal(bits));
-            *slot = (self.epoch, idx);
-            return rep::value(kind, 0, idx);
-        }
         let idx = self.lits.len() as u32;
         self.lits.push(rep::literal(bits));
         rep::value(kind, float_kind, idx)

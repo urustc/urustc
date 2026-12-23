@@ -3,7 +3,10 @@
 
 use std::path::PathBuf;
 
+use urc_common::compat::byte_string::ByteString;
 use urc_frontend_rust::metadata::Graph;
+use urc_lowir::lowir_program_h::Program;
+use urc_lowir::lowir_text_writer_h::write_program_file;
 
 /// With `URUSTC_VERIFY_METADATA`, checks every record of the crates a unit
 /// is compiled against, which it otherwise reads as it needs them.
@@ -18,4 +21,20 @@ pub fn verify(graph: &Graph) -> Result<(), String> {
 /// to read a profile of generated code with.
 pub fn symbol_map() -> Option<PathBuf> {
     std::env::var_os("URUSTC_SYMBOL_MAP").map(PathBuf::from)
+}
+
+/// With `URUSTC_LOWIR_PROGRAM`, writes there the program handed to the code
+/// generator, before any optimization. `urc -c` makes the same object of it.
+pub fn write_program(program: &Program) -> Result<(), String> {
+    let Some(path) = std::env::var_os("URUSTC_LOWIR_PROGRAM") else {
+        return Ok(());
+    };
+    let shown = PathBuf::from(path);
+    let failed = || format!("cannot write the program's LowIR to {}", shown.display());
+    let path =
+        ByteString::from_bytes(shown.as_os_str().as_encoded_bytes()).map_err(|_| failed())?;
+    match write_program_file(program, &path) {
+        Ok(true) => Ok(()),
+        _ => Err(failed()),
+    }
 }

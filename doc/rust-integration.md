@@ -69,46 +69,23 @@ Add a maintainer check alongside the direct v1opus backend as soon as it lands. 
 1. Lower once and capture the **verified, pre-optimization** program at the direct backend boundary. Compile it in memory. Write that same input through the public LowIR writer. Also invoke the student-visible LowIR emission path with identical object bindings. Check an ordinary direct invocation with dumping disabled to ensure the check itself changes nothing.
 2. In a fresh process and empty directory read only the emitted `.lowir` file. Parse, verify, optimize and generate code with the same urustc build. Pass identical explicit target, CPU features, ABI, panic and unwind policy, PIC, section settings and optimization level. Repeat for both writers. No AST, crate metadata, caches, pointer identity, private attributes, hidden flags or side files may carry optimization facts. Provide native link inputs separately only at link time.
 3. Require identical object bytes at **every level from `-O0` through `-O3`**, including relocations, bindings and unwind tables. Link both with the same inputs, compare reproducible binaries and run both against the independent expected status, output and diagnostics. Fail on a missing path, invalid LowIR or any difference, even if both executables run successfully. Retain the input, flags and first difference for diagnosis. As a negative control, alter a used constant and check that the comparison fails.
-4. Keep the ordinary course `--emit-lowir` tests and their exact text oracles. V1opus can omit object bindings in that view. For code generation parity use its public `--emit-lowir --object-view` and independently replay the actual program written by `RUSTGM_LOWIR_LIBRARY_VIEW` during `--emit-object`. Preserve a documented, standalone object-equivalent text path in urc. Any fact needed by the backend must be expressible in the language-neutral format or derived identically from it.
+4. Keep the ordinary course `--emit-lowir` tests and their exact text oracles. That view can omit object bindings. For code generation parity use the public `--emit-lowir --object-view` and independently replay the program that `URUSTC_LOWIR_PROGRAM=PATH` writes during `--emit-object`. State `--object-opt-level` for both: from `-O1` a unit repeats small bodies of the crates it calls. Any fact needed by the backend must be expressible in the language-neutral format or derived identically from it.
 5. Run small cases on pull requests, including repeated literals, inlining and alias facts, generics, cross-crate calls, drops, unwinding and section GC. Expand to core, alloc, hosted programs and each bootstrap unit on scheduled and release runs. Require parity before accepting the direct backend and every subsequent optimization. Measure direct compilation and the combined write, parse and compile path separately on matching outputs. Keep timing thresholds out of lesson grading.
 
-### First failing case
+### Current results
 
-The v1opus pilot passed a small C-callable arithmetic example at all four levels. For core, both text routes matched the direct object at `-O0` and differed at `-O1`, `-O2` and `-O3`.
+The [maintainer check](../validation/suite/rust-course/maintainer/round_trip.py) reuses the course runner's commands. It compares the direct object with the objects of both texts for every accepted `--emit-lowir` case at all four levels, then changes a constant and expects another object. A run takes about a minute on 40 cores.
 
-At `-O0` three alternating pairs on the same host measured 15.976 billion user instructions for the direct core build and 17.069 billion for public object-view emission plus standalone compilation, **6.84% more**. Median elapsed times were 5.33 s and 6.05 s. The object, crate metadata and native link manifest matched in every pair. Remeasure optimized builds once they pass the equality check.
-
-Both the rustc-built and self-built drivers reproduce the mismatch with the following input on Linux x86-64. Save it as `repeated.rs`. Changing one byte of the used string in the emitted LowIR also made the comparison fail at `-O0`, confirming that the check catches changed data.
-
-~~~rust
-#[unsafe(no_mangle)]
-pub fn pick(x: u8, use_it: fn(&str)) {
-    let s = match x { 0 => "a", 1 => "red", _ => "sky" };
-    use_it(s)
-}
+~~~sh
+python3 validation/suite/rust-course/maintainer/round_trip.py target/release --jobs 40
+python3 validation/suite/rust-course/maintainer/round_trip.py target/release --feature rust-drop --level 3
 ~~~
 
-With the isolated driver in `RUST_COMPILER` and matching `urc` on PATH, run this Bash probe in a scratch directory. It reports all mismatches before failing.
+All programs that the compiler accepts match, and so do core, alloc, std and the 12 crates between them. Three differences had to go first:
 
-~~~bash
-set -eu
-args=(--edition=2024 --crate-type=lib --crate-name repeated --crate-disambiguator test repeated.rs)
-"$RUST_COMPILER" --emit-lowir --object-view "${args[@]}" -o public.lowir
-failed=0
-for level in 0 1 2 3; do
-    RUSTGM_LOWIR_LIBRARY_VIEW="$PWD/input.lowir" "$RUST_COMPILER" --emit-object \
-        --object-opt-level="$level" "${args[@]}" -o direct.o
-    for view in public input; do
-        mkdir -p "$view-$level"
-        cp "$view.lowir" "$view-$level/unit.lowir"
-        (cd "$view-$level" && urc -O"$level" -c unit.lowir -o replay.o)
-        cmp direct.o "$view-$level/replay.o" || failed=1
-    done
-done
-exit "$failed"
-~~~
-
-Both final arms use length three. At `-O1` the direct path selects a pointer with a conditional move and emits the length once. Text replay keeps the branch and emits the length twice. V1opus's `src/backend/body.rs` reuses integer literals 0 through 63 within each function. The text reader creates separate entries. In an isolated experiment, redirecting only the repeated integer operands to their first entry after parsing made both text routes match the direct core object at all four levels. This remains an open production issue. Check equality by value or canonicalize literals in shared LowIR, then run the reduction, core, C++ regression and performance checks. Keep the fast direct path independent of serialization.
+* The Rust frontend shared one literal entry between the small integers of a body, while the reader makes an entry for each operand. The frontend now states what the reader does.
+* Select formation compared the constants of a join by their entries, so only the direct path turned the choice between two texts of one length into a select. It now compares them by value, which also improves C++.
+* The library entry gave integer sums a second accumulator on x86-64 and the commands did not. Every entry now takes such options from the target.
 
 ## Where the code goes
 
