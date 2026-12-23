@@ -127,6 +127,10 @@ fn deep_macro_captures_cost_no_budget() {
 
 #[test]
 fn recursive_syntax_gets_a_diagnostic() {
+    crate::on_a_deep_stack(recursive_syntax);
+}
+
+fn recursive_syntax() {
     let budget = NESTING_BUDGET as usize;
     let cases = [
         ("(", ")"),

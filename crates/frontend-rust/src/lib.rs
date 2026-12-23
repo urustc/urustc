@@ -46,3 +46,14 @@ mod tokens;
 mod tree;
 mod trees;
 mod types;
+
+/// Runs `test` with the stack of a compilation, which recursion needs where
+/// the code is not optimized.
+#[cfg(test)]
+fn on_a_deep_stack(test: impl FnOnce() + Send + 'static) {
+    let thread = std::thread::Builder::new().stack_size(256 << 20);
+    let thread = thread.spawn(test).expect("a thread");
+    if let Err(panic) = thread.join() {
+        std::panic::resume_unwind(panic);
+    }
+}
