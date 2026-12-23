@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-expected-input-lifetimes/main.rs",
+  "source_sha256": "13464d17729d04b7d4b2069008b0dca32ec712b1b475891f8293cfa990861e7d",
+  "stdout": "true false\n6\n4 7\n1\n[\"one\", \"two\"]\n"
+}

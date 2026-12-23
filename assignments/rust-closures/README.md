@@ -199,6 +199,9 @@ LowIR instances.
   an inferred shared reference can shorten to the lifetime required by
   another item. A written `-> &'static str` fixes the associated output.
   The same rule applies to a function with that signature.
+  The lifetimes of an [input without a written type](../../validation/suite/rust-closures/tests/spec/hosted-expected-input-lifetimes/main.rs)
+  are inferred too. Only a bound such as `Fn(&'static str)` makes one
+  `'static`, not a literal that first gave the collection its element type.
   An [inferred collection](../../validation/suite/rust-closures/tests/spec/pending-callback-inputs/collections/)
   may obtain its type from two branches. The empty branch determines
   the container and the other branch supplies the item through a trait

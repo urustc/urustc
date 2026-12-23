@@ -996,12 +996,15 @@ impl Walk<'_, '_> {
     }
 
     /// Signature `sig` of closure `id` with each region of an inferred
-    /// position fresh: without an expectation, an input without an annotation
-    /// and an unannotated result, and with one a result it does not state
+    /// position fresh: an input without an annotation, and without an
+    /// expectation an unannotated result, with one a result it does not state
     /// (`R` of `F: FnMut(T) -> R` in `.map(|_| "Today")`, no `&'static str`
     /// where the use wants a shorter one, though an earlier argument decided
-    /// it: `o.map_or("a", |i| &names[i])`). Type checking resolves them to
-    /// what they met (an item lifetime among them), where rustc's borrow
+    /// it: `o.map_or("a", |i| &names[i])`). An expected input meets the
+    /// bound's at the use ([`Walk::callable_uses`]), which alone knows whether
+    /// its lifetime is `'static` (`F: Fn(&'static str)`) or only the first of
+    /// several (`v.iter().any(|w| ..)` of `vec!["a", name]`). Type checking
+    /// resolves them to what they met (an item lifetime among them), where rustc's borrow
     /// check renumbers the closure's inferred signature: the body's
     /// requirements relate them (`move||x` returned as `&'static T` needs
     /// `x`'s region through the body, blamed at the closure; `(|&s|s)(x)`
@@ -1027,20 +1030,6 @@ impl Walk<'_, '_> {
         else {
             return sig;
         };
-        if !rec.unexpected {
-            if !rec.inferred_result {
-                return sig;
-            }
-            let items = self.rx.rt.list(params).to_vec();
-            let result = self.fresh_universals(result);
-            return (self.rx.rt.t).function_abi(
-                u32::from(binders),
-                &items,
-                result,
-                is_unsafe,
-                c_abi,
-            );
-        }
         let annotations: Vec<Option<NodeId>> = nodes
             .iter()
             .map(|&raw| match self.ast.node(NodeId::from_index(raw)).kind {
@@ -1049,6 +1038,24 @@ impl Walk<'_, '_> {
             })
             .collect();
         let mut items: Vec<RTy> = self.rx.rt.list(params).to_vec();
+        if !rec.unexpected {
+            for (at, item) in items.iter_mut().enumerate() {
+                if annotations.get(at).copied().flatten().is_none() {
+                    *item = self.fresh_universals(*item);
+                }
+            }
+            let result = match rec.inferred_result {
+                true => self.fresh_universals(result),
+                false => result,
+            };
+            return (self.rx.rt.t).function_abi(
+                u32::from(binders),
+                &items,
+                result,
+                is_unsafe,
+                c_abi,
+            );
+        }
         for (at, item) in items.iter_mut().enumerate() {
             *item = match annotations.get(at).copied().flatten() {
                 None => self.fresh_universals(*item),

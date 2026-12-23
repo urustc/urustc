@@ -18,6 +18,7 @@
     "pa20/tests/hosted-supertrait-item-before-declaration.json",
     "pa22/tests/hosted-sized-self-in-bodies.json",
     "pa22/tests/hosted-thin-data.json",
+    "pa24/tests/hosted-expected-input-lifetimes.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",
     "pa25/tests/hosted-c-string-lengths.json",
     "pa25/tests/hosted-nonzero-constant-patterns.json",
