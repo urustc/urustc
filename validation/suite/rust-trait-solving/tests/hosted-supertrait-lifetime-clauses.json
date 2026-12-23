@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-supertrait-lifetime-clauses/main.rs",
+  "source_sha256": "43f170207640eb58d81ba54bebee464d6ec7c6d9739dec6324131bcdcaa98851",
+  "stdout": "3.0 4.0 [5.0, 5.0]\n1 1\none\n"
+}

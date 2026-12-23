@@ -1124,13 +1124,10 @@ impl Cx<'_> {
     pub(super) fn region_env(&mut self, owner: u32) -> RegionEnv {
         let mut pairs = Vec::new();
         let mut preds = self.owner_outlives(owner);
-        // A trait impl's header assumes what its bounds' supertraits say
-        // of their subjects (rustc elaborates `T: Type<'a>` with `trait
-        // Type<'a>: 'static` to `T: 'static`; core's `impl<'a, T:
-        // Type<'a>> MaybeSizedType<'a> for T`).
-        if self.out.traits.impl_of.contains_key(&owner) {
-            preds.extend(self.implied_outlives(owner));
-        }
+        // What a bound's trait and supertraits say of their `Self` holds of
+        // its subject (rustc elaborates `T: Type<'a>` with `trait Type<'a>:
+        // 'static` to `T: 'static`).
+        preds.extend(self.implied_outlives(owner));
         for p in &preds {
             assumed_pairs(&self.out.types, p.subject, p.bound, &mut pairs);
         }
