@@ -47,7 +47,7 @@ const CYCLIC_UNINIT: &str = "cyclic reference uses uninitialized bytes";
 const CYCLIC_POINTER: &str = "cyclic numeric reference uses symbolic pointer bytes";
 
 /// What a run made of other bytes.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Forged {
     /// Values, which may be invalid.
     pub(super) values: bool,
@@ -56,6 +56,11 @@ pub(super) struct Forged {
 }
 
 impl Forged {
+    const VALUES: Forged = Forged {
+        values: true,
+        padding: false,
+    };
+
     pub(super) fn add(&mut self, other: Forged) {
         self.values |= other.values;
         self.padding |= other.padding;
@@ -154,10 +159,8 @@ impl Lower<'_> {
     /// Marks the run as selecting a field of type `field` of a place of type
     /// `base`, if that is a union.
     pub(super) fn forge_field(&mut self, base: TyId, field: TyId) {
-        let run = self.data.validity.run;
         let adts = &self.typed.adts;
-        if run.values
-            && !run.padding
+        if self.data.validity.run == Forged::VALUES
             && let Some(a) = adts.of_ty(&self.typed.types, base)
             && adts.adts[a as usize].is_union
         {
@@ -939,14 +942,19 @@ impl Lower<'_> {
     /// The `size` bytes `read` at place `p` as type `t`: where its storage
     /// was made with another type, with that one's padding as uninitialized
     /// runs. Storage is viewed at another type only in a run that forged.
+    #[inline]
     pub(super) fn view_read(&mut self, p: CPlace, t: TyId, size: u64, read: Value) -> Value {
-        let run = self.data.validity.run;
-        let Base::Target(target) = p.base else {
-            return read;
-        };
-        if !run.values || run.padding {
-            return read;
+        match p.base {
+            Base::Target(target) if self.data.validity.run == Forged::VALUES => {
+                self.view_other(target, p, (t, size), read)
+            }
+            _ => read,
         }
+    }
+
+    /// [`Self::view_read`] of object `target` in a run that forged.
+    #[inline(never)]
+    fn view_other(&mut self, target: u32, p: CPlace, (t, size): (TyId, u64), read: Value) -> Value {
         let Some(storage) = self.object_ty(target) else {
             return read;
         };
