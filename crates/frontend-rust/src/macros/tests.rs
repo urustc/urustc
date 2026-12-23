@@ -5,7 +5,7 @@
 //! `const` assertion per rule (see and).
 
 use super::emit_expanded;
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::records::EmitError;
 
 /// The `--emit-expanded` records for `text`, or `OFFSET: MESSAGE`.

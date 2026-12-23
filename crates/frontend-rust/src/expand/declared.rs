@@ -16,7 +16,7 @@
 
 use super::{Builtin, ExpandError, InvPos, Pending, Session};
 use crate::attr::{AttrInput, AttrKind};
-use crate::cfg::AttrEffect;
+use crate::configuration::AttrEffect;
 use crate::diagnostics::SourceError;
 use crate::lexer::TokenKind;
 use crate::names::NONE;
@@ -355,9 +355,10 @@ impl Session<'_> {
                 if let Some(captured) = &mut ext.captured {
                     captured.unit = Some(&source.ast);
                 }
-                let mut evaluator = crate::cfg::Evaluator::new(forest, &source.text, &state.config)
-                    .with_ext(ext)
-                    .demanding(state.checks_options());
+                let mut evaluator =
+                    crate::configuration::Evaluator::new(forest, &source.text, &state.config)
+                        .with_ext(ext)
+                        .demanding(state.checks_options());
                 let end = forest.find_sibling(at, children.end, crate::lexer::Punct::FatArrow);
                 let predicate = evaluator.predicate(at, end, 1);
                 demanded.extend(evaluator.demanded.take().unwrap_or_default());

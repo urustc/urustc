@@ -585,7 +585,10 @@ pub fn native_libraries(linter: &Linter<'_>) -> LResult<Vec<NativeLibrary>> {
 
 /// The configuration of whole-graph crate `krate` (0 or `1 + i`): a
 /// guest's own while it expanded, else the root's.
-pub(super) fn crate_config(state: &crate::expand::State, krate: u32) -> &crate::cfg::Config {
+pub(super) fn crate_config(
+    state: &crate::expand::State,
+    krate: u32,
+) -> &crate::configuration::Config {
     match krate {
         0 => &state.config,
         g => &state.guest_configs[g as usize - 1],
@@ -599,7 +602,7 @@ pub(super) fn crate_config(state: &crate::expand::State, krate: u32) -> &crate::
 fn link_selected(linter: &Linter<'_>, file: u32, attr: &crate::attr::Attr) -> bool {
     let source = &linter.k.files[file as usize];
     let forest = source.ast.attr_forest();
-    let Ok(Some(operands)) = crate::cfg::link_operands(forest, &source.text, attr) else {
+    let Ok(Some(operands)) = crate::configuration::link_operands(forest, &source.text, attr) else {
         return true;
     };
     let config = crate_config(&linter.expanded.state, linter.k.crate_of_file(file));
@@ -608,7 +611,7 @@ fn link_selected(linter: &Linter<'_>, file: u32, attr: &crate::attr::Attr) -> bo
     if let Some(captured) = &mut ext.captured {
         captured.unit = Some(&source.ast);
     }
-    crate::cfg::Evaluator::new(forest, &source.text, config)
+    crate::configuration::Evaluator::new(forest, &source.text, config)
         .with_ext(ext)
         .predicate(operands.start, operands.end, 1)
         .is_ok_and(|(value, _)| value)
@@ -619,15 +622,15 @@ fn link_selected(linter: &Linter<'_>, file: u32, attr: &crate::attr::Attr) -> bo
 pub fn check_link_cfg(
     linter: &Linter<'_>,
     file: u32,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
 ) -> LResult<()> {
     let k = linter.k;
     let source = &k.files[file as usize];
     let forest = source.ast.attr_forest();
     for effect in attrs {
-        if !crate::cfg::is_link(forest, &source.text, &effect.attr)
+        if !crate::configuration::is_link(forest, &source.text, &effect.attr)
             || !matches!(
-                crate::cfg::link_operands(forest, &source.text, &effect.attr),
+                crate::configuration::link_operands(forest, &source.text, &effect.attr),
                 Ok(Some(_))
             )
         {

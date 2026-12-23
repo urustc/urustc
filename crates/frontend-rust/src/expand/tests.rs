@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use super::{ExpandProvider, expand_crate};
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::names::{Provided, RootSource, SourceProvider};
 
 /// Files by requested path; `aliases` maps a requested path to another

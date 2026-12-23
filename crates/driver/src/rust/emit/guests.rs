@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::arguments::{Rejection, usage};
-use urc_frontend_rust::cfg::{self, CfgOption};
+use urc_frontend_rust::configuration::{self, CfgOption};
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::Guest;
 use urc_frontend_rust::metadata::profiles::is_crate_name;
@@ -111,7 +111,10 @@ fn parse_cfg(value: Option<&str>) -> Result<Option<(&str, Change)>, Rejection> {
         return Ok(None);
     };
     let (key, option) = match value.split_once('=') {
-        Some((key, option)) => (key, Some(cfg::parse_option(option).map_err(usage)?)),
+        Some((key, option)) => (
+            key,
+            Some(configuration::parse_option(option).map_err(usage)?),
+        ),
         None => (value, None),
     };
     Ok(Some((key, Change::Cfg(option))))

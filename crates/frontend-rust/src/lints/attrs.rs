@@ -22,7 +22,7 @@
 
 use super::{LResult, Levels, Lint, LintError, Linter, linkage, unimplemented};
 use crate::attr::{AttrInput, AttrKind, Safety};
-use crate::cfg::AttrEffect;
+use crate::configuration::AttrEffect;
 use crate::lexer::{Token, TokenKind};
 use crate::literal::{self, Literal};
 use crate::names::{DefKind, FxMap, NONE, Ns, ScopeKind, walk};

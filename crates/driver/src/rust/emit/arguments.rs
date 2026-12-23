@@ -3,8 +3,8 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use urc_frontend_rust::cfg;
 use urc_frontend_rust::compile::{Request, Until, View, Wants};
+use urc_frontend_rust::configuration;
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::Guest;
 use urc_frontend_rust::metadata::profiles::{
@@ -270,7 +270,9 @@ impl Reading {
                     let message = format!("invalid --cfg option {shown}; options are UTF-8");
                     return Err(usage(message));
                 };
-                request.cfg.push(cfg::parse_option(option).map_err(usage)?);
+                request
+                    .cfg
+                    .push(configuration::parse_option(option).map_err(usage)?);
                 Ok(())
             }
             "--crate-name" if self.view.takes_source_core() => {

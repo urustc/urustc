@@ -149,7 +149,7 @@ pub fn limit(
     state: &crate::expand::State,
     file: u32,
     (forest, src): (&Forest, &str),
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
 ) -> Option<u64> {
     attrs.iter().find_map(|effect| {
         let AttrKind::Normal(attr) = effect.attr.kind else {

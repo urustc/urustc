@@ -636,7 +636,12 @@ fn claimed(linter: &Linter<'_>) -> LResult<Vec<Claims>> {
 
 /// Adds the role attributes among effective attributes `attrs` to
 /// `claims`.
-fn claim(linter: &Linter<'_>, src: &str, attrs: &[crate::cfg::AttrEffect], claims: &mut Claims) {
+fn claim(
+    linter: &Linter<'_>,
+    src: &str,
+    attrs: &[crate::configuration::AttrEffect],
+    claims: &mut Claims,
+) {
     let ast = &linter.k.files[claims.file as usize].ast;
     let forest = ast.attr_forest();
     let string = |first, after| {
@@ -755,7 +760,7 @@ pub fn mentions_lang(ast: &crate::syntax::Ast, src: &str, node: NodeId) -> bool 
 pub fn lang_value(
     ast: &crate::syntax::Ast,
     src: &str,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
 ) -> Option<String> {
     let forest = ast.attr_forest();
     attrs.iter().find_map(|effect| match effect.attr.kind {

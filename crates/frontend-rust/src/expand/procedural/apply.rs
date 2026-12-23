@@ -24,7 +24,7 @@ use super::server::{CALL_SITE, DEF_SITE, Input, MIXED_SITE};
 use super::tokens::{Spacing, TT, Tok};
 use super::wire::{Delimiter, Message, Writer};
 use crate::attr::{AttrInput, AttrItem, AttrKind};
-use crate::cfg::Effect;
+use crate::configuration::Effect;
 use crate::expand::attrs::{AttrWork, peek_name};
 use crate::expand::derive::{unwrapped, unwrapped_entry};
 use crate::expand::{ExpandError, InvPos, MacroKind, Pending, Session};

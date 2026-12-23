@@ -6,7 +6,7 @@ use super::config::{Configured, EffectRecord, configure};
 use super::error::ErrorKind;
 use super::parser::CRATE_NESTING_BUDGET;
 use super::*;
-use crate::cfg::{Config, Effect};
+use crate::configuration::{Config, Effect};
 
 fn configured(src: &str) -> (Ast, Configured) {
     let mut ast = parse_crate(src).unwrap_or_else(|error| {

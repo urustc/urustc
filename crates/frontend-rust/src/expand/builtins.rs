@@ -14,7 +14,7 @@ use std::borrow::Cow;
 
 use super::InvPos;
 use super::{Awaited, Eager, ExpandError, Pending, Session};
-use crate::cfg::Evaluator;
+use crate::configuration::Evaluator;
 use crate::diagnostics::SourceError;
 use crate::lexer::{Punct, Span, TokenKind};
 use crate::literal::Literal;

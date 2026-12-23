@@ -350,7 +350,7 @@ impl Entry {
 
 /// Whether the crate root declares `#![no_main]`: a binary without the
 /// Rust entry, whose exported functions are its roots.
-pub fn no_main(k: &Crate, config: &crate::cfg::Config) -> bool {
+pub fn no_main(k: &Crate, config: &crate::configuration::Config) -> bool {
     // A whole-graph build's program is its last guest.
     let root = &k.files[k.modules[k.top_root() as usize].file as usize];
     let attrs = crate::names::walk::effective_attrs(&root.ast, &root.text, config, root.ast.root())

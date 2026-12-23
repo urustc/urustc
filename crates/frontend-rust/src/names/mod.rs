@@ -37,7 +37,7 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::path::{Path, PathBuf};
 
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::syntax::Ast;
 use crate::syntax::config::Configured;
 

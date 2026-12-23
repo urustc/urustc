@@ -18,7 +18,7 @@
 use std::io::{self, Write};
 
 use crate::attr::{self, AttrInput, AttrKind};
-use crate::cfg::{AttrEffect, Config, Configurer};
+use crate::configuration::{AttrEffect, Config, Configurer};
 use crate::diagnostics::SourceError;
 use crate::records::{EmitError, Records};
 use crate::tokens;

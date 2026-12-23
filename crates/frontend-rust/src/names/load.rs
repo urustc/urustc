@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use super::intern::{Interner, NameId};
 use super::walk::{self, PathAttr};
 use super::{FxMap, NONE, NameError, RootSource, SourceFile, SourceProvider};
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::lexer::Span;
 use crate::syntax::{self, Ast, ItemKind, Kind, NodeId};
 
@@ -113,7 +113,7 @@ pub fn load_generated(
     config: &Config,
     at: GeneratedAt,
     root: NodeId,
-    ext: crate::cfg::Ext<'_>,
+    ext: crate::configuration::Ext<'_>,
 ) -> Result<(), NameError> {
     let resume = parts.resume;
     let mut active = vec![0; parts.files.len()];
@@ -238,7 +238,7 @@ struct Loader<'p> {
     /// The generated unit and the opaque fragments its attributes'
     /// predicates may read (substitutions such as a `meta` fragment in
     /// `#[cfg(all($m, ..))] mod name;`).
-    generated: Option<(u32, crate::cfg::Ext<'p>)>,
+    generated: Option<(u32, crate::configuration::Ext<'p>)>,
     /// Loading for expansion, whose collection removes an item an
     /// attribute macro applies to.
     expanding: bool,
@@ -445,7 +445,7 @@ impl Loader<'_> {
         Ok(id)
     }
 
-    fn root_attrs(&self, file: u32) -> Result<Vec<crate::cfg::AttrEffect>, NameError> {
+    fn root_attrs(&self, file: u32) -> Result<Vec<crate::configuration::AttrEffect>, NameError> {
         let source = &self.files[file as usize];
         walk::effective_attrs(&source.ast, &source.text, &self.config, source.ast.root())
             .map_err(|error| NameError::new(file, error.offset, error.message))
@@ -551,7 +551,7 @@ impl Loader<'_> {
             Some((file, ext)) if file == file_id => {
                 // A fresh copy, whose unit borrows this file's syntax (a
                 // pattern's binding keeps the generated unit's lifetime).
-                let mut ext: crate::cfg::Ext<'_> = ext;
+                let mut ext: crate::configuration::Ext<'_> = ext;
                 if let Some(captured) = &mut ext.captured {
                     captured.unit = Some(ast);
                 }

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use super::{Provided, RootSource, SourceProvider, resolve_crate, write_records};
-use crate::cfg::Config;
+use crate::configuration::Config;
 
 /// Files by requested path. `aliases` maps a requested path to another
 /// file's canonical identity, like a symlink.

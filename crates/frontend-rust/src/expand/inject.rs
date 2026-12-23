@@ -3,7 +3,7 @@
 //! `macro_use` crate, a std-linking root's std prelude, appended as text
 //! so the root's offsets stay.
 
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::names::walk;
 use crate::syntax::Kind;
 

@@ -453,7 +453,7 @@ pub(crate) fn mentions(ast: &crate::syntax::Ast, src: &str, node: NodeId, word: 
 pub(crate) fn has_candidate(
     forest: &Forest,
     src: &str,
-    effects: &[crate::cfg::AttrEffect],
+    effects: &[crate::configuration::AttrEffect],
     no_prelude: bool,
 ) -> bool {
     effects

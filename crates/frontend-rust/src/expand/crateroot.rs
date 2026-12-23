@@ -3,7 +3,7 @@
 //! crate has from its command line, its attribute or its file.
 
 use super::ExpandError;
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::lexer::TokenKind;
 use crate::names::{self, walk};
 

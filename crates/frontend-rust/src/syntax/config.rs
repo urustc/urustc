@@ -13,8 +13,8 @@
 use std::ops::Range;
 
 use super::{Ast, Kind, NodeId, Owner};
-use crate::cfg::Config;
-use crate::cfg::{AttrEffect, Configurer, Effect};
+use crate::configuration::Config;
+use crate::configuration::{AttrEffect, Configurer, Effect};
 use crate::diagnostics::SourceError;
 use crate::lexer::{Punct, TokenKind, keyword};
 use crate::tree::{Delim, Forest, NodeKind};
@@ -174,7 +174,7 @@ pub fn configure_more(
     config: &Config,
     configured: &mut Configured,
     owners_from: usize,
-    ext: Option<crate::cfg::Ext<'_>>,
+    ext: Option<crate::configuration::Ext<'_>>,
 ) -> Result<(), SourceError> {
     let disabled_before = configured.disabled.len();
     if owners_from < ast.owners.len() {
@@ -235,7 +235,7 @@ fn configure_owners(
     config: &Config,
     configured: &mut Configured,
     owners_from: usize,
-    ext: Option<crate::cfg::Ext<'_>>,
+    ext: Option<crate::configuration::Ext<'_>>,
 ) -> Result<(), SourceError> {
     let mut order: Vec<Owner> = ast.owners[owners_from..].to_vec();
     // Preorder: an owner precedes the owners inside it, which start no
@@ -250,7 +250,7 @@ fn configure_owners(
         Some(ext) => {
             // A fresh copy, whose unit borrows `ast` (a pattern's binding
             // keeps the argument's lifetime).
-            let mut ext: crate::cfg::Ext<'_> = ext;
+            let mut ext: crate::configuration::Ext<'_> = ext;
             if let Some(captured) = &mut ext.captured {
                 captured.unit = Some(view);
             }
@@ -309,7 +309,7 @@ fn configure_owners(
                 );
             for effect in &scratch {
                 if effect.effect == Effect::Keep
-                    && crate::cfg::is_link(view.attr_forest(), src, &effect.attr)
+                    && crate::configuration::is_link(view.attr_forest(), src, &effect.attr)
                 {
                     links.push(effect.attr);
                 }

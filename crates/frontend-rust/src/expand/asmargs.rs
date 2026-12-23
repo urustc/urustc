@@ -12,7 +12,7 @@
 
 use super::declared::{Part, word};
 use super::{ExpandError, InvPos, Pending, Session};
-use crate::cfg::{Configurer, Effect};
+use crate::configuration::{Configurer, Effect};
 use crate::diagnostics::SourceError;
 use crate::lexer::{Punct, TokenKind};
 use crate::syntax::Kind;

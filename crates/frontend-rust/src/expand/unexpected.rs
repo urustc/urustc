@@ -10,7 +10,7 @@
 //! false `cfg`.
 
 use super::State;
-use crate::cfg::{Configurer, Demand};
+use crate::configuration::{Configurer, Demand};
 use crate::lints::Lint;
 use crate::names::{Crate, FxMap, NONE};
 use crate::syntax::Kind;

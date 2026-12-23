@@ -73,7 +73,11 @@ impl Policies {
     }
 
     /// The policies attributes `attrs` of a unit's forest and text state.
-    pub fn of(forest: &crate::tree::Forest, src: &str, attrs: &[crate::cfg::AttrEffect]) -> Self {
+    pub fn of(
+        forest: &crate::tree::Forest,
+        src: &str,
+        attrs: &[crate::configuration::AttrEffect],
+    ) -> Self {
         let mut policies = Policies::default();
         attrs_policy(forest, src, attrs, &mut Defined::default(), &mut policies);
         policies
@@ -536,7 +540,7 @@ fn attrs_of(linter: &Linter<'_>, def: u32, defined: &mut Defined) -> LResult<Pol
 fn attrs_policy(
     forest: &crate::tree::Forest,
     src: &str,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
     defined: &mut Defined,
     policies: &mut Policies,
 ) {
@@ -647,7 +651,7 @@ fn unstable_reexport(linter: &Linter<'_>, import: &crate::names::imports::Import
         return Ok(false);
     }
     let source = &k.files[import.file as usize];
-    let level = |file: u32, attrs: &[crate::cfg::AttrEffect]| {
+    let level = |file: u32, attrs: &[crate::configuration::AttrEffect]| {
         let source = &k.files[file as usize];
         let forest = source.ast.attr_forest();
         attrs.iter().find_map(|effect| match effect.attr.kind {

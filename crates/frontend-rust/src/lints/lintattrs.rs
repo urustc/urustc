@@ -26,7 +26,7 @@ use super::{
     lint_path,
 };
 use crate::attr::{AttrInput, AttrItem, AttrKind, Safety};
-use crate::cfg::{AttrEffect, Captured};
+use crate::configuration::{AttrEffect, Captured};
 use crate::lexer::{Punct, Token, TokenKind};
 use crate::names::{Crate, NONE};
 use crate::syntax::generated::OpaqueRoot;

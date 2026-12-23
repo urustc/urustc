@@ -11,7 +11,7 @@
 //! its `cfg` and `auto_cfg` options need `doc_cfg`, `notable_trait`
 //! needs `doc_notable_trait` (or the allowance); a `cfg` option holds
 //! one parenthesized predicate that must parse whole before its gated
-//! names need their cfg features ([`crate::cfg::Evaluator::documentation`]).
+//! names need their cfg features ([`crate::configuration::Evaluator::documentation`]).
 //!
 //! `masked` needs `doc_masked` (or the allowance). Without it the error
 //! names that feature when the crate requests `doc_cfg`,
@@ -25,7 +25,7 @@ use std::ops::Range;
 
 use super::{LResult, LintError, Linter, linkage};
 use crate::attr::{Attr, AttrInput, AttrItem, AttrKind, Safety};
-use crate::cfg::{AttrEffect, Configurer, Effect, Evaluator};
+use crate::configuration::{AttrEffect, Configurer, Effect, Evaluator};
 use crate::lexer::{Punct, Token, TokenKind};
 use crate::names::{FxMap, node_key, walk};
 use crate::syntax::{ItemKind, Kind, NodeId};
@@ -476,7 +476,7 @@ impl Docs<'_, '_> {
         if operands.is_empty() {
             return fail(
                 attr.span.hi,
-                crate::cfg::CfgErrorKind::ExpectedPredicate.message(),
+                crate::configuration::CfgErrorKind::ExpectedPredicate.message(),
             );
         }
         let state = &self.linter.expanded.state;

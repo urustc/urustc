@@ -20,7 +20,7 @@
 
 use std::io::{self, Write};
 
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::diagnostics::SourceError;
 use crate::literals;
 use crate::records::{EmitError, Records};

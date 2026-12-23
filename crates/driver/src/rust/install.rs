@@ -197,7 +197,7 @@ fn request(library: &Library, set: &Set) -> Result<Request, String> {
     Ok(Request {
         view: View::LowIr,
         cfg: (options.iter())
-            .map(|option| urc_frontend_rust::cfg::parse_option(option))
+            .map(|option| urc_frontend_rust::configuration::parse_option(option))
             .collect::<Result<_, _>>()?,
         edition: library.edition,
         crate_name: Some(library.name.to_owned()),

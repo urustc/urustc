@@ -136,7 +136,7 @@ fn meta<'s>(forest: &Forest, src: &'s str, (start, end): (u32, u32)) -> Option<M
 pub fn directive_of(
     forest: &Forest,
     src: &str,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
     name: &str,
 ) -> Option<Directive> {
     let mut first: Option<Directive> = None;

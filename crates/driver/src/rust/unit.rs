@@ -10,8 +10,8 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use urc_frontend_rust::cfg::CfgOption;
 use urc_frontend_rust::compile::{self, Products, Request, Source, Stopped, Until, View};
+use urc_frontend_rust::configuration::CfgOption;
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::procedural::interface::library_identity;

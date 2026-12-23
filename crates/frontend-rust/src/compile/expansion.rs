@@ -1,7 +1,7 @@
 //! The crate expanded and resolved, configured as its request says.
 
 use super::{Compiled, Host, Request, Source, Stopped, report};
-use crate::cfg::{Config, SourceGate};
+use crate::configuration::{Config, SourceGate};
 use crate::diagnostics;
 use crate::expand::Expanded;
 use crate::metadata::profiles::{BOOTSTRAP_PROFILE, SourceRole};

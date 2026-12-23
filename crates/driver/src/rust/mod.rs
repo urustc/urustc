@@ -32,7 +32,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use urc_frontend_rust::cfg::{CfgOption, Config};
+use urc_frontend_rust::configuration::{CfgOption, Config};
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::expand::allocator;
 use urc_frontend_rust::lints::Level;

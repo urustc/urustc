@@ -15,7 +15,7 @@ mod views;
 
 pub use view::View;
 
-use crate::cfg::CfgOption;
+use crate::configuration::CfgOption;
 use crate::edition::Edition;
 use crate::expand::{ExpandProvider, Guest, procedural};
 use crate::metadata::Graph;

@@ -15,7 +15,7 @@ use super::derive::{at_attribute, unwrapped_entry};
 use super::location::Lines;
 use super::{ExpandError, InvPos, Pending, Session};
 use crate::attr::{AttrInput, AttrKind};
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::names::NONE;
 use crate::session::Entrance;
 use crate::syntax::generated::{Grammar, ItemContext};

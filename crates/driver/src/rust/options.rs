@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use super::census::{self, Class};
 use super::report::{Format, Rendering};
-use urc_frontend_rust::cfg::checkcfg::Expected;
-use urc_frontend_rust::cfg::{CfgOption, parse_option};
+use urc_frontend_rust::configuration::checkcfg::Expected;
+use urc_frontend_rust::configuration::{CfgOption, parse_option};
 use urc_frontend_rust::edition::Edition;
 pub use urc_frontend_rust::metadata::link::NativeLibrary;
 

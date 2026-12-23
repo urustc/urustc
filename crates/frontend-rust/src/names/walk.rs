@@ -2,7 +2,7 @@
 //! unwrapping, child enumeration and attribute queries.
 
 use crate::attr::{self, AttrInput, AttrKind};
-use crate::cfg::{AttrEffect, Config, Configurer, Effect};
+use crate::configuration::{AttrEffect, Config, Configurer, Effect};
 use crate::lexer::{Token, TokenKind};
 use crate::literal::{self, Literal};
 use crate::syntax::config::Configured;
@@ -350,7 +350,7 @@ pub fn effective_attrs_with(
     src: &str,
     config: &Config,
     node: NodeId,
-    ext: Option<crate::cfg::Ext<'_>>,
+    ext: Option<crate::configuration::Ext<'_>>,
 ) -> Result<Vec<AttrEffect>, crate::diagnostics::SourceError> {
     let mut out = attr_effects_with(ast, src, config, node, ext)?;
     out.retain(|effect| effect.effect == Effect::Keep);
@@ -365,7 +365,7 @@ pub fn attr_effects_with(
     src: &str,
     config: &Config,
     node: NodeId,
-    ext: Option<crate::cfg::Ext<'_>>,
+    ext: Option<crate::configuration::Ext<'_>>,
 ) -> Result<Vec<AttrEffect>, crate::diagnostics::SourceError> {
     let mut out = Vec::new();
     let Kind::Attributed { .. } = ast.node(node).kind else {

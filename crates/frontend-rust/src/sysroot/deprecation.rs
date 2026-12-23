@@ -29,7 +29,7 @@
 //! follow the use's attributes and `--cap-lints`.
 
 use crate::attr::{AttrInput, AttrKind};
-use crate::cfg::AttrEffect;
+use crate::configuration::AttrEffect;
 use crate::lexer::Punct;
 use crate::lints::attrs::string_value;
 use crate::lints::{LResult, Lint, LintError, Linter};

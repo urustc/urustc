@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use super::{Level, Levels, Lint, Linter, named};
-use crate::cfg::checkcfg::Expected;
+use crate::configuration::checkcfg::Expected;
 
 /// The lints rustc reports in the expansion of another crate's macro:
 /// those that ask for it (`report_in_external_macro`), and what will be

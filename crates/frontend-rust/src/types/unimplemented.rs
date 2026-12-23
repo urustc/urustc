@@ -106,7 +106,7 @@ impl Cx<'_> {
         def: u32,
     ) -> Option<(
         &crate::names::SourceFile,
-        std::rc::Rc<[crate::cfg::AttrEffect]>,
+        std::rc::Rc<[crate::configuration::AttrEffect]>,
     )> {
         let d = self.k.defs[def as usize];
         let source = self.k.files.get(d.file as usize)?;

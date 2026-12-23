@@ -52,7 +52,7 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use crate::attr::{AttrInput, AttrKind};
-use crate::cfg::AttrEffect;
+use crate::configuration::AttrEffect;
 use crate::expand::{ExpandError, Expanded};
 use crate::lexer::{Punct, TokenKind};
 use crate::names::{Crate, DefKind, FxMap, NONE, ScopeKind, node_key};

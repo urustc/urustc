@@ -384,7 +384,7 @@ impl Collector {
     pub(crate) fn load_guest(
         &mut self,
         provider: &mut dyn super::SourceProvider,
-        config: &crate::cfg::Config,
+        config: &crate::configuration::Config,
         root: super::RootSource,
     ) -> Result<u32, NameError> {
         let parts = load::LoadParts {
@@ -467,10 +467,10 @@ impl Collector {
     pub(crate) fn load_generated(
         &mut self,
         provider: &mut dyn super::SourceProvider,
-        config: &crate::cfg::Config,
+        config: &crate::configuration::Config,
         at: load::GeneratedAt,
         root: NodeId,
-        ext: crate::cfg::Ext<'_>,
+        ext: crate::configuration::Ext<'_>,
     ) -> Result<(), NameError> {
         let parts = load::LoadParts {
             names: &mut self.krate.names,
@@ -1821,7 +1821,7 @@ impl Collector {
     pub(crate) fn root_feature(&self, module: u32, word: &str) -> bool {
         let root = &self.krate.files
             [self.krate.modules[self.krate.crate_root(module) as usize].file as usize];
-        let default = crate::cfg::Config::default();
+        let default = crate::configuration::Config::default();
         let config = self.pa8.as_ref().map_or(&default, |state| &state.config);
         walk::effective_attrs(&root.ast, &root.text, config, root.ast.root())
             .is_ok_and(|attrs| walk::lists_word(&root.ast, &root.text, &attrs, "feature", word))
@@ -1832,7 +1832,7 @@ impl Collector {
     fn trait_alias_feature(&self, module: u32) -> bool {
         let root = &self.krate.files
             [self.krate.modules[self.krate.crate_root(module) as usize].file as usize];
-        let default = crate::cfg::Config::default();
+        let default = crate::configuration::Config::default();
         let config = self.pa8.as_ref().map_or(&default, |state| &state.config);
         walk::effective_attrs(&root.ast, &root.text, config, root.ast.root()).is_ok_and(|attrs| {
             walk::lists_word(&root.ast, &root.text, &attrs, "feature", "trait_alias")

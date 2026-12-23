@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::State;
-use crate::cfg::{AttrEffect, Effect};
+use crate::configuration::{AttrEffect, Effect};
 use crate::diagnostics::SourceError;
 use crate::names::{FxMap, node_key, walk};
 use crate::syntax::{Ast, NodeId};

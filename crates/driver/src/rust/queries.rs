@@ -4,7 +4,7 @@
 use super::options::{Options, Print, TARGET};
 use super::outputs::Outputs;
 use super::sysroot::Sysroot;
-use urc_frontend_rust::cfg::Config;
+use urc_frontend_rust::configuration::Config;
 
 /// The language version implemented: rustc 1.98.0's own identity, which
 /// Cargo and build scripts parse.

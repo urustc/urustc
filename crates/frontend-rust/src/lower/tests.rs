@@ -1,4 +1,4 @@
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::expand::expand_crate;
 use crate::expand::tests::Memory;
 use crate::names::RootSource;

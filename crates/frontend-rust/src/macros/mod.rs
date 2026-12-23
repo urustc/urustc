@@ -25,7 +25,7 @@ mod tests;
 
 use std::io::Write;
 
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::diagnostics::SourceError;
 use crate::lexer::{Span, TokenKind};
 use crate::names::intern::{Interner, NameId};

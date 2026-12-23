@@ -2,7 +2,7 @@
 //! it compiles: `#![crate_name]`, `#![crate_type]` and `#![feature]`.
 
 use crate::attr::{AttrInput, AttrKind};
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::names::walk;
 
 #[derive(Debug, Default)]

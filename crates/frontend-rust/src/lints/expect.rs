@@ -23,7 +23,7 @@ use super::{
     lint_path, named,
 };
 use crate::attr::{AttrInput, AttrKind};
-use crate::cfg::AttrEffect;
+use crate::configuration::AttrEffect;
 use crate::lexer::TokenKind;
 use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::{Kind, NodeId};

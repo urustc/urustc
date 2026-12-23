@@ -52,7 +52,7 @@ pub(super) fn source(
 /// Module files are found relative to the root's requested path.
 fn crate_names(
     root: names::RootSource,
-    config: &crate::cfg::Config,
+    config: &crate::configuration::Config,
     host: &mut dyn Host,
     out: &mut dyn Write,
 ) -> Compiled<()> {

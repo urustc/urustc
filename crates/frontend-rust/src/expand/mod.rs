@@ -50,7 +50,7 @@ pub(crate) mod tests;
 use std::borrow::Cow;
 use std::cell::RefCell;
 
-use crate::cfg::Config;
+use crate::configuration::Config;
 use crate::diagnostics::SourceError;
 use crate::lexer::{Span, TokenKind};
 use crate::macros::{self, Engine, Piece, Spelling};
@@ -616,7 +616,7 @@ pub struct State {
 fn allowance(
     ast: &crate::syntax::Ast,
     text: &str,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
     bound: Option<&str>,
 ) -> Allowance {
     let mut allow = match bound.map(declared::Declared::of) {
@@ -636,7 +636,7 @@ fn allowance(
 fn library_allowance(
     ast: &crate::syntax::Ast,
     text: &str,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
 ) -> Box<[Box<str>]> {
     walk::listed_words(ast, text, attrs, "allow_internal_unstable")
         .into_iter()
@@ -1180,7 +1180,7 @@ impl State {
     ) -> Option<String> {
         let allowance = |_, _: &str| true;
         let captured = self.cfg_ext(file, 0, &allowance).captured?;
-        crate::cfg::captured_str(src, captured, node)
+        crate::configuration::captured_str(src, captured, node)
     }
 
     /// The one token of the fragment that stands at opaque attribute node
@@ -1216,9 +1216,9 @@ impl State {
         file: u32,
         slot_lo: u32,
         allowance: &'a dyn Fn(u32, &str) -> bool,
-    ) -> crate::cfg::Ext<'a> {
-        crate::cfg::Ext {
-            captured: Some(crate::cfg::Captured {
+    ) -> crate::configuration::Ext<'a> {
+        crate::configuration::Ext {
+            captured: Some(crate::configuration::Captured {
                 refs: &self.files[file as usize].opaques,
                 fragments: self.engine.macros.fragments.source().ast,
                 unit: None,
@@ -1408,7 +1408,11 @@ impl State {
 /// Whether `#[rustc_macro_transparency = "semitransparent"]` (or
 /// `"transparent"`) makes a `macro` item's body resolve like a
 /// `macro_rules!` body.
-fn transparent(ast: &crate::syntax::Ast, src: &str, attrs: &[crate::cfg::AttrEffect]) -> bool {
+fn transparent(
+    ast: &crate::syntax::Ast,
+    src: &str,
+    attrs: &[crate::configuration::AttrEffect],
+) -> bool {
     use crate::attr::{AttrInput, AttrKind};
     let forest = ast.attr_forest();
     attrs.iter().any(|effect| match effect.attr.kind {
@@ -1425,7 +1429,7 @@ fn transparent(ast: &crate::syntax::Ast, src: &str, attrs: &[crate::cfg::AttrEff
 fn macro_export(
     ast: &crate::syntax::Ast,
     src: &str,
-    attrs: &[crate::cfg::AttrEffect],
+    attrs: &[crate::configuration::AttrEffect],
 ) -> (bool, bool) {
     use crate::attr::{AttrInput, AttrKind};
     let forest = ast.attr_forest();
@@ -1667,7 +1671,7 @@ pub struct Guest {
     /// another.
     pub name: String,
     pub path: std::path::PathBuf,
-    pub cfg: Option<Vec<crate::cfg::CfgOption>>,
+    pub cfg: Option<Vec<crate::configuration::CfgOption>>,
     /// Its own build-script environment (`--source-guest-env`), one
     /// value per variable, over the process environment.
     pub env: Vec<(String, String)>,
@@ -2955,8 +2959,8 @@ impl Session<'_> {
     /// option without authority is reported where it is spelled, without
     /// ancestry (a `cfg!` predicate's keeps it).
     fn config_error(&mut self, id: u32, file: u32, error: SourceError) -> ExpandError {
-        if error.message == crate::cfg::ATOMIC_GATE
-            || error.message == crate::cfg::RELIABLE_FLOAT_GATE
+        if error.message == crate::configuration::ATOMIC_GATE
+            || error.message == crate::configuration::RELIABLE_FLOAT_GATE
         {
             return ExpandError {
                 file,
