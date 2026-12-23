@@ -22,7 +22,7 @@ make validation FEATURES="template-deduction lowir"
 python3 tools/validation.py --bin-dir target/release --feature c-frontend --feature compiler-performance
 ```
 
-Use `make validation FEATURES=rust-tokens` with the [isolated Rust driver](rust-integration.md#token-pilot) for the experimental frontend. See the [Rust course guide](../assignments/rustgm.md#running-tests) for all manifest cases and additional hosted contracts. The default strict report continues to cover C++. The [Rust LowIR round trip](rust-integration.md#required-rust-lowir-round-trip) is planned for the direct backend integration.
+Name a Rust lesson to run it with the Rust frontend, for example `make validation FEATURES=rust-tokens`. The default strict report covers C++. The [Rust course guide](../assignments/rustgm.md#running-tests) has the commands for all manifest cases, the hosted programs and the self-hosting check. The [Rust LowIR round trip](rust-integration.md#rust-lowir-round-trip) is a separate maintainer check.
 
 For a persistent tree, choose an unused destination. Only this private copy uses the original cppgm harness names. Running under the ignored `target/` directory allows benchmarks to record the Rust commit and check for uncommitted changes.
 
@@ -39,6 +39,7 @@ sha256sum -c rust.sha256
 | CI coverage | Evidence |
 | --- | --- |
 | Rust | Formatting, Clippy, size, dependency and safety audits, Python tests, debug and release tests, standalone starter check |
+| Rust course and self-hosting | Every lesson with the release build, over the original libraries and pinned crates. The compiler then builds itself twice, and every lesson runs again with the result |
 | Ubuntu 24.04 and 26.04, GCC/libstdc++ and Clang/libc++ | Separate Rust release builds configured for each host, strict feature report, debug info, target features and PA35 through PA5 |
 | Additional checks | PA36 correctness, PA38 C and interoperability, PA39 Arm, PA40 i386, semantic reuse, individual preprocessing commands and the static/shared LowIR C API |
 | [Historical compatibility](../.github/workflows/compatibility.yml) | Check the PA35 fixed point, replay the original groups covered by the clean-room rewrite and compare the 547 WASI objects and linked module with the frozen release |

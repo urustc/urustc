@@ -1,6 +1,6 @@
 # Rust code generation workloads
 
-These six source files are the imported benchmark inputs. The commands below describe the original RustGM harness. The [integration plan](../../../../doc/rust-integration.md#rust-benchmarks) tracks the urustc runner and reporting work.
+These six source files are the imported benchmark inputs. The commands below describe the original RustGM harness. The [integration notes](../../../../doc/rust-integration.md#rust-benchmarks) tracks the urustc runner and reporting work.
 
 Use `make perf-codegen` to compare a prebuilt RustGM with the pinned rustc.
 It builds one small Rust library and six clients. It needs Linux x86-64,

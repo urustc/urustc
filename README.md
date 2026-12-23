@@ -13,7 +13,7 @@
   <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict compiler tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 </p>
 
-This workspace builds a C and C++ compiler in Rust. It targets native x86-64, AArch64 and WebAssembly. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.11 for historical comparisons. The Rust language frontend currently exposes only the shared target and program types.
+This workspace builds a C, C++ and Rust compiler in Rust. C and C++ programs run on native x86-64, AArch64 and WebAssembly. Rust 1.98.0 programs run on Linux x86-64, with the original standard library. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.11 for historical comparisons.
 
 [Feature map](assignments/feature-map.md) · [Component lessons](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
@@ -31,6 +31,8 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
+
+`target/release/urustc` takes the options of rustc. It first builds the standard library from its sources. See [compile Rust](doc/releases.md#compile-rust-on-x86-64-linux) for that step and for use with Cargo.
 
 **v0.15.9** fixes two optimizer bugs. At `-O1` and above, copying a record preserves the full byte even when another path reads it as an `i1` flag. At `-O3`, merging field tests now preserves values needed after the branch. The LowIR library retains ABI 6.
 
@@ -87,7 +89,7 @@ To run the compiler itself in a browser or Wasmtime, see [Build the WASI command
 | [memory](crates/memory/) and [host](crates/host/) | Independent libraries for allocation, ownership and lifetime primitives, and for operating system and host ABI calls |
 | [common](crates/common/) and [runtime](crates/runtime/) | Shared compiler primitives, target definitions and runtime headers |
 | [asm](crates/asm/), [lowir](crates/lowir/) and [lowir-opt](crates/lowir-opt/) | Assembly, the intermediate representation, its readers, builders, verifier and optimization passes |
-| [frontend-cpp](crates/frontend-cpp/) and [frontend-rust](crates/frontend-rust/) | C and C++ lexing, preprocessing, parsing, semantic analysis and lowering, plus the reserved Rust interface |
+| [frontend-cpp](crates/frontend-cpp/) and [frontend-rust](crates/frontend-rust/) | Lexing, parsing, semantic analysis and lowering, with preprocessing for C and C++ and macro expansion, borrow checking and crate metadata for Rust |
 | [machine](crates/machine/) | Machine representation, target options, register pressure, frame lifetimes, block layout and exception analysis shared across targets |
 | [codegen-native](crates/codegen-native/), [codegen-wasm](crates/codegen-wasm/) and [backend](crates/backend/) | Machine code generation, object writing and target selection |
 | [driver](crates/driver/) and [c-api](crates/c-api/) | Command-line tools, test runner, student scaffolds and compiler orchestration in the driver, with process entry and the LowIR C interface in the C API crate |
@@ -114,7 +116,7 @@ cargo test --workspace --locked --release
 
 ## Rebuild a component
 
-The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [UTF-8 decoder](assignments/utf8-decode/) or [Rust lexer](assignments/rust-tokens/), or [export an ordered track](assignments/README.md#export-a-track). The [Rust course](assignments/rustgm.md) includes all 46 handouts and their tests. The [integration plan](doc/rust-integration.md) covers the experimental frontend and its validation.
+The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [UTF-8 decoder](assignments/utf8-decode/) or [Rust lexer](assignments/rust-tokens/), or [export an ordered track](assignments/README.md#export-a-track). The [Rust course](assignments/rustgm.md) includes all 46 handouts and their tests. The [integration notes](doc/rust-integration.md) describe how the Rust frontend was brought in and how it is checked.
 
 The [feature map](assignments/feature-map.md) links to the original handouts in [cppgm-assignments](https://github.com/vishvananda/cppgm-assignments/tree/a897a8c3a7d34b006b2f93066173e4d03b663820). Run [student compatibility checks](doc/validation.md#original-student-assignments) on demand with `make course-test`. This is the only assignment command that downloads the C++ student project.
 

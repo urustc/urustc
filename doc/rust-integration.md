@@ -1,6 +1,6 @@
 # Integrating Rust into urustc
 
-The [complete course](../assignments/rustgm.md) is imported. The pilot measures the complete v1opus compiler in an isolated workspace before the implementation moves. The first target is Rust 1.98.0 on Linux x86-64. Broader target support needs independent evidence.
+The [complete course](../assignments/rustgm.md) and the v1opus compiler are imported. The compiler is the [frontend-rust](../crates/frontend-rust/) crate, and `urustc` runs it. The target is Rust 1.98.0 on Linux x86-64. Broader target support needs independent evidence.
 
 ## What comes from each project
 
@@ -10,61 +10,30 @@ The [complete course](../assignments/rustgm.md) is imported. The pilot measures 
 | v1opus `urustc-integration` at `139c392447f51699a8327a559ed3c80bc54bca72` | Reviewed Rust implementation from `src/`, its unit tests and selected regression inputs | Course layout, compatibility backend, generated workspace, toolchain pins and work directories |
 | urustc v0.15.9 | Existing crates, LowIR, optimizer, code generators, CLI, validation, lesson exporter, packaging and benchmark infrastructure | A second compiler distribution or a separately pinned copy of urustc |
 
-Use these revisions to reproduce the initial comparison. Review any subsequent changes at implementation import. Bring in selected files from each source, with separate commits for material and implementation. Keep test programs, including build scripts that are themselves test inputs, in the fixture tree. Write the runner and orchestration in urustc.
+Use these revisions to reproduce the initial comparison. Review any subsequent changes at implementation import. Selected files came from each source, with separate commits for material and implementation. Keep test programs, including build scripts that are themselves test inputs, in the fixture tree. Write the runner and orchestration in urustc.
 
 RustGM defines the course order. V1opus can stay on its own curriculum. Its bootstrap helper reads an old `obj/pa37` receipt. Replace that assumption with a manifest of the frozen source graph. In today's course PA37 covers upstream crate consumers and the complete self-build belongs to PA46.
 
-## First course replay
+## Course results
 
-The frozen RustGM control passed 15,718 of 15,718 ordinary cases in both the checkout and the ordered export. The new runner compared 10,825 text results and 4,893 native executions. These numbers exclude all supplemental and whole-graph checks. The [runner guide](../assignments/rustgm.md#running-tests) lists the remaining contracts.
+The release build passes all 15,718 ordinary cases of the course. Before the import v1opus passed 15,659 of them. Its faults among the other 59 are repaired. 25 expectations changed, where this compiler reports what rustc 1.98.0 does or emits shorter code. [differences.json](../validation/differences.json) has the reason for each. The [runner guide](../assignments/rustgm.md#running-tests) describes the hosted programs, the bootstrap lessons and the self-hosting check that the ordinary cases leave out.
 
-The isolated v1opus build passed 15,659 cases. Investigate the remaining 59 at implementation import. Eight programs expected to fail were accepted, five expected to pass were rejected, 26 diagnostics differed and 20 outputs differed. No expected results were updated and none of these differences are waived.
-
-| Feature | Differences |
-| --- | ---: |
-| [rust-borrow-checking](../validation/suite/rust-borrow-checking/tests/) | 6 |
-| [rust-closures](../validation/suite/rust-closures/tests/) | 20 |
-| [rust-constant-evaluation](../validation/suite/rust-constant-evaluation/tests/) | 1 |
-| [rust-drop](../validation/suite/rust-drop/tests/) | 7 |
-| [rust-editions](../validation/suite/rust-editions/tests/) | 3 |
-| [rust-generic-bounds](../validation/suite/rust-generic-bounds/tests/) | 4 |
-| [rust-generics](../validation/suite/rust-generics/tests/) | 7 |
-| [rust-library-bindings](../validation/suite/rust-library-bindings/tests/) | 2 |
-| [rust-panic-unwinding](../validation/suite/rust-panic-unwinding/tests/) | 1 |
-| [rust-trait-objects](../validation/suite/rust-trait-objects/tests/) | 2 |
-| [rust-trait-solving](../validation/suite/rust-trait-solving/tests/) | 6 |
-
-Rerun the manifests against the selected v1opus revision before classifying any failure. Preserve the independent contract while deciding whether a compiler fix or a reviewed reference change is appropriate. Two input digests recorded in the RustGM generic-bounds manifest are already stale for the two `family-receiver-bound.rs` cases. Their imported files match the original Git tree. Leave both manifest entries intact pending review.
-
-## Token pilot
-
-The [Rust token lesson](../assignments/rust-tokens/README.md) and [named suite](../validation/suite/rust-tokens/) use one copy of RustGM's 51 cases. The 206 files under `tests/` preserve the Git tree recorded in [provenance.json](../validation/suite/rust-tokens/provenance.json), including the 18 upstream inputs. The driver scaffold and Perl runner were written here. The public build still lacks a Rust compiler. CI checks the inventory, malformed fixtures, starter failures and offline exports independently of the private implementation.
-
-For a local run, set `V1OPUS` to a clean checkout of the implementation revision above. From this repository build into a separate workspace. The pilot used urustc v0.15.9 (`e0587e98bfd0134f26d4345c32466593186ebf33`) with rustc 1.98.0. The explicit override selects these crates in place of the helper's v0.15.8 pin. Keep both source trees unchanged during the run.
-
-~~~sh
-python3 "$V1OPUS/student.tests/urustc-build.py" --release --any-revision \
-  --urustc "$PWD" --work "$PWD/target/rust-integration"
-make validation FEATURES=rust-tokens
-make validation FEATURES="rust-tokens preprocessing-tokens"
-~~~
-
-Use `RUST_COMPILER=/absolute/path/to/rustgm` to select an existing integrated build. A missing compiler is an error. The two original PA1 groups ran together with 51/51 Rust and 67/67 C++ passes. The isolated driver also passed 55/55 v1opus probes. The Rust-only graph with eight urustc crates rebuilt at `-O3 --overflow-checks=no`. Stage 1 and stage 2 had identical objects, native link manifests and linked compiler bytes. Both passed all 51 token cases. The shipping graph remains a separate milestone.
+Two input digests recorded in the RustGM generic-bounds manifest are already stale for the two `family-receiver-bound.rs` cases. Their imported files match the original Git tree. Leave both manifest entries intact pending review.
 
 ### First core measurements
 
-Three alternating pairs on an Intel Xeon E5-2696 v4, Linux x86-64, compiled the same Rust 1.98.0 core sources with edition 2024, `core@core_1_98_88d9` and source profile `module-body-operations-v14`. Compare the same source built by rustc and by the integrated compiler. Each row uses medians of user instructions and elapsed seconds. The host was shared and wall times varied. For each mode the output, crate metadata and link manifest matched across all runs.
+Three alternating pairs on an Intel Xeon E5-2696 v4, Linux x86-64, compiled the Rust 1.98.0 core sources with v1opus in an isolated workspace, before the import. Each row uses medians of user instructions and elapsed seconds. The host was shared and wall times varied. For each mode the output, crate metadata and link manifest matched across all runs.
 
 | Core workload | rustc-built | Self-built | Extra instructions |
 | --- | --- | --- | --- |
 | Course LowIR emission | 14.331 billion, 5.44 s | 15.803 billion, 5.42 s | 10.27% |
 | Direct object at `-O3` | 25.424 billion, 12.34 s | 27.273 billion, 13.83 s | 7.27% |
 
-The second row is the stage-2 core code generation comparison. These values establish the initial gap between compiler builds. Measure the cost of integration separately against this same isolated build.
+The second row is the stage-2 core code generation comparison. These values establish the initial gap between compiler builds.
 
-## Required Rust LowIR round trip
+## Rust LowIR round trip
 
-Add a maintainer check alongside the direct v1opus backend as soon as it lands. Follow the [C++ library check](../validation/suite/scripts/test_lowir_library.py) with exact objects enabled. Every optimization must be reproducible from public LowIR. Writing and reading text can take longer. It must never cost optimization opportunities or require private Rust compiler state.
+A maintainer check compares the direct backend with the public text. It follows the [C++ library check](../validation/suite/scripts/test_lowir_library.py) with exact objects enabled. Every optimization must be reproducible from public LowIR. Writing and reading text can take longer. It must never cost optimization opportunities or require private Rust compiler state.
 
 1. Lower once and capture the **verified, pre-optimization** program at the direct backend boundary. Compile it in memory. Write that same input through the public LowIR writer. Also invoke the student-visible LowIR emission path with identical object bindings. Check an ordinary direct invocation with dumping disabled to ensure the check itself changes nothing.
 2. In a fresh process and empty directory read only the emitted `.lowir` file. Parse, verify, optimize and generate code with the same urustc build. Pass identical explicit target, CPU features, ABI, panic and unwind policy, PIC, section settings and optimization level. Repeat for both writers. No AST, crate metadata, caches, pointer identity, private attributes, hidden flags or side files may carry optimization facts. Provide native link inputs separately only at link time.
@@ -131,7 +100,7 @@ The normalized duplicate scan also pairs unrelated matches over different enums.
 | Full language and Cargo | Unwinding, edition and target cases, async, offline workspaces and cross-feature acceptance | Candidate-built dependencies, scripts and macros, hosted success and failure cases, no compiler fallback |
 | Rebuild and release | Rust-only bootstrap followed by the actual shipping compiler graph | Stage convergence, all ordinary suites replayed, performance comparisons and offline package tests |
 
-Run the focused feature and its consumers on each move. Batch complete suite runs at the boundaries in this table. Keep renames separate from changes in behavior so a regression can be bisected. Use the unit graph for ordering within and across rows. Report missing capabilities before activating a suite. Use the [first course replay](#first-course-replay) for the current RustGM inventory. The earlier PA37 notes cover a different export. Retain targeted coverage for boolean byte copies, disjoint field tests and unwind cleanup values.
+Run the focused feature and its consumers on each move. Batch complete suite runs at the boundaries in this table. Keep renames separate from changes in behavior so a regression can be bisected. Use the unit graph for ordering within and across rows. Report missing capabilities before activating a suite. Retain targeted coverage for boolean byte copies, disjoint field tests and unwind cleanup values.
 
 ### Command and bootstrap
 

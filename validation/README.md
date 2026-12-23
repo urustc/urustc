@@ -4,7 +4,7 @@ Use [suite/](suite/) for all new compiler fixes, expected outputs and benchmarks
 
 Browse the [feature map](../assignments/feature-map.md) or run `python3 tools/features.py`. Run focused checks from the repository root with `make validation FEATURES="tokens-and-literals template-deduction"`. [Staging](../tools/validation.py) translates feature names, relative links and handout links to the original paths in an isolated copy for the inherited scripts. The working tree holds one copy of each case.
 
-The default report runs the C++ suite. Select Rust explicitly with `make validation FEATURES=rust-tokens RUST_COMPILER=/path/to/rustgm` using the [isolated v1opus build](../doc/rust-integration.md#token-pilot). Combine both selectors with `FEATURES="rust-tokens preprocessing-tokens"`. The Rust tests retain their feature name during staging. CI checks the [complete course export](../assignments/rustgm.md) and starter inventory without the private driver. C++ jobs omit the Rust fixtures unless explicitly selected.
+The default report runs the C++ suite. Select Rust explicitly with `make validation FEATURES=rust-tokens`. `RUST_COMPILER` names another compiler than the release build's `urustc`. Combine both languages with `FEATURES="rust-tokens preprocessing-tokens"`. The Rust tests retain their feature name during staging. A CI job runs the [complete course](../assignments/rustgm.md), and C++ jobs omit the Rust fixtures unless explicitly selected.
 
 ## Registering a feature
 
