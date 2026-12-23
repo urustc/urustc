@@ -1852,8 +1852,12 @@ impl Walk<'_, '_> {
                 NONE => root.clone(),
                 parent => {
                     let mut part = places[parent as usize].clone();
+                    // (A constructor's components are the fields of its
+                    // type's one variant, in order.)
                     let step = match entries[parent as usize].kind {
-                        AssigneeKind::Tuple(_) => Step::Field(e.at),
+                        AssigneeKind::Tuple(_) | AssigneeKind::Constructor { .. } => {
+                            Step::Field(e.at)
+                        }
                         _ => Step::Index,
                     };
                     part.path.push((step, part.ty));

@@ -14,6 +14,7 @@ use crate::names::NONE;
 use crate::syntax::NodeId;
 use crate::types::Fact;
 use crate::types::destructure::{AssigneeKind, assignees};
+use crate::types::select::FieldSel;
 
 impl Builder<'_> {
     /// Starts destructuring assignment `node` of `right` to `left`.
@@ -66,6 +67,14 @@ impl Builder<'_> {
                     let base = places[parent as usize];
                     let kind = match entries[parent as usize].kind {
                         AssigneeKind::Tuple(_) => ProjKind::Field(e.at),
+                        AssigneeKind::Constructor { .. } => {
+                            let field = self.fact(e.outer, |fact| match fact {
+                                Fact::Field(field) => Some(field),
+                                _ => None,
+                            });
+                            let input = self.ty(entries[parent as usize].outer);
+                            self.field_kind(input, FieldSel::Nominal(field))
+                        }
                         _ => ProjKind::Element(e.at),
                     };
                     let p = self.push_projection(self.ty(e.outer), base, kind, node);

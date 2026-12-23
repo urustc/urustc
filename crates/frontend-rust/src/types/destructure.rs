@@ -7,17 +7,21 @@
 //! extending expression of that block. The reference keeps the assignment
 //! whole:
 //!
-//! - an assignee is a tuple, an array or `_` (under groups), nested; its
-//!   leaves are places. Another leaf (a literal, a call, a struct or
-//!   tuple-struct expression) is "assignment requires a place" at the
-//!   assignment, before any typing; a `..` is "rest assignees are not
-//!   implemented" at itself;
+//! - an assignee is a tuple, an array, a tuple constructor's `Path(..)` or
+//!   `_` (under groups), nested; its leaves are places. Another leaf (a
+//!   literal, a call, a struct expression, a variant of an enum with
+//!   others) is "assignment requires a place" at the assignment; a `..`
+//!   is "rest assignees are not implemented" at itself;
 //! - the leaves are typed as places left to right (an overloaded index
 //!   leaf mutably), and the assignee's type — tuples of the leaves', an
-//!   array of one element type, a fresh variable for `_` — is the right
-//!   operand's expectation and coercion target, as a plain assignment's
-//!   place type is: a mismatched element fails at the element, another
-//!   mismatch at the right operand;
+//!   array of one element type and an open length, the constructor's
+//!   type, a fresh variable for `_` — is the right operand's expectation
+//!   and coercion target, as a plain assignment's place type is: a
+//!   mismatched element fails at the element, another mismatch at the
+//!   right operand;
+//! - an array's length is then its number of components, as a `let`
+//!   pattern's is: an open one takes it (`[x] = make()`), and a value of
+//!   another length fails at the assignee;
 //! - each leaf records its own [`PFact::Assign`]; the assignment is `()`,
 //!   or `!` when the right operand diverges.
 //!
@@ -28,11 +32,11 @@
 //! desugaring), after the stores (`bodies/build.rs`).
 
 use super::body::{Body, Expect, PFact};
-use super::infer::{Shape, T, VarKind};
+use super::infer::{Shape, T, VarKind, View};
 use super::{TResult, ty};
 use crate::names::{NONE, walk};
 use crate::syntax::config::Configured;
-use crate::syntax::{Ast, BinOp, Kind, NodeId};
+use crate::syntax::{Ast, BinOp, Kind, ListId, NodeId};
 
 /// The reference's error for a leaf that is not a place.
 const PLACE: &str = "assignment requires a place";
@@ -59,6 +63,11 @@ pub enum AssigneeKind {
     Tuple(u32),
     /// An array of this many elements.
     Array(u32),
+    /// The constructor `path` names, of its fields in order.
+    Constructor {
+        path: NodeId,
+        args: ListId,
+    },
     Wildcard,
     /// `..`.
     Rest,
@@ -75,7 +84,7 @@ fn ungroup(ast: &Ast, mut node: NodeId) -> NodeId {
 }
 
 /// Whether assignment `node` destructures: its left operand is a
-/// non-empty tuple, an array or `_`, under groups.
+/// non-empty tuple, an array, a call of a path or `_`, under groups.
 pub fn destructures(ast: &Ast, node: NodeId) -> Option<(NodeId, NodeId)> {
     let Kind::Binary {
         op: BinOp::Assign,
@@ -88,8 +97,17 @@ pub fn destructures(ast: &Ast, node: NodeId) -> Option<(NodeId, NodeId)> {
     match ast.node(ungroup(ast, left)).kind {
         Kind::Tuple(items) if !ast.list(items).is_empty() => Some((left, right)),
         Kind::Array(_) | Kind::Wildcard => Some((left, right)),
+        Kind::Call { callee, .. } if names_constructor(ast, callee) => Some((left, right)),
         _ => None,
     }
+}
+
+/// Whether `callee`, a call's in an assignee, may name a constructor.
+fn names_constructor(ast: &Ast, callee: NodeId) -> bool {
+    matches!(
+        ast.node(callee).kind,
+        Kind::Name | Kind::Path { .. } | Kind::Qualified { .. }
+    )
 }
 
 /// The nodes of assignee `left`, in pre-order (a parent before its
@@ -103,17 +121,19 @@ pub fn assignees(ast: &Ast, configured: &Configured, left: NodeId) -> Vec<Assign
         let node = ungroup(ast, outer);
         let index = out.len() as u32;
         items.clear();
+        let mut components = |list| {
+            let nodes = ast.list(list).iter();
+            items.extend(
+                nodes.filter_map(|&raw| walk::active(ast, configured, NodeId::from_index(raw))),
+            );
+            items.len() as u32
+        };
         let kind = match ast.node(node).kind {
-            Kind::Tuple(list) | Kind::Array(list) => {
-                items.extend(
-                    ast.list(list)
-                        .iter()
-                        .filter_map(|&raw| walk::active(ast, configured, NodeId::from_index(raw))),
-                );
-                match ast.node(node).kind {
-                    Kind::Tuple(_) => AssigneeKind::Tuple(items.len() as u32),
-                    _ => AssigneeKind::Array(items.len() as u32),
-                }
+            Kind::Tuple(list) => AssigneeKind::Tuple(components(list)),
+            Kind::Array(list) => AssigneeKind::Array(components(list)),
+            Kind::Call { callee, args } if names_constructor(ast, callee) => {
+                components(args);
+                AssigneeKind::Constructor { path: callee, args }
             }
             Kind::Wildcard => AssigneeKind::Wildcard,
             Kind::Range {
@@ -157,43 +177,35 @@ impl Body<'_, '_> {
             }
         }
         let old = std::mem::replace(&mut self.div, false);
-        // The leaves' types, left to right, then each component's from
-        // the last.
+        // The leaves' and constructors' types, left to right, then each
+        // component's from the last.
         let mut types: Vec<T> = Vec::with_capacity(entries.len());
+        let mut parts: Vec<Vec<T>> = Vec::with_capacity(entries.len());
         for e in &entries {
+            let mut held = Vec::new();
             let t = match e.kind {
-                AssigneeKind::Place => {
-                    let t = self.expr(e.outer, Expect::None)?;
-                    let def = self.local_place(e.outer)?;
-                    if !self.place_calls_empty() {
-                        self.index_mutably(e.outer)?;
-                    }
-                    self.fact(
-                        e.outer,
-                        PFact::Assign {
-                            def,
-                            op: None,
-                            left: t,
-                            right: t,
-                        },
-                    );
+                AssigneeKind::Place => self.leaf_place(e.outer)?,
+                AssigneeKind::Constructor { path, args } => {
+                    let components = self.active_list(args);
+                    let found = self.constructor_assignee(e.node, path, &components)?;
+                    let Some((t, fields)) = found else {
+                        return Err(self.error(node, PLACE));
+                    };
+                    held = fields;
                     t
                 }
                 AssigneeKind::Wildcard => self.inf.new_var(VarKind::General),
                 // Filled below.
-                _ => T::canon(ty::UNIT),
+                AssigneeKind::Tuple(n) | AssigneeKind::Array(n) => {
+                    held = vec![T::canon(ty::UNIT); n as usize];
+                    T::canon(ty::UNIT)
+                }
+                AssigneeKind::Rest => T::canon(ty::UNIT),
             };
             types.push(t);
+            parts.push(held);
         }
-        let mut parts: Vec<Vec<T>> = entries
-            .iter()
-            .map(|e| match e.kind {
-                AssigneeKind::Tuple(n) | AssigneeKind::Array(n) => {
-                    vec![T::canon(ty::UNIT); n as usize]
-                }
-                _ => Vec::new(),
-            })
-            .collect();
+        let mut lengths: Vec<(NodeId, u32, T)> = Vec::new();
         for (i, e) in entries.iter().enumerate().rev() {
             let t = match e.kind {
                 AssigneeKind::Tuple(0) => T::canon(ty::UNIT),
@@ -203,7 +215,9 @@ impl Body<'_, '_> {
                     for &part in &parts[i] {
                         self.unify(e.node, part, elem)?;
                     }
-                    self.inf.shape(Shape::Array(elem, u64::from(n)))
+                    let len = self.inf.new_var(VarKind::General);
+                    lengths.push((e.node, n, len));
+                    self.inf.shape(Shape::ArrayN(elem, len))
                 }
                 _ => types[i],
             };
@@ -211,18 +225,60 @@ impl Body<'_, '_> {
             if !matches!(e.kind, AssigneeKind::Place) {
                 self.record_grouped(e.outer, t);
             }
-            if e.parent != NONE {
-                parts[e.parent as usize][e.at as usize] = t;
+            if e.parent == NONE {
+                continue;
+            }
+            let part = parts[e.parent as usize][e.at as usize];
+            match entries[e.parent as usize].kind {
+                AssigneeKind::Constructor { .. } => self.unify(e.outer, t, part)?,
+                _ => parts[e.parent as usize][e.at as usize] = t,
             }
         }
         let target = types[0];
         let value = self.expr(right, Expect::Has(target))?;
-        let never = self.is_never(value);
         self.coerce(right, value, target)?;
+        for &(array, n, len) in lengths.iter().rev() {
+            self.assignee_length(array, n, len)?;
+        }
+        let never = self.is_never(value);
         let t = T::canon(if never { ty::NEVER } else { ty::UNIT });
         self.record(node, t);
         self.div |= never || old;
         Ok(t)
+    }
+
+    /// The type of assignee leaf `leaf`, a place it assigns.
+    fn leaf_place(&mut self, leaf: NodeId) -> TResult<T> {
+        let t = self.expr(leaf, Expect::None)?;
+        let def = self.local_place(leaf)?;
+        if !self.place_calls_empty() {
+            self.index_mutably(leaf)?;
+        }
+        self.fact(
+            leaf,
+            PFact::Assign {
+                def,
+                op: None,
+                left: t,
+                right: t,
+            },
+        );
+        Ok(t)
+    }
+
+    /// Requires length `len` of the value assignee `array` takes to be its
+    /// `n` components'.
+    fn assignee_length(&mut self, array: NodeId, n: u32, len: T) -> TResult<()> {
+        let len = self.inf.shallow(len);
+        match self.view(len) {
+            View::Len(m) if m == u64::from(n) => Ok(()),
+            View::Len(_) => Err(self.error(array, super::pattern::ARRAY_LENGTH)),
+            View::Var(_) => {
+                let written = self.inf.shape(Shape::Len(u64::from(n)));
+                self.unify(array, len, written)
+            }
+            _ => Err(self.error(array, super::pattern::ARRAY_TYPE)),
+        }
     }
 
     /// Records `t` for `outer` and each group beneath it.

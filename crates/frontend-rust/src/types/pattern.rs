@@ -39,7 +39,7 @@ pub(super) enum PatShape {
 const FIELD_COUNT: &str = "pattern field count disagrees with its type";
 const TUPLE_COUNT: &str = "tuple pattern length disagrees with its type";
 const TUPLE_TYPE: &str = "tuple pattern requires a tuple type";
-const ARRAY_TYPE: &str = "array pattern requires an array or slice type";
+pub(super) const ARRAY_TYPE: &str = "array pattern requires an array or slice type";
 const DUPLICATE_FIELD: &str = "pattern binds a field more than once";
 const MISSING_FIELD: &str = "pattern does not mention every field";
 const UNION_FIELDS: &str = "union pattern requires exactly one field";
@@ -62,7 +62,7 @@ const BOOL_RANGE: &str = "boolean ranges are not valid patterns";
 pub(super) const NOT_STRUCTURAL: &str = "constant pattern type must implement PartialEq";
 const UNSIZED_CONSTANT: &str = "constant pattern cannot reference an unsized non-slice value";
 const EMPTY_RANGE: &str = "empty scalar pattern range";
-const ARRAY_LENGTH: &str = "array pattern length disagrees with its type";
+pub(super) const ARRAY_LENGTH: &str = "array pattern length disagrees with its type";
 const MULTIPLE_RESTS: &str = "multiple rest patterns in one array";
 
 /// The default binding mode of a subpattern.
@@ -121,6 +121,9 @@ pub enum PKind {
     /// A string or byte-string literal, expanded with the constants.
     Text(LitId),
 }
+
+/// A component's subpattern, what it selects and its type.
+type Selected = (NodeId, FieldSel, T);
 
 /// A range endpoint before its type is final.
 #[derive(Clone, Copy, Debug)]
@@ -501,7 +504,7 @@ impl Body<'_, '_> {
     fn packed_fields(
         &mut self,
         adt: u32,
-        children: &[(NodeId, FieldSel, T)],
+        children: &[Selected],
         mode: Mode,
     ) -> TResult<(u32, u32)> {
         let outer = self.places.pattern;
@@ -787,21 +790,7 @@ impl Body<'_, '_> {
                 flavor: PatFlavor::Variant,
                 path: Some(path),
                 children,
-            } => {
-                let (def, named) = match ast.node(path).kind {
-                    Kind::Qualified { .. } => {
-                        (self.qualified_def(pat, path, input, Ns::Value)?, None)
-                    }
-                    _ => match self.cx.reference(self.file, path, Ns::Value) {
-                        Some(def) => (def, Some(path)),
-                        None => match self.relative_pattern(pat, path, input, Ns::Value)? {
-                            Some(def) => (def, None),
-                            None => return Err(self.error(pat, NOT_CONSTRUCTOR)),
-                        },
-                    },
-                };
-                self.tuple_struct_pattern(pat, (def, named), children, input, mode)?
-            }
+            } => self.tuple_struct_pattern(pat, path, children, input, mode)?,
             Kind::Pattern {
                 flavor: PatFlavor::Tuple,
                 path: None,
@@ -1246,7 +1235,7 @@ impl Body<'_, '_> {
     }
 
     /// Allocates field edges and their patterns, then selects each child.
-    fn fields(&mut self, children: &[(NodeId, FieldSel, T)], mode: Mode) -> TResult<(u32, u32)> {
+    fn fields(&mut self, children: &[Selected], mode: Mode) -> TResult<(u32, u32)> {
         let first_pat = self.alloc_pats(children.len());
         let first = self.pp.fields.len() as u32;
         for (at, &(_, sel, _)) in children.iter().enumerate() {
@@ -1627,26 +1616,56 @@ impl Body<'_, '_> {
         }
     }
 
-    /// `Path(p0, .., pN)` of a tuple struct or tuple variant `def`, which
-    /// path `named` names itself ([`Body::constructor`]).
+    /// `Path(p0, .., pN)` of a tuple struct or tuple variant.
     fn tuple_struct_pattern(
         &mut self,
         pat: NodeId,
-        (def, named): (u32, Option<NodeId>),
+        path: NodeId,
         children: ListId,
         input: T,
         mode: Mode,
     ) -> TResult<PKind> {
-        let Some(variant) = self.variant_of_def(def) else {
-            return Err(self.error(pat, NOT_CONSTRUCTOR));
+        let children = self.active_list(children);
+        let (variant, selected) = self.tuple_struct_fields(pat, path, &children, input)?;
+        let adt = self.cx.out.records.variants[variant as usize].adt;
+        let (first, end) = self.packed_fields(adt, &selected, mode)?;
+        Ok(PKind::Product {
+            variant,
+            first,
+            end,
+        })
+    }
+
+    /// The variant that `path` names in `node`, `Path(p0, .., pN)` of
+    /// `children` for an input of type `input`, and each child's field and
+    /// type: the path names it itself ([`Body::constructor`]) or through
+    /// `input`.
+    fn tuple_struct_fields(
+        &mut self,
+        node: NodeId,
+        path: NodeId,
+        children: &[NodeId],
+        input: T,
+    ) -> TResult<(u32, Vec<Selected>)> {
+        let (def, named) = match self.ast.node(path).kind {
+            Kind::Qualified { .. } => (self.qualified_def(node, path, input, Ns::Value)?, None),
+            _ => match self.cx.reference(self.file, path, Ns::Value) {
+                Some(def) => (def, Some((path, def))),
+                None => match self.relative_pattern(node, path, input, Ns::Value)? {
+                    Some(def) => (def, None),
+                    None => return Err(self.error(node, NOT_CONSTRUCTOR)),
+                },
+            },
         };
-        let targs = self.constructor(pat, variant, named.map(|path| (path, def)), input)?;
-        self.constructor_form(pat, variant, AdtShape::Tuple)?;
+        let Some(variant) = self.variant_of_def(def) else {
+            return Err(self.error(node, NOT_CONSTRUCTOR));
+        };
+        let targs = self.constructor(node, variant, named, input)?;
+        self.constructor_form(node, variant, AdtShape::Tuple)?;
         self.list_read_storage(input);
         let v = self.cx.out.records.variants[variant as usize];
-        let children = self.active_list(children);
         let mut selected = Vec::new();
-        for (child, at) in self.positions(pat, &children, (v.count, FIELD_COUNT))? {
+        for (child, at) in self.positions(node, children, (v.count, FIELD_COUNT))? {
             let field = v.first + at;
             if !self.field_accessible(field) {
                 return Err(self.error(child, super::aggr::PRIVATE_FIELD));
@@ -1655,12 +1674,55 @@ impl Body<'_, '_> {
             self.fact(child, super::body::PFact::Field(field));
             selected.push((child, FieldSel::Nominal(field), ty));
         }
-        let (first, end) = self.packed_fields(v.adt, &selected, mode)?;
-        Ok(PKind::Product {
-            variant,
-            first,
-            end,
-        })
+        Ok((variant, selected))
+    }
+
+    /// The type of destructuring assignee `node`, `Path(..)` of
+    /// `components`, and each component's, as the pattern's, or `None`
+    /// when `path` names no tuple constructor that every value of its type
+    /// has.
+    pub(super) fn constructor_assignee(
+        &mut self,
+        node: NodeId,
+        path: NodeId,
+        components: &[NodeId],
+    ) -> TResult<Option<(T, Vec<T>)>> {
+        let input = self.inf.new_var(super::infer::VarKind::General);
+        let (variant, selected) = match self.tuple_struct_fields(node, path, components, input) {
+            Ok(found) => found,
+            Err(error) if error.message == NOT_CONSTRUCTOR => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let v = self.cx.out.records.variants[variant as usize];
+        if self.cx.out.records.adts[v.adt as usize].count > 1 {
+            return Ok(None);
+        }
+        // The path is an expression's: the constructor's item, whose result
+        // names the type's lifetimes.
+        self.cx.ready_constructor(v.ctor)?;
+        let value = self.inf.shallow(input);
+        let args: Vec<T> = match self.view(value) {
+            View::Adt(_, args) => {
+                let types = &self.cx.out.types;
+                let count = self.inf.child_count(args, types);
+                (0..count)
+                    .map(|at| self.inf.child(args, types, at))
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        let item = self.cx.out.def_ty[v.ctor as usize];
+        let item = self.inf.instantiate(&mut self.cx.out.types, item, &args);
+        self.record(path, item);
+        let View::FnItem(_, sig, _) = self.view(item) else {
+            return Ok(None);
+        };
+        let signature = self.instantiate_call(node, sig);
+        let View::Function { result, .. } = self.view(signature) else {
+            return Ok(None);
+        };
+        self.unify(node, input, result)?;
+        Ok(Some((result, selected.into_iter().map(|s| s.2).collect())))
     }
 
     /// `(p0, .., pN)` of a tuple: each element at its index.
@@ -1899,7 +1961,7 @@ impl Body<'_, '_> {
         let targs = self.constructor(pat, variant, named, input)?;
         self.list_read_storage(input);
         let v = self.cx.out.records.variants[variant as usize];
-        let mut selected: Vec<(NodeId, FieldSel, T)> = Vec::new();
+        let mut selected: Vec<Selected> = Vec::new();
         // Marked per variant field (a scan per field was quadratic for
         // wide records).
         let mut seen = vec![false; v.count as usize];

@@ -11,7 +11,9 @@ use super::{Place, RTy, UNIT, Val, Walk};
 use crate::names::NONE;
 use crate::regions::relate::Variance;
 use crate::syntax::NodeId;
+use crate::types::Fact;
 use crate::types::destructure::{AssigneeKind, assignees};
+use crate::types::select::FieldSel;
 use crate::types::ty::TyKind;
 
 impl Walk<'_, '_> {
@@ -27,6 +29,24 @@ impl Walk<'_, '_> {
         for e in &entries {
             let ty = match e.parent {
                 NONE => target,
+                parent if let AssigneeKind::Constructor { .. } = entries[parent as usize].kind => {
+                    let input = types[parent as usize];
+                    let args = self.adt_region_args(input);
+                    let field = self
+                        .facts(e.outer)
+                        .iter()
+                        .find_map(|&(_, fact)| match fact {
+                            Fact::Field(field) => Some(field),
+                            _ => None,
+                        });
+                    match field {
+                        Some(field) => {
+                            let constructor = entries[parent as usize].node;
+                            self.part(constructor, input, FieldSel::Nominal(field), &args)
+                        }
+                        None => UNIT,
+                    }
+                }
                 parent => match self.rx.rt.kind(types[parent as usize]) {
                     TyKind::Tuple(items) => self
                         .rx
