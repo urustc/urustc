@@ -1679,6 +1679,15 @@ impl Types {
         self.flags[ty as usize] & PARAMS != 0
     }
 
+    /// Whether an application over lifetimes `args` and types `targs` is
+    /// global (rustc's `is_global`): it names no parameter and no lifetime
+    /// but `'static`. Its where-clause does not shadow the impls.
+    pub fn is_global(&self, args: List, targs: List) -> bool {
+        let fixed = |&raw: &u32| Region::from_raw(raw) == Region::STATIC;
+        self.list(args).iter().all(fixed)
+            && !(self.list(targs).iter()).any(|&t| self.has_params(t) || self.has_regions(t))
+    }
+
     /// Whether the type names any region, `'static` included: a
     /// reference or a lifetime argument, outside function pointers.
     pub fn names_lifetime(&self, ty: TyId) -> bool {

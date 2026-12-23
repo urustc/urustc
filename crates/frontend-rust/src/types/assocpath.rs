@@ -1085,13 +1085,12 @@ impl Cx<'_> {
 
     /// Whether the method around `node` of impl `at` (its `Self` is
     /// `self_def`) has a where-clause `Self: B`, or one on the type `Self`
-    /// is, whose trait or one of its
-    /// supertraits is the impl's trait, over a type with parameters: in
+    /// is, whose trait or one of its supertraits is the impl's trait: in
     /// its body rustc's where-clause candidate shadows the impl, so
     /// `Self::Item` is the rigid projection `<Self as Tr>::Item` (core's
     /// `iterator!` `rposition` under `Self: Sized + ExactSizeIterator +
     /// DoubleEndedIterator`, its bound `P: FnMut(Self::Item) -> bool`).
-    /// A global type's where-clause does not shadow (rustc discards it).
+    /// A global where-clause does not shadow (rustc discards it).
     fn method_assumes_impl(&mut self, self_def: u32, file: u32, node: NodeId, at: u32) -> bool {
         let tref = self.out.traits.impls[at as usize].tref;
         let bounds = self.method_self_bounds_at(self_def, file, node);
@@ -1102,13 +1101,7 @@ impl Cx<'_> {
             .take_while(|b| b.0 == file && b.2 > lo)
             .map(|b| (b.3, b.4))
             .collect();
-        if bounds.is_empty() && typed.is_empty()
-            || !self
-                .out
-                .types
-                .list(tref.targs)
-                .iter()
-                .any(|&t| self.out.types.has_params(t))
+        if bounds.is_empty() && typed.is_empty() || self.out.types.is_global(tref.args, tref.targs)
         {
             return false;
         }
@@ -1123,7 +1116,7 @@ impl Cx<'_> {
         let own = self.out.types.list(tref.targs)[0];
         let same = typed.into_iter().any(|(bound, subject)| {
             self.reaches_trait(vec![bound], tref.def)
-                && self.clause_subject(file, NodeId::from_index(subject)) == Some(own)
+                && self.clause_subject(self_def, file, NodeId::from_index(subject)) == Some(own)
         });
         self.own_subject = false;
         same
@@ -1143,11 +1136,14 @@ impl Cx<'_> {
         false
     }
 
-    /// The type where-clause subject `node` is, if it names no lifetime.
-    fn clause_subject(&mut self, file: u32, node: NodeId) -> Option<TyId> {
+    /// The type where-clause subject `node` of a method of impl `self_def`
+    /// is, if it names no lifetime but the impl's.
+    fn clause_subject(&mut self, self_def: u32, file: u32, node: NodeId) -> Option<TyId> {
+        let frame = self.impl_frames.get(&self_def);
+        let lifetimes = frame.map(|f| f.lifetimes.clone()).unwrap_or_default();
         let mut nodes = Vec::new();
         let mut lower = Lower::new(file, Mode::Signature, None, &mut nodes);
-        let ty = self.lower(&mut lower, node).ok()?.as_canon()?;
-        (!self.out.types.has_regions(ty)).then_some(ty)
+        lower.push_impl_frame(lifetimes);
+        self.lower(&mut lower, node).ok()?.as_canon()
     }
 }

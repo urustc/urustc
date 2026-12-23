@@ -1175,7 +1175,7 @@ impl Cx<'_> {
     /// definition in a member's place does not match
     /// (`member-requirements/selected-parameter`, E0053), and such a
     /// clause has no promise (`omitted-self-selected`, E0276). A global
-    /// type's where-clause does not shadow (rustc discards it).
+    /// where-clause does not shadow (rustc discards it).
     fn own_projections_break(
         &mut self,
         self_def: u32,
@@ -1193,7 +1193,7 @@ impl Cx<'_> {
             )
         };
         if !self.out.traits.preds_of(declared).iter().any(bounded)
-            || !types.list(tref.targs).iter().any(|&t| types.has_params(t))
+            || types.is_global(tref.args, tref.targs)
         {
             return Ok(None);
         }
@@ -1215,10 +1215,13 @@ impl Cx<'_> {
             });
         }
         env = self.close_supers(env);
-        if !env
-            .iter()
-            .any(|r| r.def == tref.def && r.targs == tref.targs)
-        {
+        let types = &self.out.types;
+        let implied = |r: &TraitRef| {
+            let (promised, own) = (types.list(r.targs), types.list(tref.targs));
+            r.def == tref.def
+                && (promised.iter().zip(own)).all(|(&p, &q)| super::assoc::same_erased(types, p, q))
+        };
+        if !env.iter().any(implied) {
             return Ok(None);
         }
         env.extend(self.out.traits.preds_of(self_def).iter().map(|p| p.tref));

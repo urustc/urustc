@@ -2410,24 +2410,17 @@ impl super::Typed {
             }
         }
         // An assumption of the trait over these arguments decides first:
-        // the projection stays rigid. A global one (no parameter) does
-        // not shadow the impls (rustc: `where S<u8>: Tr` still
-        // normalizes).
+        // the projection stays rigid. A global one does not shadow the
+        // impls (rustc: `where S<u8>: Tr` still normalizes).
         if let Some(env) = nx.env
             && env.iter().any(|a| {
-                a.def == owner
-                    && self
-                        .types
-                        .list(a.targs)
-                        .iter()
-                        .any(|&t| self.types.has_params(t))
-                    && {
-                        let (x, y) = (self.types.list(a.targs), self.types.list(targs));
-                        x.len() == y.len()
-                            && x.iter()
-                                .zip(y)
-                                .all(|(&p, &q)| same_erased(&self.types, p, q))
-                    }
+                a.def == owner && !self.types.is_global(a.args, a.targs) && {
+                    let (x, y) = (self.types.list(a.targs), self.types.list(targs));
+                    x.len() == y.len()
+                        && x.iter()
+                            .zip(y)
+                            .all(|(&p, &q)| same_erased(&self.types, p, q))
+                }
             })
         {
             return None;
