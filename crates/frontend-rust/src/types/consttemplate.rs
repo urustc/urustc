@@ -732,7 +732,17 @@ impl Eval<'_, '_> {
             };
         }
         if self.cx.k.imported.starts_panic(def) {
-            return Err(self.error(file, node, super::discr::PANICKED));
+            let made = || {
+                let &arg = arg_list(a.t, args).first()?;
+                match a.t.values[arg as usize].rvalue {
+                    Rvalue::Call { args, .. } => match arg_list(a.t, args) {
+                        &[text] => self.slot(a, text).ok(),
+                        _ => None,
+                    },
+                    _ => None,
+                }
+            };
+            return Err(self.panicked((file, node), &values, made));
         }
         if self.owes.get() && self.is_drop_glue(def) {
             let referent = match values.first() {

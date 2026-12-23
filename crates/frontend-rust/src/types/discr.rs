@@ -35,7 +35,15 @@ pub(super) const SHIFT: &str = "constant shift amount is out of range";
 /// machine's too.
 pub(super) const NEGATION: &str = "constant negation overflows";
 /// A panic of the evaluated code itself.
-pub const PANICKED: &str = "constant evaluation panicked";
+const PANICKED: &str = "constant evaluation panicked";
+
+/// The error of a constant whose evaluation panics, saying `message`.
+pub fn panicked(message: Option<&str>) -> &'static str {
+    match message {
+        Some(message) => format!("{PANICKED}: {message}").leak(),
+        None => PANICKED,
+    }
+}
 pub(super) const CALL: &str = "non-const calls are not allowed in constant initializers";
 /// An imported constant whose value its provider did not publish.
 const NO_INITIALIZER: &str = "selected constant has no initializer";
@@ -1440,6 +1448,39 @@ impl Eval<'_, '_> {
 
     pub fn error(&self, file: u32, node: NodeId, message: &'static str) -> Stop {
         Stop::Fail(self.cx.error(file, node, message))
+    }
+
+    /// The error of a call at `node` that starts a panic with `args`: its
+    /// message is the text behind its argument's references, or the one
+    /// that `core` made its `fmt::Arguments` of, which `made` gives (their
+    /// value keeps only the text's address).
+    #[cold]
+    #[inline(never)]
+    pub(super) fn panicked(
+        &self,
+        (file, node): (u32, NodeId),
+        args: &[Value],
+        made: impl FnOnce() -> Option<Value>,
+    ) -> Stop {
+        let behind = |mut value: Value| {
+            while let Value::Ref(at) = value {
+                value = self.get(at);
+            }
+            value
+        };
+        let mut message = args.first().copied().map(behind);
+        if let Some(Value::Adt(..)) = message {
+            message = made().map(behind);
+        }
+        let message = match message {
+            Some(Value::Str(start, len)) => {
+                let bytes = &self.arena.borrow().bytes;
+                let text = &bytes[start as usize..(start + len) as usize];
+                Some(String::from_utf8_lossy(text).into_owned())
+            }
+            _ => None,
+        };
+        self.error(file, node, panicked(message.as_deref()))
     }
 
     pub fn fact(&self, file: u32, node: NodeId, rank: u8) -> Option<Fact> {

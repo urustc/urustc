@@ -668,7 +668,7 @@ impl Lower<'_> {
             return Ok(Some(Callee::Ptr(k)));
         }
         if self.k.imported.starts_panic(def) {
-            return Err(Stop::Fault(crate::types::discr::PANICKED));
+            return Err(self.panic_fault(e, args));
         }
         if def == self.typed.drop_glue
             && self.mono.drop_glue.contains_key(&(at as u32))

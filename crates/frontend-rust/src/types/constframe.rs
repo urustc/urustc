@@ -675,7 +675,15 @@ impl Eval<'_, '_> {
             values.push(self.expr(file, arg, depth)?);
         }
         if cx.k.imported.starts_panic(def) {
-            return Err(self.error(file, node, super::discr::PANICKED));
+            let ast = &cx.k.files[file as usize].ast;
+            let made = || match ast.node(*args.first()?).kind {
+                Kind::Call { args, .. } => match ast.list(args) {
+                    &[text] => self.expr(file, NodeId::from_index(text), depth).ok(),
+                    _ => None,
+                },
+                _ => None,
+            };
+            return Err(self.panicked((file, node), &values, made));
         }
         self.step()?;
         self.turn(file, node)?;
