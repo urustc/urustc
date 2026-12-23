@@ -35,6 +35,10 @@ return exit 1 with a diagnostic containing `no global memory allocator found`.
 The negative case must reach this check while compiling the original `alloc`
 sources.
 
+The functions that the attribute expands to belong to the compiler. A crate
+that [denies a lint](../../validation/suite/rust-alloc-bootstrap/tests/spec/hosted-allocator-attribute-lints/main.rs)
+of unsafe operations gets no report about them.
+
 Use [rust-ffi](../rust-ffi/README.md) to validate the native ABI at the provider
 boundary. The pinned source requires compiler-generated `__rust_*` shims
 with Rust ABI, typed `Alignment` and `NonNull` arguments, and an

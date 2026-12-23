@@ -1323,8 +1323,9 @@ impl State {
         }
         let inv = &self.invocations[context as usize - 1];
         match self.macros[inv.mac as usize].kind {
-            MacroKind::Rules { file, .. } => {
-                self.imported_unit(file).is_some() || k.crate_of_file(file) != krate
+            // (An imported one has no definition here.)
+            MacroKind::Rules { file, node, .. } => {
+                node == NONE || self.imported_unit(file).is_some() || k.crate_of_file(file) != krate
             }
             _ => true,
         }
