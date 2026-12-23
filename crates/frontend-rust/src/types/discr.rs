@@ -504,7 +504,7 @@ impl Cx<'_> {
                     env: NONE,
                     run,
                     static_run: false,
-                    machine: RefCell::default(),
+                    machine: super::constframe::Machine::on(arena),
                     owes: Default::default(),
                 };
                 eval.root(file, node, machine)
@@ -1252,7 +1252,7 @@ impl Cx<'_> {
             env,
             run: true,
             static_run,
-            machine: RefCell::default(),
+            machine: super::constframe::Machine::on(arena),
             owes: Default::default(),
         };
         if let Some(def) = self.imported_const(dep) {
@@ -1577,7 +1577,7 @@ impl Eval<'_, '_> {
             env: NONE,
             run: false,
             static_run: self.static_run,
-            machine: RefCell::default(),
+            machine: super::constframe::Machine::on(self.arena),
             owes: Default::default(),
         };
         let value = match alone.expr(file, operand, 0) {

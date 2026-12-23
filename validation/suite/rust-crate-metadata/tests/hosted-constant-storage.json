@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-constant-storage/main.rs": "71ccf26783482e172a3b9a3decae33775de1159d7d35f8d241ea09488f4f72db",
+    "spec/hosted-constant-storage/tables.rs": "7757614727406628b03aad75600a2d1a6e0c82af2383e5caf24d6f6f05daf7de"
+  },
+  "guests": [
+    {
+      "name": "tables",
+      "edition": "2024",
+      "source": "spec/hosted-constant-storage/tables.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-constant-storage/main.rs"
+    }
+  ],
+  "stdout": "10 [14, 18, 22, 26] 30\n"
+}

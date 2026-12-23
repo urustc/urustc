@@ -394,7 +394,7 @@ impl Eval<'_, '_> {
         };
         self.step()?;
         let t = &out.imported_templates[at as usize];
-        self.activate(t, site, (NONE, self.env_mark()), &[], 1)
+        self.whole(|| self.activate(t, site, (NONE, self.env_mark()), &[], 1))
     }
 
     /// An environment of arguments `args`; [`NONE`] for none.

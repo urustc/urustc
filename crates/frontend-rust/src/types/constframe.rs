@@ -41,9 +41,11 @@
 //! - Locals are a shadow stack with a slot per binding definition, so a
 //!   read is a map lookup and a scope's exit restores the shadowed slots.
 
+use std::cell::RefCell;
+
 use super::Fact;
 use super::consttype::{EnvMark, Envs, MTy};
-use super::discr::{EResult, Eval, NOT_CONSTANT, Stop, Value};
+use super::discr::{Arena, EResult, Eval, NOT_CONSTANT, Stop, Value};
 use super::ty::{self, TyId, TyKind};
 use crate::lints::longeval;
 use crate::literal::IntTy;
@@ -135,7 +137,8 @@ pub(super) struct Machine {
     /// its position).
     pub(super) placed: bool,
     /// The arena's length when the evaluation began: the cells above it
-    /// are the evaluation's.
+    /// are the evaluation's. Those below hold the values of the crate's
+    /// other constants, which its storage bound does not count.
     base: u32,
     /// The stores that put new storage or a reference into a slot that
     /// outlives the innermost loop iteration, which a region's release
@@ -172,6 +175,14 @@ struct Region {
 }
 
 impl Machine {
+    /// The machine of an evaluation that begins now on `arena`.
+    pub(super) fn on(arena: &RefCell<Arena>) -> RefCell<Machine> {
+        RefCell::new(Machine {
+            base: arena.borrow().values.len() as u32,
+            ..Machine::default()
+        })
+    }
+
     /// Whether a body is executing: values depend on the locals, so the
     /// evaluation's memo is not used.
     pub(super) fn active(&self) -> bool {
@@ -306,7 +317,6 @@ impl Eval<'_, '_> {
         let region = self.region();
         let base = {
             let mut machine = self.machine.borrow_mut();
-            machine.base = region.cells;
             let envs = machine.envs.mark();
             machine.frames.push(Frame {
                 file,
@@ -330,6 +340,20 @@ impl Eval<'_, '_> {
             }
             other => other,
         };
+        self.finish(region, result)
+    }
+
+    /// `run`'s value as the root of an evaluation, which keeps only the
+    /// cells of that value.
+    pub(super) fn whole(&self, run: impl FnOnce() -> EResult<Value>) -> EResult<Value> {
+        let region = self.region();
+        let result = run();
+        self.finish(region, result)
+    }
+
+    /// `result` of an evaluation that began at `region`, whose other cells
+    /// are released.
+    fn finish(&self, region: Region, result: EResult<Value>) -> EResult<Value> {
         match result {
             Ok(value) => Ok(self.settle(region, value)),
             Err(stop) => {
@@ -1545,7 +1569,7 @@ struct Moved {
 }
 
 /// The arena's side tables' total size.
-fn side_size(arena: &super::discr::Arena) -> usize {
+fn side_size(arena: &Arena) -> usize {
     arena.places.len()
         + arena.byte_strings.len()
         + arena.inline.len()

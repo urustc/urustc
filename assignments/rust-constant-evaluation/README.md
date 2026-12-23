@@ -76,6 +76,7 @@ evaluating checked constant bodies, and inspecting the resulting values.
   expanding repeated elements to each individual array. Count the bytes
   of all retained values toward the storage limit
   ([independent writes](../../validation/suite/rust-constant-evaluation/tests/spec/constant-array-writes/independent.rs)).
+  Each constant starts a new count, whatever the crate's earlier ones used.
 
 [Comparing an address with null](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-null-checks/main.rs)
 runs in a constant through `guaranteed_eq`. An address inside its allocation
