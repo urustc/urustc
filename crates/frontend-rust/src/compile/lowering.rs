@@ -248,8 +248,8 @@ fn export_artifact(
 }
 
 /// What the crate's metadata and its link state of its object: its
-/// `#[link]` libraries, then the command line's, and the definitions it
-/// exports by name.
+/// `#[link]` libraries, then the command line's, the definitions it
+/// exports by name and the crates it names.
 pub(super) fn link_contract(
     expanded: &Expanded,
     linter: &Linter<'_>,
@@ -277,6 +277,7 @@ pub(super) fn link_contract(
         exports: exports
             .map(|&def| linkage.symbol(k, def).to_owned())
             .collect(),
+        uses: k.imported.named(),
     })
 }
 

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::options::Extern;
 use urc_frontend_rust::expand::procedural::root::SERVER;
 use urc_frontend_rust::metadata::{self, Artifact, Graph, Identity};
+use urc_frontend_rust::names::FxSet;
 
 /// The disambiguator of the sysroot's crates but `core`.
 pub const HOSTED: &str = "hosted";
@@ -224,19 +225,55 @@ pub struct Linked {
     /// The file its metadata was read from, then its archive.
     pub path: PathBuf,
     pub link: metadata::link::Link,
+    /// Its place in the graph, and those of the crates it needs.
+    at: u32,
+    needs: Vec<u32>,
+}
+
+impl Linked {
+    /// Whether it is the sysroot's library `name`.
+    pub fn is_library(&self, name: &str) -> bool {
+        self.id.name == name && self.id.disambiguator == HOSTED
+    }
 }
 
 /// The crates of `graph` a program links, dependents first: a macro
 /// crate is its host's.
 pub fn linked(graph: &Graph) -> Vec<Linked> {
-    let linked = graph.crates.iter().rev();
-    let linked = linked.filter(|krate| !krate.hosts_macros());
-    let linked = linked.map(|krate| Linked {
+    let linked = graph.crates.iter().enumerate().rev();
+    let linked = linked.filter(|(_, krate)| !krate.hosts_macros());
+    let linked = linked.map(|(at, krate)| Linked {
         id: krate.identity(),
         path: krate.path.clone(),
         link: krate.link.clone(),
+        at: at as u32,
+        // The sysroot's libraries need all they were compiled against:
+        // std names no panic runtime.
+        needs: match krate.disambiguator == HOSTED {
+            true => krate.deps.clone(),
+            false => {
+                let uses = krate.link.uses.iter();
+                uses.filter_map(|&at| krate.deps.get(at as usize).copied())
+                    .collect()
+            }
+        },
     });
     linked.collect()
+}
+
+/// Those of `crates` that a program which names the crates at `uses` is
+/// linked with: rustc loads no crate that none names.
+pub fn needed(crates: &[Linked], uses: &[u32]) -> Vec<Linked> {
+    let mut needed: FxSet<u32> = uses.iter().copied().collect();
+    // Dependents are first.
+    let taken = crates.iter().filter(|krate| {
+        let taken = needed.contains(&krate.at);
+        if taken {
+            needed.extend(&krate.needs);
+        }
+        taken
+    });
+    taken.cloned().collect()
 }
 
 /// The archives of `crates`, whose native code a program is linked with.
@@ -267,4 +304,41 @@ pub fn archives(set: &Set, crates: &[Linked], folders: &[PathBuf]) -> Result<Vec
         }
     }
     Ok(archives)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Identity, Linked, needed};
+
+    fn krate(at: u32, name: &str, needs: &[u32]) -> Linked {
+        Linked {
+            id: Identity {
+                name: name.to_owned(),
+                disambiguator: String::new(),
+                build: Default::default(),
+            },
+            path: Default::default(),
+            link: Default::default(),
+            at,
+            needs: needs.to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_program_is_linked_with_the_crates_that_are_named() {
+        let crates = [
+            krate(4, "unused", &[3]),
+            krate(3, "std", &[1, 0]),
+            krate(2, "memchr", &[0]),
+            krate(1, "alloc", &[0]),
+            krate(0, "core", &[]),
+        ];
+        let names = |uses: &[u32]| {
+            let needed = needed(&crates, uses).into_iter();
+            needed.map(|krate| krate.id.name).collect::<Vec<_>>()
+        };
+        assert_eq!(names(&[2]), ["memchr", "core"]);
+        assert_eq!(names(&[3, 2]), ["std", "memchr", "alloc", "core"]);
+        assert!(names(&[]).is_empty());
+    }
 }

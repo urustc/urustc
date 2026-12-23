@@ -1901,6 +1901,9 @@ impl Collector {
         };
         // A source client's `--extern core=` is its source core.
         let graph_root = self.krate.imported.extern_root(&crate_name);
+        if let Some(root) = graph_root {
+            self.krate.imported.name_root(root);
+        }
         // A whole-graph build's earlier crate.
         let in_graph = self.krate.graph_crate(crate_id, ctx.module);
         let members = match crate_name.as_str() {

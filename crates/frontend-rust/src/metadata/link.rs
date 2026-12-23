@@ -1,6 +1,7 @@
 //! What a link with a library's object needs of its metadata (version
-//! 41): the native libraries it uses, the symbols it exports by name and
-//! the panic strategy and overflow checks it was compiled with.
+//! 41): the native libraries it uses, the symbols it exports by name, the
+//! crates it names (version 42) and the panic strategy and overflow checks
+//! it was compiled with.
 
 use super::wire::{Malformed, Reader, WResult, Writer};
 
@@ -25,6 +26,10 @@ pub struct Link {
     pub libraries: Vec<NativeLibrary>,
     /// The linker names of the definitions it exports.
     pub exports: Vec<String>,
+    /// The crates its source names, by their places among its metadata's
+    /// dependencies. As rustc loads the crates that are named, a program
+    /// is linked with these and theirs.
+    pub uses: Vec<u32>,
 }
 
 /// The function a `#[global_allocator]` defines ([`crate::expand`]'s
@@ -49,6 +54,8 @@ impl Link {
         }
         w.u32(self.exports.len() as u32);
         self.exports.iter().for_each(|name| w.str(name));
+        w.u32(self.uses.len() as u32);
+        self.uses.iter().for_each(|&at| w.u32(at));
     }
 
     pub fn read(r: &mut Reader<'_>) -> WResult<Link> {
@@ -74,11 +81,15 @@ impl Link {
         }
         let n = r.count(4)?;
         let exports = (0..n).map(|_| r.str().map(str::to_owned));
+        let exports = exports.collect::<WResult<_>>()?;
+        let n = r.count(4)?;
+        let uses = (0..n).map(|_| r.u32());
         Ok(Link {
             unwind: bits & 1 != 0,
             checks: bits & 2 != 0,
             libraries,
-            exports: exports.collect::<WResult<_>>()?,
+            exports,
+            uses: uses.collect::<WResult<_>>()?,
         })
     }
 }
@@ -101,6 +112,7 @@ mod tests {
             checks: true,
             libraries: vec![library],
             exports: vec!["a".into(), "__rust_alloc".into()],
+            uses: vec![0, 2],
         };
         let mut w = Writer::default();
         link.write(&mut w);

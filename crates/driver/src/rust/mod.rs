@@ -34,6 +34,7 @@ use std::process::ExitCode;
 
 use urc_frontend_rust::cfg::{CfgOption, Config};
 use urc_frontend_rust::diag;
+use urc_frontend_rust::expand::allocator;
 use urc_frontend_rust::lints::Level;
 use urc_frontend_rust::lints::commandline::CommandLine;
 use urc_frontend_rust::root::Attributes;
@@ -261,15 +262,18 @@ fn link(
     set: &Set,
     outcome: &Outcome,
 ) -> Result<(), String> {
-    let mut archives = libraries::archives(set, &outcome.crates, &options.crate_search)?;
-    let allocators = (outcome.crates.iter()).filter(|krate| krate.link.allocates());
+    let crates = libraries::needed(&outcome.crates, &outcome.link.uses);
+    let mut archives = libraries::archives(set, &crates, &options.crate_search)?;
+    let allocators = crates.iter().filter(|krate| krate.link.allocates());
+    let links = |name| crates.iter().any(|krate| krate.is_library(name));
     match (allocators.count(), outcome.link.allocates()) {
-        (0, false) => archives.push(set.archive(hosted::ALLOCATOR)),
-        (0, true) | (1, false) => {}
-        _ => return Err("cannot define multiple global allocators".into()),
+        (0, false) if links("std") => archives.push(set.archive(hosted::ALLOCATOR)),
+        (0, false) if links("alloc") => return Err(allocator::REQUIRED.into()),
+        (0, _) | (1, false) => {}
+        _ => return Err(allocator::MULTIPLE.into()),
     }
     let mut native = outcome.link.libraries.clone();
-    native.extend((outcome.crates.iter()).flat_map(|krate| krate.link.libraries.iter().cloned()));
+    native.extend((crates.iter()).flat_map(|krate| krate.link.libraries.iter().cloned()));
     let inputs = link::Inputs {
         output: path,
         exports: (kind == CrateType::Cdylib).then_some(outcome.link.exports.as_slice()),

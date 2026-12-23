@@ -28,8 +28,8 @@ pub type Misplaced = (Option<(u32, u32)>, &'static str);
 
 const NOT_STATIC: &str = "allocators must be statics";
 const NOT_FUNCTION: &str = "alloc_error_handler must be a function";
-const MULTIPLE: &str = "cannot define multiple global allocators";
-const REQUIRED: &str = "no global memory allocator found but one is required; link to std or add `#[global_allocator]` to a static item that implements the GlobalAlloc trait";
+pub const MULTIPLE: &str = "cannot define multiple global allocators";
+pub const REQUIRED: &str = "no global memory allocator found but one is required; link to std or add `#[global_allocator]` to a static item that implements the GlobalAlloc trait";
 
 /// rustc's allocator checks of a whole graph's crates after name
 /// resolution: a crate defines at most one global allocator (reported at

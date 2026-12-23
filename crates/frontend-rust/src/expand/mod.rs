@@ -18,7 +18,7 @@
 //! the last one finishes. A definition is matched and spelled from its own
 //! unit's text, wherever it is invoked.
 
-mod allocator;
+pub mod allocator;
 mod asmargs;
 pub(crate) mod attrs;
 mod builtins;

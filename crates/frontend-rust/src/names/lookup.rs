@@ -162,6 +162,7 @@ impl Crate {
         if prelude != NONE
             && let Some(&binding) = self.binding(prelude, Ns::Type, name)
         {
+            self.imported.name_root(binding.def);
             return Some(binding);
         }
         // A procedural macro crate.

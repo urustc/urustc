@@ -53,6 +53,8 @@ pub struct Imported {
     /// crate's types and object traits, by their owner: each one's crate
     /// and record (version 41).
     extensions: crate::names::FxMap<u32, Vec<(u32, super::MemberRecord)>>,
+    /// Per graph crate, whether the client's source names it.
+    named: Vec<bool>,
 }
 
 /// A crate's identity word in type identities: FNV-1a over its name and
@@ -332,6 +334,20 @@ impl Imported {
     /// of `--extern [noprelude:]NAME=FILE`.
     pub fn extern_root(&self, name: &str) -> Option<u32> {
         self.extern_crate(name).map(|c| self.roots[c as usize])
+    }
+
+    /// Notes that the client's source names the crate whose root module
+    /// is `root`, if that is an imported crate's.
+    pub fn name_root(&mut self, root: u32) {
+        if let Ok(c) = self.roots.binary_search(&root) {
+            self.named[c] = true;
+        }
+    }
+
+    /// The graph crates that the client's source names.
+    pub fn named(&self) -> Vec<u32> {
+        let named = (0..).zip(&self.named).filter(|(_, named)| **named);
+        named.map(|(c, _)| c).collect()
     }
 
     /// The graph crate an `extern crate` of `name` names.
@@ -733,6 +749,7 @@ pub fn publish(k: &mut Crate, graph: Graph) {
         }
     }
     imported.unnamed = k.underscore_imports.len();
+    imported.named = vec![false; imported.roots.len()];
     for (alias, c, _) in imported.graph.externs.iter().filter(|e| e.2) {
         let name = k.names.intern(alias);
         k.bind_extern_prelude(name, imported.roots[*c as usize]);
