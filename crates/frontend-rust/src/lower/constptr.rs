@@ -3,10 +3,10 @@
 //! over symbolic storage ([`super::machine`]).
 //!
 //! A pointer operand is a relocation: its storage object (a local's
-//! snapshot or home, a promoted object, a static, a text) and the byte
-//! offset in it, and whether it is derived from a shared reference
-//! ([`Write::immutable`]). Its alignment is the lowest of its object's
-//! type's and its offset's. A transfer checks, as the reference does:
+//! snapshot or home, a promoted object, a static, a text), the byte
+//! offset in it, and what it may write ([`Permit`]). Its alignment is the
+//! lowest of its object's type's and its offset's. A transfer checks, as
+//! the reference does:
 //!
 //! - `read` and `write`: the object is live, the range in bounds, the
 //!   pointer aligned for the selected type (not the unaligned forms);
@@ -34,7 +34,7 @@ use std::rc::Rc;
 
 use super::Lower;
 use super::consteval::{Base, CPlace, EResult, Eval, Stop, Value, bits_of};
-use super::data::{MAX_WRITES, Target, Write};
+use super::data::{MAX_WRITES, Permit, Target, Write};
 use crate::bodies::Rvalue;
 use crate::names::library::{
     PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_READ, PTR_READ_UNALIGNED, PTR_WRITE, PTR_WRITE_BYTES,
@@ -62,7 +62,7 @@ enum Ptr {
     At {
         target: u32,
         addend: u64,
-        immutable: bool,
+        permit: Permit,
     },
     Address(u64),
 }
@@ -154,7 +154,7 @@ impl Lower<'_> {
         let Ptr::At {
             target,
             addend,
-            immutable,
+            permit,
         } = p
         else {
             return match bytes {
@@ -174,7 +174,7 @@ impl Lower<'_> {
             base: Base::Target(target),
             offset: addend,
             len: u64::MAX,
-            shared: immutable,
+            permit,
             raw: super::consteval::Raw::No,
         }))
     }
@@ -341,29 +341,42 @@ impl Lower<'_> {
         let Ptr::At {
             target,
             addend,
-            immutable,
+            permit,
         } = p
         else {
             return Err(Stop::Unsupported);
         };
-        self.check_store(target, immutable)?;
+        self.check_store(target, permit, (addend, size))?;
         let Target::Object(value, _) = &mut self.data.targets[target as usize] else {
             return Err(Stop::Unsupported);
         };
         super::image::splice(Rc::make_mut(value), addend, size, stored).ok_or(Stop::Unsupported)
     }
 
-    /// Refuses a store to object `t` through a pointer of provenance
-    /// `immutable`: a static's, then a shared reference's or a read-only
-    /// object's.
-    pub(super) fn check_store(&self, t: u32, immutable: bool) -> EResult<()> {
+    /// Refuses a store of `size` bytes at `offset` of object `t` through a
+    /// pointer that may write what `permit` says: a static's, then outside
+    /// the permit or to a read-only object.
+    pub(super) fn check_store(
+        &self,
+        t: u32,
+        permit: Permit,
+        (offset, size): (u64, u64),
+    ) -> EResult<()> {
         match &self.data.targets[t as usize] {
             Target::Static(_) => Err(Stop::Fault(STATIC_WRITE)),
             _ if self.expired(t) => Err(Stop::Fault(super::consteval::EXPIRED)),
             // A completed constant's or static's memory ([`Lower::freeze`]).
             _ if self.data.frozen.contains_key(&t) => Err(Stop::Fault(STATIC_WRITE)),
-            Target::Object(..) if !immutable && self.data.writable.contains_key(&t) => Ok(()),
-            Target::Object(..) | Target::Text(_) => Err(Stop::Fault(SHARED_WRITE)),
+            Target::Object(..) if permit == Permit::ANY && self.data.writable.contains_key(&t) => {
+                Ok(())
+            }
+            Target::Object(..) | Target::Text(_) => {
+                self.check_permit(permit, offset, size)?;
+                match self.data.writable.contains_key(&t) {
+                    true => Ok(()),
+                    false => Err(Stop::Fault(SHARED_WRITE)),
+                }
+            }
             Target::Function(_) | Target::Table(..) => Err(Stop::Unsupported),
         }
     }
@@ -395,11 +408,11 @@ fn moved(p: Ptr, offset: u64) -> Ptr {
         Ptr::At {
             target,
             addend,
-            immutable,
+            permit,
         } => Ptr::At {
             target,
             addend: addend.wrapping_add(offset),
-            immutable,
+            permit,
         },
         Ptr::Address(address) => Ptr::Address(address.wrapping_add(offset)),
     }
@@ -412,7 +425,7 @@ fn pointer(value: &[Write]) -> Ptr {
             Some((target, addend)) => Ptr::At {
                 target,
                 addend,
-                immutable: w.is_immutable(),
+                permit: w.permit(),
             },
             None => Ptr::Address(w.bits as u64),
         },

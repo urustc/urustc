@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use super::Lower;
 use super::consteval::{Base, CPlace, EResult, Eval, NO_LEN, Raw, Stop, Value, push_len};
-use super::data::{Target, Write};
+use super::data::{Permit, Target, Write};
 use crate::bodies::Place;
 use crate::drops::{Op, RecipeKind};
 use crate::lowir::is_instance;
@@ -369,16 +369,19 @@ fn within(p: CPlace, offset: u64) -> CPlace {
 /// The place pointer value `value` addresses.
 fn referent(value: &[Write]) -> CPlace {
     let word = value.iter().find(|w| w.offset == 0);
-    let target = word.and_then(|w| Some((w.target()?, w.is_immutable())));
-    let (base, offset, shared) = match target {
-        Some(((target, addend), shared)) => (Base::Target(target), addend, shared),
-        None => (Base::Address, word.map_or(0, |w| w.bits as u64), false),
+    let target = word.and_then(|w| Some((w.target()?, w.permit())));
+    let (base, offset, permit) = match target {
+        Some(((target, addend), permit)) => (Base::Target(target), addend, permit),
+        None => {
+            let address = word.map_or(0, |w| w.bits as u64);
+            (Base::Address, address, Permit::ANY)
+        }
     };
     CPlace {
         base,
         offset,
         len: NO_LEN,
-        shared,
+        permit,
         raw: Raw::No,
     }
 }
@@ -388,11 +391,7 @@ fn address(p: CPlace) -> Value {
     let mut out = Vec::new();
     match p.base {
         Base::Target(target) => {
-            let word = Write::reloc(0, target, p.offset);
-            out.push(match p.shared {
-                true => word.immutable(),
-                false => word,
-            });
+            out.push(Write::reloc(0, target, p.offset).permitted(p.permit));
         }
         _ if p.offset != 0 => out.push(Write {
             offset: 0,

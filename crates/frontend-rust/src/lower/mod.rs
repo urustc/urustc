@@ -36,6 +36,7 @@ mod cmpderive;
 mod cmplib;
 mod cmpseq;
 mod compact;
+mod constcells;
 mod constdrops;
 mod consteval;
 mod constplace;

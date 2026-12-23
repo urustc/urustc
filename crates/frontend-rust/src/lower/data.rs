@@ -61,7 +61,8 @@ const WORDS: u64 = 32;
 
 /// A nonzero scalar of a constant value: its byte offset, width in bytes
 /// and bits; or (width 0) an eight-byte pointer relocation whose bits
-/// hold the target in the low 32 bits and the addend in the high 64; or
+/// hold the target in the low 32 bits, what the pointer may write
+/// ([`Permit`]) above them and the addend in the high 64; or
 /// (width [`UNINIT`]) a run of uninitialized bytes whose bits hold its
 /// length (an inactive union tail: [`super::image`]); or (width
 /// [`FRAGMENT`]) some bytes of a relocation, which hold its target and
@@ -87,19 +88,26 @@ impl Write {
         (self.bytes == 0).then_some((self.bits as u32, (self.bits >> 64) as u64))
     }
 
-    /// The relocation, marked as derived from a shared reference to
-    /// storage without interior mutability (rustc's immutable
-    /// provenance; a write through it is refused).
-    pub(super) fn immutable(self) -> Write {
+    /// The relocation as a pointer that may write what `permit` says.
+    pub(super) fn permitted(self, permit: Permit) -> Write {
         Write {
-            bits: self.bits | IMMUTABLE,
+            bits: self.bits & !(PERMIT_MASK << PERMIT) | u128::from(permit.0) << PERMIT,
             ..self
         }
     }
 
-    /// Whether relocation `self` is derived from a shared reference.
-    pub(super) fn is_immutable(&self) -> bool {
-        self.bytes == 0 && self.bits & IMMUTABLE != 0
+    /// What pointer `self` may write.
+    pub(super) fn permit(&self) -> Permit {
+        Permit((self.bits >> PERMIT & PERMIT_MASK) as u32)
+    }
+
+    /// The metadata a wide pointer's second word holds: its length, or its
+    /// vtable's target over [`TABLE`].
+    pub(super) fn meta(&self) -> u64 {
+        match self.target() {
+            Some((table, _)) => TABLE | u64::from(table),
+            None => self.bits as u64,
+        }
     }
 
     /// A run of `len` uninitialized bytes at `offset`.
@@ -120,7 +128,7 @@ impl Write {
         match self.bytes {
             0 => 8,
             UNINIT => self.bits as u64,
-            FRAGMENT => (self.bits >> FRAGMENT_LEN) as u64 & 0xff,
+            FRAGMENT => (self.bits >> FRAGMENT_LEN) as u64 & 0xf,
             bytes => u64::from(bytes),
         }
     }
@@ -129,7 +137,7 @@ impl Write {
     pub(super) fn pointer_bytes(&self) -> Option<(u64, u64)> {
         match self.bytes {
             0 => Some((0, 8)),
-            FRAGMENT => Some(((self.bits >> FRAGMENT_START) as u64 & 0xff, self.width())),
+            FRAGMENT => Some(((self.bits >> FRAGMENT_START) as u64 & 0xf, self.width())),
             _ => None,
         }
     }
@@ -171,17 +179,61 @@ impl Write {
 /// The width of a [`Write`] that is a run of uninitialized bytes.
 pub(super) const UNINIT: u8 = u8::MAX;
 
-/// A relocation's immutable-provenance bit (between its target and
-/// addend).
-const IMMUTABLE: u128 = 1 << 32;
+/// The bit position and mask of a relocation's [`Permit`].
+const PERMIT: u32 = 32;
+const PERMIT_MASK: u128 = 0xff_ffff;
 
 /// The width of a [`Write`] that is a fragment of a relocation, and the
-/// bit positions of its first byte and its byte count.
+/// bit positions of its first byte and its byte count (seven at most).
 pub(super) const FRAGMENT: u8 = u8::MAX - 1;
-const FRAGMENT_START: u32 = 40;
-const FRAGMENT_LEN: u32 = 48;
-/// A relocation's or fragment's pointer bits: target, provenance, addend.
-const POINTER: u128 = !(0xffff << FRAGMENT_START);
+const FRAGMENT_START: u32 = 56;
+const FRAGMENT_LEN: u32 = 60;
+/// A relocation's or fragment's pointer bits: target, permit, addend.
+const POINTER: u128 = !(0xff << FRAGMENT_START);
+
+/// What a pointer may write of its object ([`super::constcells`]): any
+/// byte, unless a shared reference is among those it is derived from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) struct Permit(u32);
+
+impl Permit {
+    /// Derived from no shared reference.
+    pub(super) const ANY: Permit = Permit(0);
+    /// Derived from a shared reference to storage without an
+    /// `UnsafeCell` (rustc's immutable provenance): nothing.
+    pub(super) const NONE: Permit = Permit(1);
+    /// Derived from a shared reference to storage with an `UnsafeCell`,
+    /// then from one to storage without: nothing.
+    pub(super) const OUTSIDE: Permit = Permit(2);
+
+    /// Derived from shared reference `view` ([`Data::views`]): the bytes
+    /// in its `UnsafeCell`s. Past the last number it is not tracked and
+    /// may write any byte, as in rustc.
+    pub(super) fn of_view(view: usize) -> Permit {
+        match u32::try_from(view + 3) {
+            Ok(id) if u128::from(id) <= PERMIT_MASK => Permit(id),
+            _ => Permit::ANY,
+        }
+    }
+
+    pub(super) fn view(self) -> Option<usize> {
+        self.0.checked_sub(3).map(|view| view as usize)
+    }
+
+    /// Whether the pointer may write nothing.
+    pub(super) fn writes_nothing(self) -> bool {
+        self == Permit::NONE || self == Permit::OUTSIDE
+    }
+}
+
+/// The bit that tells a wide pointer's vtable target from a length
+/// ([`Write::meta`]).
+const TABLE: u64 = 1 << 63;
+
+/// The vtable target of metadata `meta`, if it is one.
+pub(super) fn meta_table(meta: u64) -> Option<u32> {
+    u32::try_from(meta.checked_sub(TABLE)?).ok()
+}
 
 /// What a relocation addresses.
 pub(super) enum Target {
@@ -225,6 +277,9 @@ pub struct Data {
     /// dependents.
     pub(super) values: FxMap<u32, Value>,
     pub(super) targets: Vec<Target>,
+    /// The shared references to storage with an `UnsafeCell` that
+    /// pointers are derived from ([`super::constcells`]).
+    pub(super) views: super::constcells::Views,
     /// The object targets snapshotting a local of a running body
     /// ([`super::machine`]): storage that expires with its frame, so a
     /// constant's final value must not reach one.
@@ -815,7 +870,7 @@ impl Lower<'_> {
     /// interns them as mutable), which the program may store to.
     fn keep_mutable(&mut self, writes: &[Write]) {
         for w in writes {
-            let Some((t, _)) = w.target().filter(|_| !w.is_immutable()) else {
+            let Some((t, _)) = w.target().filter(|_| !w.permit().writes_nothing()) else {
                 continue;
             };
             let Target::Object(value, _) = &self.data.targets[t as usize] else {

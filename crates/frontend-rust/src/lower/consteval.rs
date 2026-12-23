@@ -27,7 +27,7 @@
 
 use std::rc::Rc;
 
-use super::data::{Target, Write};
+use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::machine::Slot;
 use super::{LResult, Lower};
@@ -54,9 +54,8 @@ pub(super) struct CPlace {
     pub base: Base,
     pub offset: u64,
     pub len: u64,
-    /// Whether the place is behind a pointer derived from a shared
-    /// reference (its relocation's immutable provenance).
-    pub shared: bool,
+    /// What the pointer the place is behind may write.
+    pub permit: Permit,
     /// Whether the place is reached through a raw pointer's dereference,
     /// and that pointer's alignment ([`super::constplace`]).
     pub raw: Raw,
@@ -275,8 +274,7 @@ impl Lower<'_> {
         inner: &[Write],
     ) -> EResult<Option<Vec<Write>>> {
         let meta = inner.iter().find(|w| w.offset == 8);
-        let meta = meta.and_then(Write::target);
-        let meta = meta.map_or(NO_LEN, |(table, _)| u64::from(table));
+        let meta = meta.map_or(NO_LEN, Write::meta);
         if let Some(table) = self.ev_table(e, v, to, meta)? {
             let mut out = inner.to_vec();
             out.retain(|w| w.offset < 8);
@@ -463,7 +461,7 @@ impl Lower<'_> {
                 // An object reference's vtable joins its address.
                 match self.ev_table(e, v, value.ty, p.len)? {
                     Some(table) => {
-                        let mut out = self.ev_borrow(e, p, ty::UNIT, place_ty)?;
+                        let mut out = self.ev_address(e, p, value.ty, place_ty)?;
                         out.push(Write::reloc(8, table, 0));
                         out
                     }
@@ -544,7 +542,7 @@ impl Lower<'_> {
             base,
             offset: 0,
             len: NO_LEN,
-            shared: false,
+            permit: Permit::ANY,
             raw: Raw::No,
         })
     }
@@ -610,9 +608,7 @@ impl Lower<'_> {
                 }
                 let r = self.ev_read(e, base, size)?;
                 let len = if wide {
-                    r.iter()
-                        .find(|w| w.offset == 8)
-                        .map_or(0, |w| w.bits as u64)
+                    r.iter().find(|w| w.offset == 8).map_or(0, Write::meta)
                 } else {
                     NO_LEN
                 };
@@ -657,13 +653,14 @@ impl Lower<'_> {
                     base: Base::Target(target),
                     offset: addend,
                     len,
-                    shared: pointer.is_immutable(),
+                    permit: pointer.permit(),
                     raw: Raw::No,
                 })
             }
             // An unsized tail field keeps its struct's length.
             ProjKind::Field(ordinal) => {
-                let offset = base.offset + layouts.offset(base_ty, ordinal);
+                let at = self.field_place(base_ty, ordinal, proj.ty, base.len);
+                let offset = base.offset + at.ok_or(Stop::Unsupported)?;
                 if base.raw != Raw::No {
                     self.check_raw_address(base, offset)?;
                 }
@@ -885,33 +882,41 @@ impl Lower<'_> {
         }
     }
 
-    /// A reference of type `t` to place `p` of type `place_ty`: a
-    /// relocation to its storage (a temporary is promoted to a fresh
-    /// object), then the length of a wide reference.
-    pub(super) fn ev_borrow(
+    /// A reference of type `t` to place `p` of type `place_ty`: its
+    /// address ([`Self::ev_address`]), then the length of a wide reference.
+    fn ev_borrow(&mut self, e: &Eval, p: CPlace, t: TyId, place_ty: TyId) -> EResult<Vec<Write>> {
+        let mut out = self.ev_address(e, p, t, place_ty)?;
+        if self.is_wide(t) {
+            push_len(&mut out, self.borrow_len(p, place_ty)?);
+        }
+        Ok(out)
+    }
+
+    /// The address a borrow of type `t` of place `p` of type `place_ty`
+    /// holds: a relocation to its storage (a temporary is promoted to a
+    /// fresh object), or the bits of an address.
+    pub(super) fn ev_address(
         &mut self,
         e: &Eval,
         p: CPlace,
         t: TyId,
         place_ty: TyId,
     ) -> EResult<Vec<Write>> {
+        let shared = matches!(
+            self.typed.types.kind(t),
+            TyKind::Reference { mutable: false, .. }
+        );
         let (target, addend) = match e.base(p.base) {
             Base::Target(target) => (target, p.offset),
             Base::Local(l) => (self.borrow_local(e, l, t)?, p.offset),
             // An address keeps its bits.
+            Base::Address if p.offset == 0 => return Ok(Vec::new()),
             Base::Address => {
-                let mut out = Vec::new();
-                if p.offset != 0 {
-                    out.push(Write {
-                        offset: 0,
-                        bytes: 8,
-                        bits: u128::from(p.offset),
-                    });
-                }
-                if self.is_wide(t) {
-                    push_len(&mut out, self.borrow_len(p, place_ty)?);
-                }
-                return Ok(out);
+                return Ok(vec![Write {
+                    offset: 0,
+                    bytes: 8,
+                    bits: u128::from(p.offset),
+                }]);
             }
             Base::Temp(temp) => {
                 let temp_ty = self.b.values[e.frame.values + temp as usize].ty;
@@ -922,9 +927,10 @@ impl Lower<'_> {
                     ..p
                 };
                 let value = self.ev_read(e, whole, size)?;
-                // A mutable borrow's object is storage its reference
+                // The object of a mutable borrow, or of a shared one of
+                // storage with an `UnsafeCell`, is storage its reference
                 // writes.
-                if self.mutable_pointer(t) {
+                if self.mutable_pointer(t) || shared && self.holds_cell(place_ty, p.len) {
                     let mut writes = Vec::clone(&value);
                     writes.sort_unstable_by_key(|w| w.offset);
                     let target = self.target(Target::Object(Rc::new(writes), temp_ty));
@@ -935,22 +941,11 @@ impl Lower<'_> {
                 }
             }
         };
-        // A shared reference to storage without interior mutability
-        // marks its pointer, as does any borrow through such a pointer.
-        let shared = matches!(
-            self.typed.types.kind(t),
-            TyKind::Reference { mutable: false, .. }
-        ) && !self.typed.layouts.get(place_ty).interior_mutable();
-        let reloc = Write::reloc(0, target, addend);
-        let mut out = vec![if p.shared || shared {
-            reloc.immutable()
-        } else {
-            reloc
-        }];
-        if self.is_wide(t) {
-            push_len(&mut out, self.borrow_len(p, place_ty)?);
-        }
-        Ok(out)
+        let permit = match shared {
+            true => self.shared_permit(p, place_ty),
+            false => p.permit,
+        };
+        Ok(vec![Write::reloc(0, target, addend).permitted(permit)])
     }
 
     /// The length a wide borrow of place `p` of type `place_ty` records:

@@ -42,7 +42,7 @@ use std::rc::Rc;
 
 use super::constdrops::{Destroyed, Drops, Pending};
 use super::consteval::{Base, CPlace, EResult, EXPIRED, Eval, Stop, Value, bits_of};
-use super::data::{Target, Write};
+use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::{Lower, LowerError};
 use crate::bodies::{Place, Role, Rvalue, StmtKind, Term};
@@ -607,7 +607,7 @@ impl Lower<'_> {
                 let view = self.b.view_binds[at as usize];
                 let p = self.ev_place(&top.e, view.place)?;
                 let place_ty = self.place_type(top.e.frame, view.place);
-                let address = self.ev_borrow(&top.e, p, crate::types::ty::UNIT, place_ty)?;
+                let address = self.ev_address(&top.e, p, crate::types::ty::UNIT, place_ty)?;
                 let slot = Slot {
                     value: Rc::new(address),
                     sorted: true,
@@ -737,7 +737,7 @@ impl Lower<'_> {
                     base: Base::Local(l),
                     offset: 0,
                     len: u64::MAX,
-                    shared: false,
+                    permit: Permit::ANY,
                     raw: super::consteval::Raw::No,
                 }
             }
@@ -780,7 +780,7 @@ impl Lower<'_> {
                 if self.expired(t) {
                     return Err(Stop::Fault(EXPIRED));
                 }
-                self.check_store(t, p.shared)?;
+                self.check_store(t, p.permit, (p.offset, size))?;
                 if p.raw != super::consteval::Raw::No {
                     self.check_raw_access(p, size, true)?;
                 }

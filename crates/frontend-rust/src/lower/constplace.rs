@@ -45,7 +45,7 @@
 
 use super::Lower;
 use super::consteval::{Base, CPlace, EResult, EXPIRED, Raw, Stop};
-use super::data::{FRAGMENT, Target, Write};
+use super::data::{FRAGMENT, Permit, Target, Write, meta_table};
 use crate::types::ty::{TyId, TyKind};
 
 pub(super) const NO_PROVENANCE: &str = "constant pointer has no allocation provenance";
@@ -74,8 +74,8 @@ impl Lower<'_> {
                 base: Base::Target(target),
                 offset: addend,
                 len,
-                shared: w.is_immutable(),
-                raw: self.raw_alignment(target, addend, pointee),
+                permit: w.permit(),
+                raw: self.raw_alignment((target, addend), pointee, len),
             });
         }
         // An address: the integer in the pointer's first word.
@@ -90,16 +90,17 @@ impl Lower<'_> {
             base: Base::Address,
             offset: address,
             len,
-            shared: false,
+            permit: Permit::ANY,
             raw: Raw::Aligned,
         })
     }
 
     /// Whether a pointer at `addend` in object `target` is aligned for
-    /// `pointee`; if not, whether it addresses a typed field of that type.
-    fn raw_alignment(&self, target: u32, addend: u64, pointee: TyId) -> Raw {
+    /// `pointee` (of metadata `meta`); if not, whether it addresses a typed
+    /// field of that type.
+    fn raw_alignment(&self, (target, addend): (u32, u64), pointee: TyId, meta: u64) -> Raw {
         let need = self
-            .referent_shape(pointee, 0)
+            .referent_shape(pointee, meta)
             .map_or(1, |(_, align)| align);
         if need <= 1 || self.address_align(target, addend) >= need {
             return Raw::Aligned;
@@ -162,39 +163,76 @@ impl Lower<'_> {
         }
     }
 
-    /// The size and alignment of a referent of type `t` with slice length
-    /// `len`, a struct's unsized tail after its sized prefix; `None` for a
-    /// trait object, alone or as a tail.
-    fn referent_shape(&self, t: TyId, len: u64) -> Option<(u64, u64)> {
+    /// The type whose table vtable target `meta` is.
+    pub(super) fn table_type(&self, meta: u64) -> Option<TyId> {
+        match self.data.targets.get(meta_table(meta)? as usize)? {
+            &Target::Table(source, _) => Some(self.mono.tables[source as usize].concrete),
+            _ => None,
+        }
+    }
+
+    /// The size and alignment of a referent of type `t` with length or
+    /// vtable target `meta`, a struct's unsized tail after its sized
+    /// prefix; `None` when the metadata does not say.
+    pub(super) fn referent_shape(&self, t: TyId, meta: u64) -> Option<(u64, u64)> {
         let layouts = &self.typed.layouts;
         let layout = layouts.get(t);
         if layout.is_sized() {
             return Some((layout.size, u64::from(layout.align)));
         }
-        match self.typed.types.kind(t) {
+        let (layers, tail) = self.tail_layers(t);
+        let (mut size, mut align) = match self.typed.types.kind(tail) {
             TyKind::Slice(elem) => {
                 let elem = layouts.get(elem);
-                Some((elem.size.checked_mul(len)?, u64::from(elem.align)))
+                (elem.size.checked_mul(meta)?, u64::from(elem.align))
             }
-            _ if t == crate::types::ty::STR => Some((len, 1)),
+            TyKind::Dynamic { .. } => {
+                let concrete = layouts.get(self.table_type(meta)?);
+                (concrete.size, u64::from(concrete.align))
+            }
+            _ if tail == crate::types::ty::STR => (meta, 1),
+            _ => return None,
+        };
+        for l in layers.iter().rev() {
+            align = packed_align(align, l.packed).max(u64::from(l.align));
+            size = l
+                .offset
+                .checked_add(size)?
+                .checked_next_multiple_of(align)?;
+        }
+        Some((size, align))
+    }
+
+    /// The offset of field `ordinal`, of type `field`, of a struct, tuple
+    /// or closure environment of type `t` with metadata `meta`: an object
+    /// tail's follows the fields before it at the alignment its vtable
+    /// states ([`Lower::object_field`] at compile time).
+    pub(super) fn field_place(&self, t: TyId, ordinal: u32, field: TyId, meta: u64) -> Option<u64> {
+        if self.typed.types.is_sized(field) || self.meta_ty(field) != crate::lowir::Ty::Ptr {
+            return Some(self.typed.layouts.offset(t, ordinal));
+        }
+        let (_, align) = self.referent_shape(field, meta)?;
+        let adts = &self.typed.adts;
+        let packed =
+            (adts.of_ty(&self.typed.types, t)).map_or(0, |a| adts.adts[a as usize].repr.packed);
+        self.fields_end(t, ordinal)?
+            .checked_next_multiple_of(packed_align(align, packed))
+    }
+
+    /// The field types of a tuple, a closure environment, a struct or an
+    /// enum of one variant; `None` for another type.
+    pub(super) fn product_fields(&self, t: TyId) -> Option<Vec<TyId>> {
+        let (types, adts) = (&self.typed.types, &self.typed.adts);
+        let erased = |t: TyId| types.find_erased(t).unwrap_or(t);
+        match types.kind(t) {
+            TyKind::Tuple(_) | TyKind::Closure { .. } => {
+                Some(types.product(t).iter().map(|&f| erased(f)).collect())
+            }
             TyKind::Adt { .. } => {
-                let (layers, tail) = self.tail_layers(t);
-                if tail == t {
-                    return None;
-                }
-                let (mut size, mut align) = self.referent_shape(tail, len)?;
-                for l in layers.iter().rev() {
-                    let field = match l.packed {
-                        0 => align,
-                        packed => align.min(u64::from(packed)),
-                    };
-                    align = field.max(u64::from(l.align));
-                    size = l
-                        .offset
-                        .checked_add(size)?
-                        .checked_next_multiple_of(align)?;
-                }
-                Some((size, align))
+                let a = &adts.adts[adts.of_ty(types, t)? as usize];
+                let single = !a.is_union && (!a.is_enum || a.count == 1);
+                let fields = single.then(|| adts.variant_fields(a.first))?;
+                Some(fields.iter().map(|f| erased(f.ty)).collect())
             }
             _ => None,
         }
@@ -396,12 +434,7 @@ impl Lower<'_> {
         else {
             return Ok(());
         };
-        let len = || {
-            value
-                .iter()
-                .find(|w| w.offset == 8)
-                .map_or(0, |w| w.bits as u64)
-        };
+        let len = || value.iter().find(|w| w.offset == 8).map_or(0, Write::meta);
         let Some(w) = value.iter().find(|w| w.offset == 0 && w.target().is_some()) else {
             // An address (zero bytes are no write).
             let shape = self.referent_shape(referent, len());
@@ -446,5 +479,14 @@ impl Lower<'_> {
             return Err(Stop::Fault(BYTES_UNALIGNED));
         }
         Ok(())
+    }
+}
+
+/// The alignment a struct packed to `packed` (0: not packed) gives a field
+/// of alignment `align`.
+fn packed_align(align: u64, packed: u32) -> u64 {
+    match packed {
+        0 => align,
+        packed => align.min(u64::from(packed)),
     }
 }

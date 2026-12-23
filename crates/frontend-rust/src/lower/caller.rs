@@ -16,7 +16,7 @@
 //! the expansion state (the cause of a macro's syntax, a method call's
 //! name, [`crate::expand::location`]).
 
-use super::data::{Target, Write};
+use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::lowir::{Inst, Operand, SYM_VIRTUAL, Ty};
@@ -397,7 +397,7 @@ impl Lower<'_> {
                 target
             }
         };
-        Ok(vec![Write::reloc(0, target, 0).immutable()])
+        Ok(vec![Write::reloc(0, target, 0).permitted(Permit::NONE)])
     }
 
     /// The `Location` value of the call at `node` of `file`: its path

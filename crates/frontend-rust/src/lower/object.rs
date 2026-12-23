@@ -39,7 +39,7 @@ use std::collections::VecDeque;
 
 use super::aggr::{Addr, At};
 use super::consteval::{EResult, Eval, Stop};
-use super::data::Target;
+use super::data::{Target, meta_table};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::Place;
@@ -264,15 +264,7 @@ impl Lower<'_> {
             align: layout.align.max(1),
             ..base
         };
-        let end = match ordinal {
-            0 => 0,
-            _ => {
-                let adt = self.typed.adts.of_ty(&self.typed.types, base_ty)?;
-                let first = self.typed.adts.adts[adt as usize].first;
-                let fields = self.typed.adts.variant_fields(first).iter().map(|f| f.ty);
-                self.typed.layouts.prefix_end(base_ty, fields)
-            }
-        };
+        let end = self.fields_end(base_ty, ordinal)?;
         if end == 0 {
             return Some(at);
         }
@@ -288,6 +280,18 @@ impl Lower<'_> {
             addr: Addr::Ptr(Operand::Temp(dst)),
             ..at
         })
+    }
+
+    /// The end of the fields before the last, field `ordinal`, of struct
+    /// `ty`.
+    pub(super) fn fields_end(&self, ty: TyId, ordinal: u32) -> Option<u64> {
+        if ordinal == 0 {
+            return Some(0);
+        }
+        let adts = &self.typed.adts;
+        let first = adts.adts[adts.of_ty(&self.typed.types, ty)? as usize].first;
+        let fields = adts.variant_fields(first).iter().map(|f| f.ty);
+        Some(self.typed.layouts.prefix_end(ty, fields))
     }
 
     /// The offset of object tail `tail` of struct `base_ty` after `end`
@@ -553,7 +557,7 @@ impl Lower<'_> {
         if self.meta_ty(referent) != Ty::Ptr {
             return Ok(None);
         }
-        let source = || match self.data.targets.get(meta as usize) {
+        let source = || match meta_table(meta).map(|t| &self.data.targets[t as usize]) {
             Some(&Target::Table(source, object)) => Ok((source, object)),
             _ => Err(Stop::Unsupported),
         };

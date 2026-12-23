@@ -308,41 +308,9 @@ impl Lower<'_> {
     /// addresses: an unsized one's from its metadata
     /// (`Lower::dst_size_align` at compile time).
     fn ev_value_shape(&self, t: TyId, ptr: &[Write]) -> EResult<(u64, u64)> {
-        let layouts = &self.typed.layouts;
-        let layout = layouts.get(t);
-        if layout.is_sized() {
-            return Ok((layout.size, u64::from(layout.align)));
-        }
-        let meta = ptr
-            .iter()
-            .find(|w| w.offset == 8)
-            .ok_or(Stop::Unsupported)?;
-        let (layers, tail) = self.tail_layers(t);
-        let (mut size, mut align) = match self.typed.types.kind(tail) {
-            TyKind::Dynamic { .. } => {
-                let (table, _) = meta.target().ok_or(Stop::Unsupported)?;
-                let Some(&Target::Table(source, _)) = self.data.targets.get(table as usize) else {
-                    return Err(Stop::Unsupported);
-                };
-                let concrete = layouts.get(self.mono.tables[source as usize].concrete);
-                (concrete.size, u64::from(concrete.align))
-            }
-            TyKind::Slice(elem) => {
-                let elem = layouts.get(elem);
-                let size = elem.size.checked_mul(meta.bits as u64);
-                (size.ok_or(Stop::Unsupported)?, u64::from(elem.align))
-            }
-            _ if tail == crate::types::ty::STR => (meta.bits as u64, 1),
-            _ => return Err(Stop::Unsupported),
-        };
-        for l in layers.iter().rev() {
-            if l.packed != 0 {
-                align = align.min(u64::from(l.packed));
-            }
-            align = align.max(u64::from(l.align));
-            size = (l.offset + size).next_multiple_of(align);
-        }
-        Ok((size, align))
+        let meta = ptr.iter().find(|w| w.offset == 8);
+        self.referent_shape(t, meta.map_or(0, Write::meta))
+            .ok_or(Stop::Unsupported)
     }
 
     /// Thin pointer `ptr` moved by `count` (wrapping) elements of type

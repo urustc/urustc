@@ -292,7 +292,10 @@ impl Lower<'_> {
             for (offset, (krate, ordinal), addend) in pointers {
                 let target = self.k.imported.def_in(c, krate, ordinal);
                 let t = self.target(super::data::Target::Static(target));
-                writes.push(super::data::Write::reloc(offset, t, addend).immutable());
+                writes.push(
+                    super::data::Write::reloc(offset, t, addend)
+                        .permitted(super::data::Permit::NONE),
+                );
             }
             writes.sort_unstable_by_key(|w| w.offset);
             return Some(std::rc::Rc::new(writes));
