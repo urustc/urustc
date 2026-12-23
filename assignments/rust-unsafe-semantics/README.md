@@ -170,6 +170,9 @@ containing union. Use the canonical `ManuallyDrop` rules for eligible fields,
 and run an explicit union destructor without automatically destroying the
 overlapping fields.
 
+A constant expression that reads a [union field](../../validation/suite/rust-unsafe-semantics/tests/spec/hosted-union-field-promotion-reject/main.rs)
+is not promoted. Its temporary ends with the enclosing statement.
+
 For a projected field, apply the union's declared equalities before
 checking whether the field is allowed. [`Item = u8`](../../validation/suite/rust-unsafe-semantics/tests/spec/unions/projected-byte.rs)
 allows a byte field. [`Item = Owner`](../../validation/suite/rust-unsafe-semantics/tests/spec/unions/projected-owner.rs)

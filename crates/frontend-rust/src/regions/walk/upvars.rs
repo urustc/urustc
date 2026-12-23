@@ -272,6 +272,18 @@ impl Walk<'_, '_> {
     /// The place of field `index` ([`crate::types::Fact::Field`]) of the
     /// `ty` value at `place`.
     pub(super) fn field_place(&mut self, place: Place, ty: RTy, index: Option<u32>) -> Place {
+        // The value of a union's field is not promoted (rustc's
+        // `validate_place`), a borrow of the field is.
+        if let Place::Const | Place::Static = place
+            && let TyKind::Adt { def, .. } = self.rx.rt.kind(ty)
+            && (self.rx.typed.adts.of_def.get(&def))
+                .is_some_and(|&a| self.rx.typed.adts.adts[a as usize].is_union)
+        {
+            return match place {
+                Place::Const => Place::ConstBase,
+                _ => Place::StaticBase,
+            };
+        }
         let (Place::Upvar(_), Some(index)) = (place, index) else {
             return place;
         };
