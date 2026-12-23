@@ -809,19 +809,24 @@ def selfhost_details(builds):
         if not paired.get('comparison'):
             continue
         heading = 'Paired self-built compiler measurements' if key == 'paired_self' else 'Paired codegen measurements vs Clang-built compiler'
-        lines += ['', '#### ' + heading, '',
-                  f'| Block | {reference}-built cppgm (s) | Self-built cppgm (s) | Self-built speed ↑ |',
-                  '| ---: | ---: | ---: | ---: |']
-        for index, block in enumerate(paired['comparison']['blocks'], 1):
-            lines.append(f'| {index} | {cpu_text(block["reference_cpu"])} | '
-                         f'{cpu_text(block["candidate_cpu"])} | {speed_text(block["ratio"])} |')
-        lines += ['', 'Each block averages its two observations per compiler. '
-                  'The badge uses the median block ratio; calibration and every observation '
-                  'are retained in the raw results.']
-        if paired.get('AA', {}).get('ratio') is not None:
-            lines += ['', f'{reference}-built A/A CPU ratio: {paired["AA"]["ratio"]:.3f}. '
-                      'A/A variation limits conclusions about small differences.']
+        lines += ['', '#### ' + heading, '', *paired_details(paired, reference, 'cppgm')]
     return '\n'.join(lines)
+
+
+def paired_details(paired, reference, program):
+    """The blocks in which `program` built by `reference` and by itself did the same rebuild."""
+    lines = [f'| Block | {reference}-built {program} (s) | Self-built {program} (s) | Self-built speed ↑ |',
+             '| ---: | ---: | ---: | ---: |']
+    for index, block in enumerate(paired['comparison']['blocks'], 1):
+        lines.append(f'| {index} | {cpu_text(block["reference_cpu"])} | '
+                     f'{cpu_text(block["candidate_cpu"])} | {speed_text(block["ratio"])} |')
+    lines += ['', 'Each block averages its two observations per compiler. '
+              'The badge uses the median block ratio; calibration and every observation '
+              'are retained in the raw results.']
+    if paired.get('AA', {}).get('ratio') is not None:
+        lines += ['', f'{reference}-built A/A CPU ratio: {paired["AA"]["ratio"]:.3f}. '
+                  'A/A variation limits conclusions about small differences.']
+    return lines
 
 
 def selfhost_summary(builds):
@@ -977,13 +982,15 @@ def main_report(results_path, summary_path=None, baseline_path=None, write_basel
     return 1 if failed or (builds and builds.get('status') != 'ok') else 0
 
 
+def children_cpu():
+    """The CPU seconds of the processes that this one started and waited for."""
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return usage.ru_utime + usage.ru_stime
+
+
 def build_cpu(command, log=None, root=None):
     """Return the CPU seconds of command and its children, or None if it fails."""
-    def spent():
-        usage = resource.getrusage(resource.RUSAGE_CHILDREN)
-        return usage.ru_utime + usage.ru_stime
-
-    before = spent()
+    before = children_cpu()
     with open(log if log else os.devnull, 'w') as output:
         completed = subprocess.run(command, cwd=root or ROOT, stdout=output,
                                    stderr=subprocess.PIPE, text=True, check=False)
@@ -992,7 +999,7 @@ def build_cpu(command, log=None, root=None):
     if completed.returncode != 0:
         print(completed.stderr[-2000:], file=sys.stderr)
         return None
-    return round(spent() - before, 2)
+    return round(children_cpu() - before, 2)
 
 
 def selfhost_commands(work, jobs, clangxx='clang++', host='g++', rust_seed=None):
@@ -1015,7 +1022,12 @@ def selfhost_commands(work, jobs, clangxx='clang++', host='g++', rust_seed=None)
 
 
 def paired_rebuilds(directory, jobs, seed, compiler, blocks, reference, root=None, host='g++'):
-    rebuild = timing.Rebuild(root or ROOT, directory, jobs, seed, compiler, measure, host)
+    return compare_rebuilds(timing.Rebuild(root or ROOT, directory, jobs, seed, compiler, measure, host),
+                            blocks, reference)
+
+
+def compare_rebuilds(rebuild, blocks, reference):
+    """Time the two compilers of `rebuild` after a warmup and an A/A calibration."""
     paired = dict(method='ABBA/BAAB', reference=reference,
                   compiler_sha256=rebuild.hashes, samples=rebuild.samples)
 
