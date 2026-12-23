@@ -455,11 +455,11 @@ impl Cx<'_> {
                 .last()
                 .filter(|p| p.file == file && p.node == node)
             {
-                let tref = p.tref;
-                self.out.traits.quantified_refs.entry(tref).or_insert(count);
-                if self.out.traits.assoc_of.contains_key(&tref.def) && self.unmapped_value(tref) {
-                    self.out.traits.unmapped_equated.insert(tref.def, ());
-                }
+                self.out
+                    .traits
+                    .quantified_refs
+                    .entry(p.tref)
+                    .or_insert(count);
             }
         }
     }

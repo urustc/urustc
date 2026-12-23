@@ -500,10 +500,10 @@ pub struct Traits {
     /// A<Out = X>`): only a projection of one equated twice can meet two
     /// assumed values ([`super::Cx::conflicting_equality`]).
     pub equated: FxMap<u32, u32>,
-    /// The associated types a quantified predicate equates with a value
-    /// naming a lifetime of its binder that its inputs do not (`for<'a>
-    /// T: A<'x, Out = &'a u8>`, elaborated ones too): only their
-    /// projections can select an unmapped value
+    /// The associated types an elaborated quantified predicate equates with
+    /// a value naming a lifetime of its binder that its inputs do not (a
+    /// written one is rejected at its bound, [`super::constraints`]): only
+    /// their projections can select an unmapped value
     /// ([`super::Cx::selects_unmapped`]).
     pub unmapped_equated: FxMap<u32, ()>,
     /// Per trait definition, its direct supertrait predicates (subject

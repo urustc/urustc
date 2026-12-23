@@ -23,6 +23,10 @@ const UNCONSTRAINED: &str =
     "impl type and const parameters must constrain Self or the trait application";
 const INCOMPATIBLE: &str = super::INCOMPATIBLE;
 
+/// The type uses an impl header writes, and how many of them (the first)
+/// its target does; the trait's arguments write the others.
+type HeaderUses = (Vec<super::elab::NominalUse>, usize);
+
 impl Cx<'_> {
     /// Checks every trait impl's header and members, in definition order.
     pub fn check_trait_impls(&mut self) -> TResult<()> {
@@ -266,8 +270,8 @@ impl Cx<'_> {
         if builtin.is_some() {
             self.check_auto_impl_syntax(file, node, path, &item)?;
         }
-        let (frame, template, tref, uses) =
-            self.impl_header((file, node, self_def), path, target, &item, trait_def)?;
+        let (frame, template, tref, (uses, of_target)) =
+            self.impl_header(self_def, (file, path, target), &item, trait_def)?;
         if builtin.is_some() {
             self.check_auto_impl_target(file, node, tref)?;
         }
@@ -290,8 +294,16 @@ impl Cx<'_> {
         }
         // The header's aggregate uses are well formed under the impl's
         // predicates (checked once every predicate is recorded).
-        for u in &uses {
-            self.nominal_obligation(self_def, file, node, u)?;
+        // What one nested in the target or in the trait's arguments needs
+        // of a trait is due at that type, as rustc reports it; the
+        // target's own application's at the impl.
+        for (at, u) in uses.iter().enumerate() {
+            let due = match at < of_target {
+                true if self.applies(template, u) => node,
+                true => target,
+                false => path,
+            };
+            self.obligation_at(self_def, file, (node, due), u)?;
         }
         // Checked again once every aggregate's fields are complete.
         let nominal = self.pending_nominal(&uses);
@@ -705,21 +717,24 @@ impl Cx<'_> {
         }
     }
 
+    /// Whether use `u` is `ty` itself, not one nested in it.
+    fn applies(&self, ty: TyId, u: &super::elab::NominalUse) -> bool {
+        let types = &self.out.types;
+        let TyKind::Adt { def, args, targs } = types.kind(ty) else {
+            return false;
+        };
+        let regions = types.list(args).iter().map(|&raw| Region::from_raw(raw));
+        def == u.def && types.list(targs) == u.targs && regions.eq(u.regions.iter().copied())
+    }
+
     /// Lowers an impl's target and trait application in its frame.
     fn impl_header(
         &mut self,
-        (file, node, self_def): (u32, NodeId, u32),
-        path: NodeId,
-        target: NodeId,
+        self_def: u32,
+        (file, path, target): (u32, NodeId, NodeId),
         item: &crate::syntax::Item,
         trait_def: u32,
-    ) -> TResult<(
-        super::drops::TargetFrame,
-        TyId,
-        TraitRef,
-        Vec<super::elab::NominalUse>,
-    )> {
-        let _ = node;
+    ) -> TResult<(super::drops::TargetFrame, TyId, TraitRef, HeaderUses)> {
         let lifetimes = self.lifetime_params(file, item.generics)?;
         let mut nodes = Vec::new();
         let (template, tref, mut lifetimes, count, uses) = {
@@ -727,6 +742,7 @@ impl Cx<'_> {
             lower.nominal = Some(Vec::new());
             lower.push_impl_frame(lifetimes);
             let t = self.lower(&mut lower, target)?;
+            let of_target = lower.nominal.as_ref().map_or(0, Vec::len);
             // The trait's arguments may name `Self`, the target in this
             // frame (core's `impl PartialEq<&Self> for CStr`).
             lower.impl_self = t.as_canon().map(|t| (self_def, t));
@@ -737,7 +753,7 @@ impl Cx<'_> {
                 tref,
                 lifetimes,
                 count,
-                lower.nominal.take().unwrap_or_default(),
+                (lower.nominal.take().unwrap_or_default(), of_target),
             )
         };
         self.record_nodes(file, &nodes);

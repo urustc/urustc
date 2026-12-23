@@ -939,7 +939,10 @@ impl Cx<'_> {
         let quantified = std::mem::take(&mut self.proofs.quantified_failure);
         match (held?, u.projection) {
             (true, _) => Ok(()),
-            (false, NONE) if quantified => Err(self.error(file, node, NOMINAL_QUANTIFIED)),
+            // An impl header's is any requirement of its own.
+            (false, NONE) if quantified && !self.out.traits.impl_of.contains_key(&owner) => {
+                Err(self.error(file, node, NOMINAL_QUANTIFIED))
+            }
             (false, NONE) => Err(self.error(file, node, NOMINAL_TRAIT)),
             (false, at) => Err(self.error(file, NodeId::from_index(at), PROJECTION_IMPL)),
         }
@@ -1139,27 +1142,6 @@ impl Cx<'_> {
         u: &NominalUse,
     ) -> TResult<bool> {
         self.use_holds_under(owner, env, file, node, u)
-    }
-
-    /// Rejects a quantified family binding of `owner` whose value names
-    /// an own lifetime its inputs (trait and family arguments) do not:
-    /// the reference at the binding, before the owner's uses (`for<'b>
-    /// T: D<'x, Out<'x> = &'b u8>`; rustc E0582). A plain associated
-    /// type's is rejected where a projection selects it
-    /// ([`Cx::selects_unmapped`]).
-    fn unmapped_family_values(&mut self, owner: u32) -> TResult<()> {
-        let preds: Vec<super::traits::TraitPred> = self.out.traits.preds_of(owner).to_vec();
-        for p in preds {
-            let a = p.tref;
-            if !self.out.traits.unmapped_equated.contains_key(&a.def)
-                || !self.out.traits.families.contains_key(&a.def)
-                || !self.unmapped_value(a)
-            {
-                continue;
-            }
-            return Err(self.error(p.file, NodeId::from_index(p.node), UNMAPPED));
-        }
-        Ok(())
     }
 
     /// Whether assumed equality `a` (environment form) names in its value
@@ -1609,15 +1591,22 @@ impl Cx<'_> {
                 Some(value) => (at.0, value.index(), super::quantified::REQUIRED),
                 None => (at.0, at.1, ARGUMENT_LIFETIME),
             };
+            let site = self.proofs.site.1;
             self.proofs.needs = Some(Vec::new());
             self.proofs.owner = Some(owner);
             if next < queue.len() && queue[next].owner == owner {
                 let env = self.assumptions(owner);
                 self.proofs.env = Some((owner, env));
             }
-            let mut checked = self.unmapped_family_values(owner);
+            let of_impl = self.out.traits.impl_of.contains_key(&owner);
+            let mut checked = Ok(());
             while checked.is_ok() && next < queue.len() && queue[next].owner == owner {
                 let u = &queue[next];
+                // An impl header's use at the type that names it
+                // ([`Cx::trait_impl_header`]).
+                if of_impl {
+                    self.proofs.site.1 = u.node;
+                }
                 if !settled[next] {
                     checked = self.nominal_traits(
                         u.owner,
@@ -1628,6 +1617,7 @@ impl Cx<'_> {
                 }
                 next += 1;
             }
+            self.proofs.site.1 = site;
             let checked = checked
                 .and_then(|()| self.check_where_projections(owner))
                 .and_then(|()| self.check_clause_subjects(owner))

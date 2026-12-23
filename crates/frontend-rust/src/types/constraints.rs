@@ -9,6 +9,11 @@ use super::ty::{Region, TyId, TyKind};
 use super::{Cx, TResult};
 use crate::syntax::{Kind, NodeId};
 
+/// A quantified bound's equality whose value names a lifetime of the
+/// binder that the trait application's inputs do not (rustc's E0582).
+const UNNAMED_LIFETIME: &str =
+    "bound lifetime in an associated type equality must appear in a trait input";
+
 impl Cx<'_> {
     /// Lowers the values of the `Out = X` constraints bound path `path`
     /// writes, recording nothing (their interning order before a
@@ -55,6 +60,7 @@ impl Cx<'_> {
         }
         // The bound's own predicate (just pushed).
         let at = self.out.traits.preds.len() as u32 - 1;
+        let bound = NodeId::from_index(self.out.traits.preds[at as usize].node);
         let mut eqs: Vec<(u32, TraitRef)> = Vec::new();
         // Every value lowers before any projection (`member-formed`).
         let mut written: Vec<(NodeId, u32, TraitRef, Option<TyId>, crate::syntax::ListId)> =
@@ -139,6 +145,9 @@ impl Cx<'_> {
                     args: app.args,
                     targs,
                 });
+                if self.quantifier.is_some() && self.unmapped_value(eq) {
+                    return Err(self.error(file, bound, UNNAMED_LIFETIME));
+                }
                 // Its projection's environment form prints as its
                 // canonical one ([`Cx::env_ty`]).
                 self.env_ty(proj);
