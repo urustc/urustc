@@ -298,8 +298,7 @@ impl Lower<'_> {
                         Stop::StaticOnly(message) => Stop::Fault(message),
                         stop => stop,
                     };
-                    let top = stack.last().expect("an active body");
-                    return Err(self.halt(top.body, top.node, stop));
+                    return Err(self.stopped(stack, stop));
                 }
             };
             match flow {
@@ -336,6 +335,23 @@ impl Lower<'_> {
                     }
                 }
             }
+        }
+    }
+
+    /// An error for a stop of the innermost activation. One in an imported
+    /// body is its caller's: the call in the innermost body of this crate.
+    #[cold]
+    fn stopped(&self, stack: &[Activation], stop: Stop) -> Halt {
+        let local = |a: &&Activation| a.e.frame.file < crate::bodies::IMPORTED_FILE;
+        let top = stack.last().expect("an active body");
+        match stack.iter().rfind(local) {
+            Some(a) if a.body != top.body => Halt {
+                stop,
+                file: a.e.frame.file,
+                root: a.node,
+                node: a.node,
+            },
+            _ => self.halt(top.body, top.node, stop),
         }
     }
 
