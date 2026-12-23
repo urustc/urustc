@@ -2562,7 +2562,12 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
             let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
-            TypeRecord::Closure { entry, args, targs }
+            TypeRecord::Closure {
+                krate,
+                entry,
+                args,
+                targs,
+            }
         }
         tag::OPAQUE => {
             let (krate, ordinal, index) = (r.vu32()?, r.vu32()?, r.vu32()?);

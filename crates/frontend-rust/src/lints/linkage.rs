@@ -7,6 +7,9 @@
 //! on foreign declarations, where it is otherwise ignored. A spelling
 //! must be a nonempty, NUL-free string literal. The first `export_name`
 //! wins over `no_mangle`, and the first `link_name` over later ones.
+//! `#[unsafe(link_section = "..")]` places a function or static
+//! definition ([`section`]), and `#[used]` keeps a static whatever names
+//! it ([`used`]).
 //!
 //! [`check_items`] follows the attribute contracts, as the reference
 //! does: first every external block must be `unsafe` (in collection
@@ -30,6 +33,10 @@ pub const OWNER: &str = "linkage attribute requires a function or static item";
 pub const STRING: &str = "linkage attribute requires a string literal";
 pub const SPELLING: &str = "external symbol spelling must be nonempty and NUL-free";
 pub const OWNERSHIP: &str = "linkage attribute does not match declaration ownership";
+pub const SECTION: &str = "link section name must be nonempty letters, digits, `_` and `.`";
+pub const USED_OWNER: &str = "`#[used]` requires a static definition";
+pub const USED_FORM: &str = "`#[used]` takes no argument but `compiler` or `linker`";
+pub const USED_GATE: &str = "`#[used(compiler)]` and `#[used(linker)]` require used_with_arg";
 pub const COLLISION: &str = "multiple definitions export the same exact symbol";
 pub const GENERIC_EXPORT: &str =
     "generic function exports require a stable external argument identity";
@@ -58,6 +65,11 @@ pub struct Linkage {
     /// ([`HINT_INLINE`] and the others): the first `#[inline]` it
     /// carries, and `#[cold]`. A function without either has no entry.
     pub hints: FxMap<u32, u8>,
+    /// The object section `#[link_section]` names for a function or
+    /// static definition, the first one it carries.
+    pub sections: FxMap<u32, Box<str>>,
+    /// The static definitions `#[used]` keeps, in definition order.
+    pub used: Vec<u32>,
 }
 
 /// `#[inline]`: inlining the function is likely worth its size.
@@ -155,6 +167,76 @@ pub fn attribute(
                 linkage.names.entry(def).or_insert_with(|| name.into());
             }
         }
+    }
+    Ok(())
+}
+
+/// Checks a `#[link_section]` of `def` (a function or static when
+/// `item_owner`) at `at` and records its name. Elsewhere, as on a foreign
+/// declaration, it is inert (rustc's `unused_attributes`).
+pub fn section(
+    linter: &mut Linter<'_>,
+    (file, at): (u32, u32),
+    (def, item_owner): (u32, bool),
+    (safety, input): (Safety, AttrInput),
+    src: &str,
+) -> LResult<()> {
+    let error = |message| Err(LintError::new(file, at, message));
+    let edition = linter.expanded.state.edition_at(linter.k, file, at);
+    if safety != Safety::Unsafe && edition.at_least_2024() {
+        return error(UNSAFE_WRAPPER);
+    }
+    let AttrInput::Value { first, after } = input else {
+        return error(STRING);
+    };
+    let ast = &linter.k.files[file as usize].ast;
+    let state = &linter.expanded.state;
+    let Some(name) = state.attr_string(ast, src, file, (first, after)) else {
+        return error(STRING);
+    };
+    // What an object section's name can be in the public program text.
+    let spelled = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.');
+    if name.is_empty() || !name.bytes().all(spelled) {
+        return error(SECTION);
+    }
+    if item_owner && !linter.k.foreign.contains_key(&def) {
+        let sections = &mut linter.linkage.sections;
+        sections.entry(def).or_insert_with(|| name.into());
+    }
+    Ok(())
+}
+
+/// Checks a `#[used]` of `def` at `at` and records it.
+pub fn used(
+    linter: &mut Linter<'_>,
+    (file, at): (u32, u32),
+    def: u32,
+    input: AttrInput,
+    (forest, src): (&Forest, &str),
+) -> LResult<()> {
+    let error = |message| Err(LintError::new(file, at, message));
+    let k = linter.k;
+    if def == NONE || k.defs[def as usize].kind != DefKind::Static || k.foreign.contains_key(&def) {
+        return error(USED_OWNER);
+    }
+    match input {
+        AttrInput::Word => {}
+        AttrInput::Group(group) => {
+            let words: Vec<&str> = (forest.children(group))
+                .map(|id| &src[forest.node(id).span.range()])
+                .collect();
+            if !matches!(words[..], ["compiler" | "linker"]) {
+                return error(USED_FORM);
+            }
+            if !linter.requests(file, "used_with_arg") {
+                return error(USED_GATE);
+            }
+        }
+        AttrInput::Value { .. } => return error(USED_FORM),
+    }
+    let used = &mut linter.linkage.used;
+    if used.last() != Some(&def) {
+        used.push(def);
     }
     Ok(())
 }

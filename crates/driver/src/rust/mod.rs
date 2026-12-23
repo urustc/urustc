@@ -274,12 +274,17 @@ fn link(
     }
     let mut native = outcome.link.libraries.clone();
     native.extend((crates.iter()).flat_map(|krate| krate.link.libraries.iter().cloned()));
+    let kept: Vec<&str> = (std::iter::once(&outcome.link))
+        .chain(crates.iter().map(|krate| &krate.link))
+        .flat_map(|link| link.kept.iter().map(String::as_str))
+        .collect();
     let inputs = link::Inputs {
         output: path,
         exports: (kind == CrateType::Cdylib).then_some(outcome.link.exports.as_slice()),
         object: &outcome.code,
         interface: (kind == CrateType::ProcMacro).then_some(outcome.metadata.as_slice()),
         archives: &archives,
+        kept: &kept,
         native: &native,
     };
     link::run(options, &inputs)

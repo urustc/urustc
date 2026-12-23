@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-safe-section-reject/main.rs",
+  "source_sha256": "0658e73612f75f2692fe8997c9f9dd9290a3ebc72d4f4168c524243198b387b5",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "invalid unsafe wrapper for linkage attribute"
+  }
+}

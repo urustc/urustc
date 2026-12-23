@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-kept-statics/hooks.rs": "9ceba63ee57f10623441aea860135b358e8c7e5db5b242a70e14c21005b4a4b4",
+    "spec/hosted-kept-statics/main.rs": "2dd65f840b0591c69bd7ace72a994228afa317fb1b8c29ec7effb3edc2cca1e1"
+  },
+  "guests": [
+    {
+      "name": "hooks",
+      "edition": "2024",
+      "source": "spec/hosted-kept-statics/hooks.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-kept-statics/main.rs"
+    }
+  ],
+  "stdout": "11 [1, 7, 3] [7, 8]\nlibrary exit 11\nprogram exit\n"
+}

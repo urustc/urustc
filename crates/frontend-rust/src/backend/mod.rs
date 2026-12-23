@@ -147,6 +147,9 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         let ty = values::object((g.size, g.align));
         (self.module).global(symbol, ty, (binding, storage), &items, g.declare)?;
         self.items = items;
+        if let Some(section) = p.global_sections.get(&id) {
+            (self.module).symbol_name(symbol, values::KEY_SECTION, section.as_bytes())?;
+        }
         if let Some(name) = self.names.global_object(id, g) {
             (self.module).symbol_name(symbol, values::KEY_OBJECT, name.as_bytes())?;
         }
@@ -307,6 +310,9 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
                     self.module.symbol_fact(symbol, key, 1)?;
                 }
             }
+        }
+        if let Some(section) = p.section_of(f.sym).filter(|_| !f.declare) {
+            (self.module).symbol_name(symbol, values::KEY_SECTION, section.as_bytes())?;
         }
         if f.entry {
             (self.module).symbol_fact(symbol, values::KEY_ROLE, values::ROLE_ENTRY)?;

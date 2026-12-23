@@ -297,11 +297,16 @@ impl Module {
     /// States one name of a declared symbol.
     pub fn symbol_name(&mut self, symbol: u32, key: u32, name: &[u8]) -> Result<(), String> {
         let program = &mut self.program;
-        if symbol as usize >= program.symbols.len() || key != values::KEY_OBJECT {
-            return Err(String::from("this symbol name has no typed form"));
+        if symbol as usize >= program.symbols.len() {
+            return Err(String::from("invalid symbol"));
         }
         let name = program.intern_name(name).map_err(memory)?;
-        program.symbols[symbol as usize].metadata.object = name;
+        let metadata = &mut program.symbols[symbol as usize].metadata;
+        match key {
+            values::KEY_OBJECT => metadata.object = name,
+            values::KEY_SECTION => metadata.section = name,
+            _ => return Err(String::from("this symbol name has no typed form")),
+        }
         Ok(())
     }
 

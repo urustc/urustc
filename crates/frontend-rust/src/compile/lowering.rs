@@ -249,7 +249,7 @@ fn export_artifact(
 
 /// What the crate's metadata and its link state of its object: its
 /// `#[link]` libraries, then the command line's, the definitions it
-/// exports by name and the crates it names.
+/// exports by name, the crates it names and the statics it keeps.
 pub(super) fn link_contract(
     expanded: &Expanded,
     linter: &Linter<'_>,
@@ -270,6 +270,9 @@ pub(super) fn link_contract(
     let krate = session.map_or(0, |session| session.krate);
     let own = |&&def: &&u32| k.crate_of_def(def) == krate;
     let exports = linkage.exported.iter().filter(own);
+    let kept = linkage.used.iter().filter(own);
+    let object = request.object.as_ref();
+    let identity = (request.library()).or(object.map(|(name, d)| (name.as_str(), d.as_str())));
     Ok(Link {
         unwind: expanded.state.config.unwind,
         checks: !request.wrapping,
@@ -278,6 +281,9 @@ pub(super) fn link_contract(
             .map(|&def| linkage.symbol(k, def).to_owned())
             .collect(),
         uses: k.imported.named(),
+        kept: kept
+            .map(|&def| lower::kept_symbol(k, identity, linkage, def))
+            .collect(),
     })
 }
 

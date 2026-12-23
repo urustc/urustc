@@ -30,6 +30,9 @@ pub struct Link {
     /// dependencies. As rustc loads the crates that are named, a program
     /// is linked with these and theirs.
     pub uses: Vec<u32>,
+    /// The linker names of the statics `#[used]` keeps: a link takes the
+    /// crate's object for them, whatever else needs it (version 43).
+    pub kept: Vec<String>,
 }
 
 /// The function a `#[global_allocator]` defines ([`crate::expand`]'s
@@ -56,6 +59,8 @@ impl Link {
         self.exports.iter().for_each(|name| w.str(name));
         w.u32(self.uses.len() as u32);
         self.uses.iter().for_each(|&at| w.u32(at));
+        w.u32(self.kept.len() as u32);
+        self.kept.iter().for_each(|name| w.str(name));
     }
 
     pub fn read(r: &mut Reader<'_>) -> WResult<Link> {
@@ -83,13 +88,16 @@ impl Link {
         let exports = (0..n).map(|_| r.str().map(str::to_owned));
         let exports = exports.collect::<WResult<_>>()?;
         let n = r.count(4)?;
-        let uses = (0..n).map(|_| r.u32());
+        let uses = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+        let n = r.count(4)?;
+        let kept = (0..n).map(|_| r.str().map(str::to_owned));
         Ok(Link {
             unwind: bits & 1 != 0,
             checks: bits & 2 != 0,
             libraries,
             exports,
-            uses: uses.collect::<WResult<_>>()?,
+            uses,
+            kept: kept.collect::<WResult<_>>()?,
         })
     }
 }
@@ -113,6 +121,7 @@ mod tests {
             libraries: vec![library],
             exports: vec!["a".into(), "__rust_alloc".into()],
             uses: vec![0, 2],
+            kept: vec!["b".into()],
         };
         let mut w = Writer::default();
         link.write(&mut w);

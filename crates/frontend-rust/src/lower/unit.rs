@@ -114,6 +114,24 @@ pub fn symbol_prefix(name: &str, disambiguator: &str) -> String {
     id
 }
 
+/// The linker name of static `def`, which `#[used]` keeps, in the crate
+/// of name and disambiguator `identity`.
+pub fn kept_symbol(
+    k: &Crate,
+    identity: Option<(&str, &str)>,
+    linkage: &crate::lints::linkage::Linkage,
+    def: u32,
+) -> String {
+    if linkage.is_exported(def) {
+        return linkage.symbol(k, def).to_owned();
+    }
+    let id = identity.map_or_else(String::new, |(name, d)| symbol_prefix(name, d));
+    match defining_path(k, def) {
+        Some(path) => format!("{id}s${path}"),
+        None => nested_static_symbol(k, &id, def),
+    }
+}
+
 /// Whether static `def` is declared `mut` (an imported static's
 /// declaration says so: [`crate::metadata`]).
 pub fn static_is_mut(k: &Crate, def: u32) -> bool {
@@ -322,6 +340,16 @@ impl Lower<'_> {
             }
             roots.push(def);
             named.push((def, symbol));
+        }
+        // A `#[used]` static is the unit's storage whatever reads it,
+        // under a name the link step keeps it by.
+        let identity = unit.library.or(unit.object);
+        for &def in &unit.linkage.used {
+            if self.init_of[def as usize] != NONE && !self.data.static_names.contains_key(&def) {
+                let name = kept_symbol(k, identity, unit.linkage, def);
+                self.data.static_names.insert(def, name);
+                self.published_statics.push(def);
+            }
         }
         self.published_statics.sort_unstable();
         // A source core's other module-level statics, which its

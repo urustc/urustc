@@ -18,6 +18,8 @@ pub struct Inputs<'i> {
     pub interface: Option<&'i [u8]>,
     /// The archives of the crates it needs, dependents first.
     pub archives: &'i [PathBuf],
+    /// The statics the crates keep with `#[used]`.
+    pub kept: &'i [&'i str],
     /// The native libraries the crates' `#[link]` attributes name.
     pub native: &'i [NativeLibrary],
 }
@@ -123,6 +125,13 @@ fn arguments(options: &Options, inputs: &Inputs<'_>, object: &Path) -> Vec<OsStr
     // An archive member can hold a function with a reference nothing
     // reachable needs.
     args.push("-Wl,--gc-sections".into());
+    // A kept static takes its object from its archive and stays.
+    args.extend(
+        inputs
+            .kept
+            .iter()
+            .map(|name| format!("-Wl,-u,{name}").into()),
+    );
     match codegen.strip {
         Strip::None => {}
         Strip::Debuginfo => args.push("-Wl,--strip-debug".into()),
@@ -188,6 +197,7 @@ mod tests {
             object: &[],
             interface: None,
             archives: &["l.rlib".into()],
+            kept: &["k"],
             native: std::slice::from_ref(&own),
         };
         let shown: Vec<_> = (arguments(&options, &inputs, "p.o".as_ref()).iter())
@@ -196,7 +206,7 @@ mod tests {
             .collect();
         assert_eq!(
             shown.join(" "),
-            "p.o -Wl,--start-group l.rlib -Wl,--end-group -o p -Wl,--gc-sections -Wl,--strip-all -Ln -Wl,-Bstatic,--whole-archive -lz -Wl,--no-whole-archive,-Bdynamic -lm a b c"
+            "p.o -Wl,--start-group l.rlib -Wl,--end-group -o p -Wl,--gc-sections -Wl,-u,k -Wl,--strip-all -Ln -Wl,-Bstatic,--whole-archive -lz -Wl,--no-whole-archive,-Bdynamic -lm a b c"
         );
         assert_eq!(native(&own), ["-lm"]);
     }

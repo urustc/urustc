@@ -442,6 +442,13 @@ impl Lower<'_> {
         if self.static_mutable(def) {
             self.p.globals[id as usize].writable = true;
         }
+        // An empty static adds nothing to the section it names, where the
+        // byte that gives it an address would.
+        if let Some(section) = self.p.sections.get(&def)
+            && self.typed.layouts.get(t).size != 0
+        {
+            self.p.global_sections.insert(id, section.clone());
+        }
         // A library's published static has its linker name, as does an
         // exported one.
         if let Some(name) = self.data.static_names.remove(&def) {

@@ -482,12 +482,27 @@ impl<W: Write> Writer<'_, '_, W> {
             self.global_object(id, g);
             return self.line();
         }
-        self.push(match (self.p.private_global(g), g.writable) {
-            (false, true) => ">",
-            (false, false) => "> [storage=readonly]",
-            (true, true) => "> [binding=internal]",
-            (true, false) => "> [binding=internal, storage=readonly]",
-        });
+        self.push(">");
+        let mut before = " [";
+        if let Some(section) = self.p.global_sections.get(&id) {
+            self.push(before);
+            self.push("section=");
+            self.push(section);
+            before = ", ";
+        }
+        for (stated, spelled) in [
+            (self.p.private_global(g), "binding=internal"),
+            (!g.writable, "storage=readonly"),
+        ] {
+            if stated {
+                self.push(before);
+                self.push(spelled);
+                before = ", ";
+            }
+        }
+        if before == ", " {
+            self.push("]");
+        }
         self.global_object(id, g);
         self.push(" = {");
         self.line()?;
@@ -545,11 +560,11 @@ impl<W: Write> Writer<'_, '_, W> {
             && (self.internal_instance(f.sym)
                 || crate::lowir::is_intrinsic(f.sym)
                 || p.private_function(f));
-        self.linkage(
-            f.weak,
-            internal,
-            if f.declare { 0 } else { p.hints_of(f.sym) },
-        );
+        let (section, hints) = match f.declare {
+            true => (None, 0),
+            false => (p.section_of(f.sym), p.hints_of(f.sym)),
+        };
+        self.linkage(section, f.weak, internal, hints);
         if f.declare && p.c_library.contains_key(&f.sym) {
             self.push(" [unwind=no, linkage=c]");
         }
@@ -704,9 +719,15 @@ impl<W: Write> Writer<'_, '_, W> {
     /// The binding of a function and what a definition's attributes ask of
     /// the backend ([`Program::hints_of`]), in the order of the backend's
     /// keys: one list.
-    fn linkage(&mut self, weak: bool, internal: bool, hints: u8) {
+    fn linkage(&mut self, section: Option<&str>, weak: bool, internal: bool, hints: u8) {
         use crate::lints::linkage::{HINT_ALWAYS, HINT_COLD, HINT_INLINE, HINT_NEVER};
         let mut before = " [";
+        if let Some(section) = section {
+            self.push(before);
+            self.push("section=");
+            self.push(section);
+            before = ", ";
+        }
         for (stated, spelled) in [
             (weak, "binding=weak"),
             (internal, "binding=internal"),

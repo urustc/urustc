@@ -125,6 +125,7 @@ pub const BINDING_WEAK: u32 = 3;
 /// `CPPGM_STORAGE_READONLY`.
 pub const STORAGE_READONLY: u32 = 1;
 /// `CPPGM_KEY_*` and the values stated for them.
+pub const KEY_SECTION: u32 = 9;
 pub const KEY_ROLE: u32 = 10;
 pub const KEY_LINKAGE: u32 = 11;
 pub const KEY_OBJECT: u32 = 13;

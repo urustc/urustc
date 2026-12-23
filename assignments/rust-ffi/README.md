@@ -61,6 +61,15 @@ object is a declaration of external storage. Exported storage keeps its
 initializer and the callbacks or other symbols it reaches. Forming an
 address and loading a foreign value keep their distinct checks.
 
+A [startup or exit hook](../../validation/suite/rust-ffi/tests/spec/hosted-exit-hooks/main.rs)
+is a static that no code names. Lower every `#[used]` static as a root and
+give it a name that the final link asks for, so that neither an archive nor
+section garbage collection drops it. `#[used]` on
+[anything but a static](../../validation/suite/rust-ffi/tests/spec/hosted-used-function-reject/main.rs) is an error.
+`link_section` places the definition of a function or static. State the
+section on its LowIR symbol. The section of an empty static gets no bytes.
+From edition 2024 the attribute [must be written as unsafe](../../validation/suite/rust-ffi/tests/spec/hosted-safe-section-reject/main.rs).
+
 For an [optional C callback](../../validation/suite/rust-ffi/tests/spec/hosted-weak-callback/main.rs),
 an `extern_weak` static contains the symbol's address when present and
 null when absent. Give the declaration weak binding. The relocation cell

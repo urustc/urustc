@@ -93,8 +93,8 @@ pub use declintrinsic::{declared_intrinsic, intrinsic_decl};
 pub use evalselect::is_eval_select;
 pub use runtime::RUNTIME_PANICS;
 pub use unit::{
-    Unit, defining_path, member_path, module_level, nested_static_symbol, provided_roots, roots,
-    static_is_mut, symbol_prefix,
+    Unit, defining_path, kept_symbol, member_path, module_level, nested_static_symbol,
+    provided_roots, roots, static_is_mut, symbol_prefix,
 };
 
 use std::collections::VecDeque;
@@ -552,6 +552,7 @@ pub fn lower_crate(
     let roots = lower.unit_roots(unit)?;
     lower.reserve_exact_names(unit);
     lower.p.hints.clone_from(&unit.linkage.hints);
+    lower.p.sections.clone_from(&unit.linkage.sections);
     // Its instances and copies of a provider's functions have the
     // provider's hints.
     let imported = (b.bodies[..mono.first_body as usize].iter())

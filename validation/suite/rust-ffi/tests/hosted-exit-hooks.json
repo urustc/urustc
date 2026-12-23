@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-exit-hooks/main.rs",
+  "source_sha256": "1cb4eefd7837a425a29390e59b51b40cef99e4ee499f61017f002ac89f5c285b",
+  "stdout": "startup\nmain\nexit\n"
+}

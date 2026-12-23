@@ -353,6 +353,28 @@ the programs of a lesson that comes before the standard library.
 make -C validation/suite/rust-language-hooks test-hosted CASE=tests/hosted-forwarded-try.json
 ```
 
+## Share definitions between crates
+
+The lesson's own programs each build several crates. The crate that defines
+an item records what a dependent needs in order to compile a body with it:
+
+- A generic or inline body can read [a C library's variable](../../validation/suite/rust-cargo-builds/tests/spec/hosted-foreign-statics/clib.rs).
+  Record the declaration's symbol. Every client can link it.
+- A client can select [a trait's constant through its path](../../validation/suite/rust-cargo-builds/tests/spec/hosted-trait-constants/main.rs),
+  as it can a trait's function.
+- A constant can have [the lifetimes of its implementation](../../validation/suite/rust-cargo-builds/tests/spec/hosted-branded-constants/brand.rs)
+  in its type. Record its lifetime parameters and outlives bounds. Each use
+  chooses its own arguments.
+- A client can [match on a constant](../../validation/suite/rust-cargo-builds/tests/spec/hosted-constant-patterns/main.rs) of
+  another crate's enum or struct type. Load the comparison trait of the
+  original `core` when the client itself compares nothing.
+- [Closures and futures](../../validation/suite/rust-cargo-builds/tests/spec/hosted-shared-closures/main.rs) are one type in
+  every crate. When a body of `middle` contains a closure of `base`, refer to
+  the record in `base`. A second copy of it would be another type.
+- [Statics marked `#[used]`](../../validation/suite/rust-cargo-builds/tests/spec/hosted-kept-statics/hooks.rs) reach the
+  program when nothing else needs their object. Record their symbols and ask
+  the linker for each. Without them the hooks at startup and exit never run.
+
 ## Check your implementation
 
 Start with a two-crate workspace and a renamed dependency. Then add a build

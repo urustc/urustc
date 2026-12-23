@@ -640,6 +640,15 @@ fn contracts(
                     src,
                 )?;
             }
+            (Some("link_section"), None, _) => {
+                let item_owner = def != NONE
+                    && (target == Target::Function || k.defs[def as usize].kind == DefKind::Static);
+                let written = (item.safety, item.input);
+                linkage::section(linter, (file, at), (def, item_owner), written, src)?;
+            }
+            (Some("used"), None, _) => {
+                linkage::used(linter, (file, at), def, item.input, (forest, src))?;
+            }
             (Some("linkage"), None, _) => {
                 linkage::import_linkage(linter, def, item.input, (forest, src))
             }

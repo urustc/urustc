@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-used-function-reject/main.rs",
+  "source_sha256": "26c233aed059a26152959c0e39c08394b3ef0dde63aedeb6c7dd226fbdd32fed",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "`#[used]` requires a static definition"
+  }
+}

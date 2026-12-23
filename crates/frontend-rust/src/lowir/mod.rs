@@ -950,6 +950,10 @@ pub struct Program {
     /// others): a function and each of its instances carry them as
     /// `inline_hint`, `force_inline`, `no_inline` and `cold`.
     pub hints: crate::names::FxMap<u32, u8>,
+    /// The object section `#[link_section]` names for each definition
+    /// that has one, and for the globals of the statics among them.
+    pub sections: crate::names::FxMap<u32, Box<str>>,
+    pub global_sections: crate::names::FxMap<u32, Box<str>>,
     /// The declarations calls of a memory function ([`MEMORY_KERNELS`])
     /// reach: their C linkage makes the name the C library's to the
     /// backend, which then expands a call of a length it finds constant,
@@ -1057,11 +1061,26 @@ impl Program {
         if self.hints.is_empty() {
             return 0;
         }
-        let def = match is_instance(sym) {
+        self.hints
+            .get(&self.definition_of(sym))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// The section procedure `sym` is placed in, its definition's.
+    pub fn section_of(&self, sym: Sym) -> Option<&str> {
+        if self.sections.is_empty() {
+            return None;
+        }
+        self.sections.get(&self.definition_of(sym)).map(|s| &**s)
+    }
+
+    /// The definition procedure `sym` is, or is an instance of.
+    fn definition_of(&self, sym: Sym) -> u32 {
+        match is_instance(sym) {
             true => self.symbols.instances[(sym - SYM_INST) as usize].0,
             false => sym,
-        };
-        self.hints.get(&def).copied().unwrap_or(0)
+        }
     }
 
     /// Whether the unit is a program whose unnamed parts bind
