@@ -123,31 +123,46 @@ pub fn assemble(mut w: Writer, sections: &[Vec<u8>; section::COUNT]) -> Vec<u8> 
     w.buf
 }
 
-/// A 128-bit hash of `parts`: two lanes of a folded multiplication per
-/// eight bytes.
-fn hash(parts: &[&[u8]]) -> super::Build {
-    const K0: u64 = 0x9e37_79b9_7f4a_7c15;
-    const K1: u64 = 0xc2b2_ae3d_27d4_eb4f;
+/// A 128-bit hash in the making: two lanes of a folded multiplication per
+/// word.
+#[derive(Clone, Copy)]
+pub struct Lanes(u64, u64);
+
+const K0: u64 = 0x9e37_79b9_7f4a_7c15;
+const K1: u64 = 0xc2b2_ae3d_27d4_eb4f;
+
+#[inline(always)]
+fn fold(a: u64, b: u64) -> u64 {
+    let product = u128::from(a) * u128::from(b);
+    product as u64 ^ (product >> 64) as u64
+}
+
+impl Lanes {
+    pub const NEW: Lanes = Lanes(K0, K1);
+
     #[inline(always)]
-    fn fold(a: u64, b: u64) -> u64 {
-        let product = u128::from(a) * u128::from(b);
-        product as u64 ^ (product >> 64) as u64
+    pub fn add(&mut self, word: u64) {
+        self.0 = fold(self.0 ^ word, K0).rotate_left(29) ^ word;
+        self.1 = fold(self.1 ^ word, K1).rotate_left(29) ^ word;
     }
-    let (mut l0, mut l1) = (K0, K1);
-    #[inline(always)]
-    fn mix(l0: &mut u64, l1: &mut u64, word: u64) {
-        *l0 = fold(*l0 ^ word, K0).rotate_left(29) ^ word;
-        *l1 = fold(*l1 ^ word, K1).rotate_left(29) ^ word;
+
+    pub fn finish(self) -> u128 {
+        u128::from(fold(self.0, K1)) | u128::from(fold(self.1, K0)) << 64
     }
+}
+
+/// The hash of `parts`, eight bytes a word.
+pub fn hash(parts: &[&[u8]]) -> super::Build {
+    let mut lanes = Lanes::NEW;
     for part in parts {
         let (chunks, rem) = part.as_chunks::<8>();
         for &chunk in chunks {
-            mix(&mut l0, &mut l1, u64::from_le_bytes(chunk));
+            lanes.add(u64::from_le_bytes(chunk));
         }
         let mut last = [0u8; 8];
         last[..rem.len()].copy_from_slice(rem);
-        mix(&mut l0, &mut l1, u64::from_le_bytes(last));
-        mix(&mut l0, &mut l1, part.len() as u64);
+        lanes.add(u64::from_le_bytes(last));
+        lanes.add(part.len() as u64);
     }
-    u128::from(fold(l0, K1)) | u128::from(fold(l1, K0)) << 64
+    lanes.finish()
 }

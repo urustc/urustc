@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-generic-instances/clerk.rs": "ad839712f6481a699a0c34e49082b0548bf32a8811e7c0b829f6530411dc6216",
+    "spec/hosted-library-generic-instances/main.rs": "de1a7ee22137d21d358d346b9b961099b65aa74193704244ee3e2ba37566f3b4",
+    "spec/hosted-library-generic-instances/shelf.rs": "bdebb3f904613a988f5687a3c036d8a3d1f703949cde4d8504abbefb2ccbbd8d"
+  },
+  "guests": [
+    {
+      "name": "shelf",
+      "edition": "2024",
+      "source": "spec/hosted-library-generic-instances/shelf.rs"
+    },
+    {
+      "name": "clerk",
+      "edition": "2024",
+      "source": "spec/hosted-library-generic-instances/clerk.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-generic-instances/main.rs"
+    }
+  ],
+  "stdout": "Ok(\"pen\") Err(11)\nErr(12)\nline 11\n9 7 8\n5\n6 200\nclerk:2\nempty clerk [\"ink\", \"nib\"]\nmain:1\nempty main [\"pen\"]\nclerk:2\nempty clerk [\"ink\", \"nib\"]\nstatic:0 Err(23)\n"
+}

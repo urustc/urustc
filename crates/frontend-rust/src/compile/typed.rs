@@ -225,7 +225,7 @@ pub(super) fn compile(
     }
     // Lowering takes the region facts: their last consumers are its
     // instances and drop plans.
-    let (program, templates) = lowering::lower_program(
+    let (program, templates, symbols) = lowering::lower_program(
         expanded,
         &mut typed,
         built,
@@ -264,7 +264,7 @@ pub(super) fn compile(
     };
     let mut products = Products {
         native_links,
-        symbols: (request.wants.symbols).then(|| crate::lower::symbolmap::render(k)),
+        symbols,
         link,
         entries: expanded.state.entries.clone(),
         ..Products::default()

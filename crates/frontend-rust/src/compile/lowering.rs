@@ -24,14 +24,22 @@ use crate::types::Typed;
 /// A naked function in a source core publishing its bodies.
 const NAKED_PROFILE: &str = "naked assembly is outside this source profile";
 
-/// A source core's checked bodies, their own body count and constant
-/// instances, kept for its metadata templates.
-pub(super) type KeptBodies = (bodies::Bodies, usize, Vec<(u32, crate::types::ty::List)>);
+/// What a library's metadata takes from its lowering.
+pub(super) struct KeptBodies {
+    /// Its checked bodies, their own count and the constant instances they
+    /// read: its templates.
+    bodies: bodies::Bodies,
+    own: usize,
+    constants: Vec<(u32, crate::types::ty::List)>,
+    /// The keys and numbers of the instances its object defines for its
+    /// clients ([`monomorphization::share`]).
+    shared: Vec<(u64, u32)>,
+}
 
 /// Lowers a checked program's bodies to its LowIR program: the
 /// source-core templates the crate calls join its bodies, its instances
 /// follow every template proof, and a source core publishing metadata
-/// keeps its bodies.
+/// keeps its bodies. Its symbol map follows, if it is asked for.
 pub(super) fn lower_program(
     expanded: &Expanded,
     typed: &mut Typed,
@@ -39,7 +47,7 @@ pub(super) fn lower_program(
     (entry, linkage): (Option<lower::Entry>, &Linkage),
     request: &Request,
     (plan, promoted, mut retained): (Option<drops::Plan>, &mut FxMap<u64, ()>, Option<Retained>),
-) -> Compiled<(Program, Option<KeptBodies>)> {
+) -> Compiled<(Program, Option<KeptBodies>, Option<String>)> {
     let k = &expanded.krate;
     expanded.state.release_effects();
     // The source-core templates the crate calls are template bodies,
@@ -93,6 +101,11 @@ pub(super) fn lower_program(
             unwind: unit.unwind,
             checks: unit.overflow_checks,
             copies: request.level > 0,
+            share: match unit.library {
+                _ if !k.separate() || request.level > 0 => monomorphization::Share::No,
+                Some((name, d)) => monomorphization::Share::Library(name, d),
+                None => monomorphization::Share::Program,
+            },
         },
         monomorphization::Roots {
             demanded: &roots,
@@ -143,10 +156,12 @@ pub(super) fn lower_program(
     plan.release_liveness();
     let lowered = lower::lower_crate(k, typed, &built, &unit, promoted, &plan, (&mono, &frames));
     let lowered = lowered.map_err(|error| report::lowering(expanded, &origins, &error))?;
+    let symbols =
+        (request.wants.symbols).then(|| lower::symbolmap::render(k, typed, &mono, &lowered));
     // An ordinary library keeps them too (row version zero).
     let row_zero = matches!(request.source, SourceRole::None) && unit.library.is_some();
     if !request.wants.metadata || !(unit.source_core || row_zero) {
-        return Ok((lowered, None));
+        return Ok((lowered, None, symbols));
     }
     // A source core's clients lower its bodies as their own, and a naked
     // function's assembly body is no such body: refused at its body, as
@@ -165,8 +180,17 @@ pub(super) fn lower_program(
         };
         return Err(report::lowering(expanded, &origins, &error));
     }
-    let instances = mono.const_instances();
-    Ok((lowered, Some((built, own_bodies, instances))))
+    let defined = lowered.defined();
+    let shared = (mono.keys.iter().copied())
+        .filter(|&(_, i)| defined.contains_key(&(crate::lowered::SYM_INST + i)))
+        .collect();
+    let kept = KeptBodies {
+        bodies: built,
+        own: own_bodies,
+        constants: mono.const_instances(),
+        shared,
+    };
+    Ok((lowered, Some(kept), symbols))
 }
 
 /// A library's metadata artifact, exported from its checked, lowered
@@ -201,9 +225,11 @@ pub(super) fn library_artifact(
         promotable: Some(&linter.promotable),
         coherence: Some(&linter.coherence),
         inheriting: Some(&linter.inheriting),
-        templates: kept.map(|(bodies, count, instances)| {
-            export::Templates::new(bodies, *count, promoted, instances, &program.statics)
+        templates: kept.map(|kept| {
+            let (bodies, constants) = (&kept.bodies, &kept.constants);
+            export::Templates::new(bodies, kept.own, promoted, constants, &program.statics)
         }),
+        shared: kept.map_or(&[], |kept| &kept.shared),
         expansion: &expanded.state,
         deprecations,
     };

@@ -321,7 +321,7 @@ impl Walk<'_> {
         let ident = self.id.erased(self.typed, resolved);
         if let Some(&i) = self.items.get(&ident) {
             self.out.of_type.entry(item).or_insert(i);
-            return Ok(None);
+            return self.again(i);
         }
         let i = self.out.instances.len() as u32;
         self.out.of_type.entry(resolved).or_insert(i);

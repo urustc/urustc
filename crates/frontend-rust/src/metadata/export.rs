@@ -87,6 +87,9 @@ pub struct Lowered<'a> {
     /// named procedures' symbols.
     pub provided: &'a FxMap<u32, ()>,
     pub named: &'a FxMap<u32, String>,
+    /// The keys and numbers of the generic instances the unit defines for
+    /// its clients ([`super::instances`], version 45).
+    pub shared: &'a [(u64, u32)],
 }
 
 /// A source core's checked bodies.
@@ -624,6 +627,7 @@ impl Encoder<'_> {
             false => 0,
         };
         sections[section::CLOSURES] = super::pack::closures(closures, &self.closures);
+        sections[section::INSTANCES] = super::instances::table(lowered.shared.to_vec());
         Ok(super::pack::assemble(w, &sections))
     }
 }

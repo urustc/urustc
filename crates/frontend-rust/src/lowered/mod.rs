@@ -1003,6 +1003,13 @@ pub struct Symbols {
     pub named: crate::names::FxMap<Sym, String>,
     /// Per instance symbol, its definition and concrete body index.
     pub instances: Vec<(u32, u32)>,
+    /// The instances shared between crates
+    /// ([`crate::monomorphization::share`]): the crate that defines each,
+    /// a place in `sharers`, and its number there.
+    pub shared: crate::names::FxMap<Sym, (u32, u32)>,
+    /// The symbol prefixes of the crates that share instances with the
+    /// unit, its own first.
+    pub sharers: Vec<String>,
     /// The provider symbols of imported definitions with instances: an
     /// instance is `SYMBOL.iN`.
     pub imported: crate::names::FxMap<u32, String>,

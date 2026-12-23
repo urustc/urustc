@@ -319,6 +319,9 @@ pub(crate) struct Lower<'a> {
     /// recorded in `failed` and left out, with the data items its
     /// failure left unresolved in `broken`.
     tolerant: bool,
+    /// The instances of other crates declared so far, by the names of
+    /// [`crate::lowered::Symbols::shared`].
+    external: FxMap<(u32, u32), ()>,
     failed: Vec<Sym>,
     broken: Vec<u32>,
 }
@@ -547,6 +550,7 @@ pub fn lower_crate(
         unchecked: !unit.overflow_checks,
         wrapping: !unit.overflow_checks,
         tolerant: false,
+        external: FxMap::default(),
         failed: Vec::new(),
         broken: Vec::new(),
     };
@@ -558,6 +562,7 @@ pub fn lower_crate(
         }
     }
     lower.p.symbols.closures = typed.closures.recs.iter().map(|r| r.index).collect();
+    lower.name_shared(unit);
     let roots = lower.unit_roots(unit)?;
     lower.reserve_exact_names(unit);
     lower.p.hints.clone_from(&unit.linkage.hints);
@@ -770,6 +775,11 @@ impl Lower<'_> {
             closure if crate::lowered::is_closure(closure) => {
                 let at = self.closure_body[(closure - crate::lowered::SYM_CLOSURE) as usize];
                 self.body(at as usize)?;
+            }
+            inst if let Some(external) =
+                (mono.external).get(&inst.wrapping_sub(crate::lowered::SYM_INST)) =>
+            {
+                self.declare_external(inst - crate::lowered::SYM_INST, external.sig)?;
             }
             inst if crate::lowered::is_instance(inst) => {
                 let instance = mono.instances[(inst - crate::lowered::SYM_INST) as usize];

@@ -98,6 +98,7 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
             unwind: unit.unwind,
             checks: unit.overflow_checks,
             copies: false,
+            share: crate::monomorphization::Share::No,
         },
         crate::monomorphization::Roots {
             demanded: &roots,

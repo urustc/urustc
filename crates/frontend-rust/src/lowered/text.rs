@@ -238,13 +238,14 @@ impl<W: Write> Writer<'_, '_, W> {
     /// Whether a defined procedure is an item's generic instance under a
     /// crate-qualified linker name (a library's `rgc$..$internal$rg.N.iK`
     /// or another crate's `SYMBOL.iK`): such definitions bind locally, so
-    /// units that instantiate the same item never collide. Closure bodies
+    /// units that instantiate the same item never collide. One that a
+    /// library shares with its clients has a name of its own. Closure bodies
     /// and call adapters keep the default binding, as the reference prints.
     fn internal_instance(&self, sym: Sym) -> bool {
-        if !crate::lowered::is_instance(sym) {
+        let symbols = &self.p.symbols;
+        if !crate::lowered::is_instance(sym) || symbols.shared.contains_key(&sym) {
             return false;
         }
-        let symbols = &self.p.symbols;
         let (def, _) = symbols.instances[(sym - crate::lowered::SYM_INST) as usize];
         let adapter = crate::lowered::ADAPTER_DEF..crate::lowered::ADAPTER_DEF + 3;
         if crate::lowered::is_closure(def) || adapter.contains(&def) {
@@ -264,6 +265,12 @@ impl<W: Write> Writer<'_, '_, W> {
             SYM_ABORT => self.push("@abort"),
             crate::lowered::SYM_UNWIND_RESUME => self.push("@_Unwind_Resume"),
             SYM_MAIN => self.push("@main"),
+            shared if let Some(&(sharer, number)) = symbols.shared.get(&shared) => {
+                self.push("@");
+                self.push(&symbols.sharers[sharer as usize]);
+                self.push("g$");
+                self.num(u128::from(number));
+            }
             inst if crate::lowered::is_instance(inst) => {
                 let (def, index) = symbols.instances[(inst - crate::lowered::SYM_INST) as usize];
                 if let Some(name) = symbols.imported.get(&def) {

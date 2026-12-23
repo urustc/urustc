@@ -586,7 +586,7 @@ impl Walk<'_> {
         }
         let ident = self.id.erased(self.typed, resolved);
         if let Some(&i) = self.items.get(&ident) {
-            return Ok((crate::lowered::SYM_INST + i, None));
+            return Ok((crate::lowered::SYM_INST + i, self.again(i)?));
         }
         let i = self.out.instances.len() as u32;
         self.out.of_type.entry(resolved).or_insert(i);

@@ -453,6 +453,29 @@ impl Lower<'_> {
         self.published_statics.sort_unstable();
     }
 
+    /// Names the instances that the unit shares with other crates
+    /// ([`crate::monomorphization::share`]): a library's own for its
+    /// clients, and those its libraries have compiled.
+    pub(super) fn name_shared(&mut self, unit: &Unit<'_>) {
+        let own = unit.library.map(|(name, d)| symbol_prefix(name, d));
+        let symbols = &mut self.p.symbols;
+        symbols.sharers.push(own.unwrap_or_default());
+        for &(_, i) in &self.mono.keys {
+            symbols.shared.insert(crate::lowered::SYM_INST + i, (0, i));
+        }
+        let mut sharers: crate::names::FxMap<u32, u32> = Default::default();
+        for (&i, external) in &self.mono.external {
+            let sharer = *sharers.entry(external.krate).or_insert_with(|| {
+                let krate = self.k.imported.artifact(external.krate);
+                let prefix = symbol_prefix(&krate.name, &krate.disambiguator);
+                symbols.sharers.push(prefix);
+                symbols.sharers.len() as u32 - 1
+            });
+            let named = (sharer, external.number);
+            symbols.shared.insert(crate::lowered::SYM_INST + i, named);
+        }
+    }
+
     /// Declares imported function `def` by its provider's symbol, with
     /// the parameters and result its signature lowers to.
     pub(super) fn declare_imported(&mut self, def: u32) -> LResult<()> {
@@ -471,6 +494,27 @@ impl Lower<'_> {
                 _ => return Err(self.def_error(def, UNSUPPORTED)),
             },
         };
+        self.declare_compiled(def, def, sig)
+    }
+
+    /// Declares instance `i`, which a library has compiled
+    /// ([`crate::monomorphization::share`]), unless another of the unit's
+    /// instances is that one too: its destructor's, once called by name
+    /// and once by glue.
+    pub(super) fn declare_external(&mut self, i: u32, sig: ty::TyId) -> LResult<()> {
+        let sym = crate::lowered::SYM_INST + i;
+        let name = self.p.symbols.shared[&sym];
+        if self.external.insert(name, ()).is_some() {
+            return Ok(());
+        }
+        let def = self.mono.instances[i as usize].def;
+        self.declare_compiled(sym, def, sig)
+    }
+
+    /// Declares procedure `sym` of function `def`, which another crate
+    /// has compiled with signature `sig`.
+    fn declare_compiled(&mut self, sym: u32, def: u32, sig: ty::TyId) -> LResult<()> {
+        let types = &self.typed.types;
         let TyKind::Function {
             params,
             result,
@@ -483,7 +527,7 @@ impl Lower<'_> {
         // A C-convention function (its own or a foreign one it publishes)
         // is declared as its provider's foreign functions are.
         if c_abi.is_c() {
-            return self.declare_signature(def, sig, false);
+            return self.declare_procedure((sym, def), sig, false);
         }
         let params = types.list(params).to_vec();
         let first = self.p.types.len() as u32;
@@ -511,7 +555,7 @@ impl Lower<'_> {
             false => result_repr.abi().unwrap_or(Ty::Void),
         };
         self.p.functions.push(Function {
-            sym: def,
+            sym,
             params: first,
             param_count: self.p.types.len() as u32 - first,
             slots: first,
@@ -555,6 +599,16 @@ impl Lower<'_> {
     /// Declares procedure `def` (a foreign function, or an `extern_weak`
     /// static's weak function target) with signature `sig`.
     pub(super) fn declare_signature(&mut self, def: u32, sig: ty::TyId, weak: bool) -> LResult<()> {
+        self.declare_procedure((def, def), sig, weak)
+    }
+
+    /// Declares procedure `sym` of function `def` with signature `sig`.
+    fn declare_procedure(
+        &mut self,
+        (sym, def): (u32, u32),
+        sig: ty::TyId,
+        weak: bool,
+    ) -> LResult<()> {
         let types = &self.typed.types;
         let TyKind::Function {
             params,
@@ -598,7 +652,7 @@ impl Lower<'_> {
             None => result_boundary.0.abi().unwrap_or(Ty::Void),
         };
         self.p.functions.push(Function {
-            sym: def,
+            sym,
             params: first,
             param_count: self.p.types.len() as u32 - first,
             slots: first,

@@ -28,6 +28,7 @@
 //! legacy      N (ORDINAL:u32 END:u32)*N M POSITION:u32*M    legacy const functions' positions (version 30, [`marks`])
 //! extensions  N (CRATE:u32 ORDINAL:u32 MEMBERS)*N           a library's inherent members of a dependency's types (version 41)
 //! places      N P (ORDINAL:u32 PATH:u32)*N END:u32*P TEXT   declarations their head's module does not hold directly (version 41, [`marks`])
+//! instances   N BITS (FIRST:u32)*(2^BITS + 1) (KEY:u32*2 NUMBER:u32)*N   the generic instances its object defines (version 45, [`instances`])
 //! ```
 //!
 //! The directory (version 37, [`pack`]) lets a client read a section, and
@@ -253,6 +254,9 @@
 //! closures section has its entry, and the link contract ends with the
 //! statics `#[used]` keeps ([`link::Link::kept`]).
 //!
+//! Version 45: the generic instances the library's object defines for its
+//! clients ([`instances`]).
+//!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
 //! refused at admission.
@@ -275,6 +279,7 @@ mod graph;
 pub mod host;
 pub mod import;
 pub mod index;
+pub mod instances;
 pub mod link;
 pub mod macros;
 pub mod marks;
@@ -309,7 +314,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 44;
+pub const VERSION: u16 = 45;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -723,7 +728,8 @@ pub mod section {
     pub const EXTENSIONS: usize = 20;
     pub const LINK: usize = 21;
     pub const PLACES: usize = 22;
-    pub const COUNT: usize = 23;
+    pub const INSTANCES: usize = 23;
+    pub const COUNT: usize = 24;
 
     /// The sections in the order the file holds them: directory order,
     /// but the templates last (version 40), so a client reads what
@@ -1472,7 +1478,8 @@ impl Artifact {
         self.decode_legacy()?;
         self.check_tables()?;
         self.check_heads()?;
-        self.check_indexes()
+        self.check_indexes()?;
+        self.check_instances()
     }
 
     fn section_reader(&self, s: usize) -> Reader<'_> {

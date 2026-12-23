@@ -55,6 +55,11 @@ pub fn place_name(k: &Crate, typed: &Typed, place: Place) -> String {
     Names::of(k, typed).rendered(|names| names.place(place))
 }
 
+/// Concrete type `t`'s name.
+pub fn type_name(k: &Crate, typed: &Typed, t: TyId) -> String {
+    Names::of(k, typed).rendered(|names| names.ty(t, &[]))
+}
+
 impl Names<'_> {
     /// Appends `t`'s name, its parameters given by `env`; one that is
     /// not prints `_`.
@@ -580,7 +585,7 @@ impl Lower<'_> {
 
     /// Concrete type `t`'s name.
     pub(super) fn type_name(&self, t: TyId) -> String {
-        Names::of(self.k, self.typed).rendered(|n| n.ty(t, &[]))
+        type_name(self.k, self.typed, t)
     }
 
     /// `type_id::<t>()`'s bits for callee value `callee` (by value

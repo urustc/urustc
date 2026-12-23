@@ -54,11 +54,14 @@ mod generated;
 mod implcall;
 mod object;
 mod relay;
+pub mod share;
 mod trace;
 pub mod views;
 
 pub use callable::CALLABLE_SLOT;
 pub use object::{ObjectTable, ObjectUse};
+pub use share::External;
+use share::Sharing;
 pub use trace::{Event, Trace};
 
 use crate::bodies::{Bodies, BodyKind, Place, ProjKind, Rvalue, StmtKind};
@@ -247,6 +250,12 @@ pub struct Mono {
     /// The instance of std's `lang_start::<T>` the entry calls, or
     /// [`NONE`].
     pub entry_start: u32,
+    /// The instances that a library the unit is linked with has compiled
+    /// ([`share`]): the unit declares them.
+    pub external: FxMap<u32, External>,
+    /// The other instances that have a key, a library's to list for its
+    /// clients.
+    pub keys: Vec<(u64, u32)>,
     /// The number of ordinary concrete bodies: the first instance's
     /// number.
     pub ordinary: u32,
@@ -540,14 +549,27 @@ struct Walk<'a> {
     /// [`Session::checks`] and [`Session::copies`].
     checks: bool,
     copies: bool,
+    /// What the unit shares instances by, if it does.
+    sharing: Option<Sharing>,
     /// Per type, whether its destruction reaches an `AsyncDrop` impl
     /// ([`destroy`]).
     async_drops: FxMap<TyId, bool>,
 }
 
+/// Whether a unit shares instances with other crates ([`share`]).
+#[derive(Clone, Copy)]
+pub enum Share<'a> {
+    No,
+    /// With the libraries it is linked with.
+    Program,
+    /// And with its own clients, as the library of this name and
+    /// disambiguator.
+    Library(&'a str, &'a str),
+}
+
 /// What the session decides of the instances.
 #[derive(Clone, Copy)]
-pub struct Session {
+pub struct Session<'a> {
     /// Whether instances are keyed by their erased types.
     pub erased: bool,
     /// Whether it unwinds (`--panic=unwind`).
@@ -559,6 +581,7 @@ pub struct Session {
     /// Whether it is optimized: it compiles its own copies of the small
     /// provided functions it calls ([`crate::metadata::HEAD_COPIED`]).
     pub copies: bool,
+    pub share: Share<'a>,
 }
 
 /// What a unit's instances are demanded from.
@@ -582,7 +605,8 @@ pub fn instantiate(
         unwind,
         checks,
         copies,
-    }: Session,
+        share,
+    }: Session<'_>,
     Roots {
         demanded: roots,
         provided,
@@ -688,6 +712,11 @@ pub fn instantiate(
     }
     let const_args = vec![List::EMPTY; const_inits.len()];
     let bounds = Bounds::of(b);
+    let library = match share {
+        Share::Library(name, disambiguator) => Some((name, disambiguator)),
+        _ => None,
+    };
+    let sharing = (!matches!(share, Share::No)).then(|| Sharing::new(k, library, (checks, unwind)));
     typed.concrete_outputs = true;
     typed.types.keep_erased();
     let mut walk = Walk {
@@ -697,6 +726,7 @@ pub fn instantiate(
         unwind,
         checks,
         copies,
+        sharing,
         out: Mono {
             first_body: n as u32,
             template,
@@ -1600,7 +1630,7 @@ impl Walk<'_> {
         }
         if (i as usize) < self.out.instances.len() {
             self.trace(Event::Use(i));
-            return Ok(None);
+            return self.again(i);
         }
         let erased = self.typed.types.erase_regions(item_ty);
         if !copied {
@@ -1664,8 +1694,8 @@ impl Walk<'_> {
     fn body(&mut self, def: u32) -> LResult<u32> {
         // A function its provider compiled is its symbol: only a body the
         // constant evaluator may run needs its template, and one that
-        // checks overflow as its client does where the provider did
-        // otherwise.
+        // checks overflow as its client does, or calls such code, where
+        // the provider did otherwise.
         let imported = &self.k.imported;
         if !self.konst
             && imported.provided(def)
@@ -2241,6 +2271,25 @@ impl Walk<'_> {
         }
         let i = self.out.instances.len() as u32;
         let ident = self.erased_args(targs);
+        self.out.instances.push(Instance {
+            def,
+            body: NONE,
+            index: self.ordinary + i,
+            item,
+            ident,
+        });
+        let external = self.share(i, def, targs);
+        let frame = match external && !self.konst {
+            true => None,
+            false => self.fill(i, def, targs)?,
+        };
+        *self.active.get_mut(&def).expect("just counted") -= 1;
+        Ok((i, frame))
+    }
+
+    /// Copies the template body of `def` under erased arguments `targs`
+    /// as instance `i`'s; the frame walks it.
+    fn fill(&mut self, i: u32, def: u32, targs: List) -> LResult<Option<Frame>> {
         let template = self.template_of(def)?;
         let member = match template {
             NONE => self.callable_member(def, targs),
@@ -2253,7 +2302,7 @@ impl Walk<'_> {
             && self.typed.is_async_drop(def - crate::lowered::SYM_CLOSURE);
         let mut partial = Vec::new();
         let body = match (template, member) {
-            (NONE, None) => NONE,
+            (NONE, None) => return Ok(None),
             (NONE, Some(kind)) => {
                 self.out.body_instances.push(i);
                 self.callable_body(def, targs, kind)?
@@ -2271,23 +2320,16 @@ impl Walk<'_> {
                 at
             }
         };
-        self.out.instances.push(Instance {
-            def,
-            body,
-            index: self.ordinary + i,
-            item,
-            ident,
-        });
-        if body == NONE {
-            *self.active.get_mut(&def).expect("just counted") -= 1;
-            return Ok((i, None));
-        }
+        let instance = &mut self.out.instances[i as usize];
+        instance.body = body;
+        let ident = instance.ident;
         self.plan_copy(ident)?;
         if !partial.is_empty() {
             let subject = self.typed.types.list(targs)[0];
             self.plan_partial(body, &partial, subject)?;
         }
-        Ok((i, Some(Frame::new(body, i))))
+        *self.active.entry(def).or_insert(0) += 1;
+        Ok(Some(Frame::new(body, i)))
     }
 
     /// Lays out the copied body's new types and plans its destructions
@@ -2404,7 +2446,7 @@ impl Walk<'_> {
         let whole = self.plan.recipes.list[n as usize].ident;
         if let Some(&i) = self.identity.get(&(method, whole)) {
             self.out.drop_of.insert(n, i);
-            return Ok(None);
+            return self.again(i);
         }
         self.identity
             .insert((method, whole), self.out.instances.len() as u32);
