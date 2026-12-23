@@ -1644,6 +1644,7 @@ impl Eval<'_, '_> {
                         NOT_CONSTANT
                             | NO_INITIALIZER
                             | MUTABLE_STATIC
+                            | MUTABLE_PROJECTION
                             | super::constframe::EXEC_MUTABLE_STATIC
                     ) =>
                 {

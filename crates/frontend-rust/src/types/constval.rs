@@ -530,9 +530,10 @@ impl Eval<'_, '_> {
     /// The referent of a shared borrow of `operand`, an explicit one or
     /// a method receiver's.
     pub(super) fn borrowed_operand(&self, file: u32, operand: NodeId, depth: u32) -> EResult<u32> {
-        // A reference to a whole `static mut` is not a read (the
-        // reference denies it as an edition 2024 reference to a
-        // mutable static, which this evaluator leaves open).
+        // A reference to a `static mut`, or to a part of one through its
+        // raw address, is not a read (the reference denies it as an
+        // edition 2024 reference to a mutable static, which this
+        // evaluator leaves open).
         let promoted = self.promoted_operand(file, operand)?;
         let (v, origin) = match promoted.map_or_else(
             || self.place_origin(file, operand, depth),
@@ -541,7 +542,9 @@ impl Eval<'_, '_> {
             Err(super::discr::Stop::Fail(error))
                 if matches!(
                     error.message,
-                    super::discr::MUTABLE_STATIC | super::constframe::EXEC_MUTABLE_STATIC
+                    super::discr::MUTABLE_STATIC
+                        | super::discr::MUTABLE_PROJECTION
+                        | super::constframe::EXEC_MUTABLE_STATIC
                 ) =>
             {
                 return Err(self.error(file, operand, NOT_CONSTANT));
