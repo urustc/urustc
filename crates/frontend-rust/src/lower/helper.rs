@@ -18,8 +18,8 @@
 //! a fixed construction order.
 
 use super::Lower;
-use crate::lowir::{BinOp, ConvOp, Operand, Pred, SYM_REM_F32, SYM_REM_F64, Term, Ty, UnOp};
-use crate::lowir::{Inst, LitKind};
+use crate::lowered::{BinOp, ConvOp, Operand, Pred, SYM_REM_F32, SYM_REM_F64, Term, Ty, UnOp};
+use crate::lowered::{Inst, LitKind};
 
 /// The layout constants of one float width.
 struct Layout {

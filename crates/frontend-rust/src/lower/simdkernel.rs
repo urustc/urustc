@@ -41,7 +41,7 @@ use super::arith::Real;
 use super::func::Frame;
 use super::simdintrinsic::Lanes;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{BinOp, ConvOp, Operand, Pred, Term, Ty, UnOp};
+use crate::lowered::{BinOp, ConvOp, Operand, Pred, Term, Ty, UnOp};
 use crate::names::NONE;
 use crate::types::ty::{self, TyId};
 
@@ -49,7 +49,7 @@ use crate::types::ty::{self, TyId};
 pub(super) type Lowered = (Option<Operand>, u32);
 
 /// The C library kernels of the float lane maps: SIMD name, `f32` and
-/// `f64` kernel ([`crate::lowir::FLOAT_KERNELS`]).
+/// `f64` kernel ([`crate::lowered::FLOAT_KERNELS`]).
 const MATH: [(&str, &str, &str); 15] = [
     ("simd_ceil", "ceilf32", "ceilf64"),
     ("simd_floor", "floorf32", "floorf64"),

@@ -36,7 +36,7 @@ use super::wide::Meta;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{BodyKind, Place, Rvalue, StmtKind, Term as BodyTerm};
 use crate::frames::Saves;
-use crate::lowir::{BinOp, Inst, Operand, Pred, SYM_INST, Term, Ty};
+use crate::lowered::{BinOp, Inst, Operand, Pred, SYM_INST, Term, Ty};
 use crate::names::NONE;
 use crate::types::generated::{Generated, ResumeProtocol};
 use crate::types::ty::{TyId, TyKind};
@@ -222,7 +222,7 @@ impl<'a> Lower<'a> {
         self.blocks(frame)?;
         self.f.in_glue = false;
         self.finish(
-            crate::lowir::SYM_DROP + n,
+            crate::lowered::SYM_DROP + n,
             params,
             1,
             Ty::Void,

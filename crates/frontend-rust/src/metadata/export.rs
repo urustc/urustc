@@ -83,7 +83,7 @@ pub struct Lowered<'a> {
     /// The statics' images' pointers to statics (version 32).
     pub pointers: &'a FxMap<u32, Vec<(u64, u32, u64)>>,
     /// A source core's functions its unit defines for its clients
-    /// ([`crate::lowir::Program::provided`], version 38) and the unit's
+    /// ([`crate::lowered::Program::provided`], version 38) and the unit's
     /// named procedures' symbols.
     pub provided: &'a FxMap<u32, ()>,
     pub named: &'a FxMap<u32, String>,
@@ -102,7 +102,7 @@ pub struct Templates<'a> {
     /// body's generic constant reads as instance `k.defs.len() + i`).
     pub instances: &'a [(u32, crate::types::ty::List)],
     /// The statics with symbols that every client can link
-    /// ([`crate::lowir::Program::statics`]), which templates may read.
+    /// ([`crate::lowered::Program::statics`]), which templates may read.
     pub statics: &'a FxMap<u32, ()>,
 }
 

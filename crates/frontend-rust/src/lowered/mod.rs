@@ -1,5 +1,5 @@
-//! The owned, typed LowIR program: the backend boundary model that
-//! lowering builds and [`text`] serializes in the shared CPPGM vocabulary.
+//! The lowered program: the owned, typed LowIR that lowering builds.
+//! [`convert`] states it in the shared LowIR model and [`text`] writes it.
 //!
 //! A [`Program`] keeps every function's records in flat arenas: blocks,
 //! instructions, call sites, call arguments, wide literals and the types of
@@ -7,6 +7,7 @@
 //! ranges, so per-function IDs (`%pN`, `$sN`, `^bN`, `%tN`) restart at zero
 //! without per-function allocation. Functions are stored in print order.
 
+pub mod convert;
 pub mod refs;
 pub mod text;
 

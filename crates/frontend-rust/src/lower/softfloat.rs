@@ -22,7 +22,7 @@ use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::Rvalue;
 use crate::literal::{FloatTy, IntTy};
-use crate::lowir::{
+use crate::lowered::{
     BinOp, CallAbi, Classes, ConvOp, Function, Inst, ObjAbi, Operand, Pred, SOFT_KERNELS, SYM_SOFT,
     Soft, Sym, Ty,
 };

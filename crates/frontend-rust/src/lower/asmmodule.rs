@@ -12,7 +12,7 @@
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{Rvalue, StmtKind};
-use crate::lowir::{AsmUse, Function, Inst, ObjAbi, Ty};
+use crate::lowered::{AsmUse, Function, Inst, ObjAbi, Ty};
 use crate::names::NONE;
 use crate::syntax::asm_option;
 
@@ -87,7 +87,7 @@ impl Lower<'_> {
             return Ok(false);
         }
         let sym = match self.mono.body_instance(at) {
-            Some(i) => crate::lowir::SYM_INST + i,
+            Some(i) => crate::lowered::SYM_INST + i,
             None => record.def,
         };
         let ret = ret.unwrap_or(Ty::Void);

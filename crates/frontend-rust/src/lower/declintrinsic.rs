@@ -53,7 +53,7 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Assembly, BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
+use crate::lowered::{Assembly, BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
 use crate::names::{Crate, NONE};
 use crate::types::ty::{TyId, TyKind};
 
@@ -623,7 +623,7 @@ impl Lower<'_> {
         });
         self.emit(Inst::EhEnd);
         self.store(ty, Operand::Int(0), caught);
-        self.terminate(crate::lowir::Term::Jump(join));
+        self.terminate(crate::lowered::Term::Jump(join));
         self.start(handler);
         self.emit(Inst::EhCatchAll { selector: 1 });
         let exception = self.temp();
@@ -644,7 +644,7 @@ impl Lower<'_> {
             call,
         });
         self.store(ty, Operand::Int(1), caught);
-        self.terminate(crate::lowir::Term::Jump(join));
+        self.terminate(crate::lowered::Term::Jump(join));
         self.start(join);
         Ok((Some(self.load(ty, caught)), NONE))
     }

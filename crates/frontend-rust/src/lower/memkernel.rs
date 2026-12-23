@@ -9,13 +9,13 @@
 //! A function's name is taken as a float kernel's is ([`super::link`]):
 //! declared here when new, a compatible foreign declaration's otherwise;
 //! either is stated to have C linkage, without which the name means
-//! nothing to the backend ([`crate::lowir::Program::c_library`]).
+//! nothing to the backend ([`crate::lowered::Program::c_library`]).
 //! A unit that defines the name itself, or declares it with another
 //! signature, is not given a call of it: its definition's body may be
 //! the very copy being lowered. The caller then writes its loop.
 
 use super::Lower;
-use crate::lowir::{Function, Inst, MEMORY_KERNELS, Operand, SYM_MEMORY, Sym};
+use crate::lowered::{Function, Inst, MEMORY_KERNELS, Operand, SYM_MEMORY, Sym};
 
 /// A memory function's state in [`super::Demand::memory`]: not yet
 /// asked for, the C library's here, or another's.

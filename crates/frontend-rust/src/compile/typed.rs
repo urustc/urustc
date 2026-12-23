@@ -252,7 +252,7 @@ pub(super) fn compile(
     }
     drop(templates);
     if request.wants.text {
-        crate::lowir::text::write_program(&program, &mut &mut *out)?;
+        crate::lowered::text::write_program(&program, &mut &mut *out)?;
         out.flush()?;
     }
     let native_links = match request.wants.native_links {
@@ -276,7 +276,7 @@ pub(super) fn compile(
     // Nothing reads the crate once its program is stated, and a code
     // generator should not run beside it.
     drop((typed, promoted, deprecations, checked_linter));
-    let stated = crate::backend::state(&program);
+    let stated = crate::lowered::convert::state(&program);
     products.program = Some(stated.map_err(|why| {
         crate::diagnostics::error(format_args!("cannot state the program: {why}"));
         Stopped::Error

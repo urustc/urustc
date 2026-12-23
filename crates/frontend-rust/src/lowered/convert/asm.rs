@@ -1,11 +1,11 @@
 //! The program's assembly templates in the library's records: each
 //! template's operands, their one alternative of single-register groups,
-//! its clobbers and its pieces, as [`crate::lowir::text`] writes them.
+//! its clobbers and its pieces, as [`crate::lowered::text`] writes them.
 
 use super::Encoder;
 use super::records::{self, AsmAlternative, AsmGroup, AsmOperand, AsmPiece, AsmRegister, NO_ID};
 use super::values::{self, Ctx};
-use crate::lowir::{self, AsmRegs, Assembly, InlineAsm, Ty};
+use crate::lowered::{self, AsmRegs, Assembly, InlineAsm, Ty};
 
 /// `CPPGM_ASM_BANK_*`.
 const GPR: u8 = 0;
@@ -202,8 +202,8 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, records::Assembly<'static>, Box<[C
     }
     for piece in &asm.pieces {
         match piece {
-            lowir::AsmPiece::Text(text) => tables.text(text),
-            &lowir::AsmPiece::Use {
+            lowered::AsmPiece::Text(text) => tables.text(text),
+            &lowered::AsmPiece::Use {
                 operand,
                 bits,
                 shift,
@@ -242,7 +242,7 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, records::Assembly<'static>, Box<[C
 
 impl Encoder<'_, '_, '_> {
     /// States the program's templates in order, so each one's ID is its
-    /// place in [`crate::lowir::Program::assemblies`].
+    /// place in [`crate::lowered::Program::assemblies`].
     pub(super) fn assemblies(&mut self) -> Result<(), String> {
         let p = self.p;
         for (at, &asm) in p.assemblies.iter().enumerate() {

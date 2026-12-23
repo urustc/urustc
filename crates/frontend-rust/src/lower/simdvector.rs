@@ -23,7 +23,7 @@
 
 use super::Lower;
 use super::aggr::Repr;
-use crate::lowir::{BinOp, Inst, Operand, Ty, VecOp};
+use crate::lowered::{BinOp, Inst, Operand, Ty, VecOp};
 use crate::names::NONE;
 use crate::types::ty::TyId;
 

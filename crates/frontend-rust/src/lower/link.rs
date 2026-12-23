@@ -23,7 +23,7 @@
 
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError};
-use crate::lowir::{SYM_ABORT, SYM_MAIN, SYM_UNWIND_RESUME, Sym, Ty};
+use crate::lowered::{SYM_ABORT, SYM_MAIN, SYM_UNWIND_RESUME, Sym, Ty};
 use crate::names::{DefKind, NONE};
 use crate::syntax::NodeId;
 use crate::types::ty::{self, TyKind};
@@ -162,7 +162,7 @@ impl Lower<'_> {
                     lower
                         .repr(t)
                         .ok_or_else(|| lower.def_error(def, super::UNSUPPORTED))?,
-                    crate::lowir::Classes::UNSTATED,
+                    crate::lowered::Classes::UNSTATED,
                 ),
             };
             match repr {
@@ -170,7 +170,7 @@ impl Lower<'_> {
                     size,
                     align,
                     abi: None,
-                } if c && classes != crate::lowir::Classes::INDIRECT => {
+                } if c && classes != crate::lowered::Classes::INDIRECT => {
                     key.extend([Ty::Obj as u64, size, u64::from(align), u64::from(classes.0)])
                 }
                 // A Rust-ABI aggregate result is the leading out pointer.
@@ -358,7 +358,7 @@ impl Lower<'_> {
     /// same parameters and result; a conflict is the current body's.
     pub(super) fn link_float(&mut self, sym: Sym) -> bool {
         let (_, name, ty, arity) =
-            crate::lowir::FLOAT_KERNELS[(sym - crate::lowir::SYM_FLOAT) as usize];
+            crate::lowered::FLOAT_KERNELS[(sym - crate::lowered::SYM_FLOAT) as usize];
         let mut key = vec![ty as u64; usize::from(arity)];
         key.extend([u64::MAX, ty as u64, 0]);
         self.link_c_function(name, key, sym)
@@ -384,7 +384,7 @@ impl Lower<'_> {
     /// of another signature ([`super::memkernel`]).
     pub(super) fn link_memory(&mut self, sym: Sym) -> Option<bool> {
         let (name, params, result) =
-            crate::lowir::MEMORY_KERNELS[(sym - crate::lowir::SYM_MEMORY) as usize];
+            crate::lowered::MEMORY_KERNELS[(sym - crate::lowered::SYM_MEMORY) as usize];
         let mut key: Vec<u64> = params.iter().map(|&ty| ty as u64).collect();
         key.extend([u64::MAX, result as u64, 0]);
         match self.link(name, false, key, sym) {

@@ -28,7 +28,7 @@
 
 use super::Lower;
 use super::aggr::Repr;
-use crate::lowir::{BinOp, ConvOp, Inst, Operand, Ty};
+use crate::lowered::{BinOp, ConvOp, Inst, Operand, Ty};
 use crate::types::compactlayout;
 use crate::types::ty::{TyId, TyKind};
 

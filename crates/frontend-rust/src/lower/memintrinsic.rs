@@ -39,7 +39,7 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{
+use crate::lowered::{
     BinOp, ConvOp, Inst, MEMCMP, MEMCPY, MEMMOVE, MEMSET, Operand, Pred, SYM_MEMORY, Term, Ty,
 };
 use crate::names::NONE;
@@ -762,7 +762,7 @@ impl Lower<'_> {
             let one = self.p.int(1);
             let less = self.bin(BinOp::Sub, Ty::I64, align, one);
             let up = self.bin(BinOp::Add, Ty::I64, end, less);
-            let mask = self.unary_op(crate::lowir::UnOp::Neg, Ty::I64, align);
+            let mask = self.unary_op(crate::lowered::UnOp::Neg, Ty::I64, align);
             bytes = self.bin(BinOp::And, Ty::I64, up, mask);
         }
         Ok((bytes, align))
@@ -791,8 +791,8 @@ impl Lower<'_> {
         let bound = self.p.int(u128::from(bound));
         let past = self.cmp(past, Ty::I64, align, bound);
         let flag = self.resize(Ty::I1, false, Ty::I64, past);
-        let mask = self.unary_op(crate::lowir::UnOp::Neg, Ty::I64, flag);
-        let keep = self.unary_op(crate::lowir::UnOp::BitNot, Ty::I64, mask);
+        let mask = self.unary_op(crate::lowered::UnOp::Neg, Ty::I64, flag);
+        let keep = self.unary_op(crate::lowered::UnOp::BitNot, Ty::I64, mask);
         let a = self.bin(BinOp::And, Ty::I64, bound, mask);
         let b = self.bin(BinOp::And, Ty::I64, align, keep);
         self.bin(BinOp::Or, Ty::I64, a, b)
@@ -841,8 +841,8 @@ impl Lower<'_> {
             }
         };
         let flag = self.resize(Ty::I64, false, ty, overflow);
-        let mask = self.unary_op(crate::lowir::UnOp::Neg, ty, flag);
-        let keep = self.unary_op(crate::lowir::UnOp::BitNot, ty, mask);
+        let mask = self.unary_op(crate::lowered::UnOp::Neg, ty, flag);
+        let keep = self.unary_op(crate::lowered::UnOp::BitNot, ty, mask);
         let a = self.bin(BinOp::And, ty, bound, mask);
         let b = self.bin(BinOp::And, ty, value, keep);
         Some(self.bin(BinOp::Or, ty, a, b))

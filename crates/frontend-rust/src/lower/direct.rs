@@ -46,7 +46,7 @@ use super::generated::FRAME_SLOT;
 use super::held::From;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind, Role, Rvalue, StmtKind, Term};
-use crate::lowir::{Inst, Operand};
+use crate::lowered::{Inst, Operand};
 use crate::names::NONE;
 use crate::types::adt::Adt;
 use crate::types::ty::{TyId, TyKind};

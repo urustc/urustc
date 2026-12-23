@@ -6,7 +6,7 @@ use super::LResult;
 use super::Lower;
 use super::aggr::Repr;
 use super::func::Frame;
-use crate::lowir::{Inst, Operand};
+use crate::lowered::{Inst, Operand};
 use crate::names::NONE;
 use crate::types::ty::TyId;
 

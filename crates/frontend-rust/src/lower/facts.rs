@@ -1,5 +1,5 @@
 //! What a source graph's procedures state of their pointer parameters
-//! ([`crate::lowir::ParamFact`]), so that the backend may keep a value it
+//! ([`crate::lowered::ParamFact`]), so that the backend may keep a value it
 //! loaded across a store it cannot see through and build a result where
 //! it is wanted.
 //!
@@ -29,7 +29,7 @@
 
 use super::Lower;
 use super::aggr::Repr;
-use crate::lowir::{Inst, Operand, ParamFact, Sym, Ty};
+use crate::lowered::{Inst, Operand, ParamFact, Sym, Ty};
 use crate::types::traits::{Lang, head_key};
 use crate::types::ty::{TyId, TyKind};
 

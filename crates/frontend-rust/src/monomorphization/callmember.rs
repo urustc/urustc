@@ -176,7 +176,7 @@ impl Walk<'_> {
         }
         let key = (OWNING + kind, self.typed.types.erase_regions(targs[0]));
         if let Some(&i) = self.adapter_items.get(&key) {
-            return Ok(Some((crate::lowir::SYM_INST + i, None)));
+            return Ok(Some((crate::lowered::SYM_INST + i, None)));
         }
         if self.out.instances.len() >= self.bounds.instances {
             return Err(LowerError::new(0, 0, super::TOO_MANY));
@@ -224,7 +224,7 @@ impl Walk<'_> {
         *self.active.entry(method).or_insert(0) += 1;
         self.plan_copy(List::EMPTY)?;
         Ok(Some((
-            crate::lowir::SYM_INST + i,
+            crate::lowered::SYM_INST + i,
             Some(Frame::new(body, i)),
         )))
     }

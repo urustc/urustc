@@ -49,7 +49,7 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{AsmOperand, AsmPiece, AsmRegs, Assembly, InlineAsm, Inst, Operand, Ty};
+use crate::lowered::{AsmOperand, AsmPiece, AsmRegs, Assembly, InlineAsm, Inst, Operand, Ty};
 use crate::names::NONE;
 use crate::syntax::{AsmDir, asm_option};
 use crate::types::asm::{self as typed_asm, AsmReg, RegClass};

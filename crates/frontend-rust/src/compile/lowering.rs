@@ -9,7 +9,7 @@ use crate::expand::Expanded;
 use crate::lints::linkage::{self, Linkage};
 use crate::lints::{LResult, Linter};
 use crate::lower::{self, LowerError};
-use crate::lowir::Program;
+use crate::lowered::Program;
 use crate::metadata::export;
 use crate::metadata::link::{Link, NativeLibrary};
 use crate::metadata::macros::DOC_BODY;

@@ -18,7 +18,7 @@ use super::direct::{Direct, KEPT, Span};
 use super::func::Frame;
 use super::{LResult, Lower};
 use crate::bodies::{Place, Role, Rvalue};
-use crate::lowir::{Inst, Operand, Ty};
+use crate::lowered::{Inst, Operand, Ty};
 use crate::names::NONE;
 use crate::types::CastKind;
 use crate::types::ty::TyId;

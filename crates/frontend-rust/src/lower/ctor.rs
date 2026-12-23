@@ -10,7 +10,7 @@ use super::aggr::Repr;
 use super::direct::RESULT_SLOT;
 use super::func::Frame;
 use super::{LResult, Lower, Native, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, Term, Ty};
+use crate::lowered::{Inst, Operand, Term, Ty};
 use crate::names::NONE;
 use crate::types::layout::NULL_CARRIER;
 
@@ -47,7 +47,7 @@ impl Lower<'_> {
             return Err(super::LowerError::new(0, 0, UNSUPPORTED));
         };
         let variant = adts.variant_in(result, of);
-        self.constructor_of(crate::lowir::SYM_INST + i, variant)
+        self.constructor_of(crate::lowered::SYM_INST + i, variant)
     }
 
     /// Lowers the constructor of `variant` as procedure `sym`.

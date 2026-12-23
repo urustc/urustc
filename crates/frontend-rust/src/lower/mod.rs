@@ -104,7 +104,7 @@ pub use unit::{
 use std::collections::VecDeque;
 
 use crate::bodies::{Bodies, BodyKind};
-use crate::lowir::{
+use crate::lowered::{
     Block, CallSite, Function, Inst, Operand, Program, SYM_ABORT, SYM_MAIN, SYM_REM_F32,
     SYM_REM_F64, Sym, Term, Ty,
 };
@@ -247,7 +247,7 @@ struct Demand {
     soft: u64,
     /// Per memory kernel, whether the unit may call it
     /// ([`memkernel`]).
-    memory: [u8; crate::lowir::MEMORY_KERNELS.len()],
+    memory: [u8; crate::lowered::MEMORY_KERNELS.len()],
 }
 
 /// The lowering state: the program under construction, the worklist and
@@ -655,7 +655,7 @@ pub fn lower_crate(
         // A `main` defining an opaque result is its instance.
         let main = match mono.entry_main {
             NONE => def,
-            i => crate::lowir::SYM_INST + i,
+            i => crate::lowered::SYM_INST + i,
         };
         if main == def && lower.body_of[main as usize] == NONE && !k.imported.contains(main) {
             return Err(LowerError::new(0, 0, BAD_MAIN));
@@ -663,7 +663,7 @@ pub fn lower_crate(
         lower.demand_proc(main);
         // std's start function follows.
         if mono.entry_start != NONE {
-            lower.demand_proc(crate::lowir::SYM_INST + mono.entry_start);
+            lower.demand_proc(crate::lowered::SYM_INST + mono.entry_start);
         }
     }
     for def in roots {
@@ -743,18 +743,18 @@ impl Lower<'_> {
         let k = self.k;
         match sym {
             SYM_ABORT => self.declare_abort(),
-            crate::lowir::SYM_UNWIND_RESUME => self.declare_unwind_resume(),
+            crate::lowered::SYM_UNWIND_RESUME => self.declare_unwind_resume(),
             SYM_REM_F32 => self.remainder(Ty::F32),
             SYM_REM_F64 => self.remainder(Ty::F64),
-            glue if crate::lowir::is_glue(glue) => self.glue(glue - crate::lowir::SYM_DROP)?,
-            intrinsic if crate::lowir::is_intrinsic(intrinsic) => {
+            glue if crate::lowered::is_glue(glue) => self.glue(glue - crate::lowered::SYM_DROP)?,
+            intrinsic if crate::lowered::is_intrinsic(intrinsic) => {
                 self.intrinsic_procedure(intrinsic)?
             }
-            float if crate::lowir::is_float(float) => self.float_kernel(float),
-            memory if crate::lowir::is_memory(memory) => self.memory_kernel(memory),
-            soft if crate::lowir::is_soft(soft) => self.soft_kernel(soft),
-            shim if crate::lowir::is_virtual(shim) => {
-                let n = shim - crate::lowir::SYM_VIRTUAL;
+            float if crate::lowered::is_float(float) => self.float_kernel(float),
+            memory if crate::lowered::is_memory(memory) => self.memory_kernel(memory),
+            soft if crate::lowered::is_soft(soft) => self.soft_kernel(soft),
+            shim if crate::lowered::is_virtual(shim) => {
+                let n = shim - crate::lowered::SYM_VIRTUAL;
                 if self.objects.reified_of.contains_key(&n) {
                     self.reified_procedure(n)?;
                 } else {
@@ -764,20 +764,23 @@ impl Lower<'_> {
                     }
                 }
             }
-            closure if crate::lowir::is_closure(closure) => {
-                let at = self.closure_body[(closure - crate::lowir::SYM_CLOSURE) as usize];
+            closure if crate::lowered::is_closure(closure) => {
+                let at = self.closure_body[(closure - crate::lowered::SYM_CLOSURE) as usize];
                 self.body(at as usize)?;
             }
-            inst if crate::lowir::is_instance(inst) => {
-                let instance = mono.instances[(inst - crate::lowir::SYM_INST) as usize];
+            inst if crate::lowered::is_instance(inst) => {
+                let instance = mono.instances[(inst - crate::lowered::SYM_INST) as usize];
                 match instance.body {
-                    NONE if mono.adapters.contains_key(&(inst - crate::lowir::SYM_INST)) => {
-                        self.adapter_instance(inst - crate::lowir::SYM_INST)?;
+                    NONE if mono
+                        .adapters
+                        .contains_key(&(inst - crate::lowered::SYM_INST)) =>
+                    {
+                        self.adapter_instance(inst - crate::lowered::SYM_INST)?;
                     }
-                    NONE if self.is_library_instance(inst - crate::lowir::SYM_INST) => {
-                        self.library_instance(inst - crate::lowir::SYM_INST)?;
+                    NONE if self.is_library_instance(inst - crate::lowered::SYM_INST) => {
+                        self.library_instance(inst - crate::lowered::SYM_INST)?;
                     }
-                    NONE => self.constructor_instance(inst - crate::lowir::SYM_INST)?,
+                    NONE => self.constructor_instance(inst - crate::lowered::SYM_INST)?,
                     at => self.body(at as usize)?,
                 }
             }
@@ -844,33 +847,33 @@ impl Lower<'_> {
             self.demand_special(SYM_ABORT);
             return;
         }
-        if crate::lowir::is_intrinsic(def) {
+        if crate::lowered::is_intrinsic(def) {
             self.demand_intrinsic(def);
             return;
         }
-        if crate::lowir::is_float(def) {
+        if crate::lowered::is_float(def) {
             self.demand_float(def);
             return;
         }
-        if crate::lowir::is_memory(def) {
+        if crate::lowered::is_memory(def) {
             self.demand_memory(def);
             return;
         }
-        if crate::lowir::is_soft(def) {
+        if crate::lowered::is_soft(def) {
             self.demand_soft(def);
             return;
         }
         // A shim is queued when made (a reification shim a constant's
         // data names).
-        if crate::lowir::is_virtual(def) {
+        if crate::lowered::is_virtual(def) {
             return;
         }
         let seen = match def {
-            inst if crate::lowir::is_instance(inst) => {
-                &mut self.demand.instances[(inst - crate::lowir::SYM_INST) as usize]
+            inst if crate::lowered::is_instance(inst) => {
+                &mut self.demand.instances[(inst - crate::lowered::SYM_INST) as usize]
             }
-            closure if crate::lowir::is_closure(closure) => {
-                &mut self.demand.closures[(closure - crate::lowir::SYM_CLOSURE) as usize]
+            closure if crate::lowered::is_closure(closure) => {
+                &mut self.demand.closures[(closure - crate::lowered::SYM_CLOSURE) as usize]
             }
             def => &mut self.demand.procs[def as usize],
         };
@@ -883,11 +886,11 @@ impl Lower<'_> {
     /// Demands a custom destructor a glue procedure calls.
     fn demand_destructor(&mut self, def: u32) {
         let seen = match def {
-            inst if crate::lowir::is_instance(inst) => {
-                &mut self.demand.instances[(inst - crate::lowir::SYM_INST) as usize]
+            inst if crate::lowered::is_instance(inst) => {
+                &mut self.demand.instances[(inst - crate::lowered::SYM_INST) as usize]
             }
-            closure if crate::lowir::is_closure(closure) => {
-                &mut self.demand.closures[(closure - crate::lowir::SYM_CLOSURE) as usize]
+            closure if crate::lowered::is_closure(closure) => {
+                &mut self.demand.closures[(closure - crate::lowered::SYM_CLOSURE) as usize]
             }
             def => &mut self.demand.procs[def as usize],
         };
@@ -902,7 +905,7 @@ impl Lower<'_> {
         let seen = &mut self.demand.glue[recipe as usize];
         if !*seen {
             *seen = true;
-            let sym = crate::lowir::SYM_DROP + recipe;
+            let sym = crate::lowered::SYM_DROP + recipe;
             if deferred {
                 self.demand.deferred.push_back(sym);
             } else {
@@ -914,7 +917,7 @@ impl Lower<'_> {
     fn demand_special(&mut self, sym: Sym) {
         let seen = match sym {
             SYM_ABORT => &mut self.demand.abort,
-            crate::lowir::SYM_UNWIND_RESUME => &mut self.demand.unwind_resume,
+            crate::lowered::SYM_UNWIND_RESUME => &mut self.demand.unwind_resume,
             SYM_REM_F32 => &mut self.demand.rem32,
             _ => &mut self.demand.rem64,
         };
@@ -925,7 +928,7 @@ impl Lower<'_> {
             // already provides them.
             let declared = match sym {
                 SYM_ABORT => self.link_abort(),
-                crate::lowir::SYM_UNWIND_RESUME => self.link_resume(),
+                crate::lowered::SYM_UNWIND_RESUME => self.link_resume(),
                 _ => true,
             };
             if declared {
@@ -940,7 +943,7 @@ impl Lower<'_> {
         let at = self.p.types.len() as u32;
         self.p.types.push(Ty::Ptr);
         self.p.functions.push(Function {
-            sym: crate::lowir::SYM_UNWIND_RESUME,
+            sym: crate::lowered::SYM_UNWIND_RESUME,
             params: at,
             param_count: 1,
             slots: at + 1,
@@ -1015,10 +1018,10 @@ impl Lower<'_> {
         if self.mono.entry_start == NONE {
             return Err(LowerError::new(0, 0, UNSUPPORTED));
         }
-        let start = crate::lowir::SYM_INST + self.mono.entry_start;
+        let start = crate::lowered::SYM_INST + self.mono.entry_start;
         let sym = match self.mono.entry_main {
             NONE => entry.def,
-            i => crate::lowir::SYM_INST + i,
+            i => crate::lowered::SYM_INST + i,
         };
         self.begin();
         self.runtime_relocs();
@@ -1027,7 +1030,7 @@ impl Lower<'_> {
         let argc = self.temp();
         self.emit(Inst::Convert {
             dst: argc,
-            op: crate::lowir::ConvOp::Sext,
+            op: crate::lowered::ConvOp::Sext,
             to: Ty::I64,
             from: Ty::I32,
             a: Operand::Param(0),
@@ -1049,7 +1052,7 @@ impl Lower<'_> {
         let code = self.temp();
         self.emit(Inst::Convert {
             dst: code,
-            op: crate::lowir::ConvOp::Trunc,
+            op: crate::lowered::ConvOp::Trunc,
             to: Ty::I32,
             from: Ty::I64,
             a: Operand::Temp(status),

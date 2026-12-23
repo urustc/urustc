@@ -6,7 +6,7 @@
 
 use super::cmplib::Held;
 use super::{LResult, Lower, LowerError, UNSUPPORTED};
-use crate::lowir::{BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
+use crate::lowered::{BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
 use crate::names::NONE;
 use crate::types::CmpBody;
 use crate::types::ty::{TyId, TyKind};
@@ -71,7 +71,14 @@ impl Lower<'_> {
         let src = self.slot_addr(slots[2]);
         self.copy_obj(size, align, src, Operand::Param(0));
         self.terminate(Term::ReturnVoid);
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::Void, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            2,
+            Ty::Void,
+            false,
+            false,
+        );
         Ok(())
     }
 
@@ -96,7 +103,14 @@ impl Lower<'_> {
         let src = self.slot_addr(copy);
         self.copy_obj(size, align, src, Operand::Param(0));
         self.terminate(Term::ReturnVoid);
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::Void, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            2,
+            Ty::Void,
+            false,
+            false,
+        );
     }
 
     /// `Iter`'s `clone`: the receiver spilled and read back, the
@@ -118,7 +132,14 @@ impl Lower<'_> {
         let src = self.slot_addr(slots[1]);
         self.copy_obj(size, align, src, Operand::Param(0));
         self.terminate(Term::ReturnVoid);
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::Void, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            2,
+            Ty::Void,
+            false,
+            false,
+        );
     }
 
     /// `Clone::clone` of `Copy` type `t`: the receiver spilled and read
@@ -130,7 +151,14 @@ impl Lower<'_> {
             let first = self.p.types.len() as u32;
             self.p.types.push(Ty::Ptr);
             self.terminate(Term::ReturnVoid);
-            self.finish(crate::lowir::SYM_INST + i, first, 1, Ty::Void, false, false);
+            self.finish(
+                crate::lowered::SYM_INST + i,
+                first,
+                1,
+                Ty::Void,
+                false,
+                false,
+            );
             return Ok(());
         }
         let held = self.held(t)?;
@@ -167,7 +195,14 @@ impl Lower<'_> {
             Held::Obj(..) => (2, Ty::Void),
             Held::Scalar(ty) | Held::Abi(ty, ..) => (1, ty),
         };
-        self.finish(crate::lowir::SYM_INST + i, first, params, ret, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            params,
+            ret,
+            false,
+            false,
+        );
         Ok(())
     }
 
@@ -310,7 +345,7 @@ impl Lower<'_> {
         self.store(Ty::Ptr, Operand::Null, none_slot);
         let value = self.load(ret, none_slot);
         self.terminate(Term::Return { ty: ret, value });
-        self.finish(crate::lowir::SYM_INST + i, first, 1, ret, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 1, ret, false, false);
         Ok(())
     }
 

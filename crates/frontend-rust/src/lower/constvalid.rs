@@ -737,7 +737,7 @@ impl Lower<'_> {
             Some(w) if word.len() == 1 && w.offset == at + 8 && w.width() == 8 => w.meta(),
             _ => bits_of(&image.window(at + 8, 8)) as u64,
         };
-        let object = self.meta_ty(pointee) == crate::lowir::Ty::Ptr;
+        let object = self.meta_ty(pointee) == crate::lowered::Ty::Ptr;
         match object == self.table_type(meta).is_some() {
             true => Ok(meta),
             false if object => Err(INVALID_TABLE),

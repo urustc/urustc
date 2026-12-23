@@ -21,7 +21,7 @@
 
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, Pred, Term, Ty};
+use crate::lowered::{Inst, Operand, Pred, Term, Ty};
 use crate::names::NONE;
 use crate::names::library::{CMP_ORD, CMP_PARTIAL_EQ, CMP_PARTIAL_ORD};
 use crate::syntax::BinOp;
@@ -148,7 +148,14 @@ impl Lower<'_> {
                 self.begin();
                 let first = self.p.types.len() as u32;
                 self.terminate(Term::ReturnVoid);
-                self.finish(crate::lowir::SYM_INST + i, first, 0, Ty::Void, false, false);
+                self.finish(
+                    crate::lowered::SYM_INST + i,
+                    first,
+                    0,
+                    Ty::Void,
+                    false,
+                    false,
+                );
                 return Ok(());
             }
             let (held, first, slots) = self.begin_helper(input, 1)?;
@@ -183,13 +190,20 @@ impl Lower<'_> {
                 let src = self.slot_addr(value);
                 self.copy_obj(size, align, src, Operand::Param(0));
                 self.terminate(Term::ReturnVoid);
-                self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::Void, false, false);
+                self.finish(
+                    crate::lowered::SYM_INST + i,
+                    first,
+                    2,
+                    Ty::Void,
+                    false,
+                    false,
+                );
             }
             held => {
                 let ty = Self::passed(held);
                 let value = self.lib_call(callee, &[Operand::Temp(inner)], ty);
                 self.terminate(Term::Return { ty, value });
-                self.finish(crate::lowir::SYM_INST + i, first, 1, ty, false, false);
+                self.finish(crate::lowered::SYM_INST + i, first, 1, ty, false, false);
             }
         }
         Ok(())
@@ -280,7 +294,14 @@ impl Lower<'_> {
         self.copy_obj(size, align, src, Operand::Param(0));
         self.terminate(Term::ReturnVoid);
         self.panic_block();
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::Void, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            2,
+            Ty::Void,
+            false,
+            false,
+        );
         Ok(())
     }
 
@@ -473,7 +494,7 @@ impl Lower<'_> {
             .scalar_op(op, (t, vty, a), (t, vty, b))
             .ok_or_else(|| LowerError::new(0, 0, UNSUPPORTED))?;
         self.terminate(Term::Return { ty: Ty::I1, value });
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::I1, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 2, Ty::I1, false, false);
         Ok(())
     }
 
@@ -491,7 +512,14 @@ impl Lower<'_> {
         let slots = self.spill_ptrs(1);
         let (t, vty, a, b) = self.read_pair(t, slots)?;
         self.partial_cmp_tail((t, vty, a, b), (size, align))?;
-        self.finish(crate::lowir::SYM_INST + i, first, 3, Ty::Void, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            3,
+            Ty::Void,
+            false,
+            false,
+        );
         Ok(())
     }
 
@@ -536,7 +564,7 @@ impl Lower<'_> {
         let slots = self.spill_ptrs(0);
         let pair = self.read_pair(t, slots)?;
         self.cmp_tail(pair)?;
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::I8, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 2, Ty::I8, false, false);
         Ok(())
     }
 
@@ -678,7 +706,7 @@ impl Lower<'_> {
                 self.copy_obj(size, align, src, Operand::Param(0));
                 self.terminate(Term::ReturnVoid);
                 self.finish(
-                    crate::lowir::SYM_INST + i,
+                    crate::lowered::SYM_INST + i,
                     first,
                     count,
                     Ty::Void,
@@ -697,7 +725,7 @@ impl Lower<'_> {
                     value = self.load(ty, slot);
                 }
                 self.terminate(Term::Return { ty, value });
-                self.finish(crate::lowir::SYM_INST + i, first, count, ty, false, false);
+                self.finish(crate::lowered::SYM_INST + i, first, count, ty, false, false);
             }
         }
         Ok(())
@@ -716,7 +744,7 @@ impl Lower<'_> {
         let dst = self.temp();
         self.emit(Inst::Unary {
             dst,
-            op: crate::lowir::UnOp::Not,
+            op: crate::lowered::UnOp::Not,
             ty: Ty::I1,
             a: equal,
         });
@@ -724,7 +752,7 @@ impl Lower<'_> {
             ty: Ty::I1,
             value: Operand::Temp(dst),
         });
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::I1, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 2, Ty::I1, false, false);
         Ok(())
     }
 
@@ -808,7 +836,7 @@ impl Lower<'_> {
             ty: Ty::I1,
             value: Operand::Int(1),
         });
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::I1, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 2, Ty::I1, false, false);
         Ok(())
     }
 
@@ -872,7 +900,14 @@ impl Lower<'_> {
             Held::Obj(..) => (count + 1, Ty::Void),
             held => (count, Self::passed(held)),
         };
-        self.finish(crate::lowir::SYM_INST + i, first, params, ret, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            params,
+            ret,
+            false,
+            false,
+        );
     }
 
     /// The provided `min` or `max`: `cmp` decides; `Greater` gives `min`
@@ -963,9 +998,9 @@ impl Lower<'_> {
         self.return_held(held, slots[2], (&slots, drop));
         self.start(below);
         self.return_held(held, slots[1], (&slots, drop));
-        self.demand_special(crate::lowir::SYM_ABORT);
+        self.demand_special(crate::lowered::SYM_ABORT);
         self.start(abort);
-        let call = self.call_site(Operand::Sym(crate::lowir::SYM_ABORT), 0, u32::MAX, true);
+        let call = self.call_site(Operand::Sym(crate::lowered::SYM_ABORT), 0, u32::MAX, true);
         self.emit(Inst::Call {
             dst: 0,
             ret: Ty::Void,

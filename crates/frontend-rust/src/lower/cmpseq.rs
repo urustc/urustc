@@ -21,7 +21,7 @@
 
 use super::cmplib::Held;
 use super::{LResult, Lower, LowerError, UNSUPPORTED};
-use crate::lowir::{BinOp, Inst, Operand, Pred, Term, Ty};
+use crate::lowered::{BinOp, Inst, Operand, Pred, Term, Ty};
 use crate::names::library::{CMP_PARTIAL_EQ, CMP_PARTIAL_ORD};
 use crate::types::ty::{STR, TyId, TyKind, U8, USIZE};
 
@@ -87,7 +87,14 @@ impl Lower<'_> {
             Held::Obj(..) => (3, Ty::Void),
             held => (2, Self::passed(held)),
         };
-        self.finish(crate::lowir::SYM_INST + i, first, count, ret, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            count,
+            ret,
+            false,
+            false,
+        );
         Ok(())
     }
 
@@ -205,9 +212,9 @@ impl Lower<'_> {
 
     /// The abort block `label`.
     fn sequence_abort(&mut self, label: u32) {
-        self.demand_special(crate::lowir::SYM_ABORT);
+        self.demand_special(crate::lowered::SYM_ABORT);
         self.start(label);
-        let call = self.call_site(Operand::Sym(crate::lowir::SYM_ABORT), 0, u32::MAX, true);
+        let call = self.call_site(Operand::Sym(crate::lowered::SYM_ABORT), 0, u32::MAX, true);
         self.emit(Inst::Call {
             dst: 0,
             ret: Ty::Void,

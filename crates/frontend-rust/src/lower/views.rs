@@ -4,7 +4,7 @@
 
 use super::object::HEADER;
 use super::{Lower, UNSUPPORTED};
-use crate::lowir::{DataItem, Inst, Operand, TABLE, Ty};
+use crate::lowered::{DataItem, Inst, Operand, TABLE, Ty};
 use crate::types::ty::TyId;
 
 impl Lower<'_> {

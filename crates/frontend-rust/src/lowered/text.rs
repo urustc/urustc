@@ -52,7 +52,7 @@ pub fn write_program(program: &Program, out: &mut impl Write) -> io::Result<()> 
 }
 
 /// The LowIR names of a program's symbols as its text spells them, for
-/// the object bridge ([`crate::backend`]): `run` asks for each name it
+/// the object bridge ([`crate::lowered::convert`]): `run` asks for each name it
 /// states.
 pub fn with_names<R>(program: &Program, run: impl FnOnce(&mut Names<'_, '_>) -> R) -> R {
     let objects = Objects::of(program);
@@ -106,7 +106,7 @@ impl Names<'_, '_> {
     /// Whether defined procedure `sym` binds internally
     /// ([`Writer::internal_instance`], or an intrinsic procedure).
     pub fn binds_internally(&self, sym: Sym) -> bool {
-        self.0.internal_instance(sym) || crate::lowir::is_intrinsic(sym)
+        self.0.internal_instance(sym) || crate::lowered::is_intrinsic(sym)
     }
 }
 
@@ -241,13 +241,13 @@ impl<W: Write> Writer<'_, '_, W> {
     /// units that instantiate the same item never collide. Closure bodies
     /// and call adapters keep the default binding, as the reference prints.
     fn internal_instance(&self, sym: Sym) -> bool {
-        if !crate::lowir::is_instance(sym) {
+        if !crate::lowered::is_instance(sym) {
             return false;
         }
         let symbols = &self.p.symbols;
-        let (def, _) = symbols.instances[(sym - crate::lowir::SYM_INST) as usize];
-        let adapter = crate::lowir::ADAPTER_DEF..crate::lowir::ADAPTER_DEF + 3;
-        if crate::lowir::is_closure(def) || adapter.contains(&def) {
+        let (def, _) = symbols.instances[(sym - crate::lowered::SYM_INST) as usize];
+        let adapter = crate::lowered::ADAPTER_DEF..crate::lowered::ADAPTER_DEF + 3;
+        if crate::lowered::is_closure(def) || adapter.contains(&def) {
             return false;
         }
         !symbols.internal.is_empty() || symbols.imported.contains_key(&def)
@@ -262,10 +262,10 @@ impl<W: Write> Writer<'_, '_, W> {
         let symbols = &self.p.symbols;
         match sym {
             SYM_ABORT => self.push("@abort"),
-            crate::lowir::SYM_UNWIND_RESUME => self.push("@_Unwind_Resume"),
+            crate::lowered::SYM_UNWIND_RESUME => self.push("@_Unwind_Resume"),
             SYM_MAIN => self.push("@main"),
-            inst if crate::lowir::is_instance(inst) => {
-                let (def, index) = symbols.instances[(inst - crate::lowir::SYM_INST) as usize];
+            inst if crate::lowered::is_instance(inst) => {
+                let (def, index) = symbols.instances[(inst - crate::lowered::SYM_INST) as usize];
                 if let Some(name) = symbols.imported.get(&def) {
                     self.push("@");
                     self.push(name);
@@ -274,14 +274,14 @@ impl<W: Write> Writer<'_, '_, W> {
                     return;
                 }
                 self.internal();
-                if (crate::lowir::ADAPTER_DEF..crate::lowir::ADAPTER_DEF + 3).contains(&def) {
+                if (crate::lowered::ADAPTER_DEF..crate::lowered::ADAPTER_DEF + 3).contains(&def) {
                     self.push("closure.adapter.");
                     self.push(
-                        ["Fn", "FnMut", "FnOnce"][(def - crate::lowir::ADAPTER_DEF) as usize],
+                        ["Fn", "FnMut", "FnOnce"][(def - crate::lowered::ADAPTER_DEF) as usize],
                     );
-                } else if crate::lowir::is_closure(def) {
+                } else if crate::lowered::is_closure(def) {
                     self.push("closure.");
-                    let n = symbols.closures[(def - crate::lowir::SYM_CLOSURE) as usize];
+                    let n = symbols.closures[(def - crate::lowered::SYM_CLOSURE) as usize];
                     self.num(u128::from(n));
                 } else {
                     self.num(u128::from(def));
@@ -289,27 +289,27 @@ impl<W: Write> Writer<'_, '_, W> {
                 self.push(".i");
                 self.num(u128::from(index));
             }
-            closure if crate::lowir::is_closure(closure) => {
+            closure if crate::lowered::is_closure(closure) => {
                 self.internal();
                 self.push("closure.");
-                let n = symbols.closures[(closure - crate::lowir::SYM_CLOSURE) as usize];
+                let n = symbols.closures[(closure - crate::lowered::SYM_CLOSURE) as usize];
                 self.num(u128::from(n));
             }
-            glue if crate::lowir::is_glue(glue) => {
+            glue if crate::lowered::is_glue(glue) => {
                 self.internal();
                 self.push("drop.");
-                self.num(u128::from(glue - crate::lowir::SYM_DROP));
+                self.num(u128::from(glue - crate::lowered::SYM_DROP));
             }
-            shim if crate::lowir::is_virtual(shim) => {
-                let (shape, slot) = symbols.virtuals[(shim - crate::lowir::SYM_VIRTUAL) as usize];
+            shim if crate::lowered::is_virtual(shim) => {
+                let (shape, slot) = symbols.virtuals[(shim - crate::lowered::SYM_VIRTUAL) as usize];
                 self.internal();
-                if shape == crate::lowir::REIFIED {
+                if shape == crate::lowered::REIFIED {
                     self.push("reified.");
                     self.num(u128::from(slot));
                     return;
                 }
-                if shape >= crate::lowir::CALLABLE_TARGET {
-                    self.push(if shape == crate::lowir::CALLABLE_VIRTUAL {
+                if shape >= crate::lowered::CALLABLE_TARGET {
+                    self.push(if shape == crate::lowered::CALLABLE_VIRTUAL {
                         "callable.virtual."
                     } else {
                         "callable.target."
@@ -322,18 +322,18 @@ impl<W: Write> Writer<'_, '_, W> {
                 self.push(".");
                 self.num(u128::from(slot));
             }
-            intrinsic if crate::lowir::is_intrinsic(intrinsic) => {
+            intrinsic if crate::lowered::is_intrinsic(intrinsic) => {
                 let (name, number) =
-                    symbols.intrinsics[(intrinsic - crate::lowir::SYM_INTRINSIC) as usize];
+                    symbols.intrinsics[(intrinsic - crate::lowered::SYM_INTRINSIC) as usize];
                 self.internal();
                 self.push("intrinsic.");
                 self.push(name);
                 self.push(".t");
                 self.num(u128::from(number));
             }
-            float if crate::lowir::is_float(float) => {
+            float if crate::lowered::is_float(float) => {
                 let (_, name, ty, _) =
-                    crate::lowir::FLOAT_KERNELS[(float - crate::lowir::SYM_FLOAT) as usize];
+                    crate::lowered::FLOAT_KERNELS[(float - crate::lowered::SYM_FLOAT) as usize];
                 if name == "powi" {
                     self.internal();
                     self.push(if ty == Ty::F32 {
@@ -346,15 +346,18 @@ impl<W: Write> Writer<'_, '_, W> {
                     self.push(name);
                 }
             }
-            memory if crate::lowir::is_memory(memory) => {
+            memory if crate::lowered::is_memory(memory) => {
                 self.push("@");
                 self.push(
-                    crate::lowir::MEMORY_KERNELS[(memory - crate::lowir::SYM_MEMORY) as usize].0,
+                    crate::lowered::MEMORY_KERNELS[(memory - crate::lowered::SYM_MEMORY) as usize]
+                        .0,
                 );
             }
-            soft if crate::lowir::is_soft(soft) => {
+            soft if crate::lowered::is_soft(soft) => {
                 self.push("@");
-                self.push(crate::lowir::SOFT_KERNELS[(soft - crate::lowir::SYM_SOFT) as usize].0);
+                self.push(
+                    crate::lowered::SOFT_KERNELS[(soft - crate::lowered::SYM_SOFT) as usize].0,
+                );
             }
             def if let Some(name) = symbols.named.get(&def) => {
                 match self.objects.functions.get(&**name) {
@@ -431,10 +434,10 @@ impl<W: Write> Writer<'_, '_, W> {
 
     /// A data global's symbol: `@rg.data.N` by its place, or a vtable's
     /// `@rg.vtable.N` by its number (`id` the number with
-    /// [`crate::lowir::TABLE`] set, or its place).
+    /// [`crate::lowered::TABLE`] set, or its place).
     fn data(&mut self, id: u32) {
         let name = match self.p.globals.get(id as usize) {
-            Some(g) if g.table != u32::MAX => crate::lowir::TABLE + g.table,
+            Some(g) if g.table != u32::MAX => crate::lowered::TABLE + g.table,
             Some(g) if g.name != u32::MAX => {
                 let p = self.p;
                 let name = &p.symbols.globals[g.name as usize];
@@ -448,11 +451,11 @@ impl<W: Write> Writer<'_, '_, W> {
             _ => id,
         };
         self.internal();
-        match name & crate::lowir::TABLE {
+        match name & crate::lowered::TABLE {
             0 => self.push("data."),
             _ => self.push("vtable."),
         }
-        self.num(u128::from(name & !crate::lowir::TABLE));
+        self.num(u128::from(name & !crate::lowered::TABLE));
         self.settle();
     }
 
@@ -562,7 +565,7 @@ impl<W: Write> Writer<'_, '_, W> {
         }
         let internal = !f.declare
             && (self.internal_instance(f.sym)
-                || crate::lowir::is_intrinsic(f.sym)
+                || crate::lowered::is_intrinsic(f.sym)
                 || p.private_function(f));
         let (section, hints) = match f.declare {
             true => (None, 0),
@@ -1361,8 +1364,8 @@ fn pred_name(pred: Pred) -> &'static str {
 
 impl<W: Write> Writer<'_, '_, W> {
     /// An atomic operation.
-    fn atomic(&mut self, dst: u32, op: crate::lowir::AtomicOp) {
-        use crate::lowir::AtomicKind;
+    fn atomic(&mut self, dst: u32, op: crate::lowered::AtomicOp) {
+        use crate::lowered::AtomicKind;
         if op.kind != AtomicKind::Store {
             self.dst(dst);
         }

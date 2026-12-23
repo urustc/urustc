@@ -546,7 +546,7 @@ impl Walk<'_> {
         let item = self.typed.types.erase_regions(item);
         if let Some(body) = self.resumed_body(method, item) {
             let (i, frame) = self.generated_instance(None, body)?;
-            return Ok((crate::lowir::SYM_INST + i, frame));
+            return Ok((crate::lowered::SYM_INST + i, frame));
         }
         let resolved = self.resolve_member(item)?;
         let resolved = resolved.or_else(|| self.callable_item_member(method, item));
@@ -586,13 +586,13 @@ impl Walk<'_> {
         }
         let ident = self.id.erased(self.typed, resolved);
         if let Some(&i) = self.items.get(&ident) {
-            return Ok((crate::lowir::SYM_INST + i, None));
+            return Ok((crate::lowered::SYM_INST + i, None));
         }
         let i = self.out.instances.len() as u32;
         self.out.of_type.entry(resolved).or_insert(i);
         self.items.insert(ident, i);
         let (_, next) = self.reserve(def, targs, resolved)?;
-        Ok((crate::lowir::SYM_INST + i, next))
+        Ok((crate::lowered::SYM_INST + i, next))
     }
 
     /// Whether method `method`'s own where-clauses under its trait's

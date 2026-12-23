@@ -522,9 +522,9 @@ impl Lower<'_> {
     /// A target procedure: one with a body, a constructor, or one
     /// declared by its symbol (a foreign function, or an imported one).
     fn function_target(&mut self, def: u32) -> EResult<u32> {
-        if crate::lowir::is_instance(def)
-            || crate::lowir::is_closure(def)
-            || crate::lowir::is_intrinsic(def)
+        if crate::lowered::is_instance(def)
+            || crate::lowered::is_closure(def)
+            || crate::lowered::is_intrinsic(def)
         {
             return Ok(self.target(Target::Function(def)));
         }

@@ -35,7 +35,7 @@ use super::consteval::{EResult, OVERFLOW, SHIFT, Stop, Value, write};
 use super::data::Write;
 use super::func::Frame;
 use super::{LResult, UNSUPPORTED};
-use crate::lowir::{BinOp, ConvOp, Operand, Ty};
+use crate::lowered::{BinOp, ConvOp, Operand, Ty};
 use crate::types::compactlayout::Carrier;
 use crate::types::layout::INHABITED;
 use crate::types::ty::{self, TyId};
@@ -185,7 +185,7 @@ impl Lower<'_> {
     /// reading; derived `eq`, [`super::cmpderive`]), or `None` for
     /// another type or an unsupported tag.
     pub(super) fn discr_at(&mut self, t: TyId, ptr: Operand) -> Option<(Ty, Operand)> {
-        use crate::lowir::Inst;
+        use crate::lowered::Inst;
         let adts = &self.typed.adts;
         let adt = adts
             .of_ty(&self.typed.types, t)
@@ -229,7 +229,7 @@ impl Lower<'_> {
                 return Some((discr, self.resize(tag, false, discr, x)));
             }
             let expected = self.niche_operand(tag, carrier.start);
-            let is_unit = self.cmp(crate::lowir::Pred::Eq, tag, Operand::Temp(raw), expected);
+            let is_unit = self.cmp(crate::lowered::Pred::Eq, tag, Operand::Temp(raw), expected);
             // `payload + is_unit * (unit - payload)`, wrapping.
             let (unit, payload) = (first + (1 - carrier.payload), first + carrier.payload);
             let discrs = &self.typed.adts.discrs;
@@ -283,14 +283,14 @@ impl Lower<'_> {
             0 => self.bin(BinOp::Add, tag, at, Operand::Int(1)),
             p if p == carrier.others => at,
             _ => {
-                let after = self.cmp(crate::lowir::Pred::Uge, tag, at, payload);
+                let after = self.cmp(crate::lowered::Pred::Uge, tag, at, payload);
                 let after = self.resize(Ty::I64, false, tag, after);
                 self.bin(BinOp::Add, tag, at, after)
             }
         };
         // `payload ^ ((index ^ payload) & -(at < others))`.
         let others = self.p.int(u128::from(carrier.others));
-        let holds = self.cmp(crate::lowir::Pred::Ult, tag, at, others);
+        let holds = self.cmp(crate::lowered::Pred::Ult, tag, at, others);
         let holds = self.resize(Ty::I64, false, tag, holds);
         let every = self.bin(BinOp::Sub, tag, Operand::Int(0), holds);
         let apart = self.bin(BinOp::Xor, tag, index, payload);
@@ -397,7 +397,7 @@ impl Lower<'_> {
     /// tag: the optimizer turns a test of that form (`Less`, `is_le`, the
     /// `Option`'s `None`) into one comparison of the operands.
     pub(super) fn ordering(&mut self, ty: Ty, signed: bool, x: Operand, y: Operand) -> Operand {
-        use crate::lowir::Pred;
+        use crate::lowered::Pred;
         let (lt, gt) = if signed {
             (Pred::Lt, Pred::Gt)
         } else {

@@ -11,7 +11,6 @@
 
 mod ast_text;
 mod attr;
-mod backend;
 mod bodies;
 pub mod compile;
 pub mod configuration;
@@ -28,7 +27,7 @@ mod literal;
 mod literals;
 mod loans;
 mod lower;
-mod lowir;
+mod lowered;
 mod macros;
 pub mod metadata;
 mod monomorphization;

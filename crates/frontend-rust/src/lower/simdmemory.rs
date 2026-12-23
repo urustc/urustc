@@ -20,7 +20,7 @@ use super::func::Frame;
 use super::simdintrinsic::Lanes;
 use super::simdkernel::Lowered;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{BinOp, Inst, Operand, Pred, Term};
+use crate::lowered::{BinOp, Inst, Operand, Pred, Term};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -44,9 +44,9 @@ impl Lower<'_> {
                 let inputs = [(p, pointers), (o, offsets)];
                 self.lane_map(at, (pointers, t), &inputs, |this, l| {
                     let count =
-                        this.resize(offsets.ty, offsets.signed, crate::lowir::Ty::I64, l[1]);
+                        this.resize(offsets.ty, offsets.signed, crate::lowered::Ty::I64, l[1]);
                     let step = this.p.int(u128::from(size));
-                    let offset = this.bin(BinOp::Mul, crate::lowir::Ty::I64, count, step);
+                    let offset = this.bin(BinOp::Mul, crate::lowered::Ty::I64, count, step);
                     let dst = this.temp();
                     this.emit(Inst::Index {
                         dst,

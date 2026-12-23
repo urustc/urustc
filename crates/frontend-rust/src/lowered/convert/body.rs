@@ -8,7 +8,7 @@
 use super::Encoder;
 use super::records::{Literal as RawLiteral, NO_ID};
 use super::values::{self, Ctx, Encoded, op};
-use crate::lowir::{
+use crate::lowered::{
     AsmUse, Assembly, AtomicKind, AtomicOp, Block, Function, Inst, ObjAbi, Operand, Term, Ty,
 };
 
@@ -141,7 +141,7 @@ impl Scratch {
     /// (a label, an exception handler, a terminator's targets) and its
     /// temporaries after the `params` parameters in the order
     /// instructions define them. Returns the temporaries' count.
-    fn number(&mut self, p: &crate::lowir::Program, blocks: &[Block], params: u32) -> u32 {
+    fn number(&mut self, p: &crate::lowered::Program, blocks: &[Block], params: u32) -> u32 {
         self.epoch = self.epoch.wrapping_add(1);
         if self.epoch == 0 {
             self.temps.clear();

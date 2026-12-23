@@ -14,7 +14,7 @@ use super::aggr::{Addr, At};
 use super::func::Frame;
 use super::{LResult, Lower};
 use crate::bodies::{Place, ProjKind, Rvalue, StmtKind};
-use crate::lowir::{Inst, Operand};
+use crate::lowered::{Inst, Operand};
 use crate::names::node_key;
 
 impl Lower<'_> {

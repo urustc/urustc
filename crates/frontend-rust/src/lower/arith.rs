@@ -17,7 +17,7 @@ use super::func::Frame;
 use super::runtime::{Check, Panic};
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::literal::IntTy;
-use crate::lowir::{
+use crate::lowered::{
     BinOp, ConvOp, Inst, LitKind, Operand, Pred, SYM_REM_F32, SYM_REM_F64, Term, Ty,
 };
 use crate::syntax::BinOp as Op;
@@ -52,7 +52,7 @@ pub(super) enum Real {
 }
 
 impl Lower<'_> {
-    pub(super) fn unary_op(&mut self, op: crate::lowir::UnOp, ty: Ty, a: Operand) -> Operand {
+    pub(super) fn unary_op(&mut self, op: crate::lowered::UnOp, ty: Ty, a: Operand) -> Operand {
         let dst = self.temp();
         self.emit(Inst::Unary { dst, op, ty, a });
         Operand::Temp(dst)
@@ -111,7 +111,7 @@ impl Lower<'_> {
     /// The builtin unary operator on scalar `a` of type `t` (native
     /// `ty`): `-a` (with a signed integer's minimum check) or `!a`.
     pub(super) fn unary_scalar(&mut self, t: TyId, ty: Ty, a: Operand, negate: bool) -> Operand {
-        use crate::lowir::UnOp;
+        use crate::lowered::UnOp;
         match (negate, ty::as_int(t)) {
             (true, Some(int)) => {
                 if int.is_signed() && !self.wrapping {
@@ -136,7 +136,7 @@ impl Lower<'_> {
         operand: u32,
         node: u32,
     ) -> LResult<Option<Operand>> {
-        use crate::lowir::UnOp;
+        use crate::lowered::UnOp;
         let (_, ty, a) = self.input(frame, operand, node)?;
         let int = ty::as_int(t);
         Ok(Some(match (negate, int) {

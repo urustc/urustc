@@ -21,7 +21,7 @@
 use super::aggr::Repr;
 use super::direct::RESULT_SLOT;
 use super::{LResult, LowerError, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, Term, Ty};
+use crate::lowered::{Inst, Operand, Term, Ty};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -240,7 +240,7 @@ impl super::Lower<'_> {
         if let Some(pad) = pad {
             self.adapter_pad(pad, |this| this.adapter_drop(adapter, (owned, slots[0])))?;
         }
-        let sym = crate::lowir::SYM_INST + i;
+        let sym = crate::lowered::SYM_INST + i;
         self.finish(sym, first, count, ret.unwrap_or(Ty::Void), false, false);
         Ok(())
     }
@@ -248,11 +248,11 @@ impl super::Lower<'_> {
     /// The body a closure symbol (a concrete closure's or a generic
     /// closure instance's) lowers.
     fn closure_target_body(&self, sym: u32) -> Option<u32> {
-        if crate::lowir::is_closure(sym) {
-            let at = self.closure_body[(sym - crate::lowir::SYM_CLOSURE) as usize];
+        if crate::lowered::is_closure(sym) {
+            let at = self.closure_body[(sym - crate::lowered::SYM_CLOSURE) as usize];
             return (at != NONE).then_some(at);
         }
-        let i = sym.checked_sub(crate::lowir::SYM_INST)?;
+        let i = sym.checked_sub(crate::lowered::SYM_INST)?;
         let body = self.mono.instances.get(i as usize)?.body;
         (body != NONE).then_some(body)
     }

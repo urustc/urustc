@@ -9,7 +9,7 @@
 
 use super::func::Frame;
 use super::{LResult, Lower};
-use crate::lowir::Operand;
+use crate::lowered::Operand;
 use crate::metadata::marks::Within;
 use crate::metadata::{DeclKind, ROOT};
 use crate::names::{Crate, DefKind, NONE, PRIMITIVES, ScopeKind};

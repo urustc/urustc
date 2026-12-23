@@ -14,7 +14,7 @@ use super::aggr::Repr;
 use super::consteval::{EResult, Eval, POINTER_BYTES, Stop, Value};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, Ty};
+use crate::lowered::{Inst, Operand, Ty};
 use crate::names::{Crate, NONE};
 use crate::types::ty::{self, TyId, TyKind};
 

@@ -19,7 +19,7 @@
 
 use super::aggr::Repr;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, Term, Ty};
+use crate::lowered::{Inst, Operand, Term, Ty};
 use crate::types::ty::{self, TyId, TyKind};
 
 impl Lower<'_> {

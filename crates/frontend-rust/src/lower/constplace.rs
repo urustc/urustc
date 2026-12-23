@@ -218,7 +218,7 @@ impl Lower<'_> {
     /// tail's follows the fields before it at the alignment its vtable
     /// states ([`Lower::object_field`] at compile time).
     pub(super) fn field_place(&self, t: TyId, ordinal: u32, field: TyId, meta: u64) -> Option<u64> {
-        if self.typed.types.is_sized(field) || self.meta_ty(field) != crate::lowir::Ty::Ptr {
+        if self.typed.types.is_sized(field) || self.meta_ty(field) != crate::lowered::Ty::Ptr {
             return Some(self.typed.layouts.offset(t, ordinal));
         }
         let (_, align) = self.referent_shape(field, meta)?;

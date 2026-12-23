@@ -32,7 +32,7 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, Native};
-use crate::lowir::{Classes, ObjAbi, Ty};
+use crate::lowered::{Classes, ObjAbi, Ty};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 

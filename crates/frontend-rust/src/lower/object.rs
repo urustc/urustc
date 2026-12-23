@@ -43,7 +43,7 @@ use super::data::{Target, meta_table};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::Place;
-use crate::lowir::{
+use crate::lowered::{
     BinOp, ConvOp, DataItem, Global, Inst, Operand, Pred, SYM_INST, SYM_VIRTUAL, Sym, TABLE, Term,
     Ty, UnOp,
 };
@@ -699,10 +699,10 @@ impl Lower<'_> {
             return sym;
         }
         let sym = SYM_VIRTUAL + self.p.symbols.virtuals.len() as u32;
-        self.p
-            .symbols
-            .virtuals
-            .push((crate::lowir::CALLABLE_VIRTUAL, self.objects.callable_count));
+        self.p.symbols.virtuals.push((
+            crate::lowered::CALLABLE_VIRTUAL,
+            self.objects.callable_count,
+        ));
         self.objects.callable_count += 1;
         let slot = self.callable_slot_of(object, kind);
         self.objects.signatures.push((signature, slot));
@@ -782,7 +782,7 @@ impl Lower<'_> {
                     self.demand_glue(n, false);
                     self.p
                         .data
-                        .push(DataItem::Function(crate::lowir::SYM_DROP + n));
+                        .push(DataItem::Function(crate::lowered::SYM_DROP + n));
                 }
             }
             let layout = self.typed.layouts.get(t.concrete);
@@ -817,8 +817,8 @@ impl Lower<'_> {
                     sym => self.reified_slot(sym),
                 };
                 // (A provider-compiled method is its declaration, core.)
-                if (SYM_INST..crate::lowir::SYM_DROP).contains(&sym)
-                    || crate::lowir::is_closure(sym)
+                if (SYM_INST..crate::lowered::SYM_DROP).contains(&sym)
+                    || crate::lowered::is_closure(sym)
                     || self.body_of.get(sym as usize).is_some_and(|&at| at != NONE)
                     || self.mono.declared.contains_key(&sym)
                 {

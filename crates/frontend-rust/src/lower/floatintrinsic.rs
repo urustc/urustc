@@ -4,7 +4,7 @@
 //!
 //! - the rounding, square root, fused multiply-add, exponential,
 //!   logarithm, power and sine/cosine kernels call their C library
-//!   function ([`crate::lowir::FLOAT_KERNELS`]: `floorf64` calls
+//!   function ([`crate::lowered::FLOAT_KERNELS`]: `floorf64` calls
 //!   `floor`, `round_ties_even_f32` calls `roundevenf`), declared once
 //!   when first called under its linker name, which a compatible foreign
 //!   declaration (std's `cmath`, a program's own) shares;
@@ -22,7 +22,9 @@
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::literal::FloatTy;
-use crate::lowir::{BinOp, FLOAT_KERNELS, Inst, LitKind, Operand, Pred, SYM_FLOAT, Sym, Term, Ty};
+use crate::lowered::{
+    BinOp, FLOAT_KERNELS, Inst, LitKind, Operand, Pred, SYM_FLOAT, Sym, Term, Ty,
+};
 use crate::names::NONE;
 use crate::types::ty::{TyId, as_float};
 
@@ -136,7 +138,7 @@ impl Lower<'_> {
         self.p
             .types
             .extend(std::iter::repeat_n(ty, usize::from(arity)));
-        self.p.functions.push(crate::lowir::Function {
+        self.p.functions.push(crate::lowered::Function {
             sym,
             params: at,
             param_count: u32::from(arity),

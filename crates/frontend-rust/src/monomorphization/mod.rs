@@ -317,7 +317,7 @@ pub struct LibProc {
     pub body: crate::types::CmpBody,
     /// The procedures its body calls in order
     /// ([`crate::types::Typed::cmp_callees`]): an ordinary definition or
-    /// [`crate::lowir::SYM_INST`] plus an instance.
+    /// [`crate::lowered::SYM_INST`] plus an instance.
     pub callees: Vec<u32>,
     /// The drop recipe of a by-value helper's `Self` that needs drop (its
     /// unchosen inputs are dropped), else [`NONE`].
@@ -1899,13 +1899,13 @@ impl Walk<'_> {
             }
             let ident = self.id.erased(self.typed, erased);
             if let Some(&known) = self.items.get(&ident) {
-                lib.syms.push(crate::lowir::SYM_INST + known);
+                lib.syms.push(crate::lowered::SYM_INST + known);
                 continue;
             }
             self.items.insert(ident, self.out.instances.len() as u32);
             let (n, frame) = self.reserve(def, targs, erased)?;
             self.out.of_type.entry(erased).or_insert(n);
-            lib.syms.push(crate::lowir::SYM_INST + n);
+            lib.syms.push(crate::lowered::SYM_INST + n);
             match frame {
                 None if self.is_library_method(def) => return Ok(Some(self.library_frame(n)?)),
                 None => {}
@@ -2079,7 +2079,7 @@ impl Walk<'_> {
         let TyKind::Closure { targs, .. } = self.typed.types.kind(erased) else {
             unreachable!("erasure keeps a closure");
         };
-        let (_, frame) = self.reserve(crate::lowir::SYM_CLOSURE + id, targs, erased)?;
+        let (_, frame) = self.reserve(crate::lowered::SYM_CLOSURE + id, targs, erased)?;
         Ok((i, frame))
     }
 
@@ -2141,8 +2141,8 @@ impl Walk<'_> {
         }
         let mut next = None;
         let mut closure = match instance {
-            false => crate::lowir::SYM_CLOSURE + id,
-            true => crate::lowir::SYM_INST + self.out.of_value[&(v as u32)],
+            false => crate::lowered::SYM_CLOSURE + id,
+            true => crate::lowered::SYM_INST + self.out.of_value[&(v as u32)],
         };
         let erased = self.typed.types.erase_regions(subject);
         let i = match self.adapter_items.get(&(trait_kind, erased)) {
@@ -2151,7 +2151,7 @@ impl Walk<'_> {
                 let i = self.out.instances.len() as u32;
                 self.adapter_items.insert((trait_kind, erased), i);
                 self.out.instances.push(Instance {
-                    def: crate::lowir::ADAPTER_DEF + u32::from(trait_kind),
+                    def: crate::lowered::ADAPTER_DEF + u32::from(trait_kind),
                     body: NONE,
                     index: self.ordinary + i,
                     item: erased,
@@ -2169,7 +2169,7 @@ impl Walk<'_> {
                 // reserved: `callable-results/capture-generic-owned`).
                 if let Some(ty) = split {
                     let (second, frame) = self.closure_instance(None, id, ty, false)?;
-                    closure = crate::lowir::SYM_INST + second;
+                    closure = crate::lowered::SYM_INST + second;
                     next = frame;
                 }
                 self.out.adapters.insert(
@@ -2193,8 +2193,8 @@ impl Walk<'_> {
     /// The template body of `def` (a closure's for a closure symbol), or
     /// [`NONE`].
     fn template_of(&mut self, def: u32) -> LResult<u32> {
-        if crate::lowir::is_closure(def) {
-            return Ok(self.closure_body[(def - crate::lowir::SYM_CLOSURE) as usize]);
+        if crate::lowered::is_closure(def) {
+            return Ok(self.closure_body[(def - crate::lowered::SYM_CLOSURE) as usize]);
         }
         self.decoded(def)
     }
@@ -2238,8 +2238,8 @@ impl Walk<'_> {
         if template == NONE && member.is_none() {
             refuse_imported(self.k, def);
         }
-        let destroys = crate::lowir::is_closure(def)
-            && self.typed.is_async_drop(def - crate::lowir::SYM_CLOSURE);
+        let destroys = crate::lowered::is_closure(def)
+            && self.typed.is_async_drop(def - crate::lowered::SYM_CLOSURE);
         let mut partial = Vec::new();
         let body = match (template, member) {
             (NONE, None) => NONE,

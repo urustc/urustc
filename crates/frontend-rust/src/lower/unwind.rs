@@ -34,7 +34,7 @@ use super::runtime::Panic;
 use super::{LResult, Lower};
 use crate::bodies::{StmtKind, Term as BodyTerm};
 use crate::drops::Op;
-use crate::lowir::{Inst, Operand, Pred, SYM_UNWIND_RESUME, Term, Ty};
+use crate::lowered::{Inst, Operand, Pred, SYM_UNWIND_RESUME, Term, Ty};
 use crate::names::{FxMap, NONE};
 
 /// A block a drop group emits after its checks.

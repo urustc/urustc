@@ -4,11 +4,11 @@
 //! A literal's record depends on where the text would print it, because
 //! the backend's reader decides a number's width and kind from the type
 //! it is parsed against ([`Ctx`]); the records here are what that reader
-//! makes of the text [`crate::lowir::text`] writes, so both transports
+//! makes of the text [`crate::lowered::text`] writes, so both transports
 //! compile one program.
 
 use super::records::Literal;
-use crate::lowir::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp, VecOp};
+use crate::lowered::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp, VecOp};
 
 /// `CPPGM_VALUE_*`.
 pub const TEMP: u8 = 1;
@@ -364,7 +364,7 @@ mod tests {
     use super::{
         Ctx, FLOAT, INTEGER, classes, float_argument, integer, literal, object, tail_classes,
     };
-    use crate::lowir::{Classes, Lit, LitKind};
+    use crate::lowered::{Classes, Lit, LitKind};
     use crate::types::Bits;
 
     #[test]

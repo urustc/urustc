@@ -19,7 +19,7 @@
 use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, SYM_VIRTUAL, Ty};
+use crate::lowered::{Inst, Operand, SYM_VIRTUAL, Ty};
 use crate::names::NONE;
 use crate::types::ty::{self, TyKind};
 
@@ -106,12 +106,12 @@ impl Lower<'_> {
     /// caller.
     pub(super) fn tracks(&self, sym: u32) -> bool {
         if self.typed.callers.tracked.is_empty()
-            || crate::lowir::is_closure(sym)
-            || crate::lowir::is_intrinsic(sym)
+            || crate::lowered::is_closure(sym)
+            || crate::lowered::is_intrinsic(sym)
         {
             return false;
         }
-        if crate::lowir::is_virtual(sym) {
+        if crate::lowered::is_virtual(sym) {
             return self.objects.tracked.contains_key(&(sym - SYM_VIRTUAL));
         }
         self.typed.callers.tracked.contains_key(&self.sym_def(sym))
@@ -120,11 +120,11 @@ impl Lower<'_> {
     /// The definition of procedure `sym`: a definition, an instance or a
     /// tracked trait method's object shim.
     fn sym_def(&self, sym: u32) -> u32 {
-        if crate::lowir::is_virtual(sym) {
+        if crate::lowered::is_virtual(sym) {
             return self.objects.tracked[&(sym - SYM_VIRTUAL)];
         }
-        match crate::lowir::is_instance(sym) {
-            true => self.mono.instances[(sym - crate::lowir::SYM_INST) as usize].def,
+        match crate::lowered::is_instance(sym) {
+            true => self.mono.instances[(sym - crate::lowered::SYM_INST) as usize].def,
             false => sym,
         }
     }
@@ -173,12 +173,12 @@ impl Lower<'_> {
             return None;
         };
         let n = self.p.symbols.virtuals.len() as u32;
-        let sym = crate::lowir::SYM_VIRTUAL + n;
+        let sym = crate::lowered::SYM_VIRTUAL + n;
         let number = self.objects.reified.len() as u32;
         self.p
             .symbols
             .virtuals
-            .push((crate::lowir::REIFIED, number));
+            .push((crate::lowered::REIFIED, number));
         // Every virtual shim has its signature and depth entries: later
         // object and callable shims are numbered by these (std's
         // `catch_unwind` after `fn() = tracked`, an upstream graph
@@ -227,15 +227,15 @@ impl Lower<'_> {
         let dst = if ret == Ty::Void { 0 } else { self.temp() };
         self.emit(Inst::Call { dst, ret, call });
         self.terminate(match (noreturn, ret) {
-            (true, _) => crate::lowir::Term::Unreachable,
-            (false, Ty::Void) => crate::lowir::Term::ReturnVoid,
-            (false, ty) => crate::lowir::Term::Return {
+            (true, _) => crate::lowered::Term::Unreachable,
+            (false, Ty::Void) => crate::lowered::Term::ReturnVoid,
+            (false, ty) => crate::lowered::Term::Return {
                 ty,
                 value: Operand::Temp(dst),
             },
         });
         self.finish(
-            crate::lowir::SYM_VIRTUAL + n,
+            crate::lowered::SYM_VIRTUAL + n,
             first,
             count,
             ret,

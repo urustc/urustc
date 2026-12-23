@@ -17,7 +17,7 @@
 use super::func::Frame;
 use super::{LResult, Lower, Native, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind};
-use crate::lowir::{BinOp, Inst, Operand, Pred, Ty};
+use crate::lowered::{BinOp, Inst, Operand, Pred, Ty};
 use crate::names::NONE;
 use crate::types::layout::{GENERIC, NULL_CARRIER};
 use crate::types::ty::{self, TyId, TyKind};
@@ -984,12 +984,12 @@ impl Lower<'_> {
             slot: counter,
         });
         let (header, body, exit) = (self.label(), self.label(), self.label());
-        self.terminate(crate::lowir::Term::Jump(header));
+        self.terminate(crate::lowered::Term::Jump(header));
         self.start(header);
         let c = self.load(Ty::I64, counter);
         let bound = self.p.int(u128::from(len));
         let more = self.cmp(Pred::Ult, Ty::I64, c, bound);
-        self.terminate(crate::lowir::Term::Branch {
+        self.terminate(crate::lowered::Term::Branch {
             cond: more,
             then: body,
             els: exit,
@@ -1011,7 +1011,7 @@ impl Lower<'_> {
             value: next,
             slot: counter,
         });
-        self.terminate(crate::lowir::Term::Jump(header));
+        self.terminate(crate::lowered::Term::Jump(header));
         self.start(exit);
         Ok(slot)
     }

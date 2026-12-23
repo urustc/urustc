@@ -17,7 +17,7 @@ use super::unwind::Group;
 use super::{LResult, Lower};
 use crate::bodies::{Place, StmtKind};
 use crate::drops::{Op, Pointee, RecipeKind, Recipes};
-use crate::lowir::{BinOp, Inst, Operand, Pred, SYM_DROP, Term, Ty};
+use crate::lowered::{BinOp, Inst, Operand, Pred, SYM_DROP, Term, Ty};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -1064,7 +1064,7 @@ impl Lower<'_> {
     /// The destructor `method` of glue `n`'s aggregate: a generic impl's
     /// is the instance its recipe's identity selects.
     pub(super) fn destructor_of(&self, n: u32, method: u32) -> u32 {
-        (self.mono.drop_of.get(&n)).map_or(method, |&i| crate::lowir::SYM_INST + i)
+        (self.mono.drop_of.get(&n)).map_or(method, |&i| crate::lowered::SYM_INST + i)
     }
 
     /// The glue of a struct with an unsized tail, of type `ty`: its custom

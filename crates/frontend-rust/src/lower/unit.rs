@@ -16,7 +16,7 @@
 use std::fmt::Write;
 
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Function, Ty};
+use crate::lowered::{Function, Ty};
 use crate::names::{Crate, DefKind, NONE, PUBLIC, ScopeKind};
 use crate::types::ty::{self, TyKind};
 
@@ -46,7 +46,7 @@ pub struct Unit<'a> {
     /// macro hosts): `catch_unwind` installs a handler.
     pub unwind: bool,
     /// Whether the unit states its object's bindings
-    /// ([`crate::lowir::Program::object_view`]).
+    /// ([`crate::lowered::Program::object_view`]).
     pub object_view: bool,
     /// Whether integer arithmetic checks for overflow, as it does unless
     /// the command says `--overflow-checks=no` ([`super::arith`]).
@@ -574,7 +574,7 @@ impl Lower<'_> {
                 lower
                     .repr(t)
                     .ok_or_else(|| lower.def_error(def, UNSUPPORTED))?,
-                crate::lowir::Classes::UNSTATED,
+                crate::lowered::Classes::UNSTATED,
             )),
         };
         let first = self.p.types.len() as u32;

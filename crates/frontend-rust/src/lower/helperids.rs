@@ -19,7 +19,7 @@
 //! twice names one).
 
 use super::{Lower, Sym};
-use crate::lowir::{Inst, Operand, Term, Ty};
+use crate::lowered::{Inst, Operand, Term, Ty};
 use crate::names::{FxMap, NONE};
 use crate::types::ty::{List, Region, TyId, TyKind, Types};
 
@@ -87,11 +87,11 @@ impl Lower<'_> {
                 if let Some(x) = x {
                     self.helpers.reads.insert(x, k);
                 }
-                self.demand_intrinsic(crate::lowir::SYM_INTRINSIC + k);
+                self.demand_intrinsic(crate::lowered::SYM_INTRINSIC + k);
                 k
             }
         };
-        let sym = crate::lowir::SYM_INTRINSIC + k;
+        let sym = crate::lowered::SYM_INTRINSIC + k;
         self.p.args.extend_from_slice(&[dst, src]);
         let call = self.call_site(Operand::Sym(sym), 2, u32::MAX, false);
         self.emit(Inst::Call {
@@ -105,7 +105,8 @@ impl Lower<'_> {
     /// copies the object; raw memory lowering's are
     /// [`Lower::pa28_procedure`]'s.
     pub(super) fn intrinsic_procedure(&mut self, sym: Sym) -> super::LResult<()> {
-        let (size, align) = match self.helpers.procs[(sym - crate::lowir::SYM_INTRINSIC) as usize] {
+        let (size, align) = match self.helpers.procs[(sym - crate::lowered::SYM_INTRINSIC) as usize]
+        {
             Proc::SliceRead(size, align) => (size, align),
             proc => return self.pa28_procedure(sym, proc),
         };

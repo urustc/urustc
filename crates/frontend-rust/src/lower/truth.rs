@@ -10,7 +10,7 @@
 //! references do.
 
 use super::Lower;
-use crate::lowir::{ConvOp, Inst, Operand, Ty};
+use crate::lowered::{ConvOp, Inst, Operand, Ty};
 
 impl Lower<'_> {
     /// Adds `inst` to the current block, its access of a truth value in

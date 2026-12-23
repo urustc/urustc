@@ -12,7 +12,7 @@ use super::aggr::{Addr, At};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::literal::IntTy;
-use crate::lowir::{Operand, Ty};
+use crate::lowered::{Operand, Ty};
 use crate::types::CastKind;
 use crate::types::ty::{self, TyId, TyKind};
 

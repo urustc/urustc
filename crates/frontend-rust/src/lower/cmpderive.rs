@@ -14,7 +14,7 @@
 //! out, `{ self.f }`).
 
 use super::{LResult, Lower, LowerError, UNSUPPORTED};
-use crate::lowir::{Operand, Pred, Term, Ty};
+use crate::lowered::{Operand, Pred, Term, Ty};
 use crate::types::ty::{TyId, TyKind};
 
 /// One variant's compared fields: its discriminant (an enum's) and each
@@ -46,7 +46,7 @@ impl Lower<'_> {
         if !is_enum {
             let fields = groups.first().map_or(&[][..], |g| &g.fields[..]);
             self.struct_eq((a, b), (fields, packed), &mut callees);
-            self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::I1, false, false);
+            self.finish(crate::lowered::SYM_INST + i, first, 2, Ty::I1, false, false);
             return Ok(());
         }
         let differ = self.label();
@@ -78,7 +78,7 @@ impl Lower<'_> {
         self.return_bool(true);
         self.start(differ);
         self.return_bool(false);
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::I1, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 2, Ty::I1, false, false);
         Ok(())
     }
 
@@ -168,7 +168,7 @@ impl Lower<'_> {
             offset => {
                 let dst = self.temp();
                 let offset = self.p.int(u128::from(offset));
-                self.emit(crate::lowir::Inst::Index { dst, base, offset });
+                self.emit(crate::lowered::Inst::Index { dst, base, offset });
                 Operand::Temp(dst)
             }
         };

@@ -34,7 +34,7 @@ use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::literal::FloatTy;
-use crate::lowir::{BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
+use crate::lowered::{BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
 use crate::names::NONE;
 use crate::types::ty::{self, TyId, TyKind};
 

@@ -42,7 +42,7 @@ pub(super) const IMPORTED_VALUE: &str =
     "constant reads of imported statics without exported values are not implemented";
 use crate::bodies::{Block, Rvalue, StmtKind};
 use crate::lints::longeval;
-use crate::lowir::{DataItem, Global, Inst, Operand, Ty};
+use crate::lowered::{DataItem, Global, Inst, Operand, Ty};
 use crate::names::{FxMap, NONE};
 use crate::syntax::NodeId;
 use crate::types::layout::NULL_CARRIER;
@@ -1606,12 +1606,12 @@ impl Lower<'_> {
                 continue;
             };
             match self.data.targets.get(target as usize)? {
-                &Target::Function(sym) if crate::lowir::is_instance(sym) => {
-                    out.push(Event::Use(sym - crate::lowir::SYM_INST));
+                &Target::Function(sym) if crate::lowered::is_instance(sym) => {
+                    out.push(Event::Use(sym - crate::lowered::SYM_INST));
                 }
                 &Target::Function(sym) => {
-                    let at = match crate::lowir::is_closure(sym) {
-                        true => self.closure_body[(sym - crate::lowir::SYM_CLOSURE) as usize],
+                    let at = match crate::lowered::is_closure(sym) {
+                        true => self.closure_body[(sym - crate::lowered::SYM_CLOSURE) as usize],
                         false => self.body_of.get(sym as usize).copied().unwrap_or(NONE),
                     };
                     if let Some(&seg) = trace.body_seg.get(&at) {

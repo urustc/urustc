@@ -22,7 +22,7 @@
 
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, Native, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, Term, Ty};
+use crate::lowered::{Inst, Operand, Term, Ty};
 use crate::syntax::BinOp;
 use crate::types::ty::{self, TyKind};
 
@@ -84,7 +84,7 @@ impl Lower<'_> {
             let value = self.unary_scalar(lt, lty, a, index == OP_NEG);
             self.terminate(Term::Return { ty: lty, value });
             self.panic_block();
-            self.finish(crate::lowir::SYM_INST + i, first, 1, lty, false, false);
+            self.finish(crate::lowered::SYM_INST + i, first, 1, lty, false, false);
             return Ok(());
         }
         let &[_, rt] = params.as_slice() else {
@@ -125,7 +125,7 @@ impl Lower<'_> {
             .ok_or_else(unsupported)?;
         self.terminate(Term::Return { ty: lty, value });
         self.panic_block();
-        self.finish(crate::lowir::SYM_INST + i, first, 2, lty, false, false);
+        self.finish(crate::lowered::SYM_INST + i, first, 2, lty, false, false);
         Ok(())
     }
 
@@ -231,7 +231,14 @@ impl Lower<'_> {
         });
         self.terminate(Term::ReturnVoid);
         self.panic_block();
-        self.finish(crate::lowir::SYM_INST + i, first, 2, Ty::Void, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            2,
+            Ty::Void,
+            false,
+            false,
+        );
         Ok(())
     }
 
@@ -380,7 +387,14 @@ impl Lower<'_> {
             ty: Ty::I64,
             value: Operand::Temp(value),
         });
-        self.finish(crate::lowir::SYM_INST + i, first, 1, Ty::I64, false, false);
+        self.finish(
+            crate::lowered::SYM_INST + i,
+            first,
+            1,
+            Ty::I64,
+            false,
+            false,
+        );
         Ok(())
     }
 }

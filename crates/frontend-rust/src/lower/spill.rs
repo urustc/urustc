@@ -27,7 +27,7 @@ use super::Lower;
 use super::aggr::Repr;
 use super::func::Frame;
 use crate::bodies::{Rvalue, StmtKind, Term};
-use crate::lowir::{Inst, Operand};
+use crate::lowered::{Inst, Operand};
 use crate::names::NONE;
 use crate::types::Scalar;
 

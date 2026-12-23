@@ -11,7 +11,7 @@
 //! body's shared panic block.
 
 use super::{Lower, func::Frame};
-use crate::lowir::{Inst, Operand, SYM_ABORT, Term, Ty};
+use crate::lowered::{Inst, Operand, SYM_ABORT, Term, Ty};
 use crate::names::NONE;
 
 /// The runtime's panic functions, by [`Panic`]: core's language items.

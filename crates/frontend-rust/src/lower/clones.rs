@@ -11,7 +11,7 @@ use super::aggr::Repr;
 use super::cleanup::Step as Cleanup;
 use super::func::Frame;
 use super::{LResult, Lower};
-use crate::lowir::{Inst, Operand, Ty};
+use crate::lowered::{Inst, Operand, Ty};
 use crate::monomorphization::CloneLeaf;
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
@@ -219,7 +219,7 @@ impl Lower<'_> {
                 self.call_glue(recipe, ptr);
             }
             self.emit(Inst::EhEnd);
-            self.terminate(crate::lowir::Term::Jump(pad.target));
+            self.terminate(crate::lowered::Term::Jump(pad.target));
             self.eh_aborts(handler);
         }
     }

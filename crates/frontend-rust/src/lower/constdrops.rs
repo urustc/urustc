@@ -20,7 +20,7 @@ use super::consteval::{Base, CPlace, EResult, Eval, NO_LEN, Raw, Stop, Value, pu
 use super::data::{Permit, Target, Write};
 use crate::bodies::Place;
 use crate::drops::{Op, RecipeKind};
-use crate::lowir::is_instance;
+use crate::lowered::is_instance;
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -254,7 +254,7 @@ impl Lower<'_> {
     /// The body procedure symbol `sym` runs, or [`NONE`].
     pub(super) fn symbol_body(&self, sym: u32) -> u32 {
         match is_instance(sym) {
-            true => self.mono.instances[(sym - crate::lowir::SYM_INST) as usize].body,
+            true => self.mono.instances[(sym - crate::lowered::SYM_INST) as usize].body,
             false => self.body_of.get(sym as usize).copied().unwrap_or(NONE),
         }
     }

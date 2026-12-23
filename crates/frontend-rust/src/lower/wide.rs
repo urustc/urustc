@@ -22,7 +22,7 @@ use super::aggr::{Addr, At, align_at};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind};
-use crate::lowir::{BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
+use crate::lowered::{BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
 use crate::names::NONE;
 use crate::syntax::{LitId, LitValue};
 use crate::types::ty::{TyId, TyKind};

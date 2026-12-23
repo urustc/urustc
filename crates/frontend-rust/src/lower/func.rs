@@ -12,7 +12,7 @@ use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, Native, UNSUPPORTED, native};
 use crate::bodies::{BodyKind, Place, Role, Rvalue, StmtKind, Term as BodyTerm};
 use crate::literal::FloatTy;
-use crate::lowir::{CallSite, Classes, Inst, LitKind, Operand, Term, Ty};
+use crate::lowered::{CallSite, Classes, Inst, LitKind, Operand, Term, Ty};
 use crate::names::NONE;
 use crate::syntax::NodeId;
 use crate::types::ty::{self, TyId, TyKind};
@@ -28,7 +28,7 @@ pub struct Scratch {
     pub labels: u32,
     /// The shared panic block, once a check needs it.
     pub panic: u32,
-    pub slot_types: Vec<crate::lowir::Ty>,
+    pub slot_types: Vec<crate::lowered::Ty>,
     /// The descriptors of the object slots, in slot order.
     pub slot_objs: Vec<(u64, u32)>,
     /// The function's first block in the program.
@@ -304,8 +304,8 @@ impl Lower<'_> {
         self.panic_block();
         let noreturn = result == ty::NEVER;
         let sym = match self.mono.body_instance(at) {
-            Some(i) => crate::lowir::SYM_INST + i,
-            None if record.closure != NONE => crate::lowir::SYM_CLOSURE + record.closure,
+            Some(i) => crate::lowered::SYM_INST + i,
+            None if record.closure != NONE => crate::lowered::SYM_CLOSURE + record.closure,
             None => record.def,
         };
         self.state_result(sym, result, ret);
@@ -531,14 +531,14 @@ impl Lower<'_> {
     pub(super) fn record_fn_abi(
         &mut self,
         objs: u32,
-        ret: Option<crate::lowir::ObjAbi>,
+        ret: Option<crate::lowered::ObjAbi>,
         variadic: bool,
     ) {
         if self.p.abi_objs.len() as u32 == objs && ret.is_none() && !variadic {
             return;
         }
         let at = self.p.fn_abis.len() as u32;
-        self.p.fn_abis.push(crate::lowir::FnAbi {
+        self.p.fn_abis.push(crate::lowered::FnAbi {
             objs,
             ret,
             variadic,
@@ -1091,9 +1091,9 @@ impl Lower<'_> {
         if self.f.panic == NONE {
             return;
         }
-        self.demand_special(crate::lowir::SYM_ABORT);
+        self.demand_special(crate::lowered::SYM_ABORT);
         self.start(self.f.panic);
-        let call = self.call_site(Operand::Sym(crate::lowir::SYM_ABORT), 0, u32::MAX, true);
+        let call = self.call_site(Operand::Sym(crate::lowered::SYM_ABORT), 0, u32::MAX, true);
         self.emit(Inst::Call {
             dst: 0,
             ret: Ty::Void,
@@ -1301,7 +1301,7 @@ impl Lower<'_> {
                     Some(i) => i,
                     None => self.mono.of_type.get(&ty)?,
                 };
-                Some(crate::lowir::SYM_INST + i)
+                Some(crate::lowered::SYM_INST + i)
             }
             // An imported source-core function's use is its instance,
             // as is a source client's own constructor's; a library's is
@@ -1315,14 +1315,14 @@ impl Lower<'_> {
                         .get(&(at as u32))
                         .or_else(|| self.mono.of_type.get(&ty)) =>
             {
-                Some(crate::lowir::SYM_INST + i)
+                Some(crate::lowered::SYM_INST + i)
             }
             TyKind::FnItem { def, .. } => Some(def),
             // A closure reified to a function pointer.
             TyKind::Closure { id, targs, .. }
                 if targs == ty::List::EMPTY && self.closure_body[id as usize] != NONE =>
             {
-                Some(crate::lowir::SYM_CLOSURE + id)
+                Some(crate::lowered::SYM_CLOSURE + id)
             }
             TyKind::Closure { .. } => {
                 let i = self
@@ -1330,7 +1330,7 @@ impl Lower<'_> {
                     .of_value
                     .get(&(at as u32))
                     .or_else(|| self.mono.of_type.get(&ty))?;
-                Some(crate::lowir::SYM_INST + i)
+                Some(crate::lowered::SYM_INST + i)
             }
             _ => None,
         }
@@ -1376,10 +1376,10 @@ impl Lower<'_> {
 
     pub(super) fn demand_body(&mut self, frame: Frame, def: u32, node: u32) -> LResult<()> {
         // An intrinsic is queued once it is made.
-        if crate::lowir::is_intrinsic(def) {
+        if crate::lowered::is_intrinsic(def) {
             return Ok(());
         }
-        if crate::lowir::is_instance(def) || crate::lowir::is_closure(def) {
+        if crate::lowered::is_instance(def) || crate::lowered::is_closure(def) {
             self.demand_proc(def);
             return Ok(());
         }
@@ -1485,7 +1485,7 @@ impl Lower<'_> {
             .of_value
             .get(&(frame.values as u32 + callee))
             .filter(|&i| self.mono.adapters.contains_key(i))
-            .map(|&i| crate::lowir::SYM_INST + i);
+            .map(|&i| crate::lowered::SYM_INST + i);
         let closure = match self.typed.types.kind(callee_ty) {
             // (An async closure called through an ordinary callable bound
             // too: its own body gives another future.)
@@ -1494,14 +1494,14 @@ impl Lower<'_> {
             TyKind::Closure { id, targs, .. }
                 if targs == ty::List::EMPTY && self.closure_body[id as usize] != NONE =>
             {
-                Some(crate::lowir::SYM_CLOSURE + id)
+                Some(crate::lowered::SYM_CLOSURE + id)
             }
             // A generic closure's call names its instance.
             TyKind::Closure { .. } => {
                 let i = self.mono.of_value.get(&(frame.values as u32 + callee));
                 let i = i.or_else(|| self.mono.of_type.get(&callee_ty));
                 Some(
-                    crate::lowir::SYM_INST
+                    crate::lowered::SYM_INST
                         + *i.ok_or_else(|| self.error(frame, node, UNSUPPORTED))?,
                 )
             }
@@ -1636,7 +1636,7 @@ impl Lower<'_> {
         let variadic = conv.is_variadic();
         if ret_obj.is_some() || self.p.abi_objs.len() as u32 > objs || variadic {
             let tails = (tails, self.p.tail_classes.len() as u32);
-            let abi = crate::lowir::CallAbi {
+            let abi = crate::lowered::CallAbi {
                 ret: ret_obj,
                 objs,
                 variadic,

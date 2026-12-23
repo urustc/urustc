@@ -112,7 +112,7 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
     let program = super::lower_crate(k, &typed, &bodies, &unit, &promoted, &plan, instances)
         .map_err(located)?;
     let mut out = Vec::new();
-    crate::lowir::text::write_program(&program, &mut out).expect("in-memory output");
+    crate::lowered::text::write_program(&program, &mut out).expect("in-memory output");
     Ok(String::from_utf8(out).expect("LowIR is UTF-8"))
 }
 

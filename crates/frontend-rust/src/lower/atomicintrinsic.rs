@@ -34,7 +34,9 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Assembly, AtomicKind, AtomicOp, BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
+use crate::lowered::{
+    Assembly, AtomicKind, AtomicOp, BinOp, ConvOp, Inst, Operand, Pred, Term, Ty,
+};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 

@@ -28,7 +28,7 @@ use super::aggr::Repr;
 use super::func::Frame;
 use super::helperids::Proc;
 use super::{LResult, Lower, Sym, UNSUPPORTED};
-use crate::lowir::{AtomicKind, AtomicOp, BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
+use crate::lowered::{AtomicKind, AtomicOp, BinOp, ConvOp, Inst, Operand, Pred, Term, Ty};
 use crate::names::NONE;
 use crate::names::library::{
     ATOMIC_METHODS, PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_FNS, PTR_READ, PTR_READ_UNALIGNED,
@@ -82,7 +82,7 @@ impl Lower<'_> {
 
     /// Demands intrinsic `sym` once; an atomic method's abort first.
     pub(super) fn demand_intrinsic(&mut self, sym: Sym) {
-        let k = (sym - crate::lowir::SYM_INTRINSIC) as usize;
+        let k = (sym - crate::lowered::SYM_INTRINSIC) as usize;
         if self.demand.intrinsics.len() <= k {
             self.demand.intrinsics.resize(k + 1, false);
         }
@@ -92,7 +92,7 @@ impl Lower<'_> {
         self.p.symbols.intrinsics[k].1 = self.helpers.demanded;
         self.helpers.demanded += 1;
         if matches!(self.helpers.procs[k], Proc::Atomic(_)) {
-            self.demand_special(crate::lowir::SYM_ABORT);
+            self.demand_special(crate::lowered::SYM_ABORT);
         }
         self.demand.queue.push_back(sym);
     }
@@ -123,7 +123,7 @@ impl Lower<'_> {
                 k
             }
         };
-        Some(crate::lowir::SYM_INTRINSIC + k)
+        Some(crate::lowered::SYM_INTRINSIC + k)
     }
 
     /// A direct `read_volatile` or `write_volatile` call of a scalar: the

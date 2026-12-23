@@ -17,7 +17,7 @@ use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::isa::llvmx86::{self, Bind, WHOLE};
-use crate::lowir::{
+use crate::lowered::{
     AsmOperand, AsmPiece, AsmRegs, Assembly, BinOp, ConvOp, InlineAsm, Inst, Operand, Ty,
 };
 use crate::names::NONE;
@@ -425,7 +425,7 @@ impl Lower<'_> {
             return first;
         }
         let blocks = &self.p.blocks[self.f.blocks as usize..];
-        let holds = |block: &&crate::lowir::Block| block.first as usize <= at;
+        let holds = |block: &&crate::lowered::Block| block.first as usize <= at;
         let start = blocks.iter().filter(holds).map(|block| block.first).max();
         start.map_or(first, |start| start as usize)
     }

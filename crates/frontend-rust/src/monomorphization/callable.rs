@@ -48,10 +48,10 @@ impl Walk<'_> {
                 }
                 if self.ordinary_closure(id, targs) {
                     let at = self.closure_body[id as usize];
-                    return Ok((crate::lowir::SYM_CLOSURE + id, self.ordinary_frame(at)));
+                    return Ok((crate::lowered::SYM_CLOSURE + id, self.ordinary_frame(at)));
                 }
                 let (i, frame) = self.closure_instance(None, id, concrete, false)?;
-                Ok((crate::lowir::SYM_INST + i, frame))
+                Ok((crate::lowered::SYM_INST + i, frame))
             }
             TyKind::Closure { id, targs, .. } => {
                 if self.ordinary_closure(id, targs) {
@@ -87,16 +87,16 @@ impl Walk<'_> {
         }
         let erased = self.typed.types.erase_regions(concrete);
         if let Some(&i) = self.adapter_items.get(&(INDIRECT_ONCE, erased)) {
-            return Ok((crate::lowir::SYM_INST + i, None));
+            return Ok((crate::lowered::SYM_INST + i, None));
         }
         let (closure, frame) = match self.ordinary_closure(id, targs) {
             true => (
-                crate::lowir::SYM_CLOSURE + id,
+                crate::lowered::SYM_CLOSURE + id,
                 self.ordinary_frame(self.closure_body[id as usize]),
             ),
             false => {
                 let (i, frame) = self.closure_instance(None, id, concrete, false)?;
-                (crate::lowir::SYM_INST + i, frame)
+                (crate::lowered::SYM_INST + i, frame)
             }
         };
         if self.out.instances.len() >= self.bounds.instances {
@@ -108,7 +108,7 @@ impl Walk<'_> {
         };
         let i = self.out.instances.len() as u32;
         self.adapter_items.insert((INDIRECT_ONCE, erased), i);
-        let def = crate::lowir::ADAPTER_DEF + 2;
+        let def = crate::lowered::ADAPTER_DEF + 2;
         self.out.instances.push(super::Instance {
             def,
             body: NONE,
@@ -125,7 +125,7 @@ impl Walk<'_> {
             indirect: true,
         };
         self.out.adapters.insert(i, adapter);
-        Ok((crate::lowir::SYM_INST + i, frame))
+        Ok((crate::lowered::SYM_INST + i, frame))
     }
 
     /// Whether closure `id` under `targs` is its ordinary body, as a call
@@ -179,7 +179,7 @@ impl Walk<'_> {
     fn adapter(&mut self, subject: TyId, kind: u8, split: bool) -> LResult<(u32, Option<Frame>)> {
         let erased = self.typed.types.erase_regions(subject);
         if let Some(&i) = self.adapter_items.get(&(kind, erased)) {
-            return Ok((crate::lowir::SYM_INST + i, None));
+            return Ok((crate::lowered::SYM_INST + i, None));
         }
         let (mut closure, mut depth) = (erased, 0u32);
         while let TyKind::Reference { referent, .. } = self.typed.types.kind(closure) {
@@ -191,13 +191,13 @@ impl Walk<'_> {
         };
         let (closure, frame) = match self.ordinary_closure(id, targs) {
             true => (
-                crate::lowir::SYM_CLOSURE + id,
+                crate::lowered::SYM_CLOSURE + id,
                 self.ordinary_frame(self.closure_body[id as usize]),
             ),
             false if split => (closure, None),
             false => {
                 let (i, frame) = self.closure_instance(None, id, closure, false)?;
-                (crate::lowir::SYM_INST + i, frame)
+                (crate::lowered::SYM_INST + i, frame)
             }
         };
         if self.out.instances.len() >= self.bounds.instances {
@@ -206,7 +206,7 @@ impl Walk<'_> {
         let i = self.out.instances.len() as u32;
         if split {
             self.out.instances.push(super::Instance {
-                def: crate::lowir::ADAPTER_DEF + u32::from(kind),
+                def: crate::lowered::ADAPTER_DEF + u32::from(kind),
                 body: NONE,
                 index: self.ordinary + i,
                 item: erased,
@@ -214,7 +214,7 @@ impl Walk<'_> {
             });
             self.adapter_items.insert((kind, erased), i);
             let (second, frame) = self.closure_instance(None, id, closure, true)?;
-            let closure = crate::lowir::SYM_INST + second;
+            let closure = crate::lowered::SYM_INST + second;
             self.out.adapters.insert(
                 i,
                 super::Adapter {
@@ -226,10 +226,10 @@ impl Walk<'_> {
                     indirect: false,
                 },
             );
-            return Ok((crate::lowir::SYM_INST + i, frame));
+            return Ok((crate::lowered::SYM_INST + i, frame));
         }
         self.adapter_items.insert((kind, erased), i);
-        let def = crate::lowir::ADAPTER_DEF + u32::from(kind);
+        let def = crate::lowered::ADAPTER_DEF + u32::from(kind);
         self.out.instances.push(super::Instance {
             def,
             body: NONE,
@@ -248,7 +248,7 @@ impl Walk<'_> {
                 indirect: false,
             },
         );
-        Ok((crate::lowir::SYM_INST + i, frame))
+        Ok((crate::lowered::SYM_INST + i, frame))
     }
 
     /// States the normal form of closure type `ty`'s environment field

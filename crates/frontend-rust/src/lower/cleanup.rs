@@ -27,7 +27,7 @@ use super::unwind::Group;
 use super::{LResult, Lower};
 use crate::bodies::{Block, Place, StmtKind, Term as BodyTerm};
 use crate::drops::Op;
-use crate::lowir::{Inst, Operand, Term, Ty};
+use crate::lowered::{Inst, Operand, Term, Ty};
 use crate::names::{FxMap, NONE};
 use crate::types::ty::TyId;
 

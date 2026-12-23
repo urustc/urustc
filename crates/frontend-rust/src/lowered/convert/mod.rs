@@ -2,7 +2,7 @@
 //! `urc-lowir`, with no text between ([`typed`] builds them).
 //!
 //! The records are the ones the LowIR reader makes of the text
-//! [`crate::lowir::text`] writes, stated in that text's order: symbols
+//! [`crate::lowered::text`] writes, stated in that text's order: symbols
 //! are named at their first mention, signatures at each header and each
 //! indirect call, blocks at their first label or use, temporaries where
 //! they are defined and literals where they are used. Both paths
@@ -14,8 +14,8 @@ mod records;
 mod typed;
 mod values;
 
-use crate::lowir::text::{self, Names};
-use crate::lowir::{DataItem, Function, Global, ObjAbi, Operand, ParamFact, Program, Sym, Ty};
+use crate::lowered::text::{self, Names};
+use crate::lowered::{DataItem, Function, Global, ObjAbi, Operand, ParamFact, Program, Sym, Ty};
 use crate::names::FxMap;
 use records::NO_ID;
 use typed::Module;

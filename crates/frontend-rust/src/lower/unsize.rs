@@ -10,7 +10,7 @@
 use super::aggr::{Addr, At, Repr};
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Operand, Ty};
+use crate::lowered::{Operand, Ty};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 

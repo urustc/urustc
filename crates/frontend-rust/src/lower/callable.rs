@@ -13,7 +13,7 @@
 
 use super::aggr::Repr;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowir::{Inst, Operand, SYM_VIRTUAL, Sym, Term, Ty};
+use crate::lowered::{Inst, Operand, SYM_VIRTUAL, Sym, Term, Ty};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -51,7 +51,7 @@ impl Lower<'_> {
         self.p
             .symbols
             .virtuals
-            .push((crate::lowir::CALLABLE_TARGET, number));
+            .push((crate::lowered::CALLABLE_TARGET, number));
         // A source core's slot application is the rust-call argument
         // tuple's, its result the slot's.
         self.objects.signatures.push((sig, output));
@@ -161,10 +161,10 @@ impl Lower<'_> {
                 if targs == crate::types::ty::List::EMPTY
                     && self.closure_body[id as usize] != NONE =>
             {
-                crate::lowir::SYM_CLOSURE + id
+                crate::lowered::SYM_CLOSURE + id
             }
             TyKind::FnItem { .. } | TyKind::Closure { .. } => {
-                crate::lowir::SYM_INST + *self.mono.of_type.get(&concrete)?
+                crate::lowered::SYM_INST + *self.mono.of_type.get(&concrete)?
             }
             _ => return None,
         };
