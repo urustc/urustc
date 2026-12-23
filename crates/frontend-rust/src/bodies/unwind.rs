@@ -13,10 +13,11 @@
 //! ([`Term::Resume`], allocated at the first edge). An edge without
 //! anything to destroy goes to the resume block itself.
 //!
-//! In a hosted unit a chain destroys only what it has before the chain
-//! of an edge that leads straight to its own, and goes on there
-//! ([`Builder::share_chain`]): an array of `n` calls has `n` places to
-//! destroy, not `n` lists of them.
+//! In a hosted unit the chains share their ends: an edge's goes on in the
+//! chain of the last edge every way here passes, from the first place that
+//! both destroy and nothing changed since ([`Builder::share_chain`]). A
+//! body's cleanup so grows with its owned values, not with its calls times
+//! them.
 //!
 //! Under `--panic=abort` only a call that can carry a foreign unwind has
 //! an edge: of a foreign function or through a function pointer with an
@@ -28,7 +29,7 @@
 use super::build::Builder;
 use super::extended::Entry;
 use super::{Block, Place, StmtKind, Term};
-use crate::names::NONE;
+use crate::names::{FxMap, NONE};
 use crate::syntax::NodeId;
 use crate::types::ty::{TyId, TyKind};
 
@@ -44,35 +45,155 @@ pub enum Edges {
     Unwind,
 }
 
-/// An unwind edge of the body being built: its block, its chain's own
-/// places, `first..end` in [`Builder::chain_places`], the block of the
-/// edge whose chain comes after them (or [`NONE`]), and the chain's block
-/// once built.
+/// An unwind edge of the body being built.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Edge {
     block: u32,
-    first: u32,
-    end: u32,
-    rest: u32,
+    /// Its chain's first link, or [`NONE`].
     chain: u32,
+    /// How many of the body's statements come before it.
+    stmts: u32,
+    /// The last edge every way to this one passes, or [`NONE`], how many it
+    /// passes, and one of them further back ([`Chains::common`]).
+    before: u32,
+    depth: u32,
+    jump: u32,
 }
 
-/// The chain of the edge built last.
-#[derive(Debug)]
-pub(super) struct LastChain {
-    /// What it destroys, last first, each place with the block of the
-    /// edge whose chain begins with it (or [`NONE`]).
-    places: Vec<(Place, u32)>,
-    /// Where the edge goes without an unwind.
+/// A place a cleanup chain destroys and the chain after it.
+#[derive(Clone, Copy, Debug)]
+struct Link {
+    place: Place,
     next: u32,
+    /// The chain's length from here.
+    length: u32,
+    /// Whether the chain's block ends before it: an edge leads here, or
+    /// several places go on here.
+    begins: bool,
+    /// Whether another link goes on here.
+    entered: bool,
+    /// The block it begins once built, or [`NONE`].
+    block: u32,
 }
 
-impl Default for LastChain {
-    fn default() -> LastChain {
-        LastChain {
-            places: Vec::new(),
-            next: NONE,
+/// The unwind edges of the body being built and their chains.
+#[derive(Debug, Default)]
+pub(super) struct Chains {
+    edges: Vec<Edge>,
+    links: Vec<Link>,
+    /// Per block, the last edge every way to it known so far passes, or
+    /// [`NONE`].
+    anchors: Vec<u32>,
+    /// What the edge being built destroys, innermost first.
+    places: Vec<Place>,
+    /// Per owner, the statement that last changed its initialization, of
+    /// the first `scanned`.
+    changed: FxMap<Place, u32>,
+    scanned: u32,
+}
+
+impl Chains {
+    pub(super) fn clear(&mut self) {
+        self.edges.clear();
+        self.links.clear();
+        self.anchors.clear();
+        self.changed.clear();
+        self.scanned = 0;
+    }
+
+    /// Counts a new block.
+    pub(super) fn block(&mut self) {
+        self.anchors.push(NONE);
+    }
+
+    /// Records a way to `block` from block `from` (or [`NONE`], an unknown
+    /// one), the `first` or another.
+    pub(super) fn enter(&mut self, block: u32, from: u32, first: bool) {
+        let here = match from {
+            NONE => NONE,
+            from => self.anchors[from as usize],
+        };
+        let known = self.anchors[block as usize];
+        self.anchors[block as usize] = match first {
+            true => here,
+            false => self.common(known, here),
+        };
+    }
+
+    /// The last edge that both `a` and `b` are or pass.
+    fn common(&self, mut a: u32, mut b: u32) -> u32 {
+        let depth = |e: u32| self.edges.get(e as usize).map_or(0, |e| e.depth);
+        while a != b {
+            if depth(a) < depth(b) {
+                std::mem::swap(&mut a, &mut b);
+            }
+            // (Edges of one depth jump equally far.)
+            let from = self.edges[a as usize];
+            if depth(a) > depth(b) {
+                let far = depth(from.jump) >= depth(b);
+                a = if far { from.jump } else { from.before };
+            } else {
+                let to = self.edges[b as usize];
+                (a, b) = match from.jump == to.jump {
+                    true => (from.before, to.before),
+                    false => (from.jump, to.jump),
+                };
+            }
         }
+        a
+    }
+
+    /// Adds an edge from `block` with `chain`, after `stmts` statements;
+    /// the ways to its next block pass it.
+    fn edge(&mut self, block: u32, next: u32, chain: u32, stmts: u32) {
+        let before = self.anchors[block as usize];
+        let of = |e: u32| {
+            self.edges
+                .get(e as usize)
+                .map_or((0, NONE), |e| (e.depth, e.jump))
+        };
+        let (depth, jump) = of(before);
+        let (middle, far) = of(jump);
+        let jump = match depth - middle == middle - of(far).0 && before != NONE {
+            true => far,
+            false => before,
+        };
+        self.anchors[next as usize] = self.edges.len() as u32;
+        self.edges.push(Edge {
+            block,
+            chain,
+            stmts,
+            before,
+            depth: depth + 1,
+            jump,
+        });
+    }
+
+    /// The chain that destroys the places, but the last ones, which `rest`
+    /// destroys.
+    fn link(&mut self, own: usize, rest: u32) -> u32 {
+        let mut chain = rest;
+        for i in (0..own).rev() {
+            let mut length = 1;
+            if chain != NONE {
+                let next = &mut self.links[chain as usize];
+                next.begins |= std::mem::replace(&mut next.entered, true);
+                length += next.length;
+            }
+            self.links.push(Link {
+                place: self.places[i],
+                next: chain,
+                length,
+                begins: false,
+                entered: false,
+                block: NONE,
+            });
+            chain = self.links.len() as u32 - 1;
+        }
+        if chain != NONE {
+            self.links[chain as usize].begins = true;
+        }
+        chain
     }
 }
 
@@ -189,88 +310,85 @@ impl Builder<'_> {
         }
         let resume = self.resume;
         let next = self.alloc_block();
-        let first = self.chain_places.len() as u32;
+        self.chains.places.clear();
         self.chain_of(keep);
-        let mut edge = Edge {
-            block: self.cursor,
-            first,
-            end: self.chain_places.len() as u32,
-            rest: NONE,
-            chain: NONE,
+        let (own, rest) = match self.k.hosted && self.typed.layouts.source {
+            true => self.share_chain(),
+            false => (self.chains.places.len(), NONE),
         };
-        if self.k.hosted && self.typed.layouts.source {
-            self.share_chain(&mut edge, next);
-        }
-        self.edges_built.push(edge);
-        let (cleanup, resume) = (resume, resume);
+        let chain = self.chains.link(own, rest);
+        let block = self.cursor;
         let term = match split {
             false => Term::Unwind {
                 next,
-                cleanup,
+                cleanup: resume,
                 resume,
             },
             true => Term::Cleanup {
                 next,
-                cleanup,
+                cleanup: resume,
                 resume,
             },
         };
         self.terminate(term, source);
+        let stmts = self.out.stmts.len() as u32;
+        self.chains.edge(block, next, chain, stmts);
         self.switch_to(next, source);
     }
 
-    /// Leaves `edge`, which returns to block `next`, the places its chain
-    /// destroys before the longest chain of an earlier edge it can go on
-    /// in: one that destroys the same places, none of them stored to,
-    /// moved out of or destroyed since. The edge before must lead straight
-    /// here, so that what is initialized at either is.
-    fn share_chain(&mut self, edge: &mut Edge, next: u32) {
-        let mut last = std::mem::take(&mut self.last_chain);
-        let first = edge.first as usize;
-        let mut kept = 0;
-        if last.next == edge.block {
-            let changed = self.changed_since(edge.block);
-            let places = self.chain_places[first..].iter().rev();
-            kept = (last.places.iter().zip(places))
-                .take_while(|((a, _), b)| a == *b && !changed.contains(a))
-                .count();
-            while kept > 0 && last.places[kept - 1].1 == NONE {
-                kept -= 1;
+    /// How many of the current edge's places its chain destroys itself, and
+    /// the chain that destroys the others: the longest end of the chain of
+    /// the last edge every way here passes that destroys the same places,
+    /// none of them stored to, moved out of or destroyed since. What is
+    /// initialized at either edge is so the same.
+    fn share_chain(&mut self) -> (usize, u32) {
+        let count = self.chains.places.len();
+        let anchor = self.chains.anchors[self.cursor as usize];
+        let Some(&Edge { chain, stmts, .. }) = self.chains.edges.get(anchor as usize) else {
+            return (count, NONE);
+        };
+        if count == 0 || chain == NONE {
+            return (count, NONE);
+        }
+        self.scan_changes(stmts);
+        let chains = &self.chains;
+        let mut at = chain;
+        while chains.links[at as usize].length as usize > count {
+            at = chains.links[at as usize].next;
+        }
+        let first = count - chains.links[at as usize].length as usize;
+        let (mut own, mut rest) = (first, at);
+        for (i, place) in chains.places.iter().enumerate().skip(first) {
+            let link = chains.links[at as usize];
+            at = link.next;
+            if link.place != *place || chains.changed.get(place).is_some_and(|&s| s >= stmts) {
+                (own, rest) = (i + 1, at);
             }
         }
-        last.places.truncate(kept);
-        edge.rest = last.places.last().map_or(NONE, |place| place.1);
-        self.chain_places.truncate(self.chain_places.len() - kept);
-        edge.end = self.chain_places.len() as u32;
-        let own = self.chain_places[first..].iter().rev();
-        last.places.extend(own.map(|&place| (place, NONE)));
-        if let Some(top) = last.places.last_mut().filter(|top| top.1 == NONE) {
-            top.1 = edge.block;
-        }
-        last.next = next;
-        self.last_chain = last;
+        (own, rest)
     }
 
-    /// The owners whose initialization the statements of `block`, the
-    /// current one, may change.
-    fn changed_since(&self, block: u32) -> Vec<Place> {
-        let first = self.out.blocks[(self.base_block + block) as usize].first;
-        let changed = self.out.stmts[first as usize..].iter().filter_map(|stmt| {
-            let place = match stmt.kind {
+    /// Records the owners whose initialization the statements from `first`
+    /// on may change.
+    fn scan_changes(&mut self, first: u32) {
+        let mut chains = std::mem::take(&mut self.chains);
+        for at in first.max(chains.scanned)..self.out.stmts.len() as u32 {
+            let place = match self.out.stmts[at as usize].kind {
                 StmtKind::Store { place, .. } | StmtKind::Drop { place, .. } => place,
                 StmtKind::Live(local) | StmtKind::Dead(local) => Place::Local(local),
                 StmtKind::Value(v) => {
                     let value = self.out.values[(self.base_value + v) as usize];
                     match value.rvalue {
                         super::Rvalue::Read(place) if self.may_move(value.ty) => place,
-                        _ => return None,
+                        _ => continue,
                     }
                 }
-                _ => return None,
+                _ => continue,
             };
-            Some(self.owner_of(place))
-        });
-        changed.collect()
+            chains.changed.insert(self.owner_of(place), at);
+        }
+        chains.scanned = self.out.stmts.len() as u32;
+        self.chains = chains;
     }
 
     /// The local, static or temporary `place` is in or behind.
@@ -300,7 +418,7 @@ impl Builder<'_> {
     fn chain_of(&mut self, (depth, floor, kept): (u32, u32, u32)) {
         let (result, destination) = self.interrupted;
         if kept != NONE && !self.is_consumed(kept) && self.needs_drop(self.value_ty(kept)) {
-            self.chain_places.push(super::superlet::owned_place(kept));
+            self.chains.places.push(super::superlet::owned_place(kept));
         }
         let mut temps = std::mem::take(&mut self.exit_temps);
         let floor = (floor as usize).min(self.owned.len());
@@ -311,14 +429,14 @@ impl Builder<'_> {
             while pending > 0 && temps[pending - 1].depth as usize >= at {
                 pending -= 1;
                 let place = super::superlet::owned_place(temps[pending].value);
-                self.chain_places.push(place);
+                self.chains.places.push(place);
             }
             if at == 0 {
                 break;
             }
             match self.entry_at(at - 1) {
                 Entry::Local(local) if local != destination && self.owning_local(local) => {
-                    self.chain_places.push(Place::Local(local));
+                    self.chains.places.push(Place::Local(local));
                 }
                 Entry::Local(_) => {}
                 Entry::Extended(entry) => self.chain_extended(entry),
@@ -336,7 +454,7 @@ impl Builder<'_> {
 
     fn chain_extended(&mut self, entry: u32) {
         if self.owns_extended(entry) {
-            self.chain_places.push(super::ExtLink::root(entry));
+            self.chains.places.push(super::ExtLink::root(entry));
         }
     }
 
@@ -361,51 +479,48 @@ impl Builder<'_> {
         self.terminate(Term::Return(v), root);
     }
 
-    /// Builds the body's cleanup chains after its other blocks: each
-    /// edge's with places of its own becomes a block, which goes on in the
-    /// chain it shares.
+    /// Builds the body's cleanup chains after its other blocks: a block for
+    /// each run of places that only the one before leads to.
     pub(super) fn finish_chains(&mut self) {
+        let mut edges = std::mem::take(&mut self.chains.edges);
+        let mut links = std::mem::take(&mut self.chains.links);
         // The chains are numbered by their edges' blocks.
-        let mut edges = std::mem::take(&mut self.edges_built);
-        edges.sort_by_key(|e| e.block);
-        for i in 0..edges.len() {
-            let e = edges[i];
-            // (An edge shares only the chain of one before it.)
-            let rest = match edges[..i].binary_search_by_key(&e.rest, |e| e.block) {
-                Ok(shared) => edges[shared].chain,
-                Err(_) => self.resume,
-            };
-            let own = e.first < e.end;
-            let chain = if own { self.alloc_block() } else { rest };
-            edges[i].chain = chain;
+        edges.sort_unstable_by_key(|e| e.block);
+        for e in &edges {
             let at = (self.base_block + e.block) as usize;
             let source = NodeId::from_index(self.out.blocks[at].source);
+            let mut link = e.chain;
+            let first = match links.get(link as usize) {
+                None => self.resume,
+                Some(known) if known.block != NONE => known.block,
+                Some(_) => self.alloc_block(),
+            };
             match &mut self.out.blocks[at].term {
-                Term::Unwind { cleanup, .. } | Term::Cleanup { cleanup, .. } => *cleanup = chain,
+                Term::Unwind { cleanup, .. } | Term::Cleanup { cleanup, .. } => *cleanup = first,
                 _ => unreachable!("an unwind edge"),
             }
-            if !own {
-                continue;
+            let mut block = first;
+            while link != NONE && links[link as usize].block == NONE {
+                links[link as usize].block = block;
+                self.s.reached[block as usize] = true;
+                self.switch_to(block, source);
+                block = loop {
+                    let Link { place, next, .. } = links[link as usize];
+                    let replace = false;
+                    self.emit(StmtKind::Drop { place, replace }, source);
+                    link = next;
+                    match links.get(link as usize) {
+                        None => break self.resume,
+                        Some(next) if next.block != NONE => break next.block,
+                        Some(next) if next.begins => break self.alloc_block(),
+                        Some(_) => {}
+                    }
+                };
+                self.jump(block, source);
             }
-            self.s.reached[chain as usize] = true;
-            self.switch_to(chain, source);
-            for i in e.first..e.end {
-                let place = self.chain_places[i as usize];
-                self.emit(
-                    StmtKind::Drop {
-                        place,
-                        replace: false,
-                    },
-                    source,
-                );
-            }
-            self.jump(rest, source);
         }
-        self.edges_built = edges;
-        self.edges_built.clear();
-        self.chain_places.clear();
-        self.last_chain.places.clear();
-        self.last_chain.next = NONE;
+        (self.chains.edges, self.chains.links) = (edges, links);
+        self.chains.clear();
         self.resume = NONE;
     }
 }

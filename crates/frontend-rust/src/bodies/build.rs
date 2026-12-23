@@ -426,10 +426,8 @@ pub(super) struct Builder<'a> {
     pub edges: super::Edges,
     /// The body's resume block once an edge needs it, or [`NONE`].
     pub(super) resume: u32,
-    /// The body's unwind edges and their chains' places.
-    pub(super) edges_built: Vec<super::unwind::Edge>,
-    pub(super) chain_places: Vec<Place>,
-    pub(super) last_chain: super::unwind::LastChain,
+    /// The body's unwind edges and their chains.
+    pub(super) chains: super::unwind::Chains,
     /// The result an exit's destruction interrupts: a block's tail value
     /// or an exit's destination local (or [`NONE`]), which the cleanup
     /// point right after the destruction leaves undestroyed.
@@ -647,9 +645,7 @@ impl<'a> Builder<'a> {
             drops: false,
             edges: super::Edges::None,
             resume: NONE,
-            edges_built: Vec::new(),
-            chain_places: Vec::new(),
-            last_chain: super::unwind::LastChain::default(),
+            chains: super::unwind::Chains::default(),
             interrupted: (NONE, NONE),
             body_root: NodeId::from_index(0),
             outline: super::Outline::None,
@@ -736,7 +732,7 @@ impl<'a> Builder<'a> {
         self.super_defs.clear();
         self.super_ends.clear();
         let entry = self.alloc_block();
-        self.s.reached[entry as usize] = true;
+        self.reach(entry);
         self.switch_to(entry, root);
     }
 
@@ -1379,6 +1375,7 @@ impl<'a> Builder<'a> {
             source: 0,
         });
         self.s.reached.push(false);
+        self.chains.block();
         id
     }
 
@@ -1392,22 +1389,20 @@ impl<'a> Builder<'a> {
         block.term = term;
         block.source = source.index();
         match term {
-            Term::Jump(target) => self.s.reached[target as usize] = true,
+            Term::Jump(target) => self.reach(target),
             // Ownership checks follow both edges, so the imaginary target
             // is built too; LowIR keeps only its real paths.
             Term::FalseEdge { real, imaginary } => {
-                self.s.reached[real as usize] = true;
-                self.s.reached[imaginary as usize] = true;
+                self.reach(real);
+                self.reach(imaginary);
             }
             Term::Branch { then, els, .. } => {
-                self.s.reached[then as usize] = true;
-                self.s.reached[els as usize] = true;
+                self.reach(then);
+                self.reach(els);
             }
-            Term::Unwind { next, .. } | Term::Cleanup { next, .. } => {
-                self.s.reached[next as usize] = true;
-            }
+            Term::Unwind { next, .. } | Term::Cleanup { next, .. } => self.reach(next),
             Term::Suspend { next, cancel, .. } => {
-                self.s.reached[next as usize] = true;
+                self.reach(next);
                 self.reach(cancel);
             }
             _ => {}
@@ -1726,10 +1721,16 @@ impl<'a> Builder<'a> {
         block != NONE && self.s.reached[block as usize]
     }
 
-    /// Marks `block` as entered by some path.
+    /// Marks `block` as entered by some path, from the current block if
+    /// there is one.
     pub fn reach(&mut self, block: u32) {
+        self.reach_from(block, self.cursor);
+    }
+
+    fn reach_from(&mut self, block: u32, from: u32) {
         if block != NONE {
-            self.s.reached[block as usize] = true;
+            let known = std::mem::replace(&mut self.s.reached[block as usize], true);
+            self.chains.enter(block, from, !known);
         }
     }
 
@@ -1777,10 +1778,10 @@ impl<'a> Builder<'a> {
         f.end = at;
         f.term = b.term;
         f.source = b.source;
-        self.s.reached[fresh as usize] = true;
+        self.reach_from(fresh, block);
         // The ownership checks follow the imaginary edge (fixture
         // `conditions/reject-irrefutable-or-dead-else`).
-        self.s.reached[imaginary as usize] = true;
+        self.reach_from(imaginary, block);
         let entry = &mut self.out.blocks[(self.base_block + block) as usize];
         entry.term = Term::FalseEdge {
             real: fresh,

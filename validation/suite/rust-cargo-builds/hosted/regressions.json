@@ -881,6 +881,7 @@
     "pa40/tests/hosted-conditional-move.json",
     "pa40/tests/hosted-copy-cleanup.json",
     "pa40/tests/hosted-enum-drop-unwind.json",
+    "pa40/tests/hosted-many-conditional-moves.json",
     "pa40/tests/hosted-partial-record.json",
     "pa40/tests/hosted-replacement-unwind.json",
     "pa40/tests/hosted-resume.json",
