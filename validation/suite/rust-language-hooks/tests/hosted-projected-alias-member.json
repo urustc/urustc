@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-projected-alias-member/main.rs",
+  "source_sha256": "857a05577ac5811e061d9e31db1218e44f19e0be31a5a1eae749a73baad52a83",
+  "stdout": "[2, 1] [7, 7, 7, 9]\n[0, 0] [1, 1]\n"
+}

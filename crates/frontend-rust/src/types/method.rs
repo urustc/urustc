@@ -2951,7 +2951,13 @@ impl Body<'_, '_> {
                 },
             },
             DefKind::Primitive => T::canon(self.cx.out.def_ty[base as usize]),
-            DefKind::Struct | DefKind::Enum | DefKind::Alias => self.path_prefix(node, base)?,
+            // The arguments it writes are in normal form in the member's
+            // signature too (`Bytes::<K>::default()` of `type Bytes<T> =
+            // Array<u8, <T as Key>::Size>`).
+            DefKind::Struct | DefKind::Enum | DefKind::Alias => {
+                let t = self.path_prefix(node, base)?;
+                self.closed_alias_prefix(t)?
+            }
             _ => return Ok(None),
         };
         let segs = self.ast.list(segments);
