@@ -8,13 +8,12 @@
 //!
 //! - literals only: `$format_arguments::from_str("..")`, or
 //!   `from_str_nonconst` once an argument was inlined;
-//! - otherwise `match &match (&(ARG), ..,) { args => [$format_argument::
-//!   new_display(args.0), ..] } { args => unsafe { $format_arguments::
-//!   new(b"TEMPLATE", args) } }`: each argument is evaluated once, in
-//!   order, outside the `unsafe` block, and the scrutinees' temporaries
-//!   live to the end of the enclosing statement (rustc's lowering before
-//!   `super let`; its extension into a `let` initializer, which the
-//!   reference also accepts, is not modelled).
+//! - otherwise `{ super let args = (&(ARG), ..,); super let args =
+//!   [$format_argument::new_display(args.0), ..]; unsafe {
+//!   $format_arguments::new(b"TEMPLATE", &args) } }`: each argument is
+//!   evaluated once, in order, outside the `unsafe` block, and the
+//!   arguments live to the end of the enclosing statement, or as long as
+//!   the binding a `let` initializes with them.
 //!
 //! `$format_argument` and `$format_arguments` are language-item path
 //! heads only this expansion spells (rustc's
@@ -810,7 +809,8 @@ const COMMA: Out = Out::Punct(Punct::Comma, ",");
 const DOT: Out = Out::Punct(Punct::Dot, ".");
 const OPEN_BRACE: Out = Out::Punct(Punct::OpenBrace, "{");
 const CLOSE_BRACE: Out = Out::Punct(Punct::CloseBrace, "}");
-const ARROW: Out = Out::Punct(Punct::FatArrow, "=>");
+const EQ: Out = Out::Punct(Punct::Eq, "=");
+const SEMI: Out = Out::Punct(Punct::Semi, ";");
 const SEP: Out = Out::Punct(Punct::PathSep, "::");
 const OPEN: Out = Out::Punct(Punct::OpenParen, "(");
 const CLOSE: Out = Out::Punct(Punct::CloseParen, ")");
@@ -841,7 +841,10 @@ fn spell(
         }
         Err(lowered) => lowered,
     };
-    let mut out = vec![Out::Word("match"), AND, Out::Word("match"), OPEN];
+    let binding = || [Out::Word("super"), Out::Word("let"), Out::Word("args"), EQ];
+    let mut out = vec![OPEN_BRACE];
+    out.extend(binding());
+    out.push(OPEN);
     for arg in args {
         out.extend([AND, OPEN]);
         match arg.source {
@@ -853,13 +856,9 @@ fn spell(
         }
         out.extend([CLOSE, COMMA]);
     }
-    out.extend([
-        CLOSE,
-        OPEN_BRACE,
-        Out::Word("args"),
-        ARROW,
-        Out::Punct(Punct::OpenBracket, "["),
-    ]);
+    out.extend([CLOSE, SEMI]);
+    out.extend(binding());
+    out.push(Out::Punct(Punct::OpenBracket, "["));
     for (arg, tr) in uses {
         let ctor = tr.map_or("from_usize", Trait::constructor);
         out.extend([
@@ -876,13 +875,7 @@ fn spell(
             COMMA,
         ]);
     }
-    out.extend([
-        Out::Punct(Punct::CloseBracket, "]"),
-        CLOSE_BRACE,
-        OPEN_BRACE,
-        Out::Word("args"),
-        ARROW,
-    ]);
+    out.extend([Out::Punct(Punct::CloseBracket, "]"), SEMI]);
     out.extend([
         Out::Word("unsafe"),
         OPEN_BRACE,
@@ -897,6 +890,7 @@ fn spell(
             super::builtins::byte_string_literal(&code),
         ),
         COMMA,
+        AND,
         Out::Word("args"),
     ]);
     out.extend([CLOSE, CLOSE_BRACE, CLOSE_BRACE]);

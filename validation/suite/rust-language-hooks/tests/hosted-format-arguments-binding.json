@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-format-arguments-binding/main.rs",
+  "source_sha256": "d7b11c41a45a762a06eea0e4bc54efbbbf6647eec24ec2acf421bd046b41dc04",
+  "stdout": "[\"this is not supported, 2 of 3\", \"error: this is not supported, 2 of 3\"]\none two\ndrop two\ndrop one\n"
+}

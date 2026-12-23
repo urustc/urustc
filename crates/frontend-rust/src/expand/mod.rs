@@ -610,9 +610,19 @@ pub struct State {
     pub guest_configs: Vec<Config>,
 }
 
-/// The features a macro definition's `#[allow_internal_unstable]` lists.
-fn allowance(ast: &crate::syntax::Ast, text: &str, attrs: &[crate::cfg::AttrEffect]) -> Allowance {
-    let mut allow = Allowance::default();
+/// The features a macro definition's `#[allow_internal_unstable]` lists,
+/// with `super let` for the format builtins (`bound`), whose expansion
+/// here spells the one rustc lowers them to.
+fn allowance(
+    ast: &crate::syntax::Ast,
+    text: &str,
+    attrs: &[crate::cfg::AttrEffect],
+    bound: Option<&str>,
+) -> Allowance {
+    let mut allow = match bound.map(declared::Declared::of) {
+        Some(declared::Declared::Format(_)) => Allowance::SUPER_LET,
+        _ => Allowance::default(),
+    };
     for (word, feature) in Allowance::FEATURES {
         if walk::lists_word(ast, text, attrs, "allow_internal_unstable", word) {
             allow.0 |= feature.0;
@@ -679,7 +689,7 @@ impl State {
         .map_err(|(offset, message)| NameError::new(file, offset, message))?;
         let deprecation =
             crate::sysroot::deprecation::of_attrs(&source.ast, &source.text, &attrs, self.staged);
-        let allow = allowance(&source.ast, &source.text, &attrs);
+        let allow = allowance(&source.ast, &source.text, &attrs, bound.as_deref());
         let features = library_allowance(&source.ast, &source.text, &attrs);
         let name = k.defs[def as usize].name;
         let ast = &source.ast;
@@ -855,7 +865,7 @@ impl State {
             self.config.source_core,
         )
         .map_err(|(offset, message)| NameError::new(file, offset, message))?;
-        let allow = allowance(&source.ast, &source.text, &attrs);
+        let allow = allowance(&source.ast, &source.text, &attrs, bound.as_deref());
         let features = library_allowance(&source.ast, &source.text, &attrs);
         let deprecation =
             crate::sysroot::deprecation::of_attrs(&source.ast, &source.text, &attrs, self.staged);

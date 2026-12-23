@@ -674,6 +674,11 @@ A [lock guard](../../validation/suite/rust-language-hooks/tests/spec/hosted-dest
 `PhantomData<&'a mut T>` to require `T: 'a` even though it stores a raw
 pointer. Check its destructor against the guard's inferred bounds.
 
+A `let` can [keep the result of `format_args!`](../../validation/suite/rust-language-hooks/tests/spec/hosted-format-arguments-binding/main.rs).
+Its arguments then live as long as the binding, as with `super let` in
+the original macro. In any other expression they live to the end of the
+statement.
+
 Use a cast in an [optional pointer](../../validation/suite/rust-language-hooks/tests/spec/hosted-pointer-result/main.rs)
 to resolve the pointee before checking `ptr::null()`. An
 [`Arc` cast](../../validation/suite/rust-language-hooks/tests/spec/hosted-arc-object-arguments/main.rs) to a trait
