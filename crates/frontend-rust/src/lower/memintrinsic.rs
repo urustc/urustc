@@ -373,24 +373,43 @@ impl Lower<'_> {
             return Some(());
         }
         let n = self.units(count, per);
+        self.copy_loop((overlap, false), (unit, ty), (src, dst), n);
+        Some(())
+    }
+
+    /// `n` units of `unit` bytes, `ty`s, copied from `src` to `dst` one by
+    /// one, each access volatile when `volatile`.
+    fn copy_loop(
+        &mut self,
+        (overlap, volatile): (bool, bool),
+        (unit, ty): (u64, Ty),
+        (src, dst): (Operand, Operand),
+        n: Operand,
+    ) {
         let step = |this: &mut Self, k: Operand| {
-            let from = this.element_at(src, k, unit);
-            let value = this.temp();
-            this.emit(Inst::LoadPtr {
-                dst: value,
-                ty,
-                ptr: from,
+            let ptr = this.element_at(src, k, unit);
+            let dst_value = this.temp();
+            this.emit(match volatile {
+                true => Inst::LoadVolatile {
+                    dst: dst_value,
+                    ty,
+                    ptr,
+                },
+                false => Inst::LoadPtr {
+                    dst: dst_value,
+                    ty,
+                    ptr,
+                },
             });
-            let to = this.element_at(dst, k, unit);
-            this.emit(Inst::StorePtr {
-                ty,
-                value: Operand::Temp(value),
-                ptr: to,
+            let ptr = this.element_at(dst, k, unit);
+            let value = Operand::Temp(dst_value);
+            this.emit(match volatile {
+                true => Inst::StoreVolatile { ty, value, ptr },
+                false => Inst::StorePtr { ty, value, ptr },
             });
         };
         if !overlap {
-            self.counted_loop(n, false, &step);
-            return Some(());
+            return self.counted_loop(n, false, &step);
         }
         // Forward when the destination is below the source.
         let below = self.cmp(Pred::Ult, Ty::Ptr, dst, src);
@@ -407,7 +426,58 @@ impl Lower<'_> {
         self.counted_loop(n, true, &step);
         self.terminate(Term::Jump(join));
         self.start(join);
+    }
+
+    /// `volatile_copy_memory` (`overlap`) and
+    /// `volatile_copy_nonoverlapping_memory`: `count` elements of `t`, no
+    /// access of which may be left out, merged or made by the C library.
+    pub(super) fn volatile_copy(
+        &mut self,
+        overlap: bool,
+        t: TyId,
+        (src, dst): (Operand, Operand),
+        count: Operand,
+    ) -> Option<()> {
+        let (unit, ty, size) = self.unit_of(t)?;
+        if size != 0 {
+            let n = self.units(count, size / unit);
+            self.copy_loop((overlap, true), (unit, ty), (src, dst), n);
+        }
         Some(())
+    }
+
+    /// `volatile_set_memory`: `count` elements of `t` at `dst` filled with
+    /// byte `byte`.
+    pub(super) fn volatile_fill(
+        &mut self,
+        t: TyId,
+        dst: Operand,
+        byte: Operand,
+        count: Operand,
+    ) -> Option<()> {
+        let (unit, ty, size) = self.unit_of(t)?;
+        if size != 0 {
+            let value = self.repeated_byte(byte, unit, ty);
+            let n = self.units(count, size / unit);
+            self.counted_loop(n, false, &|this: &mut Self, k: Operand| {
+                let ptr = this.element_at(dst, k, unit);
+                this.emit(Inst::StoreVolatile { ty, value, ptr });
+            });
+        }
+        Some(())
+    }
+
+    /// Byte `byte` repeated over a unit of `unit` bytes, a `ty`.
+    fn repeated_byte(&mut self, byte: Operand, unit: u64, ty: Ty) -> Operand {
+        if unit == 1 {
+            return byte;
+        }
+        let wide = self.resize(Ty::U8, false, Ty::I64, byte);
+        let ones = self
+            .p
+            .int(u128::from(u64::MAX / 0xff) & ((1u128 << (8 * unit)) - 1));
+        let repeated = self.bin(BinOp::Mul, Ty::I64, wide, ones);
+        self.resize(Ty::I64, false, ty, repeated)
     }
 
     /// `count` elements of `t` at `dst` filled with byte `byte`.
@@ -424,18 +494,7 @@ impl Lower<'_> {
             self.memory_kernel_call(MEMSET, [dst, value, bytes]);
             return Some(());
         }
-        // The byte repeated over the unit.
-        let wide = self.resize(Ty::U8, false, Ty::I64, byte);
-        let pattern = match unit {
-            1 => byte,
-            _ => {
-                let ones = self
-                    .p
-                    .int(u128::from(u64::MAX / 0xff) & ((1u128 << (8 * unit)) - 1));
-                let repeated = self.bin(BinOp::Mul, Ty::I64, wide, ones);
-                self.resize(Ty::I64, false, ty, repeated)
-            }
-        };
+        let pattern = self.repeated_byte(byte, unit, ty);
         if let Operand::Int(n) = count
             && u64::from(n) * per <= UNROLL
         {

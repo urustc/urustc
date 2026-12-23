@@ -18,13 +18,18 @@
 //!   block; `atomic_singlethreadfence` an empty block;
 //! - `volatile_load` and `volatile_store`: raw memory lowering's
 //!   volatile instructions on a scalar, its unit loop on an object,
-//!   nothing on a zero-sized value;
+//!   nothing on a zero-sized value; the `unaligned` ones alike, an
+//!   object byte by byte;
+//! - `volatile_copy_memory`, `volatile_copy_nonoverlapping_memory` and
+//!   `volatile_set_memory`: a loop of volatile units
+//!   ([`super::memintrinsic`]);
 //! - a call of the foreign `llvm.x86.sse2.pause` (`hint::spin_loop`'s
 //!   `_mm_pause`): the `pause` block in place, where the reference calls
 //!   a local procedure of that block alone.
 //!
-//! An operand outside these shapes (a non-scalar value, a pointer's
-//! arithmetic update) is outside the profile.
+//! An arithmetic or bitwise update of a pointer (`AtomicPtr`'s) is that
+//! of its address. An operand outside these shapes (a non-scalar value)
+//! is outside the profile.
 
 use super::aggr::Repr;
 use super::func::Frame;
@@ -61,10 +66,14 @@ impl Lower<'_> {
         args: &[u32],
         node: u32,
     ) -> LResult<Option<(Option<Operand>, u32)>> {
-        let Some(op) = name
-            .strip_prefix("atomic_")
-            .or(name.strip_prefix("volatile_").map(|_| name))
-        else {
+        let (volatile, unaligned) = match name.strip_prefix("unaligned_") {
+            Some(volatile) => (volatile, true),
+            None => (name, false),
+        };
+        if let Some(op) = volatile.strip_prefix("volatile_") {
+            return self.volatile_call(frame, (op, unaligned), targs, args, node);
+        }
+        let Some(op) = name.strip_prefix("atomic_") else {
             return Ok(None);
         };
         let unsupported = |this: &Self| this.error(frame, node, UNSUPPORTED);
@@ -85,19 +94,13 @@ impl Lower<'_> {
         let Some(&t) = targs.first() else {
             return Ok(None);
         };
-        if op.starts_with("volatile_") {
-            return match (op, args) {
-                ("volatile_load", &[ptr]) => self.volatile_load(frame, t, ptr, node).map(Some),
-                ("volatile_store", &[ptr, value]) => {
-                    self.volatile_store(frame, t, (ptr, value), node)?;
-                    Ok(Some((None, NONE)))
-                }
-                _ => Err(unsupported(self)),
-            };
-        }
         let Some(Repr::Scalar(ty)) = self.repr(t) else {
             return Err(unsupported(self));
         };
+        // The updates that compute do so on a pointer's address.
+        let computes = !matches!(op, "load" | "store" | "xchg" | "cxchg" | "cxchgweak");
+        let pointer = ty == Ty::Ptr && computes;
+        let ty = if pointer { Ty::I64 } else { ty };
         let operands: Vec<Operand> = args
             .iter()
             .map(|&a| self.operand(frame, a, node))
@@ -147,7 +150,7 @@ impl Lower<'_> {
                 )),
                 NONE,
             ),
-            ("xadd" | "xsub", &[ptr, delta]) if ty != Ty::Ptr => {
+            ("xadd" | "xsub", &[ptr, delta]) => {
                 let gnu = order(self, 2)?;
                 let step = match op {
                     "xadd" => delta,
@@ -168,10 +171,7 @@ impl Lower<'_> {
                     .map(Some)
                     .ok_or_else(|| unsupported(self));
             }
-            (_, &[ptr, value])
-                if ty != Ty::Ptr
-                    && let Some(update) = update =>
-            {
+            (_, &[ptr, value]) if let Some(update) = update => {
                 let gnu = order(self, targs.len() - 1)?;
                 (
                     Some(self.atomic_update_loop(ty, update, (ptr, value), gnu)),
@@ -180,14 +180,62 @@ impl Lower<'_> {
             }
             _ => return Err(unsupported(self)),
         };
-        Ok(Some(lowered))
+        Ok(Some(match lowered {
+            (Some(address), slot) if pointer => (Some(self.copy(Ty::Ptr, address)), slot),
+            lowered => lowered,
+        }))
+    }
+
+    /// Volatile intrinsic `op` over `targs` and argument values `args`, or
+    /// `None` for another; `unaligned` as its name says.
+    fn volatile_call(
+        &mut self,
+        frame: Frame,
+        (op, unaligned): (&str, bool),
+        targs: &[TyId],
+        args: &[u32],
+        node: u32,
+    ) -> LResult<Option<(Option<Operand>, u32)>> {
+        let &[t] = targs else {
+            return Ok(None);
+        };
+        let done = match (op, args) {
+            ("load", &[ptr]) => {
+                return self
+                    .volatile_load(frame, (t, unaligned), ptr, node)
+                    .map(Some);
+            }
+            ("store", &[ptr, value]) => {
+                self.volatile_store(frame, (t, unaligned), (ptr, value), node)?;
+                Some(())
+            }
+            ("copy_memory" | "copy_nonoverlapping_memory", &[dst, src, count]) => {
+                let (dst, src, count) = (
+                    self.operand(frame, dst, node)?,
+                    self.operand(frame, src, node)?,
+                    self.operand(frame, count, node)?,
+                );
+                self.volatile_copy(op == "copy_memory", t, (src, dst), count)
+            }
+            ("set_memory", &[dst, byte, count]) => {
+                let (dst, byte, count) = (
+                    self.operand(frame, dst, node)?,
+                    self.operand(frame, byte, node)?,
+                    self.operand(frame, count, node)?,
+                );
+                self.volatile_fill(t, dst, byte, count)
+            }
+            _ => return Ok(None),
+        };
+        done.ok_or_else(|| self.error(frame, node, UNSUPPORTED))?;
+        Ok(Some((None, NONE)))
     }
 
     /// `volatile_load::<T>(ptr)`: the value, its scalar or its slot.
     fn volatile_load(
         &mut self,
         frame: Frame,
-        t: TyId,
+        (t, unaligned): (TyId, bool),
         ptr: u32,
         node: u32,
     ) -> LResult<(Option<Operand>, u32)> {
@@ -202,6 +250,7 @@ impl Lower<'_> {
             Some(Repr::Obj { size, align, .. }) => {
                 let slot = self.obj_slot(size, align);
                 let to = self.slot_addr(slot);
+                let align = if unaligned { 1 } else { align };
                 self.volatile_units((size, align), (ptr, to), true);
                 Ok((None, slot))
             }
@@ -213,7 +262,7 @@ impl Lower<'_> {
     fn volatile_store(
         &mut self,
         frame: Frame,
-        t: TyId,
+        (t, unaligned): (TyId, bool),
         (ptr, value): (u32, u32),
         node: u32,
     ) -> LResult<()> {
@@ -226,6 +275,7 @@ impl Lower<'_> {
             }
             Some(Repr::Obj { size, align, .. }) if self.f.val_slots[value as usize] != NONE => {
                 let from = self.slot_addr(self.f.val_slots[value as usize]);
+                let align = if unaligned { 1 } else { align };
                 self.volatile_units((size, align), (from, ptr), false);
             }
             _ => return Err(self.error(frame, node, UNSUPPORTED)),
