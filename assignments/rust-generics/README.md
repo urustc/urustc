@@ -309,7 +309,9 @@ cleanup recipe once when discovering its dependencies. Even when
 recipe, run it for each initialized field at its drop site.
 The type substitution, layout, promotion, ownership and cleanup
 budgets also apply. Report a resource limit if the work cannot be
-completed within the applicable bound.
+completed within the applicable bound. A crate that [Cargo builds](../rust-cargo-builds/README.md)
+may use more than 100,000 instances of small library functions. Allow it 64 times
+as many bodies and as much instantiation work.
 
 Count only data kept across bodies toward retained storage. In
 [the guarded classifier](../../validation/suite/rust-generics/tests/spec/demand/guard-storage.rs), the checker

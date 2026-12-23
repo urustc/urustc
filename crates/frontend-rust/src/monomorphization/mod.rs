@@ -97,10 +97,12 @@ pub(crate) struct Bounds {
 }
 
 impl Bounds {
-    fn of(b: &Bodies) -> Bounds {
+    /// The bounds for `b`: wider for a crate Cargo builds, which may use
+    /// many instances of a library's few bodies.
+    fn of(k: &Crate, b: &Bodies) -> Bounds {
         Bounds {
-            instances: MAX_INSTANCES.max(8 * b.bodies.len()),
-            work: MAX_WORK.max(16 * b.values.len() as u64),
+            instances: (k.room(MAX_INSTANCES as u64) as usize).max(8 * b.bodies.len()),
+            work: k.room(MAX_WORK).max(16 * b.values.len() as u64),
             bodies: b.bodies.len(),
             values: b.values.len() as u64,
         }
@@ -711,7 +713,7 @@ pub fn instantiate(
         const_inits.push((ib.holder, ib.body));
     }
     let const_args = vec![List::EMPTY; const_inits.len()];
-    let bounds = Bounds::of(b);
+    let bounds = Bounds::of(k, b);
     let library = match share {
         Share::Library(name, disambiguator) => Some((name, disambiguator)),
         _ => None,
