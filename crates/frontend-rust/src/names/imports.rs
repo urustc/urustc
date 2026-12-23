@@ -108,6 +108,9 @@ struct Worklist {
     /// The glob bindings imports took before every glob that may give the
     /// name was resolved, each with its import.
     taken: Vec<(u32, u64)>,
+    /// The crates that imports took from the extern prelude before every
+    /// glob that may give the name was resolved, each with its import.
+    heads: Vec<(u32, Binding)>,
     /// Retry work: attempts and changes of existing glob bindings.
     work: u64,
     budget: u64,
@@ -138,6 +141,12 @@ impl Worklist {
         self.settled[slot] = true;
     }
 
+    /// Whether a pending import other than a glob names `name` in `scope`.
+    fn awaits_name(&self, scope: u32, name: NameId) -> bool {
+        let key = binding_key(scope, Ns::Type, name);
+        self.pending_names.get(&key).is_some_and(|&count| count > 0)
+    }
+
     /// Visits one scope of a [`may_bind`] walk: returns the scope if a
     /// pending import may bind the name in it, or pushes its frame.
     fn enter(
@@ -157,10 +166,7 @@ impl Worklist {
             .pending_globs
             .get(&scope)
             .is_some_and(|&count| count > 0)
-            || self
-                .pending_names
-                .get(&binding_key(scope, Ns::Type, name))
-                .is_some_and(|&count| count > 0)
+            || self.awaits_name(scope, name)
         {
             return Some(scope);
         }
@@ -208,6 +214,7 @@ pub fn resolve_imports_in(
         partial: false,
         bound: FxMap::default(),
         taken: Vec::new(),
+        heads: Vec::new(),
         work: 0,
         budget: 1_000_000 + 128 * count as u64,
         pending_total: FxMap::default(),
@@ -307,6 +314,13 @@ pub fn resolve_imports_in(
         let ambiguous = at.is_some_and(|&at| k.bindings[at as usize].ambiguous);
         if ambiguous && w.errors[id as usize].is_none() {
             let import = k.imports[id as usize];
+            w.errors[id as usize] = Some(NameError::new(import.file, import.offset, AMBIGUOUS));
+        }
+    }
+    // The ambiguity also explains a path that the crate could not complete.
+    for &(id, krate) in &w.heads {
+        let import = k.imports[id as usize];
+        if glob_competes(k, import.scope, krate) {
             w.errors[id as usize] = Some(NameError::new(import.file, import.offset, AMBIGUOUS));
         }
     }
@@ -869,6 +883,8 @@ fn lexical_for_import(
     let mut scope = import.scope;
     // A glob binding of a block, which does not shadow an outer name.
     let mut inner: Option<Binding> = None;
+    // What a pending glob that may still give the name waits for.
+    let mut open: Option<u32> = None;
     loop {
         let sc = k.scopes[scope as usize];
         let binding = k
@@ -877,6 +893,9 @@ fn lexical_for_import(
             .filter(|b| !b.member && !k.defs[b.def as usize].kind.is_local());
         match binding {
             Some(binding) => {
+                if let Some(blocker) = open {
+                    return LexImport::Blocked(blocker);
+                }
                 if let Some(first) = inner {
                     if !same_item(k, first.def, binding.def) {
                         return LexImport::Error(AMBIGUOUS);
@@ -893,16 +912,16 @@ fn lexical_for_import(
                 {
                     return LexImport::Blocked(blocker);
                 }
-                if sc.kind == ScopeKind::Module {
-                    return LexImport::Found(binding);
-                }
                 inner = Some(binding);
             }
             None => {
                 if inner.is_none()
                     && let Some(blocker) = may_bind(w, scope, name)
                 {
-                    return LexImport::Blocked(blocker);
+                    if ns != Ns::Type || w.awaits_name(scope, name) {
+                        return LexImport::Blocked(blocker);
+                    }
+                    open.get_or_insert(blocker);
                 }
             }
         }
@@ -911,13 +930,28 @@ fn lexical_for_import(
         }
         scope = sc.parent;
     }
+    // A glob's name does not shadow a crate of the extern prelude: an import
+    // that could mean either is ambiguous. So it means the crate while globs
+    // are pending, and `heads` compares what they bring at the end. Two
+    // globs of `std` in one module would wait for each other otherwise.
+    let external = match ns {
+        Ns::Type => k.extern_prelude_binding(import.scope, name),
+        _ => None,
+    };
     if let Some(first) = inner {
-        return LexImport::Found(first);
+        return match external {
+            Some(binding) if !same_item(k, first.def, binding.def) => LexImport::Error(AMBIGUOUS),
+            _ => LexImport::Found(first),
+        };
     }
-    if ns == Ns::Type
-        && let Some(binding) = k.extern_prelude_binding(import.scope, name)
-    {
+    if let Some(binding) = external {
+        if open.is_some() || w.forced {
+            w.heads.push((w.importing, binding));
+        }
         return LexImport::Found(binding);
+    }
+    if let Some(blocker) = open {
+        return LexImport::Blocked(blocker);
     }
     // The source prelude of a `no_core` crate, once its import is
     // resolved and its module's globs settle.
@@ -952,6 +986,24 @@ fn lexical_for_import(
         return LexImport::Found(synthetic(def, name, ns));
     }
     LexImport::Missing
+}
+
+/// Whether a glob gave `scope`, or a scope around it in its module, another
+/// item with the name of the extern prelude's `krate`.
+fn glob_competes(k: &Crate, mut scope: u32, krate: Binding) -> bool {
+    loop {
+        if let Some(b) = k.binding(scope, Ns::Type, krate.name)
+            && !b.member
+            && !k.defs[b.def as usize].kind.is_local()
+        {
+            return b.origin == Origin::Glob && !same_item(k, b.def, krate.def);
+        }
+        let sc = k.scopes[scope as usize];
+        if sc.kind == ScopeKind::Module || sc.parent == NONE {
+            return false;
+        }
+        scope = sc.parent;
+    }
 }
 
 /// Where an import path's first segment `text` starts: a def-site
@@ -1122,8 +1174,7 @@ fn member_for_import(
 /// still give its name: once none could proceed otherwise, unless an
 /// import of that name in its scope may shadow it.
 fn take_glob(w: &mut Worklist, b: Binding) -> bool {
-    let name = binding_key(b.scope, Ns::Type, b.name);
-    let takes = w.partial && w.pending_names.get(&name).is_none_or(|&count| count == 0);
+    let takes = w.partial && !w.awaits_name(b.scope, b.name);
     if takes {
         w.taken
             .push((w.importing, binding_key(b.scope, b.ns, b.name)));

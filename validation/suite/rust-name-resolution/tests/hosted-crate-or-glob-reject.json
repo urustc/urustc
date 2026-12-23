@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-crate-or-glob-reject/main.rs",
+  "source_sha256": "8abeee9158c4e605936330338cda7751d07f56cb2e9d905e287244f7be25033b",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "ambiguous import path binding"
+  }
+}

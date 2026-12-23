@@ -94,7 +94,10 @@ argument has the declaration's required kind belongs to rust-generics.
 Resolve nested use trees, aliases, underscore imports, self imports, globs,
 reexports and import cycles. Direct/explicit bindings take precedence over globs;
 different glob targets are ambiguous on use. Repeated paths to the same target
-retain one definition identity. Imports follow namespace and privacy rules,
+retain one definition identity. An import path that starts with a crate's name
+[means the crate while globs are pending](../../validation/suite/rust-name-resolution/tests/spec/hosted-crate-before-globs/main.rs).
+If a glob then brings another item of that name, the import
+[is ambiguous](../../validation/suite/rust-name-resolution/tests/spec/hosted-crate-or-glob-reject/main.rs). Imports follow namespace and privacy rules,
 retaining each available namespace at its own effective visibility. A public
 type re-export keeps an available restricted constructor or same-named function
 at that narrower visibility; a public value can likewise retain a restricted
