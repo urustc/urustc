@@ -38,15 +38,13 @@ impl Lower<'_> {
         let (TyKind::Tuple(items), false) = (self.typed.types.kind(tuple_ty), body == NONE) else {
             return Err(Stop::Unsupported);
         };
-        let whole = e.vals.get(&tuple).ok_or(Stop::Unsupported)?;
+        let whole = e.vals.get(tuple).ok_or(Stop::Unsupported)?;
         let mut fields = Vec::new();
         for (at, &field) in self.typed.types.list(items).iter().enumerate() {
             let offset = self.typed.layouts.offset(tuple_ty, at as u32);
             let size = self.typed.layouts.get(field).size;
-            let part = whole
-                .window(offset, size)
-                .ok_or(Stop::Fault(POINTER_BYTES))?;
-            fields.push(Value::new(part));
+            let part = whole.part(offset, size).ok_or(Stop::Fault(POINTER_BYTES))?;
+            fields.push(part);
         }
         Ok((body as usize, fields))
     }

@@ -49,7 +49,7 @@
 use std::borrow::Cow;
 
 use super::Lower;
-use super::consteval::{EResult, Eval, Stop, Value, bits_of, mask, write};
+use super::consteval::{EResult, Eval, Stop, Value, bits_of, mask};
 use super::data::Write;
 use crate::literal::softfloat;
 use crate::syntax::BinOp;
@@ -84,7 +84,7 @@ impl Lower<'_> {
         args: &[u32],
     ) -> EResult<Option<Value>> {
         let vals: Vec<Value> = (args.iter())
-            .map(|a| e.vals.get(a).cloned().ok_or(Stop::Unsupported))
+            .map(|a| e.vals.get(*a).cloned().ok_or(Stop::Unsupported))
             .collect::<EResult<_>>()?;
         if let Some(value) = self.ev_simd_kernel(e, name, (targs, result), &vals)? {
             return Ok(Some(value));
@@ -132,7 +132,7 @@ impl Lower<'_> {
                     if checked && !this.float_fits(l[0], x.elem, out.elem) {
                         return Err(Stop::Fault(FLOAT_RANGE));
                     }
-                    let lane = write(l[0], x.size as u32);
+                    let lane = Value::scalar(l[0], x.size as u32);
                     Ok(bits_of(&this.ev_cast(
                         kind,
                         (0, x.elem),
@@ -142,7 +142,7 @@ impl Lower<'_> {
                 })?
             }
             ("simd_neg", [v], Some(out)) => self.map_lanes((x, out), &[v], |this, _, l| {
-                let lane = write(l[0], x.size as u32);
+                let lane = Value::scalar(l[0], x.size as u32);
                 Ok(bits_of(&this.ev_unary(x.elem, true, false, &lane)?))
             })?,
             ("simd_fabs", [v], Some(out)) if ty::as_float(x.elem).is_some() => {
@@ -159,7 +159,7 @@ impl Lower<'_> {
                 let to = if compare { ty::BOOL } else { x.elem };
                 self.map_lanes((x, out), &[a, b], |this, _, l| {
                     let size = x.size as u32;
-                    let (l, r) = (write(l[0], size), write(l[1], size));
+                    let (l, r) = (Value::scalar(l[0], size), Value::scalar(l[1], size));
                     let bits = bits_of(&this.ev_binary(op, (x.elem, to), &l, &r, checked)?);
                     Ok(match compare {
                         true if bits != 0 => u128::MAX,

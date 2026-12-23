@@ -66,7 +66,7 @@ const WORDS: u64 = 32;
 /// length (an inactive union tail: [`super::image`]); or (width
 /// [`FRAGMENT`]) some bytes of a relocation, which hold its target and
 /// addend, and the first byte and the count.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Write {
     pub offset: u64,
     pub bytes: u8,
@@ -282,6 +282,8 @@ pub struct Data {
     /// The runs that made values of other bytes, and what is checked of
     /// their values ([`super::constvalid`]).
     pub(super) validity: super::constvalid::Validity,
+    /// The tables finished activations left ([`super::consttable`]).
+    pub(super) spare: Vec<super::consteval::Tables>,
     /// The object targets snapshotting a local of a running body
     /// ([`super::machine`]): storage that expires with its frame, so a
     /// constant's final value must not reach one.
@@ -1450,7 +1452,7 @@ impl Lower<'_> {
     }
 
     /// A scalar of type `t`, unless its bits are zero.
-    pub(super) fn scalar_write(&self, scalar: Scalar, t: TyId) -> Vec<Write> {
+    pub(super) fn scalar_write(&self, scalar: Scalar, t: TyId) -> Value {
         let bytes = self.typed.layouts.get(t).size as u8;
         let mask = u128::MAX >> (128 - 8 * u32::from(bytes.clamp(1, 16)));
         let bits = match scalar {
@@ -1458,14 +1460,7 @@ impl Lower<'_> {
             Scalar::Bool(value) => u128::from(value),
             Scalar::Char(c) => u128::from(u32::from(c)),
         };
-        if bits == 0 {
-            return Vec::new();
-        }
-        vec![Write {
-            offset: 0,
-            bytes,
-            bits,
-        }]
+        Value::scalar(bits, u32::from(bytes))
     }
 
     /// A tuple, array, struct or variant value of `t`: the tag of

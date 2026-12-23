@@ -27,9 +27,7 @@
 //! outside the profile.
 
 use super::Lower;
-use super::consteval::{
-    EResult, Eval, Stop, Value, bits_of, float_binary, float_bytes, push_len, write,
-};
+use super::consteval::{EResult, Eval, Stop, Value, bits_of, float_binary, float_bytes, push_len};
 use super::data::{Target, Write};
 use crate::bodies::Rvalue;
 use crate::names::library::{
@@ -63,7 +61,7 @@ impl Lower<'_> {
             ("transmute" | "transmute_unchecked", &[x]) => {
                 let from = self.b.values[e.frame.values + x as usize].ty;
                 let to = self.b.values[e.frame.values + id as usize].ty;
-                let x = e.vals.get(&x).cloned().ok_or(Stop::Unsupported)?;
+                let x = e.vals.get(x).cloned().ok_or(Stop::Unsupported)?;
                 return self.ev_transmute(from, to, x);
             }
             // The pointer transfers are the course `ptr` functions'
@@ -86,24 +84,24 @@ impl Lower<'_> {
                     _ => t,
                 };
                 let (ptr, count) = (
-                    e.vals.get(&ptr).ok_or(Stop::Unsupported)?,
-                    e.vals.get(&count).ok_or(Stop::Unsupported)?,
+                    e.vals.get(ptr).ok_or(Stop::Unsupported)?,
+                    e.vals.get(count).ok_or(Stop::Unsupported)?,
                 );
                 return self.ev_offset(pointee, ptr, bits_of(count) as u64);
             }
             ("ptr_guaranteed_cmp", &[a, b]) => {
                 let (a, b) = (
-                    e.vals.get(&a).ok_or(Stop::Unsupported)?,
-                    e.vals.get(&b).ok_or(Stop::Unsupported)?,
+                    e.vals.get(a).ok_or(Stop::Unsupported)?,
+                    e.vals.get(b).ok_or(Stop::Unsupported)?,
                 );
                 let known = self.guaranteed_cmp(a, b)?;
-                return Ok(Value::new(write(u128::from(known), 1)));
+                return Ok(Value::scalar(u128::from(known), 1));
             }
             // The enum behind the reference's tag (`mem::discriminant`).
             ("discriminant_value", &[p]) => {
                 let t = self.typed.types.list(targs).first().copied();
                 let t = t.ok_or(Stop::Unsupported)?;
-                let p = e.vals.get(&p).ok_or(Stop::Unsupported)?;
+                let p = e.vals.get(p).ok_or(Stop::Unsupported)?;
                 let place = self.raw_place(p, t, u64::MAX).ok_or(Stop::Unsupported)?;
                 let result = self.b.values[e.frame.values + id as usize].ty;
                 let bytes = self.typed.layouts.get(result).size as u32;
@@ -111,10 +109,10 @@ impl Lower<'_> {
             }
             ("size_of_val" | "align_of_val", &[p]) => {
                 let t = self.typed.types.list(targs).first().copied();
-                let p = e.vals.get(&p).ok_or(Stop::Unsupported)?;
+                let p = e.vals.get(p).ok_or(Stop::Unsupported)?;
                 let (size, align) = self.ev_value_shape(t.ok_or(Stop::Unsupported)?, p)?;
                 let value = if name == "size_of_val" { size } else { align };
-                return Ok(Value::new(write(u128::from(value), 8)));
+                return Ok(Value::scalar(u128::from(value), 8));
             }
             // The lane kernels ([`super::constsimd`]).
             (n, _) if n.starts_with("simd_") => {
@@ -128,7 +126,7 @@ impl Lower<'_> {
             _ => {}
         }
         let args: Vec<u128> = (self.arg_list(args).iter())
-            .map(|o| e.vals.get(o).map(|v| bits_of(v)).ok_or(Stop::Unsupported))
+            .map(|o| e.vals.get(*o).map(|v| bits_of(v)).ok_or(Stop::Unsupported))
             .collect::<EResult<_>>()?;
         let targs = self.typed.types.list(targs).to_vec();
         let result = self.b.values[e.frame.values + id as usize].ty;
@@ -139,17 +137,17 @@ impl Lower<'_> {
         if let (Some(op), &[t], &[x, y]) = (algebraic(name), &targs[..], &args[..]) {
             let bytes = float_bytes(t).ok_or(Stop::Unsupported)?;
             let value = float_binary(op, bytes, x, y, bytes);
-            return value.map(Value::new).ok_or(Stop::Unsupported);
+            return value.ok_or(Stop::Unsupported);
         }
         if let Some((bits, bytes)) = super::floatintrinsic::const_float(name, &targs, &args) {
-            return Ok(Value::new(write(bits, bytes)));
+            return Ok(Value::scalar(bits, bytes));
         }
         match (name, targs.as_slice(), args.as_slice()) {
-            ("overflow_checks", [], []) => Ok(Value::new(write(1, 1))),
-            ("offset_of", &[t], &[variant, field]) => Ok(Value::new(write(
+            ("overflow_checks", [], []) => Ok(Value::scalar(1, 1)),
+            ("offset_of", &[t], &[variant, field]) => Ok(Value::scalar(
                 u128::from(self.field_offset(t, variant, field)?),
                 8,
-            ))),
+            )),
             // An integer's bit counts over its width (`u32::BITS`).
             ("ctpop" | "ctlz" | "cttz", &[t], &[x]) => {
                 let width = crate::types::ty::as_int(t).ok_or(Stop::Unsupported)?.bits();
@@ -163,7 +161,7 @@ impl Lower<'_> {
                     "ctlz" => x.leading_zeros() - (128 - width),
                     _ => x.trailing_zeros().min(width),
                 };
-                Ok(Value::new(write(u128::from(count), 4)))
+                Ok(Value::scalar(u128::from(count), 4))
             }
             // A validity assertion of an inhabited type holds
             // (`mem::zeroed`); an uninhabited one's is outside the
@@ -172,7 +170,7 @@ impl Lower<'_> {
                 "assert_zero_valid" | "assert_mem_uninitialized_valid" | "assert_inhabited",
                 &[t],
                 &[],
-            ) if self.typed.layouts.get(t).flags & INHABITED != 0 => Ok(Value::new(Vec::new())),
+            ) if self.typed.layouts.get(t).flags & INHABITED != 0 => Ok(Value::default()),
             // A vector of one scalar lane value (core's `Simd::splat`
             // constants).
             ("simd_splat", &[v, lane], &[x]) => {
@@ -229,7 +227,7 @@ impl Lower<'_> {
             // inline constant, hashbrown's `T::NEEDS_DROP`).
             ("needs_drop", &[t], &[]) => {
                 let needs = self.type_needs_drop(t).ok_or(Stop::Unsupported)?;
-                Ok(Value::new(write(u128::from(needs), 1)))
+                Ok(Value::scalar(u128::from(needs), 1))
             }
             // A sized type's size and alignment (`SizedTypeProperties`).
             ("size_of" | "align_of", &[t], &[]) => {
@@ -242,7 +240,7 @@ impl Lower<'_> {
                 } else {
                     u64::from(layout.align)
                 };
-                Ok(Value::new(write(u128::from(value), 8)))
+                Ok(Value::scalar(u128::from(value), 8))
             }
             _ => Err(Stop::Unsupported),
         }
@@ -318,14 +316,12 @@ impl Lower<'_> {
             return Err(Stop::Unsupported);
         };
         if self.typed.layouts.get(metadata).size == 0 {
-            return Ok(Value::new(Vec::new()));
+            return Ok(Value::default());
         }
-        let value = e.vals.get(&ptr).ok_or(Stop::Unsupported)?;
+        let value = e.vals.get(ptr).ok_or(Stop::Unsupported)?;
         // (An empty slice's length may be unwritten.)
-        Ok(Value::new(match value.iter().find(|w| w.offset == 8) {
-            Some(&word) => vec![Write { offset: 0, ..word }],
-            None => write(0, 8),
-        }))
+        let word = value.iter().find(|w| w.offset == 8);
+        Ok(word.map_or_else(Value::default, |&w| Value::one(Write { offset: 0, ..w })))
     }
 
     /// The size and alignment of the value of type `t` pointer `ptr`
@@ -386,8 +382,8 @@ impl Lower<'_> {
             return Err(Stop::Unsupported);
         };
         let (data, meta) = (
-            e.vals.get(&data).ok_or(Stop::Unsupported)?,
-            e.vals.get(&meta).ok_or(Stop::Unsupported)?,
+            e.vals.get(data).ok_or(Stop::Unsupported)?,
+            e.vals.get(meta).ok_or(Stop::Unsupported)?,
         );
         match self.typed.layouts.get(pointer).size {
             8 => Ok(data.clone()),

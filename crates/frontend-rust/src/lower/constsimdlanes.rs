@@ -41,7 +41,7 @@
 //!   lane's bytes.
 
 use super::Lower;
-use super::consteval::{EResult, Eval, Stop, Value, bits_of, mask, write};
+use super::consteval::{EResult, Eval, Stop, Value, bits_of, mask};
 use super::constsimd::{LaneView, MEMORY_MASK, Shape, moved_lanes};
 use super::data::Write;
 use crate::syntax::BinOp;
@@ -124,7 +124,7 @@ impl Lower<'_> {
                 for k in 0..x.count {
                     bits |= u128::from(v.mask(x, k, BITMASK_LANE)?) << k;
                 }
-                Value::new(write(bits, bytes as u32))
+                Value::scalar(bits, bytes as u32)
             }
             (_, [v, seed]) if name.ends_with("_ordered") => {
                 self.ev_fold(name, (x, result), v, Some(seed))?
@@ -165,7 +165,7 @@ impl Lower<'_> {
                 }
                 let all = name == "simd_reduce_all";
                 let truth = if all { set == x.count } else { set != 0 };
-                return Ok(Value::new(write(u128::from(truth), 1)));
+                return Ok(Value::scalar(u128::from(truth), 1));
             }
             _ => return Err(Stop::Unsupported),
         };
@@ -179,7 +179,7 @@ impl Lower<'_> {
         let nan = |bits: u128| float.is_some_and(|f| is_nan(bits, f));
         for k in first..x.count {
             let l = v.bits(x, k)?;
-            let (a, b) = (write(acc, size), write(l, size));
+            let (a, b) = (Value::scalar(acc, size), Value::scalar(l, size));
             acc = match op {
                 // A float extremum skips NaN lanes (`minnum`/`maxnum`).
                 BinOp::Lt | BinOp::Gt if nan(l) => acc,
@@ -192,7 +192,7 @@ impl Lower<'_> {
             };
         }
         let bytes = self.typed.layouts.get(result).size as u32;
-        Ok(Value::new(write(acc & mask(bytes), bytes)))
+        Ok(Value::scalar(acc & mask(bytes), bytes))
     }
 
     /// The lane maps over vectors of `x`'s lanes: saturation, bit kernels,

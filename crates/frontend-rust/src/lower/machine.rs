@@ -329,6 +329,7 @@ impl Lower<'_> {
                 Flow::Return(value) => {
                     let done = stack.pop().expect("an active body");
                     self.end_storage(done.e.serial);
+                    self.end_eval(done.e);
                     match stack.last_mut() {
                         // (A destructor's result defines no value.)
                         Some(_) if done.dst == NONE => {}
@@ -397,7 +398,7 @@ impl Lower<'_> {
             projections: projections.start,
             result: record.result,
         };
-        let mut e = Eval::new(frame);
+        let mut e = self.begin_eval(frame);
         e.machine = true;
         self.data.activations += 1;
         e.serial = self.data.activations;
@@ -631,11 +632,11 @@ impl Lower<'_> {
             | Term::Unwind { next, .. }
             | Term::Cleanup { next, .. } => next,
             Term::Branch { cond, then, els } => {
-                let cond = top.e.vals.get(&cond).ok_or(Stop::Unsupported)?;
+                let cond = top.e.vals.get(cond).ok_or(Stop::Unsupported)?;
                 if bits_of(cond) != 0 { then } else { els }
             }
             Term::Return(value) => {
-                let value = top.e.vals.get(&value).ok_or(Stop::Unsupported)?;
+                let value = top.e.vals.get(value).ok_or(Stop::Unsupported)?;
                 return Ok(Flow::Return(Value::clone(value)));
             }
             Term::Unreachable
@@ -672,7 +673,7 @@ impl Lower<'_> {
         }
         if def == self.typed.drop_glue
             && self.mono.drop_glue.contains_key(&(at as u32))
-            && let Some(pointer) = self.arg_list(args).first().and_then(|o| e.vals.get(o))
+            && let Some(pointer) = self.arg_list(args).first().and_then(|o| e.vals.get(*o))
         {
             return Ok(Some(Callee::Glue(at as u32, Value::clone(pointer))));
         }
@@ -698,7 +699,7 @@ impl Lower<'_> {
             return Ok(None);
         }
         let args = self.arg_list(args).iter();
-        let args = args.map(|o| e.vals.get(o).cloned().ok_or(Stop::Unsupported));
+        let args = args.map(|o| e.vals.get(*o).cloned().ok_or(Stop::Unsupported));
         Ok(Some(Callee::Body(
             body as usize,
             args.collect::<EResult<_>>()?,
@@ -717,7 +718,7 @@ impl Lower<'_> {
     /// Stores value `value` at `place`: a local (or its home), or a place
     /// projected from one or from a writable object.
     fn ev_store(&mut self, e: &mut Eval, place: Place, value: u32) -> EResult<()> {
-        let mut stored = e.vals.get(&value).cloned().ok_or(Stop::Unsupported)?;
+        let mut stored = e.vals.get(value).cloned().ok_or(Stop::Unsupported)?;
         let mut size = self
             .typed
             .layouts
@@ -766,7 +767,7 @@ impl Lower<'_> {
                     .layouts
                     .get(self.b.locals[e.frame.locals + l as usize].ty)
                     .size;
-                let slot = e.locals.entry(l).or_insert_with(|| Slot {
+                let slot = e.locals.get_or_insert_with(l, || Slot {
                     value: Value::new(uninitialized(local_size)),
                     sorted: true,
                 });
@@ -847,7 +848,7 @@ impl Lower<'_> {
         let Some(&latest) = snapshots.and_then(|objects| objects.last()) else {
             return false;
         };
-        match (&self.data.targets[latest as usize], e.locals.get(&l)) {
+        match (&self.data.targets[latest as usize], e.locals.get(l)) {
             (Target::Object(held, _), Some(slot)) => !held.is(&slot.value),
             _ => false,
         }
@@ -865,7 +866,7 @@ impl Lower<'_> {
             return Ok(());
         }
         let local_ty = self.b.locals[e.frame.locals + l as usize].ty;
-        let mut writes = match e.locals.remove(&l) {
+        let mut writes = match e.locals.remove(l) {
             Some(slot) => slot.value.into_writes(),
             None => uninitialized(self.typed.layouts.get(local_ty).size),
         };
@@ -1000,7 +1001,7 @@ impl Lower<'_> {
     /// The `size` bytes at `offset` of local `l`'s slot (zero before its
     /// first store).
     pub(super) fn read_local(&self, e: &Eval, l: u32, offset: u64, size: u64) -> EResult<Value> {
-        let Some(slot) = e.locals.get(&l) else {
+        let Some(slot) = e.locals.get(l) else {
             return Ok(Value::default());
         };
         let local_ty = self.b.locals[e.frame.locals + l as usize].ty;
@@ -1008,11 +1009,10 @@ impl Lower<'_> {
             return Ok(Value::clone(&slot.value));
         }
         let read = match slot.sorted {
-            true => super::image::window(&slot.value, offset, size),
-            false => slot.value.window(offset, size),
+            true => super::image::part(&slot.value, offset, size),
+            false => slot.value.part(offset, size),
         };
-        read.map(Value::new)
-            .ok_or(Stop::Fault(super::consteval::POINTER_BYTES))
+        read.ok_or(Stop::Fault(super::consteval::POINTER_BYTES))
     }
 
     /// A shared reference's snapshot of local `l`: a fresh object, or

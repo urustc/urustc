@@ -180,7 +180,7 @@ impl Lower<'_> {
             }
             return Ok(());
         };
-        let len = value.window(8, 8).ok_or(Stop::Unsupported)?;
+        let len = value.part(8, 8).ok_or(Stop::Unsupported)?;
         let len = super::consteval::bits_of(&len) as u64;
         drops
             .queue
@@ -346,7 +346,7 @@ impl Lower<'_> {
         if !self.typed.layouts.get(ty).needs_drop() || e.temporaries.contains_key(&v) {
             return Ok(());
         }
-        let value = e.vals.get(&v).ok_or(Stop::Unsupported)?;
+        let value = e.vals.get(v).ok_or(Stop::Unsupported)?;
         let mut writes = value.to_vec();
         writes.sort_unstable_by_key(|w| w.offset);
         let target = self.target(Target::Object(Value::new(writes), ty));

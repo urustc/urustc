@@ -284,9 +284,9 @@ impl Lower<'_> {
                     word[..leaf.len()].copy_from_slice(leaf);
                     let word = u128::from_le_bytes(word);
                     writes.extend(
-                        super::consteval::write(word, size)
-                            .into_iter()
-                            .map(|w| super::data::Write { offset, ..w }),
+                        super::consteval::Value::scalar(word, size)
+                            .iter()
+                            .map(|&w| super::data::Write { offset, ..w }),
                     );
                 },
             );
@@ -314,19 +314,14 @@ impl Lower<'_> {
         {
             let mut word = [0u8; 16];
             word[..value.len().min(16)].copy_from_slice(&value[..value.len().min(16)]);
-            let writes = match value.len() {
-                0 => Vec::new(),
-                len => super::consteval::write(u128::from_le_bytes(word), len as u32),
-            };
-            return Some(super::consteval::Value::new(writes));
+            let bits = u128::from_le_bytes(word);
+            return Some(super::consteval::Value::scalar(bits, value.len() as u32));
         }
         let (index, min) = self.k.primitive_const_index(def)?;
         let ty = crate::types::ty::prim(index as u32);
         let bits = crate::types::library::max_bits(ty, min)?;
         let bytes = crate::types::library::const_bytes(ty);
-        Some(super::consteval::Value::new(super::consteval::write(
-            bits, bytes,
-        )))
+        Some(super::consteval::Value::scalar(bits, bytes))
     }
 
     /// Lowers library instance `i` (`<[T]>::len`, a compound assignment

@@ -44,6 +44,7 @@ mod constplace;
 mod constptr;
 mod constsimd;
 mod constsimdlanes;
+mod consttable;
 mod constvalid;
 mod constvalue;
 mod ctor;

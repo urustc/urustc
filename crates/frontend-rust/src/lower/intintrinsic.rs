@@ -31,7 +31,7 @@
 
 use super::Lower;
 use super::aggr::Repr;
-use super::consteval::{EResult, OVERFLOW, SHIFT, Stop, Value, write};
+use super::consteval::{EResult, OVERFLOW, SHIFT, Stop, Value};
 use super::data::Write;
 use super::func::Frame;
 use super::{LResult, UNSUPPORTED};
@@ -77,12 +77,12 @@ impl Lower<'_> {
                 let (value, overflows) = int.overflowing(name, x, y);
                 let mut out = Vec::new();
                 let parts = [
-                    write(value & int.mask, bytes),
-                    write(u128::from(overflows), 1),
+                    Value::scalar(value & int.mask, bytes),
+                    Value::scalar(u128::from(overflows), 1),
                 ];
                 for (field, part) in (0..).zip(parts) {
                     let offset = self.typed.layouts.offset(result, field);
-                    out.extend(part.into_iter().map(|w| Write { offset, ..w }));
+                    out.extend(part.iter().map(|&w| Write { offset, ..w }));
                 }
                 return Ok(Some(Value::new(out)));
             }
@@ -123,7 +123,7 @@ impl Lower<'_> {
                 } else {
                     x.trailing_zeros()
                 };
-                return Ok(Some(Value::new(write(u128::from(count), 4))));
+                return Ok(Some(Value::scalar(u128::from(count), 4)));
             }
             ("three_way_compare", &[x, y]) => {
                 let order = if signed {
@@ -131,7 +131,7 @@ impl Lower<'_> {
                 } else {
                     (x & int.mask).cmp(&(y & int.mask))
                 };
-                return Ok(Some(Value::new(write(u128::from(order as i8 as u8), 1))));
+                return Ok(Some(Value::scalar(u128::from(order as i8 as u8), 1)));
             }
             ("disjoint_bitor", &[x, y]) => {
                 if x & y & int.mask != 0 {
@@ -141,7 +141,7 @@ impl Lower<'_> {
             }
             _ => return Ok(None),
         };
-        Ok(Some(Value::new(write(out & int.mask, bytes))))
+        Ok(Some(Value::scalar(out & int.mask, bytes)))
     }
 }
 

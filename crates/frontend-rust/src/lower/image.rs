@@ -12,6 +12,7 @@
 //! before a window's first can straddle its start, so a window or splice
 //! costs a binary search plus the writes it covers.
 
+use super::constvalue::Value;
 use super::data::Write;
 
 /// The writes covering bytes `[from, to)` of `w` (which covers them),
@@ -63,6 +64,19 @@ pub(super) fn window(writes: &[Write], offset: u64, size: u64) -> Option<Vec<Wri
         join(&mut out, 0, usize::MAX);
     }
     Some(out)
+}
+
+/// [`window`] as a value: most are a scalar or a pointer, one write alone.
+pub(super) fn part(writes: &[Write], offset: u64, size: u64) -> Option<Value> {
+    let at = writes.partition_point(|w| w.offset < offset);
+    if let Some(w) = writes.get(at)
+        && w.offset == offset
+        && w.width() == size
+        && size != 0
+    {
+        return Some(Value::one(Write { offset: 0, ..*w }));
+    }
+    window(writes, offset, size).map(Value::new)
 }
 
 /// Joins the consecutive fragments of one pointer among sorted

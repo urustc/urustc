@@ -25,6 +25,7 @@
 //! constant or static is not evaluated yet stops with [`Stop::Need`] so
 //! the caller evaluates it first and resumes.
 
+use super::consttable::Table;
 use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::machine::Slot;
@@ -125,11 +126,11 @@ pub(super) type EResult<V> = Result<V, Stop>;
 /// slots.
 pub(super) struct Eval {
     pub frame: Frame,
-    pub vals: FxMap<u32, Value>,
-    pub places: FxMap<u32, CPlace>,
+    pub vals: Table<Value>,
+    pub places: Table<CPlace>,
     /// Whether locals are slots: a promoted value reads none.
     pub machine: bool,
-    pub locals: FxMap<u32, Slot>,
+    pub locals: Table<Slot>,
     /// The locals a mutable borrow moved into an object, and the object:
     /// the local's storage from then on ([`super::machine`]).
     pub homes: FxMap<u32, u32>,
@@ -152,18 +153,43 @@ impl Eval {
     }
 }
 
-impl Eval {
-    pub(super) fn new(frame: Frame) -> Eval {
+/// The tables of a finished activation, emptied for the next one.
+#[derive(Default)]
+pub(super) struct Tables {
+    vals: Table<Value>,
+    places: Table<CPlace>,
+    locals: Table<Slot>,
+}
+
+impl Lower<'_> {
+    pub(super) fn begin_eval(&mut self, frame: Frame) -> Eval {
+        let Tables {
+            vals,
+            places,
+            locals,
+        } = self.data.spare.pop().unwrap_or_default();
         Eval {
             frame,
-            vals: FxMap::default(),
-            places: FxMap::default(),
+            vals,
+            places,
             machine: false,
-            locals: FxMap::default(),
+            locals,
             homes: FxMap::default(),
             temporaries: FxMap::default(),
             serial: 0,
         }
+    }
+
+    pub(super) fn end_eval(&mut self, e: Eval) {
+        let mut spare = Tables {
+            vals: e.vals,
+            places: e.places,
+            locals: e.locals,
+        };
+        spare.vals.clear();
+        spare.places.clear();
+        spare.locals.clear();
+        self.data.spare.push(spare);
     }
 }
 
@@ -178,14 +204,16 @@ impl Lower<'_> {
     /// The value of promoted temporary `v` of the current body, or `None`
     /// outside the evaluator.
     pub(super) fn promoted_value(&mut self, frame: Frame, v: u32) -> LResult<Option<Value>> {
-        let mut e = Eval::new(frame);
-        loop {
+        let mut e = self.begin_eval(frame);
+        let value = loop {
             match self.walk(&mut e, v) {
-                Ok(value) => return Ok(Some(value)),
-                Err(Stop::Unsupported | Stop::Fault(_) | Stop::StaticOnly(_)) => return Ok(None),
+                Ok(value) => break Some(value),
+                Err(Stop::Unsupported | Stop::Fault(_) | Stop::StaticOnly(_)) => break None,
                 Err(Stop::Need(def)) => self.evaluate(def)?,
             }
-        }
+        };
+        self.end_eval(e);
+        Ok(value)
     }
 
     /// Evaluates `root` and the values and projections it is built from,
@@ -195,8 +223,8 @@ impl Lower<'_> {
         let mut inputs = Vec::new();
         while let Some((node, expanded)) = stack.pop() {
             let done = |e: &Eval, n: Node| match n {
-                Node::Value(v) => e.vals.contains_key(&v),
-                Node::Proj(p) => e.places.contains_key(&p),
+                Node::Value(v) => e.vals.contains(v),
+                Node::Proj(p) => e.places.contains(p),
             };
             if done(e, node) {
                 continue;
@@ -219,7 +247,7 @@ impl Lower<'_> {
                 }
             }
         }
-        Ok(Value::clone(&e.vals[&root]))
+        Ok(Value::clone(&e.vals[root]))
     }
 
     /// The values and projections `node` is computed from.
@@ -301,7 +329,7 @@ impl Lower<'_> {
         let args = self
             .arg_list(args)
             .iter()
-            .map(|o| e.vals.get(o).cloned().ok_or(Stop::Unsupported));
+            .map(|o| e.vals.get(*o).cloned().ok_or(Stop::Unsupported));
         let args = args.collect::<EResult<Vec<_>>>()?;
         let mut run = self.start_call(body as usize, args);
         self.run_body(&mut run).map_err(|halt| halt.stop)
@@ -329,11 +357,13 @@ impl Lower<'_> {
     /// Value `v` of `e`'s body from its evaluated inputs.
     pub(super) fn ev_value(&mut self, e: &Eval, v: u32) -> EResult<Value> {
         let value = self.b.values[e.frame.values + v as usize];
-        let get = |o: u32| e.vals.get(&o).cloned().ok_or(Stop::Unsupported);
+        let get = |o: u32| e.vals.get(o).cloned().ok_or(Stop::Unsupported);
         let ty_of = |o: u32| self.b.values[e.frame.values + o as usize].ty;
         let out = match value.rvalue {
-            Rvalue::Unit | Rvalue::Function(_) => Vec::new(),
-            Rvalue::Scalar(at) => self.scalar_write(self.b.scalars[at as usize], value.ty),
+            Rvalue::Unit | Rvalue::Function(_) => return Ok(Value::default()),
+            Rvalue::Scalar(at) => {
+                return Ok(self.scalar_write(self.b.scalars[at as usize], value.ty));
+            }
             Rvalue::Aggregate { variant, args } => {
                 let parts = self.arg_list(args).iter().map(|&o| get(o));
                 let parts = parts.collect::<EResult<Vec<_>>>()?;
@@ -370,7 +400,7 @@ impl Lower<'_> {
                         .iter()
                         .find(|w| w.offset == 8)
                         .map_or(0, |w| w.bits);
-                    return Ok(Value::new(write(len, 8)));
+                    return Ok(Value::scalar(len, 8));
                 }
                 // A promotable `const fn`'s call runs its body.
                 if !self.is_ctor(def) && self.typed.is_promotable(self.k, def) {
@@ -412,26 +442,28 @@ impl Lower<'_> {
                 negate,
                 literal,
                 operand,
-            } => self.ev_unary(
-                ty_of(operand),
-                negate,
-                e.machine && !literal,
-                &get(operand)?,
-            )?,
+            } => {
+                return self.ev_unary(
+                    ty_of(operand),
+                    negate,
+                    e.machine && !literal,
+                    &get(operand)?,
+                );
+            }
             Rvalue::Binary { op, left, right } => {
                 let (l, r) = (get(left)?, get(right)?);
-                self.ev_binary(op, (ty_of(left), value.ty), &l, &r, e.machine)?
+                return self.ev_binary(op, (ty_of(left), value.ty), &l, &r, e.machine);
             }
             Rvalue::Cast { kind, value: o } => {
                 let from = (e.frame.values + o as usize, ty_of(o));
                 let out = self.ev_cast(kind, from, value.ty, &get(o)?)?;
-                match kind {
+                return Ok(match kind {
                     // An unsizing raw pointer conversion.
                     CastKind::PointerToPointer => self
                         .ev_metadata(e, v, (from.1, value.ty), &out)?
-                        .unwrap_or(out),
+                        .map_or(out, Value::new),
                     _ => out,
-                }
+                });
             }
             Rvalue::Read(place) => {
                 let p = self.ev_place(e, place)?;
@@ -483,11 +515,12 @@ impl Lower<'_> {
                 if p.raw != Raw::No {
                     self.check_raw_access(p, self.typed.layouts.get(t).size, false)?;
                 }
-                write(u128::from(self.ev_is_variant(e, variant, p, t)?), 1)
+                let holds = self.ev_is_variant(e, variant, p, t)?;
+                return Ok(Value::scalar(u128::from(holds), 1));
             }
             Rvalue::Len(place) => match self.ev_place(e, place)?.len {
                 NO_LEN => return Err(Stop::Unsupported),
-                len => write(u128::from(len), 8),
+                len => return Ok(Value::scalar(u128::from(len), 8)),
             },
             Rvalue::Validate(_) => Vec::new(),
             Rvalue::TextEq { .. } => return Err(Stop::Fault(TEXT_PATTERN)),
@@ -557,7 +590,7 @@ impl Lower<'_> {
     /// Projection `p` of `e`'s body as its statement formed it; a guard
     /// view's dereference, which has none, is formed now.
     pub(super) fn ev_formed(&mut self, e: &Eval, p: u32) -> EResult<CPlace> {
-        if let Some(&place) = e.places.get(&p) {
+        if let Some(&place) = e.places.get(p) {
             return Ok(place);
         }
         if self.b.is_view_deref(e.frame.locals, e.frame.projections, p) {
@@ -702,7 +735,7 @@ impl Lower<'_> {
             }
             ProjKind::Element(index) => element(base, u64::from(index)),
             ProjKind::Index(value) => {
-                let index = e.vals.get(&value).ok_or(Stop::Unsupported)?;
+                let index = e.vals.get(value).ok_or(Stop::Unsupported)?;
                 element(base, bits_of(index) as u64)
             }
             // `Index` is no `const` trait.
@@ -749,7 +782,7 @@ impl Lower<'_> {
     pub(super) fn ev_read(&mut self, e: &Eval, p: CPlace, size: u64) -> EResult<Value> {
         let mut in_order = false;
         let whole = match e.base(p.base) {
-            Base::Temp(t) => e.vals.get(&t).cloned().ok_or(Stop::Unsupported)?,
+            Base::Temp(t) => e.vals.get(t).cloned().ok_or(Stop::Unsupported)?,
             Base::Target(t) if self.expired(t) => return Err(Stop::Fault(EXPIRED)),
             Base::Target(t) => {
                 match &self.data.targets[t as usize] {
@@ -774,10 +807,10 @@ impl Lower<'_> {
             return Ok(whole);
         }
         let read = match in_order {
-            true => super::image::window(&whole, p.offset, size),
-            false => whole.window(p.offset, size),
+            true => super::image::part(&whole, p.offset, size),
+            false => whole.part(p.offset, size),
         };
-        read.map(Value::new).ok_or(Stop::Fault(POINTER_BYTES))
+        read.ok_or(Stop::Fault(POINTER_BYTES))
     }
 
     /// Rejects a scalar read of uninitialized bytes or of a pointer's
@@ -968,14 +1001,14 @@ impl Lower<'_> {
         negate: bool,
         checked: bool,
         x: &[Write],
-    ) -> EResult<Vec<Write>> {
+    ) -> EResult<Value> {
         let x = bits_of(x);
         // Negating a float flips its sign bit, a NaN's payload kept.
         if let Some(bytes) = float_bytes(t) {
             if !negate {
                 return Err(Stop::Unsupported);
             }
-            return Ok(write(x ^ 1u128 << (8 * bytes - 1), bytes));
+            return Ok(Value::scalar(x ^ 1u128 << (8 * bytes - 1), bytes));
         }
         let (bytes, signed) = self.int_shape(t).ok_or(Stop::Unsupported)?;
         let out = match (negate, t == ty::BOOL) {
@@ -989,7 +1022,7 @@ impl Lower<'_> {
             (false, true) => x ^ 1,
             (false, false) => !x,
         };
-        Ok(write(out & mask(bytes), bytes))
+        Ok(Value::scalar(out & mask(bytes), bytes))
     }
 
     /// A binary operation on operands of type `t` with a `result`: the
@@ -1002,7 +1035,7 @@ impl Lower<'_> {
         l: &[Write],
         r: &[Write],
         checked: bool,
-    ) -> EResult<Vec<Write>> {
+    ) -> EResult<Value> {
         use BinOp::*;
         let (x, y) = (bits_of(l), bits_of(r));
         let result_bytes = self.typed.layouts.get(result).size as u32;
@@ -1072,11 +1105,11 @@ impl Lower<'_> {
                     Gt => x > y,
                     _ => x >= y,
                 };
-                return Ok(write(u128::from(holds), result_bytes));
+                return Ok(Value::scalar(u128::from(holds), result_bytes));
             }
             _ => return Err(Stop::Unsupported),
         };
-        Ok(write(out & mask(bytes), bytes))
+        Ok(Value::scalar(out & mask(bytes), bytes))
     }
 
     /// A cast of operand `x`, the value `(at, from)` (its index in the
@@ -1086,8 +1119,8 @@ impl Lower<'_> {
         kind: CastKind,
         (at, from): (usize, TyId),
         to: TyId,
-        x: &[Write],
-    ) -> EResult<Vec<Write>> {
+        x: &Value,
+    ) -> EResult<Value> {
         let bits = bits_of(x);
         let to_bytes = self.typed.layouts.get(to).size as u32;
         let int = |s: &Self, t: TyId| s.int_shape(t).ok_or(Stop::Unsupported);
@@ -1180,9 +1213,9 @@ impl Lower<'_> {
             }
             CastKind::FunctionPointer => match self.data_item_sym(at, from) {
                 Some(sym) => {
-                    return Ok(vec![Write::reloc(0, self.function_target(sym)?, 0)]);
+                    return Ok(Value::one(Write::reloc(0, self.function_target(sym)?, 0)));
                 }
-                None => return Ok(x.to_vec()),
+                None => return Ok(x.clone()),
             },
             // A fieldless enum's discriminant: its tag's (or its one
             // variant's), as the runtime cast reads it ([`Lower::enum_cast`]).
@@ -1193,12 +1226,12 @@ impl Lower<'_> {
                 if matches!(self.typed.types.kind(from), TyKind::FnItem { .. }) =>
             {
                 let sym = self.data_item_sym(at, from).ok_or(Stop::Unsupported)?;
-                return Ok(vec![Write::reloc(0, self.function_target(sym)?, 0)]);
+                return Ok(Value::one(Write::reloc(0, self.function_target(sym)?, 0)));
             }
             // The same address (an unsizing one adds the length below);
             // a reference cast is its operand's coercion and is never a
             // cast value.
-            CastKind::PointerToPointer | CastKind::Coercion => return Ok(x.to_vec()),
+            CastKind::PointerToPointer | CastKind::Coercion => return Ok(x.clone()),
             // An address's bits: a pointer constant keeps them.
             CastKind::IntegerToPointer => {
                 let (bytes, signed) = int(self, from)?;
@@ -1211,13 +1244,14 @@ impl Lower<'_> {
             }
             // The address alone.
             CastKind::PointerToThin => {
-                return Ok(x.iter().filter(|w| w.offset < 8).copied().collect());
+                let address = x.iter().filter(|w| w.offset < 8).copied();
+                return Ok(Value::new(address.collect()));
             }
             // The const checker rejects exposing an address; a constant
             // struct unsizing is outside the evaluator.
             CastKind::PointerToInteger | CastKind::Unsize => return Err(Stop::Unsupported),
         };
-        Ok(write(out, to_bytes))
+        Ok(Value::scalar(out, to_bytes))
     }
 }
 
@@ -1288,7 +1322,7 @@ impl Lower<'_> {
             .of_ty(&self.typed.types, t)
             .is_some_and(|a| adts.adts[a as usize].is_enum);
         if !is_enum {
-            return Ok(Value::new(write(0, bytes)));
+            return Ok(Value::scalar(0, bytes));
         }
         let layout = *self.typed.layouts.get(t);
         let tag = match layout.tag {
@@ -1302,7 +1336,7 @@ impl Lower<'_> {
             }
         };
         let discr = self.tag_discriminant(t, &tag)?;
-        Ok(Value::new(write(discr & mask(bytes), bytes)))
+        Ok(Value::scalar(discr & mask(bytes), bytes))
     }
 
     /// The length an unsizing conversion of thin reference or raw
@@ -1379,7 +1413,7 @@ fn wide_float(bytes: u32) -> Option<FloatTy> {
 
 /// A wide float operation or comparison (`f16`, `f128`): exact, rounded
 /// once; no remainder.
-fn wide_binary(op: BinOp, float: FloatTy, x: u128, y: u128, result: u32) -> Option<Vec<Write>> {
+fn wide_binary(op: BinOp, float: FloatTy, x: u128, y: u128, result: u32) -> Option<Value> {
     use crate::literal::softfloat::{self as soft, Op};
     use BinOp::*;
     use std::cmp::Ordering::{Equal, Greater, Less};
@@ -1394,7 +1428,7 @@ fn wide_binary(op: BinOp, float: FloatTy, x: u128, y: u128, result: u32) -> Opti
         _ => None,
     };
     if let Some(holds) = holds {
-        return Some(write(u128::from(holds), result));
+        return Some(Value::scalar(u128::from(holds), result));
     }
     let op = match op {
         Add => Op::Add,
@@ -1404,7 +1438,7 @@ fn wide_binary(op: BinOp, float: FloatTy, x: u128, y: u128, result: u32) -> Opti
         _ => return None,
     };
     let bytes = if float == FloatTy::F16 { 2 } else { 16 };
-    Some(write(soft::binary(op, x, y, float), bytes))
+    Some(Value::scalar(soft::binary(op, x, y, float), bytes))
 }
 
 /// The bits of a computed float of `bytes` bytes: a NaN is canonical.
@@ -1421,13 +1455,7 @@ fn float_bits(bytes: u32, f: f32, d: f64) -> u128 {
 }
 
 /// A float operation or comparison of `bytes`-byte operands.
-pub(super) fn float_binary(
-    op: BinOp,
-    bytes: u32,
-    x: u128,
-    y: u128,
-    result: u32,
-) -> Option<Vec<Write>> {
+pub(super) fn float_binary(op: BinOp, bytes: u32, x: u128, y: u128, result: u32) -> Option<Value> {
     use BinOp::*;
     if let Some(float) = wide_float(bytes) {
         return wide_binary(op, float, x, y, result);
@@ -1450,7 +1478,7 @@ pub(super) fn float_binary(
         _ => None,
     };
     if let Some(holds) = holds {
-        return Some(write(u128::from(holds), result));
+        return Some(Value::scalar(u128::from(holds), result));
     }
     let out = if bytes == 4 {
         let (a, b) = (f32::from_bits(x as u32), f32::from_bits(y as u32));
@@ -1474,7 +1502,7 @@ pub(super) fn float_binary(
         };
         float_bits(8, 0.0, d)
     };
-    Some(write(out, bytes))
+    Some(Value::scalar(out, bytes))
 }
 
 pub(super) fn mask(bytes: u32) -> u128 {
@@ -1493,18 +1521,6 @@ pub(super) fn bits_of(writes: &[Write]) -> u128 {
 fn sign_extend(bits: u128, bytes: u32) -> i128 {
     let shift = 128 - 8 * bytes.clamp(1, 16);
     ((bits << shift) as i128) >> shift
-}
-
-/// A scalar of `bytes` bytes at offset 0, unless its bits are zero.
-pub(super) fn write(bits: u128, bytes: u32) -> Vec<Write> {
-    if bits == 0 {
-        return Vec::new();
-    }
-    vec![Write {
-        offset: 0,
-        bytes: bytes as u8,
-        bits,
-    }]
 }
 
 #[cfg(test)]

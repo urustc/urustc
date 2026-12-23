@@ -20,7 +20,7 @@ impl Lower<'_> {
     pub(super) fn panic_fault(&self, e: &Eval, args: u32) -> Stop {
         let message = self.arg_list(args).first().and_then(|&arg| {
             let ty = self.b.values[e.frame.values + arg as usize].ty;
-            self.panic_text(ty, e.vals.get(&arg)?)
+            self.panic_text(ty, e.vals.get(arg)?)
         });
         Stop::Fault(panicked(message.as_deref()))
     }
@@ -40,8 +40,8 @@ impl Lower<'_> {
                     return None;
                 };
                 let size = self.typed.layouts.get(referent).size;
-                let inner = whole.window(addend, size)?;
-                self.panic_text(referent, &Value::new(inner))
+                let inner = whole.part(addend, size)?;
+                self.panic_text(referent, &inner)
             }
             // The text's address, and twice its length and one more in
             // place of the address of arguments (`Arguments::from_str`).

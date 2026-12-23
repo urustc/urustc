@@ -75,7 +75,7 @@ impl Lower<'_> {
         let args = self.arg_list(args).to_vec();
         let get = |i: usize| -> EResult<Value> {
             let o = args.get(i).ok_or(Stop::Unsupported)?;
-            e.vals.get(o).cloned().ok_or(Stop::Unsupported)
+            e.vals.get(*o).cloned().ok_or(Stop::Unsupported)
         };
         // The selected type: the first pointer's pointee.
         let first_ty =
