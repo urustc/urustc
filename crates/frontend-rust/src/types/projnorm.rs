@@ -198,9 +198,30 @@ impl Body<'_, '_> {
             false if open => {
                 (self.unmet_conditions(p, Some(p.var))).unwrap_or(super::solve::UNPROVED)
             }
+            false if p.brought == site.index() && self.is_trait_receiver(site) => {
+                super::method::NO_METHOD
+            }
             false => super::INCOMPATIBLE,
         };
         self.error(site, message)
+    }
+
+    /// Whether item path `path` is the receiver of a dot call that picked a
+    /// trait's method. What a goal decided of its signature is the picked
+    /// trait's then, which the receiver turns out not to implement: `any:
+    /// Read<I, &u16, E>` of `any.map(u16::clone)`, for `any`'s own output
+    /// `<I as Stream>::Part` that is `&u8`.
+    fn is_trait_receiver(&mut self, path: NodeId) -> bool {
+        let call = (self.facts.iter().rev()).find_map(|&(node, _)| {
+            let call = NodeId::from_index(node);
+            let receiver = match self.ast.node(call).kind {
+                Kind::MethodCall(id) => self.ast.method(id).receiver,
+                Kind::GenericMethodCall { receiver, .. } => receiver,
+                _ => return None,
+            };
+            (self.ungrouped(receiver) == path).then_some(call)
+        });
+        call.is_some_and(|call| self.picked_method(call).is_some())
     }
 
     /// Settles projection `at` if it is pending and decided, else (with
