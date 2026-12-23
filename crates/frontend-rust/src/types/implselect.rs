@@ -7,6 +7,7 @@
 
 use super::conv::Conv;
 use super::overlap::{impl_binds, may_match_impl, names_unbound};
+use super::settled::Lifetimes;
 use super::traits::{Lang, TraitRef, match_concrete, match_deferring};
 use super::ty::{List, TyId, TyKind, Types};
 use crate::names::NONE;
@@ -432,6 +433,9 @@ impl super::Typed {
         if matches!(self.types.kind(first), TyKind::Opaque { .. })
             && self.opaque_bounds_name(first, def)
         {
+            return true;
+        }
+        if !goal.contains(&NONE) && self.types.is_known(def, goal, Lifetimes::Ignored) {
             return true;
         }
         // An auto trait is met by structure, which decides no candidate of

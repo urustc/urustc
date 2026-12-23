@@ -339,9 +339,12 @@ impl Body<'_, '_> {
     /// Whether goal `trait_def` over `targs` is known to hold in the whole
     /// crate ([`super::settled`]).
     pub(super) fn is_known_goal(&mut self, trait_def: u32, targs: &[T]) -> bool {
+        if !self.cx.out.types.settled.kept {
+            return false;
+        }
         let mut items = crate::short::Short::<TyId, 4>::new(NONE);
         for &t in targs {
-            match self.inf.shallow(t).as_canon() {
+            match self.complete(t) {
                 Some(t) if self.cx.out.types.is_settled(t) => items.push(t),
                 _ => return false,
             }
