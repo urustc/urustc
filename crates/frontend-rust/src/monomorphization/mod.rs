@@ -482,8 +482,10 @@ struct Walk<'a> {
     traced: u32,
     /// The compile-time function values of the walked `const_eval_select`
     /// calls (body, instance, value), demanded after every other walk for
-    /// constant evaluation alone (lowering demands the runtime one).
+    /// constant evaluation alone (lowering demands the runtime one), and
+    /// how many are ([`Walk::compile_time_arms`]).
     const_arms: Vec<(u32, u32, usize)>,
+    arms_done: usize,
     /// The calls that name imported instances, in a client compiled
     /// apart ([`relay`]).
     direct_calls: Vec<relay::Call>,
@@ -741,6 +743,7 @@ pub fn instantiate(
         seg: 0,
         traced: 0,
         const_arms: Vec::new(),
+        arms_done: 0,
         direct_calls: Vec::new(),
         forced: usize::MAX,
         konst: false,
@@ -809,14 +812,7 @@ pub fn instantiate(
     // A `const_eval_select` call's compile-time function is instantiated
     // last, its instances numbered after every other (the reference's
     // runtime numbering), for the constant evaluator to call.
-    let mut next = 0;
-    while let Some(&(body, inst, v)) = walk.const_arms.get(next) {
-        next += 1;
-        walk.walk_arm(body, inst, v)?;
-        while let Some(at) = walk.next_const(0) {
-            walk.walk(at)?;
-        }
-    }
+    walk.compile_time_arms()?;
     // A source core's provided functions are walked last: their
     // instances number after every one the unit's own roots demand.
     for &root in provided {
@@ -828,6 +824,7 @@ pub fn instantiate(
             }
         }
     }
+    walk.compile_time_arms()?;
     if let Some(error) = walk.error {
         return Err(error);
     }
@@ -904,6 +901,20 @@ impl Walk<'_> {
             NONE => frame.ident,
             inst => self.out.instances[inst as usize].ident,
         }
+    }
+
+    /// Instantiates the compile-time functions of the `const_eval_select`
+    /// calls walked since the last call.
+    fn compile_time_arms(&mut self) -> LResult<()> {
+        while self.arms_done < self.const_arms.len() {
+            let (body, inst, v) = self.const_arms[self.arms_done];
+            self.arms_done += 1;
+            self.walk_arm(body, inst, v)?;
+            while let Some(at) = self.next_const(0) {
+                self.walk(at)?;
+            }
+        }
+        Ok(())
     }
 
     /// Demands value `v` of body `body` (instance `inst`), a
