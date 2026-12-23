@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Generate C and C++ inputs that expose frontend complexity as their size grows."""
+"""Generate C, C++ and Rust inputs that expose frontend complexity as their size grows."""
 import argparse
 import sys
 
 from editions import EDITIONS, source
+import rust
+
+RUST_CASES = {f'rust-{case}': case for case in rust.CASES}
 
 SNAPSHOT_ORDERS = {
     'c23-constexpr-snapshots': 'forward',
@@ -341,13 +344,16 @@ def main():
                                         'c-vla-dimensions', 'c-vla-extent-uses',
                                         'c-typeof-shared-bounds', 'c-designated-overwrites', 'c-designated-sparse',
                                         'c23-enum-members', 'c23-enum-wide-members',
-                                        'c23-constexpr-masked-snapshots', *SNAPSHOT_ORDERS, *EDITIONS])
+                                        'c23-constexpr-masked-snapshots', *SNAPSHOT_ORDERS, *EDITIONS, *RUST_CASES])
     parser.add_argument('size', type=int)
     args = parser.parse_args()
     if args.size < 1:
         parser.error('size must be positive')
     if args.case in EDITIONS:
         print(source(args.case, args.size), end='')
+        return
+    if args.case in RUST_CASES:
+        print(rust.source(RUST_CASES[args.case], args.size), end='')
         return
     if args.case == 'c-continued-comment':
         c_continued_comment(args.size)

@@ -253,3 +253,21 @@ Use the syntax-only counts to distinguish semantic growth from object
 generation, and collect `--stats` in a separate invocation. A useful
 older-language control is to compile `overload-declarations` as both C++17
 and C++20, since its source is identical and neither needs a constraint.
+
+## Rust
+
+The inputs of [rust.py](rust.py) are libraries that repeat one kind of
+declaration, expression or place. Generate one with a `rust-` prefix, such
+as `rust-live-destructors`, or measure them all:
+
+```sh
+python3 benchmarks/frontend_scaling/rust_growth.py /path/to/toolchain/bin/urustc rustc
+```
+
+The command compiles each input at three successive doublings. For every
+compiler it prints the retired instructions and peak memory at the largest
+size, and how much the added cost grew from one doubling to the next. Give
+`urustc` with its libraries built. The two compilers must accept every
+input. Use `--case` and `--level 3` to look at one input or at optimized
+code, and compare growth before cost: a growth above 2.5 is worth a profile
+unless rustc shows it as well.
