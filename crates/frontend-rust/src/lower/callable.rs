@@ -1,6 +1,6 @@
 //! Callable object entries: the procedures a callable object's vtable
 //! slots name when mono leaves them to the lowering
-//! ([`crate::mono::CALLABLE_SLOT`]).
+//! ([`crate::monomorphization::CALLABLE_SLOT`]).
 //!
 //! A reference to a callable object fills its slots with the object
 //! call shim of the inner object at the reference's depth
@@ -94,7 +94,7 @@ impl Lower<'_> {
     }
 
     /// The slot of object type `object`'s callable kind `kind` in its
-    /// table: mono's layout walk ([`crate::mono`]'s `object_layout`)
+    /// table: mono's layout walk ([`crate::monomorphization`]'s `object_layout`)
     /// counted up to that kind's application.
     pub(super) fn callable_slot_of(&self, object: TyId, kind: u8) -> u32 {
         let TyKind::Dynamic { shape, .. } = self.typed.types.kind(object) else {

@@ -419,7 +419,7 @@ impl Lower<'_> {
     }
 
     /// A call of core's drop glue through callee value `callee`
-    /// ([`crate::mono::Mono::drop_glue`]): its recipe's glue on the
+    /// ([`crate::monomorphization::Mono::drop_glue`]): its recipe's glue on the
     /// argument reference, or nothing when no destruction runs code.
     pub(super) fn drop_glue_call(
         &mut self,

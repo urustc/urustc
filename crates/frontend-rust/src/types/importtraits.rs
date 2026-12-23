@@ -409,7 +409,7 @@ impl Cx<'_> {
         self.out.traits.impl_of.insert(self_def, at);
         // Its associated constants' definitions (version 24), `u32::MAX`
         // its trait's default; one its provider could not transport stops
-        // the client only when read ([`crate::mono`]).
+        // the client only when read ([`crate::monomorphization`]).
         for (decl, own) in consts {
             let imported = &self.k.imported;
             let (decl, own) = (

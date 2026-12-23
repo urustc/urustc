@@ -227,7 +227,7 @@ pub struct Plan {
     /// bodies follow.
     pub base_bodies: usize,
     /// The templates among the later bodies: an imported body decoded
-    /// when an instance demanded it ([`crate::mono`]).
+    /// when an instance demanded it ([`crate::monomorphization`]).
     pub late_templates: crate::names::FxMap<usize, ()>,
     /// The types whose destructions' records are made.
     pub settled: settle::Settled,

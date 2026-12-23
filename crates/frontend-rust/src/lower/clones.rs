@@ -12,7 +12,7 @@ use super::cleanup::Step as Cleanup;
 use super::func::Frame;
 use super::{LResult, Lower};
 use crate::lowir::{Inst, Operand, Ty};
-use crate::mono::CloneLeaf;
+use crate::monomorphization::CloneLeaf;
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -39,7 +39,7 @@ pub struct ClonePad {
 impl Lower<'_> {
     /// A call of rustc's own `Clone::clone` of a closure, tuple or
     /// function through callee value `callee`
-    /// ([`crate::mono::Mono::copy_clones`]): a copy of the argument's
+    /// ([`crate::monomorphization::Mono::copy_clones`]): a copy of the argument's
     /// referent, a value of type `result`, and its leaves' clones;
     /// zero-sized ones run too.
     pub(super) fn copy_clone_call(

@@ -17,7 +17,7 @@
 //!   tests `self < min` and `self > max`, aborting on invalid bounds.
 //!
 //! Each procedure's callees are the instances mono demanded for it
-//! ([`crate::mono::Mono::lib_callees`]), in call order.
+//! ([`crate::monomorphization::Mono::lib_callees`]), in call order.
 
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, UNSUPPORTED};

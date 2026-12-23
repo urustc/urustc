@@ -5,7 +5,7 @@
 //! passed. The constant machine calls the compile-time function with
 //! the fields of the tuple's value instead. The monomorphizer demands
 //! the runtime function's instance at the call, and the compile-time
-//! function's after every other walk ([`crate::mono`]), so only the
+//! function's after every other walk ([`crate::monomorphization`]), so only the
 //! machine's calls reach it.
 
 use std::rc::Rc;

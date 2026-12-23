@@ -8,7 +8,7 @@
 //! replace ([`super::rpitit`]).
 //!
 //! Core's `async_drop_in_place` is one whose written body is empty: each
-//! concrete type's destruction replaces it ([`crate::mono::destroy`]).
+//! concrete type's destruction replaces it ([`crate::monomorphization::destroy`]).
 
 use super::elab::Lower;
 use super::semantic::Bound;
@@ -53,7 +53,7 @@ pub struct AsyncFn {
 #[derive(Clone, Copy, Debug)]
 pub struct AsyncDrop {
     /// The function `async_drop_in_place`, whose body the compiler makes
-    /// per type ([`crate::mono`]'s `destroy`), or [`NONE`].
+    /// per type ([`crate::monomorphization`]'s `destroy`), or [`NONE`].
     pub helper: u32,
     /// The trait, and its `drop`, where core declares it.
     pub by_trait: Option<(u32, u32)>,

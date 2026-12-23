@@ -287,7 +287,7 @@ impl super::Lower<'_> {
     /// the body borrowed.
     fn adapter_drop(
         &mut self,
-        adapter: crate::mono::Adapter,
+        adapter: crate::monomorphization::Adapter,
         (owned, slot): (bool, u32),
     ) -> LResult<()> {
         if owned && slot != NONE {
@@ -301,7 +301,11 @@ impl super::Lower<'_> {
 
     /// Destroys an owned adapter's subject in `slot` after the call, by
     /// the recipe mono constructed for it.
-    fn adapter_drop_env(&mut self, adapter: crate::mono::Adapter, slot: u32) -> LResult<()> {
+    fn adapter_drop_env(
+        &mut self,
+        adapter: crate::monomorphization::Adapter,
+        slot: u32,
+    ) -> LResult<()> {
         if adapter.drop != NONE {
             let ptr = self.slot_addr(slot);
             self.call_glue(adapter.drop, ptr);

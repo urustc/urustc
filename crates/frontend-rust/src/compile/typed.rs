@@ -156,7 +156,7 @@ pub(super) fn compile(
     let mut plan = None;
     if view.is_program() {
         // Concrete phases see opaque types' hidden types.
-        let revealed = crate::mono::reveal_crate(k, &mut typed, &mut built);
+        let revealed = crate::monomorphization::reveal_crate(k, &mut typed, &mut built);
         revealed.map_err(|e| located(e.file, e.offset, e.message))?;
         let planned = crate::drops::plan_crate(k, &mut typed, &built, retained.as_mut());
         plan = Some(planned.map_err(|e| located(e.file, e.offset, e.message))?);

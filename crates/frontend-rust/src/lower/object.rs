@@ -4,7 +4,7 @@
 //! address, then the vtable address at byte 8 ([`super::wide`]). A vtable
 //! is a read-only global `@rg.vtable.N`: the concrete type's destructor
 //! glue (or `zero 8`), its size and alignment, one entry per method slot
-//! of the object ([`crate::mono`]'s layout and selections; `zero 8` for a
+//! of the object ([`crate::monomorphization`]'s layout and selections; `zero 8` for a
 //! slot without a callable), then the address of each upcast table the
 //! object's upcasts demand, in demand order.
 //!
@@ -47,7 +47,7 @@ use crate::lowir::{
     BinOp, ConvOp, DataItem, Global, Inst, Operand, Pred, SYM_INST, SYM_VIRTUAL, Sym, TABLE, Term,
     Ty, UnOp,
 };
-use crate::mono::ObjectUse;
+use crate::monomorphization::ObjectUse;
 use crate::names::{FxMap, NONE};
 use crate::types::ty::{TyId, TyKind};
 
@@ -126,7 +126,7 @@ pub struct Objects {
     /// spreads its rust-call argument tuple into the slot's inputs.
     spread: crate::names::FxSet<u32>,
     /// Per shim of a method that takes `self` by a struct, that struct
-    /// over a sized type ([`crate::mono::Mono::receivers`]).
+    /// over a sized type ([`crate::monomorphization::Mono::receivers`]).
     receivers: FxMap<u32, TyId>,
     /// Per shim of a tracked trait method, the method: the shim takes the
     /// caller location after its arguments and passes it on.
@@ -797,7 +797,7 @@ impl Lower<'_> {
                 }
                 // A callable object's target.
                 let sym = match sym {
-                    crate::mono::CALLABLE_SLOT => {
+                    crate::monomorphization::CALLABLE_SLOT => {
                         let at = match separate {
                             true => self.mono.views[&t.object][t.view as usize].slots[at] as usize,
                             false => at,

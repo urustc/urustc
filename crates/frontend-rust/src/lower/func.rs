@@ -836,7 +836,7 @@ impl Lower<'_> {
                 operand
             }
             // A concrete body's associated constants are selected
-            // ([`crate::mono`]).
+            // ([`crate::monomorphization`]).
             Rvalue::Aggregate { .. } | Rvalue::Assoc { .. } => {
                 return Err(self.error(frame, node, UNSUPPORTED));
             }
@@ -1308,7 +1308,7 @@ impl Lower<'_> {
             // its provider's procedure.
             TyKind::FnItem { def, .. }
                 if (self.k.imported.contains(def)
-                    || (crate::mono::source_client(self.k) && self.is_ctor(def)))
+                    || (crate::monomorphization::source_client(self.k) && self.is_ctor(def)))
                     && let Some(&i) = self
                         .mono
                         .of_value

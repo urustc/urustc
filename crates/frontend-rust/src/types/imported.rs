@@ -75,7 +75,7 @@ pub(crate) struct Decoding {
     pub(super) settled: super::importlate::Marks,
     /// The declarations the client names: a refused template of one
     /// stops the client at once; another's stops it only when an
-    /// instance demands it ([`crate::mono`]).
+    /// instance demands it ([`crate::monomorphization`]).
     named: FxMap<u32, ()>,
     /// The type parameters of argument-position `impl` types, which no
     /// path writes ([`crate::metadata::ParamRecord::synthetic`]).

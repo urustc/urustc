@@ -273,7 +273,7 @@ pub(crate) struct Lower<'a> {
     /// The destruction plans.
     plan: &'a crate::drops::Plan,
     /// The concrete instances.
-    mono: &'a crate::mono::Mono,
+    mono: &'a crate::monomorphization::Mono,
     /// The generated instances' frames.
     frames: &'a crate::frames::Frames,
     /// The vtables and virtual call shims.
@@ -339,8 +339,8 @@ pub struct Entry {
 impl Entry {
     /// The start function instance the entry roots: std's `start` at
     /// `main`'s result type, which must implement `termination`.
-    pub fn start_root(self) -> Option<crate::mono::StartRoot> {
-        (self.start != NONE).then_some(crate::mono::StartRoot {
+    pub fn start_root(self) -> Option<crate::monomorphization::StartRoot> {
+        (self.start != NONE).then_some(crate::monomorphization::StartRoot {
             start: self.start,
             result: self.result,
             termination: self.termination,
@@ -466,7 +466,7 @@ pub fn lower_crate(
     unit: &Unit<'_>,
     promoted: &FxMap<u64, ()>,
     plan: &crate::drops::Plan,
-    (mono, frames): (&crate::mono::Mono, &crate::frames::Frames),
+    (mono, frames): (&crate::monomorphization::Mono, &crate::frames::Frames),
 ) -> LResult<Program> {
     let mut body_of = vec![NONE; k.defs.len()];
     let mut init_of = vec![NONE; k.defs.len()];
@@ -700,7 +700,7 @@ impl Lower<'_> {
     /// Lowers the demanded procedures until none is left. Pending data
     /// relocations are materialized after the last procedure; a
     /// procedure their values name is lowered after them.
-    fn drain(&mut self, mono: &crate::mono::Mono) -> LResult<()> {
+    fn drain(&mut self, mono: &crate::monomorphization::Mono) -> LResult<()> {
         loop {
             while let Some(sym) =
                 (self.demand.queue.pop_front()).or_else(|| self.demand.deferred.pop_front())
@@ -739,7 +739,7 @@ impl Lower<'_> {
     }
 
     /// Makes demanded procedure `sym`.
-    fn procedure(&mut self, sym: Sym, mono: &crate::mono::Mono) -> LResult<()> {
+    fn procedure(&mut self, sym: Sym, mono: &crate::monomorphization::Mono) -> LResult<()> {
         let k = self.k;
         match sym {
             SYM_ABORT => self.declare_abort(),
@@ -799,7 +799,7 @@ impl Lower<'_> {
     /// procedures: one the profile refuses, and every function and
     /// global that names it, is left out of the unit, and the functions
     /// the unit then defines are its clients' to call.
-    fn provide(&mut self, unit: &Unit<'_>, mono: &crate::mono::Mono) -> LResult<()> {
+    fn provide(&mut self, unit: &Unit<'_>, mono: &crate::monomorphization::Mono) -> LResult<()> {
         if unit.provided.is_empty() {
             return Ok(());
         }

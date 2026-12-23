@@ -87,19 +87,19 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
     // The CLI's instance selection and drop plans.
     let mut plan = crate::drops::Plan::default();
     let roots = super::roots(k, &unit);
-    let mut mono = crate::mono::instantiate(
+    let mut mono = crate::monomorphization::instantiate(
         k,
         &mut typed,
         &mut bodies,
         &mut plan,
         None,
-        crate::mono::Session {
+        crate::monomorphization::Session {
             erased: false,
             unwind: unit.unwind,
             checks: unit.overflow_checks,
             copies: false,
         },
-        crate::mono::Roots {
+        crate::monomorphization::Roots {
             demanded: &roots,
             provided: &[],
             start: None,

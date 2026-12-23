@@ -289,7 +289,10 @@ pub(super) fn first_error(
     let mut first = None;
     if let (Some(built), Some(retained), Some(Ok(drops))) = (built, retained, drops) {
         let program = view.is_program();
-        if program && plan.is_none() && crate::mono::reveal_crate(k, typed, built).is_ok() {
+        if program
+            && plan.is_none()
+            && crate::monomorphization::reveal_crate(k, typed, built).is_ok()
+        {
             plan = crate::drops::plan_crate(k, typed, built, Some(retained)).ok();
         }
         if plan.is_some() || !program {

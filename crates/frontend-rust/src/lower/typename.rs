@@ -584,7 +584,7 @@ impl Lower<'_> {
     }
 
     /// `type_id::<t>()`'s bits for callee value `callee` (by value
-    /// index): its identity's hash, which [`crate::mono`] records under
+    /// index): its identity's hash, which [`crate::monomorphization`] records under
     /// an instance's identity arguments, else `t`'s
     /// ([`crate::types::typeid`]).
     pub(super) fn type_id_bits(&self, callee: u32, t: TyId) -> u128 {

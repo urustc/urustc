@@ -31,7 +31,7 @@ mod lower;
 mod lowir;
 mod macros;
 pub mod metadata;
-mod mono;
+mod monomorphization;
 pub mod names;
 mod ownership;
 mod records;

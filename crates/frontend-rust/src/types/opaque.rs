@@ -28,9 +28,9 @@
 //!
 //! Concrete phases reveal opaque applications ([`Typed::reveal`]): every
 //! body's BodyIR once its ownership checks are done, before destruction
-//! planning (`crate::mono::reveal_crate`), so instances copy revealed
+//! planning (`crate::monomorphization::reveal_crate`), so instances copy revealed
 //! templates; instance identities keep them unrevealed except where a
-//! trait member's selection reads its `Self` (`crate::mono`). A function
+//! trait member's selection reads its `Self` (`crate::monomorphization`). A function
 //! defining one is lowered only as instances, as a generic one is.
 
 use super::body::Body;

@@ -21,7 +21,7 @@
 //! item carries `[Self, trait args.., own args..]`; the path's reference
 //! becomes the trait member, so later phases see a generic function item,
 //! and instance selection resolves it to the impl's member or the
-//! trait's default body ([`crate::mono`]).
+//! trait's default body ([`crate::monomorphization`]).
 
 use std::rc::Rc;
 

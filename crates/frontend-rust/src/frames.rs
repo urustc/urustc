@@ -30,7 +30,7 @@ use crate::bodies::{
 };
 use crate::drops::{Op, Plan};
 use crate::lower::LowerError;
-use crate::mono::Mono;
+use crate::monomorphization::Mono;
 use crate::names::{Crate, FxMap, NONE};
 use crate::types::generated::Generated;
 use crate::types::layout::{Frame, Saved};

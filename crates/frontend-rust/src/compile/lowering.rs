@@ -14,7 +14,7 @@ use crate::metadata::export;
 use crate::metadata::link::{Link, NativeLibrary};
 use crate::metadata::macros::DOC_BODY;
 use crate::metadata::profiles::{ROW_ZERO_PROFILE, SourceRole};
-use crate::mono;
+use crate::monomorphization;
 use crate::names::{FxMap, NONE};
 use crate::regions::facts::Retained;
 use crate::syntax::NodeId;
@@ -58,7 +58,7 @@ pub(super) fn lower_program(
     };
     let mut plan = plan.unwrap_or_default();
     // The templates typing decoded for its constant evaluator; the
-    // instances demand the others' ([`crate::mono`]).
+    // instances demand the others' ([`crate::monomorphization`]).
     for (n, t) in typed.imported_templates.iter().enumerate() {
         built.append(t, bodies::IMPORTED_FILE + n as u32);
     }
@@ -82,19 +82,19 @@ pub(super) fn lower_program(
     // reference merges `find::<&u32>` across bodies and with a provider
     // template's use.
     let erased = !matches!(request.source, SourceRole::None);
-    let mono = mono::instantiate(
+    let mono = monomorphization::instantiate(
         k,
         typed,
         &mut built,
         &mut plan,
         retained.as_mut(),
-        mono::Session {
+        monomorphization::Session {
             erased,
             unwind: unit.unwind,
             checks: unit.overflow_checks,
             copies: request.level > 0,
         },
-        mono::Roots {
+        monomorphization::Roots {
             demanded: &roots,
             provided: &unit.provided,
             start: entry.and_then(lower::Entry::start_root),
@@ -134,7 +134,7 @@ pub(super) fn lower_program(
         || mono
             .instances
             .iter()
-            .any(|i| mono::aggregate_const_arg(&typed.types, i))
+            .any(|i| monomorphization::aggregate_const_arg(&typed.types, i))
     {
         return Err(report::unimplemented(
             "LowIR instances of aggregate const parameters",

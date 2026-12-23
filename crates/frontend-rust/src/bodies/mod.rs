@@ -153,7 +153,7 @@ pub enum Rvalue {
     Function(u32),
     Constant(u32),
     /// A generic associated constant `def` over its complete arguments;
-    /// concrete instances select their value ([`crate::mono`]), which
+    /// concrete instances select their value ([`crate::monomorphization`]), which
     /// then reads as a [`Rvalue::Constant`].
     Assoc {
         def: u32,

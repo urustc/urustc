@@ -88,7 +88,7 @@ impl Dropck {
 
     /// Decides the requirements of the aggregates declared since the
     /// last were: those of an imported body decoded when an instance
-    /// demanded it ([`crate::mono`]), whose fields hold earlier ones or
+    /// demanded it ([`crate::monomorphization`]), whose fields hold earlier ones or
     /// each other.
     pub fn extend(&mut self, typed: &Typed) {
         let from = self.needs.len();

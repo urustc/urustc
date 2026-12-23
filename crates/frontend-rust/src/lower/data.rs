@@ -1571,7 +1571,7 @@ impl Lower<'_> {
 
 impl Lower<'_> {
     /// Each instance takes the reference's number
-    /// ([`crate::mono::trace`]): the walk's trace replayed with each
+    /// ([`crate::monomorphization::trace`]): the walk's trace replayed with each
     /// evaluated constant's value in place of its initializer's walk.
     pub(super) fn renumber(&mut self) {
         let numbers = self.mono.renumber(|key| self.value_demands(key));
@@ -1583,7 +1583,7 @@ impl Lower<'_> {
     /// The procedures, statics and object tables constant `key`'s
     /// evaluated value points to, in order, as the reference demands
     /// them; `None` before its evaluation.
-    fn value_demands(&self, key: u32) -> Option<Vec<crate::mono::Event>> {
+    fn value_demands(&self, key: u32) -> Option<Vec<crate::monomorphization::Event>> {
         let value = self.data.values.get(&key)?;
         let mut out = Vec::new();
         self.write_demands(value, &mut out, 0)?;
@@ -1593,10 +1593,10 @@ impl Lower<'_> {
     fn write_demands(
         &self,
         value: &[Write],
-        out: &mut Vec<crate::mono::Event>,
+        out: &mut Vec<crate::monomorphization::Event>,
         depth: u32,
     ) -> Option<()> {
-        use crate::mono::Event;
+        use crate::monomorphization::Event;
         if depth > 64 {
             return None;
         }

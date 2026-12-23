@@ -960,7 +960,7 @@ pub struct Typed {
     pub late_input: Option<&'static str>,
     /// Core's `#[lang = "drop_glue"]` function, the crate's or its source
     /// core's (`ptr::drop_in_place` calls it), else [`NONE`]: a call destroys
-    /// its referent ([`crate::mono::Mono::drop_glue`]).
+    /// its referent ([`crate::monomorphization::Mono::drop_glue`]).
     pub drop_glue: u32,
     /// The source runtime's panic functions an unwinding session's failed
     /// checks and cleanup handlers call, the crate's or its source

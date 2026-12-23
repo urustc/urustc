@@ -265,7 +265,7 @@ impl Lower<'_> {
     /// core's extern block declaration): its exact linker name.
     pub(super) fn imported_declaration(&self, def: u32) -> Option<&str> {
         use crate::metadata::{BodyRef, Decl};
-        if !crate::mono::source_client(self.k) {
+        if !crate::monomorphization::source_client(self.k) {
             return None;
         }
         match self.k.imported.decl(def) {

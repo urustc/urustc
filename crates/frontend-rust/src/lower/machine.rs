@@ -7,7 +7,7 @@
 //! condition's bits, a false edge's real successor) or returns the
 //! body's value to the caller's call value. A call of a function item
 //! with a body (a `const fn`, or a generic one's instance, whose copied
-//! body has its type and const arguments substituted: [`crate::mono`])
+//! body has its type and const arguments substituted: [`crate::monomorphization`])
 //! pushes an activation whose parameter locals hold the argument values;
 //! constructor calls and the published slice length stay values
 //! ([`Lower::ev_value`]). The activations are an explicit stack, so

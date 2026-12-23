@@ -463,7 +463,7 @@ impl Lower<'_> {
         self.p.symbols.named.insert(def, symbol.to_owned());
         let types = &self.typed.types;
         // A provider-compiled function's signature is the one its
-        // procedure takes ([`crate::mono::Mono::declared`]).
+        // procedure takes ([`crate::monomorphization::Mono::declared`]).
         let sig = match self.mono.declared.get(&def) {
             Some(&sig) => sig,
             None => match self.typed.def_type(def).map(|item| types.kind(item)) {
