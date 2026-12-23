@@ -926,6 +926,7 @@
     "pa31/tests/hosted-wide-drop.json",
     "pa32/tests/hosted-compact-layouts.json",
     "pa32/tests/hosted-nested-niches.json",
+    "pa32/tests/hosted-nonzero-char.json",
     "pa32/tests/hosted-offset-niches.json",
     "pa32/tests/hosted-record-niches.json",
     "pa32/tests/hosted-shared-payload.json",

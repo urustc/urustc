@@ -6,10 +6,13 @@
 //! A `bool` offers 2, then 255 down; a thin reference, a function pointer,
 //! a `!null` pattern or a range pattern excluding just zero offers 0
 //! once; a range pattern `0..=N` offers its base's maximum down to `N +
-//! 1`. Another range pattern's niche is outside the reference's profile.
+//! 1`; one `1..=N` offers 0 before those. Another range pattern's niche is
+//! outside the reference's profile.
 //!
 //! A whole graph's compact model ([`super::compactlayout`]) takes a
-//! scalar's invalid values in ascending order as one run instead.
+//! scalar's invalid values in ascending order as one run instead. Zero
+//! comes before that run for an enum that needs one value: core makes an
+//! `Option<NonZero<char>>` of a `char`'s bits.
 
 /// The kind of a scalar's niche.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +21,11 @@ pub enum NicheKind {
     NonZero,
     /// Valid `0..=N`.
     Below(u128),
+    /// Invalid zero and `start..start + count`, to the greatest value.
+    ZeroAndRun {
+        start: u128,
+        count: u128,
+    },
     /// Invalid `start..start + count`, taken in order (the compact
     /// model's).
     Run {
@@ -36,6 +44,10 @@ impl NicheKind {
             NicheKind::Bool => (used < 254).then(|| 256 - used),
             NicheKind::NonZero => (used == 0).then_some(0),
             NicheKind::Below(n) => width_mask(width).checked_sub(used).filter(|&v| v > n),
+            NicheKind::ZeroAndRun { .. } if used == 0 => Some(0),
+            NicheKind::ZeroAndRun { start, count } => {
+                (used <= count).then(|| start + (count - used))
+            }
             NicheKind::Run { start, count } => (used < count).then(|| start + used),
             NicheKind::Unsupported => None,
         }
@@ -47,7 +59,9 @@ impl NicheKind {
         let (start, count) = match self {
             NicheKind::Bool => (2, 254),
             NicheKind::Below(n) => (n + 1, width_mask(width) - n),
-            NicheKind::NonZero | NicheKind::Run { .. } => return Some(self),
+            NicheKind::NonZero | NicheKind::ZeroAndRun { .. } | NicheKind::Run { .. } => {
+                return Some(self);
+            }
             NicheKind::Unsupported => return None,
         };
         (count != 0).then_some(NicheKind::Run { start, count })
@@ -58,6 +72,7 @@ impl NicheKind {
         let used = u128::from(used);
         match self {
             NicheKind::NonZero => u128::from(used == 0),
+            NicheKind::ZeroAndRun { count, .. } => (count + 1).saturating_sub(used),
             NicheKind::Run { count, .. } => count.saturating_sub(used),
             _ => 0,
         }
@@ -96,6 +111,10 @@ pub fn range_niche(ranges: &[(u128, u128)], width: u8) -> Option<NicheKind> {
         [(0, hi)] if hi == max => None,
         [(1, hi)] if hi == max => Some(NicheKind::NonZero),
         [(0, n)] => Some(NicheKind::Below(n)),
+        [(1, n)] => Some(NicheKind::ZeroAndRun {
+            start: n + 1,
+            count: max - n,
+        }),
         _ => Some(NicheKind::Unsupported),
     }
 }

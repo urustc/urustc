@@ -136,6 +136,11 @@ option, constant storage, matching, discriminant reads and cleanup.
 `UnsafeCell` hides the invalid values of its contents. A mutation through
 a shared reference must never be able to change the surrounding variant.
 
+Core makes an `Option<NonZero<T>>` by reading the bits of a `T`, so zero
+must stand for `None`. For [a nonzero character](../../validation/suite/rust-core-bootstrap/tests/spec/hosted-nonzero-char/main.rs)
+the values above `char::MAX` are invalid too and must not be chosen
+instead. An enum with several other variants can use those.
+
 Start with a client that imports core and calls one method. Grow the number
 of unused methods in a small provider, then vary the number of calls on a
 fixed receiver. Compare the bodies actually loaded and the work per call.

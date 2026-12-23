@@ -165,6 +165,14 @@ impl Niche {
     /// The first of the next `count` consecutive values and the niche
     /// without them, when the compact model has them.
     pub fn take(&self, count: u32) -> Option<(u128, Niche)> {
+        if let NicheKind::ZeroAndRun { start, count: left } = self.kind {
+            let kind = NicheKind::Run { start, count: left };
+            let rest = Niche { kind, ..*self };
+            return match count {
+                1 => Some((0, rest)),
+                _ => rest.take(count),
+            };
+        }
         if self.kind.available(self.used) < u128::from(count) {
             return None;
         }

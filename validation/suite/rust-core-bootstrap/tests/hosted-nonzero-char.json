@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-nonzero-char/main.rs",
+  "source_sha256": "b95eaa2193cf8b741ff7da5855fe419a62161a54646fd330a4a0df96fe408ef9",
+  "stdout": "Some('*') None\n4 4 4\nmark 'a'\nspace\nend\nmark '\\u{10ffff}'\nNone\nSome(None)\nSome(Some('é'))\ntrue\n"
+}

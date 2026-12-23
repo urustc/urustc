@@ -1699,6 +1699,21 @@ mod tests {
         assert_eq!(range_niche(&[(0, 5)], 1), Some(NicheKind::Below(5)));
         assert_eq!(range_niche(&[(0, 0xff)], 1), None);
         assert_eq!(range_niche(&[(3, 5)], 1), Some(NicheKind::Unsupported));
-        assert_eq!(range_niche(&[(1, 254)], 1), Some(NicheKind::Unsupported));
+        // `char is '\u{1}'..='\u{10ffff}'`: zero first, then above.
+        let kind = range_niche(&[(1, 253)], 1).unwrap();
+        assert_eq!(
+            kind,
+            NicheKind::ZeroAndRun {
+                start: 254,
+                count: 2
+            }
+        );
+        assert_eq!(kind.available(0), 3);
+        let values = [0, 1, 2, 3].map(|used| kind.value(1, used));
+        assert_eq!(values, [Some(0), Some(255), Some(254), None]);
+        let (first, rest) = niche(1, kind).take(1).unwrap();
+        assert_eq!((first, rest.take(2).unwrap().0), (0, 254));
+        assert_eq!(niche(1, kind).take(2).unwrap().0, 254);
+        assert!(niche(1, kind).take(3).is_none());
     }
 }
