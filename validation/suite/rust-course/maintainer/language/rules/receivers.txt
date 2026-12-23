@@ -1,0 +1,42 @@
+# A method call needs its receiver's type wherever its dereferences end
+# (rustc's E0282), whichever step declares the method.
+use std::ops::Deref; use std::rc::Rc;
+use self::items::*; mod items { pub struct A; pub trait C<T: ?Sized> { fn c(&self) -> &T; } impl C<u8> for A { fn c(&self) -> &u8 { &1 } } impl C<u16> for A { fn c(&self) -> &u16 { &1 } } pub trait V { fn v(&self) {} } impl V for u8 {} pub struct W<T>(pub T); impl<T> W<T> { pub fn m(&self) {} } pub struct D<T>(pub T); impl<T> D<T> { pub fn m(&self) {} } impl<T> std::ops::Deref for D<T> { type Target = T; fn deref(&self) -> &T { &self.0 } } }
+= trait obligation requires an unambiguous matching assumption or implementation
+no fn f() { let x = Default::default(); x.v(); let y: u8 = x; }
+no fn f() { let c = |x| x.clone(); c(&1u8); }
+no fn f() { let c = |x| x.len(); c(&vec![1]); }
+= no applicable method for this receiver
+no fn f() { let x = Default::default(); x.absent(); }
+= type annotations needed
+no fn f() { let x: &_ = &Default::default(); x.v(); let y: &u8 = x; }
+no fn f() { let x: &_ = &Default::default(); x.clone(); let y: &u8 = x; }
+no fn f() { let x = A.c(); x.v(); let y: &u8 = x; }
+no fn f() { let b = Box::new(Default::default()); b.clone(); let y: Box<u8> = b; }
+no fn f() { let b = Rc::new(Default::default()); b.clone(); let y: Rc<u8> = b; }
+no fn f() { let d = D(Default::default()); d.m(); let y: D<u8> = d; }
+no fn f() { let p = std::ptr::null(); p.is_null(); let y: *const u8 = p; }
+no fn f() { let mut v = Vec::new(); for x in &v { x.clone(); } v.push(1u8); }
+# A type known but for its arguments has its methods.
+ok pub fn f() { let w = &W(Default::default()); w.m(); let _: &W<u8> = w; }
+ok pub fn f() { let o = Some(Default::default()); let _ = o.clone(); let _: Option<u8> = o; }
+ok pub fn f() { let mut v = Vec::new(); v.push(Default::default()); v.len(); let _: Vec<u8> = v; }
+ok pub fn f() { let b = Rc::new(Default::default()); let _ = Rc::clone(&b); let _: Rc<u8> = b; }
+ok pub fn f() { let mut b = Box::new(None); b.insert(1u8); }
+ok pub fn f() { let x = 1; let _ = x.clone(); let _: u8 = x; }
+# So does one an earlier use or the pending obligations decide.
+ok pub fn f() { let c = |x| { let _: u8 = x; x.clone() }; c(1); }
+ok pub fn f(o: &Option<Box<u8>>) { o.as_ref().map(|b| b.clone()); }
+ok pub fn f(d: &D<D<u8>>) { d.deref().deref().v(); d.v(); }
+# A method takes its `Self` behind any type whose `LegacyReceiver` and `Deref`
+# implementations lead there, in a trait or an impl.
+use std::pin::Pin; use std::sync::Arc;
+ok pub struct S; impl S { pub fn a(self: Rc<Self>) {} pub fn b(self: &Arc<Self>) {} pub fn c(self: Pin<Box<Self>>) {} } pub fn f() { Rc::new(S).a(); Arc::new(S).b(); Box::pin(S).c(); }
+ok pub trait R { fn a(self: Rc<Self>); fn b(self: Pin<&mut Self>); } impl R for A { fn a(self: Rc<Self>) {} fn b(self: Pin<&mut Self>) {} } pub fn f() { Rc::new(A).a(); Pin::new(&mut A).b(); }
+ok pub struct B<S: Q, T = <S as Q>::I>(S, T); pub trait Q { type I; } impl<S: Q<I = T>, T: Copy> B<S> { pub fn item(self: &B<S, T>) -> T { self.1 } pub fn held(self: Rc<B<S, T>>) -> T { self.1 } }
+ok use std::task::Wake; pub struct S; impl Wake for S { fn wake(self: Arc<Self>) {} }
+= receiver requires its actual implementation and Target chain to Self
+no pub struct S; impl S { pub fn a(self: Rc<A>) {} }
+no pub struct S; impl S { pub fn a(self: Vec<Self>) {} }
+no pub struct P<T>(T); pub struct S; impl S { pub fn a(self: P<Self>) {} }
+no pub struct B<S: Q, T = <S as Q>::I>(S, T); pub trait Q { type I; } impl<S: Q<I = T>, T: Copy> B<S> { pub fn item(self: &B<S, u8>) {} }

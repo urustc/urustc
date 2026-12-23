@@ -22,7 +22,7 @@ make validation FEATURES="template-deduction lowir"
 python3 tools/validation.py --bin-dir target/release --feature c-frontend --feature compiler-performance
 ```
 
-Name a Rust lesson to run it with the Rust frontend, for example `make validation FEATURES=rust-tokens`. The default strict report covers C++. The [Rust course guide](../assignments/rustgm.md#running-tests) has the commands for all manifest cases, the hosted programs and the self-hosting check. The [Rust LowIR round trip](rust-integration.md#rust-lowir-round-trip) is a separate maintainer check.
+Name a Rust lesson to run it with the Rust frontend, for example `make validation FEATURES=rust-tokens`. The default strict report covers C++. The [Rust course guide](../assignments/rustgm.md#running-tests) has the commands for all manifest cases, the hosted programs and the self-hosting check. The [Rust LowIR round trip](rust-integration.md#rust-lowir-round-trip) is a separate maintainer check, as are the [language rules and random programs](../validation/suite/rust-course/maintainer/README.md).
 
 For a persistent tree, choose an unused destination. Only this private copy uses the original cppgm harness names. Running under the ignored `target/` directory allows benchmarks to record the Rust commit and check for uncommitted changes.
 

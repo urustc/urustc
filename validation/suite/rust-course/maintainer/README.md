@@ -4,4 +4,14 @@ The [reduction manifest](reductions/manifest.json) records 120 checks with input
 
 These are maintainer inputs outside the 46 student groups. The [course audit](../../../../tools/rust_course.py) verifies reduction sources. The historical drivers stay in RustGM.
 
+The [language rules](language/run.py) are 467 small programs over the installed libraries, most of one line, for rules that real crates depend on and the lessons do not single out. They cover what is accepted, where errors and lints are reported, and programs of several crates. `--oracle` checks the inputs themselves with rustc 1.98.0. The [random programs](random/run.py) compare the compiler with rustc on generated moves, borrows, lifetimes, destructors and aggregates. Run them after a change to the checks, to drop planning or to lowering. Each takes about 15 seconds on 40 cores.
+
+```sh
+python3 validation/suite/rust-course/maintainer/language/run.py target/release/urustc
+python3 validation/suite/rust-course/maintainer/random/run.py target/release/urustc --count 200
+python3 validation/suite/rust-course/maintainer/random/run.py target/release/urustc loans ownership --first 5000 --count 5000
+```
+
+A fault found here gets a reduced test in the lesson that teaches the rule. Add a line here only for a neighbor that the lesson need not show.
+
 The [round-trip check](round_trip.py) compiles every accepted course program from its public LowIR and compares the objects with those of the direct backend. The [integration notes](../../../../doc/rust-integration.md#rust-lowir-round-trip) states the contract.

@@ -1,0 +1,20 @@
+# What a `for<...>` binds: impls are told apart by it, whatever its lifetimes
+# are called and however many it leaves unused.
+use self::items::*; mod items { pub trait T1<'a> {} pub trait T2<'a, 'b> {} pub trait K { const N: u8 = 0; fn k(&self) {} } }
+ok impl K for dyn for<'a> T1<'a> {} impl K for dyn T1<'static> {} fn f(a: &(dyn for<'a> T1<'a> + 'static), b: &(dyn T1<'static> + 'static)) { a.k(); b.k() }
+ok impl K for Box<dyn for<'a> T1<'a>> {} impl K for Box<dyn T1<'static>> {} fn f(a: Box<dyn for<'a> T1<'a>>) { a.k() }
+ok impl K for dyn Fn(&u8) {} impl K for dyn Fn(u8) {} fn f(a: Box<dyn Fn(&u8)>) { a.k() }
+no impl K for dyn for<'a> T1<'a> {} fn f(a: &(dyn T1<'static> + 'static)) { a.k() }
+no impl<'x> K for dyn T1<'x> {} fn f(a: &(dyn for<'a> T1<'a> + 'static)) { a.k() }
+ok impl K for dyn for<'a, 'b> T2<'a, 'b> {} fn f(a: &(dyn for<'a, 'b> T2<'b, 'a> + 'static)) { a.k() }
+no impl K for dyn for<'a, 'b> T2<'a, 'b> {} fn f(a: &(dyn for<'a> T2<'a, 'a> + 'static)) { a.k() }
+ok impl K for dyn for<'a, 'b> T1<'b> {} fn f(a: &(dyn for<'a> T1<'a> + 'static)) { a.k() }
+ok impl K for for<'a, 'b> fn(&'a u8, &'b u8) {} fn f(a: for<'a, 'b> fn(&'b u8, &'a u8)) { a.k() }
+no impl K for for<'a, 'b> fn(&'a u8, &'b u8) {} fn f(a: for<'a> fn(&'a u8, &'a u8)) { a.k() }
+no impl<T> K for fn(T) {} fn f(a: for<'a> fn(&'a u8)) { a.k() }
+# A constant's own parameters are not the enclosing item's.
+ok impl K for dyn for<'a> T1<'a> {} fn f() -> [u8; <dyn for<'a> T1<'a> as K>::N as usize] { [] }
+ok fn f() -> [u8; size_of::<for<'a> fn(&'a u8)>()] { [0; 8] }
+ok fn f() -> [u8; { const fn g<'a, T: Copy, const N: usize>(x: &'a [T; N]) -> &'a T { &x[N - 1] } *g(&[3usize]) }] { [0; 3] }
+no fn f<'a>() -> [u8; size_of::<&'a u8>()] { [0; 8] }
+no fn f<T>() -> [u8; { const fn g<U>() -> usize { size_of::<U>() } g::<T>() }] { [0; 8] }

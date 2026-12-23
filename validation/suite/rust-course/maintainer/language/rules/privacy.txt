@@ -1,0 +1,12 @@
+# A private inherent item steps aside for a trait's of its name, in a path
+# as in a method call.
+use self::m::*; mod m { pub struct A; impl A { fn f() -> A { A } fn go(&self) {} const N: u8 = 1; } pub struct G<T>(pub T); impl G<u8> { fn f() {} } pub enum E { X } impl E { fn f() {} } }
+ok trait V { fn f() -> Self; } impl V for A { fn f() -> A { A } } pub fn t() { let _ = A::f(); }
+ok trait V { fn go(&self) {} } impl V for A {} pub fn t() { A.go(); A::go(&A); }
+ok trait V { const N: u8 = 2; } impl V for A {} pub fn t() -> u8 { A::N }
+ok trait V { fn f() {} } impl<T> V for G<T> {} pub fn t() { G::<u8>::f(); <G<u8>>::f(); G::<u16>::f(); }
+ok trait V { fn f() {} } impl V for E {} pub fn t() { E::f(); type B = E; B::f(); let _ = E::X; }
+= inherent method is private
+no pub fn t() { let _ = A::f(); }
+no trait V { fn f() {} } impl V for u8 {} pub fn t() { let _ = A::f(); u8::f(); }
+no pub fn t() -> u8 { A::N }

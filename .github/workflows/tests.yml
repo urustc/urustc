@@ -95,6 +95,10 @@ jobs:
         run: >-
           perl validation/suite/rust-course/test.pl target/release/urustc --bin-dir target/release
           --all-lessons --jobs "$(nproc)"
+      - name: Check language rules, and generated programs against rustc
+        run: |
+          python3 validation/suite/rust-course/maintainer/language/run.py target/release/urustc
+          python3 validation/suite/rust-course/maintainer/random/run.py target/release/urustc --count 100
       - name: Build the compiler with itself and run every lesson with the result
         run: >-
           make -C validation/suite/rust-frontend-acceptance test RUST_COMPILER="$PWD/target/release/urustc"

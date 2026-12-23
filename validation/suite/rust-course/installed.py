@@ -113,6 +113,12 @@ def install(compiler, last=None, folder=None):
     return driver
 
 
+def with_libraries(compiler):
+    """The path of `compiler` if it has its libraries beside it, else that of its own installation."""
+    beside = compiler.resolve().parents[1] / 'lib/rustlib' / TARGET / 'lib'
+    return compiler.resolve() if beside.is_dir() else install(compiler)
+
+
 def installed_files(driver):
     """What a sysroot build left, by name."""
     libraries = driver.parents[1] / 'lib/rustlib' / TARGET / 'lib'

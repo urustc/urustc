@@ -1,0 +1,26 @@
+# `long_running_const_eval`: two million loop turns and calls are too many
+# at the lint's level where the constant is, reported at the loop or call
+# that takes the next one.
+| const fn count(n: u32) -> u32 {
+|     let mut i = 0;
+|     while i < n { i += 1; }
+|     i
+| }
+| const fn fib(n: u32) -> u32 { if n < 2 { 1 } else { fib(n - 1).wrapping_add(fib(n - 2)) } }
+4:5! pub const A: [u8; count(2_100_000) as usize - 2_099_999] = [0];
+4:5! pub const A: u32 = count(2_100_000);
+4:5! pub static A: u32 = 1 + count(2_100_000);
+4:5! pub fn f() -> [u8; count(2_100_000) as usize - 2_099_999] { [0] }
+1:37! pub const A: u32 = { let mut i = 0; while i < 2_100_000 { i += 1; } i };
+4:5! pub enum E { A = count(2_100_000) as isize }
+7:53! pub const A: u32 = fib(32);
+4:5! pub const A: u32 = fib(24) + count(1_800_000);
+- #[allow(long_running_const_eval)] pub const A: [u8; count(2_100_000) as usize - 2_099_999] = [0];
+- #[allow(long_running_const_eval)] pub const A: u32 = count(2_100_000);
+- #[allow(long_running_const_eval)] pub mod m { pub static A: u32 = super::count(2_100_000); }
+4:5 #[warn(long_running_const_eval)] pub const A: [u8; count(2_100_000) as usize - 2_099_999] = [0];
+- #[allow(long_running_const_eval)] pub struct S { pub x: [u8; count(2_100_000) as usize - 2_099_999] }
+- #[allow(long_running_const_eval)] pub fn f() -> [u8; count(2_100_000) as usize - 2_099_999] { [0] }
+- pub trait T { const L: u32; } impl T for u8 { #[allow(long_running_const_eval)] const L: u32 = count(2_100_000); }
+4:5! const N: u32 = count(2_100_000); #[allow(long_running_const_eval)] pub const M: u32 = N;
+- #[allow(long_running_const_eval)] const N: u32 = count(2_100_000); pub const M: u32 = N + count(1_000_000);

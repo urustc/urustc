@@ -1,0 +1,30 @@
+# A clause about an associated type holds for the type it normalizes to.
+ok pub fn f<I: Iterator<Item = A>, A>(a: &A) -> A where I::Item: Clone { a.clone() }
+no pub fn f<I: Iterator<Item = A>, A>(a: &A) -> A { a.clone() }
+# In every declaration: fields, a trait's and an impl's members, a trait member's own clause.
+ok pub struct W<T: Clone>(T); pub struct Q<I: Iterator<Item = A>, A>(W<A>, I) where I::Item: Clone;
+ok pub struct W<T: Clone>(T); pub enum Q<I: Iterator<Item = A>, A> where I::Item: Clone { A(W<A>), B(I) }
+ok pub struct W<T: Clone>(T); pub trait Q<I: Iterator<Item = A>, A> where I::Item: Clone { fn w(a: W<A>); }
+ok pub struct W<T: Clone>(T); pub struct Q<I: Iterator<Item = A>, A>(I, A) where I::Item: Clone; impl<I: Iterator<Item = A>, A> Q<I, A> where I::Item: Clone { pub fn w(a: A) -> W<A> { W(a) } }
+ok pub trait T<A> { type I: Iterator<Item = A>; fn f(a: &A) -> A where <Self::I as Iterator>::Item: Clone { a.clone() } }
+# With lifetimes, in bodies, of composite values, and through an associated type's own bound.
+ok pub fn f<'a, I: Iterator<Item = A>, A>(a: &'a A) -> A where I::Item: Clone { a.clone() }
+ok pub trait Q<I: Iterator<Item = A>, A> where I::Item: Clone { fn w(a: &A) -> A { a.clone() } }
+ok pub struct P<I, A>(I, A); impl<I: Iterator<Item = A>, A> P<I, A> where I::Item: Clone { pub fn w(a: &A) -> A { a.clone() } }
+ok pub trait D { type I: Iterator<Item = u8>; } pub struct W<T: Clone>(T); pub fn f<'a, I: Iterator<Item = Option<A>>, A>(a: &'a Option<A>) -> W<Option<A>> where I::Item: Clone { W(a.clone()) }
+ok pub struct W<T: Clone>(T); pub struct Q<I: Iterator<Item = Option<A>>, A>(W<Option<A>>, I) where I::Item: Clone;
+ok pub fn f<I: Iterator<Item = A>, A>(a: &A) -> A where I::Item: Copy { *a }
+ok pub trait Q<I: Iterator<Item = A>, A> where I::Item: Copy { fn w(a: &A) -> A { *a } }
+ok pub trait T { type A; type I: Iterator<Item = Self::A>; fn f(a: &Self::A) -> Self::A where <Self::I as Iterator>::Item: Clone { a.clone() } }
+ok pub trait T<A> { type I: Iterator<Item = A>; fn f(a: &A) -> A where <Self::I as Iterator>::Item: Copy { *a } }
+ok pub trait J { type I; } pub trait T<A> { type K: J<I = A>; fn f(a: &A) -> A where <Self::K as J>::I: Clone { a.clone() } }
+ok pub trait J { type I; } pub fn f<K: J<I = A>, A>(a: &A) -> A where <K as J>::I: Clone { a.clone() }
+ok pub trait T<A> { type I: Iterator<Item = A>; fn f(a: &A) -> A where <Self::I as Iterator>::Item: Copy { a.clone() } }
+ok pub trait J { type I; } pub trait M { fn m(&self); } pub trait T<A> { type K: J<I = A>; fn f(a: &A) where <Self::K as J>::I: M { a.m() } }
+= must implement Clone
+no pub struct W<T: Clone>(T); pub struct Q<I: Iterator<Item = A>, A>(W<A>, I);
+no pub struct W<T: Clone>(T); pub struct Q<I: Iterator<Item = A>, A, B>(W<B>, I, A) where I::Item: Clone;
+no pub struct W<T: Clone>(T); pub trait Q<I: Iterator<Item = A>, A> where I::Item: Clone { fn v<B>(b: W<B>); }
+no pub struct W<T: Clone>(T); pub fn f<'a, I: Iterator<Item = Option<A>>, A, B>(a: &'a Option<B>, i: I) -> W<Option<B>> where I::Item: Clone { loop {} }
+= no applicable method
+no pub trait J { type I; } pub trait M { fn m(&self); } pub trait T<A> { type K: J<I = A>; fn f<B>(a: &B) where <Self::K as J>::I: M { a.m() } }

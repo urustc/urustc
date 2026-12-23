@@ -1,0 +1,40 @@
+# `non_camel_case_types` (rustc's `NonCamelCaseTypes`): the names it
+# refuses, whose levels it takes, and the declarations it skips.
+1:6 type byte_count = u8;
+1:8 struct my_s;
+1:8 struct A_B;
+- struct X86_64;
+1:8 struct X86__64;
+- struct _Foo_;
+- struct __;
+1:8 struct aB;
+- struct HTTPServer;
+- struct Étoile;
+1:8 struct étoile;
+1:8 struct É_toile;
+- struct აბ;
+- #[repr(C)] struct c_name { a: u8 }
+1:18 #[repr(u8)] enum r_name { A }
+1:26 #[repr(C)] enum c_enum { a_b }
+1:10 enum E { a_b, Ok }
+1:7 union u_n { a: u8 }
+1:7 trait tr {}
+1:17 trait Tr { type out; }  impl Tr for u8 { type out = u8; }
+1:10 struct G<t>(t);
+1:6 fn f<t>(_: t) {}
+1:6 impl<t> Tr2 for t {} trait Tr2 {}
+1:27 #[derive(Clone)] struct D<t>(t);
+- #[allow(non_camel_case_types)] struct a_b;
+- #[allow(non_camel_case_types)] enum a_b { c_d }
+- enum E { #[allow(non_camel_case_types)] a_b }
+- #[allow(non_camel_case_types)] mod m { pub struct a_b; }
+- #[expect(non_camel_case_types)] struct a_b;
+1:10 #[expect(non_camel_case_types)] struct AB;
+- #[expect(non_camel_case_types)] enum AB { c_d }
+1:41! #[deny(non_camel_case_types)] enum AB { c_d }
+1:40! #[forbid(nonstandard_style)] enum AB { c_d }
+1:17 fn g() { struct a_b; let _x = 1; }
+1:8 struct r#match;
+1:10,1:22 trait T3<rhs> { fn f<out>(self); }
+1:52 macro_rules! m { ($n:ident) => { struct $n; } } m!(q_r);
+1:33 macro_rules! m { () => { struct o_p; } } m!();

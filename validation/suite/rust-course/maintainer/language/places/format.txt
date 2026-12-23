@@ -1,0 +1,45 @@
+# Where a format string's error is: at the first implicit placeholder no
+# argument is left for, or the first numbered one past the arguments; in
+# the caller's string, whatever macro the call comes from.
+| macro_rules! m { ($($t:tt)*) => { format_args!($($t)*) } }
+| macro_rules! n { ($a:expr) => { format_args!("{} {}", $a) } }
+| macro_rules! lit { ($a:literal) => { format_args!($a, 1) } }
+| macro_rules! ex { ($a:expr) => { format_args!($a, 1) } }
+| macro_rules! tk { ($a:expr, $b:expr) => { format_args!("{}", $a, $b) } }
+| use std::fmt::Write;
+1:50! pub fn f(s: &mut String) { let _ = format_args!("{} {}", 1); }
+1:59! pub fn f(s: &mut String) { let _ = format_args!("a{}", 1, 2); }
+1:63! pub fn f(s: &mut String) { let _ = format_args!("a{}", 1, x = 2); }
+1:55! pub fn f(s: &mut String) { let _ = format_args!("{0} {1}", 1); }
+1:54! pub fn f(s: &mut String) { let _ = format_args!("{} {1}", 1); }
+2:8! pub fn f(s: &mut String) { let _ = format_args!("\n\u{3bb}{0} \
+      {7}", 1); }
+- pub fn f(s: &mut String) { let _ = format_args!("{0:.*}", 1); }
+1:53! pub fn f(s: &mut String) { let _ = format_args!("{x:.*} {}", x = 1); }
+1:52! pub fn f(s: &mut String) { let _ = format_args!("{:3$}", 1); }
+1:54! pub fn f(s: &mut String) { let _ = format_args!("{:0$.5$}", 1); }
+1:52! pub fn f(s: &mut String) { let _ = format_args!("{:q}", 1); }
+1:51! pub fn f(s: &mut String) { let _ = format_args!("{", 1); }
+1:51! pub fn f(s: &mut String) { let _ = format_args!("a}b", 1); }
+1:52! pub fn f(s: &mut String) { let _ = format_args!("{:70000}", 1); }
+1:52! pub fn f(s: &mut String) { let _ = format_args!("{ 0 }", 1); }
+1:53! pub fn f(s: &mut String) { let _ = format_args!("{:?#}", 1); }
+1:57! pub fn f(s: &mut String) { let _ = format_args!("{}", 1 2); }
+1:65! pub fn f(s: &mut String) { let _ = format_args!("{} {}", a = 1, a = 2); }
+1:65! pub fn f(s: &mut String) { let _ = format_args!("{} {}", a = 1, 2); }
+1:49! pub fn f(s: &mut String) { let _ = format_args!(concat!("{}", " {}"), 1); }
+1:48! pub fn f(s: &mut String) { let _ = println!("ab{}"); }
+1:48! pub fn f(s: &mut String) { let _ = println!("ab{} {}", 5); }
+1:46! pub fn f(s: &mut String) { let _ = panic!("ab{} {}", 5); }
+1:53! pub fn f(s: &mut String) { let _ = assert!(true, "ab{} {}", 5); }
+1:49! pub fn f(s: &mut String) { let _ = write!(s, "\t{} {}", 5); }
+1:36! pub fn f(s: &mut String) { let _ = m!("x{} {}", 5); }
+1:36! pub fn f(s: &mut String) { let _ = n!(5); }
+1:36! pub fn f(s: &mut String) { let _ = lit!("x{} {}"); }
+1:36! pub fn f(s: &mut String) { let _ = ex!("x{} {}"); }
+1:36! pub fn f(s: &mut String) { let _ = tk!(1, 2); }
+1:49! pub fn f(s: &mut String) { let _ = format_args!(concat!("a", "}"), 1); }
+1:54! pub fn f(s: &mut String) { let _ = format_args!(r#"\n{} "{}""#, 1); }
+1:56! pub fn f(s: &mut String) { let _ = format_args!(r"{0} {1}", 1); }
+1:52! pub fn f(s: &mut String) { let _ = format_args!("\"{}\t{}\x41{}", 1); }
+1:51! pub fn f(s: &mut String) { let _ = format_args!("é{} {}", 1); }

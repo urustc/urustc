@@ -1,0 +1,29 @@
+# A blanket implementation for callables is not a wrapper's: a use through the
+# wrapper relates what its closure takes and gives.
+use self::items::*; mod items { pub trait P<I> { type E; fn run(self, i: I) -> Self::E; } impl<I, E, F: FnMut(I) -> E> P<I> for F { type E = E; fn run(mut self, i: I) -> E { self(i) } } pub struct D<L>(pub L); impl<I, E, A: P<I, E = E>> P<I> for D<A> { type E = E; fn run(self, i: I) -> E { self.0.run(i) } } pub fn id<T>(t: T) -> T { t } }
+ok pub fn f<'i>(i: &'i u8) -> &'i u8 { D(|a| a).run(i) }
+ok pub fn f(i: &'static u8) -> &'static u8 { D(D(|a| id(a))).run(i) }
+= required lifetime does not outlive its target
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { D(|a| a).run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { D(D(|a| id(a))).run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { let d = D(|a| id(a)); d.run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { P::run(D(|a| id(a)), i) }
+# An annotated closure's expectation names the body's lifetimes, not its
+# binder's.
+use self::inputs::*; mod inputs { pub struct Input<'a>(pub &'a [u8]); pub fn take<I, O>(i: &mut I, mut f: impl FnMut(&mut I) -> O) -> O { f(i) } pub fn read<'a>(i: &mut Input<'a>, xs: &'a [u8]) -> u8 { i.0[0] + xs[1] } }
+ok pub fn f(xs: &[u8]) -> u8 { let mut i = Input(xs); take(&mut i, |i: &mut _| read(i, xs)) }
+ok pub fn f(xs: &[u8]) -> u8 { let mut i = Input(xs); take(&mut i, |i: &mut Input<'_>| read(i, xs)) }
+ok pub fn f<'a>(xs: &'a [u8]) -> &'a [u8] { let mut i = Input(xs); take(&mut i, |i: &mut Input<'a>| i.0) }
+no pub fn f<'a>(xs: &'a [u8]) { let mut k = None; let mut i = Input(xs); take(&mut i, |i: &mut Input<'a>| { k = Some(i); }) }
+no pub fn f(xs: &[u8]) { let mut i = Input(xs); take(&mut i, |_: &mut Input<'static>| ()) }
+# An opaque callable's bound relates its signature as a function's does.
+use self::opaques::*; mod opaques { use super::items::P; pub fn em<I>() -> impl Fn(I) -> I { |i| i } pub fn late() -> impl Fn(&u8) -> &u8 { |i| i } pub trait Map<I>: Fn(I) -> I {} impl<I, F: Fn(I) -> I> Map<I> for F {} pub fn map<I>() -> impl Map<I> { |i| i } pub fn relay<I, F: P<I>>(f: F) -> impl P<I, E = F::E> { f } pub fn drive<I, E, F: P<I, E = E>>(f: F) -> impl P<I, E = E> { f } pub fn same(i: &u8) -> &u8 { i } }
+ok pub fn f<'i>(i: &'i u8) -> &'i u8 { em().run(i) }
+ok pub fn f<'i>(i: &'i u8) -> &'i u8 { let e = em(); D(&e).run(i) }
+ok pub fn f<'i>(i: &'i u8) -> &'i u8 { drive(relay(same)).run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { em().run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { D(em()).run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { D(&late()).run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { map().run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { drive(relay(em())).run(i) }
+no pub fn f<'i>(i: &'i u8) -> &'static u8 { drive(relay(same)).run(i) }

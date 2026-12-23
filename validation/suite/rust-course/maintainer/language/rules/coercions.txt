@@ -1,0 +1,14 @@
+# An argument's expected type comes from the call's expected result through
+# pointers, slices and function pointers (rustc's
+# `expected_inputs_for_expected_output`), so the argument unsizes.
+use std::fmt::Debug; use std::ptr::NonNull;
+ok pub fn f<T: Debug>(p: &mut T) -> NonNull<dyn Debug + '_> { NonNull::from(p) }
+ok pub fn f(a: &mut [u8; 4]) -> NonNull<[u8]> { NonNull::from(a) }
+ok pub fn g<T: ?Sized>(p: *const T) -> *const T { p } pub fn f(p: *const [u8; 2]) -> *const [u8] { g(p) }
+ok pub fn g<T: ?Sized>(p: &[*const T]) -> *const T { p[0] } pub fn f(p: *const [u8; 2]) -> *const [u8] { g(&[p]) }
+no pub fn f(a: &mut [u8; 4]) -> NonNull<[u16]> { NonNull::from(a) }
+# So does one the callee's own trait goal decides (`E: Fr<?A>` gives `?A`).
+ok pub trait Fr<T> { fn fr(t: T) -> Self; } pub struct E<T: ?Sized>(*const T); impl<'a, T: ?Sized> Fr<&'a T> for E<T> { fn fr(t: &'a T) -> Self { E(t) } } pub fn f<'b, T: Debug + 'b>(p: &'b T) -> E<dyn Debug + 'b> { E::fr(p) }
+ok pub trait Fr<T> { fn fr(t: T) -> Self; } pub struct W<T>(T); impl<T> Fr<T> for W<T> { fn fr(t: T) -> Self { W(t) } } pub fn f() -> W<fn(u8) -> u8> { W::fr(|x| x) }
+ok pub trait Mk<A, B> { fn mk(&self, a: A) -> B; } pub struct W<T>(T); impl<T> Mk<T, W<T>> for u8 { fn mk(&self, a: T) -> W<T> { W(a) } } pub fn f(x: &[u8; 2]) -> W<&[u8]> { 1u8.mk(x) }
+no pub trait Fr<T> { fn fr(t: T) -> Self; } pub struct E<T: ?Sized>(*const T); impl<'a, T: ?Sized> Fr<&'a T> for E<T> { fn fr(t: &'a T) -> Self { E(t) } } pub fn f<'b, T: 'b>(p: &'b T) -> E<dyn Debug + 'b> { E::fr(p) }

@@ -1,0 +1,137 @@
+# Reduced from crates of the registry that did not build here.
+# A calling convention that is C's on this target is still its own type.
+ok pub trait Z {} impl<R> Z for extern "C" fn() -> R {} impl<R> Z for extern "system" fn() -> R {}
+ok pub unsafe extern "system" fn f(a: i32) -> i32 { a } pub fn g() -> i32 { unsafe { f(3) } }
+ok pub extern "efiapi" fn f(a: i32, b: u64) -> u64 { a as u64 + b } pub fn g() -> u64 { f(3, 4) }
+ok pub extern "sysv64" fn f(a: i32) -> i32 { a } pub extern "win64" fn g(a: i32) -> i32 { f(a) }
+= incompatible callable convention
+no pub extern "system" fn f() {} pub const F: extern "C" fn() = f;
+# An enum without variants derives.
+ok #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord, Hash)] pub enum E {}
+ok #[derive(Clone, PartialEq)] pub enum E {} pub fn f(e: &E) -> E { e.clone() }
+# A cast's type may be a macro's.
+ok macro_rules! s { (u8) => { i8 } } pub fn f(a: u8) -> i8 { a as s!(u8) }
+ok macro_rules! s { (u8) => { i8 } } macro_rules! g { ($($t:tt)*) => { $(pub fn f(a: u8) -> $t { -(a as s!($t)) as $t })* } } g!(u8);
+ok macro_rules! s { (u8) => { i8 } } pub fn f(a: &mut u8) -> *mut i8 { a as *mut u8 as *mut s!(u8) as *mut i8 }
+# A macro of a macro's path, not reached with its condition off.
+ok macro_rules! l { ($($t:tt)*) => { #[cfg(any())] { $($t)* } } } macro_rules! w { ($($t:tt)*) => { l!(log::warn!($($t)*)) } } pub fn f() { w!("a {}", 1); }
+ok macro_rules! l { ($($t:tt)*) => { #[cfg(any())] { $($t)* } } } pub fn f() { l!(log::warn!("a")); }
+ok macro_rules! l { ($($t:tt)*) => { #[cfg(any())] { $($t)* } } } macro_rules! w { ($($t:tt)*) => { l!(log::warn!($($t)*)) } } pub fn f(a: bool) { if a { w!("a") } }
+ok macro_rules! l { () => { #[cfg(any())] { foo } } } pub fn f(a: bool) { l!() } pub fn g() { let () = { l!() }; }
+# What a fragment may begin with.
+ok macro_rules! g { ($d:literal) => { h!($d); } } macro_rules! h { ($n:ty) => { pub type J = u8; }; ($d:literal) => { pub type K = u8; } } g!("b"); pub fn f(a: K) {}
+ok macro_rules! g { ($d:expr) => { h!($d); } } macro_rules! h { ($n:ty) => { pub type J = u8; }; ($d:expr) => { pub type K = u8; } } g!("b"); pub fn f(a: K) {}
+ok macro_rules! g { ($d:pat) => { h!($d); } } macro_rules! h { ($n:ty) => { pub type J = u8; }; ($d:pat) => { pub type K = u8; } } g!(1); pub fn f(a: K) {}
+ok macro_rules! g { ($d:block) => { h!($d); } } macro_rules! h { ($n:ty) => { pub type J = u8; }; ($d:block) => { pub type K = u8; } } g!({}); pub fn f(a: K) {}
+ok macro_rules! g { ($d:ty) => { h!($d); } } macro_rules! h { ($n:expr) => { pub type J = u8; }; ($d:ty) => { pub type K = u8; } } g!(u8); pub fn f(a: K) {}
+ok macro_rules! g { ($d:item) => { h!{$d} } } macro_rules! h { ($n:path) => { pub type J = u8; }; ($d:item) => { $d } } g!(pub type K = u8;); pub fn f(a: K) {}
+ok macro_rules! g { ($d:ty) => { h!($d); } } macro_rules! h { ($n:block) => { pub type J = u8; }; ($d:ty) => { pub type K = u8; } } g!(u8); pub fn f(a: K) {}
+# Names in groups and globs.
+ok pub mod p { pub type S = i32; pub use crate::q::*; } pub mod q { pub type U = u32; } pub mod r { use crate::p::*; use crate::{T, V}; pub fn f(a: T, b: V) -> S { a as i32 + b as i32 } } pub use p::S as T; pub use q::U as V;
+ok mod error { #[derive(Debug)] pub enum Error { A } } pub mod parse { use crate::{Error, Result}; pub fn f() -> Result { Err(Error::A) } } pub type Result<T = ()> = std::result::Result<T, Error>; pub use self::error::Error; pub mod prelude { pub use crate::{Error, Result}; }
+ok mod w { pub mod core { pub struct A; } } pub mod core { pub struct B; } pub use w::*; pub fn f() -> core::B { core::B }
+# Expected lints.
+ok #[expect(non_camel_case_types, reason = "r")] pub type optional = u8;
+ok #[expect(clippy::unwrap_used)] pub fn f(a: Option<u8>) -> u8 { a.unwrap() }
+# An array length to infer.
+ok const N: usize = 3; fn g(a: [u8; N]) -> u8 { a[0] } pub fn f() -> u8 { g([0; _]) }
+ok pub fn f() -> [u8; 4] { [1; _] }
+ok pub fn f() -> [u8; 2] { let a: [_; _] = [1, 2]; a }
+# A closure parameter in a macro of a macro.
+ok macro_rules! m { ($x:ident) => { pub fn f(i: std::vec::IntoIter<u8>) -> u8 { i.map(|$x| $x).sum() } } } m!(x);
+ok pub struct W(u8); impl W { fn new(a: u8) -> W { W(a) } fn value(&self) -> u8 { self.0 } } impl std::iter::Sum for W { fn sum<I: Iterator<Item = Self>>(iter: I) -> Self { Self::new(iter.map(|x| x.value()).sum()) } }
+# The clauses of a caller about references to its parameters prove a callee's.
+ok pub fn a<'a, 'b, I, J, E, F>(a: &'a I, b: &'b J) -> bool where &'a I: IntoIterator<Item = E>, &'b J: IntoIterator<Item = F>, E: PartialEq<F> { a.into_iter().zip(b).all(|(a, b)| a == b) } pub fn b<'a, 'b, I, J, E, F>(x: &'a I, y: &'b J) -> bool where &'a I: IntoIterator<Item = E>, &'b J: IntoIterator<Item = F>, E: PartialEq<F> { a(x, y) }
+# Bounds of two associated types that name each other.
+ok pub trait H: Copy {} pub trait S { type A: H + Into<Self::B> + From<u8>; type B: H + From<Self::A> + From<u8>; }
+# An array of constants is static where it is borrowed.
+ok pub fn f() -> impl Iterator<Item = &'static str> { ["a", "b"].iter().map(|a| *a).filter(|p| p.len() > 1) }
+ok pub fn f() -> impl Iterator<Item = &'static std::path::Path> { ["a", #[cfg(any())] "c", "b"].iter().map(std::path::Path::new).filter(|p| p.exists()) }
+# A default binding of the receiver's lifetime through a Pin.
+ok use std::{pin::Pin, task::{Context, Poll}}; pub trait T { fn p(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<&[u8], ()>>; }
+ok use std::{pin::Pin, task::{Context, Poll}}; pub trait T { fn p(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<&[u8], ()>>; } macro_rules! d { () => { fn p(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<&[u8], ()>> { Pin::get_mut(self).as_mut().p(cx) } } } impl<P: std::ops::DerefMut<Target: T> + Unpin> T for Pin<P> { d!(); }
+# An implementation's signature through its supertrait's associated types.
+ok pub trait F { type Item; type Error; fn next(&mut self) -> Result<Option<Self::Item>, Self::Error>; } pub trait D: F { fn back(&mut self) -> Result<Option<Self::Item>, Self::Error>; } pub struct Map<I, F>(I, F); impl<T, G, B> F for Map<T, G> where T: F, G: FnMut(T::Item) -> Result<B, T::Error> { type Item = B; type Error = T::Error; fn next(&mut self) -> Result<Option<B>, T::Error> { match self.0.next() { Ok(Some(v)) => Ok(Some((self.1)(v)?)), Ok(None) => Ok(None), Err(e) => Err(e) } } } impl<B, G, I> D for Map<I, G> where I: D, G: FnMut(I::Item) -> Result<B, I::Error> { fn back(&mut self) -> Result<Option<B>, I::Error> { match self.0.back() { Ok(Some(v)) => Ok(Some((self.1)(v)?)), Ok(None) => Ok(None), Err(e) => Err(e) } } }
+# A generic associated type whose bound is about the implementer.
+ok pub trait O { type B<'a> where Self: 'a; } pub trait R<'a> { type W: O<B<'a> = Self> where Self: 'a; } impl<T: O> O for Option<T> { type B<'a> = Option<T::B<'a>> where T: 'a; } impl<'a, T> R<'a> for Option<T> where T: R<'a> + 'a, T::W: O { type W = Option<T::W>; }
+# An associated function of an associated type of the implementer.
+ok pub trait L { type Output; fn len(&self) -> Self::Output; } pub struct U; impl U { pub fn new() -> U { U } } pub trait P { type Out; } impl P for u8 { type Out = U; } impl<T> L for (T,) { type Output = <u8 as P>::Out; fn len(&self) -> Self::Output { Self::Output::new() } }
+ok pub struct U; impl U { pub fn new() -> U { U } } pub trait P { type Out; } impl P for u8 { type Out = U; } type A = <u8 as P>::Out; type B<T> = <T as P>::Out; pub fn f() { A::new(); <A>::new(); B::<u8>::new(); <B<u8>>::new(); }
+ok pub struct U { a: u8 } pub trait P { type Out; } impl P for u8 { type Out = U; } type A = <u8 as P>::Out; pub fn f() -> U { A { a: 1 } } pub fn g(a: U) -> u8 { let A { a } = a; a }
+ok pub enum U { X(u8), Y { a: u8 } } pub trait P { type Out; } impl P for u8 { type Out = U; } type A = <u8 as P>::Out; pub fn f() -> U { A::X(1) } pub fn g(a: U) -> u8 { match a { A::X(a) => a, A::Y { a } => a } }
+# A feature test is a condition anywhere.
+ok pub fn f() -> u8 { if std::is_x86_feature_detected!("avx2") { 1 } else if std::is_x86_feature_detected!("sse4.2") { 2 } else { 3 } }
+# A constant function hands its parameters on.
+ok pub trait D {} pub struct F<'a, C, T: ?Sized>(&'a T, C); pub struct G<'a, C, B, T: ?Sized>(&'a T, C, B); impl<'a, C: D + Copy, T: ?Sized> F<'a, C, T> { pub const fn on<B: D>(self, b: B) -> G<'a, C, B, T> { let Self(i, f) = self; G(i, f, b) } }
+ok pub struct F<C>(Option<C>, std::mem::ManuallyDrop<String>, [C; 3]); pub const fn f<C: Copy>(a: F<C>) -> u8 { 1 }
+= constant evaluation cannot run destructors
+no pub struct F<C>(C, Box<u8>); pub const fn f<C: Copy>(a: F<C>) -> C { a.0 }
+no pub struct F<C>(C); impl<C> Drop for F<C> { fn drop(&mut self) {} } pub const fn f<C: Copy>(a: F<C>) -> u8 { 1 }
+no pub struct F<C>(C); pub const fn f<C>(a: F<C>) -> u8 { 1 }
+# A derive through a reference to an unsized field.
+ok pub trait S { type I; type C; } pub struct K<T, S>(T, S); impl<'i> S for &'i B { type I = std::iter::Enumerate<std::iter::Cloned<std::slice::Iter<'i, u8>>>; type C = K<Self, Self>; } pub struct B([u8]);
+# The lifetimes of an implementation's header behind a projection.
+ok pub trait O<S = Self> {} pub trait S: O<<Self as S>::C> { type C; } pub struct B<'a>(&'a u8); impl<'i> O<<B<'i> as S>::C> for B<'i> {} impl<'i> S for B<'i> { type C = &'i u8; }
+ok pub trait O<S = Self> {} pub trait S { type C; } pub struct B<'a>(&'a u8); impl<'i> O<<B<'i> as S>::C> for B<'i> {} impl<'i> S for B<'i> { type C = &'i u8; } pub fn p<'a, T: O<&'a u8>>(t: T, u: &'a u8) {} pub fn q<'a, 'b: 'a>(a: B<'a>, u: &'b u8) { p(a, u) }
+# An import binds a namespace once it is decided there.
+ok mod error { use crate::prelude::*; pub enum Error {} } pub mod parse { use crate::Error; } pub use self::error::Error; pub mod prelude { pub use crate::Error; }
+ok mod error { use crate::prelude::*; pub enum Error {} } pub mod parse { use crate::{Error, R}; pub fn f(a: Error, b: R) {} } pub use self::error::Error; pub mod prelude { pub use crate::{Error, R}; } pub type R = Error;
+ok mod a { use crate::p::*; pub struct S; pub fn f() -> S { S } } pub mod b { use crate::{S, f}; pub fn g() -> S { let _ = S; f() } } pub use a::{S, f}; pub mod p { pub use crate::{S, f}; }
+= unresolved import
+no mod a { use crate::p::*; pub struct S; } pub mod b { use crate::T; } pub use a::T; pub mod p { pub use crate::T; }
+ok mod n { mod u { pub mod l { pub mod a { use crate::{U, V}; pub const A: U = 1; } pub mod b { use crate::{U, V}; pub const B: V = 1; } pub mod t { pub type U = u8; pub type V = u16; } } } pub(crate) use u::*; pub use l::a::*; pub use l::b::*; pub use l::t::*; } pub use n::*; pub fn f() -> U { A + B as U }
+# The injected crate's name is not the root's.
+ok pub mod std { pub struct B; } pub fn f(a: std::B) -> Option<Vec<u8>> { None }
+ok pub mod std { pub struct B; } pub fn f(a: std::B) -> ::std::string::String { format!("{}", 1) }
+ok #![no_std] pub mod core { pub struct B; } pub fn f(a: core::B) -> Option<::core::ffi::c_int> { None }
+ok #![no_std] mod w { pub mod x { pub type A = core::ffi::c_int; } } pub mod core { pub struct B; } pub use w::*;
+# A safe and an unsafe function meet as an `unsafe` pointer.
+ok type F = unsafe fn(&[u8]) -> u8; unsafe fn a(x: &[u8]) -> u8 { 1 } unsafe fn b(x: &[u8]) -> u8 { 1 } fn c(x: &[u8]) -> u8 { 1 } pub fn f(x: bool, y: bool) -> F { if x { a } else if y { b } else { c } }
+ok type F = unsafe fn(&[u8]) -> u8; unsafe fn a(x: &[u8]) -> u8 { 1 } unsafe fn b(x: &[u8]) -> u8 { 1 } fn c(x: &[u8]) -> u8 { 1 } pub fn f(x: u8) -> F { match x { 1 => c, 2 => c, 3 => b, _ => c } }
+ok type F = unsafe fn(&[u8]) -> u8; unsafe fn a(x: &[u8]) -> u8 { 1 } fn c(x: &[u8]) -> u8 { 1 } pub fn f(x: bool) { let g: F = if x { c } else { a }; let h: F = if x { a as F } else { c }; let i: F = if x { c } else { a as F }; let j = if x { c } else { a }; let _: F = j; }
+ok type F = fn(&[u8]) -> u8; type U = unsafe fn(&[u8]) -> u8; pub fn f(x: bool, p: F, q: U) { let g: U = if x { p } else { q }; let h: U = if x { q } else { p }; let i: U = match 1 { 1 => p, 2 => p, _ => q }; }
+ok type F = fn(&[u8]) -> u8; type U = unsafe fn(&[u8]) -> u8; fn b(x: &[u8]) -> u8 { 1 } pub fn f(x: bool, p: F, q: U) { let g: [U; 2] = [p, q]; let h = [q, p]; let i = [p, p, q, b]; let j: [U; 4] = i; let k = [b, b, p]; let l: [F; 3] = k; }
+ok unsafe fn u(x: u8) -> u8 { 1 } fn s(x: u8) -> u8 { 1 } pub fn f(x: bool) { let g = match 1 { 1 => s, 2 => s, 3 => u, 4 => s, _ => |x| x }; let g = [s, s, u, s, |x| x]; let h: [unsafe fn(u8) -> u8; 5] = g; let i = [|x: u8| x, u]; }
+= incompatible callable convention or safety
+no unsafe fn u(x: u8) -> u8 { 1 } pub fn f(x: bool) { let i = [|x: u8| x, |x: u8| x, u]; }
+ok type U = unsafe fn(u8) -> u8; pub fn f(x: bool, u: U) { let g = if x { u } else { |x: u8| x }; let h = if x { |x: u8| x } else { u }; let g = [u, |x: u8| x]; let h = [|x: u8| x, u]; }
+= incompatible types
+no unsafe fn u(x: u8) -> u8 { 1 } pub fn f(x: bool, p: fn(u8) -> u8) { let g = if x { p } else { u }; }
+no unsafe fn u(x: u8) -> u8 { 1 } pub fn f(x: bool, p: fn(u8) -> u8) { let g = if x { u } else { p }; }
+= incompatible types
+no unsafe fn u(x: u8) -> u8 { 1 } fn s(x: u16) -> u8 { 1 } pub fn f(x: bool) { let g = if x { u } else { s }; }
+= call to unsafe function
+no unsafe fn u(x: u8) -> u8 { 1 } fn s(x: u8) -> u8 { 1 } pub fn f(x: bool) { let g = if x { u } else { s }; g(1); }
+ok #[target_feature(enable = "avx")] fn t(x: u8) -> u8 { 1 } fn s(x: u8) -> u8 { 1 } #[target_feature(enable = "avx")] pub fn f(x: bool) { let g = if x { t } else { s }; g(1); }
+# An assumption on a rigid projection proves nothing of another type.
+ok pub trait It { type I; } impl<'a, T: It> It for &'a mut T { type I = T::I; } pub trait In { type I; type T: It<I = Self::I>; } impl<T: It> In for T { type I = T::I; type T = T; } pub trait Sm { type J: It<I = u8>; } pub struct M<S> { v: S } impl<'a, S> In for &'a mut M<S> where S: Sm { type I = u8; type T = S::J; }
+ok pub trait Sm<'a, K: 'a, V: 'a> { type J: Iterator<Item = (&'a K, &'a mut V)> + DoubleEndedIterator + 'a; fn it(&'a mut self) -> Self::J; } pub struct M<K, V, S> { v: S, k: core::marker::PhantomData<(K, V)> } impl<'a, K, V, S> IntoIterator for &'a mut M<K, V, S> where S: Sm<'a, K, V> { type Item = (&'a K, &'a mut V); type IntoIter = S::J; fn into_iter(self) -> Self::IntoIter { self.v.it() } }
+# An associated type's bounds are checked under its trait's assumptions.
+ok pub trait C<T: Copy> {} pub trait S { type Int: Copy; type A: C<Self::Int>; type D: Q<Self::Int>; } pub trait Q<T> where T: Copy {}
+ok pub trait N {} pub trait C<T: ?Sized> where T: N {} pub trait S<U: N> { type Int: N; type A: C<Self::Int>; type B<Z: N>: C<Z>; type D: C<U>; type E<Z>: C<Self::Int>; }
+ok pub trait Mi: Copy { type U: Mi; type O: Mi; } pub trait In: Mi {} pub trait Fl { type Int: In<O = Self::S, U = Self::Int>; type S: In + Mi<O = Self::Int, U = Self::Int>; } pub trait C<T: Copy> {} pub trait S: Fl { type A: Into<Self::B> + C<Self::Int>; type B: From<Self::A>; }
+= trait argument does not satisfy
+no pub trait N {} pub trait C<T: ?Sized> where T: N {} pub trait S { type Int; type A: C<Self::Int>; }
+ok pub trait N {} pub trait C<T: ?Sized> where T: N {} pub trait S: C<<Self as S>::X> { type X: N; } pub trait S1: C<Self::X> { type X: N; }
+ok pub trait N {} pub trait C<T: ?Sized> where T: N {} pub trait S where Self::X: C<Self::X>, u8: C<Self::X> { type X: N; }
+# A block's value is the last statement expansion leaves.
+ok macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { if c { 1 } else { 2 } n!{} n!{} #[cfg(any())] {} }
+ok macro_rules! i { ($($t:tt)*) => { $($t)* } } macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { i!{ c as u8 } n!{} #[cfg(all())] n!{} }
+ok macro_rules! n { () => {} } macro_rules! i { ($($t:tt)*) => { $($t)* n!{} } } pub fn f(c: bool) -> u8 { i!{ i!{ n!{} i!{ let x = 1; { c as u8 } } } } n!{} n!{} }
+ok macro_rules! n { () => {} } macro_rules! i { ($($t:tt)*) => { $($t)* } } macro_rules! o { ($($t:tt)*) => { #[cfg(any())] i!{ 1 } p!{ $($t)* } } } macro_rules! p { ($($t:tt)*) => { #[cfg(all())] i!{ $($t)* } n!{} } } pub fn g(x: u8) -> u8 { x } pub fn f(x: u8) -> u8 { o!{ g(x) } }
+ok macro_rules! m { ($c:expr) => { if $c { 1 } else { 2 } #[cfg(any())] { 3 } } } pub fn f(c: bool) -> u8 { m!{ c } }
+ok macro_rules! n { () => {} } macro_rules! i { ($($t:tt)*) => { $($t)* } } pub fn f(c: bool) { i!{ let x = 1; } n!{} } pub fn g(c: bool) -> u8 { i!{ return 1; } n!{} } pub fn h() { i!{ h() } n!{} i!{ fn k() {} } }
+= incompatible types
+no macro_rules! i { ($($t:tt)*) => { $($t)* } } macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { i!{ c as u8; } n!{} n!{} }
+no macro_rules! i { ($($t:tt)*) => { $($t)* } } macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { i!{ c as u8 }; n!{} n!{} }
+no macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { if c { 1 } else { 2 } n!{}; }
+no macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { if c { 1 } else { 2 } n!(); }
+no macro_rules! n { () => {} } pub fn f(c: bool) -> u8 { if c { 1 } else { 2 } n!{} fn g() {} }
+# A constant's evaluation is as long as its lint allows.
+ok const fn f(n: u32) -> u32 { let mut i = 0; while i < n { i += 1; } i } pub const A: u32 = f(1_999_000);
+ok const fn f(n: u32) -> u32 { let mut i = 0; while i < n { i += 1; } i } #[allow(long_running_const_eval)] pub const A: [u8; f(2_100_000) as usize - 2_099_999] = [0];
+= constant evaluation is taking a long time
+no const fn f(n: u32) -> u32 { let mut i = 0; while i < n { i += 1; } i } pub const A: u32 = f(2_000_100);
+no const fn f() -> u32 { f() } pub const A: u32 = { loop { f as fn() -> u32; } };
+# A mutable reference with its target's own lifetime still unsizes.
+ok pub fn f<'a>(v: &'a mut [u8; 4]) -> &'a mut [u8] { match 1 { _ => v } } pub fn g<'a>(v: &'a mut String) -> &'a mut str { return match 1 { _ => v }; }

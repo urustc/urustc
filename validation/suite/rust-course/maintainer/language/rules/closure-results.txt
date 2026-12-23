@@ -1,0 +1,18 @@
+# A closure's result its bound does not state has inferred lifetimes, though
+# an earlier argument decided its type; the use still relates them.
+use self::items::*; mod items { pub fn m<U, F: FnOnce(usize) -> U>(d: U, f: F) -> U { let _ = d; f(0) } pub fn w<U, F: FnOnce(usize) -> Option<U>>(d: U, f: F) -> U { f(0).unwrap_or(d) } pub fn s<F: FnOnce(usize) -> &'static str>(f: F) -> &'static str { f(0) } pub fn fix<U: 'static, F: FnOnce(usize) -> U>(d: U, f: F) -> U { let _ = d; f(0) } }
+ok pub fn f(o: Option<usize>, v: &[String]) -> usize { o.map_or("none", |i| &v[i]).len() }
+ok pub fn f<'a>(v: &[&'a str]) -> &'a str { m("none", |i| v[i]) }
+ok pub fn f<'a>(v: &'a [String]) -> &'a str { w("none", |i| v.get(i).map(|s| s.as_str())) }
+ok pub fn f(v: &[String]) -> usize { m(("none", 1), |i| (&v[i], 2)).0.len() }
+ok pub fn f() -> &'static str { m("none", |_| "some") }
+= required lifetime does not outlive its target
+no pub fn f(v: &[&str]) -> &'static str { m("none", |i| v[i]) }
+no pub fn f<'a, 'b>(v: &'b [String], d: &'a str) -> &'a str { m(d, |i| &v[i]) }
+no pub fn f(v: &[&str]) -> &'static str { s(|i| v[i]) }
+no pub fn f(v: &[&str]) { let _ = m::<&'static str, _>("none", |i| v[i]); }
+no pub fn f(v: &[&str]) { let _ = m("none", |i| -> &'static str { v[i] }); }
+no pub fn f(v: &[&str]) -> &'static str { w("none", |i| Some(v[i])) }
+= 
+no pub fn f(v: &[&str]) { let _ = fix("none", |i| v[i]); }
+no pub fn f() -> usize { let r = { let s = String::new(); m("none", |_| &s) }; r.len() }

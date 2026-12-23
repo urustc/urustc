@@ -1,0 +1,31 @@
+# An item inside a dead one is dead with it and not reported again
+# (rustc's `check_mod_deathness`).
+#![deny(dead_code, unfulfilled_lint_expectations)]
+ok fn _a() { fn b() {} b(); }
+ok fn _a() { fn b<T: Send>() {} b::<u8>(); }
+ok fn _a() { fn _b() { fn c() {} } }
+ok fn _a() { let _f = || { fn b() {} }; }
+ok fn _a() { enum E { A } }
+ok const _A: u8 = { fn b() {} 1 };
+ok static _A: u8 = { const B: u8 = 1; 1 };
+ok pub struct S; impl S { fn _m() { fn b() {} } }
+ok pub fn f() { async fn _x() { fn b() {} } }
+ok macro_rules! m { () => { fn b() {} } } fn _a() { m!(); }
+ok #[expect(dead_code)] fn a() { fn b() {} b() }
+ok #[allow(dead_code)] fn a() { #[deny(dead_code)] fn b() {} }
+= this lint expectation is unfulfilled
+no fn _a() { #[expect(dead_code)] fn b() {} }
+no #[allow(dead_code)] fn a() { #[expect(dead_code)] fn b() {} }
+# One inside a live item is.
+= function `b` is never used
+no pub fn a() { fn b() {} }
+no pub fn a() { let f = || { fn b() {} }; f(); }
+no pub fn a() { const { fn b() {} } }
+no pub fn a() { let _ = [0u8; { fn b() {} 1 }]; }
+no pub struct S; impl S { pub fn m() { fn b() {} } }
+no pub trait T { fn m() { fn b() {} } }
+# A module and an unnamed constant are live wherever they stand.
+no fn _a() { mod m { fn b() {} } }
+no fn _a() { const _: () = { fn b() {} }; }
+no const _: () = { fn b<T: Send>() {} fn _c() { b::<u8>() } };
+ok fn _a() { const _: () = { c() }; } const fn c() {}

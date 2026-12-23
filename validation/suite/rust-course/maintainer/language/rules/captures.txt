@@ -1,0 +1,20 @@
+# Each captured path has a borrow of its own: what the body returns of it
+# keeps its loan alone, and lies behind the receiver only if it is mutable.
+use self::items::*; mod items { pub fn k<T>(mut f: impl FnMut() -> T) -> T { f() } pub fn o<T>(f: impl FnOnce() -> T) -> T { f() } pub struct N { pub a: (u8, u8), pub b: u8 } }
+ok pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; &p.0 }); p.1 = 5; *r }
+ok pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; || p.0 }); r() }
+ok pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; let (ref a, _) = p; a }); *r }
+ok pub fn f(p: &mut (u8, u8)) -> u8 { let r = k(|| { p.1 += 1; &p.0 }); *r }
+ok pub fn f(mut n: N) -> u8 { let r = k(|| { n.b += 1; n.a.1 += 1; &n.a.0 }); n.b = 2; *r }
+ok pub fn f(mut n: Box<N>) -> u8 { let r = k(|| { n.b += 1; &n.a }); r.0 }
+ok pub fn f() -> u8 { let mut p = (1, 1); let r = o(|| { p.1 += 1; &mut p.0 }); p.1 = 5; *r }
+= required lifetime does not outlive its target
+no pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; &p.1 }); *r }
+no pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; &mut p.0 }); *r }
+no pub fn f(mut n: N) -> u8 { let r = k(|| { n.a.1 += 1; &n.a }); r.0 }
+= access conflicts with a live reference loan
+no pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; &p.0 }); p.0 = 5; *r }
+no pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { let _x = p.1; &p.0 }); p.0 = 5; *r }
+no pub fn f() -> u8 { let r = { let q = (1, 2); k(|| { let _x = q.1; &q.0 }) }; *r }
+no pub fn f() -> u8 { let mut p = (1, 1); let r = k(|| { p.1 += 1; || p.0 }); p.0 = 5; r() }
+no pub fn f() -> u8 { let mut p = (1, 1); let r = o(|| { p.1 += 1; &mut p.0 }); p.0 = 5; *r }
