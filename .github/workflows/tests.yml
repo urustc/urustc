@@ -96,7 +96,9 @@ jobs:
           perl validation/suite/rust-course/test.pl target/release/urustc --bin-dir target/release
           --all-lessons --jobs "$(nproc)"
       - name: Build the compiler with itself and run every lesson with the result
-        run: make -C validation/suite/rust-frontend-acceptance test RUST_COMPILER="$PWD/target/release/urustc" JOBS="$(nproc)"
+        run: >-
+          make -C validation/suite/rust-frontend-acceptance test RUST_COMPILER="$PWD/target/release/urustc"
+          BIN_DIR="$PWD/target/release" JOBS="$(nproc)"
 
   strict:
     name: Compliance / Ubuntu ${{ matrix.ubuntu }} / ${{ matrix.host }}
