@@ -291,8 +291,17 @@ impl Typed {
 
 impl Cx<'_> {
     /// Adds imported application `r`'s (closure application `at - 1`)
-    /// supertrait applications to closure `out`.
-    fn imported_supers(&mut self, out: &mut ObjectClosure, r: TraitRef, at: usize) {
+    /// supertrait applications to closure `out`. A recorded predicate that
+    /// is an equality fixes its associated type instead: it joins `fixed`
+    /// with its application, which may itself be a supertrait's supertrait
+    /// (`trait Rows: DoubleEndedIterator<Item = u32>`).
+    fn imported_supers(
+        &mut self,
+        out: &mut ObjectClosure,
+        r: TraitRef,
+        at: usize,
+        fixed: &mut Vec<(u32, TraitRef, TyId)>,
+    ) {
         let targs: Vec<TyId> = self.out.types.list(r.targs).to_vec();
         let regions: Vec<Region> = self
             .out
@@ -310,17 +319,24 @@ impl Cx<'_> {
             .unwrap_or((0, 0));
         for p in a..b {
             let s = self.out.traits.preds[p as usize].tref;
-            let goal = self.instantiate_pred(s, &targs, Some(&regions));
+            let mut goal = self.instantiate_pred(s, &targs, Some(&regions));
             let args: Vec<u32> = self
                 .instantiate_regions(s.args, Some(&regions))
                 .iter()
                 .map(|r| r.raw())
                 .collect();
+            let owner = self.out.traits.assoc_of.get(&s.def);
+            let owner = owner.map(|&t| self.out.traits.decls[t as usize].def);
+            let value = owner.and_then(|_| goal.pop());
             let new = TraitRef {
-                def: s.def,
+                def: owner.unwrap_or(s.def),
                 args: self.out.types.intern_list(&args),
                 targs: self.out.types.intern_list(&goal),
             };
+            if let Some(value) = value {
+                fixed.push((s.def, new, value));
+                continue;
+            }
             let j = match out.apps.iter().position(|a| *a == new) {
                 Some(j) => j,
                 None => {
@@ -394,6 +410,8 @@ impl Cx<'_> {
         // `(value, application)` of each source callable supertrait's
         // parenthesized output (`trait Tr: Fn(i32) -> i32`).
         let mut outputs: Vec<(TyId, usize)> = Vec::new();
+        // What imported supertraits' records fix ([`Self::imported_supers`]).
+        let mut recorded: Vec<(u32, TraitRef, TyId)> = Vec::new();
         let mut at = 0;
         while at < out.apps.len() && out.apps.len() < 256 {
             let r = out.apps[at];
@@ -417,10 +435,9 @@ impl Cx<'_> {
             let Some(&t) = self.out.traits.of_def.get(&r.def) else {
                 continue;
             };
-            // An imported trait's supertraits are its record's predicates
-            // (their equalities are not transported).
+            // An imported trait's supertraits are its record's predicates.
             if self.k.imported.contains(r.def) {
-                self.imported_supers(&mut out, r, at);
+                self.imported_supers(&mut out, r, at, &mut recorded);
                 continue;
             }
             let (self_def, term) = (
@@ -547,6 +564,10 @@ impl Cx<'_> {
         for (file, name, v, j) in equalities {
             let decl = nearest_app(&out, j, |app| self.assoc_named(app.def, file, name));
             fix(&mut out, decl, v);
+        }
+        for (decl, app, v) in recorded {
+            let at = out.apps.iter().position(|a| *a == app);
+            fix(&mut out, at.map(|k| (decl, k as u32)), v);
         }
         out
     }

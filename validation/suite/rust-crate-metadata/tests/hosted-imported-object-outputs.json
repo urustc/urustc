@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-imported-object-outputs/main.rs": "37f2360eaa9de6cc26227f8b81b0e84e8cb402f10a1ec51b6f6ac5b1536148dd",
+    "spec/hosted-imported-object-outputs/streams.rs": "316fa61d9fc9e66bcc1ecdf78491dfa8578e75369a143e1ad590526de8128a89"
+  },
+  "guests": [
+    {
+      "name": "streams",
+      "edition": "2024",
+      "source": "spec/hosted-imported-object-outputs/streams.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-imported-object-outputs/main.rs"
+    }
+  ],
+  "stdout": "5 2\nSome(3) Some(1)\n[2]\n8 7002 7010\nabcd\ntrue false\n"
+}
