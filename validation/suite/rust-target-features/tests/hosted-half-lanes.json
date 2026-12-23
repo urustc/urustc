@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "required_cpu_features": [
+    "f16c"
+  ],
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-half-lanes/main.rs",
+  "source_sha256": "eb50d62f3cb8c2260ad8c7f5da42b601008992c4d41dd2b22bd9743e3e3231f8",
+  "stdout": "[1.0, 5.9604645e-8, 65504.0, inf, -1.0, -5.9604645e-8, -65504.0, -inf]\ntrue true\n[3c00, 3c02, 7bff, 7c00, 0000, 0001, 8000, 2e66]\ntrue\n[1, 0, 65504, 2147483647, -1, 0, -65504, -2147483648] [15360, 26624, 64512, 0]\n[fc00, 3c00, 7c00, 7c00] [fc00, 3e00, 7c00, 3e00]\n"
+}

@@ -70,7 +70,7 @@ impl Lower<'_> {
             }
             ("simd_gather" | "simd_scatter", &[t, u, v], &[values, pointers, mask]) => {
                 let (Some(values_l), Some(pointers_l), Some(mask_l)) =
-                    (self.lanes(t), self.lanes(u), self.lanes(v))
+                    (self.moved_lanes(t), self.lanes(u), self.lanes(v))
                 else {
                     return Err(unsupported(self));
                 };
@@ -78,7 +78,7 @@ impl Lower<'_> {
                 self.masked_lanes(at, name == "simd_gather", lanes, [values, pointers, mask])?
             }
             ("simd_masked_load" | "simd_masked_store", &[v, _, t, _], &[mask, ptr, values]) => {
-                let (Some(mask_l), Some(values_l)) = (self.lanes(v), self.lanes(t)) else {
+                let (Some(mask_l), Some(values_l)) = (self.lanes(v), self.moved_lanes(t)) else {
                     return Err(unsupported(self));
                 };
                 let ptr = self.operand(frame, ptr, node)?;

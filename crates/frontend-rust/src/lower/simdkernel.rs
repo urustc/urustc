@@ -22,8 +22,8 @@
 //!   the right lane's bits;
 //! - `simd_funnel_shl` and `simd_funnel_shr`: each high and low lane
 //!   pair shifted by the count lane (below the width);
-//! - `simd_splat` copies its scalar to every lane; `simd_select` takes
-//!   lane `k` of `a` for a nonzero mask lane, of `b` for a zero one;
+//! - `simd_select` takes lane `k` of `a` for a nonzero mask lane, of `b`
+//!   for a zero one;
 //!   `simd_select_bitmask` for bit `k` of its integer or byte array mask;
 //! - `simd_bitmask` into a byte array: lane `k`'s sign bit is bit `k % 8`
 //!   of byte `k / 8`;
@@ -86,13 +86,6 @@ impl Lower<'_> {
     ) -> LResult<Option<Lowered>> {
         let at = (frame, node);
         match (name, targs, args) {
-            ("simd_splat", &[t, _], &[v]) => {
-                let lanes = self
-                    .lanes(t)
-                    .ok_or_else(|| self.error(frame, node, UNSUPPORTED))?;
-                let v = self.operand(frame, v, node)?;
-                return self.lane_map(at, (lanes, t), &[], |_, _| Some(v)).map(Some);
-            }
             ("simd_select_bitmask", &[m, t], &[mask, a, b]) => {
                 return self.select_bitmask(at, (m, t), [mask, a, b]).map(Some);
             }
@@ -104,6 +97,11 @@ impl Lower<'_> {
         let Some(&t) = targs.first() else {
             return Ok(None);
         };
+        if let ("simd_cast" | "simd_as", &[v]) = (name, args)
+            && let Some(lowered) = self.half_cast(at, name == "simd_as", (t, result), v)?
+        {
+            return Ok(Some(lowered));
+        }
         let Some(lanes) = self.lanes(t) else {
             return Ok(None);
         };
@@ -295,19 +293,34 @@ impl Lower<'_> {
             return Ok(None);
         }
         let saturating = name == "simd_as";
-        let int = ty::as_int(elem);
-        self.lane_map(at, (to, result), &[(v, from)], |this, l| match to_int {
-            true if saturating => Some(this.saturate(Real::Native(from.ty, l[0]), int?, to.ty)),
-            true => {
-                let op = match to.signed {
-                    true => ConvOp::FpToSi,
-                    false => ConvOp::FpToUi,
-                };
-                Some(this.convert(op, to.ty, from.ty, l[0]))
-            }
-            false => this.lane_cast(from, to, l[0]),
+        self.lane_map(at, (to, result), &[(v, from)], |this, l| {
+            this.converted_lane(saturating, (from, to), elem, l[0])
         })
         .map(Some)
+    }
+
+    /// `x`, a lane of `from`, converted to a lane of `to`, whose type is
+    /// `elem`: `simd_as` (`saturating`) bounds a float for an integer.
+    pub(super) fn converted_lane(
+        &mut self,
+        saturating: bool,
+        (from, to): (Lanes, Lanes),
+        elem: TyId,
+        x: Operand,
+    ) -> Option<Operand> {
+        let float = |ty: Ty| matches!(ty, Ty::F32 | Ty::F64);
+        if !float(from.ty) || float(to.ty) {
+            return self.lane_cast(from, to, x);
+        }
+        if saturating {
+            let int = ty::as_int(elem)?;
+            return Some(self.saturate(Real::Native(from.ty, x), int, to.ty));
+        }
+        let op = match to.signed {
+            true => ConvOp::FpToSi,
+            false => ConvOp::FpToUi,
+        };
+        Some(self.convert(op, to.ty, from.ty, x))
     }
 
     /// A vector of type `t` (of `out` lanes) whose lane `k` is `f` of lane
@@ -369,7 +382,7 @@ impl Lower<'_> {
         [mask, a, b]: [u32; 3],
     ) -> LResult<Lowered> {
         let t = self.b.values[frame.values + a as usize].ty;
-        let Some(values) = self.lanes(t) else {
+        let Some(values) = self.moved_lanes(t) else {
             return Err(self.error(frame, node, UNSUPPORTED));
         };
         let bits = Lanes {
@@ -399,7 +412,8 @@ impl Lower<'_> {
         (m, t): (TyId, TyId),
         [mask, a, b]: [u32; 3],
     ) -> LResult<Lowered> {
-        let (Some(values), Some(Repr::Obj { size, align, .. })) = (self.lanes(t), self.repr(t))
+        let (Some(values), Some(Repr::Obj { size, align, .. })) =
+            (self.moved_lanes(t), self.repr(t))
         else {
             return Err(self.error(frame, node, UNSUPPORTED));
         };

@@ -126,6 +126,11 @@ pub fn rows(name: &str) -> Result<Vec<Row>, &'static str> {
         .collect()
 }
 
+/// The row of instructions that no LLVM intrinsic names.
+pub fn row(code: &str, binds: &'static str) -> Result<Row, &'static str> {
+    parse(code, binds).ok_or(ROW)
+}
+
 fn parse(code: &str, binds: &'static str) -> Option<Row> {
     let code = (0..code.len())
         .step_by(2)

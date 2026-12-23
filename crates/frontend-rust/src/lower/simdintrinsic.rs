@@ -25,6 +25,7 @@
 //!   lane (`simd_shr` arithmetic for a signed element);
 //! - `simd_cast::<T, U>`: each lane converted as an `as` cast to `U`'s
 //!   element;
+//! - vectors of `f16`: [`super::simdhalf`];
 //! - `simd_extract`, `simd_insert` (and their `_dyn` forms): lane `idx`
 //!   read, or replaced in a copy, the index read at runtime; a constant
 //!   index past the lanes of the non-`_dyn` forms is refused ("invalid
@@ -33,7 +34,6 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::literal::FloatTy;
 use crate::lowered::{BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
 use crate::names::NONE;
 use crate::types::ty::{self, TyId, TyKind};
@@ -79,7 +79,11 @@ impl Lower<'_> {
         let Some(&t) = targs.first() else {
             return Ok(None);
         };
-        let Some(lanes) = self.lanes(t) else {
+        let lanes = match name {
+            "simd_shuffle" => self.moved_lanes(t),
+            _ => self.lanes(t),
+        };
+        let Some(lanes) = lanes else {
             return Ok(None);
         };
         let addr = |this: &mut Self, v: u32| -> LResult<Operand> {
@@ -91,7 +95,7 @@ impl Lower<'_> {
         };
         if let ("simd_shuffle", &[_, u, v], &[x, y, idx]) = (name, targs, args) {
             let (Some(index), Some(out_lanes), Some(Repr::Obj { size, align, .. })) =
-                (self.lanes(u), self.lanes(v), self.repr(v))
+                (self.lanes(u), self.moved_lanes(v), self.repr(v))
             else {
                 return Err(unsupported(self));
             };
@@ -287,21 +291,10 @@ impl Lower<'_> {
         else {
             return Ok(None);
         };
-        // `f16` lanes move as their 16 bits (extract and insert only).
-        let (lanes, half) = match self.lanes(t) {
-            Some(lanes) => (lanes, false),
-            None => match self.vector_shape(t) {
-                Some((elem, count)) if super::wide_float_ty(elem) == Some(FloatTy::F16) => {
-                    let lanes = Lanes {
-                        ty: Ty::U16,
-                        size: 2,
-                        count,
-                        signed: false,
-                    };
-                    (lanes, true)
-                }
-                _ => return Ok(None),
-            },
+        // Only a read or a write of one lane takes `f16` lanes.
+        let half = self.half_lanes(t).is_some();
+        let Some(lanes) = self.moved_lanes(t) else {
+            return Ok(None);
         };
         if half && !name.starts_with("simd_extract") && !name.starts_with("simd_insert") {
             return Ok(None);
@@ -387,16 +380,7 @@ impl Lower<'_> {
                 self.check_lane_index(frame, (name, node), lanes, idx)?;
                 let value = match half {
                     false => self.operand(frame, value, node)?,
-                    true => {
-                        let bits = addr(self, value)?;
-                        let dst = self.temp();
-                        self.emit(Inst::LoadPtr {
-                            dst,
-                            ty: Ty::U16,
-                            ptr: bits,
-                        });
-                        Operand::Temp(dst)
-                    }
+                    true => self.half_bits((frame, node), value)?,
                 };
                 let slot = self.obj_slot(size, align);
                 let out = self.slot_addr(slot);

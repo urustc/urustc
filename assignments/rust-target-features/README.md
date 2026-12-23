@@ -41,6 +41,11 @@ runtime inputs. For a [target intrinsic](../../validation/suite/rust-target-feat
 use the instruction's register class and respect each assembly operand's
 storage flags. A 128-bit vector returned directly still uses XMM0.
 
+For [vectors of `f16`](../../validation/suite/rust-target-features/tests/spec/hosted-half-lanes/main.rs),
+move lanes as their bits and convert each lane as the scalar cast does.
+In a function that enables `f16c`, use its instruction for four or eight
+lanes to or from `f32`.
+
 ## Tool surface
 
 Compile through the typed LowIR pipeline and link against the pinned

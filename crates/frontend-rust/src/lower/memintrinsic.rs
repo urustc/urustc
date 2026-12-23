@@ -230,12 +230,14 @@ impl Lower<'_> {
                 )
             }
             ("simd_splat", &[v, e], &[x]) => {
-                let (Some(Repr::Obj { size, align, .. }), Some(Repr::Scalar(ty))) =
-                    (self.repr(v), self.repr(e))
-                else {
+                let Some(Repr::Obj { size, align, .. }) = self.repr(v) else {
                     return Err(unsupported(self));
                 };
-                let x = self.operand(frame, x, node)?;
+                let (ty, x) = match (self.half_lanes(v), self.repr(e)) {
+                    (Some(lanes), _) => (lanes.ty, self.half_bits((frame, node), x)?),
+                    (None, Some(Repr::Scalar(ty))) => (ty, self.operand(frame, x, node)?),
+                    _ => return Err(unsupported(self)),
+                };
                 if let Some(slot) = self.simd_vector_splat(v, ty, x) {
                     return Ok(Some((None, slot)));
                 }

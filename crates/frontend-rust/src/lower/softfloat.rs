@@ -136,7 +136,7 @@ impl Lower<'_> {
     }
 
     /// A `t` of the given bits.
-    fn soft_store(&mut self, t: TyId, bits: Operand) -> Computed {
+    pub(super) fn soft_store(&mut self, t: TyId, bits: Operand) -> Computed {
         let word = soft_word(t);
         let size = if word == Ty::U16 { 2 } else { 16 };
         let slot = self.obj_slot(size, size as u32);
@@ -210,7 +210,7 @@ impl Lower<'_> {
         })
     }
 
-    fn half_to_single(&mut self, a: Operand) -> Operand {
+    pub(super) fn half_to_single(&mut self, a: Operand) -> Operand {
         self.soft_scalar("__extendhfsf2", &[a])
     }
 
@@ -376,7 +376,7 @@ impl Lower<'_> {
 
     /// A call of runtime function `name` ([`SOFT_KERNELS`]): an `f16` or
     /// `f128` argument is its slot, passed whole.
-    fn soft_call(&mut self, name: &str, args: &[Operand]) -> Computed {
+    pub(super) fn soft_call(&mut self, name: &str, args: &[Operand]) -> Computed {
         let k = (SOFT_KERNELS.iter().position(|k| k.0 == name)).expect("a function of the table");
         let sym = SYM_SOFT + k as u32;
         self.demand_proc(sym);

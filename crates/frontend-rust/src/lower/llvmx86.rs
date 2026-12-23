@@ -74,9 +74,7 @@ impl Lower<'_> {
         // A write prefetch is `prefetchw` only under `prfchw`; elsewhere
         // LLVM selects the read prefetch of its locality.
         if name == "llvm.prefetch.p0" && constants.get(1) == Some(&Some(1)) {
-            let def = self.b.bodies[self.f.body].def;
-            let features = self.typed.fn_features.get(&def).map(|f| f.set);
-            if !features.is_some_and(|set| set.has("prfchw")) {
+            if !self.enables("prfchw") {
                 constants[1] = Some(0);
             }
         }
@@ -85,6 +83,33 @@ impl Lower<'_> {
             return Err(error(self, llvmx86::CONSTANT));
         };
         let code = row.patched(value).map_err(|m| error(self, m))?;
+        self.x86_row((frame, node), (row, &code), &values, result)
+            .map(Some)
+    }
+
+    /// The machine code `code` over vector arguments `values` with the
+    /// register bindings `binds`, both written as a row's.
+    pub(super) fn x86_code(
+        &mut self,
+        (frame, node): (Frame, u32),
+        (code, binds): (&str, &'static str),
+        values: &[u32],
+        result: TyId,
+    ) -> LResult<(Option<Operand>, u32)> {
+        let row = llvmx86::row(code, binds).map_err(|m| self.error(frame, node, m))?;
+        self.x86_row((frame, node), (&row, &row.code), values, result)
+    }
+
+    /// The assembly block of `row`, whose constants are patched into
+    /// `code`, with arguments `values` and a result of type `result`.
+    fn x86_row(
+        &mut self,
+        (frame, node): (Frame, u32),
+        (row, code): (&llvmx86::Row, &[u8]),
+        values: &[u32],
+        result: TyId,
+    ) -> LResult<(Option<Operand>, u32)> {
+        let error = |this: &Self, message| this.error(frame, node, message);
         let fields: Vec<TyId> = match self.typed.types.kind(result) {
             TyKind::Tuple(list) => self.typed.types.list(list).to_vec(),
             _ => vec![result],
@@ -219,7 +244,7 @@ impl Lower<'_> {
         fields: &[TyId],
         written: Vec<Written>,
         node: u32,
-    ) -> LResult<Option<(Option<Operand>, u32)>> {
+    ) -> LResult<(Option<Operand>, u32)> {
         let mut value = None;
         for w in written {
             let t = match w.field {
@@ -228,8 +253,7 @@ impl Lower<'_> {
             };
             let to = match self.repr_at(frame, t, node)? {
                 Repr::Scalar(to) => to,
-                Repr::Obj { size: 2, .. } => Ty::U16,
-                _ => return Err(self.error(frame, node, UNSUPPORTED)),
+                repr => Self::carried(repr).ok_or_else(|| self.error(frame, node, UNSUPPORTED))?,
             };
             let dst = self.temp();
             self.emit(Inst::Load {
@@ -253,14 +277,14 @@ impl Lower<'_> {
                 }
             }
         }
-        Ok(Some(match whole {
+        Ok(match whole {
             Repr::Zero => (None, NONE),
             Repr::Scalar(_) => (
                 Some(value.ok_or_else(|| self.error(frame, node, UNSUPPORTED))?),
                 NONE,
             ),
             Repr::Obj { .. } => (None, out),
-        }))
+        })
     }
 
     /// The address of field `field` (or the whole) of result `result` in
@@ -296,18 +320,12 @@ impl Lower<'_> {
         };
         let (value, from) = match self.repr_at(frame, t, node)? {
             Repr::Scalar(from) => (self.operand(frame, arg, node)?, from),
-            // An `f16`'s bits from its place.
-            Repr::Obj { size: 2, .. } => {
+            repr => {
+                let from =
+                    Self::carried(repr).ok_or_else(|| self.error(frame, node, UNSUPPORTED))?;
                 let ptr = self.object_address(frame, arg, node)?;
-                let dst = self.temp();
-                self.emit(Inst::LoadPtr {
-                    dst,
-                    ty: Ty::U16,
-                    ptr,
-                });
-                (Operand::Temp(dst), Ty::U16)
+                (self.load_ptr(from, ptr), from)
             }
-            _ => return Err(self.error(frame, node, UNSUPPORTED)),
         };
         let value = match from == ty {
             true => value,
@@ -334,6 +352,8 @@ impl Lower<'_> {
                 (Some(ty), 16)
             }
             (b'x', Repr::Obj { size: 2, .. }) => (Some(Ty::U32), 16),
+            // The four `f16` lanes of half a register.
+            (b'x', Repr::Obj { size: 8, .. }) => (Some(Ty::I64), 16),
             (b'k', Repr::Scalar(Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16)) => (Some(Ty::U16), 16),
             (b'k', Repr::Scalar(Ty::U32 | Ty::I32)) => (Some(Ty::U32), 16),
             (b'k', Repr::Scalar(Ty::I64)) => (Some(Ty::I64), 16),

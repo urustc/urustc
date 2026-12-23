@@ -73,6 +73,7 @@ mod promote;
 mod ptrcast;
 mod returned;
 mod runtime;
+mod simdhalf;
 mod simdintrinsic;
 mod simdkernel;
 mod simdmemory;
