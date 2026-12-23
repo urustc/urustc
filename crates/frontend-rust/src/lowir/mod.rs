@@ -411,6 +411,9 @@ impl Classes {
     /// (`sse512`).
     pub const SSE256: Classes = Classes(0x4000);
     pub const SSE512: Classes = Classes(0x2000);
+    /// A parameter that is the address of the caller's copy: no object of
+    /// the boundary, so never stated.
+    pub const INDIRECT: Classes = Classes(0x1000);
     pub const INTEGER: u8 = 1;
     pub const SSE: u8 = 2;
     pub const NONE: u8 = 3;

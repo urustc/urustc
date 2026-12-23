@@ -309,7 +309,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 43;
+pub const VERSION: u16 = 44;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -673,7 +673,7 @@ pub const HEAD_FUNDAMENTAL: u8 = 128;
 pub const HEAD_SPECIALIZATION: u8 = 16;
 pub const HEAD_SPECIALIZATION_MARKER: u8 = 32;
 /// The words of a trait's `#[rustc_skip_during_method_dispatch(array,
-/// boxed_slice)]` (version 43; the bits are a variant's others): a method
+/// boxed_slice)]` (version 44; the bits are a variant's others): a method
 /// call of an edition before the implementation for such a receiver was
 /// written does not find the trait's by-value methods on it.
 pub const HEAD_SKIP_ARRAY: u8 = 4;

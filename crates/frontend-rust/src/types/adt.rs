@@ -70,6 +70,8 @@ const UNION_EQUALITY: &str = "equality traits cannot be derived for a union";
 const UNION_FIELD: &str =
     "union fields require Copy, references, ManuallyDrop, or allowed tuples and arrays";
 
+const PASS_INDIRECTLY: &str = "rustc_pass_indirectly_in_non_rustic_abis";
+
 /// Representation hints, folded as rustc's `ReprOptions` folds them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Repr {
@@ -78,6 +80,9 @@ pub struct Repr {
     pub transparent: bool,
     /// `repr(simd)`: a vector of its one array field's lanes.
     pub simd: bool,
+    /// `#[rustc_pass_indirectly_in_non_rustic_abis]`: a C function takes
+    /// the address of a copy (x86-64's `va_list`, an array C decays).
+    pub indirect: bool,
     /// The smallest packed alignment, or 0.
     pub packed: u32,
     /// The largest explicit minimum alignment, or 0.
@@ -2094,6 +2099,8 @@ impl Cx<'_> {
             };
             if item.path.is_word(forest, src, "non_exhaustive") {
                 out.non_exhaustive = true;
+            } else if item.path.is_word(forest, src, PASS_INDIRECTLY) {
+                out.repr.indirect = true;
             } else if item.path.is_word(forest, src, "repr") {
                 let at = effect.attr.span.lo;
                 out.written = true;

@@ -154,9 +154,10 @@ impl Lower<'_> {
         let mut key = Vec::new();
         let boundary = |lower: &mut Self, t, key: &mut Vec<u64>, result: bool| -> LResult<()> {
             let (repr, classes) = match c {
-                true => lower
-                    .c_repr(t)
-                    .map_err(|message| lower.def_error(def, message))?,
+                true => match lower.c_repr(t) {
+                    Ok(found) if !result => lower.passed_as(t, found),
+                    found => found.map_err(|message| lower.def_error(def, message))?,
+                },
                 false => (
                     lower
                         .repr(t)
@@ -169,7 +170,7 @@ impl Lower<'_> {
                     size,
                     align,
                     abi: None,
-                } if c => {
+                } if c && classes != crate::lowir::Classes::INDIRECT => {
                     key.extend([Ty::Obj as u64, size, u64::from(align), u64::from(classes.0)])
                 }
                 // A Rust-ABI aggregate result is the leading out pointer.

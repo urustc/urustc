@@ -12,7 +12,7 @@ use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, Native, UNSUPPORTED, native};
 use crate::bodies::{BodyKind, Place, Role, Rvalue, StmtKind, Term as BodyTerm};
 use crate::literal::FloatTy;
-use crate::lowir::{CallSite, Inst, LitKind, Operand, Term, Ty};
+use crate::lowir::{CallSite, Classes, Inst, LitKind, Operand, Term, Ty};
 use crate::names::NONE;
 use crate::syntax::NodeId;
 use crate::types::ty::{self, TyId, TyKind};
@@ -239,7 +239,7 @@ impl Lower<'_> {
         self.f.omit_env =
             record.closure != NONE && inputs.first().is_some_and(|&env| self.env_omitted(env));
         for &param in &inputs[usize::from(self.f.omit_env)..] {
-            let boundary = self.sig_repr(frame, param, record.source.1, c_abi)?;
+            let boundary = self.sig_param(frame, param, record.source.1, c_abi)?;
             if !c_abi {
                 self.state_param(param, boundary.0);
             }
@@ -511,11 +511,7 @@ impl Lower<'_> {
 
     /// A signature parameter's physical type: a C object whole (its
     /// boundary recorded), else its representation's.
-    pub(super) fn push_param(
-        &mut self,
-        (repr, classes): (Repr, crate::lowir::Classes),
-        c_abi: bool,
-    ) {
+    pub(super) fn push_param(&mut self, (repr, classes): (Repr, Classes), c_abi: bool) {
         match Self::obj_abi((repr, classes)) {
             Some(obj) if c_abi => {
                 self.p.types.push(Ty::Obj);
@@ -1004,7 +1000,7 @@ impl Lower<'_> {
                 param += 1;
                 continue;
             }
-            match self.sig_repr(frame, l.ty, l.source, c_abi)?.0 {
+            match self.sig_param(frame, l.ty, l.source, c_abi)?.0 {
                 Repr::Zero => continue,
                 Repr::Scalar(ty) | Repr::Obj { abi: Some(ty), .. } => self.emit(Inst::Store {
                     ty,
@@ -1203,7 +1199,8 @@ impl Lower<'_> {
             self.p.args.push(Operand::Temp(dst));
             return Ok(());
         }
-        match self.sig_repr(frame, t, node, c_abi)?.0 {
+        let (repr, classes) = self.sig_param(frame, t, node, c_abi)?;
+        match repr {
             Repr::Zero => {}
             Repr::Scalar(_) => {
                 let operand = operand.ok_or_else(|| self.error(frame, node, UNSUPPORTED))?;
@@ -1219,7 +1216,9 @@ impl Lower<'_> {
                     }
                     Some(ty) => self.load(ty, slot),
                     // A C object is passed whole from its slot.
-                    None if c_abi => Operand::Slot(self.plain_slot(t, slot)),
+                    None if c_abi && classes != Classes::INDIRECT => {
+                        Operand::Slot(self.plain_slot(t, slot))
+                    }
                     None => self.argument_address(frame, t, arg, node)?,
                 };
                 self.p.args.push(operand);
@@ -1237,10 +1236,12 @@ impl Lower<'_> {
         if self.typed.layouts.get(t).size == 0 {
             return Ok(());
         }
-        let (repr, classes) = self.sig_repr(frame, t, node, true)?;
+        let (repr, classes) = self.sig_param(frame, t, node, true)?;
         let at = self.p.args.len();
         match repr {
-            Repr::Obj { abi: None, .. } => self.p.tail_classes.push(((at - start) as u32, classes)),
+            Repr::Obj { abi: None, .. } if classes != Classes::INDIRECT => {
+                self.p.tail_classes.push(((at - start) as u32, classes))
+            }
             Repr::Scalar(ty) => self.f.tail_scalars.push((at as u32, ty)),
             _ => {}
         }
@@ -1620,7 +1621,7 @@ impl Lower<'_> {
                 }
                 let typed = self.typed;
                 for &param in typed.types.list(params) {
-                    let boundary = self.sig_repr(frame, param, node, c_abi)?;
+                    let boundary = self.sig_param(frame, param, node, c_abi)?;
                     self.push_param(boundary, c_abi);
                 }
                 (pointer, sig)

@@ -9,6 +9,10 @@
 //! sized value (a struct, union or enum of any representation, packed or
 //! not, a tuple, array, closure or wide pointer) travels whole, as an
 //! `obj<SIZExALIGN>` parameter or result.
+//! A parameter of a struct declared
+//! `#[rustc_pass_indirectly_in_non_rustic_abis]` (the core's x86-64
+//! `va_list`, which C declares an array), or of a transparent wrapper of
+//! one, is the address of a copy instead ([`Lower::passed_as`]).
 //! One of at most 16 bytes states its eightbytes' x86-64 psABI classes by
 //! rustc's `classify` over the checked layout: struct fields, union
 //! members and every enum variant overlay at their offsets, INTEGER
@@ -70,6 +74,40 @@ impl Lower<'_> {
             .map_err(|message| self.error(frame, node, message))
     }
 
+    /// [`Lower::sig_repr`] of a parameter, which may be passed by address.
+    #[inline]
+    pub(super) fn sig_param(
+        &mut self,
+        frame: Frame,
+        t: TyId,
+        node: u32,
+        c: bool,
+    ) -> LResult<(Repr, Classes)> {
+        let found = self.sig_repr(frame, t, node, c)?;
+        Ok(if c { self.passed_as(t, found) } else { found })
+    }
+
+    /// How a parameter of type `t` travels whose value travels as `found`:
+    /// by the address of a copy when it is a struct that asks for that, or
+    /// a transparent wrapper of one.
+    pub(super) fn passed_as(&self, mut t: TyId, found: (Repr, Classes)) -> (Repr, Classes) {
+        let Repr::Obj { size, align, .. } = found.0 else {
+            return found;
+        };
+        let adts = &self.typed.adts;
+        while let Some(adt) = adts.of_ty(&self.typed.types, t) {
+            if adts.adts[adt as usize].repr.indirect {
+                let abi = None;
+                return (Repr::Obj { size, align, abi }, Classes::INDIRECT);
+            }
+            let Some(field) = self.transparent_field(t) else {
+                break;
+            };
+            t = field;
+        }
+        found
+    }
+
     /// Checks C signature `sig`'s parameters, then its result.
     pub(super) fn c_signature(&mut self, sig: TyId) -> Result<(), &'static str> {
         let sig = self.typed.settled_signature(sig);
@@ -98,7 +136,7 @@ impl Lower<'_> {
                 size,
                 align,
                 abi: None,
-            } => Some(ObjAbi {
+            } if classes != Classes::INDIRECT => Some(ObjAbi {
                 size,
                 align,
                 classes,

@@ -240,7 +240,7 @@ pub fn write_shape(w: &mut Writer, shape: Shape) {
 /// packed and align, then (an enum's) the integer hint.
 fn read_repr(r: &mut Reader<'_>, int: bool) -> WResult<Repr> {
     let flags = r.u8()?;
-    if flags > 15 {
+    if flags > 31 {
         return Err(Malformed("invalid metadata flag"));
     }
     let (packed, align) = (r.u32()?, r.u32()?);
@@ -260,6 +260,7 @@ fn read_repr(r: &mut Reader<'_>, int: bool) -> WResult<Repr> {
         rust: flags & 2 != 0,
         transparent: flags & 4 != 0,
         simd: flags & 8 != 0,
+        indirect: flags & 16 != 0,
         packed,
         align,
         int,
@@ -270,7 +271,8 @@ pub fn write_repr(w: &mut Writer, repr: &Repr, int: bool) {
     w.u8(u8::from(repr.c)
         | u8::from(repr.rust) << 1
         | u8::from(repr.transparent) << 2
-        | u8::from(repr.simd) << 3);
+        | u8::from(repr.simd) << 3
+        | u8::from(repr.indirect) << 4);
     w.u32(repr.packed);
     w.u32(repr.align);
     if int {

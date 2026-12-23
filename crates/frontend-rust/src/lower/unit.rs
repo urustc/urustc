@@ -586,8 +586,11 @@ impl Lower<'_> {
             self.p.types.push(Ty::Ptr);
         }
         for &param in types.list(params) {
-            let param = boundary(self, param)?;
-            self.push_param(param, c_abi);
+            let mut found = boundary(self, param)?;
+            if c_abi {
+                found = self.passed_as(param, found);
+            }
+            self.push_param(found, c_abi);
         }
         let ret = match ret_obj {
             Some(_) => Ty::Obj,

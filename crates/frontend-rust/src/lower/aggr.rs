@@ -193,7 +193,7 @@ impl Lower<'_> {
     }
 
     /// The non-trivial field type of transparent struct or union `t`.
-    fn transparent_field(&self, t: TyId) -> Option<TyId> {
+    pub(super) fn transparent_field(&self, t: TyId) -> Option<TyId> {
         let adts = &self.typed.adts;
         let a = &adts.adts[adts.of_ty(&self.typed.types, t)? as usize];
         if !a.repr.transparent || a.is_enum {
