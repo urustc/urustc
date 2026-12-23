@@ -1,5 +1,5 @@
-<svg data-original-label="WASI cppgm build vs Clang; Intel(R) Xeon(R) 6975P-C" data-original-message="5.13×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="WASI cppgm build vs Clang; Intel(R) Xeon(R) 6975P-C; measured 9477c250686d63e227c28dac29b68090e76582a0; 12 commits behind main: 5.13×*">
-  <title>WASI cppgm build vs Clang; Intel(R) Xeon(R) 6975P-C; measured 9477c250686d63e227c28dac29b68090e76582a0; 12 commits behind main: 5.13×*</title>
+<svg data-original-label="WASI cppgm build vs Clang; Intel(R) Xeon(R) 6975P-C" data-original-message="5.13×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="WASI cppgm build vs Clang; Intel(R) Xeon(R) 6975P-C; measured 9477c250686d63e227c28dac29b68090e76582a0; 14 commits behind main: 5.13×*">
+  <title>WASI cppgm build vs Clang; Intel(R) Xeon(R) 6975P-C; measured 9477c250686d63e227c28dac29b68090e76582a0; 14 commits behind main: 5.13×*</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
