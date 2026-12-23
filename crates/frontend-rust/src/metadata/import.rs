@@ -659,9 +659,13 @@ pub fn publish(k: &mut Crate, graph: Graph) {
         if k.scope_bindings.len() < k.scopes.len() {
             k.scope_bindings.resize(k.scopes.len(), (NONE, NONE));
         }
-        // A trait's member functions are its members by name (`Trait::f`).
+        // A trait's functions and constants are its members by name
+        // (`Trait::f`, `Trait::C`).
         for (t, m) in artifact.trait_members() {
-            if matches!(artifact.head(m).kind, DeclKind::Function | DeclKind::Opaque) {
+            if matches!(
+                artifact.head(m).kind,
+                DeclKind::Function | DeclKind::Const | DeclKind::Opaque
+            ) {
                 k.bind_direct(scope_of(&own, t), root + 1 + m, true);
             }
         }

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-trait-constants/main.rs": "076d44e4cb33c383d89deb63ea21cf15c950617ed942cefd1b589c135b7ee6a2",
+    "spec/hosted-trait-constants/units.rs": "fb99d108afb722744f2770efa2f550b8f40ea20d58280ef91f4d02c323497269"
+  },
+  "guests": [
+    {
+      "name": "units",
+      "edition": "2024",
+      "source": "spec/hosted-trait-constants/units.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-trait-constants/main.rs"
+    }
+  ],
+  "stdout": "0 (0, false) (\"byte\", 8) (\"pair\", 17)\n"
+}

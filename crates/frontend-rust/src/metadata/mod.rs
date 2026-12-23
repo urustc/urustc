@@ -16,7 +16,7 @@
 //! types       RECORD*N                                      each naming only earlier records
 //! payloads    BYTES                                         each head's record, decoded on demand
 //! namespace   (MODULE:u32 NAME:u32 CRATE:u32 ORDINAL:u32)*N crate PRIMITIVE: a primitive type (version 23)
-//! members     (TRAIT:u32 MEMBER:u32)*N                      each trait's member functions
+//! members     (TRAIT:u32 MEMBER:u32)*N                      each trait's functions and constants
 //! roles       N (TAG:u8 SPELLING CRATE:u32 ORDINAL:u32)*N   source diagnostic (254) and language (255) items
 //! stability   N FEATURE*N P (FEATURE OPT OPT)*P (M (ORDINAL:u32 POLICY:u32)*M)*2  defined library features and distinct policies; unstable, then const-unstable declarations ([`marks`])
 //! primitives  N (CODE:u32 MEMBERS)*N                        a source core's primitive inherent members (version 16)
@@ -1712,7 +1712,7 @@ impl Artifact {
         })
     }
 
-    /// Each trait's member functions, in trait and member order: the
+    /// Each trait's functions and constants, in trait and member order: the
     /// trait's and the member's ordinals.
     #[inline]
     pub fn trait_members(&self) -> impl Iterator<Item = (u32, u32)> + '_ {

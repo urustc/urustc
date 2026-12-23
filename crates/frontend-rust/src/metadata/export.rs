@@ -2347,6 +2347,7 @@ impl Encoder<'_> {
         w.u32(consts.len() as u32);
         for &c in &consts {
             w.u32(c);
+            self.trait_members.push((own, c));
             self.member_index
                 .push(super::index::trait_owner_row(c, own));
         }
