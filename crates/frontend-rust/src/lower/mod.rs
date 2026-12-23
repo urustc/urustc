@@ -300,6 +300,8 @@ pub(crate) struct Lower<'a> {
     compact: std::cell::RefCell<FxMap<ty::TyId, Option<Ty>>>,
     /// The types found to be `Unpin`, or not ([`facts`]).
     unpinned: std::cell::RefCell<FxMap<ty::TyId, bool>>,
+    /// The types whose impls pin them, once asked for ([`facts`]).
+    pinned: std::cell::OnceCell<facts::Pinned>,
     c_checked: FxMap<u32, Result<(), &'static str>>,
     /// What locates call sites for caller locations, and the line
     /// starts located so far.
@@ -537,6 +539,7 @@ pub fn lower_crate(
         c_reprs: FxMap::default(),
         compact: Default::default(),
         unpinned: Default::default(),
+        pinned: Default::default(),
         c_checked: FxMap::default(),
         sites: unit.sites,
         lines: Default::default(),

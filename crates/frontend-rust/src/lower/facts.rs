@@ -24,17 +24,26 @@
 //! element's address.
 //!
 //! `T` is taken to be `Unpin` by its structure: no part of it by value has
-//! a negative impl, is a generated body or is unsized; a pointer is
-//! `Unpin` whatever it points to.
+//! a negative impl of `Unpin` or `UnsafeUnpin` anywhere in the crate graph
+//! (`PhantomPinned`, `UnsafePinned`), is a generated body or is unsized; a
+//! pointer is `Unpin` whatever it points to. An impl that states a type
+//! with a `PhantomPinned` to be `Unpin` does not make it so: its author
+//! asked for aliases.
 
 use super::Lower;
 use super::aggr::Repr;
 use crate::lowered::{Inst, Operand, ParamFact, Sym, Ty};
-use crate::types::traits::{Lang, head_key};
+use crate::metadata::{Decl, LANG_ROLE, index::NO_HEAD, section};
+use crate::names::FxMap;
+use crate::types::traits::Lang;
 use crate::types::ty::{TyId, TyKind};
 
 /// How deep a type's parts are looked at.
 const DEPTH: u32 = 32;
+
+/// The nominal types with a negative impl of `Unpin` or `UnsafeUnpin`, or
+/// `None` when any type may have one.
+pub(super) type Pinned = Option<FxMap<u32, ()>>;
 
 impl Lower<'_> {
     /// The parameter an aggregate result of type `t` is written through.
@@ -130,6 +139,54 @@ impl Lower<'_> {
         }
     }
 
+    /// The types that the crate graph's impls pin. The imported impls are
+    /// read from their crates' tables: a client states an impl only once
+    /// something asks for its trait, and nothing need ask for `Unpin`.
+    fn pinned(&self) -> Pinned {
+        let traits = &self.typed.traits;
+        let types = &self.typed.types;
+        let imported = &self.k.imported;
+        let unpin = (traits.lang_trait(Lang::Unpin))
+            .or_else(|| imported.source_role(LANG_ROLE, "unpin"))?;
+        let unsafe_unpin = imported.source_role(LANG_ROLE, "unsafe_unpin");
+        let mut pinned = FxMap::default();
+        for &at in traits.negative.keys() {
+            let tref = traits.impls[at as usize].tref;
+            if tref.def == unpin || Some(tref.def) == unsafe_unpin {
+                match types.kind(types.list(tref.targs)[0]) {
+                    TyKind::Adt { def, .. } => pinned.insert(def, ()),
+                    // No object is held by value.
+                    TyKind::Dynamic { .. } => None,
+                    _ => return None,
+                };
+            }
+        }
+        for def in [Some(unpin), unsafe_unpin].into_iter().flatten() {
+            let Some((home, ordinal)) = imported.origin(def) else {
+                continue;
+            };
+            for (c, artifact) in (0..).zip(&imported.graph.crates) {
+                let Some(krate) = imported
+                    .crate_in(c, home)
+                    .filter(|_| artifact.source.is_some())
+                else {
+                    continue;
+                };
+                let impls = artifact.impls_by(section::IMPLS_BY_TRAIT, krate, ordinal);
+                for ((head_krate, head), at) in impls {
+                    if !matches!(artifact.decl(at), Decl::Impl { negative: true, .. }) {
+                        continue;
+                    }
+                    if head_krate == NO_HEAD {
+                        return None;
+                    }
+                    pinned.insert(imported.def_in(c, head_krate, head), ());
+                }
+            }
+        }
+        Some(pinned)
+    }
+
     /// Whether `t` is `Unpin` by its structure.
     fn moves_freely(&self, t: TyId, depth: u32) -> bool {
         if let Some(&known) = self.unpinned.borrow().get(&t) {
@@ -147,18 +204,17 @@ impl Lower<'_> {
             | TyKind::Reference { .. }
             | TyKind::Function { .. }
             | TyKind::FnItem { .. } => return true,
+            TyKind::Pattern { base, .. } => self.moves_freely(base, depth + 1),
             TyKind::Tuple(items) => all(types.list(items)),
-            TyKind::Array { elem, .. } => self.moves_freely(elem, depth + 1),
+            // (`PhantomData<[T]>` stands for a slice's elements.)
+            TyKind::Array { elem, .. } | TyKind::Slice(elem) => self.moves_freely(elem, depth + 1),
             TyKind::Closure { id, targs, .. } if types.generated(t).is_none() => {
                 types.closure_env(id, targs).is_some_and(all)
             }
             TyKind::Adt { def, targs, .. } => {
                 let adts = &self.typed.adts;
-                let traits = &self.typed.traits;
-                let refused = traits.lang_trait(Lang::Unpin).is_none_or(|unpin| {
-                    (traits.negatives(unpin, head_key(types, t)).next()).is_some()
-                });
-                !refused
+                let pinned = self.pinned.get_or_init(|| self.pinned());
+                (pinned.as_ref()).is_some_and(|pinned| !pinned.contains_key(&def))
                     && match adts.of_ty(types, t).map(|adt| adts.adts[adt as usize]) {
                         _ if def == adts.phantom_data => all(types.list(targs)),
                         Some(a) => (a.first..a.first + a.count).all(|v| {

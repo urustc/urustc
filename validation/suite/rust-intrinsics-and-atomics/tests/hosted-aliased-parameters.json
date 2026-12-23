@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "rustc_bootstrap": true,
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-aliased-parameters/main.rs": "b288d934f5886e970e3e3be688c70019ea49511cbd428602bff7b95d309cff08",
+    "spec/hosted-aliased-parameters/nodes.rs": "f83f3c9e9ab413cf5a46718b63cf2db3ebce68a7b8898c28ce80124cddf76c72"
+  },
+  "guests": [
+    {
+      "name": "nodes",
+      "edition": "2024",
+      "source": "spec/hosted-aliased-parameters/nodes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-aliased-parameters/main.rs"
+    }
+  ],
+  "stdout": "[1, 2, 20]\n[2, 3, 30]\n[3, 4, 40] 9\n[4, 5, 50] 1\n[5, 6, 60]\n[6, 7, 70] 7\n[7, 8, 80] true\n[8, 9, 90]\n[5, 6, 60]\n40 2\n32\n",
+  "lowir_checks": [
+    "@node has ^function @node\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@stubborn has ^function @stubborn\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@slot has ^function @slot\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@in_tuple has ^function @in_tuple\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@in_array has ^function @in_array\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@in_row has ^function @in_row\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@beside has ^function @beside\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@cell has ^function @cell\\(%p0 : ptr \\[pass=indirect_result, [^]]*\\], %p1 : ptr, %p2 : ptr\\)",
+    "@row has \\(%p0 : ptr \\[alias=noalias, object_bytes=[0-9]+\\], %p1 : ptr \\[alias=noalias, object_bytes=8\\]\\)",
+    "@list has \\(%p0 : ptr, %p1 : ptr \\[alias=noalias, object_bytes=8\\]\\)"
+  ]
+}
