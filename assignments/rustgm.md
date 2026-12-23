@@ -1,6 +1,8 @@
-# Bringing the RustGM suites into urustc
+# RustGM lessons and compliance tests
 
-**Planned import.** Keep one catalog of compiler features. A source identifier such as `rustgm:1` or `cppgm:1` records where a case came from. Those two groups can contribute cases to one lesson and still have different test drivers. This plan reserves names for all 45 RustGM groups. The active catalog only lists suites available in this repository.
+**Planning snapshot.** RustGM supplies the course and validation material. The [compiler integration plan](../doc/rust-integration.md) describes the separate v1opus implementation, benchmarks and release checks. This map reserves names. The [active catalog](../validation/features.toml) changes only as suites land.
+
+Use RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for this inventory. Its `assignments.json` defines 46 groups for Rust 1.98.0 on Linux x86-64. Recheck the snapshot before the import. A number is meaningful only with its source and revision. The teaching order comes from RustGM regardless of the order in which we implement or merge features.
 
 ## Start with lexing
 
@@ -15,63 +17,86 @@ Use [utf8-decode](utf8-decode/) for the operation both frontends need. Give it a
 
 A shared exercise has one stable ID and one reviewed scaffold. Record each originating case, including cases from both languages that reduce to the same example. Deduplicate the exercise only after both adapters pass their original suites. A language-specific lesson can supply the shared operation or explicitly use a prior submission.
 
-## Import order and evidence
+## How to import the material
 
-The planning snapshot is RustGM `b1cb99cca92c84de749c6feabff303016dbbfb26`. Its `assignments.json` describes 45 stages for Rust 1.98.0, including 19 marked `implemented-draft`. The 69,448 Git entries under the 45 test directories include support and expected files. Each test can contribute several files.
+1. **Freeze the inputs.** Index the Git tree by revision, path, mode and blob hash. Record the origin, feature, unit, invocation, expected output files and license for each case. Reconcile every file with a case or a named support role. Include handouts, companion inventories, release batches, configuration, third-party attribution and checksums. Preserve the original bytes of inputs and expected results. Track handout edits and link rewrites separately. Keep receipts with source hashes as provenance without bringing along the referenced implementation.
+2. **Give the suites stable names.** Extend [features.py](../tools/features.py) to distinguish source, original number and runner. The key for staging is the pair, for example `(rustgm, 1)` or `(cppgm, 1)`. Both reference paths can end in `pa1`. Use separate temporary roots if a fixture requires its old layout. In the repository keep only named directories. Resolve legacy references in manifests, links and commands through the map, never by substituting numbers inside test programs or expected output.
+3. **Implement the runners in urustc.** Keep one feature selector and dispatch to the appropriate harness. Read the RustGM runner contracts and implement their checks locally. Text cases compare stdout, stderr and exit status byte for byte under the recorded edition, flags, environment and path rules. Use dedicated runners for hosted programs, crate graphs, build scripts, macros, Cargo and bootstrap. A group may require several runners. In particular, PA31 has supplemental grading inputs and PA46 has ordinary tests as well as the self-build. Missing tools, missing references and unclaimed fixtures must be visible in the report.
+4. **Reconcile before activation.** First replay the unchanged inputs against the recorded contract, then run the integrated compiler. Publish counts by feature and runner with every mismatch identified. Reduce differences to a case and review the language rule, expected diagnostics or optimization bound independently. Keep genuine oracle corrections as explicit changes with original hashes. Never bless a candidate's output on import. Keep the C++ historical reference, counts and bootstrap independent.
 
-1. **Inventory the chosen revision.** Reconcile the table below against `assignments.json`, `assignment-plan.json`, the per-stage and per-unit manifests, handouts and runner registrations. Check all paths using NUL-delimited Git output. Preserve attribution, third-party checksums, expected bytes, flags, toolchain profiles and failure statuses. Keep generated outputs and host configuration outside the import.
-2. **Bring up the Rust runner separately.** Start with tokens and literals. Preserve each group's reference format and exact invocation. Stage RustGM's old aliases in an isolated Rust working directory so its `pa1` can never shadow the C++ harness. Record the source revision and fixture tree separately. Import each group only when its input inventory and test count reconcile. Keep the existing C++ strict and historical results reproducible.
-3. **Follow actual dependencies.** Use the original stage requirements for PA1–24. Preserve the 42 component IDs and 138 direct edges across PA25–45 from the upstream unit plan. For example, PA29 declarations precede PA31 source declarations, which feed PA25 constant callables. The graph orders implementation work. Resolve each lesson's [student work and supplied services](feature-map.md#lesson-dependencies) separately, and let tracks choose their own teaching order.
-4. **Integrate and measure.** Compare focused cases and end-to-end output against the imported expectations before sharing a lesson or implementation. Put Rust validation, host tools, platform dependencies, library builds and bootstrap in explicit CI jobs. Report frontend coverage and performance separately. Retain the frozen C++ bootstrap and its checksums.
+Count additional maintainer material separately. Review `tests/reductions` and `tests/backend` for distinct programs and negative controls. Match them against existing urustc regressions before adding cases. RustGM marks `tests/porting` as dormant. Recover observable requirements from its 1,651 entries and the active suite registrations without importing their implementation-bound test modules. Keep private compiler invariants beside their owning urustc passes. Record each disposition as covered, new test, or still open.
 
-## Candidate directories
+## Teaching order and prerequisites
 
-The first move preserves source ownership. Split or combine lessons as the contracts become clear. The file counts are from the planning snapshot and should be recomputed at import.
+Keep three decisions separate.
 
-| RustGM | Proposed directory | Files under tests | Scope and possible reuse |
-| --- | --- | ---: | --- |
-| PA1 | `rust-tokens` | 206 | Rust source normalization, token spans, identifiers and delimiters. Share UTF-8 decoding first. |
-| PA2 | `rust-literals` | 571 | Literal values, escapes and suffixes. Compare numeric conversion contracts. |
-| PA3 | `rust-token-trees` | 376 | Delimited trees and attributes |
-| PA4 | `rust-expressions` | 814 | Expression and statement parsing |
-| PA5 | `rust-items-and-patterns` | 946 | Items, type syntax and pattern parsing |
-| PA6 | `rust-name-resolution` | 1,075 | Modules, imports, namespaces and visibility |
-| PA7 | `rust-macro-matching` | 734 | Declarative macro matchers and captures |
-| PA8 | `rust-macro-expansion` | 581 | Crate expansion and hygiene |
-| PA9 | `rust-type-inference` | 817 | Type constraints and inference |
-| PA10 | `rust-typed-bodies` | 328 | Control flow, places, temporaries and evaluation order |
-| PA11 | `rust-procedural-lowering` | 772 | Procedural Rust to the shared LowIR model |
-| PA12 | `rust-aggregate-layout` | 503 | Structs, enums and ABI layout. Reuse target data where compatible. |
-| PA13 | `rust-pattern-matching` | 3,249 | Pattern semantics and match lowering |
-| PA14 | `rust-moves` | 498 | Move paths and definite initialization |
-| PA15 | `rust-lifetimes` | 826 | Regions, elision and outlives contracts |
-| PA16 | `rust-borrow-checking` | 1,420 | Loans, reborrows and conflicts |
-| PA17 | `rust-drop` | 834 | Destruction, drop order and cleanup |
-| PA18 | `rust-generics` | 2,096 | Generic functions and instantiation |
-| PA19 | `rust-traits` | 5,067 | Traits, methods and lookup |
-| PA20 | `rust-trait-solving` | 6,795 | Obligations and resolution |
-| PA21 | `rust-generic-bounds` | 3,595 | Variance, higher-ranked bounds, associated and opaque types |
-| PA22 | `rust-unsized-types` | 1,576 | Slices, metadata and unsizing |
-| PA23 | `rust-trait-objects` | 1,722 | Dynamic dispatch and trait object layout |
-| PA24 | `rust-closures` | 3,299 | Captures, calls and closure lowering |
-| PA25 | `rust-constant-evaluation` | 2,458 | Const calls, statics and allocation provenance |
-| PA26 | `rust-language-hooks` | 4,127 | Operators, indexing, iteration, derives and formatting |
-| PA27 | `rust-unsafe-semantics` | 2,324 | Raw pointers, unions, packed access and validity |
-| PA28 | `rust-intrinsics-and-atomics` | 3,817 | Memory operations, numeric intrinsics, atomics and volatile access |
-| PA29 | `rust-crate-metadata` | 1,860 | Crate identity, separate compilation and generic exports |
-| PA30 | `rust-ffi` | 945 | Foreign interfaces and cross-language ABI checks |
-| PA31 | `rust-library-bindings` | 10,956 | Source-declared language items, builtins and runtime services |
-| PA32 | `rust-core-bootstrap` | 41 | Pinned core and independent consumers |
-| PA33 | `rust-alloc-bootstrap` | 33 | Allocator interfaces, alloc and containers |
-| PA34 | `rust-crate-builds` | 627 | Editions, crate graphs, features, configuration and build scripts |
-| PA35 | `rust-upstream-crates` | 29 | Original upstream crate acceptance across library profiles |
-| PA36 | `rust-std-bootstrap` | 34 | Platform and standard library bootstrap |
-| PA37 | `rust-self-hosting` | 2 | Reproducible compiler generations and oracle replay |
-| PA38 | `rust-proc-macro-host` | 77 | Host tools and procedural macro execution |
-| PA39 | `rust-derive-and-attributes` | 27 | Derive and attribute macro expansion |
-| PA40 | `rust-panic-unwinding` | 37 | Panic strategies, cleanup and runtime interfaces |
-| PA41 | `rust-editions` | 1,778 | Edition differences and remaining attribute semantics |
-| PA42 | `rust-target-features` | 1,003 | Target configuration, SIMD, assembly and ABI obligations |
-| PA43 | `rust-async-lowering` | 235 | Suspension, liveness and future state machines |
-| PA44 | `rust-async-ownership` | 286 | Pinning, cancellation and borrowing across suspension |
-| PA45 | `rust-frontend-acceptance` | 52 | Full self-hosting, upstream acceptance, debug locations and scaling |
+* **Course order** follows the current RustGM groups below. Provide a named reading index for every imported handout. When a group splits, list its lessons explicitly in the track. Lesson IDs survive insertions, merges and changes of order.
+* **Implementation dependencies** come from the early handouts and the 43 units with 149 direct edges in `assignment-plan.json` for PA25–46. Preserve each unit's owner, inputs and exit checks. Validate missing IDs and cycles. For instance, `declarations` enables `source-declarations`, which `const-callables` needs alongside `const-machine` and `const-memory`. Building everything in numeric order would miss those prerequisites.
+* **What the student writes** belongs in [lesson.toml](utf8-decode/lesson.toml). A pattern-matching lesson can supply typed bodies, layout and LowIR builders and ask for the decision tree. A LowIR lesson can supply typed test inputs. A student who understands ownership can start with the supplied interfaces. Only explicitly cumulative tracks should consume an earlier solution.
+
+For the full sequence, derive the reading index from the ordered RustGM stage list and check that each group resolves to exactly one owner. Extend the existing `tools/features.py --course` interface with an explicit RustGM selection while keeping its default C++ behavior. Build the index and track from named records. A merged lesson can reference several origins and appear once at its first eligible position.
+
+Use the [existing track exporter](../tools/export_assignment.py). Keep each handout and its contract under `assignments/<lesson-id>/`, with links to its named validation groups. Write a track in `assignments/tracks/` when its lessons have reviewed scaffolds. A first subset could look like this.
+
+```toml
+title = "Rust source and tokens"
+lessons = ["utf8-decode", "rust-tokens", "rust-literals", "rust-token-trees"]
+```
+
+The full course track should list every lesson in RustGM order. For an export, use `--track` and check `--preview` first. Only the output gets prefixes such as `01-utf8-decode/` and `02-rust-tokens/`. Verify that an individual export and the corresponding track directory have identical content. Run each outside Git and check the starter fails the intended cases and a completed implementation passes. Copy only declared fixtures and supplied services. A reading index may include future exercises. A requested export must report any missing exercises before writing files.
+
+## Proposed feature directories
+
+Each row names one test owner under `validation/suite/`. A row may support several smaller lessons. The last group owns three units, `frontend-acceptance`, `self-hosting` and `complete-self-hosting`. Keep `rust-self-hosting` as a separately runnable check under that owner. Keep one copy of the shared inputs.
+
+The file column counts tracked entries under each `tests/` tree. The case column counts entries in its top-level `manifest.json`. A dash means the group uses other runners. The total excludes additional executions such as hosted consumers and rebuilds.
+
+| RustGM | Feature ID | Files | Manifest cases | Scope |
+| --- | --- | ---: | ---: | --- |
+| PA1 | `rust-tokens` | 206 | 51 | Rust source normalization, token spans, identifiers and delimiters. Share UTF-8 decoding first. |
+| PA2 | `rust-literals` | 571 | 142 | Literal values, escapes and suffixes. Compare numeric conversion contracts. |
+| PA3 | `rust-token-trees` | 376 | 93 | Delimited trees and attributes |
+| PA4 | `rust-expressions` | 822 | 205 | Expression and statement parsing |
+| PA5 | `rust-items-and-patterns` | 986 | 246 | Items, type syntax and pattern parsing |
+| PA6 | `rust-name-resolution` | 1,123 | 272 | Modules, imports, namespaces and visibility |
+| PA7 | `rust-macro-matching` | 750 | 187 | Declarative macro matchers and captures |
+| PA8 | `rust-macro-expansion` | 801 | 191 | Crate expansion and hygiene |
+| PA9 | `rust-type-inference` | 833 | 207 | Type constraints and inference |
+| PA10 | `rust-typed-bodies` | 388 | 96 | Control flow, places, temporaries and evaluation order |
+| PA11 | `rust-procedural-lowering` | 780 | 194 | Procedural Rust to the shared LowIR model |
+| PA12 | `rust-aggregate-layout` | 599 | 149 | Structs, enums and ABI layout. Reuse target data where compatible. |
+| PA13 | `rust-pattern-matching` | 3,329 | 830 | Pattern semantics and match lowering |
+| PA14 | `rust-moves` | 514 | 128 | Move paths and definite initialization |
+| PA15 | `rust-lifetimes` | 1,078 | 269 | Regions, elision and outlives contracts |
+| PA16 | `rust-borrow-checking` | 1,916 | 477 | Loans, reborrows and conflicts |
+| PA17 | `rust-drop` | 916 | 228 | Destruction, drop order and cleanup |
+| PA18 | `rust-generics` | 2,375 | 590 | Generic functions and instantiation |
+| PA19 | `rust-traits` | 5,492 | 1,370 | Traits, methods and lookup |
+| PA20 | `rust-trait-solving` | 8,359 | 2,056 | Obligations and resolution |
+| PA21 | `rust-generic-bounds` | 4,527 | 1,127 | Variance, higher-ranked bounds, associated and opaque types |
+| PA22 | `rust-unsized-types` | 1,761 | 439 | Slices, metadata and unsizing |
+| PA23 | `rust-trait-objects` | 2,330 | 581 | Dynamic dispatch and trait object layout |
+| PA24 | `rust-closures` | 6,952 | 1,715 | Captures, calls and closure lowering |
+| PA25 | `rust-constant-evaluation` | 2,642 | 534 | Const calls, statics and allocation provenance |
+| PA26 | `rust-language-hooks` | 5,720 | 996 | Operators, indexing, iteration, derives and formatting |
+| PA27 | `rust-unsafe-semantics` | 2,492 | 445 | Raw pointers, unions, packed access and validity |
+| PA28 | `rust-intrinsics-and-atomics` | 3,829 | 633 | Memory operations, numeric intrinsics, atomics and volatile access |
+| PA29 | `rust-crate-metadata` | 2,175 | 342 | Crate identity, separate compilation and generic exports |
+| PA30 | `rust-ffi` | 988 | 186 | Foreign interfaces and cross-language ABI checks |
+| PA31 | `rust-library-bindings` | 11,059 | 78 | Source-declared language items, builtins and runtime services |
+| PA32 | `rust-core-bootstrap` | 57 | — | Pinned core and independent consumers |
+| PA33 | `rust-alloc-bootstrap` | 56 | — | Allocator interfaces, alloc and containers |
+| PA34 | `rust-crate-builds` | 715 | 76 | Crate graphs, features, editions and the reference-hosted build driver |
+| PA35 | `rust-std-bootstrap` | 36 | — | Platform interfaces, standard library and native consumers |
+| PA36 | `rust-build-scripts` | 16 | — | Compile and execute build scripts with the candidate compiler |
+| PA37 | `rust-upstream-crates` | 29 | — | Original upstream crate graphs using core, alloc and std |
+| PA38 | `rust-proc-macro-host` | 79 | — | Host tools and procedural macro execution |
+| PA39 | `rust-derive-and-attributes` | 42 | — | Derive and attribute macro expansion |
+| PA40 | `rust-panic-unwinding` | 63 | 9 | Panic strategies, cleanup and runtime interfaces |
+| PA41 | `rust-editions` | 1,908 | 454 | Edition differences and remaining attribute semantics |
+| PA42 | `rust-target-features` | 1,020 | 78 | Target configuration, SIMD, assembly and ABI obligations |
+| PA43 | `rust-async-lowering` | 248 | 22 | Suspension, liveness and future state machines |
+| PA44 | `rust-async-ownership` | 316 | 12 | Pinning, cancellation and borrowing across suspension |
+| PA45 | `rust-cargo-builds` | 141 | — | Offline Cargo workspaces with the candidate as RUSTC |
+| PA46 | `rust-frontend-acceptance` | 52 | 10 | Cross-feature programs, hosted execution and full self-hosting |
+| **Total** | **46 groups** | **81,467** | **15,718** | 38 case manifests and 9 suite descriptors, including both for PA46 |

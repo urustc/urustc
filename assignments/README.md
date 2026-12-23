@@ -4,7 +4,7 @@ A student should be able to start with a compiling scaffold, implement one part 
 
 The [UTF-8 decoder](utf8-decode/) is a working example. The [AArch64 backend](aarch64.md) is the first larger design. Only the decoder has a standalone export today.
 
-The [feature map](feature-map.md) connects the 40 active test groups to their original course material. The [RustGM plan](rustgm.md) identifies 45 more groups and the lessons that could share cases across languages.
+The [feature map](feature-map.md) connects the 40 active test groups to their original course material. The [RustGM plan](rustgm.md) maps 46 Rust groups to named features and ordered lessons. The [integration plan](../doc/rust-integration.md) covers the v1opus compiler, benchmarks and self-hosting.
 
 ```sh
 python3 tools/export_assignment.py utf8-decode target/student-utf8
