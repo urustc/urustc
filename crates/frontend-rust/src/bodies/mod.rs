@@ -510,9 +510,8 @@ pub struct ViewBind {
     pub place: Place,
     /// The local of a by-reference binding, bound before the guard and the
     /// arm's own once it succeeds, or [`crate::names::NONE`]. `place` is
-    /// that local, or in the loans view its referent: the view is then a
-    /// read-only form of the reference itself, and of a shared one all
-    /// there is before the guard succeeds (`binding` is the view).
+    /// that local, or in the loans view an exclusive one's referent: the
+    /// view is then a read-only form of the reference itself.
     pub binding: u32,
 }
 

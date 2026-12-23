@@ -10,9 +10,9 @@
 //! tests. A temporary input is protected as a local is, for those captures
 //! can write it.
 //!
-//! Through a view, an assignment is rejected, and so is a by-value use of
-//! a non-`Copy` binding; a pattern capture through a view reads the
-//! viewed place itself.
+//! Through a view, an assignment or a mutable borrow is rejected, and so is
+//! a by-value use of a non-`Copy` binding; a pattern capture through a view
+//! reads the viewed place itself.
 //!
 //! Places are compared by their selections from a common root local:
 //! distinct fields and disjoint constant element ranges are disjoint, a
@@ -26,6 +26,7 @@ use crate::types::Typed;
 use crate::types::ty::{TyId, TyKind};
 
 const PROTECTED: &str = "cannot modify a place protected by a live match guard";
+const BORROW_VIEW: &str = "cannot mutably borrow a guard binding";
 const ASSIGN_VIEW: &str = "cannot assign through a guard binding";
 const MOVE_VIEW: &str = "cannot move a non-Copy value out of a guard binding";
 const PACKED_VIEW: &str = "guard binding would reference an unaligned packed field";
@@ -170,6 +171,9 @@ impl Protection<'_> {
                     match (borrow, moved) {
                         _ if !completes => {}
                         (true, _) if self.reads_shared(target) => {}
+                        (true, _) if self.whole_reference(g, &place) => {
+                            report(stmt.source, BORROW_VIEW);
+                        }
                         (true, _) => report(stmt.source, PROTECTED),
                         (false, false) => report(stmt.source, ASSIGN_VIEW),
                         (false, true) if self.is_capture(stmt.source) => {}
@@ -219,6 +223,23 @@ impl Protection<'_> {
             }
             _ => None,
         }
+    }
+
+    /// Whether `place` is all a view of guard `g` sees of a by-reference
+    /// binding: the reference itself, which no protected place holds
+    /// (`&mut item` of `ref mut item`; what another binding's view sees is
+    /// the matched place, and what a reference reaches is protected).
+    fn whole_reference(&self, g: &GuardRec, place: &Resolved) -> bool {
+        let record = self.b.blocks[self.blocks + g.start as usize];
+        let bound = &self.b.stmts[record.first as usize..record.end as usize];
+        place.sels.len() == 1
+            && bound.iter().any(|stmt| match stmt.kind {
+                StmtKind::BindView(at) => {
+                    let bound = self.b.view_binds[at as usize];
+                    bound.view == place.root && bound.binding != NONE
+                }
+                _ => false,
+            })
     }
 
     /// Whether `place` of a guard's view is behind a shared reference

@@ -434,7 +434,10 @@ impl Body<'_> {
                 self.views.push(self.b.view_binds[i as usize]);
             }
         }
-        let bound: Vec<Place> = self.views.iter().map(|v| v.place).collect();
+        let bound: Vec<Place> = (self.views.iter())
+            .filter(|v| v.place != Place::Local(v.binding))
+            .map(|v| v.place)
+            .collect();
         self.views.sort_unstable_by_key(|v| v.view);
         self.proj_place = vec![NONE; count];
         let mut elided = vec![NONE; count];
@@ -459,9 +462,8 @@ impl Body<'_> {
             }
         }
         // Then every view's place, in binding order, as the reference
-        // resolves the views before the loans
-        // (`thin-native/guarded-alternatives`: a `ref` binding's
-        // local).
+        // resolves the views before the loans. A by-reference binding's
+        // local is interned by its accesses (`guard-reborrow/saved-disjoint`).
         for place in bound {
             self.canon(place);
         }

@@ -87,6 +87,8 @@ struct Cont {
     ff: u32,
     /// Where exhaustion goes after a match.
     fr: u32,
+    /// The arm's guard block, which its last subtree succeeds to.
+    guard: u32,
 }
 
 /// A guarded arm whose guard is being built.
@@ -144,6 +146,7 @@ impl Builder<'_> {
                 succ: body,
                 ff: fail,
                 fr: fail,
+                guard: body,
             };
             self.retry(arm.pat, place, &mut path, c);
             self.selections.clear();
@@ -654,14 +657,14 @@ impl Builder<'_> {
             }
             PatKind::Wildcard | PatKind::Bind { .. } => {
                 self.switch_to(c.start, node);
-                self.succeed(c.succ, node);
+                self.succeed(c, node);
                 self.switch_to(c.resume, node);
                 self.jump(c.fr, node);
             }
             PatKind::Range(range) => {
                 self.switch_to(c.start, node);
                 if self.full_range(r.input, range) {
-                    self.succeed(c.succ, node);
+                    self.succeed(c, node);
                 } else {
                     let place = self.select(root, path, node);
                     let test = self.scalar_test(r.input, range, place, node);
@@ -712,10 +715,20 @@ impl Builder<'_> {
         }
     }
 
-    /// Continues to `succ` (the guard block too: the arm's entry and its
-    /// or-alternatives' successes carry the imaginary edges).
-    fn succeed(&mut self, succ: u32, node: NodeId) {
-        self.jump(succ, node);
+    /// Continues to the subtree's success. The arm's entry and its
+    /// or-alternatives' successes carry the imaginary edges, but the loans
+    /// view also lists one from a match without a test to the arm's
+    /// failure, as if the guard were bypassed (`guard-reborrow/saved-disjoint`:
+    /// what a later arm reads is live up to the guard that assigns it).
+    fn succeed(&mut self, c: Cont, node: NodeId) {
+        if self.loans_view() && c.succ == c.guard {
+            let edge = Term::FalseEdge {
+                real: c.succ,
+                imaginary: c.ff,
+            };
+            return self.terminate(edge, node);
+        }
+        self.jump(c.succ, node);
     }
 
     fn test(&mut self, cond: u32, then: u32, els: u32, node: NodeId) {
@@ -746,6 +759,11 @@ impl Builder<'_> {
             let test = self.value(ty::BOOL, Rvalue::IsVariant { variant, place }, node);
             self.test(test, fields, c.ff, node);
         } else {
+            // The loans view lists the place of a product without a test
+            // too, below the match's own (`guard-reborrow/dead-binding`).
+            if self.loans_view() {
+                self.select(root, path, node);
+            }
             self.jump(fields, node);
         }
         let mut start = fields;
@@ -770,6 +788,7 @@ impl Builder<'_> {
                 succ,
                 ff: c.ff,
                 fr,
+                guard: c.guard,
             };
             self.retry(field.pat, root, path, fc);
             path.pop();
@@ -778,7 +797,7 @@ impl Builder<'_> {
         }
         if first == end {
             self.switch_to(fields, node);
-            self.succeed(c.succ, node);
+            self.succeed(c, node);
         }
         self.switch_to(c.resume, node);
         self.jump(fr, node);
@@ -842,6 +861,7 @@ impl Builder<'_> {
                 succ,
                 ff: alt_fail,
                 fr: alt_fail,
+                guard: c.guard,
             };
             self.retry(alt, root, path, ac);
             dispatch = next_dispatch;

@@ -1426,14 +1426,9 @@ impl Builder<'_> {
     }
 
     /// Whether a guarded arm's by-`capture` binding is made before its
-    /// guard: a by-reference one, though the loans view lists that only of
-    /// mutable ones.
+    /// guard: a by-reference one.
     pub(super) fn binds_early(&self, capture: Capture) -> bool {
-        match capture {
-            Capture::Value => false,
-            Capture::Ref => !self.loans_view(),
-            Capture::RefMut => true,
-        }
+        capture != Capture::Value
     }
 
     /// The chain of `@` bindings from `pat`, outer first, and the
@@ -1492,11 +1487,7 @@ impl Builder<'_> {
                             continue;
                         }
                         if !self.binds_early(capture) {
-                            let binding = match capture {
-                                Capture::Value => NONE,
-                                _ => view,
-                            };
-                            self.bind_view(view, place, binding, node);
+                            self.bind_view(view, place, NONE, node);
                             self.protect(place, &[], b.node);
                             continue;
                         }
@@ -1504,7 +1495,7 @@ impl Builder<'_> {
                         let binding = view - 1;
                         let value = self.capture_borrow(bind, local, place);
                         self.store(Place::Local(binding), value, node);
-                        let seen = match self.loans_view() {
+                        let seen = match self.loans_view() && capture == Capture::RefMut {
                             true => self.deref_place(Place::Local(binding), local, node),
                             false => Place::Local(binding),
                         };
