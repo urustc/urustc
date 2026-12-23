@@ -12,7 +12,9 @@
 //!   `rg.powi.f32`/`rg.powi.f64`, compiler-rt's `__powisf2`/`__powidf2`
 //!   (the base squared per exponent bit, the product inverted for a
 //!   negative exponent);
-//! - `fmuladdf32`/`fmuladdf64` multiply, then add, unfused.
+//! - `fmuladdf32`/`fmuladdf64` multiply, then add, unfused;
+//! - `fadd_algebraic` and its kind, whose operations may be regrouped, are
+//!   the plain operators ([`crate::types::constintrinsic::algebraic`]).
 //!
 //! In a constant ([`const_float`]), core's `const fn` float methods
 //! evaluate as rustc's interpreter computes them: `abs`, `copysign`,
@@ -21,11 +23,13 @@
 
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
+use crate::bodies::Rvalue;
 use crate::literal::FloatTy;
 use crate::lowered::{
     BinOp, FLOAT_KERNELS, Inst, LitKind, Operand, Pred, SYM_FLOAT, Sym, Term, Ty,
 };
 use crate::names::NONE;
+use crate::types::constintrinsic::algebraic;
 use crate::types::ty::{TyId, as_float};
 
 /// Float intrinsic `name` over argument bits `args` at compile time: its
@@ -60,6 +64,14 @@ impl Lower<'_> {
         args: &[u32],
         node: u32,
     ) -> LResult<Option<(Option<Operand>, u32)>> {
+        if let (Some(op), &[t], &[left, right]) = (algebraic(name), targs, args) {
+            let operation = (t, Rvalue::Binary { op, left, right });
+            let soft = self.soft_operation(frame, operation, node)?;
+            return Ok(Some(match soft {
+                Some(soft) => soft,
+                None => (self.binary(frame, t, op, left, right, node)?, NONE),
+            }));
+        }
         let fused = match name {
             "fmuladdf32" => Some(Ty::F32),
             "fmuladdf64" => Some(Ty::F64),

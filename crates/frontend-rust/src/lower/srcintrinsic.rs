@@ -27,12 +27,15 @@
 //! outside the profile.
 
 use super::Lower;
-use super::consteval::{EResult, Eval, Stop, Value, bits_of, push_len, write};
+use super::consteval::{
+    EResult, Eval, Stop, Value, bits_of, float_binary, float_bytes, push_len, write,
+};
 use super::data::{Target, Write};
 use crate::bodies::Rvalue;
 use crate::names::library::{
     PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_READ, PTR_WRITE, PTR_WRITE_BYTES,
 };
+use crate::types::constintrinsic::algebraic;
 use crate::types::layout::INHABITED;
 use crate::types::ty::{TyId, TyKind};
 use std::rc::Rc;
@@ -134,6 +137,11 @@ impl Lower<'_> {
             return Ok(value);
         }
         // core's `const fn` float methods.
+        if let (Some(op), &[t], &[x, y]) = (algebraic(name), &targs[..], &args[..]) {
+            let bytes = float_bytes(t).ok_or(Stop::Unsupported)?;
+            let value = float_binary(op, bytes, x, y, bytes);
+            return value.map(Rc::new).ok_or(Stop::Unsupported);
+        }
         if let Some((bits, bytes)) = super::floatintrinsic::const_float(name, &targs, &args) {
             return Ok(Rc::new(write(bits, bytes)));
         }

@@ -86,6 +86,10 @@ The zero result must be the operand's original width. Use the nonzero
 intrinsic's precondition only where it holds. A 128-bit input can be
 split at the word boundary.
 
+The [algebraic float methods](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-algebraic-floats/main.rs)
+allow a compiler to regroup operations. Performing each one as written is
+always correct, at runtime and in a constant.
+
 In [memory routines](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-memory-routines/main.rs), distinguish
 overlap from proven disjointness. Use a fixed object copy for a suitable
 constant disjoint transfer. For dynamic counts, use the platform memory

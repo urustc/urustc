@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-algebraic-floats/main.rs",
+  "source_sha256": "c361fbbb9dfb38ce497690a2b330ad85ed6bcc7f7636a70a6957d78d5f647980",
+  "stdout": "15 1.5\n7\n1.5\n-1.5 -8\n"
+}

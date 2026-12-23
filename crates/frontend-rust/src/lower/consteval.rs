@@ -1362,7 +1362,7 @@ pub(super) fn byte_writes(bytes: &[u8]) -> Vec<Write> {
 }
 
 /// A float type's width in bytes.
-fn float_bytes(t: TyId) -> Option<u32> {
+pub(super) fn float_bytes(t: TyId) -> Option<u32> {
     match ty::as_float(t)? {
         FloatTy::F16 => Some(2),
         FloatTy::F32 => Some(4),
@@ -1425,7 +1425,13 @@ fn float_bits(bytes: u32, f: f32, d: f64) -> u128 {
 }
 
 /// A float operation or comparison of `bytes`-byte operands.
-fn float_binary(op: BinOp, bytes: u32, x: u128, y: u128, result: u32) -> Option<Vec<Write>> {
+pub(super) fn float_binary(
+    op: BinOp,
+    bytes: u32,
+    x: u128,
+    y: u128,
+    result: u32,
+) -> Option<Vec<Write>> {
     use BinOp::*;
     if let Some(float) = wide_float(bytes) {
         return wide_binary(op, float, x, y, result);

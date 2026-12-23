@@ -385,6 +385,7 @@ impl Eval<'_, '_> {
                 .simd_splat(targs[0], v)
                 .map_or_else(|| fault(NOT_CONSTANT), Ok),
             // core's `const fn` float methods.
+            (_, &[a, b]) if let Some(op) = algebraic(name) => self.combine(file, node, op, a, b),
             (_, &[Value::Float(_, float @ (FloatTy::F32 | FloatTy::F64)), ..]) => {
                 let wide = float == FloatTy::F64;
                 let bits = values.iter().map(|v| match *v {
@@ -627,6 +628,18 @@ impl Eval<'_, '_> {
             LErr::Fail(message) => self.error(file, node, message),
         }
     }
+}
+
+/// The operator of algebraic float intrinsic `name` (`fadd_algebraic`).
+pub(crate) fn algebraic(name: &str) -> Option<BinOp> {
+    Some(match name.strip_suffix("_algebraic")? {
+        "fadd" => BinOp::Add,
+        "fsub" => BinOp::Sub,
+        "fmul" => BinOp::Mul,
+        "fdiv" => BinOp::Div,
+        "frem" => BinOp::Rem,
+        _ => return None,
+    })
 }
 
 /// The binary operator of an arithmetic intrinsic. Float intrinsic `name`
