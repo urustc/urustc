@@ -52,6 +52,11 @@ reference lifetimes can shorten; mutable referents are invariant. Function
 parameters are contravariant and results covariant. Unsizing an array reference
 to a slice preserves the element type's required relationships.
 
+An [empty array](../../validation/suite/rust-lifetimes/tests/spec/hosted-empty-array-branches/main.rs) has
+no elements that could constrain its element type's lifetimes. Give them
+fresh ones in `if empty { &[] } else { list }`, so that the other branch
+alone decides the lifetimes of the result.
+
 An inferred [slice cursor](../../validation/suite/rust-lifetimes/tests/spec/contracts/slice-elements/binding.rs)
 can take a shorter view of shared references in its elements. A call
 with type `&mut &'a [&'a u8]` can use that local even when its initializer

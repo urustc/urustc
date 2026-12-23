@@ -2067,6 +2067,13 @@ impl<'r, 'a> Walk<'r, 'a> {
                             len_hi,
                         })
                     }
+                    // Without elements, the regions of its element type are
+                    // its own (type checking's are those of whichever value
+                    // it met: `if c { &[] } else { list }`).
+                    (None, _) => {
+                        let g = &mut self.rx.g;
+                        self.rx.rt.freshen(ty, &mut || g.var())
+                    }
                     _ => ty,
                 };
                 Val { ty, place }
