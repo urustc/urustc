@@ -18,7 +18,6 @@
 
 use super::declregions::{ALIAS_EQUATIONS, ARGUMENT_LIFETIME, Need, RNode};
 use super::elab::NominalUse;
-use super::provisional::Later;
 use super::regionnorm::bind_kept;
 use super::solve::{DEPTH, EXHAUSTED};
 use super::traits::{TraitRef, match_concrete};
@@ -114,7 +113,10 @@ pub struct DeclProofs {
     /// goal caches nothing.
     cycles: Option<usize>,
     /// The search's proofs that lean on a goal of the stack.
-    provisional: super::provisional::Provisional,
+    pub(super) provisional: super::provisional::Provisional,
+    /// While a goal's own conditions are asked ([`super::fulfill`]), those
+    /// met so far: the prover takes them to hold.
+    pub(super) step: Option<Vec<TraitRef>>,
     /// The global types (no parameter, region or projection) and auto
     /// traits a structural proof settled, in any environment without a
     /// global assumption: rustc's evaluation cache. `auto_top` is the
@@ -1820,8 +1822,25 @@ impl Cx<'_> {
         } else {
             goal
         };
+        if depth > 0 && self.records(trait_def, raw, regions) {
+            return Ok(true);
+        }
         self.proofs.condition = condition;
-        self.proves_normal(env, trait_def, raw, regions, depth, (file, node))
+        if depth > 0 || !self.proofs.stack.is_empty() {
+            return self.proves_normal(env, trait_def, raw, regions, depth, (file, node));
+        }
+        let search = &mut self.proofs.provisional;
+        (search.mixed, search.crossed) = (false, false);
+        let recorded = self.proofs.needs.as_ref().map_or(0, Vec::len);
+        let held = self.proves_normal(env, trait_def, raw, regions, depth, (file, node))?;
+        if !self.asks_fulfillment(held, raw) {
+            return Ok(held);
+        }
+        self.proofs
+            .needs
+            .iter_mut()
+            .for_each(|n| n.truncate(recorded));
+        self.fulfills(env, (trait_def, raw, regions), (file, node))
     }
 
     /// [`Cx::proves`] of goal `raw` in normal form. A proof's key: the
@@ -2019,7 +2038,7 @@ impl Cx<'_> {
             }
         }
         let auto = self.out.traits.is_auto(trait_def);
-        if auto && self.auto_proved(trait_def, raw[0]) {
+        if auto && self.proofs.step.is_none() && self.auto_proved(trait_def, raw[0]) {
             return Ok(true);
         }
         if let Some(at) = self
@@ -2030,12 +2049,12 @@ impl Cx<'_> {
         {
             // A cycle of auto trait goals is coinductive: it holds.
             let traits = &self.out.traits;
-            let ordinary = (self.proofs.stack[at..].iter()).position(|g| !traits.is_auto(g.0));
-            match ordinary {
-                None => self.proofs.cycles = Some(self.proofs.cycles.map_or(at, |c| c.min(at))),
-                Some(first) => self.proofs.provisional.refuse(at + first),
+            let holds = (self.proofs.stack[at..].iter()).all(|g| traits.is_auto(g.0));
+            match holds {
+                true => self.proofs.cycles = Some(self.proofs.cycles.map_or(at, |c| c.min(at))),
+                false => self.proofs.provisional.mixed = true,
             }
-            return Ok(ordinary.is_none());
+            return Ok(holds);
         }
         // The library's comparison implementations.
         if let Some(held) =
@@ -2089,39 +2108,15 @@ impl Cx<'_> {
         let Some(at) = (self.proofs.provisional).leans_on((trait_def, ty), generation) else {
             return false;
         };
+        let traits = &self.out.traits;
+        if !self.proofs.stack[at..].iter().all(|g| traits.is_auto(g.0)) {
+            self.proofs.provisional.crossed = true;
+        }
         self.proofs.cycles = Some(self.proofs.cycles.map_or(at, |c| c.min(at)));
         true
     }
 
-    /// Asks `goal` of a component of the type whose own goal is the last on
-    /// the stack; one that may hold once the type's other components do
-    /// ([`super::provisional`]) counts as proved and is `deferred`.
-    fn component_proves(
-        &mut self,
-        env: &[TraitRef],
-        goal: (u32, TyId),
-        depth: u32,
-        at: (u32, NodeId),
-        deferred: &mut Vec<((u32, TyId), Later)>,
-    ) -> TResult<bool> {
-        let own = self.proofs.stack.len().saturating_sub(1);
-        let needs = self.proofs.needs.as_ref().map_or(0, Vec::len);
-        let begun = self.proofs.provisional.component_begins();
-        let held = self.proves(env, goal.0, &[goal.1], &[], depth + 1, at.0, at.1)?;
-        if let Some(later) = (self.proofs.provisional).component_ends(begun, own, held) {
-            if let Some(found) = &mut self.proofs.needs {
-                found.truncate(needs);
-            }
-            deferred.push((goal, later));
-            return Ok(true);
-        }
-        Ok(held)
-    }
-
     fn enter_proof(&mut self, goal: (u32, TyId)) -> EnteredProof {
-        if self.proofs.stack.is_empty() {
-            self.proofs.provisional.begin();
-        }
         self.proofs.stack.push(goal);
         EnteredProof {
             mark: (self.proofs.provisional).mark(self.out.types.rollbacks()),
@@ -2160,7 +2155,7 @@ impl Cx<'_> {
         let mark = (self.proofs.provisional)
             .mark(self.out.types.rollbacks())
             .min(entered.mark);
-        let plain = held && self.proof_waits() == entered.waits;
+        let plain = held && self.proofs.step.is_none() && self.proof_waits() == entered.waits;
         match (goal, leaned) {
             (Some(goal), Some(lowest)) if plain && !self.out.types.has_regions(goal.1) => {
                 self.proofs.provisional.keep(mark, goal, lowest);
@@ -2367,7 +2362,6 @@ impl Cx<'_> {
         let mut seen: FxMap<TyId, ()> = FxMap::default();
         let mut stack = vec![(ty, first)];
         let mut kids: Vec<TyId> = Vec::new();
-        let mut deferred = Vec::new();
         let waits = self.leaks.found.len();
         let closure_waits = self.closure_owed.waits;
         // The heads of the types the assumptions say meet the trait: a
@@ -2389,7 +2383,9 @@ impl Cx<'_> {
             if room == 0 || seen.len() > AUTO_COMPONENTS {
                 return Ok(false);
             }
-            if seen.insert(t, ()).is_some() || self.proofs.auto_proved.contains(&(t, trait_def)) {
+            if seen.insert(t, ()).is_some()
+                || self.proofs.step.is_none() && self.proofs.auto_proved.contains(&(t, trait_def))
+            {
                 continue;
             }
             let kind = self.out.types.kind(t);
@@ -2405,8 +2401,7 @@ impl Cx<'_> {
             if t != ty
                 && (rigid || rule.is_some() || named || self.relevant_auto_impl(trait_def, t)?)
             {
-                let goal = (trait_def, t);
-                if !self.component_proves(env, goal, depth, (file, node), &mut deferred)? {
+                if !self.proves(env, trait_def, &[t], &[], depth + 1, file, node)? {
                     return Ok(false);
                 }
                 continue;
@@ -2417,8 +2412,9 @@ impl Cx<'_> {
                     Rule::Fails => false,
                     Rule::Holds => true,
                     Rule::Pointee(index) => {
-                        let goal = (self.auto_def(index), super::autotraits::pointee(kind));
-                        self.component_proves(env, goal, depth, (file, node), &mut deferred)?
+                        let pointee = super::autotraits::pointee(kind);
+                        let other = self.auto_def(index);
+                        self.proves(env, other, &[pointee], &[], depth + 1, file, node)?
                     }
                 };
                 if !held {
@@ -2486,6 +2482,9 @@ impl Cx<'_> {
                 }
                 _ => {}
             }
+            if self.records_parts(trait_def, &kids) {
+                continue;
+            }
             let types = &self.out.types;
             let parent = global(types, t);
             for &k in kids.iter().rev() {
@@ -2493,18 +2492,12 @@ impl Cx<'_> {
                 stack.push((k, if fresh { AUTO_DEPTH } else { room - 1 }));
             }
         }
-        for ((def, t), later) in deferred {
-            if !self.proofs.provisional.asks_again(later)
-                || !self.proves(env, def, &[t], &[], depth + 1, file, node)?
-            {
-                return Ok(false);
-            }
-        }
         // Held under no unfinished goal and no assumption of a global
         // type (which could decide a global component).
         let own = self.proofs.stack.len().saturating_sub(1);
         let assumed = assumes_global(&self.out.types, env);
         if self.proofs.cycles.is_none_or(|c| c >= own)
+            && self.proofs.step.is_none()
             && !assumed
             && self.leaks.found.len() == waits
             && self.closure_owed.waits == closure_waits
@@ -2809,6 +2802,7 @@ impl Cx<'_> {
         let head = erase_outer(&mut self.out.types, goal[0], 0, &mut memo);
         let impls = self.out.traits.candidates(&self.out.types, trait_def, head);
         for imp in impls {
+            self.proofs.step.iter_mut().for_each(Vec::clear);
             let (self_def, tref) = {
                 let i = &self.out.traits.impls[imp as usize];
                 (i.self_def, i.tref)
@@ -3200,6 +3194,7 @@ impl Cx<'_> {
             .iter()
             .map(|p| p.tref)
             .collect();
+        self.record_sized(self_def, out);
         let given = (!regions.is_empty()).then_some(regions);
         for p in preds {
             let goal = self.instantiate_pred(p, out, given);

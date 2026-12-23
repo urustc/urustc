@@ -89,9 +89,9 @@ pub struct AutoCommits {
     pub commits: FxMap<u32, Commit>,
     /// The group of the goal being selected ([`super::body::Goal::group`]).
     pub group: u32,
-    /// Per commit group of an impl's conditions, how many commits lie
-    /// between it and a use's own goal ([`super::body::Body::condition_nesting`]).
-    pub nesting: FxMap<u32, u32>,
+    /// Per commit group of an impl's conditions, where it lies below a
+    /// use's own goal.
+    pub nesting: FxMap<u32, Nesting>,
     /// The nesting of the conditions the impl being committed pushes.
     pub level: u32,
     /// The serials of committed auto trait conditions naming their impl's
@@ -103,6 +103,16 @@ pub struct AutoCommits {
     pub fresh: bool,
     /// The search's proofs that lean on an active goal.
     pub(super) provisional: super::provisional::Provisional,
+}
+
+/// The place of an impl's conditions below a use's own goal.
+#[derive(Clone, Copy)]
+pub struct Nesting {
+    /// How many commits lie between them
+    /// ([`super::body::Body::condition_nesting`]).
+    pub level: u32,
+    /// That goal, if its trait takes no arguments.
+    pub root: Option<(u32, super::infer::T)>,
 }
 
 /// What an opaque application says of an auto trait ([`Cx::leaked_hidden`]).

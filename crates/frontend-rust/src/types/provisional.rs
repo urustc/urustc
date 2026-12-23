@@ -15,37 +15,14 @@
 //! the runs, not the entries, name the goals they lean on, and each is
 //! merged once.
 //!
-//! A goal that repeats one above it through an ordinary trait's fails,
-//! but an ordinary trait may use an entry another component of the same
-//! type left (`struct Root(Checked<Node>, Link<Node>)` where `Checked<T>`
-//! asks an ordinary trait of `T` and `Link<T>` the marker itself). A
-//! component that failed so is asked again once the rest of its type has
-//! left entries.
+//! A goal that repeats one above it through an ordinary trait's fails here;
+//! [`super::fulfill`] then decides the goal the search began with.
 
 use super::ty::TyId;
 use crate::names::FxMap;
 
-/// The components one search asks again at most: a bound for types that
-/// nest them.
-const RETRIES: u32 = 1 << 10;
-
 /// An auto trait and the type it is asked of.
 pub(super) type AutoGoal = (u32, TyId);
-
-/// A component being proved: the entries there were, and what was refused
-/// before it.
-pub(super) struct Begun {
-    outer: Option<usize>,
-    entries: usize,
-}
-
-/// A failed component to ask again: the entries there were, and the
-/// ordinary trait's goal it repeated one through.
-#[derive(Clone, Copy)]
-pub(super) struct Later {
-    entries: usize,
-    at: usize,
-}
 
 #[derive(Default)]
 pub(super) struct Provisional {
@@ -56,11 +33,12 @@ pub(super) struct Provisional {
     runs: Vec<(u32, usize)>,
     /// The type table's rollback generation the entries were made in.
     generation: u32,
-    /// The lowest stack index of an ordinary trait's goal through which
-    /// the component being proved repeated a goal.
-    refused: Option<usize>,
-    /// The components asked again in this search.
-    retries: u32,
+    /// Whether a goal of this search repeated one through an ordinary
+    /// trait's.
+    pub(super) mixed: bool,
+    /// Whether an ordinary trait's goal used a proof that leans on a goal
+    /// below it.
+    pub(super) crossed: bool,
 }
 
 impl Provisional {
@@ -72,54 +50,6 @@ impl Provisional {
             self.generation = generation;
         }
         self.entries.len()
-    }
-
-    /// Notes that a goal repeated one through the ordinary trait's goal at
-    /// stack index `at`.
-    pub(super) fn refuse(&mut self, at: usize) {
-        self.refused = Some(self.refused.map_or(at, |r| r.min(at)));
-    }
-
-    /// Begins a component of a type.
-    pub(super) fn component_begins(&mut self) -> Begun {
-        Begun {
-            outer: self.refused.take(),
-            entries: self.entries.len(),
-        }
-    }
-
-    /// Ends the component that `held` or not; when it is to be asked
-    /// again: it repeated a goal through an ordinary trait's above index
-    /// `own`, that of its type's own goal. One through a goal below fails
-    /// whatever the type's other components leave.
-    pub(super) fn component_ends(&mut self, begun: Begun, own: usize, held: bool) -> Option<Later> {
-        let refused = std::mem::replace(&mut self.refused, begun.outer);
-        let at = refused.filter(|_| !held)?;
-        let later = Later {
-            entries: begun.entries,
-            at,
-        };
-        if at < own {
-            self.refuse(at);
-            return None;
-        }
-        Some(later)
-    }
-
-    /// Whether to ask a component again: something was proved since it
-    /// failed.
-    pub(super) fn asks_again(&mut self, later: Later) -> bool {
-        self.retries += 1;
-        let asks = self.entries.len() > later.entries && self.retries <= RETRIES;
-        if !asks {
-            self.refuse(later.at);
-        }
-        asks
-    }
-
-    /// Begins a search: no goal is being proved.
-    pub(super) fn begin(&mut self) {
-        (self.refused, self.retries) = (None, 0);
     }
 
     /// The lowest stack index `goal`'s proof leans on.

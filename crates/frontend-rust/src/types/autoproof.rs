@@ -8,11 +8,12 @@
 use super::TResult;
 use super::body::Body;
 use super::infer::{T, View};
-use super::provisional::{AutoGoal, Later};
-use super::solve::{Commit, Outcome};
+use super::provisional::AutoGoal;
+use super::solve::{Commit, EXHAUSTED, Outcome, UNPROVED};
 use super::traits::TraitRef;
 use super::ty::{Region, Subst, TyId, TyKind};
 use crate::names::{FxMap, NONE};
+use crate::syntax::NodeId;
 
 /// The component types an auto trait's structural proof expands at most.
 pub(super) const AUTO_COMPONENTS: usize = 1 << 16;
@@ -144,17 +145,101 @@ impl Body<'_, '_> {
         // A cycle of auto trait goals is coinductive: it holds (rustc;
         // `struct S(W<S>)` with `impl<T: A> A for W<T>`).
         let traits = &self.cx.out.traits;
-        let ordinary = self.active[at..].iter().position(|a| !traits.is_auto(a.0));
-        Some(match ordinary {
-            None => {
-                self.cycles = Some(self.cycles.map_or(at, |c| c.min(at)));
-                Outcome::Proved
-            }
-            Some(first) => {
-                self.autos.provisional.refuse(at + first);
-                Outcome::Failed
-            }
+        if !self.active[at..].iter().all(|a| traits.is_auto(a.0)) {
+            self.autos.provisional.mixed = true;
+            return Some(Outcome::Failed);
+        }
+        self.cycles = Some(self.cycles.map_or(at, |c| c.min(at)));
+        Some(Outcome::Proved)
+    }
+
+    /// What selection makes of trait `trait_def` over `targs`, `depth`
+    /// goals into a search, applying the implementation for real at a
+    /// `commit`.
+    pub fn select_goal(
+        &mut self,
+        trait_def: u32,
+        targs: &[T],
+        depth: u32,
+        commit: Option<Commit>,
+    ) -> TResult<Outcome> {
+        if depth > 0 || !self.active.is_empty() {
+            return self.select_active(trait_def, targs, depth, commit);
+        }
+        let search = &mut self.autos.provisional;
+        (search.mixed, search.crossed) = (false, false);
+        let outcome = self.select_active(trait_def, targs, depth, commit)?;
+        let search = &self.autos.provisional;
+        let held = match outcome {
+            Outcome::Proved if search.crossed => true,
+            Outcome::Failed if search.mixed => false,
+            _ => return Ok(outcome),
+        };
+        Ok(match self.fulfills(trait_def, targs, commit, held)? {
+            true => Outcome::Proved,
+            false => Outcome::Failed,
         })
+    }
+
+    /// How many commits the conditions of the impl that goal `trait_def` of
+    /// `self_ty` commits lie below a use's own goal: one more than that goal
+    /// does. A chain past the recursion limit overflows (rustc's E0275;
+    /// `traits/inductive-overflow/simultaneous`: `impl<T: A> B for T` and
+    /// `impl<T: B> A for T` for an integer variable committed conditions
+    /// forever, no complete goal repeating). An auto trait's own ancestor
+    /// check reports a complete chain first ([`AUTO_DEPTH`]; `cycle-swap`).
+    pub(super) fn condition_nesting(
+        &mut self,
+        node: NodeId,
+        trait_def: u32,
+        self_ty: T,
+    ) -> TResult<u32> {
+        let parent = self.autos.nesting.get(&self.autos.group);
+        let level = parent.map_or(0, |p| p.level) + 1;
+        let limit = match self.cx.out.traits.is_auto(trait_def) {
+            true => AUTO_DEPTH + 2,
+            false => super::assoc::PROJECTION_DEPTH,
+        };
+        if level > limit {
+            // Conditions on a number of no type yet only repeat.
+            let message = match self.view(self_ty) {
+                View::Var(_) => UNPROVED,
+                _ => EXHAUSTED,
+            };
+            return Err(self.error(node, message));
+        }
+        Ok(level)
+    }
+
+    /// Whether a use's own goal holds whose search, or that of a condition
+    /// of its implementation, met a cycle through an ordinary trait's goal
+    /// ([`super::fulfill`]): goal `trait_def` of `targs`, which `held` or
+    /// not, unless the condition's records name its use's.
+    fn fulfills(
+        &mut self,
+        trait_def: u32,
+        targs: &[T],
+        commit: Option<Commit>,
+        held: bool,
+    ) -> TResult<bool> {
+        let condition = commit.filter(|c| !c.top);
+        let root = condition.and_then(|_| self.autos.nesting.get(&self.autos.group)?.root);
+        let (def, targs) = match &root {
+            Some((def, ty)) => (*def, std::slice::from_ref(ty)),
+            None => (trait_def, targs),
+        };
+        let Some(items) = (targs.iter())
+            .map(|&t| self.complete(t))
+            .collect::<Option<Vec<TyId>>>()
+        else {
+            return Ok(held);
+        };
+        if held && items.iter().all(|&t| self.cx.evaluated(t)) {
+            return Ok(true);
+        }
+        let env = self.env();
+        let node = commit.map_or(self.root, |c| c.node);
+        (self.cx).fulfills(&env, (def, &items, &[]), (self.file, node))
     }
 
     /// Whether goal `key` is an auto trait's this body proved, or proved
@@ -184,15 +269,16 @@ impl Body<'_, '_> {
         let Some(at) = self.autos.provisional.leans_on((trait_def, ty), generation) else {
             return false;
         };
+        let traits = &self.cx.out.traits;
+        if !self.active[at..].iter().all(|a| traits.is_auto(a.0)) {
+            self.autos.provisional.crossed = true;
+        }
         self.cycles = Some(self.cycles.map_or(at, |c| c.min(at)));
         true
     }
 
     /// Joins goal `key` to the active ones.
     pub(super) fn enter_goal(&mut self, key: &(u32, Vec<TyId>)) -> Entered {
-        if self.active.is_empty() {
-            self.autos.provisional.begin();
-        }
         self.active.push(key.clone());
         Entered {
             mark: (self.autos.provisional).mark(self.cx.out.types.rollbacks()),
@@ -291,40 +377,6 @@ impl Body<'_, '_> {
         outcome
     }
 
-    /// Asks `goal` of a component of the type whose own goal has active
-    /// index `own`; one that may hold once the type's other components do
-    /// ([`super::provisional`]) counts as proved and is `deferred`.
-    fn component_goal(
-        &mut self,
-        goal: (u32, T),
-        (own, depth): (usize, u32),
-        deferred: &mut Vec<(u32, T, Later)>,
-    ) -> TResult<Outcome> {
-        let begun = self.autos.provisional.component_begins();
-        let outcome = self.select_goal(goal.0, &[goal.1], depth + 1, None)?;
-        let held = outcome != Outcome::Failed;
-        if let Some(later) = (self.autos.provisional).component_ends(begun, own, held) {
-            deferred.push((goal.0, goal.1, later));
-            return Ok(Outcome::Proved);
-        }
-        Ok(outcome)
-    }
-
-    /// Asks the `deferred` components again, the others proved.
-    fn deferred_goals(&mut self, deferred: Vec<(u32, T, Later)>, depth: u32) -> TResult<Outcome> {
-        let mut outcome = Outcome::Proved;
-        for (def, ty, later) in deferred {
-            if !self.autos.provisional.asks_again(later) {
-                return Ok(Outcome::Failed);
-            }
-            outcome = outcome.and(self.select_goal(def, &[ty], depth + 1, None)?);
-            if outcome == Outcome::Failed {
-                break;
-            }
-        }
-        Ok(outcome)
-    }
-
     /// [`Body::auto_components`]' walk; the goal's own active index is
     /// `own`, the next one if it is open.
     fn auto_walk(
@@ -334,8 +386,6 @@ impl Body<'_, '_> {
         depth: u32,
         own_goal: usize,
     ) -> TResult<Outcome> {
-        let level = (own_goal, depth);
-        let mut deferred = Vec::new();
         let top = self.complete(self_ty);
         // Whether no projection was normalized, so the frontier decides
         // the proof in every environment.
@@ -407,7 +457,7 @@ impl Body<'_, '_> {
                         };
                         match self.builtin_rule(trait_def, kind) {
                             Some(rule) => {
-                                let held = self.apply_rule(rule, elem, level, &mut deferred)?;
+                                let held = self.apply_rule(rule, elem, depth)?;
                                 outcome = outcome.and(held);
                                 if outcome == Outcome::Failed {
                                     return Ok(outcome);
@@ -449,8 +499,7 @@ impl Body<'_, '_> {
                 }
                 // A component an impl may name is a goal of its own.
                 if !kids.is_empty() && self.relevant_impl(trait_def, t)? {
-                    let goal = (trait_def, t);
-                    outcome = outcome.and(self.component_goal(goal, level, &mut deferred)?);
+                    outcome = outcome.and(self.select_goal(trait_def, &[t], depth + 1, None)?);
                     kids.clear();
                 }
                 self.auto_push(&mut stack, &kids, false, room);
@@ -474,8 +523,8 @@ impl Body<'_, '_> {
                 for &g in known.clone().iter() {
                     if proved.insert(g, ()).is_none() {
                         frontier.push(g);
-                        let goal = (trait_def, T::canon(g));
-                        outcome = outcome.and(self.component_goal(goal, level, &mut deferred)?);
+                        let held = self.select_goal(trait_def, &[T::canon(g)], depth + 1, None)?;
+                        outcome = outcome.and(held);
                     }
                 }
                 if outcome == Outcome::Failed {
@@ -499,7 +548,7 @@ impl Body<'_, '_> {
             if own && let Some(rule) = rule {
                 crossed = true;
                 let pointee = T::canon(super::autotraits::pointee(kind));
-                let held = self.apply_rule(rule, pointee, level, &mut deferred)?;
+                let held = self.apply_rule(rule, pointee, depth)?;
                 outcome = outcome.and(held);
                 if outcome == Outcome::Failed {
                     return Ok(outcome);
@@ -514,8 +563,8 @@ impl Body<'_, '_> {
             {
                 if proved.insert(c, ()).is_none() {
                     frontier.push(c);
-                    let goal = (trait_def, T::canon(c));
-                    outcome = outcome.and(self.component_goal(goal, level, &mut deferred)?);
+                    let held = self.select_goal(trait_def, &[T::canon(c)], depth + 1, None)?;
+                    outcome = outcome.and(held);
                 }
                 if outcome == Outcome::Failed {
                     return Ok(outcome);
@@ -588,12 +637,6 @@ impl Body<'_, '_> {
                 return Ok(outcome);
             }
         }
-        if !deferred.is_empty() {
-            outcome = outcome.and(self.deferred_goals(deferred, depth)?);
-            if outcome == Outcome::Failed {
-                return Ok(outcome);
-            }
-        }
         // A proof without a frontier proves each global component it
         // visited; any other is recorded for its own type alone. One that
         // normalized a projection holds under the body's assumptions only
@@ -647,8 +690,7 @@ impl Body<'_, '_> {
         &mut self,
         rule: super::autotraits::Rule,
         pointee: T,
-        level: (usize, u32),
-        deferred: &mut Vec<(u32, T, Later)>,
+        depth: u32,
     ) -> TResult<Outcome> {
         use super::autotraits::Rule;
         match rule {
@@ -656,7 +698,7 @@ impl Body<'_, '_> {
             Rule::Holds => Ok(Outcome::Proved),
             Rule::Pointee(index) => {
                 let def = self.cx.auto_def(index);
-                self.component_goal((def, pointee), level, deferred)
+                self.select_goal(def, &[pointee], depth + 1, None)
             }
         }
     }

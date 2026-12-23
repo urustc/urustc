@@ -1939,7 +1939,8 @@ impl Body<'_, '_> {
         })
     }
 
-    pub fn select_goal(
+    /// [`Body::select_goal`] beside the goals being selected.
+    pub(super) fn select_active(
         &mut self,
         trait_def: u32,
         targs: &[T],
@@ -2243,33 +2244,7 @@ impl Body<'_, '_> {
     /// over `targs` matched with `vars`, for real at `commit`: its
     /// semantic proof and records, then its own conditions as new goals.
     /// `mark` is the declared-header log length when the selection began;
-    /// `fresh` whether the goal is a fresh auto trait condition. Records
-    /// that the conditions of the impl the goal being selected commits
-    /// (the next group) lie one commit below that goal's: a chain past
-    /// the recursion limit overflows (rustc's E0275;
-    /// `traits/inductive-overflow/simultaneous`: `impl<T: A> B for T` and
-    /// `impl<T: B> A for T` for an integer variable committed conditions
-    /// forever, no complete goal repeating). An auto trait's own ancestor
-    /// check reports a complete chain first
-    /// ([`super::autoproof::AUTO_DEPTH`]; `cycle-swap`).
-    fn condition_nesting(&mut self, node: NodeId, trait_def: u32, self_ty: T) -> TResult<u32> {
-        let parent = self.autos.group;
-        let level = self.autos.nesting.get(&parent).copied().unwrap_or(0) + 1;
-        let limit = match self.cx.out.traits.is_auto(trait_def) {
-            true => super::autoproof::AUTO_DEPTH + 2,
-            false => super::assoc::PROJECTION_DEPTH,
-        };
-        if level > limit {
-            // Conditions on a number of no type yet only repeat.
-            let message = match self.view(self_ty) {
-                View::Var(_) => UNPROVED,
-                _ => EXHAUSTED,
-            };
-            return Err(self.error(node, message));
-        }
-        Ok(level)
-    }
-
+    /// `fresh` whether the goal is a fresh auto trait condition.
     fn commit_impl(
         &mut self,
         commit: Commit,
@@ -2349,7 +2324,13 @@ impl Body<'_, '_> {
         }
         if !preds.is_empty() {
             let level = std::mem::take(&mut self.autos.level);
-            self.autos.nesting.insert(self.inf.goal_serial + 1, level);
+            let root = match (top, targs) {
+                (true, &[ty]) => Some((trait_def, ty)),
+                (true, _) => None,
+                (false, _) => (self.autos.nesting.get(&self.autos.group)).and_then(|p| p.root),
+            };
+            let nesting = super::autotraits::Nesting { level, root };
+            self.autos.nesting.insert(self.inf.goal_serial + 1, nesting);
         }
         self.push_goals_as(node, &preds, &vars, false, given);
         self.note_fresh_conditions(imp, &preds, conditions);
