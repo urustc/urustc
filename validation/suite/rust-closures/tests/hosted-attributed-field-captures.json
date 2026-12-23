@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-attributed-field-captures/main.rs",
+  "source_sha256": "b26afbc357bce7c15ef6fdddff75f34c13c37a799462aefbcd249ca43f35d03f",
+  "stdout": "ab\nEntry { length: 8, name: \"\" }\nEntry { length: 3, name: \"window\" }\n7\n"
+}

@@ -102,6 +102,10 @@ are immediately exclusive. A reservation permits intervening shared reads but
 not writes or a conflicting live loan at activation. Do not extend a temporary
 reborrow through a block tail merely because it appeared as a call argument.
 
+A field of a struct expression can carry [attributes](../../validation/suite/rust-borrow-checking/tests/spec/hosted-attributed-field-values/main.rs),
+as in `Server { #[cfg(unix)] length: length(&client), client }`. Its value
+follows the same borrow, move and temporary rules as one without them.
+
 For the pinned compiler's `super let` syntax, the name remains lexical but
 its storage follows the containing expression's temporary scope. The loans
 end at that actual storage boundary. The compiler checks the feature request

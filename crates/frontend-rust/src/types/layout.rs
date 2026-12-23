@@ -1914,12 +1914,9 @@ pub fn value_interior(
             Kind::Tuple(items) | Kind::Array(items) => stack.extend(list(items)),
             Kind::Repeat { value, .. } => stack.push((file, value)),
             Kind::Struct { fields, base, .. } => {
-                for (_, field) in list(fields) {
-                    match ast.node(field).kind {
-                        Kind::FieldInit { value, .. } => stack.push((file, value)),
-                        _ => return found(&stack, memo),
-                    }
-                }
+                let configured = &k.files[file as usize].configured;
+                let inits = crate::names::walk::field_inits(ast, configured, fields);
+                stack.extend(inits.map(|(_, value)| (file, value)));
                 stack.extend(base.map(|b| (file, b)));
             }
             _ => return found(&stack, memo),

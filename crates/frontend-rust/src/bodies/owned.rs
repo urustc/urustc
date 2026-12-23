@@ -342,10 +342,10 @@ impl Builder<'_> {
             let items = self.ast.list(list);
             let at = items.partition_point(|&item| item < node.index());
             (items.get(at)).is_some_and(|&item| {
-                let item = NodeId::from_index(item);
+                let item = self.peeled(NodeId::from_index(item));
                 match self.ast.node(item).kind {
                     Kind::FieldInit { value, .. } => is(value),
-                    _ => is(item),
+                    _ => item == node,
                 }
             })
         };

@@ -756,12 +756,10 @@ impl Cx<'_> {
                 w.tasks.push(Task::Expr(value, extended));
             }
             Kind::Struct { fields, base, .. } => {
-                let inits: Vec<NodeId> = list(fields)
-                    .filter_map(|raw| match ast.node(raw).kind {
-                        Kind::FieldInit { value, .. } => Some(value),
-                        _ => None,
-                    })
-                    .collect();
+                let inits: Vec<NodeId> =
+                    crate::names::walk::field_inits(ast, &source.configured, fields)
+                        .map(|(_, value)| value)
+                        .collect();
                 // An update's remaining fields are moved out of its base:
                 // the base's value qualifies it (rustc's aggregate
                 // operands), as the field values do.
@@ -1220,11 +1218,8 @@ pub fn value_needs_drop(
                     return true;
                 }
                 stack.extend(base);
-                for field in list(fields) {
-                    if let Kind::FieldInit { value, .. } = ast.node(field).kind {
-                        stack.push(value);
-                    }
-                }
+                let inits = crate::names::walk::field_inits(ast, &source.configured, fields);
+                stack.extend(inits.map(|(_, value)| value));
             }
             Kind::Name | Kind::Path { .. } => {
                 let qualified = match kind_of(node) {

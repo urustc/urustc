@@ -1502,10 +1502,9 @@ impl Walk<'_, '_> {
             }
             Kind::Field { value, .. } => self.consume(value),
             Kind::Struct { fields, base, .. } => {
-                for &raw in ast.list(fields) {
-                    if let Kind::FieldInit { value, .. } = ast.node(NodeId::from_index(raw)).kind {
-                        self.consume(value);
-                    }
+                let configured = &self.cx.k.files[self.file as usize].configured;
+                for (_, value) in crate::names::walk::field_inits(ast, configured, fields) {
+                    self.consume(value);
                 }
                 if let Some(b) = base {
                     self.consume(b);

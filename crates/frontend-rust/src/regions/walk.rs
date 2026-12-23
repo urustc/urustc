@@ -3324,12 +3324,8 @@ impl<'r, 'a> Walk<'r, 'a> {
             };
         };
         let args = self.path_lifetimes(path, def);
-        let fields: Vec<NodeId> = self
-            .ast
-            .list(fields)
-            .iter()
-            .map(|&raw| NodeId::from_index(raw))
-            .collect();
+        let fields: Vec<(NodeId, NodeId)> =
+            crate::names::walk::field_inits(self.ast, self.configured, fields).collect();
         let targs = self.fresh_targs(node);
         self.written_path(path);
         let ty = self.written_aggregate(path, (def, def), &args, targs);
@@ -3337,10 +3333,7 @@ impl<'r, 'a> Walk<'r, 'a> {
         self.local_needs(path);
         let mut given = Vec::with_capacity(fields.len());
         let mut all_constant = true;
-        for field in fields {
-            let Kind::FieldInit { value, .. } = self.ast.node(field).kind else {
-                continue;
-            };
+        for (field, value) in fields {
             let index = self.facts(field).iter().find_map(|&(_, f)| match f {
                 Fact::Field(index) => Some(index),
                 _ => None,

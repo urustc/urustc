@@ -179,6 +179,8 @@ LowIR instances.
   captures. Derive applicable Copy, Clone and auto-trait obligations from those
   fields and their permissions. Preserve partial moves and independent field
   lifetimes; an unused owner parameter must not create a fictitious capture.
+  A value under [attributes](../../validation/suite/rust-closures/tests/spec/hosted-attributed-field-captures/main.rs)
+  captures what it uses, unless `cfg` removes it.
 - Determine Fn, FnMut and FnOnce from the closure body's use of its captures.
   A `move` closure may still implement Fn or FnMut. Implement the call-trait
   hierarchy, complete argument tuples and Output, generic bounds, method

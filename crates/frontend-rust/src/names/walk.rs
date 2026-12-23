@@ -6,7 +6,7 @@ use crate::configuration::{AttrEffect, Config, Configurer, Effect};
 use crate::lexer::{Token, TokenKind};
 use crate::literal::{self, Literal};
 use crate::syntax::config::Configured;
-use crate::syntax::{Ast, ItemKind, Kind, NodeId, UnOp};
+use crate::syntax::{Ast, ItemKind, Kind, ListId, NodeId, UnOp};
 use crate::tree::NodeKind;
 
 /// Whether a node lies in a disabled subtree.
@@ -32,6 +32,23 @@ pub fn active(ast: &Ast, configured: &Configured, mut node: NodeId) -> Option<No
             _ => return Some(node),
         }
     }
+}
+
+/// The initializers configuration left in list `fields` of a struct
+/// expression, each with its value. One may own attributes in the list
+/// (`P { #[cfg(unix)] fd: open(), name }`).
+pub fn field_inits<'a>(
+    ast: &'a Ast,
+    configured: &'a Configured,
+    fields: ListId,
+) -> impl DoubleEndedIterator<Item = (NodeId, NodeId)> + 'a {
+    (ast.list(fields).iter()).filter_map(move |&raw| {
+        let init = active(ast, configured, node_id(raw))?;
+        match ast.node(init).kind {
+            Kind::FieldInit { value, .. } => Some((init, value)),
+            _ => None,
+        }
+    })
 }
 
 pub fn node_id(raw: u32) -> NodeId {

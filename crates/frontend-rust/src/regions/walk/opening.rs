@@ -412,7 +412,7 @@ impl Rx<'_> {
                 return true;
             }
             match ast.node(at).kind {
-                Kind::Group(inner) => open.push(inner),
+                Kind::Group(inner) | Kind::Attributed { owned: inner, .. } => open.push(inner),
                 Kind::Block { tail, .. } => open.extend(tail),
                 Kind::If { then, els, .. } => {
                     open.push(then);
