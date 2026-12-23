@@ -764,6 +764,7 @@
     "pa26/tests/hosted-scoped-tasks.json",
     "pa26/tests/hosted-shared-reader-wrong.json",
     "pa26/tests/hosted-shared-reader.json",
+    "pa26/tests/hosted-shortened-element-steps.json",
     "pa26/tests/hosted-slice-default-closure.json",
     "pa26/tests/hosted-slice-default-element.json",
     "pa26/tests/hosted-slice-default-explicit.json",

@@ -1234,14 +1234,14 @@ impl Body<'_, '_> {
     }
 
     /// Sets which `'static` regions of the type arguments of function
-    /// `def` called at `node` are slots. A method call's or an overloaded
-    /// operator's inferred type arguments are all fresh in the region
+    /// `def` called at `node` under `key` are slots. A method call's or an
+    /// overloaded operator's inferred type arguments are all fresh in the region
     /// check, `'static` ones too (rustc infers them; the typer's carry the
     /// receiver's: `C.contains(&name)` for `C: &[&'static str]` and `name:
     /// &'a str` takes `T = &'a str`).
-    fn fresh_slots(&mut self, node: NodeId, def: u32, written: &FxMap<u32, u32>) {
+    fn fresh_slots(&mut self, (key, node): (u64, NodeId), def: u32, written: &FxMap<u32, u32>) {
         let kind = self.ast.node(node).kind;
-        let inferred = inferred_args(kind, || self.cx.receiver_params(def));
+        let inferred = inferred_args(key, kind, || self.cx.receiver_params(def));
         (self.cx.proofs.slot_statics, self.cx.proofs.slot_written) = (inferred, 0);
         if inferred == 0
             && let named = self.cx.reference(self.file, node, Ns::Value)
@@ -1272,11 +1272,11 @@ impl Body<'_, '_> {
             if self.cx.k.defs[def as usize].kind != DefKind::Function {
                 continue;
             }
-            self.fresh_slots(node, def, &written);
+            let key = crate::names::node_key(self.file, node.index());
+            self.fresh_slots((key, node), def, &written);
             let site = (self.file, node);
             let needs = self.cx.argument_needs(self.def, (def, targs), site);
             if !needs.is_empty() {
-                let key = crate::names::node_key(self.file, node.index());
                 let known = &mut self.cx.out.use_needs;
                 known.entry(key).or_default().extend(needs);
             }
@@ -1358,13 +1358,13 @@ impl Body<'_, '_> {
                 continue;
             }
             let callee = matches!(item, RegionUse::Callee(_) | RegionUse::Signature(_));
-            if callee {
-                self.fresh_slots(node, def, &written);
-            }
             let key = match item {
                 RegionUse::Step(_, k) => step_key(self.file, node.index(), k),
                 _ => crate::names::node_key(self.file, node.index()),
             };
+            if callee || is_step(key) {
+                self.fresh_slots((key, node), def, &written);
+            }
             self.cx.record_use_signature(&env, key, (def, targs, sig));
             if matches!(item, RegionUse::Signature(_)) {
                 continue;
@@ -1498,9 +1498,12 @@ impl super::Typed {
 /// ([`super::Typed::receiver_params`]), and every other call (a plain dot
 /// call, an operator, a loop's `into_iter` and `next`) all of them
 /// (`names.chain(["a"])` over `&'a str` items: the array's element is no
-/// `&'static str`).
-pub fn inferred_args(kind: Kind, receiver: impl FnOnce() -> usize) -> usize {
+/// `&'static str`). So does an overloaded step the call at `key` takes
+/// ([`step_key`]): `names.iter()` dereferences a `Vec<&'a str>` whose first
+/// elements were `&'static str`.
+pub fn inferred_args(key: u64, kind: Kind, receiver: impl FnOnce() -> usize) -> usize {
     match kind {
+        _ if is_step(key) => usize::MAX,
         Kind::Name | Kind::Path { .. } | Kind::Qualified { .. } => 0,
         Kind::GenericMethodCall { .. } => receiver(),
         _ => usize::MAX,
@@ -1600,4 +1603,9 @@ pub const STEP_RESIDUAL: u8 = 0x7e;
 /// file number (files and steps both stay below 2^16).
 pub fn step_key(file: u32, node: u32, k: u8) -> u64 {
     crate::names::node_key(file, node) | (u64::from(k) + 1) << 48
+}
+
+/// Whether `key` is a step's ([`step_key`]) and not a node's own.
+pub fn is_step(key: u64) -> bool {
+    key >> 48 != 0
 }

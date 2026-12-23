@@ -2853,12 +2853,9 @@ impl<'r, 'a> Walk<'r, 'a> {
             })
             .collect();
         let typed = self.rx.typed;
-        let inferred = match self.use_step {
-            0 => {
-                crate::types::inferred_args(self.ast.node(node).kind, || typed.receiver_params(def))
-            }
-            _ => 0,
-        };
+        let kind = self.ast.node(node).kind;
+        let inferred =
+            crate::types::inferred_args(self.use_step, kind, || typed.receiver_params(def));
         let mut statics = Vec::new();
         let targs = self.fresh_list_with(def, targs, (inferred, 0), &mut statics);
         self.written.def = def;
@@ -2866,6 +2863,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             self.written_method_targs(node, def, targs);
         }
         if !statics.is_empty()
+            && self.use_step == 0
             && self.rx.rec.is_some()
             && matches!(
                 self.ast.node(node).kind,

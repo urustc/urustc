@@ -327,8 +327,9 @@ impl Cx<'_> {
         self.out.records.enter_body(call.body);
         self.out.marks_values = true;
         self.out.use_callables = self.callable_env(call.body);
-        self.proofs.slot_statics =
-            super::useneeds::inferred_args(ast.node(node).kind, || self.receiver_params(method));
+        self.proofs.slot_statics = super::useneeds::inferred_args(key, ast.node(node).kind, || {
+            self.receiver_params(method)
+        });
         self.out.use_sigs.remove(&key);
         self.out.use_callable_sigs.remove(&key);
         self.out.use_outlives.remove(&key);

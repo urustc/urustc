@@ -289,6 +289,11 @@ is [swapped with a field](../../validation/suite/rust-language-hooks/tests/spec/
 the two borrowed types differ in that lifetime alone. Pass such a borrow
 as it is. `Deref` and `DerefMut` run only when the types themselves differ.
 
+A `Vec` that starts with string literals can receive a
+[shorter-lived name](../../validation/suite/rust-language-hooks/tests/spec/hosted-shortened-element-steps/main.rs)
+later. Infer the lifetimes in each automatic `Deref` call as for a written
+call. The slice then has elements of the shorter lifetime, not of `'static`.
+
 A closure mapping [chunks of samples](../../validation/suite/rust-language-hooks/tests/spec/hosted-chunk-mask/main.rs)
 can use a precomputed mask by value on each call. Determine whether the
 mask is `Copy` from the associated type's declared bounds and inherited
