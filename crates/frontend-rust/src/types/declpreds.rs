@@ -948,7 +948,15 @@ impl Cx<'_> {
         let mut uses = uses.iter();
         let checked = uses.try_for_each(|u| self.nominal_obligation(owner, file, node, u));
         self.restore_param_bounds(saved);
-        checked
+        // A clause's use is judged as any requirement: only a signature's
+        // and a field's name the quantified bound.
+        checked.map_err(|e| match e.message {
+            super::declproof::NOMINAL_QUANTIFIED => super::TypeError {
+                message: super::declproof::NOMINAL_TRAIT,
+                ..e
+            },
+            _ => e,
+        })
     }
 
     /// What `owner`'s clauses are checked under: its assumptions, and a
@@ -1062,7 +1070,7 @@ impl Cx<'_> {
             let node = NodeId::from_index(p.node);
             if self.out.traits.is_equality(p.tref.def) {
                 self.bound_nominals(owner, p)?;
-                self.equality_needs(p, member);
+                self.equality_needs(owner, p, &mut env);
                 continue;
             }
             let goal: Vec<TyId> = self.out.types.list(p.tref.targs).to_vec();
@@ -1115,22 +1123,32 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// Records what the value of the assumed equality `p` needs to be well
-    /// formed (rustc's `clause_obligations` of a projection predicate:
+    /// Records what the value of `owner`'s assumed equality `p` needs to be
+    /// well formed (rustc's `clause_obligations` of a projection predicate:
     /// `type View: Values<Item = &'static Self::Word>` needs `Self::Word:
-    /// 'static`), of an associated type's bound if `member`. What a
-    /// quantified bound's own binder binds needs nothing.
-    fn equality_needs(&mut self, p: &TraitPred, member: bool) {
+    /// 'static`), in its normal form under what `owner`'s clauses assume
+    /// (`env`, filled in on demand: `Self::Item` of `trait Source:
+    /// View<Item = &'static u8>` is `&'static u8`). What a quantified
+    /// bound's own binder binds needs nothing.
+    fn equality_needs(&mut self, owner: u32, p: &TraitPred, env: &mut Option<Vec<TraitRef>>) {
         let Some(&value) = self.out.types.list(p.tref.targs).last() else {
             return;
         };
         let mut pairs = Vec::new();
         self.wf_pairs(value, 0, &mut pairs);
-        let message = match member {
-            true => ARGUMENT_LIFETIME,
-            false => super::quantified::REQUIRED,
-        };
-        let saved = std::mem::replace(&mut self.proofs.site, (p.file, p.node, message));
+        if pairs.is_empty() {
+            return;
+        }
+        if self.out.types.has_projections(value) {
+            let env = env.get_or_insert_with(|| self.clause_assumptions(owner));
+            let normal = self.normalize_keeping(value, env);
+            if normal != value {
+                pairs.clear();
+                self.wf_pairs(normal, 0, &mut pairs);
+            }
+        }
+        let site = (p.file, p.node, ARGUMENT_LIFETIME);
+        let saved = std::mem::replace(&mut self.proofs.site, site);
         let local = super::declregions::local_node;
         for (long, short) in pairs {
             if !local(long) && !local(short) {
