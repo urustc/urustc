@@ -2008,9 +2008,16 @@ impl Encoder<'_> {
             let &ordinal = self.published.ordinal.get(&p.def).ok_or(GENERIC)?;
             let sized = !typed.types.is_unsized_param(p.def);
             let bits = typed.adts.param_bounds.get(&p.def).copied().unwrap_or(0);
-            // A type parameter's elaborated default (version 25).
+            // A parameter's elaborated default (version 25), a const
+            // parameter's as a const term. One of a struct or enum type,
+            // whose values have no record, is left out: a use in another
+            // crate writes the argument.
             let default = match typed.param_defaults.get(first + at) {
-                Some(&ty) if !p.is_const() && p.default != NONE && ty < NONE - 1 => {
+                Some(&ty)
+                    if p.default != NONE
+                        && ty < NONE - 1
+                        && const_prim != super::CONST_TYPED =>
+                {
                     self.encode(ty)?
                 }
                 _ => super::NO_DEFAULT,

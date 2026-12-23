@@ -268,8 +268,11 @@ impl Cx<'_> {
             }
         }
         let params: Vec<super::generics::ParamDecl> = self.params_of(def).to_vec();
-        for p in params.iter().filter(|p| p.default != NONE && !p.is_const()) {
+        for p in params.iter().filter(|p| p.default != NONE) {
             let default = self.param_default(def, p)?;
+            if p.is_const() {
+                continue;
+            }
             let node = NodeId::from_index(p.node);
             let types = &self.out.types;
             if !types.has_params(default)

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-const-defaults/main.rs": "e8ffbcb86f24ca949625f53bc0c6ec9c9294e17ac63fc75d031fc599fdafd945",
+    "spec/hosted-const-defaults/shapes.rs": "faec1a596a14b7a6fa9e32201864090317ea6d07ac15a33ceb4d153921da0d7e"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-const-defaults/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-const-defaults/main.rs"
+    }
+  ],
+  "stdout": "12 [8, 4, 1]\n22 2\n# true -3, ! false -3, xxxxx\n"
+}

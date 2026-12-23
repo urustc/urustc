@@ -851,6 +851,7 @@
     "pa28/tests/hosted-memory-routines.json",
     "pa28/tests/hosted-parameter-facts.json",
     "pa28/tests/hosted-row-sizes.json",
+    "pa29/tests/hosted-const-defaults.json",
     "pa30/tests/hosted-aggregate-slots.json",
     "pa30/tests/hosted-compact-aggregates.json",
     "pa30/tests/hosted-compact-reads.json",
