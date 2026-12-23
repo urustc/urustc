@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-inferred-value-casts/main.rs",
+  "source_sha256": "8fb47b6a17b6dd92e8544ee863bbc78d90cfa9ace614905c65f9d3b8532c2db4",
+  "stdout": "300\n{1: \"one\", 2: \"two\"}\nword c\n7\n[1, 2]\n"
+}

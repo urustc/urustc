@@ -195,9 +195,10 @@ impl Body<'_, '_> {
     /// Whether the cast of a `from` value to `to` waits for later typing:
     /// a fn item, reference or struct as `_` (`let f: fn(u8) -> u8 = id as
     /// _`, `let b: Box<dyn Tr> = Box::new(x) as _`), an operand of unknown
-    /// type as one a coercion may reach (`|key| key as &str`), or a raw
+    /// type as one a coercion may reach (`|key| key as &str`), a raw
     /// pointer whose pointee an inner cast leaves open as one to an object
-    /// (`&v as *const _ as *const dyn Tr`).
+    /// (`&v as *const _ as *const dyn Tr`), or a value as its own type with
+    /// parts still inferred (`vec![] as Vec<_>`).
     pub(super) fn is_open_cast(&mut self, from: T, to: T) -> bool {
         match (self.view(from), self.view(to)) {
             (View::FnItem(..) | View::Reference(..) | View::Adt(..), View::Var(_)) => true,
@@ -215,8 +216,19 @@ impl Body<'_, '_> {
             (View::Pointer(_, x), View::Pointer(_, y)) => {
                 matches!(self.view(x), View::Var(_)) && self.unsized_tail(y)
             }
-            _ => false,
+            _ => (self.has_vars(from) || self.has_vars(to)) && self.same_structure(from, to),
         }
+    }
+
+    /// Whether `from` and `to` are applications of one struct or enum, or
+    /// tuples, that may still be the same type.
+    pub(super) fn same_structure(&mut self, from: T, to: T) -> bool {
+        let related = match (self.view(from), self.view(to)) {
+            (View::Adt(a, _), View::Adt(b, _)) => a == b,
+            (View::Tuple(..), View::Tuple(..)) => true,
+            _ => false,
+        };
+        related && self.referents_unify(from, to)
     }
 
     /// Checks the casts later typing decides, in order: rustc checks every

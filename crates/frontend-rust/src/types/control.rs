@@ -2454,6 +2454,11 @@ impl Body<'_, '_> {
             }
             return self.coerce(super::refcast::cast_operand(self.ast, value), tv, target);
         }
+        // A value as its own type is that coercion, which decides what
+        // either leaves open.
+        if self.same_structure(tv, target) {
+            return self.unify(value, tv, target);
+        }
         // A reference as a reference is a selected coercion of the
         // operand (`casts/reference-unsizing`, `nominal-reference`).
         if let (View::Reference(..), View::Reference(..)) = (self.view(tv), self.view(target)) {

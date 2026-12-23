@@ -378,6 +378,7 @@
     "pa26/tests/hosted-inferred-operand-typed.json",
     "pa26/tests/hosted-inferred-operand-value.json",
     "pa26/tests/hosted-inferred-operand-while.json",
+    "pa26/tests/hosted-inferred-value-casts.json",
     "pa26/tests/hosted-inherited-copy-owned.json",
     "pa26/tests/hosted-inherited-copy.json",
     "pa26/tests/hosted-initializer-length.json",

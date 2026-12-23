@@ -550,6 +550,10 @@ unsizing coercion at the original cast. A boxed array can become a boxed
 slice, and a boxed or shared value can become a trait object only if
 its concrete type implements the trait.
 
+A cast such as [`Vec::new() as Vec<_>`](../../validation/suite/rust-language-hooks/tests/spec/hosted-inferred-value-casts/main.rs)
+names the value's own type and leaves an argument open. Unify the two types,
+so that a later use of the value determines the argument.
+
 For [owned tails](../../validation/suite/rust-language-hooks/tests/spec/hosted-owned-tails/main.rs), infer the
 sized input to `Box::new` or `Rc::new` before widening the result.
 Follow nested last fields to infer the array element type from a slice
