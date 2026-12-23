@@ -251,7 +251,7 @@ impl<'a> Idents<'a> {
     /// parameters stay bound): an aggregate declaration's field.
     pub fn declared(&mut self, typed: &Typed, ty: TyId) -> RTy {
         self.rt.strip = true;
-        let out = self.rt.import(&typed.types, ty, &mut |r, _| r);
+        let out = self.rt.import_same(&typed.types, ty);
         self.rt.strip = false;
         out
     }

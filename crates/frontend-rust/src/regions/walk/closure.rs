@@ -1112,7 +1112,7 @@ impl Walk<'_, '_> {
                 .filter(|&rg| rg != crate::regions::graph::STATIC && w.inferred.contains_key(&rg))
         };
         if rec.expected != crate::names::NONE {
-            let expected = self.rx.rt.import(&typed.types, rec.expected, &mut |r, _| r);
+            let expected = self.rx.rt.import_same(&typed.types, rec.expected);
             let TyKind::Function {
                 binders,
                 params: p2,

@@ -80,7 +80,7 @@ impl Rx<'_> {
             let mut fields = Vec::new();
             for v in a.first..a.first + a.count {
                 for f in adts.variant_fields(v) {
-                    fields.push(self.rt.import(&typed.types, f.ty, &mut |r, _| r));
+                    fields.push(self.rt.import_same(&typed.types, f.ty));
                 }
             }
             let mut explicit = Vec::new();
@@ -90,7 +90,7 @@ impl Rx<'_> {
                 };
                 let subject = match p.subject {
                     Subject::Region(r) => Ok(r),
-                    Subject::Type(t) => Err(self.rt.import(&typed.types, t, &mut |r, _| r)),
+                    Subject::Type(t) => Err(self.rt.import_same(&typed.types, t)),
                 };
                 explicit.push((subject, k));
             }

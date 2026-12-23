@@ -1508,7 +1508,7 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// arguments `targs`.
     fn field_type(&mut self, field_ty: ty::TyId, args: &[Rg], targs: ty::List) -> RTy {
         let typed = self.rx.typed;
-        let template = self.rx.rt.import(&typed.types, field_ty, &mut |r, _| r);
+        let template = self.rx.rt.import_same(&typed.types, field_ty);
         self.rx.rt.substitute_all(template, args, targs)
     }
 

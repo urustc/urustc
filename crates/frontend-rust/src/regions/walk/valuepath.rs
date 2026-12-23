@@ -341,7 +341,7 @@ impl Walk<'_, '_> {
                 }
                 (crate::types::RNode::Param(t), crate::types::RNode::Region(b)) => {
                     if let Some(b) = slot(b, self.rx) {
-                        let ty = self.rx.rt.import(&typed.types, t, &mut |r, _| r);
+                        let ty = self.rx.rt.import_same(&typed.types, t);
                         self.rx.outlives(ty, b, &mut pairs);
                     }
                 }

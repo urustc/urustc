@@ -529,7 +529,7 @@ impl Rx<'_> {
         for p in preds {
             let subject = match p.subject {
                 Subject::Region(r) => Ok(r),
-                Subject::Type(ty) => Err(self.rt.import(&typed.types, ty, &mut |r, _| r)),
+                Subject::Type(ty) => Err(self.rt.import_same(&typed.types, ty)),
             };
             self.decls.preds.push(PredDecl {
                 subject,
@@ -600,7 +600,7 @@ impl Rx<'_> {
     fn declare_item(&mut self, def: u32, sig: crate::types::ty::TyId) {
         let typed = self.typed;
         let (params, preds) = typed.generics_of(def);
-        let sig = self.rt.import(&typed.types, sig, &mut |r, _| r);
+        let sig = self.rt.import_same(&typed.types, sig);
         let first = self.decls.early.len() as u32;
         self.decls.early.extend(params.iter().map(|p| p.early));
         let early = (first, self.decls.early.len() as u32);
@@ -1116,7 +1116,7 @@ impl Rx<'_> {
         if typed.constants.is_some() {
             self.reset(0);
             self.universe = 0;
-            let ty = self.rt.import(&typed.types, i.ty, &mut |r, _| r);
+            let ty = self.rt.import_same(&typed.types, i.ty);
             let root = NodeId::from_index(i.value.1);
             let mut w = walk::Walk::new(self, i.value.0, root, None, None);
             w.initializer(root, ty, of_static);
@@ -1194,7 +1194,7 @@ impl Rx<'_> {
     fn anon_body(&mut self, d: crate::types::AnonBody) {
         self.reset(0);
         self.universe = 0;
-        let ty = self.rt.import(&self.typed.types, d.ty, &mut |r, _| r);
+        let ty = self.rt.import_same(&self.typed.types, d.ty);
         let root = NodeId::from_index(d.node);
         let mut w = walk::Walk::new(self, d.file, root, None, None);
         w.initializer(root, ty, false);
@@ -1229,7 +1229,7 @@ impl Rx<'_> {
         let terms: Vec<TyId> = typed.params_of(def).iter().map(|p| p.term).collect();
         let terms: Vec<RTy> = terms
             .into_iter()
-            .map(|t| self.rt.import(&typed.types, t, &mut |r, _| r))
+            .map(|t| self.rt.import_same(&typed.types, t))
             .collect();
         let targs = self.rt.t.intern_list(&terms);
         let result = self.rt.t.intern(TyKind::Adt { def, args, targs });

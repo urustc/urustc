@@ -155,7 +155,7 @@ impl Idents<'_> {
         if matches!(typed.types.kind(normal), TyKind::Projection { .. }) {
             return None;
         }
-        Some(self.rt.import(&typed.types, normal, &mut |r, _| r))
+        Some(self.rt.import_same(&typed.types, normal))
     }
 }
 

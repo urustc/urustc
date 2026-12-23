@@ -46,6 +46,9 @@ pub fn rg(region: Region) -> Option<Rg> {
 #[derive(Clone, Copy)]
 pub enum Src<'a> {
     Own,
+    /// This table, and the fold changes no `'static` region: a type that
+    /// names no other stays as it is.
+    Bound,
     Typer(&'a Types),
 }
 
@@ -62,6 +65,9 @@ pub struct RTypes {
     pub hole: RTy,
     /// Type checking types without regions, imported once.
     plain: FxMap<TyId, RTy>,
+    /// Type checking types with their regions as they are, imported once
+    /// ([`Self::import_same`]).
+    same: FxMap<TyId, RTy>,
     /// Each type checking type's identity without facts
     /// ([`super::ident::Idents::erased`]), imported once.
     pub erased_of: FxMap<TyId, RTy>,
@@ -125,6 +131,7 @@ impl RTypes {
             t,
             hole,
             plain: FxMap::default(),
+            same: FxMap::default(),
             erased_of: FxMap::default(),
             opaque_bounds: Vec::new(),
             strip: false,
@@ -192,14 +199,17 @@ impl RTypes {
         depth: u32,
         f: &mut F,
     ) -> RTy {
-        let is_own = matches!(src, Src::Own);
+        if matches!(src, Src::Bound) && !self.fill && !self.t.has_regions(ty) {
+            return ty;
+        }
+        let is_own = !matches!(src, Src::Typer(_));
         let kind = match src {
-            Src::Own => self.t.kind(ty),
+            Src::Own | Src::Bound => self.t.kind(ty),
             Src::Typer(types) => types.kind(ty),
         };
         let list = |this: &Self, list: List| -> Short<u32, 16> {
             match src {
-                Src::Own => Short::of(this.t.list(list), 0),
+                Src::Own | Src::Bound => Short::of(this.t.list(list), 0),
                 Src::Typer(types) => Short::of(types.list(list), 0),
             }
         };
@@ -331,7 +341,7 @@ impl RTypes {
                 TyKind::FnItem {
                     def,
                     sig: match src {
-                        Src::Own => sig,
+                        Src::Own | Src::Bound => sig,
                         Src::Typer(_) => crate::types::ty::NEVER,
                     },
                     args,
@@ -426,7 +436,7 @@ impl RTypes {
                     return ty;
                 }
                 let bits = match src {
-                    Src::Own => self.t.value(value),
+                    Src::Own | Src::Bound => self.t.value(value),
                     Src::Typer(types) => types.value(value),
                 };
                 return self.t.const_value(cty, bits);
@@ -457,7 +467,7 @@ impl RTypes {
         if items.is_empty() {
             return List::EMPTY;
         }
-        let mut changed = !matches!(src, Src::Own);
+        let mut changed = matches!(src, Src::Typer(_));
         for at in 0..items.len() {
             let item = items[at];
             let next = self.fold(src, item, depth, f);
@@ -523,10 +533,24 @@ impl RTypes {
         out
     }
 
+    /// A type checking type with its regions as they are.
+    pub fn import_same(&mut self, types: &Types, ty: TyId) -> RTy {
+        // Only a filled or stripped import depends on more than the type.
+        let plain = !(self.fill || self.fill_adts || self.strip);
+        if let (Some(&same), true) = (self.same.get(&ty), plain) {
+            return same;
+        }
+        let out = self.import(types, ty, &mut |r, _| r);
+        if plain {
+            self.same.insert(ty, out);
+        }
+        out
+    }
+
     /// `ty` with its parameters `bound(depth, INDEX)` at the root's level
     /// replaced by `args[INDEX]`.
     pub fn substitute(&mut self, ty: RTy, args: &[Rg]) -> RTy {
-        self.fold(Src::Own, ty, 0, &mut |r, depth| match r.as_bound() {
+        self.fold(Src::Bound, ty, 0, &mut |r, depth| match r.as_bound() {
             Some((d, index)) if d == depth => args
                 .get(index as usize)
                 .map_or(Region::STATIC, |&a| region(a)),

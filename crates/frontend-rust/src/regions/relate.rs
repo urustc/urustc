@@ -548,7 +548,7 @@ impl Rx<'_> {
         let mut tests = Tests::default();
         self.components(ty, bound, &mut seen, out, &mut params, &mut tests);
         while let Some((projection, targs)) = tests.captured.pop() {
-            let own = self.rt.import(&self.typed.types, projection, &mut |r, _| r);
+            let own = self.rt.import_same(&self.typed.types, projection);
             let own = self.rt.substitute_all(own, &[], targs);
             if seen.insert(own) {
                 self.components(own, bound, &mut seen, out, &mut params, &mut tests);

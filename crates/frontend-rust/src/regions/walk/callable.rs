@@ -82,17 +82,17 @@ impl Walk<'_, '_> {
         let normal = self.use_callable_sigs(node, full, targs);
         let bounds = own.into_iter().flatten().chain(imp.into_iter().flatten());
         for (c, at) in bounds.zip(0..) {
-            let subject = self.rx.rt.import(&typed.types, c.subject, &mut |r, _| r);
+            let subject = self.rx.rt.import_same(&typed.types, c.subject);
             let subject = self.rx.rt.substitute_all(subject, full, targs);
             if !self.rx.decls.families.is_empty() && typed.types.has_projections(c.sig) {
-                let sig = self.rx.rt.import(&typed.types, c.sig, &mut |r, _| r);
+                let sig = self.rx.rt.import_same(&typed.types, c.sig);
                 let sig = self.rx.rt.substitute_all(sig, full, targs);
                 self.family_inputs(sig);
             }
             let sig = match normal.iter().find(|n| n.0 == at) {
                 Some(&(_, sig)) => sig,
                 None => {
-                    let sig = self.rx.rt.import(&typed.types, c.sig, &mut |r, _| r);
+                    let sig = self.rx.rt.import_same(&typed.types, c.sig);
                     self.rx.rt.substitute_all(sig, full, targs)
                 }
             };
@@ -305,7 +305,7 @@ impl Walk<'_, '_> {
         let mut all = vec![this];
         all.extend_from_slice(&items[..items.len().saturating_sub(assoc)]);
         let all = self.rx.rt.t.intern_list(&all);
-        let sig = self.rx.rt.import(&typed.types, sig, &mut |r, _| r);
+        let sig = self.rx.rt.import_same(&typed.types, sig);
         Some((kind, self.rx.rt.substitute_all(sig, &regions, all)))
     }
 
@@ -607,7 +607,7 @@ impl Walk<'_, '_> {
             .min_by_key(|&(kind, _)| kind);
         if let Some((kind, r)) = library {
             let sig = *typed.types.list(r.targs).get(1)?;
-            return Some((kind, self.rx.rt.import(&typed.types, sig, &mut |r, _| r)));
+            return Some((kind, self.rx.rt.import_same(&typed.types, sig)));
         }
         // A source core's: the bound's input tuple and its `Output`
         // equality's value, a quantified bound's own lifetimes the

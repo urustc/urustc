@@ -126,7 +126,7 @@ impl Rx<'_> {
             if !binding_holds_reference(&typed.types, v) {
                 continue;
             }
-            let value = self.rt.import(&typed.types, v, &mut |r, _| r);
+            let value = self.rt.import_same(&typed.types, v);
             let mut lifetimes = Vec::new();
             self.rt.visit(value, 0, &mut |r, depth| {
                 if let Some((d, i)) = r.as_bound()
