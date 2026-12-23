@@ -868,6 +868,7 @@
     "pa28/tests/hosted-row-sizes.json",
     "pa29/tests/hosted-const-defaults.json",
     "pa29/tests/hosted-constant-storage.json",
+    "pa29/tests/hosted-returned-closures.json",
     "pa30/tests/hosted-aggregate-slots.json",
     "pa30/tests/hosted-compact-aggregates.json",
     "pa30/tests/hosted-compact-reads.json",

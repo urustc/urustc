@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-returned-closures/adapters.rs": "e08274db8cc7fd1d98491fb92592b76dc045227d80efe0c24bd3a58d826529d9",
+    "spec/hosted-returned-closures/main.rs": "8c6f7efa39238e9d9c6bc96cbc7e286e335798c30f280bc30c699a03ea71ce9f"
+  },
+  "guests": [
+    {
+      "name": "adapters",
+      "edition": "2024",
+      "source": "spec/hosted-returned-closures/adapters.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-returned-closures/main.rs"
+    }
+  ],
+  "stdout": "[2, 3, 4] 20\n[10, 12, 10, 12]\n2 3\n11 12 2\n"
+}

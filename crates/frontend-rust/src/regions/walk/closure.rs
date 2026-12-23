@@ -372,9 +372,14 @@ impl Walk<'_, '_> {
         self.yields = saved_yields;
         let from = self.rx.g.edges.len();
         for (id, args) in returned {
-            let node = NodeId::from_index(typed.closures.recs[id as usize].node);
+            // Another crate's closure, in the hidden type of a function's
+            // result, has no expression here.
+            let blamed = match typed.closures.recs[id as usize].node {
+                crate::names::NONE => node,
+                own => NodeId::from_index(own),
+            };
             for rg in self.rx.region_args(args) {
-                self.require(rg, scope.1, node);
+                self.require(rg, scope.1, blamed);
             }
         }
         self.rx.g.unnamed_from(from, node.index());
