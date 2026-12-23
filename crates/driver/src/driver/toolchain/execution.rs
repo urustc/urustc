@@ -37,9 +37,7 @@ use super::{
     source_language_h::{CEdition, SourceLanguage},
     syntax_unit_h::SyntaxUnit,
     target_h::{Target, host_target, parse_target},
-    target_model_h::{
-        Architecture, describe, has_gnu_sincos, is_aarch64, is_darwin, is_i386, is_wasm,
-    },
+    target_model_h::{Architecture, describe, is_aarch64, is_darwin, is_i386, is_wasm},
     telemetry_h::Counter,
     toolchain_h::{CEnvironment, FloatContract, SourceExceptions},
     wasm_assembly_h::{AssemblyError, assemble},

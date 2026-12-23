@@ -9,7 +9,7 @@ use super::lowir_text_parser_cpp::Error as ReadError;
 use super::object_file_h::ObjectFile;
 use super::optimizer_h::OptimizerOptions;
 use super::target_h::{Target, host_target, parse_target};
-use super::target_model_h::{Architecture, describe, has_gnu_sincos, is_aarch64, is_wasm};
+use super::target_model_h::{Architecture, describe, is_aarch64, is_wasm};
 use super::tool_errors_h::InvocationError;
 use super::wasm_link_options_h::parse_wasm_link_option;
 use super::{telemetry_h, tool_help::lowir2native_help_text};
@@ -437,7 +437,7 @@ pub fn run_lowir2native_mode(
     if invocation.minimize_size {
         optimization.level = invocation.optimization_level;
         optimization.minimize_size = true;
-        optimization.has_gnu_sincos = has_gnu_sincos(options.target);
+        optimization.configure_target(options.target);
         options.optimizer = Some(&optimization);
         options.wasm_link.compact_relocations = is_wasm(options.target);
         if describe(options.target).architecture == Architecture::X86_64 {

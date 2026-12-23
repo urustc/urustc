@@ -822,6 +822,12 @@ its length. Two of the lengths are equal but each arm spells its own 3. At
 O2, compare the constants by value and choose between those two texts with
 one select for the address. Only the test for the shorter text may branch.
 
+In `712-paired-running-sums`, the wide loop adds two registers of input
+on each round. At O3 on x86-64, give each addition its own running sum so
+that neither waits for the other. Seed only one of them and add the two
+once after the loop. Signed overflow wraps in both functions. Check the
+lengths that leave a few passes to the scalar loop.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

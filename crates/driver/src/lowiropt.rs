@@ -9,7 +9,6 @@ use super::lowir_validator_h::{Diagnostic, describe, validate_constructed_progra
 #[cfg(not(feature = "telemetry-off"))]
 use super::optimizer_h::describe_stats;
 use super::optimizer_h::{OptimizerOptions, OptimizerStats, optimize_program, parse_inline_limit};
-use super::target_model_h::has_gnu_sincos;
 use super::tool_errors_h::InvocationError;
 use super::{telemetry_h, tool_help::lowiropt_help_text};
 use crate::compat::byte_string::{ByteString, StringError};
@@ -176,7 +175,7 @@ pub fn run_lowiropt_mode(
         return Ok(1);
     }
     let mut stats = OptimizerStats::default();
-    invocation.options.has_gnu_sincos = has_gnu_sincos(program.target);
+    invocation.options.configure_target(program.target);
     optimize_program(&mut program, &invocation.options, Some(&mut stats))?;
     let mut diagnostic = Diagnostic::default();
     if invocation.validate && !validate_constructed_program(&program, &mut diagnostic, true)? {

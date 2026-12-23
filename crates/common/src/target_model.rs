@@ -331,6 +331,10 @@ pub const fn optimization_model(target: Target) -> OptimizationModel {
 pub const fn has_gnu_sincos(target: Target) -> bool {
     describe(target).environment.0 == Environment::Linux.0
 }
+/// Whether vector code has a register to spare for a second running sum.
+pub const fn splits_integer_reductions(target: Target) -> bool {
+    matches!(describe(target).architecture, Architecture::X86_64)
+}
 pub const fn cxx_abi(target: Target) -> CxxAbi {
     CxxAbi {
         word_bytes: data_layout(target).pointer_bytes,

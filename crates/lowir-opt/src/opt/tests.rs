@@ -3,6 +3,7 @@ use crate::lowir_program_h::Program;
 use crate::lowir_text_reader_cpp::read_program_text;
 use crate::lowir_text_writer_cpp::write_program;
 use crate::optimizer_h::{OptimizerOptions, call_library_for_long_copies, optimize_program};
+use crate::target_model_h::Target;
 
 #[path = "tests/inlining.rs"]
 mod inlining;
@@ -2875,4 +2876,22 @@ fn equal_constants_at_a_join_need_no_select() {
     let output = optimize_at_level(source, false, 2);
     assert!(output.contains("select ptr"), "{output}");
     assert!(output.matches("  branch ").count() <= 1, "{output}");
+}
+
+#[test]
+fn the_target_decides_its_options() {
+    for (target, sincos, split) in [
+        (Target::Linux, true, true),
+        (Target::MacOS, false, true),
+        (Target::I386Linux, true, false),
+        (Target::AArch64Linux, true, false),
+        (Target::Wasm32, false, false),
+    ] {
+        let mut options = OptimizerOptions::default();
+        options.configure_target(target);
+        assert_eq!(
+            (options.has_gnu_sincos, options.split_integer_reductions),
+            (sincos, split)
+        );
+    }
 }

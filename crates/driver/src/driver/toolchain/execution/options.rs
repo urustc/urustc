@@ -283,7 +283,7 @@ pub(super) fn configure_preprocessor(
         invocation.x86_code.unwind_tables =
             native_unwind_tables(invocation, &invocation.preprocessor);
     }
-    invocation.optimizer.has_gnu_sincos = has_gnu_sincos(invocation.target);
+    invocation.optimizer.configure_target(invocation.target);
     if is_darwin(invocation.target) {
         invocation.position_independent = true;
     }

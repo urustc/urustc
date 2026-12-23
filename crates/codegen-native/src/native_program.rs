@@ -7,7 +7,7 @@ use crate::*;
 use codegen_error::Error;
 use lowir_instruction_h::kNoId;
 use lowir_program_h::Program;
-use target_model_h::{has_gnu_sincos, is_aarch64, is_darwin, is_wasm};
+use target_model_h::{is_aarch64, is_darwin, is_wasm};
 
 /// Independently discardable ELF input sections for linker garbage collection.
 #[derive(Clone, Copy, Default)]
@@ -198,10 +198,9 @@ pub fn emit_validated(
     if level != 0 {
         let mut options = super::optimizer_h::OptimizerOptions {
             level: level as i32,
-            has_gnu_sincos: has_gnu_sincos(target),
-            split_integer_reductions: !arm && !target_model_h::is_i386(target),
             ..Default::default()
         };
+        options.configure_target(target);
         options.configure_function_merging(None);
         program = program.optimize(&options)?;
         program.clear_jump_thunks();

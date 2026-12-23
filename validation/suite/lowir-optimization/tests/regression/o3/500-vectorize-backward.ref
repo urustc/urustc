@@ -340,38 +340,40 @@ function @sum_down(%x : ptr, %n : i64) -> i32 [no_inline=yes] {
     jump ^wide_loop_2
 
   block ^wide_loop_2:
-    %t5 = phi v128 [^loop_preheader_1: %t4, ^wide_loop_2: %t15]
-    %t6 = phi i64 [^loop_preheader_1: %n, ^wide_loop_2: %t16]
-    %t7 = index i32 %x, %t6
-    %t8 = index i8 %t7, -12
-    %t9 = load v128 %t8
-    %t10 = vector paddd %t5, %t9
-    %t11 = binary add nowrap i64 %t6, -4
-    %t12 = index i32 %x, %t11
-    %t13 = index i8 %t12, -12
-    %t14 = load v128 %t13
-    %t15 = vector paddd %t10, %t14
-    %t16 = binary add nowrap i64 %t6, -8
-    %t17 = cmp ge i64 %t16, 8
-    branch %t17, ^wide_loop_2, ^loop_exit_3
+    %t5 = phi v128 [^loop_preheader_1: %t4, ^wide_loop_2: %t11]
+    %t6 = phi i64 [^loop_preheader_1: %n, ^wide_loop_2: %t17]
+    %t7 = phi v128 [^loop_preheader_1: %t4, ^wide_loop_2: %t16]
+    %t8 = index i32 %x, %t6
+    %t9 = index i8 %t8, -12
+    %t10 = load v128 %t9
+    %t11 = vector paddd %t5, %t10
+    %t12 = binary add nowrap i64 %t6, -4
+    %t13 = index i32 %x, %t12
+    %t14 = index i8 %t13, -12
+    %t15 = load v128 %t14
+    %t16 = vector paddd %t7, %t15
+    %t17 = binary add nowrap i64 %t6, -8
+    %t18 = cmp ge i64 %t17, 8
+    branch %t18, ^wide_loop_2, ^loop_exit_3
 
   block ^loop_exit_3:
-    %t18 = vector pshufd %t15, 78
-    %t19 = vector paddd %t15, %t18
-    %t20 = vector pshufd %t19, 177
+    %t19 = vector paddd %t11, %t16
+    %t20 = vector pshufd %t19, 78
     %t21 = vector paddd %t19, %t20
-    %t22 = vector toi32 %t21
-    %t23 = cmp gt i64 %t16, 0
-    branch %t23, ^loop_preheader_4, ^done
+    %t22 = vector pshufd %t21, 177
+    %t23 = vector paddd %t21, %t22
+    %t24 = vector toi32 %t23
+    %t25 = cmp gt i64 %t17, 0
+    branch %t25, ^loop_preheader_4, ^done
 
   block ^loop_preheader_4:
-    %t24 = phi i32 [^entry: 0, ^loop_exit_3: %t22]
-    %t25 = phi i64 [^entry: %n, ^loop_exit_3: %t16]
+    %t26 = phi i32 [^entry: 0, ^loop_exit_3: %t24]
+    %t27 = phi i64 [^entry: %n, ^loop_exit_3: %t17]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_4: %t25, ^body: %next]
-    %s = phi i32 [^loop_preheader_4: %t24, ^body: %sum]
+    %i = phi i64 [^loop_preheader_4: %t27, ^body: %next]
+    %s = phi i32 [^loop_preheader_4: %t26, ^body: %sum]
     %p = index i32 %x, %i
     %v = load typed i32 %p
     %sum = binary add i32 %s, %v
@@ -380,8 +382,8 @@ function @sum_down(%x : ptr, %n : i64) -> i32 [no_inline=yes] {
     branch %c, ^body, ^done
 
   block ^done:
-    %t33 = phi i32 [^body: %sum, ^loop_exit_3: %t22]
-    return i32 %t33
+    %t35 = phi i32 [^body: %sum, ^loop_exit_3: %t24]
+    return i32 %t35
 }
 function @shift_up(%d : ptr, %n : i64) -> void [no_inline=yes] {
   block ^entry:

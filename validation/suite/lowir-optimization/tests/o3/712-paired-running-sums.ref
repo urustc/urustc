@@ -1,0 +1,172 @@
+global @narrow : obj<80x4> [storage=readonly, binding=internal] = {
+  i32 1
+  i32 -2
+  i32 3
+  i32 4
+  i32 2147483647
+  i32 6
+  i32 7
+  i32 8
+  i32 9
+  i32 10
+  i32 11
+  i32 12
+  i32 13
+  i32 14
+  i32 15
+  i32 16
+  i32 17
+  i32 18
+  i32 19
+  i32 20
+}
+global @wide : obj<72x8> [storage=readonly, binding=internal] = {
+  i64 1
+  i64 4294967295
+  i64 3
+  i64 -4
+  i64 5
+  i64 6
+  i64 7
+  i64 8
+  i64 9223372036854775807
+}
+
+function @sum_narrow(%data : ptr, %len : i64, %seed : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %t1 = cmp gt i64 %len, 0
+    %t2 = cmp uge i64 %len, 8
+    %t3 = binary and i64 %t1, %t2
+    branch %t3, ^loop_preheader_1, ^loop_preheader_4
+
+  block ^loop_preheader_1:
+    %t4 = binary add i64 %len, -8
+    %t5 = vector fromi32 %seed
+    %t6 = vector pzero
+    jump ^wide_loop_2
+
+  block ^wide_loop_2:
+    %t7 = phi v128 [^loop_preheader_1: %t5, ^wide_loop_2: %t12]
+    %t8 = phi i64 [^loop_preheader_1: 0, ^wide_loop_2: %t17]
+    %t9 = phi v128 [^loop_preheader_1: %t6, ^wide_loop_2: %t16]
+    %t10 = index i32 %data, %t8
+    %t11 = load v128 %t10
+    %t12 = vector paddd %t7, %t11
+    %t13 = binary add nowrap i64 %t8, 4
+    %t14 = index i32 %data, %t13
+    %t15 = load v128 %t14
+    %t16 = vector paddd %t9, %t15
+    %t17 = binary add nowrap i64 %t8, 8
+    %t18 = cmp le i64 %t17, %t4
+    branch %t18, ^wide_loop_2, ^loop_exit_3
+
+  block ^loop_exit_3:
+    %t19 = vector paddd %t12, %t16
+    %t20 = vector pshufd %t19, 78
+    %t21 = vector paddd %t19, %t20
+    %t22 = vector pshufd %t21, 177
+    %t23 = vector paddd %t21, %t22
+    %t24 = vector toi32 %t23
+    %t25 = cmp lt i64 %t17, %len
+    branch %t25, ^loop_preheader_4, ^done
+
+  block ^loop_preheader_4:
+    %t26 = phi i32 [^entry: %seed, ^loop_exit_3: %t24]
+    %t27 = phi i64 [^entry: 0, ^loop_exit_3: %t17]
+    jump ^loop
+
+  block ^loop:
+    %i = phi i64 [^loop_preheader_4: %t27, ^loop: %next]
+    %sum = phi i32 [^loop_preheader_4: %t26, ^loop: %added]
+    %at = index i32 %data, %i
+    %item = load typed i32 %at
+    %added = binary add i32 %sum, %item
+    %next = binary add nowrap i64 %i, 1
+    %more = cmp lt i64 %next, %len
+    branch %more, ^loop, ^done
+
+  block ^done:
+    %t35 = phi i32 [^loop: %added, ^loop_exit_3: %t24]
+    return i32 %t35
+}
+function @sum_wide(%data : ptr, %len : i64, %seed : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = cmp gt i64 %len, 0
+    %t2 = cmp uge i64 %len, 4
+    %t3 = binary and i64 %t1, %t2
+    branch %t3, ^loop_preheader_1, ^loop_preheader_4
+
+  block ^loop_preheader_1:
+    %t4 = binary add i64 %len, -4
+    %t5 = vector fromi64 %seed
+    %t6 = vector pzero
+    jump ^wide_loop_2
+
+  block ^wide_loop_2:
+    %t7 = phi v128 [^loop_preheader_1: %t5, ^wide_loop_2: %t12]
+    %t8 = phi i64 [^loop_preheader_1: 0, ^wide_loop_2: %t17]
+    %t9 = phi v128 [^loop_preheader_1: %t6, ^wide_loop_2: %t16]
+    %t10 = index i64 %data, %t8
+    %t11 = load v128 %t10
+    %t12 = vector paddq %t7, %t11
+    %t13 = binary add nowrap i64 %t8, 2
+    %t14 = index i64 %data, %t13
+    %t15 = load v128 %t14
+    %t16 = vector paddq %t9, %t15
+    %t17 = binary add nowrap i64 %t8, 4
+    %t18 = cmp le i64 %t17, %t4
+    branch %t18, ^wide_loop_2, ^loop_exit_3
+
+  block ^loop_exit_3:
+    %t19 = vector paddq %t12, %t16
+    %t20 = vector pshufd %t19, 78
+    %t21 = vector paddq %t19, %t20
+    %t22 = vector toi64 %t21
+    %t23 = cmp lt i64 %t17, %len
+    branch %t23, ^loop_preheader_4, ^done
+
+  block ^loop_preheader_4:
+    %t24 = phi i64 [^entry: %seed, ^loop_exit_3: %t22]
+    %t25 = phi i64 [^entry: 0, ^loop_exit_3: %t17]
+    jump ^loop
+
+  block ^loop:
+    %i = phi i64 [^loop_preheader_4: %t25, ^loop: %next]
+    %sum = phi i64 [^loop_preheader_4: %t24, ^loop: %added]
+    %at = index i64 %data, %i
+    %item = load typed i64 %at
+    %added = binary add i64 %sum, %item
+    %next = binary add nowrap i64 %i, 1
+    %more = cmp lt i64 %next, %len
+    branch %more, ^loop, ^done
+
+  block ^done:
+    %t33 = phi i64 [^loop: %added, ^loop_exit_3: %t22]
+    return i64 %t33
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %n = addr @narrow
+    %w = addr @wide
+    %a = call i32 @sum_narrow(%n, 16, 100)
+    %b = call i32 @sum_narrow(%n, 20, 0)
+    %c = call i32 @sum_narrow(%n, 1, 7)
+    %d = call i64 @sum_wide(%w, 8, 1000)
+    %e = call i64 @sum_wide(%w, 9, -1)
+    %t8 = cmp eq i32 %a, -2147483421
+    %a_bit = select i32 %t8, 1, 0
+    %t10 = cmp eq i32 %b, -2147483447
+    %b_bit = select i32 %t10, 2, 0
+    %t12 = cmp eq i32 %c, 8
+    %c_bit = select i32 %t12, 4, 0
+    %t14 = cmp eq i64 %d, 4294968321
+    %d_bit = select i32 %t14, 8, 0
+    %t16 = cmp eq i64 %e, -9223372032559808489
+    %e_bit = select i32 %t16, 16, 0
+    %ab = binary or i32 %a_bit, %b_bit
+    %cd = binary or i32 %c_bit, %d_bit
+    %abcd = binary or i32 %ab, %cd
+    %all = binary or i32 %e_bit, %abcd
+    %left = binary sub i32 31, %all
+    return i32 %left
+}

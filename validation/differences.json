@@ -227,8 +227,8 @@
     "test": "lowir-optimization/tests/o3/656-slot-cost.t",
     "path": "lowir-optimization/tests/regression/driver/o3/700-reference-forwarding-chain.ref",
     "before": "3c57843fae490a16b95b4326f9d87d25f7f3af9c",
-    "after": "bf35f9a3fded57b4024eb841e8787181db8b7c51",
-    "reason": "At O3 both 13-step loops inline the helper and keep the address-taken accumulator in a phi. The 25-step loops still call their combined helper. All four sums agree with the scalar calculation. Batch 106: jump threading after the loop passes drops the rotated guard from the wide-loop entry tests and folds the empty preheaders into those branches."
+    "after": "ec653d9a5475f0af6f2574e421855bb1b12503c7",
+    "reason": "At O3 both 13-step loops inline the helper and keep the address-taken accumulator in a phi. The 25-step loops still call their combined helper. All four sums agree with the scalar calculation. Batch 106: jump threading after the loop passes drops the rotated guard from the wide-loop entry tests and folds the empty preheaders into those branches. An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. The sum over the transformed elements gains a wide phi and one addition after its loop."
   },
   {
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
@@ -241,8 +241,8 @@
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
     "path": "lowir-optimization/tests/regression/o3/500-store-motion.ref",
     "before": "f75e187b4272e2a2d320193d3ceb3b1f4012038b",
-    "after": "533044628990d074020938f4dbe22d753cda53c3",
-    "reason": "At O3 conditional-latch loop rotation splits the exit-before-store backedge so every body pass reaches the store before either exit, enabling safe store motion to the loop exit with identical observed results."
+    "after": "d9e66b54624c3d0a9903d1ab1936fade2f6bac3e",
+    "reason": "At O3 conditional-latch loop rotation splits the exit-before-store backedge so every body pass reaches the store before either exit, enabling safe store motion to the loop exit with identical observed results. An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. Three sums gain a wide phi and one addition after their loops."
   },
   {
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
@@ -255,8 +255,8 @@
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
     "path": "lowir-optimization/tests/regression/o3/500-unswitch-loops.ref",
     "before": "58a0619562932b076ab64065b274246cefb5999c",
-    "after": "c402505fb3fa62173eecaf8a44f873d24f3d28d4",
-    "reason": "At O3 conditional-latch loop rotation rotates the guarded latch in @keep_exit_test, exposing the loop-invariant flag for unswitching and vectorization while preserving the early exit and return value. Batch 106: jump threading after the loop passes drops the rotated guard from the three wide-loop entry tests, which branch on the width compare alone."
+    "after": "1c46ad47df7e85b0f946c20e79f391fd79098fe3",
+    "reason": "At O3 conditional-latch loop rotation rotates the guarded latch in @keep_exit_test, exposing the loop-invariant flag for unswitching and vectorization while preserving the early exit and return value. Batch 106: jump threading after the loop passes drops the rotated guard from the three wide-loop entry tests, which branch on the width compare alone. An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. The sums in two copies of the unswitched loops gain a wide phi and one addition after them."
   },
   {
     "test": "lowir-optimization/tests/o3/688-rotate-cond-latch-and-exit-step-sink.t",
@@ -290,8 +290,8 @@
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
     "path": "lowir-optimization/tests/regression/o3/500-many-loops.ref",
     "before": "0211cac82b4ffeeeca630605f656abfd51054a74",
-    "after": "f5e3c200fa220e7bba8759302c55dc9c00e60f6b",
-    "reason": "At O3 jump threading runs again after the loop passes. The first `n > 0` guard decides the same guard in front of each later loop: an empty range leaves for the end at once, each loop is entered from the one before it without the guard, and the per-loop setup is copied onto the two edges that reach it. 28 fewer conditional branches; the vector loops are unchanged."
+    "after": "763941c596a9aeef63c9a73c1760c758ac5f6045",
+    "reason": "At O3 jump threading runs again after the loop passes. The first `n > 0` guard decides the same guard in front of each later loop: an empty range leaves for the end at once, each loop is entered from the one before it without the guard, and the per-loop setup is copied onto the two edges that reach it. 28 fewer conditional branches; the vector loops are unchanged. An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. The thirty-six sums over two copies gain a wide phi each and meet once after their loops."
   },
   {
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
@@ -353,15 +353,15 @@
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
     "path": "lowir-optimization/tests/regression/o3/500-vectorize-paired-rounds.ref",
     "before": "6f1add9de0341fa0666f4a26e8ffeb149b0d96d7",
-    "after": "0e7f8c28a05289d5799f17b09f27e52632247b15",
-    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+    "after": "6c19f101be0b20ad63e29fcdfe9bec88876edfee",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone. An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. The sum in the order of its passes gains a wide phi. The loops without a sum are unchanged."
   },
   {
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
     "path": "lowir-optimization/tests/regression/o3/500-vectorize-sum-in-its-lanes.ref",
     "before": "e3ece94430c99e313d922f344d153fd337bf40b9",
-    "after": "0bafcdf5b3e6c8feb416461b4eebf0c0378ef691",
-    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone."
+    "after": "1df969099394da0a5e0afd0c2c2e5eaf0b864b18",
+    "reason": "At O3 jump threading runs again after the loop passes. The wide-loop entry test is reached only on the true edge of the rotated loop guard, so the guard is no longer anded into it and the entry branches on the width compare alone. An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. The sum over two copies gains a wide phi. Its lanes stay the first operand of each addition."
   },
   {
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
@@ -600,5 +600,33 @@
     "before": "770ff65d35dad69001e614ffd911e38af5ad4dd0",
     "after": "3c8e675f7d49e01957a114c9c42247c45f24e78e",
     "reason": "Neighbouring stores that hold the next bits of one value, low part at the low address, are one store of those bits. In `@main` the four `u8` literals 3, 4, 0 and 5 that fill the slot are one `store u32 83887107`."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/712-paired-running-sums.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-backward.ref",
+    "before": "cb317dd356c62194b0f686788c22359d0bbcbd6e",
+    "after": "751c07ca927a8f6e7237dd9b120672c16ea5ff31",
+    "reason": "An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. The sum of the loop that walks down gains a wide phi. The order of its accesses is unchanged."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/712-paired-running-sums.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-live-outs.ref",
+    "before": "99bce1a1eae799072d6ee40b627e9cb4b47d5cff",
+    "after": "9913df6d06f29182024eac6f36e446801d05095e",
+    "reason": "An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. Three sums that later code reads gain a wide phi. Their lanes still give the value to the code after the loop."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/712-paired-running-sums.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-memory-sums.ref",
+    "before": "ee125cb95ab57ecb7f8377178c4fb3f7a191b1bd",
+    "after": "9a9dd6ac943632a83b009da7538386c934dd93e5",
+    "reason": "An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. Both sums kept at an invariant address start their second chain from zero and are stored once after the loop."
+  },
+  {
+    "test": "lowir-optimization/tests/o3/712-paired-running-sums.t",
+    "path": "lowir-optimization/tests/regression/o3/500-vectorize-reductions.ref",
+    "before": "322209c7c33ea3bad5ae04328b066ba9444a0b2e",
+    "after": "2adb702ad66bd052eb9f2d70d903c0846d80c0d3",
+    "reason": "An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. Six of the additions gain a wide phi. The other reductions keep one."
   }
 ]

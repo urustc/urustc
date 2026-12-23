@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# One wide phi for each running sum, and one seed between them.
+count(/phi v128/) == 2 in @sum_narrow
+count(/vector fromi32 %seed/) == 1 in @sum_narrow
+count(/phi v128/) == 2 in @sum_wide
+count(/vector fromi64 %seed/) == 1 in @sum_wide

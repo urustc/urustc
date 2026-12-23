@@ -13,36 +13,38 @@ function @sum_second(%x : ptr, %n : i64) -> i32 [no_inline=yes] {
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t5 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t13]
-    %t6 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t14]
-    %t7 = index i32 %x, %t6
-    %t8 = load v128 %t7
-    %t9 = vector paddd %t5, %t8
-    %t10 = binary add nowrap i64 %t6, 4
-    %t11 = index i32 %x, %t10
-    %t12 = load v128 %t11
-    %t13 = vector paddd %t9, %t12
-    %t14 = binary add nowrap i64 %t6, 8
-    %t15 = cmp le i64 %t14, %t3
-    branch %t15, ^wide_loop_3, ^loop_exit_4
+    %t5 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t10]
+    %t6 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t15]
+    %t7 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t14]
+    %t8 = index i32 %x, %t6
+    %t9 = load v128 %t8
+    %t10 = vector paddd %t5, %t9
+    %t11 = binary add nowrap i64 %t6, 4
+    %t12 = index i32 %x, %t11
+    %t13 = load v128 %t12
+    %t14 = vector paddd %t7, %t13
+    %t15 = binary add nowrap i64 %t6, 8
+    %t16 = cmp le i64 %t15, %t3
+    branch %t16, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t16 = vector pshufd %t13, 78
-    %t17 = vector paddd %t13, %t16
-    %t18 = vector pshufd %t17, 177
+    %t17 = vector paddd %t10, %t14
+    %t18 = vector pshufd %t17, 78
     %t19 = vector paddd %t17, %t18
-    %t20 = vector toi32 %t19
-    %t21 = cmp lt i64 %t14, %n
-    branch %t21, ^loop_preheader_5, ^done
+    %t20 = vector pshufd %t19, 177
+    %t21 = vector paddd %t19, %t20
+    %t22 = vector toi32 %t21
+    %t23 = cmp lt i64 %t15, %n
+    branch %t23, ^loop_preheader_5, ^done
 
   block ^loop_preheader_5:
-    %t22 = phi i32 [^loop_preheader_1: 0, ^loop_exit_4: %t20]
-    %t23 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t14]
+    %t24 = phi i32 [^loop_preheader_1: 0, ^loop_exit_4: %t22]
+    %t25 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t15]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_5: %t23, ^body: %next]
-    %s = phi i32 [^loop_preheader_5: %t22, ^body: %sum]
+    %i = phi i64 [^loop_preheader_5: %t25, ^body: %next]
+    %s = phi i32 [^loop_preheader_5: %t24, ^body: %sum]
     %p = index i32 %x, %i
     %v = load typed i32 %p
     %sum = binary add i32 %s, %v
@@ -51,7 +53,7 @@ function @sum_second(%x : ptr, %n : i64) -> i32 [no_inline=yes] {
     branch %c, ^body, ^done
 
   block ^done:
-    %out = phi i32 [^entry: 0, ^body: %sum, ^loop_exit_4: %t20]
+    %out = phi i32 [^entry: 0, ^body: %sum, ^loop_exit_4: %t22]
     return i32 %out
 }
 function @difference(%x : ptr, %n : i64) -> i32 [no_inline=yes] {

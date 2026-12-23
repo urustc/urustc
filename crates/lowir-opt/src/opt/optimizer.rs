@@ -1,3 +1,4 @@
+use super::target_model_h::{Target, has_gnu_sincos, splits_integer_reductions};
 use super::telemetry_h::{Counter, Milliseconds};
 use crate::compat::byte_string::ByteString;
 
@@ -25,6 +26,12 @@ pub struct OptimizerOptions {
     pub has_gnu_sincos: bool,
 }
 impl OptimizerOptions {
+    /// Take what the target decides, so that a program compiles alike from
+    /// memory and from its text.
+    pub fn configure_target(&mut self, target: Target) {
+        self.has_gnu_sincos = has_gnu_sincos(target);
+        self.split_integer_reductions = splits_integer_reductions(target);
+    }
     /// Apply the final optimization level only after processing any overrides.
     pub fn configure_function_merging(&mut self, explicit: Option<bool>) {
         self.merge_functions = explicit.unwrap_or(self.level >= 2);

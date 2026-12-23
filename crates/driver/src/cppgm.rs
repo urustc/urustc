@@ -1239,7 +1239,7 @@ pub fn run_emit_lowir_mode(
     let stats = consume_stats_flag(&mut args);
     let validate = consume_flag(&mut args, b"--validate");
     let mut invocation = parse_source_output_invocation(&args, true)?;
-    invocation.optimizer.has_gnu_sincos = target_model_h::has_gnu_sincos(invocation.target);
+    invocation.optimizer.configure_target(invocation.target);
     if invocation.debug_level && ends_with(invocation.outfile.as_bytes(), b".lowir") {
         return emit_debug_lowir(&given, validate, cin, cout, cerr);
     }

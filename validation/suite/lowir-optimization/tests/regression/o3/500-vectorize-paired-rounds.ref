@@ -80,34 +80,36 @@ function @sum_of_words(%x : ptr, %n : i64) -> i64 [no_inline=yes] {
     jump ^wide_loop_3
 
   block ^wide_loop_3:
-    %t5 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t13]
-    %t6 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t14]
-    %t7 = index i64 %x, %t6
-    %t8 = load v128 %t7
-    %t9 = vector paddq %t5, %t8
-    %t10 = binary add nowrap i64 %t6, 2
-    %t11 = index i64 %x, %t10
-    %t12 = load v128 %t11
-    %t13 = vector paddq %t9, %t12
-    %t14 = binary add nowrap i64 %t6, 4
-    %t15 = cmp le i64 %t14, %t3
-    branch %t15, ^wide_loop_3, ^loop_exit_4
+    %t5 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t10]
+    %t6 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t15]
+    %t7 = phi v128 [^loop_preheader_2: %t4, ^wide_loop_3: %t14]
+    %t8 = index i64 %x, %t6
+    %t9 = load v128 %t8
+    %t10 = vector paddq %t5, %t9
+    %t11 = binary add nowrap i64 %t6, 2
+    %t12 = index i64 %x, %t11
+    %t13 = load v128 %t12
+    %t14 = vector paddq %t7, %t13
+    %t15 = binary add nowrap i64 %t6, 4
+    %t16 = cmp le i64 %t15, %t3
+    branch %t16, ^wide_loop_3, ^loop_exit_4
 
   block ^loop_exit_4:
-    %t16 = vector pshufd %t13, 78
-    %t17 = vector paddq %t13, %t16
-    %t18 = vector toi64 %t17
-    %t19 = cmp lt i64 %t14, %n
-    branch %t19, ^loop_preheader_5, ^done
+    %t17 = vector paddq %t10, %t14
+    %t18 = vector pshufd %t17, 78
+    %t19 = vector paddq %t17, %t18
+    %t20 = vector toi64 %t19
+    %t21 = cmp lt i64 %t15, %n
+    branch %t21, ^loop_preheader_5, ^done
 
   block ^loop_preheader_5:
-    %t20 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t18]
-    %t21 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t14]
+    %t22 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t20]
+    %t23 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t15]
     jump ^body
 
   block ^body:
-    %i = phi i64 [^loop_preheader_5: %t21, ^body: %next]
-    %s = phi i64 [^loop_preheader_5: %t20, ^body: %sum]
+    %i = phi i64 [^loop_preheader_5: %t23, ^body: %next]
+    %s = phi i64 [^loop_preheader_5: %t22, ^body: %sum]
     %p = index i64 %x, %i
     %v = load typed i64 %p
     %sum = binary add i64 %s, %v
@@ -116,7 +118,7 @@ function @sum_of_words(%x : ptr, %n : i64) -> i64 [no_inline=yes] {
     branch %c, ^body, ^done
 
   block ^done:
-    %out = phi i64 [^entry: 0, ^body: %sum, ^loop_exit_4: %t18]
+    %out = phi i64 [^entry: 0, ^body: %sum, ^loop_exit_4: %t20]
     return i64 %out
 }
 function @four_lanes(%d : ptr, %x : ptr, %n : i64) -> void [no_inline=yes] {
