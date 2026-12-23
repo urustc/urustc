@@ -336,6 +336,8 @@ fn encoded(
         depths: Default::default(),
         fn_flags: FxMap::default(),
         inheriting: lowered.inheriting,
+        marks: lowered.coherence,
+        overflows: lowered.link.checks,
         inline_refused: FxMap::default(),
         memo: FxMap::default(),
         erase: false,
@@ -1280,6 +1282,10 @@ struct Encoder<'a> {
     inline_refused: FxMap<u32, Refused>,
     /// [`Lowered::inheriting`].
     inheriting: Option<&'a FxMap<(u32, u32), ()>>,
+    /// [`Lowered::coherence`].
+    marks: Option<&'a FxMap<u32, u8>>,
+    /// Whether the crate checks integer operations for overflow.
+    overflows: bool,
     /// The encoded types, by type and whether body regions were erased.
     memo: FxMap<(TyId, bool), u32>,
     /// Whether a template's types are encoded: its body's own regions
@@ -1631,7 +1637,7 @@ impl Encoder<'_> {
                 w.u8(flags | mode);
                 if sited != 0 {
                     let d = k.defs[def as usize];
-                    let site = self.located(d.file, d.node);
+                    let site = self.located(d.file, d.node, true);
                     let (file, line, column) =
                         site.ok_or("unplaced functions in crate metadata")?;
                     w.u32(file);
@@ -1932,6 +1938,18 @@ impl Encoder<'_> {
         };
         let file = record.source.0;
         let promoted = |node: u32| t.promoted.contains_key(&crate::names::node_key(file, node));
+        let (inherits, ended) = match record.closure {
+            NONE => {
+                let marks = self.marks.and_then(|marks| marks.get(&record.def));
+                (marks.is_some_and(|m| m & super::HEAD_INHERITS != 0), NONE)
+            }
+            closure => {
+                let rec = &self.typed.closures.recs[closure as usize];
+                let generated = self.typed.types.closures[closure as usize].generated;
+                let ended = generated.map_or(NONE, |_| record.source.1);
+                (self.inherits(rec.file, rec.node), ended)
+            }
+        };
         let view = super::template::BodyView {
             body: at as u32,
             file,
@@ -1947,6 +1965,8 @@ impl Encoder<'_> {
             first_stmt: stmts.start as u32,
             promoted: &promoted,
             view_binds: &b.view_binds,
+            overflows: self.overflows || inherits,
+            ended,
         };
         super::template::write(w, &view, self)
     }
@@ -2787,16 +2807,15 @@ impl Encoder<'_> {
         Ok(fields)
     }
 
-    /// The site file, line and column of the call or definition at `node`
-    /// of `file`.
-    fn located(&mut self, file: u32, node: u32) -> Option<(u32, u32, u32)> {
+    /// The site file, line and column of the `call` (else the check or
+    /// definition) at `node` of `file`.
+    fn located(&mut self, file: u32, node: u32, call: bool) -> Option<(u32, u32, u32)> {
         let k = self.k;
-        let unit = k.files.get(file as usize)?;
+        k.files.get(file as usize)?;
         let node = crate::syntax::NodeId::from_index(node);
-        let offset = crate::expand::location::call_offset(&unit.ast, &unit.text, node);
+        let mut lines = self.lines.borrow_mut();
         let (path, line, column) =
-            self.expansion
-                .caller_location(k, file, offset, &mut self.lines.borrow_mut());
+            (self.expansion).caller_location(k, (file, node), call, &mut lines);
         let index = match self.site_file_index.get(path) {
             Some(&index) => index,
             None => {
@@ -3379,7 +3398,14 @@ impl super::template::Encode for Encoder<'_> {
         {
             return None;
         }
-        self.located(file, node)
+        self.located(file, node, true)
+    }
+
+    fn check_site(&mut self, file: u32, node: u32) -> Option<(u32, u32, u32)> {
+        match self.whole {
+            true => self.located(file, node, false),
+            false => None,
+        }
     }
 
     fn text(&mut self, file: u32, lit: u32) -> Result<Vec<u8>, Refused> {

@@ -485,16 +485,12 @@ impl Lower<'_> {
                 .get(site.file as usize)?;
             return Some((path.to_string(), site.line, site.column));
         }
-        let unit = self.k.files.get(file as usize)?;
+        self.k.files.get(file as usize)?;
         let node = crate::syntax::NodeId::from_index(node);
-        let offset = match call {
-            true => crate::expand::location::call_offset(&unit.ast, &unit.text, node),
-            false => unit.ast.node(node).span.lo,
-        };
         let (path, line, column) =
             sites
                 .expansion
-                .caller_location(self.k, file, offset, &mut self.lines);
+                .caller_location(self.k, (file, node), call, &mut self.lines);
         Some((path.to_owned(), line, column))
     }
 }

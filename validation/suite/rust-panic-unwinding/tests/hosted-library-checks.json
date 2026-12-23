@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-checks/bins.rs": "884d33ebef5cee8be0ecd58c9669913b56f416b8f068145416259d94fdde3a03",
+    "spec/hosted-library-checks/main.rs": "3503368cf5d07d12fd9367b6a4095778c173e1bcb5a02cf5e56c321bea5d8716"
+  },
+  "guests": [
+    {
+      "name": "bins",
+      "edition": "2024",
+      "source": "spec/hosted-library-checks/bins.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-checks/main.rs"
+    }
+  ],
+  "stdout": "count: 5\nfailed at 11:9\nno bin: caught \"index out of bounds: the len is 2 but the index is 2\"\nshare: 75\nfailed at 15:9\nno whole: caught \"attempt to divide by zero\"\nfewer: 0\nfailed at 19:13\ntoo few: caught \"attempt to subtract with overflow\"\nscaled: 40\nfailed at 23:20\ntoo far: caught \"attempt to shift left with overflow\"\nmean: 3\nfailed at 36:5\nno mean: caught \"attempt to divide by zero\"\nfailed at 40:12\nno last: caught \"attempt to subtract with overflow\"\n"
+}

@@ -1501,6 +1501,11 @@ impl Ast {
         &self.nodes[id.index() as usize]
     }
 
+    /// Node `id`, if there is one.
+    pub fn get(&self, id: NodeId) -> Option<&Node> {
+        self.nodes.get(id.index() as usize)
+    }
+
     /// Overwrites node `id` (an expanded invocation's slot takes its
     /// output's root).
     pub fn set_node(&mut self, id: NodeId, node: Node) {

@@ -660,7 +660,8 @@ pub struct Template {
     /// The statement nodes of its promoted borrows, keyed in the client
     /// by the body's source file.
     pub promoted: Vec<u32>,
-    /// Its call sites that may pass a caller location, by node.
+    /// Its call sites that may pass a caller location and its checks, by
+    /// node.
     pub sites: Vec<Site>,
     /// A closure body's closure in the client (metadata version 26), or
     /// [`crate::names::NONE`].
@@ -670,8 +671,8 @@ pub struct Template {
     pub view_binds: Vec<ViewBind>,
 }
 
-/// An imported template's call site that may pass a caller location:
-/// its statement node, its path's index in its provider's files
+/// An imported template's site that passes a location (a call that may
+/// pass a caller's, a check that may fail): its statement node, its path's index in its provider's files
 /// section, its 1-based line and column.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Site {
@@ -684,6 +685,10 @@ pub struct Site {
 /// The first source file number of an imported body: each has its own,
 /// which names no client file (its nodes are its provider's).
 pub const IMPORTED_FILE: u32 = 1 << 30;
+
+/// The node of an imported body itself, which is no statement's: a node
+/// is numbered after its parts.
+pub const IMPORTED_NODE: u32 = 0;
 
 impl Bodies {
     /// The bodies later phases plan and lower: those before the
@@ -753,7 +758,7 @@ impl Bodies {
             kind,
             def: t.def,
             result: t.result,
-            source: (file, 0),
+            source: (file, IMPORTED_NODE),
             locals: self.locals.len() as u32,
             values: self.values.len() as u32,
             stmts,

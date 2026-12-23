@@ -4,7 +4,7 @@
 //! syntax (rustc's `expansion_cause`), its requested path, its 1-based
 //! line and its 1-based column in characters.
 
-use super::State;
+use super::{INHERIT, State, syntax_context};
 use crate::names::{Crate, FxMap};
 use crate::syntax::{Ast, Kind, NodeId};
 
@@ -12,24 +12,34 @@ use crate::syntax::{Ast, Kind, NodeId};
 #[derive(Default)]
 pub struct Lines(FxMap<u32, Vec<u32>>);
 
-/// The offset a call expression's location names: a method call's
-/// name (rustc's `fn_span`), an overloaded index's opening bracket
-/// (rustc's `brackets_span`: `v[i]` and `t[i] = x` name the `[`), else
-/// the expression's start. `text` is the unit's text.
-pub fn call_offset(ast: &Ast, text: &str, node: NodeId) -> u32 {
+/// What a location of the expression at `node` is found by: the offset it
+/// names, and that of the token which makes the expression what it is. A
+/// `call` names a method's name (rustc's `fn_span`) and an overloaded
+/// index's opening bracket (rustc's `brackets_span`: `v[i]` and `t[i] = x`
+/// name the `[`). Anything else names its start.
+fn site(ast: &Ast, text: &str, node: NodeId, call: bool) -> (u32, u32) {
     let n = ast.node(node);
-    match n.kind {
-        Kind::MethodCall(id) => ast.method(id).name.lo,
-        Kind::GenericMethodCall { method, .. } => ast.node(method).span.lo,
-        Kind::Index { value, .. } => {
-            let from = ast.node(value).span.hi;
-            text.as_bytes()
-                .get(from as usize..n.span.hi as usize)
-                .and_then(|between| between.iter().position(|&b| b == b'['))
-                .map_or(n.span.lo, |at| from + at as u32)
+    // The token after `operand`: the operator, `(` or `[`.
+    let after = |operand: NodeId| {
+        let from = ast.node(operand).span.hi;
+        let rest = text.as_bytes().get(from as usize..n.span.hi as usize);
+        let space = rest.and_then(|rest| rest.iter().position(|b| !b.is_ascii_whitespace()));
+        from + space.unwrap_or(0) as u32
+    };
+    let own = match n.kind {
+        Kind::MethodCall(id) if call => return (ast.method(id).name.lo, n.span.hi - 1),
+        Kind::GenericMethodCall { method, .. } if call => {
+            return (ast.node(method).span.lo, n.span.hi - 1);
         }
+        Kind::Index { value, .. } => {
+            let bracket = after(value);
+            return (if call { bracket } else { n.span.lo }, bracket);
+        }
+        Kind::Binary { left, .. } => after(left),
+        Kind::Call { callee, .. } => after(callee),
         _ => n.span.lo,
-    }
+    };
+    (n.span.lo, own)
 }
 
 impl State {
@@ -39,16 +49,17 @@ impl State {
         offset < self.files[file as usize].src_len
     }
 
-    /// The caller location of the syntax at `offset` of unit `file`:
-    /// its cause's requested path, line and column.
+    /// The caller location of the `call` (else the check or definition) at
+    /// `node` of unit `file`: its cause's requested path, line and column.
     pub fn caller_location<'s>(
         &'s self,
         k: &Crate,
-        file: u32,
-        offset: u32,
+        (file, node): (u32, NodeId),
+        call: bool,
         lines: &mut Lines,
     ) -> (&'s str, u32, u32) {
-        let (cause_file, cause_lo) = self.cause_site(file, offset);
+        let unit = &k.files[file as usize];
+        let (cause_file, cause_lo) = self.cause_of(&unit.ast, &unit.text, (file, node), call);
         let (physical, offset) = self.physical(cause_file, cause_lo);
         let (line, column) = self.position(k, physical, offset, lines);
         (
@@ -56,6 +67,43 @@ impl State {
             line,
             column,
         )
+    }
+
+    /// The cause of the expression at `node` of unit `file`. An operand a
+    /// macro got from its call does not make the expression the call's:
+    /// `$a / $b` is the macro's by its operator. The parentheses around an
+    /// expression are part of it if they were written with it.
+    fn cause_of(
+        &self,
+        ast: &Ast,
+        text: &str,
+        (file, node): (u32, NodeId),
+        call: bool,
+    ) -> (u32, u32) {
+        let context = |at: u32| match syntax_context(&self.files, file, at) {
+            INHERIT => 0,
+            context => context,
+        };
+        let (start, own) = site(ast, text, node, call);
+        let mut at = start;
+        let mut found = context(start);
+        if own != start && found == 0 {
+            (at, found) = match context(own) {
+                0 => (start, 0),
+                context => (own, context),
+            };
+        }
+        // A group is numbered right after what it holds.
+        let mut inner = node;
+        while start == ast.node(node).span.lo
+            && let Some(outer) = ast.get(NodeId::from_index(inner.index() + 1))
+            && outer.kind == Kind::Group(inner)
+            && context(outer.span.lo) == found
+        {
+            at = outer.span.lo;
+            inner = NodeId::from_index(inner.index() + 1);
+        }
+        self.cause_site(file, at)
     }
 
     /// The line and column of `offset` in physical file `physical`.

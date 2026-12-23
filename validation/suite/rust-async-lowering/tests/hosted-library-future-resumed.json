@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-future-resumed/main.rs": "4b1e910a5d9e3ccd8cfaf913ae339e193abd2967b3bea7c988487d3e71518a31",
+    "spec/hosted-library-future-resumed/steps.rs": "27ec94c00c59e4c9b5e2eaec3d930c62c449126d0e8f83e3c139dfa5e95a082c"
+  },
+  "guests": [
+    {
+      "name": "steps",
+      "edition": "2024",
+      "source": "spec/hosted-library-future-resumed/steps.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-future-resumed/main.rs"
+    }
+  ],
+  "stdout": "doubled: 42\n`async fn` resumed after completion at 3:74\ndoubled: caught\npicked: 5\n`async fn` resumed after completion at 8:5\npicked: caught\nindex out of bounds: the len is 2 but the index is 2 at 8:24\nnothing: caught\n`async fn` resumed after panicking at 8:5\nnothing: caught\n"
+}

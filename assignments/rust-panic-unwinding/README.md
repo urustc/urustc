@@ -50,6 +50,13 @@ destruction or a replacement still needs storing, complete that work
 before resuming. Protect a boundary that must terminate unwinding even
 when there are no local destructors.
 
+When [a library's check fails](../../validation/suite/rust-panic-unwinding/tests/spec/hosted-library-checks/main.rs)
+in a generic body that the client compiles, the panic still names the
+place in the library. Publish the place of each check with the body. It is
+the start of the expression, including any parentheses around it. An
+operation that a macro builds from its arguments, such as `$sum / $count`,
+is at the macro's call.
+
 In [the slice copy example](../../validation/suite/rust-panic-unwinding/tests/spec/hosted-copy-cleanup/main.rs),
 a length mismatch panics before the copy and a callback can panic after
 it. The memory routine itself cannot unwind. Preserve cleanup for the

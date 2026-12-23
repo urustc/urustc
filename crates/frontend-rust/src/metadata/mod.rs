@@ -176,7 +176,8 @@
 //! function that tracks its caller (`#[track_caller]`, or an impl member
 //! of a tracked trait member); a body template lists its call sites that
 //! may pass a caller location (a tracked callee's, a trait member's and
-//! `caller_location`'s), each with its path in the files section, its
+//! `caller_location`'s) and its checks that may fail (an index's, an
+//! integer operation's), each with its path in the files section, its
 //! line and its column.
 //!
 //! Version 34: a function's mode byte has bit 5 ([`TARGET_FEATURES`])

@@ -286,6 +286,9 @@ pub trait Encode {
     /// `node` of source file `file` that may pass a caller location, or
     /// `None` (version 19).
     fn site(&mut self, file: u32, callee: u32, node: u32) -> Option<(u32, u32, u32)>;
+    /// The location of the check at `node` of source file `file`, whose
+    /// failure panics there.
+    fn check_site(&mut self, file: u32, node: u32) -> Option<(u32, u32, u32)>;
     /// The bytes of string literal `lit` of source file `file`, a C
     /// string's with its terminator (version 24).
     fn text(&mut self, file: u32, lit: u32) -> Result<Vec<u8>, Refused>;
@@ -357,6 +360,40 @@ pub struct BodyView<'a> {
     pub promoted: &'a dyn Fn(u32) -> bool,
     /// The crate's guard binding views the statements index.
     pub view_binds: &'a [ViewBind],
+    /// Whether a client's instance may check integer operations for
+    /// overflow: the crate does, or the body does as its client.
+    pub overflows: bool,
+    /// The node a generated body panics at when it is resumed after its
+    /// end, or [`NONE`].
+    pub ended: u32,
+}
+
+impl BodyView<'_> {
+    /// Whether evaluating `rvalue` may fail a check: an integer division,
+    /// and an operation that may overflow.
+    fn checks(&self, rvalue: Rvalue) -> bool {
+        use crate::syntax::BinOp;
+        use crate::types::ty::as_int;
+        let ty = |v: u32| self.values.get(v as usize).map_or(NONE, |v| v.ty);
+        match rvalue {
+            Rvalue::Binary { op, left, .. } => {
+                let fails = match op {
+                    BinOp::Div | BinOp::Rem => true,
+                    BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl | BinOp::Shr => {
+                        self.overflows
+                    }
+                    _ => false,
+                };
+                fails && as_int(ty(left)).is_some()
+            }
+            Rvalue::Unary {
+                negate: true,
+                literal: false,
+                operand,
+            } => self.overflows && as_int(ty(operand)).is_some_and(|i| i.is_signed()),
+            _ => false,
+        }
+    }
 }
 
 /// Writes body `b` as a template.
@@ -540,22 +577,35 @@ fn view_range(b: &BodyView<'_>) -> std::ops::Range<usize> {
     }
 }
 
-/// The call sites of body `b` that may pass a caller location, by node.
+/// The sites of body `b` that pass a location, by node: its calls that may
+/// pass a caller location and its checks that may fail.
 fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
     let mut sites = Vec::new();
+    let rvalue = |v: u32| b.values.get(v as usize).map(|v| v.rvalue);
     for s in b.stmts {
-        let StmtKind::Value(v) = s.kind else {
-            continue;
+        let site = match s.kind {
+            StmtKind::Value(v) => match rvalue(v) {
+                Some(Rvalue::Call { callee, .. }) => match rvalue(callee) {
+                    Some(Rvalue::Function(def)) => e.site(b.file, def, s.source),
+                    _ => None,
+                },
+                Some(value) if b.checks(value) => e.check_site(b.file, s.source),
+                _ => None,
+            },
+            // An index checks its bound.
+            StmtKind::Project(p) => (b.projections.get(p as usize))
+                .filter(|p| p.kind.operands().next().is_some())
+                .and_then(|_| e.check_site(b.file, s.source)),
+            _ => None,
         };
-        let Some(Rvalue::Call { callee, .. }) = b.values.get(v as usize).map(|v| v.rvalue) else {
-            continue;
-        };
-        let Some(Rvalue::Function(def)) = b.values.get(callee as usize).map(|v| v.rvalue) else {
-            continue;
-        };
-        if let Some((file, line, column)) = e.site(b.file, def, s.source) {
+        if let Some((file, line, column)) = site {
             sites.push([s.source, file, line, column]);
         }
+    }
+    if b.ended != NONE
+        && let Some((file, line, column)) = e.check_site(b.file, b.ended)
+    {
+        sites.push([crate::bodies::IMPORTED_NODE, file, line, column]);
     }
     sites.sort_unstable_by_key(|site| site[0]);
     sites.dedup_by_key(|site| site[0]);

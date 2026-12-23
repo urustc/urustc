@@ -109,11 +109,7 @@ impl Encoder<'_> {
             true => Generated::flavor(shape.generated),
             false => crate::types::generated::ASYNC_CLOSURE,
         };
-        let node = crate::syntax::NodeId::from_index(rec.node);
-        let inherits = self.inheriting.is_some_and(|marked| {
-            let source = self.k.files.get(rec.file as usize);
-            source.is_some_and(|s| marked.contains_key(&(rec.file, s.ast.node(node).span.lo)))
-        });
+        let inherits = self.inherits(rec.file, rec.node);
         w.u8(flavor
             | (u8::from(rec.of_fn) * crate::types::generated::FUNCTION_BODY)
             | (u8::from(inherits) * crate::types::generated::INHERITS));
@@ -132,5 +128,15 @@ impl Encoder<'_> {
             held.iter().for_each(|&t| w.u32(t));
         }
         self.body_template(w, t, at)
+    }
+
+    /// Whether the closure at `node` of `file` checks overflow as its
+    /// client does.
+    pub(super) fn inherits(&self, file: u32, node: u32) -> bool {
+        let node = crate::syntax::NodeId::from_index(node);
+        self.inheriting.is_some_and(|marked| {
+            let source = self.k.files.get(file as usize);
+            source.is_some_and(|s| marked.contains_key(&(file, s.ast.node(node).span.lo)))
+        })
     }
 }
