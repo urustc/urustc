@@ -242,6 +242,9 @@ const parameters are fine. A generic wrapper can still need to call a
 field's own `clone` even when the field implements `Copy`. The
 [slice example](../../validation/suite/rust-language-hooks/tests/spec/hosted-trivial-clone-derive/main.rs)
 counts those calls both directly and inside a wrapper.
+The [marked types](../../validation/suite/rust-language-hooks/tests/spec/hosted-marked-clones/main.rs)
+include a union, and an item whose `Copy` was derived by an earlier
+attribute than its `Clone`.
 
 `option_env!` gets its result
 from the compilation's source provider and constructs the canonical

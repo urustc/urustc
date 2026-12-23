@@ -733,11 +733,11 @@ impl Collector {
         Ok(())
     }
 
-    /// Records struct, enum or variant `def` under attributed node `outer`
-    /// if it is a `no_core` crate's language item (expansion only): the
-    /// language-item path heads `format_args!` spells name a struct, the
-    /// `?` operator's protocol the `Continue` and `Break` variants, a
-    /// coroutine's `CoroutineState`.
+    /// Records struct, enum, variant or trait `def` under attributed node
+    /// `outer` if it is a `no_core` crate's language item (expansion only):
+    /// the language-item path heads `format_args!` spells name a struct,
+    /// the `?` operator's protocol the `Continue` and `Break` variants, a
+    /// coroutine's `CoroutineState`, a derive the `trivial_clone` trait.
     fn record_lang_struct(
         &mut self,
         ctx: Ctx,
@@ -1287,7 +1287,7 @@ impl Collector {
                 item,
                 (bounds, items, is_alias),
                 (access, source),
-                (member, span.lo),
+                (member, span.lo, outer),
             )?,
             ItemKind::Impl {
                 trait_path,
@@ -1499,7 +1499,7 @@ impl Collector {
         item: crate::syntax::Item,
         (bounds, items, is_alias): (ListId, ListId, bool),
         (access, source): (u32, Option<(u32, u32)>),
-        (member, lo): (bool, u32),
+        (member, lo, outer): (bool, u32, NodeId),
     ) -> Result<(), NameError> {
         // A trait alias is unstable (the reference's gate, at the
         // item); it has no members of its own.
@@ -1520,6 +1520,7 @@ impl Collector {
             .krate
             .new_def(Ns::Type, kind, name, ctx.scope, access, source, NONE);
         self.bind_item(ctx, def, member, lo)?;
+        self.record_lang_struct(ctx, outer != node, outer, def)?;
         let scope = self.open(ctx, node, ScopeKind::Trait, true);
         // An alias's `Self` (the next definition) has no members
         // either.

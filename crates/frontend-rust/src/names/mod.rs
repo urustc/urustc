@@ -504,11 +504,11 @@ pub struct Crate {
     /// after the extern prelude (rustc's `Resolver::prelude`).
     pub prelude_import: u32,
     pub source_prelude: u32,
-    /// A `no_core` crate's `#[lang = "..."]` structs, enums and variants
-    /// (by their type definitions), in collection order: the
+    /// A `no_core` crate's `#[lang = "..."]` structs, enums, variants and
+    /// traits (by their type definitions), in collection order: the
     /// language-item path heads `format_args!` spells
     /// ([`Crate::lang_struct`]), the `?` operator's `Continue` and
-    /// `Break`, and `CoroutineState`.
+    /// `Break`, `CoroutineState`, and `TrivialClone`.
     pub lang_structs: Vec<(String, u32)>,
     /// [`Crate::owned_box_def`].
     owned_box: u32,

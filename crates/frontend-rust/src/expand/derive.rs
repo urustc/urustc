@@ -182,6 +182,17 @@ struct Target {
     packed: bool,
 }
 
+/// What the derives of one item know of each other and of the library.
+#[derive(Clone, Copy)]
+struct With {
+    /// The item derives `Copy`.
+    copy: bool,
+    /// The item derives `Ord` (`PartialOrd`'s simple form).
+    ord: bool,
+    /// The library has the `trivial_clone` trait.
+    trivial_clone: bool,
+}
+
 const DISCRS: &str = "let __self_discr = ::core::intrinsics::discriminant_value(self); \
     let __arg1_discr = ::core::intrinsics::discriminant_value(other);";
 const DYN_DEBUG: &str = "&dyn ::core::fmt::Debug";
@@ -196,11 +207,22 @@ fn unraw(name: &str) -> &str {
 
 impl Target {
     /// `#[automatically_derived] impl<..> TRAIT for ITEM<..> where ..`,
-    /// each type parameter and each projection field type bounded by
-    /// `bound` unless it is empty; a `const` impl's bounds are each
-    /// `[const]` (rustc's `trait_bound(path, is_const)`: core's
-    /// `#[derive_const(PartialEq)] struct Reverse<T>`).
+    /// with the bounds of [`Target::generics`].
     fn head(&self, trait_path: &str, bound: &str, konst: bool) -> String {
+        let (generics, predicates) = self.generics(bound, konst);
+        let constness = if konst { "const " } else { "" };
+        format!(
+            "#[automatically_derived] impl{generics} {constness}{trait_path} for {}{predicates}",
+            self.this()
+        )
+    }
+
+    /// An impl's parameters and `where` clause: each type parameter and
+    /// each projection field type bounded by `bound` unless it is empty; a
+    /// `const` impl's bounds are each `[const]` (rustc's
+    /// `trait_bound(path, is_const)`: core's `#[derive_const(PartialEq)]
+    /// struct Reverse<T>`).
+    fn generics(&self, bound: &str, konst: bool) -> (String, String) {
         let maybe_const: String;
         let bound = match konst && !bound.is_empty() {
             true => {
@@ -237,11 +259,7 @@ impl Target {
             true => String::new(),
             false => format!(" where {}", predicates.join(", ")),
         };
-        let constness = if konst { "const " } else { "" };
-        format!(
-            "#[automatically_derived] impl{generics} {constness}{trait_path} for {}{predicates}",
-            self.this()
-        )
+        (generics, predicates)
     }
 
     fn this(&self) -> String {
@@ -251,15 +269,31 @@ impl Target {
         }
     }
 
-    /// The impl (or, for `PartialEq`, the two impls) of `which`;
-    /// `with_ord`: the same attribute derives `Ord` (`PartialOrd`'s
-    /// simple form). `Err` is a message for the attribute.
-    fn spell(
-        &self,
-        which: Derivable,
-        konst: bool,
-        (with_copy, with_ord): (bool, bool),
-    ) -> Result<String, &'static str> {
+    /// Whether `Clone` derived beside `Copy` (`with_copy`) copies the
+    /// value. A type parameter's argument may have a `clone` of its own.
+    fn clones_by_copy(&self, with_copy: bool) -> bool {
+        self.union || with_copy && !self.params.iter().any(|&(_, ty)| ty)
+    }
+
+    /// The impl that marks a type whose `clone` copies it, by which the
+    /// library clones a slice in one copy.
+    fn trivial_clone(&self, konst: bool) -> String {
+        let marker = "::core::clone::TrivialClone";
+        let bound = match self.union {
+            true => format!("{} + {marker}", Derivable::Copy.trait_path()),
+            false => String::new(),
+        };
+        let (generics, predicates) = self.generics(&bound, konst);
+        let constness = if konst { "const " } else { "" };
+        format!(
+            "#[automatically_derived] {constness}unsafe impl{generics} {marker} for {}{predicates} {{}} ",
+            self.this()
+        )
+    }
+
+    /// The impl (or, for `PartialEq` and a `Clone` that copies, the two
+    /// impls) of `which`. `Err` is a message for the attribute.
+    fn spell(&self, which: Derivable, konst: bool, with: With) -> Result<String, &'static str> {
         let trait_path = which.trait_path();
         let head = |bound: &str| match self.packed
             && which.needs_copy_if_packed()
@@ -272,7 +306,13 @@ impl Target {
             ),
             false => self.head(trait_path, bound, konst),
         };
-        Ok(match which {
+        let marker = match which {
+            Derivable::Clone if with.trivial_clone && self.clones_by_copy(with.copy) => {
+                self.trivial_clone(konst)
+            }
+            _ => String::new(),
+        };
+        let spelled = match which {
             Derivable::Copy => format!("{} {{}}", head(trait_path)),
             Derivable::Clone if self.union => {
                 let bound = format!("{} + {trait_path}", Derivable::Copy.trait_path());
@@ -284,7 +324,7 @@ impl Target {
             }
             // rustc's `cs_clone_simple`: a `Copy` target without type
             // parameters asserts its field types `Clone` and copies.
-            Derivable::Clone if with_copy && !self.params.iter().any(|&(_, ty)| ty) => {
+            Derivable::Clone if self.clones_by_copy(with.copy) => {
                 format!(
                     "{} {{ #[inline] fn clone(&self) -> {} {{ {}*self }} }}",
                     head(trait_path),
@@ -345,7 +385,7 @@ impl Target {
             Derivable::PartialOrd => format!(
                 "{} {{ #[inline] fn partial_cmp(&self, other: &Self) -> ::core::option::Option<::core::cmp::Ordering> {{ {} }} }}",
                 head(trait_path),
-                self.ord_body(true, with_ord)
+                self.ord_body(true, with.ord)
             ),
             Derivable::Ord => format!(
                 "{} {{ #[inline] fn cmp(&self, other: &Self) -> ::core::cmp::Ordering {{ {} }} }}",
@@ -355,7 +395,8 @@ impl Target {
             Derivable::ConstParamTy => {
                 format!("{} {{}}", head(&format!("::core::cmp::Eq + {trait_path}")))
             }
-        })
+        };
+        Ok(marker + &spelled)
     }
 
     /// The name of `hash`'s own type parameter: one no parameter of the
@@ -1177,11 +1218,17 @@ impl Session<'_> {
         if with != 0 {
             self.state().derived_with.insert(key, with);
         }
+        let beside = With {
+            copy: with & 1 != 0,
+            ord: with & 2 != 0,
+            trivial_clone: derives.iter().any(|&(d, ..)| d == Derivable::Clone)
+                && self.c.krate.lang_struct("trivial_clone").is_some(),
+        };
         let mut impls = Vec::with_capacity(derives.len());
         let dyn_is_path = self.c.krate.edition_of(file) == crate::edition::Edition::E2015;
         for &(d, m, path) in &derives {
             let mut spelled = target
-                .spell(d, konst, (with & 1 != 0, with & 2 != 0))
+                .spell(d, konst, beside)
                 .map_err(|message| self.name_error(NameError::new(file, path.lo, message)))?;
             // The derive expands where its path is written: the macro that
             // wrote the path is its parent, not the attribute's.

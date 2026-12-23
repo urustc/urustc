@@ -470,6 +470,7 @@
     "pa26/tests/hosted-mapped-tuple-fields-tuple-type-reject.json",
     "pa26/tests/hosted-mapped-tuple-fields-tuple.json",
     "pa26/tests/hosted-mapped-tuple-fields-wrapped.json",
+    "pa26/tests/hosted-marked-clones.json",
     "pa26/tests/hosted-match-deref-wrong.json",
     "pa26/tests/hosted-match-deref.json",
     "pa26/tests/hosted-match-fallback-escape.json",
