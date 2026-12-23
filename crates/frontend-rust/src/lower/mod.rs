@@ -1071,6 +1071,7 @@ impl Lower<'_> {
         let f = &mut self.f;
         f.temps = 0;
         f.c_abi = false;
+        f.variadic = None;
         f.c_objs = 0;
         f.labels = 1;
         f.panic = NONE;

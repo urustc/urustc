@@ -57,9 +57,11 @@ impl Program {
                 Self::operand_ref(base, out);
                 Self::operand_ref(offset, out);
             }
-            Inst::LoadPtr { ptr, .. } | Inst::LoadVolatile { ptr, .. } | Inst::Asm { ptr, .. } => {
-                Self::operand_ref(ptr, out)
-            }
+            Inst::LoadPtr { ptr, .. }
+            | Inst::LoadVolatile { ptr, .. }
+            | Inst::VaStart { list: ptr }
+            | Inst::VaArg { list: ptr, .. }
+            | Inst::Asm { ptr, .. } => Self::operand_ref(ptr, out),
             Inst::StorePtr { value, ptr, .. } | Inst::StoreVolatile { value, ptr, .. } => {
                 Self::operand_ref(value, out);
                 Self::operand_ref(ptr, out);

@@ -180,6 +180,7 @@ impl Scratch {
                     | Inst::IndexOf { dst, .. }
                     | Inst::LoadPtr { dst, .. }
                     | Inst::LoadVolatile { dst, .. }
+                    | Inst::VaArg { dst, .. }
                     | Inst::Vector { dst, .. }
                     | Inst::Exception { dst, .. } => (dst, false),
                     Inst::Atomic { dst, at }
@@ -494,6 +495,16 @@ impl Encoder<'_, '_, '_> {
                 record.immediate = size as i64;
                 record.ops[0] = self.value(src, pointer)?;
                 record.ops[1] = self.value(dst, pointer)?;
+                record
+            }
+            Inst::VaStart { list } => {
+                let mut record = self.body.plain(op::VA_START, 0);
+                record.ops[0] = self.value(list, pointer)?;
+                record
+            }
+            Inst::VaArg { dst, ty, list } => {
+                let mut record = self.body.defining(op::VA_ARG, ty, dst);
+                record.ops[0] = self.value(list, pointer)?;
                 record
             }
             Inst::Atomic { dst, at } => return self.atomic(dst, p.atomics[at as usize]),

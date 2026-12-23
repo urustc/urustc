@@ -151,9 +151,12 @@ pub enum Lint {
     UnreachableCode,
     /// Allow by default, warn on rustc's command line ([`naming`]).
     NonCamelCaseTypes,
+    /// Deny by default (a function defined with a bare `...`,
+    /// [`linkage`]).
+    VarargsWithoutPattern,
 }
 
-const LINTS: [Lint; 33] = [
+const LINTS: [Lint; 34] = [
     Lint::UnusedMustUse,
     Lint::UnusedAttributes,
     Lint::MisplacedDiagnosticAttributes,
@@ -187,6 +190,7 @@ const LINTS: [Lint; 33] = [
     Lint::DeadCode,
     Lint::UnreachableCode,
     Lint::NonCamelCaseTypes,
+    Lint::VarargsWithoutPattern,
 ];
 
 impl Lint {
@@ -225,6 +229,7 @@ impl Lint {
             Lint::DeadCode => "dead_code",
             Lint::UnreachableCode => "unreachable_code",
             Lint::NonCamelCaseTypes => "non_camel_case_types",
+            Lint::VarargsWithoutPattern => "varargs_without_pattern",
         }
     }
 
@@ -295,6 +300,7 @@ fn named(name: &str) -> &'static [Lint] {
         "dead_code" => &[Lint::DeadCode],
         "unreachable_code" => &[Lint::UnreachableCode],
         "non_camel_case_types" | "nonstandard_style" | "bad_style" => &[Lint::NonCamelCaseTypes],
+        "varargs_without_pattern" => &[Lint::VarargsWithoutPattern],
         _ => &[],
     }
 }
@@ -353,6 +359,7 @@ impl Levels {
             Level::Allow,
             Level::Allow,
             Level::Allow,
+            Level::Deny,
         ],
         group_forbid: 0,
         forced: 0,

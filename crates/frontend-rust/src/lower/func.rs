@@ -10,7 +10,7 @@
 
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, Native, UNSUPPORTED, native};
-use crate::bodies::{BodyKind, Place, Rvalue, StmtKind, Term as BodyTerm};
+use crate::bodies::{BodyKind, Place, Role, Rvalue, StmtKind, Term as BodyTerm};
 use crate::literal::FloatTy;
 use crate::lowir::{CallSite, Inst, LitKind, Operand, Term, Ty};
 use crate::names::NONE;
@@ -97,6 +97,8 @@ pub struct Scratch {
     /// results so far ([`super::cabi`]).
     pub c_abi: bool,
     pub c_objs: u32,
+    /// The role of a variadic body's argument list.
+    pub variadic: Option<Role>,
     /// A variadic call's tail scalars, by argument index.
     pub tail_scalars: Vec<(u32, Ty)>,
     /// A tracked body's hidden caller location parameter.
@@ -216,6 +218,8 @@ impl Lower<'_> {
         let c_abi = conv.is_c();
         // A C-ABI body passes its objects whole.
         self.f.c_abi = c_abi;
+        let tail = Role::Parameter(self.typed.types.list(list).len() as u32);
+        self.f.variadic = conv.is_variadic().then_some(tail);
         if conv.is_foreign_to_target() {
             self.c_signature(signature)
                 .map_err(|message| LowerError::new(record.source.0, 0, message))?;
@@ -313,7 +317,7 @@ impl Lower<'_> {
             noreturn,
             false,
         );
-        self.record_fn_abi(objs, ret_obj, false);
+        self.record_fn_abi(objs, ret_obj, conv.is_variadic());
         Ok(())
     }
 
@@ -444,10 +448,9 @@ impl Lower<'_> {
                 self.f.local_slots.push(slot);
                 continue;
             }
-            if !self.f.used_locals[index]
-                && !matches!(local.role, crate::bodies::Role::Parameter(_))
+            if !self.f.used_locals[index] && !matches!(local.role, Role::Parameter(_))
                 || self.passes(index)
-                || self.f.omit_env && local.role == crate::bodies::Role::Parameter(0)
+                || self.f.omit_env && local.role == Role::Parameter(0)
             {
                 self.f.local_slots.push(NONE);
                 continue;
@@ -464,7 +467,7 @@ impl Lower<'_> {
                 continue;
             }
             // A view of a zero-sized binding needs no address.
-            if local.role == crate::bodies::Role::View {
+            if local.role == Role::View {
                 let size = self.typed.layouts.get(local.ty).size;
                 let slot = if size == 0 { NONE } else { self.slot(Ty::Ptr) };
                 self.f.local_slots.push(slot);
@@ -983,10 +986,16 @@ impl Lower<'_> {
         for local in 0..self.f.local_slots.len() {
             let slot = self.f.local_slots[local];
             let l = self.b.locals[frame.locals + local];
-            if !matches!(l.role, crate::bodies::Role::Parameter(_)) || slot == NONE {
+            if !matches!(l.role, Role::Parameter(_)) || slot == NONE {
                 continue;
             }
-            if self.f.omit_env && l.role == crate::bodies::Role::Parameter(0) {
+            // The caller passes a variadic tail's arguments, no list.
+            if self.f.variadic == Some(l.role) {
+                let list = self.slot_addr(slot);
+                self.emit(Inst::VaStart { list });
+                continue;
+            }
+            if self.f.omit_env && l.role == Role::Parameter(0) {
                 continue;
             }
             // A generated body's environment is its frame, passed by

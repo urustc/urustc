@@ -860,7 +860,10 @@ impl Rx<'_> {
     fn function_body(&mut self, f: &FnRecord) -> TResult<()> {
         let typed = self.typed;
         let (params, preds) = typed.generics_of(f.def);
-        self.reset(params.len() as u32);
+        // A variadic definition's arguments have a lifetime past the
+        // signature's.
+        let tail = typed.va_lists.get(&f.def).copied();
+        self.reset(params.len() as u32 + u32::from(tail.is_some()));
         self.universe = 0;
         let TyKind::Function {
             params: inputs,
@@ -874,10 +877,7 @@ impl Rx<'_> {
             Some((d, index)) if d == depth => rty::region(graph::universal(index)),
             _ => r,
         };
-        let inputs: Vec<RTy> = typed
-            .types
-            .list(inputs)
-            .iter()
+        let inputs: Vec<RTy> = (typed.types.list(inputs).iter().chain(&tail))
             .map(|&ty| self.rt.import(&typed.types, ty, &mut universal))
             .collect();
         // A defining body's opaque results are their hidden types.

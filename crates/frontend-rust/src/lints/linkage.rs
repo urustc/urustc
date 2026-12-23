@@ -15,15 +15,18 @@
 //! does: first every external block must be `unsafe` (in collection
 //! order), then each definition in definition order:
 //! - a `safe` qualifier needs a foreign declaration (a trait member's
-//!   is its header's error), and so does a variadic tail;
+//!   is its header's error);
+//! - a variadic tail needs one too, or a feature and an `unsafe`
+//!   function ([`variadic_definition`]), and there a name;
 //! - a foreign function takes no `const`, `async` or `extern` qualifier,
 //!   no type or const parameters, and no export attribute;
 //! - an exported function has no type or const parameters (its own or
 //!   its impl's): it has no stable external argument identity;
 //! - an exported definition's symbol is not an earlier one's.
 
-use super::{LResult, LintError, Linter};
+use super::{LResult, Lint, LintError, Linter};
 use crate::attr::{AttrInput, Safety};
+use crate::literal::Literal;
 use crate::names::{DefKind, FxMap, NONE, ScopeKind, walk};
 use crate::syntax::{GenericKind, Item, ItemKind, Kind, NodeId};
 use crate::tree::Forest;
@@ -45,6 +48,10 @@ pub const FOREIGN_SAFETY: &str = "foreign safety qualifier requires an unsafe ex
 pub const SAFE_QUALIFIER: &str = "safe qualifier requires a foreign declaration";
 pub const FOREIGN_QUALIFIER: &str = "invalid foreign function definition or qualifier";
 pub const FOREIGN_GENERICS: &str = "foreign functions cannot have type or const parameters";
+pub const VARIADIC_ASYNC: &str = "functions cannot be both `async` and C-variadic";
+pub const VARIADIC_CONST: &str = "c-variadic const function definitions are unstable";
+pub const VARIADIC_SAFE: &str = "functions with a C variable argument list must be unsafe";
+pub const VARIADIC_UNNAMED: &str = "missing pattern for `...` argument";
 pub const LINK_CFG_GATE: &str = "conditional native links require the link_cfg crate feature";
 
 /// The exact linker names the attributes select.
@@ -340,12 +347,49 @@ fn item_of(k: &crate::names::Crate, def: u32) -> Option<(u32, u32, &Item)> {
     }
 }
 
-/// Whether a function signature has a variadic tail.
-fn variadic(k: &crate::names::Crate, file: u32, sig: crate::syntax::FnSig) -> bool {
+/// A function signature's variadic tail: its last parameter.
+fn variadic(k: &crate::names::Crate, file: u32, sig: crate::syntax::FnSig) -> Option<NodeId> {
     let ast = &k.files[file as usize].ast;
-    ast.list(sig.params)
-        .iter()
-        .any(|&raw| crate::types::foreign::is_variadic_param(ast, NodeId::from_index(raw)))
+    let last = NodeId::from_index(*ast.list(sig.params).last()?);
+    crate::types::foreign::is_variadic_param(ast, last).then_some(last)
+}
+
+/// The rules of a function defined with the variadic `tail`: a feature,
+/// `extern "C"` or `extern "C-unwind"`, no coroutine, no constant
+/// evaluation without another feature, and `unsafe`, as the callee reads
+/// what the caller says it passed.
+fn variadic_definition(
+    linter: &Linter<'_>,
+    (file, at): (u32, u32),
+    (sig, tail): (crate::syntax::FnSig, NodeId),
+) -> LResult<()> {
+    let source = &linter.k.files[file as usize];
+    let ast = &source.ast;
+    let tail = ast.node(tail).span.lo;
+    let of_c = match sig.abi.map(|abi| ast.node(abi).kind) {
+        Some(Kind::Literal(lit)) => matches!(
+            ast.literal_value(&source.text, lit),
+            Literal::Str("C" | "C-unwind")
+        ),
+        _ => sig.is_extern,
+    };
+    let state = &linter.expanded.state;
+    let requests =
+        |feature| linter.requests(file, feature) || state.allows_internal(file, at, feature);
+    let (at, message) = if !requests("c_variadic") {
+        (at, crate::types::foreign::VARIADIC_DEFINITION)
+    } else if !of_c {
+        (tail, crate::types::foreign::VARIADIC_CONVENTION)
+    } else if sig.is_async {
+        (at, VARIADIC_ASYNC)
+    } else if sig.is_const && !requests("const_c_variadic") {
+        (at, VARIADIC_CONST)
+    } else if sig.safety != crate::syntax::Safety::Unsafe {
+        (tail, VARIADIC_SAFE)
+    } else {
+        return Ok(());
+    };
+    Err(LintError::new(file, at, message))
 }
 
 /// Whether an item's active generics include a type or const parameter.
@@ -374,7 +418,7 @@ fn plain_block(k: &crate::names::Crate, file: u32, def: u32) -> bool {
 /// and before typing. From edition 2024 every external block is
 /// `unsafe`; before it, only a block whose declarations carry a safety
 /// qualifier must be (rustc's `check_item_safety`).
-pub fn check_items(linter: &Linter<'_>) -> LResult<()> {
+pub fn check_items(linter: &mut Linter<'_>) -> LResult<()> {
     let k = linter.k;
     for &(file, node, _) in &k.extern_blocks {
         let ast = &k.files[file as usize].ast;
@@ -392,6 +436,7 @@ pub fn check_items(linter: &Linter<'_>) -> LResult<()> {
     }
     let linkage = &linter.linkage;
     let mut symbols: FxMap<&str, ()> = FxMap::default();
+    let mut unnamed = Vec::new();
     for def in k.own_defs() {
         let kind = k.defs[def as usize].kind;
         if !matches!(kind, DefKind::Function | DefKind::Static) {
@@ -424,9 +469,11 @@ pub fn check_items(linter: &Linter<'_>) -> LResult<()> {
             {
                 // A trait member's qualifiers are its header's.
                 return error(SAFE_QUALIFIER);
-            } else if variadic(k, file, sig) {
-                // Only a foreign declaration may be variadic.
-                return error(crate::types::foreign::VARIADIC_DEFINITION);
+            } else if let Some(tail) = variadic(k, file, sig) {
+                variadic_definition(linter, (file, at), (sig, tail))?;
+                if matches!(k.files[file as usize].ast.node(tail).kind, Kind::Variadic) {
+                    unnamed.push((def, file, tail));
+                }
             }
         }
         if !exported {
@@ -441,6 +488,12 @@ pub fn check_items(linter: &Linter<'_>) -> LResult<()> {
         if symbols.insert(linkage.symbol(k, def), ()).is_some() {
             return error(COLLISION);
         }
+    }
+    for (def, file, tail) in unnamed {
+        let levels = linter.levels(def)?;
+        let at = k.files[file as usize].ast.node(tail).span.lo;
+        let error = LintError::new(file, at, VARIADIC_UNNAMED);
+        linter.report(&levels, Lint::VarargsWithoutPattern, error)?;
     }
     Ok(())
 }

@@ -986,6 +986,9 @@ pub struct Typed {
     pub(crate) use_callables: Vec<callable::Callable>,
     /// The `async fn`s with a body ([`asyncfn`]).
     pub async_fns: FxMap<u32, asyncfn::AsyncFn>,
+    /// The type of each variadic definition's tail in its body
+    /// ([`foreign`]).
+    pub va_lists: FxMap<u32, TyId>,
     /// Core's asynchronous destruction, if declared.
     pub async_drop: Option<asyncfn::AsyncDrop>,
     /// Per typed use of a generic associated constant (its path node's
@@ -2027,6 +2030,7 @@ impl Typed {
             marks_values: false,
             use_callables: Vec::new(),
             async_fns: FxMap::default(),
+            va_lists: FxMap::default(),
             async_drop: None,
             callers: Callers::default(),
             fn_features: FxMap::default(),

@@ -22,6 +22,8 @@ pub(super) enum Feature {
     /// `#![rustc_coherence_is_core]`: inherent impls of primitive types
     /// ([`super::inherent::primitive_owner`]).
     CoherenceIsCore,
+    /// Functions may be defined with a variadic tail.
+    CVariadic,
     ConstClosures,
     ConstDestruct,
     DiagnosticOnConst,
@@ -60,6 +62,7 @@ fn requested(word: &str) -> Option<Feature> {
         "abi_unadjusted" => Feature::AbiUnadjusted,
         "adt_const_params" | "min_adt_const_params" => Feature::AdtConstParams,
         "auto_traits" => Feature::AutoTraits,
+        "c_variadic" => Feature::CVariadic,
         "const_closures" => Feature::ConstClosures,
         "const_destruct" => Feature::ConstDestruct,
         "diagnostic_on_const" => Feature::DiagnosticOnConst,

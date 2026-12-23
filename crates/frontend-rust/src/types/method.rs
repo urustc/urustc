@@ -59,7 +59,6 @@ pub const NO_SUCH_METHOD: &str = "qualified trait has no such method";
 const NO_PREPARED_TYPE: &str = "qualified trait has no prepared associated type";
 const AMBIGUOUS_SHORTHAND: &str =
     "ambiguous shorthand associated type; qualify the intermediate type";
-const ARGUMENT_COUNT: &str = "call argument count mismatch";
 const METHOD_KIND: &str = "method argument has the wrong generic kind";
 /// The most receiver dereferences a probe considers.
 pub(super) const MAX_DEREFS: usize = 64;
@@ -1696,6 +1695,7 @@ impl Body<'_, '_> {
             params,
             result,
             is_unsafe,
+            c_abi,
             ..
         } = self.view(signature)
         else {
@@ -1707,9 +1707,8 @@ impl Body<'_, '_> {
             .map(|at| self.inf.child(params, types, at))
             .collect();
         let actuals: Vec<u32> = self.ast.list(args).to_vec();
-        if actuals.len() != formals.len() {
-            return Err(self.error(node, ARGUMENT_COUNT));
-        }
+        self.call_arity(node, c_abi, actuals.len(), formals.len())?;
+        let (fixed, further) = actuals.split_at(formals.len());
         if expect.is_some() {
             self.bound_inputs(Some((method, callee)), result)?;
         }
@@ -1756,8 +1755,8 @@ impl Body<'_, '_> {
             ..self.arguments_of(callee)
         };
         let outer_arguments = self.sem.arguments;
-        for at in super::control::argument_order(self.ast, &actuals) {
-            let (raw, formal) = (actuals[at], formals[at]);
+        for at in super::control::argument_order(self.ast, fixed) {
+            let (raw, formal) = (fixed[at], formals[at]);
             let arg = self.site_item_argument(node, NodeId::from_index(raw));
             let goals = (self.goals.len(), self.inf.goal_serial);
             self.bound_inputs(Some((method, callee)), formal)?;
@@ -1785,6 +1784,9 @@ impl Body<'_, '_> {
         }
         self.expected_result = outer;
         self.sem.arguments = outer_arguments;
+        for &raw in further {
+            self.variadic_arg(NodeId::from_index(raw))?;
+        }
         self.note_open_result(node, result);
         // The call's unsafety follows its arguments' (the reference).
         self.call_permitted(node, is_unsafe, method);

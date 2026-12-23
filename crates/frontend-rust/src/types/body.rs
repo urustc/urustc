@@ -604,7 +604,14 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
     else {
         unreachable!("a function signature");
     };
-    let param_types: Vec<TyId> = cx.out.types.list(params).to_vec();
+    let mut param_types: Vec<TyId> = cx.out.types.list(params).to_vec();
+    // A variadic tail is the last parameter's, in the body alone.
+    let ast = &cx.k.files[file as usize].ast;
+    if c_abi.is_variadic()
+        && let Some(&tail) = ast.list(sig.params).last()
+    {
+        param_types.push(cx.va_list(def, file, NodeId::from_index(tail))?);
+    }
     if cx.out.naked.contains_key(&def) {
         super::asm::check_naked(&cx.k.files[file as usize].ast, file, sig.params, root)?;
     }
@@ -645,8 +652,9 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
     for (at, &raw) in ast.list(sig.params).iter().enumerate() {
         let param = NodeId::from_index(raw);
         let t = T::canon(param_types[at]);
+        // (A tail without a name is no one's.)
         let Kind::Parameter { pat, .. } = ast.node(param).kind else {
-            unreachable!("signatures have only typed parameters");
+            continue;
         };
         // The semantic view proves the parameter's type well formed at
         // its binding.

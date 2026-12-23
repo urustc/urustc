@@ -33,11 +33,13 @@ pub mod op {
     pub const ATOMIC_ADD_FETCH: u8 = 13;
     pub const ATOMIC_EXCHANGE: u8 = 14;
     pub const ATOMIC_COMPARE_EXCHANGE: u8 = 15;
+    pub const VA_ARG: u8 = 16;
     pub const CALL: u8 = 21;
     pub const EXCEPTION: u8 = 22;
     pub const ASM: u8 = 24;
     pub const STORE: u8 = 25;
     pub const ATOMIC_STORE: u8 = 26;
+    pub const VA_START: u8 = 29;
     pub const COPY_OBJECT: u8 = 32;
     pub const EH_TRY: u8 = 34;
     pub const EH_CLEANUP: u8 = 35;

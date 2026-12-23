@@ -39,6 +39,8 @@
 //!   the field's offset in `T`'s layout, its arguments constants;
 //! - the atomic and volatile intrinsics: [`super::atomicintrinsic`]'s
 //!   expansions;
+//! - `va_arg::<T>`: the C argument list's next argument, a scalar of a
+//!   `VaArgSafe` type;
 //! - `abort` and `unreachable`: unreachable;
 //! - the integer division, shift, rotation, count and three-way
 //!   comparison intrinsics, the pointer distances and
@@ -303,6 +305,17 @@ impl Lower<'_> {
             // The caller's location: the body's own, or its site's.
             ("caller_location", &[], 0) => (Some(self.location_operand(frame, node)?), NONE),
             ("overflow_checks", &[], 0) => (Some(Operand::Int(u32::from(!self.unchecked))), NONE),
+            ("va_arg", &[t], 1) => {
+                let Repr::Scalar(ty @ (Ty::I32 | Ty::U32 | Ty::I64 | Ty::F64 | Ty::Ptr)) =
+                    self.repr_at(frame, t, node)?
+                else {
+                    return Err(unsupported(self));
+                };
+                let list = self.operand(frame, arg(0), node)?;
+                let dst = self.temp();
+                self.emit(Inst::VaArg { dst, ty, list });
+                (Some(Operand::Temp(dst)), NONE)
+            }
             // The diverging call's block ends unreachable.
             ("abort" | "unreachable", &[], 0) => (None, NONE),
             _ => return Err(unsupported(self)),

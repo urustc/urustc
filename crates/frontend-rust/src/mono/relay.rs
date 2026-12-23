@@ -257,7 +257,8 @@ impl Walk<'_> {
         };
         let conv = |ty| shape(ty).map(|(conv, ..)| conv);
         let tracked = |def| self.typed.callers.tracked.contains_key(&def);
-        shape(signature).is_some()
+        // (A variadic body relays none of its caller's further arguments.)
+        shape(signature).is_some_and(|(conv, ..)| !conv.is_variadic())
             && shape(signature) == shape(called)
             && conv(signature) == conv(sig)
             && self.is_called_function(v, target)

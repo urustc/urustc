@@ -971,6 +971,17 @@ impl<W: Write> Writer<'_, '_, W> {
                 self.push(", ");
                 self.operand(ptr);
             }
+            Inst::VaStart { list } => {
+                self.push("va_start ");
+                self.operand(list);
+            }
+            Inst::VaArg { dst, ty, list } => {
+                self.dst(dst);
+                self.push("va_arg ");
+                self.push(ty.name());
+                self.push(" ");
+                self.operand(list);
+            }
             Inst::Atomic { dst, at } => self.atomic(dst, self.p.atomics[at as usize]),
             Inst::Asm { asm, ptr } => {
                 self.push("asm @asm");

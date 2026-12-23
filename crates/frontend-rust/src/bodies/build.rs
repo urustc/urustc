@@ -759,11 +759,14 @@ impl<'a> Builder<'a> {
         for (index, &raw) in ast.list(sig.params).iter().enumerate() {
             let param = NodeId::from_index(raw);
             let Kind::Parameter { pat, .. } = ast.node(param).kind else {
-                unreachable!("signatures have only typed parameters");
+                continue;
             };
             // A drop method's shorthand receiver binds `self`.
             let pat = crate::types::drops::receiver_binding(ast, param).unwrap_or(pat);
-            let ty = self.typed.types.list(params)[index];
+            // A variadic tail is numbered as a parameter past the
+            // signature's, which the body's entry starts.
+            let ty = (self.typed.types.list(params).get(index).copied())
+                .unwrap_or_else(|| self.typed.va_lists[&f.def]);
             let role = Role::Parameter(index as u32);
             match self.typed.patterns.root(file, pat.index()) {
                 // With destruction, a parameter's bindings follow it, so

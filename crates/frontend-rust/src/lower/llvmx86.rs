@@ -531,6 +531,8 @@ fn may_write(block: &[Inst], inst: &Inst, slot: u32) -> bool {
     match *inst {
         Inst::StorePtr { ptr, .. } | Inst::CopyObj { dst: ptr, .. } => !other_slot(ptr),
         Inst::StoreVolatile { .. }
+        | Inst::VaStart { .. }
+        | Inst::VaArg { .. }
         | Inst::Atomic { .. }
         | Inst::Asm { .. }
         | Inst::AsmCall { .. }

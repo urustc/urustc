@@ -221,6 +221,13 @@ impl Cx<'_> {
                 demanded.extend(k.imported.source_role(crate::metadata::LANG_ROLE, name));
             }
         }
+        // A variadic definition's arguments ([`Cx::va_list`]).
+        if self.features.any(super::features::Feature::CVariadic) {
+            demanded.extend(
+                k.imported
+                    .source_role(crate::metadata::LANG_ROLE, "va_list"),
+            );
+        }
         // A `for` loop's and a `?` operator's protocols are the source
         // core's tagged declarations ([`super::forsource`],
         // [`super::tryop`]), declared with their traits and enums.

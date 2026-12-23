@@ -688,6 +688,18 @@ pub enum Inst {
         value: Operand,
         ptr: Operand,
     },
+    /// `va_start list`: the C argument list at `list` starts at this
+    /// variadic function's first further argument.
+    VaStart {
+        list: Operand,
+    },
+    /// `%dst = va_arg ty list`: the next argument of the C list at
+    /// `list`, which moves on.
+    VaArg {
+        dst: u32,
+        ty: Ty,
+        list: Operand,
+    },
     /// An atomic operation in [`Program::atomics`]; `dst` is unused for
     /// a store.
     Atomic {

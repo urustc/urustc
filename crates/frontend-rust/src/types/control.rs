@@ -3130,17 +3130,15 @@ impl Body<'_, '_> {
         ))
     }
 
-    /// Sites the own goals of argument `arg` of call `node` at the call
-    /// when it is a path to a function item, not let-bound, whose
-    /// declared output names a projection and whose arguments the call
-    /// infers (the reference: `x.map(IntoIterator::into_iter)` and `ap(x,
-    /// conv)` for `conv<T: IntoIterator>(t: T) -> T::IntoIter` fail `A:
-    /// IntoIterator` at the call, also through parentheses or a block;
-    /// `conv2 -> u8`, `Tr::m` and `let f = conv;` at the path; `<A as
-    /// IntoIterator>::into_iter` and `conv::<A>` at their own
-    /// projection). Returns `arg`. Checks a call's argument count: a
-    /// variadic signature takes more arguments than its fixed parameters.
-    fn call_arity(&self, node: NodeId, conv: ty::Conv, args: usize, fixed: usize) -> TResult<()> {
+    /// Checks a call's argument count: a variadic signature takes more
+    /// arguments than its fixed parameters.
+    pub(super) fn call_arity(
+        &self,
+        node: NodeId,
+        conv: ty::Conv,
+        args: usize,
+        fixed: usize,
+    ) -> TResult<()> {
         match args == fixed || conv.is_variadic() && args > fixed {
             true => Ok(()),
             false => Err(self.error(node, ARGUMENT_COUNT)),
@@ -3153,7 +3151,7 @@ impl Body<'_, '_> {
     /// or a function item needs an explicit cast; an integer or float
     /// variable falls back later (to `i32` and `f64`), and a type
     /// parameter is passed as its instance is.
-    fn variadic_arg(&mut self, arg: NodeId) -> TResult<()> {
+    pub(super) fn variadic_arg(&mut self, arg: NodeId) -> TResult<()> {
         let t = self.expr(arg, Expect::None)?;
         let t = self.inf.shallow(t);
         if matches!(self.view(t), View::FnItem(..)) {
@@ -3166,6 +3164,15 @@ impl Body<'_, '_> {
         Ok(())
     }
 
+    /// Sites the own goals of argument `arg` of call `node` at the call
+    /// when it is a path to a function item, not let-bound, whose
+    /// declared output names a projection and whose arguments the call
+    /// infers (the reference: `x.map(IntoIterator::into_iter)` and `ap(x,
+    /// conv)` for `conv<T: IntoIterator>(t: T) -> T::IntoIter` fail `A:
+    /// IntoIterator` at the call, also through parentheses or a block;
+    /// `conv2 -> u8`, `Tr::m` and `let f = conv;` at the path; `<A as
+    /// IntoIterator>::into_iter` and `conv::<A>` at their own
+    /// projection). Returns `arg`.
     pub(super) fn site_item_argument(&mut self, node: NodeId, arg: NodeId) -> NodeId {
         let mut path = arg;
         loop {

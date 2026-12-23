@@ -23,7 +23,7 @@
 use super::body::Body;
 use super::features::Feature;
 use super::infer::{T, View};
-use super::ty::{TyId, TyKind};
+use super::ty::{Region, TyId, TyKind};
 use super::{CastKind, Cx, INCOMPATIBLE, TResult, UNSUPPORTED, ty};
 use crate::literal::Literal;
 use crate::names::{FxMap, NONE};
@@ -45,6 +45,7 @@ pub const EXEC_FOREIGN_VALUE: &str = "constant execution cannot read external st
 pub const VARIADIC_CONVENTION: &str = "variadic signatures require the C calling convention";
 pub const VARIADIC_DEFINITION: &str =
     "variadic definition requires its actual language feature request";
+pub const VARIADIC_LIST: &str = "requires `va_list` lang_item";
 pub const VARIADIC_PROMOTION: &str = "variadic argument requires an explicit C promotion cast";
 pub const VARIADIC_ITEM: &str = "variadic function item requires an explicit function pointer cast";
 
@@ -280,6 +281,7 @@ impl Cx<'_> {
                 abi if sig.is_extern => self.selects_conv(def, file, abi)?,
                 _ => ty::Conv::Rust,
             };
+            let c_abi = self.defined_conv(file, sig, c_abi)?;
             if sig.is_async {
                 self.async_signature(file, node, sig)?;
             }
@@ -353,6 +355,43 @@ impl Cx<'_> {
             c_abi,
             is_unsafe: sig.safety != Safety::Safe || self.safe_target_fn(def),
         })
+    }
+
+    /// The convention of a definition whose qualifiers select `conv`: with
+    /// a variadic tail, its own of one ([`crate::lints::linkage`] checked
+    /// which may have it).
+    fn defined_conv(&self, file: u32, sig: FnSig, conv: ty::Conv) -> TResult<ty::Conv> {
+        let ast = &self.k.files[file as usize].ast;
+        let last = ast.list(sig.params).last().copied();
+        let tail = last.map(NodeId::from_index);
+        match tail.filter(|&tail| is_variadic_param(ast, tail)) {
+            Some(tail) => {
+                (conv.variadic()).ok_or_else(|| self.error(file, tail, VARIADIC_CONVENTION))
+            }
+            None => Ok(conv),
+        }
+    }
+
+    /// The type a variadic definition's tail has in the body of `def`: the
+    /// `va_list` language struct over a lifetime that is the body's own
+    /// (rustc's anonymous free region), numbered after those of the
+    /// signature. The arguments end with the call.
+    pub(super) fn va_list(&mut self, def: u32, file: u32, tail: NodeId) -> TResult<TyId> {
+        let list = self.k.lang_struct("va_list");
+        let list = list.filter(|&list| self.out.generics_of(list).0.len() == 1);
+        let Some(list) = list.filter(|&list| self.out.params_of(list).is_empty()) else {
+            return Err(self.error(file, tail, VARIADIC_LIST));
+        };
+        let own = self.out.generics_of(def).0.len() as u32;
+        let types = &mut self.out.types;
+        let args = types.intern_list(&[Region::bound(0, own).raw()]);
+        let ty = types.intern(TyKind::Adt {
+            def: list,
+            args,
+            targs: ty::List::EMPTY,
+        });
+        self.out.va_lists.insert(def, ty);
+        Ok(ty)
     }
 
     /// The convention an item's or block's ABI string selects: none is
