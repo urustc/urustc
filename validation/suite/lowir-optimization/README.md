@@ -833,6 +833,12 @@ zero and then for one. At O3, test it once. The block of the second test
 also makes a pointer that the next block loads through, so keep that value
 when you skip the block.
 
+In `714-a-field-of-a-packed-field`, a record of small fields travels in one
+integer, with a smaller record inside it. At O3, read a field of the inner
+record with one shift of the whole, so that in `spaces` the byte is compared
+as it was loaded. In `unknown`, the bits above the inner record can be set,
+so they still have to go.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
