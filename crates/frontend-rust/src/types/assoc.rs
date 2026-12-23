@@ -1902,8 +1902,9 @@ pub(super) fn template_pairs(
 /// Whether `a` and `b` are the same type up to regions, without interning
 /// the erased types (the semantic view's type order).
 pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
-    if a == b {
-        return true;
+    // Types without regions are their interned identities.
+    if a == b || !(types.has_regions(a) || types.has_regions(b)) {
+        return a == b;
     }
     let lists = |x: List, y: List| {
         let (x, y) = (types.list(x), types.list(y));
@@ -1975,7 +1976,10 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
                 result: t,
             },
         ) => {
-            (u, c) == (v, d) && (h == k || !types.keeps_binders()) && lists(p, q) && same_erased(types, r, t)
+            (u, c) == (v, d)
+                && (h == k || !types.keeps_binders())
+                && lists(p, q)
+                && same_erased(types, r, t)
         }
         (
             TyKind::FnItem {
