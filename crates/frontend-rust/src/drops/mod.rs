@@ -9,7 +9,7 @@
 //! `path..end`. A forward worklist computes, per block entry, the maybe
 //! initialized and the maybe uninitialized paths (both united at a join,
 //! imaginary edges included, as rustc's dataflow does), then the reached
-//! blocks are replayed in block order to decide each `drop`:
+//! blocks are replayed in execution order to decide each `drop`:
 //!
 //! - nothing when no path of the subtree may be initialized;
 //! - the whole value through its glue when none may be uninitialized;
@@ -320,6 +320,10 @@ pub struct Scratch {
     reached: Vec<bool>,
     queued: Vec<bool>,
     queue: std::collections::VecDeque<u32>,
+    /// The reached blocks in reverse postorder, and its walk's scratch.
+    order: Vec<u32>,
+    visited: Vec<bool>,
+    stack: Vec<(u32, u8)>,
     cur: Vec<u64>,
     sels: Vec<Sel>,
     /// `(sort key, global statement, op)`; a decided op's whole recipes
@@ -1287,8 +1291,8 @@ impl Planner<'_, '_> {
 
     // ----- decisions -----
 
-    /// Replays the reached blocks in block order and decides each
-    /// destruction.
+    /// Replays the reached blocks in execution order, which numbers the
+    /// flags, and decides each destruction.
     fn decide(&mut self, count: usize) -> LResult<()> {
         let [_, _, _, blocks, _] = self.ranges();
         let words = self.words();
@@ -1306,7 +1310,15 @@ impl Planner<'_, '_> {
         }
         self.s.first.push(point);
         let mut cur = std::mem::take(&mut self.s.cur);
-        for block in 0..count {
+        let mut order = std::mem::take(&mut self.s.order);
+        crate::bodies::reverse_postorder_all(
+            &self.b.blocks[blocks.clone()],
+            &mut self.s.visited,
+            &mut self.s.stack,
+            &mut order,
+        );
+        for &block in &order {
+            let block = block as usize;
             if !self.s.reached[block] {
                 continue;
             }
@@ -1329,6 +1341,7 @@ impl Planner<'_, '_> {
             let exit = block * cells + words;
             self.s.entry[exit..exit + words].copy_from_slice(&cur[..words]);
         }
+        self.s.order = order;
         self.s.cur = cur;
         // Recipes are constructed in root order: each recipe root's whole
         // type, then the root's decided destructions in path order; the
