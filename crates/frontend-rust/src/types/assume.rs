@@ -1757,8 +1757,9 @@ impl Cx<'_> {
         self.obligation_at(owner, file, (node, at), u)
     }
 
-    /// [`Cx::nominal_obligation`], its user-trait predicates reported at
-    /// `at`.
+    /// [`Cx::nominal_obligation`], a trait the arguments do not implement
+    /// reported at `at` (`bounds/nested/field-mut-ref`: the declaration a
+    /// field is in; `bounds/nested/constant`: the initializer).
     pub(super) fn obligation_at(
         &mut self,
         owner: u32,
@@ -1801,7 +1802,7 @@ impl Cx<'_> {
             && (self.clause_owners(owner).into_iter().flatten())
                 .any(|def| self.composite_clauses(def))
         {
-            let deferred = (owner, file, node, u.def, u.targs.clone());
+            let deferred = (owner, file, at, u.def, u.targs.clone());
             self.deferred_uses.get_or_insert_default().push(deferred);
             return self.nominal_traits(owner, file, at, u);
         }
@@ -1816,12 +1817,12 @@ impl Cx<'_> {
         if matches!(failed, Some(ARGUMENT_COPY | ARGUMENT_CLONE))
             && let Some(deferred) = &mut self.deferred_nominals
         {
-            deferred.push((file, node, u.def, u.targs.clone()));
+            deferred.push((file, at, u.def, u.targs.clone()));
             return Ok(());
         }
         match failed {
-            Some(ARGUMENT_COPY) => Err(self.error(file, node, NOMINAL_COPY)),
-            Some(ARGUMENT_CLONE) => Err(self.error(file, node, NOMINAL_CLONE)),
+            Some(ARGUMENT_COPY) => Err(self.error(file, at, NOMINAL_COPY)),
+            Some(ARGUMENT_CLONE) => Err(self.error(file, at, NOMINAL_CLONE)),
             Some(ARGUMENT_SIZED) => Err(self.error(file, node, NOMINAL_SIZED)),
             // A comparison trait bound (`struct S<T: Ord>`) fails as a
             // declared trait's, the reference's (a body's annotation
