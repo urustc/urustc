@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::libraries::Set;
 use super::options::TARGET;
 
 pub struct Sysroot(PathBuf);
@@ -29,17 +30,18 @@ impl Sysroot {
         self.0.join("lib/rustlib").join(TARGET).join("lib")
     }
 
-    /// The recorded configuration `name` of the hosted libraries: one
-    /// option of the checker per line.
-    pub fn configuration(&self, name: &str) -> Result<Vec<String>, String> {
-        let path = (self.0.join("lib/rustlib/urustc")).join(format!("{name}.args"));
-        let text = std::fs::read_to_string(&path).map_err(|error| {
-            format!(
-                "the sysroot `{}` is incomplete: cannot read {}: {error}",
-                self.0.display(),
-                path.display()
-            )
-        })?;
-        Ok(text.lines().map(str::to_owned).collect())
+    /// The compiled libraries of programs that unwind, or that abort.
+    pub fn set(&self, unwind: bool) -> Set {
+        let mut set = Set {
+            folder: self.libraries(),
+            unwind,
+        };
+        set.folder.push(set.name());
+        set
+    }
+
+    /// The Rust sources, where rustup's `rust-src` component has them.
+    pub fn sources(&self) -> PathBuf {
+        self.0.join("lib/rustlib/src/rust")
     }
 }

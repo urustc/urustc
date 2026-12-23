@@ -8,8 +8,7 @@ use super::options::Extern;
 use urc_frontend_rust::expand::procedural::root::SERVER;
 use urc_frontend_rust::metadata::{self, Artifact, Graph, Identity};
 
-/// The disambiguator of the sysroot's crates but `core`, which its
-/// configuration names.
+/// The disambiguator of the sysroot's crates but `core`.
 pub const HOSTED: &str = "hosted";
 
 /// The extension of a macro crate's host, rustc's for its library.
@@ -23,7 +22,11 @@ pub struct Set {
 }
 
 impl Set {
-    fn metadata(&self, name: &str) -> PathBuf {
+    pub fn name(&self) -> &'static str {
+        if self.unwind { "unwind" } else { "abort" }
+    }
+
+    pub fn metadata(&self, name: &str) -> PathBuf {
         self.folder.join(format!("lib{name}.rmeta"))
     }
 

@@ -289,3 +289,103 @@ impl Drop for Host {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    /// Runs one entry of a host that `answer` plays: what the compilation
+    /// makes of it.
+    fn run(answer: impl FnOnce(UnixStream) + Send + 'static) -> Result<Outcome, Failure> {
+        struct NoAnswers;
+        impl Server for NoAnswers {
+            fn answer(&mut self, _: Question, _: &mut Reader, _: &mut Writer) -> io::Result<()> {
+                Ok(())
+            }
+            fn remark(&mut self, _: Remark, _: &mut Reader) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let (connection, other) = UnixStream::pair().expect("a connection");
+        let playing = std::thread::spawn(move || {
+            let mut input = other.try_clone().expect("the connection");
+            let (message, _) = Reader::receive(&mut input).expect("a request");
+            assert_eq!(message, Message::Run);
+            answer(other);
+        });
+        let mut host = Host {
+            child: Command::new("true").spawn().expect("a process"),
+            connection,
+            dir: socket_dir().expect("a folder"),
+        };
+        let time = Duration::from_millis(500);
+        let outcome = host.run(Writer::new(Message::Run), time, &mut NoAnswers);
+        drop(host);
+        playing.join().expect("the host");
+        outcome
+    }
+
+    fn panicked(message: Option<&str>, goes_on: bool) -> Writer {
+        let mut report = Writer::new(Message::Panicked);
+        report.optional_text(message);
+        report.flag(goes_on);
+        report
+    }
+
+    #[test]
+    fn a_panic_is_told_from_an_abort() {
+        let one = |report: Writer| {
+            run(move |mut connection| report.send(&mut connection).expect("a report"))
+        };
+        for goes_on in [true, false] {
+            let outcome = one(panicked(Some("why"), goes_on));
+            assert!(matches!(outcome, Ok(Outcome::Panic(Some(why))) if why == "why"));
+            assert!(matches!(
+                one(panicked(None, goes_on)),
+                Ok(Outcome::Panic(None))
+            ));
+        }
+        assert!(matches!(run(drop), Err(Failure::Exited(_))));
+    }
+
+    #[test]
+    fn a_host_has_to_keep_the_protocol_and_the_time() {
+        let stray = run(|mut connection| {
+            let hello = Writer::new(Message::Hello);
+            hello.send(&mut connection).expect("a message");
+        });
+        assert!(matches!(stray, Err(Failure::Protocol(_))));
+        let garbage = run(|mut connection| {
+            connection.write_all(&[1, 0, 0, 0, 99]).expect("bytes");
+        });
+        assert!(matches!(garbage, Err(Failure::Protocol(_))));
+        // It answers until the compilation gives up.
+        let slow = run(|mut connection| while connection.read(&mut [0]).is_ok_and(|n| n > 0) {});
+        assert!(matches!(slow, Err(Failure::TimedOut)));
+    }
+
+    #[test]
+    fn a_host_that_does_not_greet_did_not_start() {
+        let dir = socket_dir().expect("a folder");
+        let start = |script: &str| {
+            let path = dir.join("host");
+            std::fs::write(&path, script).expect("a script");
+            let mode = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(&path, mode).expect("permission");
+            Host::start(&path, "identity", Duration::from_millis(200)).err()
+        };
+        assert!(matches!(
+            start("#!/bin/sh\nexit 3\n"),
+            Some(Failure::Start(why)) if why.contains("before greeting")
+        ));
+        assert!(matches!(
+            start("#!/bin/sh\nexec sleep 5\n"),
+            Some(Failure::TimedOut)
+        ));
+        let missing = Host::start(&dir.join("none"), "identity", Duration::from_secs(1));
+        assert!(matches!(missing.err(), Some(Failure::Start(_))));
+        std::fs::remove_dir_all(dir).expect("the folder");
+    }
+}

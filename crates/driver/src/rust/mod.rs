@@ -11,6 +11,7 @@ mod archive;
 mod census;
 mod emit;
 mod files;
+mod hosted;
 mod inspect;
 mod install;
 mod libraries;
@@ -206,7 +207,7 @@ fn build(
         },
         metadata: (library && outputs.wants(Emit::Metadata)).then(|| outputs.metadata()),
     };
-    let set = install::set(sysroot, unit.unwind);
+    let set = sysroot.set(unit.unwind);
     let outcome = unit::compile(&unit, &set);
     match write(options, outputs, (types, &set), &outcome) {
         Ok(()) => Ok(outcome.checked),
@@ -262,7 +263,7 @@ fn link(
     let mut archives = libraries::archives(set, &outcome.crates, &options.crate_search)?;
     let allocators = (outcome.crates.iter()).filter(|krate| krate.link.allocates());
     match (allocators.count(), outcome.link.allocates()) {
-        (0, false) => archives.push(set.archive(install::ALLOCATOR)),
+        (0, false) => archives.push(set.archive(hosted::ALLOCATOR)),
         (0, true) | (1, false) => {}
         _ => return Err("cannot define multiple global allocators".into()),
     }
