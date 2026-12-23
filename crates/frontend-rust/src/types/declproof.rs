@@ -19,6 +19,7 @@
 use super::declregions::{ALIAS_EQUATIONS, ARGUMENT_LIFETIME, Need, RNode};
 use super::elab::NominalUse;
 use super::regionnorm::bind_kept;
+use super::settled::Lifetimes;
 use super::solve::{DEPTH, EXHAUSTED};
 use super::traits::{TraitRef, match_concrete};
 use super::ty::{List, Region, Subst, TyId, TyKind, Types};
@@ -1561,6 +1562,8 @@ impl Cx<'_> {
     /// impls' predicates.
     pub(super) fn check_trait_uses(&mut self) -> TResult<()> {
         self.proofs.ready = true;
+        self.out.types.settled.kept =
+            !(self.semantics || self.types_view || self.generic_semantics);
         let mut queue = std::mem::take(&mut self.proofs.queue);
         queue.sort_by_key(|u| u.owner);
         let mut owners: Vec<u32> = self.out.traits.pred_range.keys().copied().collect();
@@ -1826,6 +1829,12 @@ impl Cx<'_> {
             goal
         };
         if depth > 0 && self.records(trait_def, raw, regions) {
+            return Ok(true);
+        }
+        if regions.is_empty()
+            && let Some(far) = self.lifetimes_seen()
+            && self.out.types.is_known(trait_def, raw, far)
+        {
             return Ok(true);
         }
         self.proofs.condition = condition;
@@ -2095,8 +2104,37 @@ impl Cx<'_> {
             held => held,
         };
         let goal = auto.then_some((trait_def, raw[0]));
-        self.leave_proof(env, entered, goal, matches!(held, Ok(true)));
+        let plain = self.leave_proof(env, entered, goal, matches!(held, Ok(true)));
+        let search = &self.proofs.provisional;
+        if plain
+            && !(auto || exact || search.mixed || search.crossed)
+            && regions.is_empty()
+            && self.out.types.are_settled(raw)
+            && let Some(far) = self.lifetimes_seen()
+            && !assumes_global(&self.out.types, env)
+        {
+            self.out.types.set_known(trait_def, raw, far);
+        }
         held
+    }
+
+    /// How far a proof that starts here looks at lifetimes; `None` in one
+    /// that answers for its place only.
+    fn lifetimes_seen(&self) -> Option<Lifetimes> {
+        let p = &self.proofs;
+        if p.step.is_some()
+            || p.exact_families
+            || p.probing
+            || p.method_predicates
+            || p.dispatch.is_some()
+        {
+            return None;
+        }
+        Some(match (&p.needs, p.use_site) {
+            (None, _) => Lifetimes::Ignored,
+            (Some(_), false) => Lifetimes::Declared,
+            (Some(_), true) => Lifetimes::Used,
+        })
     }
 
     /// Whether auto trait `trait_def` of `ty` is proved, or proved leaning
@@ -2140,14 +2178,15 @@ impl Cx<'_> {
 
     /// Takes the last goal, `held` or not, off the stack: what leaned on
     /// it is proved with it, waits for the goal it leans on, or is
-    /// discarded. `goal` is the goal of an auto trait.
+    /// discarded. `goal` is the goal of an auto trait. Returns whether the
+    /// goal holds by itself, its proof leaving nothing beside it.
     fn leave_proof(
         &mut self,
         env: &[TraitRef],
         entered: EnteredProof,
         goal: Option<(u32, TyId)>,
         held: bool,
-    ) {
+    ) -> bool {
         self.proofs.stack.pop();
         let own = self.proofs.stack.len();
         let leaned = self.proofs.cycles.filter(|&c| c < own);
@@ -2179,11 +2218,14 @@ impl Cx<'_> {
                 // (An assumption of a global type could decide one.)
                 if !settled.is_empty() && !assumes_global(types, env) {
                     self.forget_rolled();
+                    let top = settled.iter().map(|&(ty, _)| ty).max().unwrap_or(0);
+                    self.proofs.auto_top = self.proofs.auto_top.max(top);
                     self.proofs.auto_proved.extend(settled);
                 }
             }
             _ => self.proofs.provisional.discard(mark),
         }
+        plain && leaned.is_none()
     }
 
     /// Whether rigid projection `raw[0]` meets goal `trait_def` over `raw`

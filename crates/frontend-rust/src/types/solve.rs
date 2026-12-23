@@ -1959,6 +1959,10 @@ impl Body<'_, '_> {
             }
             return Ok(outcome);
         }
+        if commit.is_none_or(|c| !c.top) && self.is_known_goal(trait_def, targs) {
+            self.autos.fresh = false;
+            return Ok(Outcome::Proved);
+        }
         let head = targs
             .first()
             .and_then(|t| t.as_canon())

@@ -113,6 +113,7 @@ mod receiver;
 mod rpitit;
 mod selkeys;
 mod semgeneral;
+mod settled;
 mod sizecheck;
 mod storage;
 mod subjectproof;

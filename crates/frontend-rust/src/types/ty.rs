@@ -460,6 +460,9 @@ const OPAQUES: u8 = 32;
 /// method's result, which a use whose `Self` selects an impl normalizes
 /// to that impl's implementation ([`Types::has_trait_results`]).
 const TRAIT_RESULTS: u8 = 64;
+/// A type's closure bit: it holds a [`TyKind::Closure`], whose body's
+/// analysis decides its traits and results ([`Types::is_settled`]).
+const CLOSURES: u8 = 128;
 
 /// The arguments of one substitution ([`Types::subst`]): the item's
 /// region parameters (`bound(depth, i)` at the root's level) when
@@ -490,6 +493,7 @@ pub struct Mark {
     earlier: usize,
     envs: usize,
     erased: usize,
+    settled: usize,
 }
 
 impl Mark {
@@ -628,6 +632,8 @@ pub struct Types {
     hidden: FxMap<TyId, ()>,
     /// The erased types instantiation keeps ([`Types::keep_erased`]).
     erased: erase::Erased,
+    /// The answers about settled applications.
+    pub(super) settled: super::settled::Settled,
     /// The hidden types a substitution never reveals ([`Types::seal`]).
     sealed: FxMap<TyId, ()>,
     /// Each hidden type an interning met, with the table's extent then.
@@ -821,6 +827,7 @@ impl Types {
             quiet: false,
             hidden: FxMap::default(),
             erased: Default::default(),
+            settled: Default::default(),
             sealed: FxMap::default(),
             reveals: Vec::new(),
             earlier: Vec::new(),
@@ -866,6 +873,7 @@ impl Types {
             earlier: self.earlier.len(),
             envs: self.closure_envs.len(),
             erased: self.erased.mark(),
+            settled: self.settled.mark(),
         }
     }
 
@@ -940,6 +948,7 @@ impl Types {
         self.kinds.truncate(mark.kinds);
         self.flags.truncate(mark.kinds);
         self.erased.rollback(mark.erased, mark.kinds);
+        (self.settled).rollback(mark.settled, mark.kinds, mark.lists);
         let mut at = mark.lists;
         while at < self.lists.len() {
             let len = self.lists[at] as usize;
@@ -1332,9 +1341,10 @@ impl Types {
         }
     }
 
-    /// The [`OPAQUES`] and [`TRAIT_RESULTS`] bits of a new structure.
+    /// The [`OPAQUES`], [`TRAIT_RESULTS`] and [`CLOSURES`] bits of a new
+    /// structure.
     fn opaque_flag(&self, kind: TyKind) -> u8 {
-        let bit = |ty: TyId| self.flags[ty as usize] & (OPAQUES | TRAIT_RESULTS);
+        let bit = |ty: TyId| self.flags[ty as usize] & (OPAQUES | TRAIT_RESULTS | CLOSURES);
         let list = |l: List| self.list(l).iter().fold(0, |acc, &t| acc | bit(t));
         match kind {
             TyKind::Opaque { id, targs, .. } => {
@@ -1357,12 +1367,19 @@ impl Types {
             | TyKind::Pattern { base: inner, .. } => bit(inner),
             TyKind::Function { params, result, .. } => list(params) | bit(result),
             TyKind::FnItem { sig, targs, .. } => bit(sig) | list(targs),
+            TyKind::Closure { targs, .. } => CLOSURES | list(targs),
             TyKind::Adt { targs, .. }
             | TyKind::Projection { targs, .. }
-            | TyKind::Closure { targs, .. }
             | TyKind::Dynamic { targs, .. } => list(targs),
             _ => 0,
         }
+    }
+
+    /// Whether the type names only finished declarations and no region: no
+    /// parameter, projection, opaque type or closure.
+    pub fn is_settled(&self, ty: TyId) -> bool {
+        const OPEN: u8 = PARAMS | REGIONS | PROJECTIONS | OPAQUES | TRAIT_RESULTS | CLOSURES;
+        self.flags[ty as usize] & OPEN == 0
     }
 
     /// Whether the type holds an opaque type.

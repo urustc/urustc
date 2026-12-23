@@ -2112,6 +2112,11 @@ impl super::Typed {
                 targs,
             } => {
                 let targs = self.normalize_list(targs, nx, w, depth);
+                let settled =
+                    args == List::EMPTY && self.is_settled_projection((def, owner), targs, nx);
+                if settled && let Some(value) = self.types.known_value(def, targs) {
+                    return value;
+                }
                 if depth >= PROJECTION_DEPTH {
                     self.normalize_overflow = true;
                     return self.types.intern(TyKind::Projection {
@@ -2122,7 +2127,13 @@ impl super::Typed {
                     });
                 }
                 return match self.select_projection(def, owner, (args, targs), nx, (w, depth)) {
-                    Some(t) => self.normalize_at(t, nx, w, depth + 1),
+                    Some(t) => {
+                        let value = self.normalize_at(t, nx, w, depth + 1);
+                        if settled && !self.normalize_overflow && self.types.is_settled(value) {
+                            self.types.set_known_value(def, targs, value);
+                        }
+                        value
+                    }
                     None => self.types.intern(TyKind::Projection {
                         def,
                         owner,
@@ -2229,6 +2240,21 @@ impl super::Typed {
             | TyKind::ConstValue { .. } => return ty,
         };
         self.types.intern(kind)
+    }
+
+    /// Whether associated type `def` of trait `owner` over `targs` has one
+    /// value in the crate ([`super::settled`]): its application is settled,
+    /// no assumption could decide it and nothing records the selection.
+    fn is_settled_projection(&self, (def, owner): (u32, u32), targs: List, nx: Norm<'_>) -> bool {
+        let assumed =
+            |a: &TraitRef| (a.def == def || a.def == owner) && self.types.is_closed_assumption(a);
+        self.types.settled.kept
+            && self.types.are_settled(self.types.list(targs))
+            && nx.imp.is_none()
+            && !nx.env.is_some_and(|env| env.iter().any(assumed))
+            && self.selections.is_none()
+            && self.wanted.is_none()
+            && !self.unassumed
     }
 
     /// Normalizes the projection field types of the records' fields from

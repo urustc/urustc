@@ -9,6 +9,7 @@ use super::TResult;
 use super::body::Body;
 use super::infer::{T, View};
 use super::provisional::AutoGoal;
+use super::settled::Lifetimes;
 use super::solve::{Commit, EXHAUSTED, Outcome, UNPROVED};
 use super::traits::TraitRef;
 use super::ty::{Region, Subst, TyId, TyKind};
@@ -290,6 +291,8 @@ impl Body<'_, '_> {
     /// Takes the last active goal, `proved` or not, off them: what leaned
     /// on it is proved with it, waits for the goal it leans on, or is
     /// discarded.
+    /// The goal is recorded when it holds in the whole crate
+    /// ([`super::settled`]).
     pub(super) fn leave_goal(&mut self, entered: Entered, proved: bool) {
         let (trait_def, key) = self.active.pop().expect("an active goal");
         let own = self.active.len();
@@ -320,6 +323,37 @@ impl Body<'_, '_> {
             }
             _ => self.autos.provisional.discard(mark),
         }
+        let search = &self.autos.provisional;
+        if proved
+            && leaned.is_none()
+            && !(goal.is_some() || search.mixed || search.crossed)
+            && (self.cx.leaks.found.len(), self.cx.closure_owed.waits) == entered.waits
+            && !key.is_empty()
+            && self.cx.out.types.are_settled(&key)
+            && !self.assumes_closed()
+        {
+            (self.cx.out.types).set_known(trait_def, &key, Lifetimes::Ignored);
+        }
+    }
+
+    /// Whether goal `trait_def` over `targs` is known to hold in the whole
+    /// crate ([`super::settled`]).
+    pub(super) fn is_known_goal(&mut self, trait_def: u32, targs: &[T]) -> bool {
+        let mut items = crate::short::Short::<TyId, 4>::new(NONE);
+        for &t in targs {
+            match self.inf.shallow(t).as_canon() {
+                Some(t) if self.cx.out.types.is_settled(t) => items.push(t),
+                _ => return false,
+            }
+        }
+        (self.cx.out.types).is_known(trait_def, &items, Lifetimes::Ignored)
+    }
+
+    /// Whether the body assumes a trait of a type that names no parameter.
+    fn assumes_closed(&mut self) -> bool {
+        let env = self.env();
+        env.iter()
+            .any(|a| self.cx.out.types.is_closed_assumption(a))
     }
 
     /// Records proved auto trait goals of global types, which hold
