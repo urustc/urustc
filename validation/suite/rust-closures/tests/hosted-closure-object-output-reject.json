@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-closure-object-output-reject/main.rs",
+  "source_sha256": "bbf766b253a70544490bce76ef2aed3fc8316bd9a437375d60a74c244091c3c0",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "required lifetime does not outlive its target"
+  }
+}

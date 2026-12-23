@@ -902,11 +902,28 @@ impl Cx<'_> {
         types.has_params(ty) || types.has_projections(ty) || !closures.is_empty()
     }
 
+    /// Whether callable type `x`, or what it refers to, has a signature of
+    /// its own, which a parameter has only by its bounds.
+    fn has_signature(&self, mut x: TyId) -> bool {
+        while let TyKind::Reference { referent, .. } = self.out.types.kind(x) {
+            x = referent;
+        }
+        matches!(
+            self.out.types.kind(x),
+            TyKind::Closure { .. }
+                | TyKind::FnItem { .. }
+                | TyKind::Function { .. }
+                | TyKind::Dynamic { .. }
+                | TyKind::Opaque { .. }
+        )
+    }
+
     /// What the unsizing of a value of type `x` to object `y` at `node`
     /// requires of their regions, through the proofs of the object's
     /// principal and equalities on `x`: `&mut It<&'v u8>` as `&mut dyn
     /// Tr<Item = &'static u8>` needs `'v: 'static`. A callable object's
-    /// the region walk meets by its signature.
+    /// the region walk meets by the value's signature, where the value has
+    /// one ([`Cx::has_signature`]).
     fn object_needs(
         &mut self,
         env: &[TraitRef],
@@ -919,7 +936,8 @@ impl Cx<'_> {
         let principal = self.out.types.dyn_shape(shape).principal;
         let callable = self.k.callable_kind(principal).is_some()
             || (self.out.traits.lang_of(principal))
-                .is_some_and(|lang| lang.callable_kind().is_some());
+                .is_some_and(|lang| lang.callable_kind().is_some())
+                && self.has_signature(x);
         let upcast = matches!(self.out.types.kind(x), TyKind::Dynamic { .. });
         if principal == crate::names::NONE || callable || upcast {
             return None;

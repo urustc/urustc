@@ -247,7 +247,10 @@ impl Walk<'_, '_> {
         let Some((a, b)) = self.rx.unsized_pair(actual, target) else {
             return;
         };
-        let Some((kind, sig)) = self.object_signature(b, a) else {
+        let Some((kind, sig)) = self
+            .object_signature(b, a)
+            .or_else(|| self.source_object(b))
+        else {
             return;
         };
         match self.callable_actual(a, kind) {

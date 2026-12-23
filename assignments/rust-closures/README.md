@@ -207,6 +207,10 @@ LowIR instances.
   A [returned `impl Fn`](../../validation/suite/rust-closures/tests/spec/hosted-returned-callable-lifetimes/main.rs)
   gives the closure its inputs too. A lifetime of the function in it stays
   the function's; only one that the bound binds is chosen by each call.
+  A value that becomes a callable object must have the object's signature,
+  lifetimes included. A [closure that returns its input](../../validation/suite/rust-closures/tests/spec/hosted-closure-object-output-reject/main.rs)
+  cannot promise a `'static` result, and neither can
+  [a parameter](../../validation/suite/rust-closures/tests/spec/hosted-parameter-object-output-reject/main.rs) whose bound says otherwise.
   An [inferred collection](../../validation/suite/rust-closures/tests/spec/pending-callback-inputs/collections/)
   may obtain its type from two branches. The empty branch determines
   the container and the other branch supplies the item through a trait
