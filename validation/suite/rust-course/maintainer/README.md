@@ -14,4 +14,10 @@ python3 validation/suite/rust-course/maintainer/random/run.py target/release/uru
 
 A fault found here gets a reduced test in the lesson that teaches the rule. Add a line here only for a neighbor that the lesson need not show.
 
+The [placement audit](../../../../tools/rust_placement.py) checks that no test uses what a later lesson teaches. It proves this from the declared features, the crates and the reference output of a case. Constructs that it only finds in a source are for review. Run it after adding a test, and give the reason in [placement.json](placement.json) if a reported test belongs where it is.
+
+```sh
+python3 tools/rust_placement.py --hosted
+```
+
 The [round-trip check](round_trip.py) compiles every accepted course program from its public LowIR and compares the objects with those of the direct backend. The [integration notes](../../../../doc/rust-integration.md#rust-lowir-round-trip) states the contract.

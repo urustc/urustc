@@ -1,0 +1,10 @@
+{
+  "rust-type-inference/tests/hosted-open-reference-coercions.json": "A hosted program runs once the standard library builds. The closures only call back with the reference whose coercion is tested.",
+  "rust-drop/tests/spec/headers/async-method.rs": "The rule is that `drop` may not be async. The signature is refused before its body is lowered.",
+  "rust-trait-solving/tests/spec/custom-auto-source/ordinary.rs": "A companion checks whether a union type satisfies an auto trait. Nothing constructs the union or reads its fields.",
+  "rust-language-hooks/tests/spec/format-derive/derive-reject-union-clone.rs": "The derive refuses a union without `Copy` before its fields matter.",
+  "rust-language-hooks/tests/hosted-trivial-clone-derive.json": "A hosted program runs once the standard library builds. It builds for unwinding and never panics.",
+  "rust-language-hooks/tests/hosted-wrapped-callback.json": "A hosted program runs once the standard library builds. It reads the result of `catch_unwind` around a callback that returns.",
+  "rust-language-hooks/tests/hosted-wrapped-callback-wrong.json": "The program is refused for the type of its callback.",
+  "rust-library-bindings/tests/hosted-destructuring-order.json": "A hosted program runs once the standard library builds. The three panics check that the order of stores also holds for the cleanup."
+}
