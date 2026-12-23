@@ -1285,6 +1285,38 @@ impl Cx<'_> {
         self.error(file, node, message)
     }
 
+    /// What a use or a body's annotation under `env` requires for the
+    /// outlives pairs `pairs`: a projection's normal form's components
+    /// (rustc normalizes the obligation), and one no impl defines as the
+    /// region walk of the use's body relates it.
+    pub(super) fn use_pairs(
+        &mut self,
+        env: &[TraitRef],
+        pairs: Vec<(RNode, RNode)>,
+    ) -> Vec<(RNode, RNode)> {
+        let projected = |types: &Types, n: RNode| match n {
+            RNode::Param(t) if types.has_projections(t) => Some(t),
+            _ => None,
+        };
+        let at_use = self.proofs.use_site;
+        let mut out = Vec::with_capacity(pairs.len());
+        for (long, short) in pairs {
+            let Some(t) = projected(&self.out.types, long) else {
+                out.push((long, short));
+                continue;
+            };
+            let normal = self.normalize_keeping(t, env);
+            let from = out.len();
+            components_at(&self.out.types, normal, (0, at_use), short, &mut out);
+            for (long, _) in out[from..].iter_mut().filter(|_| at_use) {
+                if let Some(rigid) = projected(&self.out.types, *long) {
+                    *long = RNode::Held(rigid);
+                }
+            }
+        }
+        out
+    }
+
     /// Whether projection node `long: short`, which the environment does
     /// not state, holds by rustc's `alias_ty_must_outlive`: a declared
     /// bound of the definition (`type Out: 'a`, a trait where-clause

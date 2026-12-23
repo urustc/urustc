@@ -930,14 +930,21 @@ impl Cx<'_> {
             std::mem::replace(&mut self.proofs.site, here)
         });
         // A proof's scratch types are not the crate's (the type table is
-        // printed).
+        // printed), but for one a requirement still to be checked names.
         let mark = self.out.types.mark();
+        let recorded = self.proofs.needs.as_ref().map_or(0, Vec::len);
         let mut held = self.use_holds(owner, file, node, u);
         if callable && matches!(held, Ok(true)) {
             let env = self.assumptions(owner);
             held = Ok(self.own_callables_hold(&env, owner, u.def, (&u.targs, &u.regions)));
         }
-        self.out.types.rollback(mark);
+        let needs = self
+            .proofs
+            .needs
+            .as_ref()
+            .map_or(&[][..], |n| &n[recorded..]);
+        let named: Vec<RNode> = needs.iter().map(|n| n.long).collect();
+        self.forget_unnamed(mark, named.into_iter());
         if let Some(site) = site {
             self.proofs.site = site;
         }
@@ -3257,6 +3264,9 @@ impl Cx<'_> {
             let outlives = self.owner_outlives(self_def);
             let mut pairs = Vec::new();
             self.predicate_pairs(&outlives, regions, out, 0, &mut pairs);
+            if self.proofs.use_site || self.proofs.annotation {
+                pairs = self.use_pairs(env, pairs);
+            }
             let site = self.proofs.site;
             if self.proofs.use_site && site.2.is_empty() || self.proofs.annotation {
                 self.proofs.site.2 = super::declregions::IMPL_OUTLIVES;

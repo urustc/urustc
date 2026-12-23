@@ -736,13 +736,14 @@ impl Cx<'_> {
     }
 
     /// Forgets the types interned since `mark`, recording requirements of
-    /// `subjects`, unless one names such a type ([`RNode::Held`]).
+    /// `subjects`, unless one names such a type.
     pub(super) fn forget_unnamed(
         &mut self,
         mark: super::ty::Mark,
         mut subjects: impl Iterator<Item = RNode>,
     ) {
-        if !subjects.any(|n| matches!(n, RNode::Held(t) if t as usize >= mark.types())) {
+        let kept = |n| matches!(n, RNode::Held(t) | RNode::Param(t) if t as usize >= mark.types());
+        if !subjects.any(kept) {
             self.out.types.rollback(mark);
         }
     }

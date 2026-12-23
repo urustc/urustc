@@ -206,6 +206,13 @@ when normalizing projections. Suppose the default argument for
 `&'a Row<S>` implies `A: 'a`. This holds for both the receiver type
 and a trait argument. A different lifetime still needs its own proof.
 
+An implementation can require `S::Item: 'static`. Where it is
+[used](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-lifetime-conditions/main.rs),
+normalize the projection and apply the requirement to the result: a stream
+that borrows an array satisfies it if its items borrow nothing. If the items are
+[references into the array](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-lifetime-reject/main.rs),
+the use is an error.
+
 A default argument can be a projection in the impl's
 [receiver type](../../validation/suite/rust-trait-solving/tests/spec/projections/default-receivers/). For
 `struct Bucket<S, A = <S as Storage>::Item>`, the bound
