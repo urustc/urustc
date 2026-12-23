@@ -387,6 +387,8 @@ impl Cx<'_> {
                 self.out.traits.decls[t as usize].self_def,
                 self.out.traits.decls[t as usize].self_term,
             );
+            // A header written before the trait may name its supertraits.
+            self.declare_trait_header(r.def);
             let Some(lifetimes) = self.impl_frames.get(&self_def).map(|f| f.lifetimes.clone())
             else {
                 continue;

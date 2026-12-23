@@ -488,7 +488,9 @@ for calls, methods, nominal bounds and an associated type's declared bounds.
 Under `R: Source<Item = u32>`, a member bound `View<Cell<Self::Item>>` on
 `R::Results` and a premise `R::Results: View<Cell<u32>>` are one view, not two.
 Associated type shorthand such as `A::Out` still names only bounds written on
-the parameter (`tests/spec/projections/normalized-premises/`).
+the parameter (`tests/spec/projections/normalized-premises/`). A bound's
+supertrait may declare the name, wherever the
+[traits stand in the source](../../validation/suite/rust-trait-solving/tests/spec/hosted-supertrait-item-before-declaration/main.rs).
 
 Qualified local projections may contain inference holes in Self and the trait's
 type or const arguments. A unique header can refine those inputs while its own

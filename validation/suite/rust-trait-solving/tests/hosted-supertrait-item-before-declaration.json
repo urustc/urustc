@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-supertrait-item-before-declaration/main.rs",
+  "source_sha256": "557784959b72e0024cada8e1ab7ffd73c9b9f31fc999b56118ff35704c16d3ad",
+  "stdout": "(3, \"'z'\")\nSome(1) None 1\n8\n"
+}
