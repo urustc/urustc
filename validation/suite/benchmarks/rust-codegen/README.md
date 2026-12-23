@@ -2,9 +2,9 @@
 
 [run.py](run.py) builds one small Rust library and six clients with two or more
 compilers, runs the 21 cases below and compares instructions, cycles and the size of
-the machine code. The programs come from RustGM. It needs Linux x86-64, hardware
-counters (`perf`), GNU `size` and compilers with their libraries. This is a
-maintainer tool.
+the machine code. The programs come from RustGM. It needs Linux x86-64, GNU `size`,
+compilers with their libraries, and hardware counters (`perf`) or Valgrind.
+This is a maintainer tool.
 
 ```sh
 python3 run.py bin/urustc rustc
@@ -84,6 +84,12 @@ same optimization level (default 3), and disabled debug assertions and overflow
 checks. `text` is the bytes of code and read-only data that GNU `size` reports.
 A failed command or a different output fails the comparison. `--json` writes the
 measurements to a file.
+
+Without hardware counters, as on hosted runners, the table gives CPU milliseconds.
+Cachegrind counts the instructions of each program once: its count matches `perf`
+and does not vary, except that it counts each iteration of a repeated string
+instruction. It does not count compilations, because it misses some of rustc's
+processes. Without Valgrind, only CPU time is shown. `--measure` chooses the method.
 
 Use the individual rows to identify regressions. There is no combined
 score. The mix of operations, procedural macros, project graph, and

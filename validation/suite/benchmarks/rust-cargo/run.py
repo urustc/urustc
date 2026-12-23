@@ -3,8 +3,9 @@
 
 Builds the workspace cold with each compiler and measures each compiler process with everything it starts, the linker
 included. The first compiler is measured against each of the others, for example a new urustc against an old one and rustc.
-The table gives user-mode instructions in millions and peak memory in megabytes. A ratio above 1 means that the first
-compiler costs more. Totals cover the units that every compiler finished; the others are listed.
+The table gives user-mode instructions in millions, or CPU seconds where `perf` has no hardware counters, and peak memory in
+megabytes. A ratio above 1 means that the first compiler costs more. Totals cover the units that every compiler finished;
+the others are listed.
 
 The workspace is not written to. Its dependencies must be available offline (`cargo fetch --locked`).
 """
@@ -13,13 +14,20 @@ import collections
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+import benchmark_timing as timing
+
 RECORDS = 'RUST_CARGO_COSTS'
+MEASURE = 'RUST_CARGO_MEASURE'
+# The CPU seconds from which two units are compared.
+SHORTEST = 0.05
+# A measure's column, and how much of it the column counts as one.
+MEASURES = {'instructions': ('M instr', 1e6), 'cpu': ('CPU s', 1)}
 
 
 def option(arguments, name):
@@ -44,15 +52,15 @@ def wrapper(records, command):
     if found is None:
         os.execvp(command[0], command)
     with tempfile.NamedTemporaryFile(dir=records, suffix='.counts') as counts:
-        measured = ['perf', 'stat', '-x,', '-e', 'instructions:u,cycles:u', '-o', counts.name, '--', *command]
+        counted = [*timing.PERF, counts.name, '--'] if os.environ[MEASURE] == 'instructions' else []
         started = time.monotonic()
-        child = subprocess.Popen(measured)
+        child = subprocess.Popen([*counted, *command])
         _, status, usage = os.wait4(child.pid, 0)
         seconds = time.monotonic() - started
-        text = Path(counts.name).read_text()
-    events = {name: int(count) for count, name in re.findall(r'^(\d+),,(instructions|cycles)', text, re.M)}
+        events = timing.hardware_counts(counts.name)
     code = os.waitstatus_to_exitcode(status)
-    record = {'unit': found, 'status': code, 'seconds': seconds, 'memory': usage.ru_maxrss * 1024, **events}
+    record = {'unit': found, 'status': code, 'seconds': seconds, 'cpu': usage.ru_utime + usage.ru_stime,
+              'memory': usage.ru_maxrss * 1024, **events}
     with open(records / 'units', 'a', encoding='utf-8') as out:
         out.write(json.dumps(record) + '\n')
     return code if code >= 0 else 128 - code
@@ -67,7 +75,8 @@ def build(compiler, options, folder):
     env = {name: value for name, value in os.environ.items() if not name.startswith(('RUSTC', 'CARGO_'))}
     env |= {f'CARGO_PROFILE_RELEASE_{name}': value for name, value in profile.items()}
     # LLVM recurses deeply over large functions in one codegen unit.
-    env |= {'RUST_MIN_STACK': str(256 << 20), 'RUSTC': compiler, 'RUSTC_WRAPPER': str(Path(__file__).resolve()), RECORDS: str(records)}
+    env |= {'RUST_MIN_STACK': str(256 << 20), 'RUSTC': compiler, 'RUSTC_WRAPPER': str(Path(__file__).resolve()),
+            RECORDS: str(records), MEASURE: options.measure}
     if 'CARGO_HOME' in os.environ:
         env['CARGO_HOME'] = os.environ['CARGO_HOME']
     command = ['cargo', 'check' if options.check else 'build', '--release', '--offline', '--locked', '--keep-going',
@@ -85,7 +94,7 @@ def build(compiler, options, folder):
         # A package that both the host and the target need is compiled twice.
         name = tuple(line['unit'])
         seen[name] += 1
-        if line['status'] or 'instructions' not in line:
+        if line['status'] or options.measure not in line:
             failed.append(name)
         else:
             done[(*name, seen[name])] = line
@@ -93,43 +102,66 @@ def build(compiler, options, folder):
     return done, failed
 
 
-def table(compilers, builds, options):
-    """Prints the largest units that all finished and the totals."""
+def compare(builds, options):
+    """The units that every compiler finished: the total, the largest and those with the highest ratios to the last.
+
+    A row has the unit's name and, for each compiler, its cost and its peak memory in bytes.
+    """
     shared = set.intersection(*(set(done) for done, _ in builds))
-    first = builds[0][0]
-    rows = sorted(shared, key=lambda key: -first[key]['instructions'])
-    total = [sum(done[key]['instructions'] for key in shared) for done, _ in builds]
-    ratios = [f'/{at}' for at in range(2, len(compilers) + 1)]
-    columns = [f'M instr {at}' for at in range(1, len(compilers) + 1)] + ratios + ['MB 1', 'MB last']
-    print(f'\n{"unit":44}' + ''.join(f'{name:>12}' for name in columns))
 
-    def line(name, counts, memory):
-        cells = [f'{count / 1e6:12.1f}' for count in counts]
-        cells += [f'{counts[0] / other:12.3f}' for other in counts[1:]]
-        print(f'{name[:43]:44}' + ''.join(cells) + ''.join(f'{size / 1e6:12.0f}' for size in memory))
+    def cost(key, at=0):
+        return builds[at][0][key][options.measure]
 
-    for key in rows[:options.top]:
-        found = [done[key] for done, _ in builds]
-        line(f'{key[0]} {key[1]} {key[2]}', [each['instructions'] for each in found],
-             [found[0]['memory'], found[-1]['memory']])
-    largest = [max((done[key]['memory'] for key in shared), default=0) for done, _ in builds]
-    line(f'all {len(shared)} shared units', total, [largest[0], largest[-1]])
-    if options.worst and len(builds) > 1:
-        last = builds[-1][0]
-        print('\nhighest ratios to the last compiler')
-        rows.sort(key=lambda key: -first[key]['instructions'] / last[key]['instructions'])
-        for key in rows[:options.worst]:
-            found = [done[key] for done, _ in builds]
-            line(f'{key[0]} {key[1]} {key[2]}', [each['instructions'] for each in found],
-                 [found[0]['memory'], found[-1]['memory']])
+    def row(key):
+        return {'unit': f'{key[0]} {key[1]} {key[2]}', 'costs': [cost(key, at) for at in range(len(builds))],
+                'memory': [done[key]['memory'] for done, _ in builds]}
+
+    # CPU time has a resolution, below which a ratio says nothing.
+    measurable = [key for key in shared if options.measure != 'cpu' or min(cost(key), cost(key, -1)) >= SHORTEST]
+    highest = sorted(measurable, key=lambda key: -cost(key) / cost(key, -1)) if len(builds) > 1 else []
+    return {'total': {'unit': f'all {len(shared)} shared units',
+                      'costs': [sum(cost(key, at) for key in shared) for at in range(len(builds))],
+                      'memory': [max((done[key]['memory'] for key in shared), default=0) for done, _ in builds]},
+            'largest': [row(key) for key in sorted(shared, key=lambda key: -cost(key))[:options.top]],
+            'highest': [row(key) for key in highest[:options.worst]]}
+
+
+def unfinished(compilers, builds):
+    """What each compiler failed to build, and what it missed because of that."""
     everything = set.union(*(set(done) for done, _ in builds))
     # A build script may try a feature and expect the failure.
     probes = set.intersection(*(set(failed) for _, failed in builds))
+    lines = []
     for compiler, (done, failed) in zip(compilers, builds):
         missing = sorted({key[0] for key in everything - set(done)})
         failed = sorted({name[0] for name in set(failed) - probes})
         if failed or missing:
-            print(f'{compiler}: failed {failed}, missing {missing}')
+            lines.append(f'{compiler}: failed {failed}, missing {missing}')
+    return lines
+
+
+def table(compilers, builds, options):
+    """Prints the largest units that all finished, the totals and the highest ratios."""
+    found, (measure, scale) = compare(builds, options), MEASURES[options.measure]
+    ratios = [f'/{at}' for at in range(2, len(compilers) + 1)]
+    columns = [f'{measure} {at}' for at in range(1, len(compilers) + 1)] + ratios + ['MB 1', 'MB last']
+    print(f'\n{"unit":44}' + ''.join(f'{name:>12}' for name in columns))
+
+    def line(row):
+        first, *others = row['costs']
+        cells = [f'{cost / scale:12.{1 if scale > 1 else 2}f}' for cost in row['costs']]
+        cells += [f'{first / other:12.3f}' if other else f'{"-":>12}' for other in others]
+        cells += [f'{row["memory"][at] / 1e6:12.0f}' for at in (0, -1)]
+        print(f'{row["unit"][:43]:44}' + ''.join(cells))
+
+    for row in [*found['largest'], found['total']]:
+        line(row)
+    if found['highest']:
+        print('\nhighest ratios to the last compiler')
+        for row in found['highest']:
+            line(row)
+    for each in unfinished(compilers, builds):
+        print(each)
 
 
 def main():
@@ -142,11 +174,14 @@ def main():
     parser.add_argument('--check', action='store_true', help='run `cargo check`: metadata alone, without code')
     parser.add_argument('--cargo', action='append', default=[], metavar='ARG', help='an argument for Cargo')
     parser.add_argument('--jobs', type=int)
+    parser.add_argument('--measure', choices=list(MEASURES),
+                        help='default: instructions, or CPU time where `perf` cannot count them')
     parser.add_argument('--top', type=int, default=25, help='the number of large units to print')
     parser.add_argument('--worst', type=int, default=10, help='the number of units with the highest ratios to print')
     parser.add_argument('--keep', type=Path, help='keep the builds and logs in this empty folder')
     parser.add_argument('--json', type=Path, help='write the measurements to this file')
     options = parser.parse_args()
+    options.measure = options.measure or ('instructions' if timing.has_counters() else 'cpu')
     compilers = [str(Path(path).resolve()) if '/' in path else path for path in options.compiler]
     with tempfile.TemporaryDirectory(prefix='rust-cargo-') as scratch:
         folder = (options.keep or Path(scratch)).resolve()
