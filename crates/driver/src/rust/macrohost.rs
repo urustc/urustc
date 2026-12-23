@@ -369,19 +369,19 @@ mod tests {
     #[test]
     fn a_host_that_does_not_greet_did_not_start() {
         let dir = socket_dir().expect("a folder");
-        let start = |script: &str| {
+        let start = |script: &str, limit| {
             let path = dir.join("host");
             std::fs::write(&path, script).expect("a script");
             let mode = std::fs::Permissions::from_mode(0o700);
             std::fs::set_permissions(&path, mode).expect("permission");
-            Host::start(&path, "identity", Duration::from_millis(200)).err()
+            Host::start(&path, "identity", limit).err()
         };
         assert!(matches!(
-            start("#!/bin/sh\nexit 3\n"),
+            start("#!/bin/sh\nexit 3\n", Duration::from_secs(60)),
             Some(Failure::Start(why)) if why.contains("before greeting")
         ));
         assert!(matches!(
-            start("#!/bin/sh\nexec sleep 5\n"),
+            start("#!/bin/sh\nexec sleep 5\n", Duration::from_millis(200)),
             Some(Failure::TimedOut)
         ));
         let missing = Host::start(&dir.join("none"), "identity", Duration::from_secs(1));
