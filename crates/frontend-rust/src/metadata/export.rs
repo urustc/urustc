@@ -2014,9 +2014,7 @@ impl Encoder<'_> {
             // crate writes the argument.
             let default = match typed.param_defaults.get(first + at) {
                 Some(&ty)
-                    if p.default != NONE
-                        && ty < NONE - 1
-                        && const_prim != super::CONST_TYPED =>
+                    if p.default != NONE && ty < NONE - 1 && const_prim != super::CONST_TYPED =>
                 {
                     self.encode(ty)?
                 }
