@@ -689,15 +689,6 @@ impl Body<'_, '_> {
         let entry = UnsafeEntry::Lint(BodyLint::FfiUnwind(foreign), site);
         self.cx.unsafety.report.entries.push(entry);
     }
-
-    /// Rejects coercing C-ABI function `def`'s item at `node` to a
-    /// function pointer, whose ABI is Rust's.
-    pub(super) fn reifiable(&self, node: NodeId, def: u32) -> TResult<()> {
-        if self.cx.c_abi.contains_key(&def) {
-            return Err(self.error(node, INCOMPATIBLE));
-        }
-        Ok(())
-    }
 }
 
 /// The cast kind of a scalar `as` conversion between integers, floats,

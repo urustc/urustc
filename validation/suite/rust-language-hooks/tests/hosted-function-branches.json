@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-function-branches/main.rs",
+  "source_sha256": "0e541672b0eec596ed8d97de188c9ee7646b3b26a1216b6b6f8efc327cce1728",
+  "stdout": "[11, 11, 12, 13]\n[110, 20, 10, 30]\n[22, 22]\n[1, 2, 1]\n[8, 12, 4]\n"
+}

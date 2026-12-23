@@ -500,6 +500,11 @@ can use a bound such as `B: for<'a> TryFrom<&'a A, Error = E>`.
 Let the operand determine the borrowed input before selecting an
 implementation. Use the bound's error type when checking `?`.
 
+Branches can meet at a function pointer that [none of them has](../../validation/suite/rust-language-hooks/tests/spec/hosted-function-branches/main.rs).
+With `unsafe fn(u32) -> u32` expected, coerce a closure, a safe pointer and
+an unsafe function to it one by one. The ABI is part of each signature:
+two `extern "C"` functions meet at an `extern "C"` pointer.
+
 In [a local function pointer type](../../validation/suite/rust-language-hooks/tests/spec/hosted-object-factory-pointer/main.rs),
 a return type of `Box<dyn View>` defaults to a static object lifetime.
 An explicit `+ '_` uses output lifetime elision and needs a suitable
@@ -685,6 +690,12 @@ to resolve the pointee before checking `ptr::null()`. An
 object can determine the type argument of its source. A shortened
 [object lifetime](../../validation/suite/rust-language-hooks/tests/spec/hosted-object-tail/main.rs) can pass through
 the unsized tail of `RefCell`. It cannot extend to `'static`.
+
+In `if choice { value } else { ptr::null() }`, the
+[expected raw pointer](../../validation/suite/rust-language-hooks/tests/spec/hosted-pointer-branches/main.rs)
+decides the pointee that `null` leaves open. Coerce the reference to it.
+Do the same for the branches of a match, for the value of an assignment
+and for `null_mut()` with a mutable reference.
 
 A closure can capture an `Option` whose element type depends on the
 callback implementation that the compiler selects. Use the closure's

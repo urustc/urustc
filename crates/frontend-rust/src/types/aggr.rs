@@ -604,10 +604,6 @@ impl Body<'_, '_> {
         if d1 == d2 {
             return Ok(None);
         }
-        self.reifiable(item, d2)?;
-        for &earlier in before {
-            self.reifiable(earlier, d1)?;
-        }
         self.unify(node, sig, s2)?;
         for &earlier in before {
             self.adjust(earlier, AdjustKind::FunctionPointer, sig);
@@ -639,18 +635,14 @@ impl Body<'_, '_> {
                 self.pointer_join(node, &branches, sig)?;
                 Ok(Some(sig))
             }
-            (View::FnItem(def, sig, _), View::Closure(id)) => {
-                for &e in before {
-                    self.reifiable(e, def)?;
-                }
+            (View::FnItem(_, sig, _), View::Closure(id)) => {
                 self.pointer_join(node, &[(item, id, t)], sig)?;
                 for &e in before {
                     self.adjust(e, AdjustKind::FunctionPointer, sig);
                 }
                 Ok(Some(sig))
             }
-            (View::Closure(id), View::FnItem(def, sig, _)) => {
-                self.reifiable(item, def)?;
+            (View::Closure(id), View::FnItem(_, sig, _)) => {
                 self.pointer_join(node, &earlier(id), sig)?;
                 self.adjust(item, AdjustKind::FunctionPointer, sig);
                 Ok(Some(sig))

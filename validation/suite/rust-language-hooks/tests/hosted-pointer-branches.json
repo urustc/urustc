@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-pointer-branches/main.rs",
+  "source_sha256": "fd8e9b91d0f377a39451b371200ac1d694d8bb657dfddd3a99c7891af71ffa4b",
+  "stdout": "Ok(()) Some(5)\nOk(()) None\nOk(()) None\nErr(()) None\nOk(()) Some(9)\nSome(258)\nNone\n[None, Some(5), Some(7), None]\nSome(5)\n"
+}

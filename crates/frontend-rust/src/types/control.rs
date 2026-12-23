@@ -756,27 +756,57 @@ impl Body<'_, '_> {
             }
             return Ok(t);
         }
+        // The expected pointer can hold what neither branch's own can: a
+        // closure takes its safety with its signature (`if c { || {} } else
+        // { f }` as `unsafe fn()`), and a safe pointer and an unsafe
+        // function are both unsafe ones.
+        if let Expect::Has(target) = expect
+            && matches!(self.view(target), View::Function { .. })
+            && match (self.view(ta), self.view(tb)) {
+                (View::Closure(_), other) | (other, View::Closure(_)) => matches!(
+                    other,
+                    View::Closure(_) | View::FnItem(..) | View::Function { .. }
+                ),
+                (
+                    View::Function {
+                        is_unsafe: false, ..
+                    },
+                    View::FnItem(_, sig, _),
+                )
+                | (
+                    View::FnItem(_, sig, _),
+                    View::Function {
+                        is_unsafe: false, ..
+                    },
+                ) => matches!(
+                    self.view(sig),
+                    View::Function {
+                        is_unsafe: true,
+                        ..
+                    }
+                ),
+                _ => false,
+            }
+        {
+            return self.meet_pointer(node, [(a, ta), (b, tb)], target);
+        }
         if let Some(target) = self.safety_join(ta, tb) {
             return self.meet_pointer(node, [(a, ta), (b, tb)], target);
         }
         match (self.view(ta), self.view(tb)) {
             (View::FnItem(d1, s1, _), View::FnItem(d2, s2, _)) if d1 != d2 => {
-                self.reifiable(a, d1)?;
-                self.reifiable(b, d2)?;
                 self.unify(node, s1, s2)?;
                 let sig = s1;
                 self.adjust(a, AdjustKind::FunctionPointer, sig);
                 self.adjust(b, AdjustKind::FunctionPointer, sig);
                 Ok(sig)
             }
-            (View::FnItem(def, sig, _), View::Function { .. }) => {
-                self.reifiable(a, def)?;
+            (View::FnItem(_, sig, _), View::Function { .. }) => {
                 self.unify(node, sig, tb)?;
                 self.adjust(a, AdjustKind::FunctionPointer, tb);
                 Ok(tb)
             }
-            (View::Function { .. }, View::FnItem(def, sig, _)) => {
-                self.reifiable(b, def)?;
+            (View::Function { .. }, View::FnItem(_, sig, _)) => {
                 self.unify(node, sig, ta)?;
                 self.adjust(b, AdjustKind::FunctionPointer, ta);
                 Ok(ta)
@@ -798,14 +828,12 @@ impl Body<'_, '_> {
                 self.pointer_join(node, &[(a, i1, ta), (b, i2, tb)], sig)?;
                 Ok(sig)
             }
-            (View::FnItem(def, sig, _), View::Closure(id)) => {
-                self.reifiable(a, def)?;
+            (View::FnItem(_, sig, _), View::Closure(id)) => {
                 self.pointer_join(node, &[(b, id, tb)], sig)?;
                 self.adjust(a, AdjustKind::FunctionPointer, sig);
                 Ok(sig)
             }
-            (View::Closure(id), View::FnItem(def, sig, _)) => {
-                self.reifiable(b, def)?;
+            (View::Closure(id), View::FnItem(_, sig, _)) => {
                 self.pointer_join(node, &[(a, id, ta)], sig)?;
                 self.adjust(b, AdjustKind::FunctionPointer, sig);
                 Ok(sig)
@@ -899,7 +927,10 @@ impl Body<'_, '_> {
         };
         let types = &mut self.cx.out.types;
         let target = self.inf.resolve(target, types)?;
-        let (xa, xb) = (self.inf.resolve(ta, types)?, self.inf.resolve(tb, types)?);
+        let (xa, xb) = (self.inf.resolve(ta, types), self.inf.resolve(tb, types));
+        let (Some(xa), Some(xb)) = (xa, xb) else {
+            return self.open_address_join(ta, tb, target);
+        };
         let types = &self.cx.out.types;
         // Reference or raw pointer branches each coerce to an expected
         // raw pointer (`if k { a } else { b }` as `*const u8`).
@@ -919,6 +950,25 @@ impl Body<'_, '_> {
             .iter()
             .all(|&t| matches!(types.kind(t), TyKind::Reference { .. }));
         (all_references && !self.same_shape(T::canon(xa), T::canon(xb))).then_some(T::canon(target))
+    }
+
+    /// The expected raw pointer `target` that a reference or a pointer of
+    /// the other mutability, and a pointer or a branch still being inferred
+    /// each coerce to (`if c { r } else { null() }` as `*const u8`).
+    fn open_address_join(&mut self, ta: T, tb: T, target: TyId) -> Option<T> {
+        let TyKind::Pointer { mutable, .. } = self.cx.out.types.kind(target) else {
+            return None;
+        };
+        let mut coerced = false;
+        for t in [ta, tb] {
+            match self.view(t) {
+                View::Reference(..) => coerced = true,
+                View::Pointer(m, _) => coerced |= m != mutable,
+                View::Var(var) if self.inf.var_kind(var) == VarKind::General => {}
+                _ => return None,
+            }
+        }
+        coerced.then_some(T::canon(target))
     }
 
     /// The expected type that known branches of its own struct, with
@@ -1186,6 +1236,19 @@ impl Body<'_, '_> {
                 && m1 != m2
             {
                 let target = if m1 { tb } else { ta };
+                self.coerce(a, ta, target)?;
+                self.coerce(b, tb, target)?;
+                return Ok(Some(target));
+            }
+            // And a reference with such a pointer (`r` and `null()`).
+            if let (View::Reference(m1, ..), View::Pointer(m2, _))
+            | (View::Pointer(m2, _), View::Reference(m1, ..)) = (self.view(ta), self.view(tb))
+                && (m1 || !m2)
+            {
+                let target = match self.view(ta) {
+                    View::Pointer(..) => ta,
+                    _ => tb,
+                };
                 self.coerce(a, ta, target)?;
                 self.coerce(b, tb, target)?;
                 return Ok(Some(target));
