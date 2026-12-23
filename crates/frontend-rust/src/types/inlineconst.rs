@@ -16,8 +16,8 @@
 //!   - an instance: its callable (the innermost function or closure
 //!     holding it) has lifetime parameters (a binder in its signature),
 //!     or is a closure in such a callable: a template too, but evaluated
-//!     once and reported at that callable's instance (reference probes
-//!); unless unreachable, when it is only a template;
+//!     once and reported at that callable's instance, unless
+//!     unreachable, when it is only a template;
 //!   - unreachable: its holder diverged before it;
 //!   - checked: otherwise, evaluated once.
 //! - Checking ([`Cx::check_inline_constants`]): every inline constant,

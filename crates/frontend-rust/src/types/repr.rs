@@ -184,7 +184,7 @@ fn hint(
                 Args::Value => Err(at_attribute(HINT)),
             }
         }
-        _ => match int_named(name) {
+        _ => match IntTy::named(name) {
             Some(int) => {
                 if owner != Owner::Enum {
                     return Err(owner_error(INT_STRUCT));
@@ -266,25 +266,6 @@ pub fn conflict(hints: &[Hint], c_like: bool) -> Option<Conflict> {
         return Some(Conflict::Error);
     }
     (ints > 1 || (ints == 1 && c && c_like)).then_some(Conflict::Lint)
-}
-
-/// The integer type a representation hint names.
-pub fn int_named(name: &str) -> Option<IntTy> {
-    Some(match name {
-        "i8" => IntTy::I8,
-        "i16" => IntTy::I16,
-        "i32" => IntTy::I32,
-        "i64" => IntTy::I64,
-        "i128" => IntTy::I128,
-        "isize" => IntTy::Isize,
-        "u8" => IntTy::U8,
-        "u16" => IntTy::U16,
-        "u32" => IntTy::U32,
-        "u64" => IntTy::U64,
-        "u128" => IntTy::U128,
-        "usize" => IntTy::Usize,
-        _ => return None,
-    })
 }
 
 #[cfg(test)]

@@ -1714,7 +1714,7 @@ impl Eval<'_, '_> {
                 self.taken(file, node, v)
             }
             Kind::Unary { op, operand } => self.unary(file, node, op, operand, depth),
-            Kind::Binary { op, left, right } if super::constframe::is_assign(op) => {
+            Kind::Binary { op, left, right } if op.assigns() => {
                 self.assign(file, node, op, left, right, depth)
             }
             Kind::Binary { op, left, right } => self.binary(file, node, op, left, right, depth),

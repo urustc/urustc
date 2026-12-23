@@ -19,7 +19,7 @@
 use super::Lower;
 use super::func::Frame;
 use crate::bodies::{IMPORTED_FILE, Place, ProjKind, Rvalue, StmtKind, Term};
-use crate::syntax::{BinOp, Kind, NodeId};
+use crate::syntax::{Kind, NodeId};
 use crate::types::ty::TyKind;
 
 impl Lower<'_> {
@@ -70,7 +70,7 @@ impl Lower<'_> {
         };
         let borrow = self.b.values[frame.values + v as usize].rvalue;
         matches!(borrow, Rvalue::Borrow(Place::Projection(p)) if p == id)
-            && matches!(self.syntax(frame, at), Some(Kind::Binary { op, .. }) if assigns(op))
+            && matches!(self.syntax(frame, at), Some(Kind::Binary { op, .. }) if op.is_compound())
     }
 
     /// Whether the current statement and the next reborrow, as the body's
@@ -97,21 +97,4 @@ impl Lower<'_> {
         let next = self.b.stmts.get(at as usize + 1).map(|s| s.kind);
         matches!(next, Some(StmtKind::Value(next)) if next == v)
     }
-}
-
-/// Whether `op` is a compound assignment.
-fn assigns(op: BinOp) -> bool {
-    matches!(
-        op,
-        BinOp::AddAssign
-            | BinOp::SubAssign
-            | BinOp::MulAssign
-            | BinOp::DivAssign
-            | BinOp::RemAssign
-            | BinOp::BitXorAssign
-            | BinOp::BitAndAssign
-            | BinOp::BitOrAssign
-            | BinOp::ShlAssign
-            | BinOp::ShrAssign
-    )
 }

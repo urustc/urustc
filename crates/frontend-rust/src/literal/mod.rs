@@ -90,8 +90,10 @@ pub enum IntTy {
 }
 
 impl IntTy {
-    pub fn from_suffix(suffix: &str) -> Option<IntTy> {
-        Some(match suffix {
+    /// The type that a primitive name, a literal suffix or a representation
+    /// hint spells.
+    pub fn named(name: &str) -> Option<IntTy> {
+        Some(match name {
             "i8" => IntTy::I8,
             "i16" => IntTy::I16,
             "i32" => IntTy::I32,

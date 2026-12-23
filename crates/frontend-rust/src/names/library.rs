@@ -381,22 +381,10 @@ pub fn cmp_methods(bit: u8) -> &'static [&'static str] {
     }
 }
 
-/// The [`ASSIGN_TRAITS`] index of compound assignment operator `op`.
+/// The [`ASSIGN_TRAITS`] index of compound assignment operator `op`, which
+/// is the [`OP_TRAITS`] index of the operator it applies.
 pub fn assign_index(op: crate::syntax::BinOp) -> Option<usize> {
-    use crate::syntax::BinOp::*;
-    Some(match op {
-        AddAssign => 0,
-        SubAssign => 1,
-        MulAssign => 2,
-        DivAssign => 3,
-        RemAssign => 4,
-        BitAndAssign => 5,
-        BitOrAssign => 6,
-        BitXorAssign => 7,
-        ShlAssign => 8,
-        ShrAssign => 9,
-        _ => return None,
-    })
+    op.compound_base().and_then(op_index)
 }
 
 impl Default for Library {

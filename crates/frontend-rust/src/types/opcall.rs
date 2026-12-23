@@ -27,7 +27,7 @@ use super::infer::{T, VarKind, View};
 use super::solve::Outcome;
 use super::ty::{TyId, TyKind};
 use super::{Cx, TResult};
-use crate::names::library::LibTrait;
+use crate::names::library::{self, LibTrait};
 use crate::syntax::{Kind, NodeId};
 
 /// A mutable use, through a dereference or a mutable adjustment, of an
@@ -135,14 +135,10 @@ pub(super) fn written_operators(ast: &crate::syntax::Ast) -> u32 {
                     comparison_lang(op)
                 }
                 BinOp::And | BinOp::Or | BinOp::Assign => continue,
-                op => match crate::names::library::op_index(op) {
-                    Some(at) => at,
-                    None => {
-                        match crate::names::library::op_index(super::control::assign_base(op)) {
-                            Some(at) => LANG_ASSIGN + at,
-                            None => continue,
-                        }
-                    }
+                op => match (library::op_index(op), library::assign_index(op)) {
+                    (Some(at), _) => at,
+                    (None, Some(at)) => LANG_ASSIGN + at,
+                    (None, None) => continue,
                 },
             },
             Kind::Unary {
@@ -233,7 +229,7 @@ impl Body<'_, '_> {
     /// The published operator trait overloading binary operator `op`
     /// for a left operand of type `tl`, if any.
     pub(super) fn overloaded_binop(&mut self, op: crate::syntax::BinOp, tl: T) -> Option<LibTrait> {
-        let index = crate::names::library::op_index(op)?;
+        let index = library::op_index(op)?;
         let t = self.cx.k.library.op_trait(index)?;
         let primitive = matches!(self.view(tl), View::Prim | View::Never | View::Var(_));
         (!primitive).then_some(t)
@@ -246,7 +242,7 @@ impl Body<'_, '_> {
         match self.view(tr) {
             View::Prim | View::Never | View::Var(_) => None,
             _ => {
-                let index = crate::names::library::op_index(op)?;
+                let index = library::op_index(op)?;
                 self.cx.k.library.op_trait(index)
             }
         }
@@ -296,7 +292,7 @@ impl Body<'_, '_> {
         tp: T,
         tv: T,
     ) -> TResult<Option<LibTrait>> {
-        let Some(index) = crate::names::library::assign_index(op) else {
+        let Some(index) = library::assign_index(op) else {
             return Ok(None);
         };
         let builtin = |b: &mut Self, t: T, by_ref: bool| match b.view(t) {
@@ -832,7 +828,7 @@ impl Body<'_, '_> {
         let Kind::Binary { op, .. } = self.ast.node(node).kind else {
             return false;
         };
-        crate::names::library::op_index(op)
+        library::op_index(op)
             .and_then(|at| self.cx.source_op_member(at, SOURCE_LANGS[at]))
             .is_some_and(|member| member.0 == def)
     }
@@ -866,11 +862,8 @@ impl Body<'_, '_> {
             let (Some(tl), Some(tr)) = (self.resolve(left), self.resolve(right)) else {
                 continue;
             };
-            let compound = crate::names::library::assign_index(op).is_some();
-            let base = match compound {
-                true => super::control::assign_base(op),
-                false => op,
-            };
+            let compound = op.is_compound();
+            let base = op.compound_base().unwrap_or(op);
             let class = super::control::binary_class(base);
             let builtin = match base {
                 crate::syntax::BinOp::Shl | crate::syntax::BinOp::Shr => {

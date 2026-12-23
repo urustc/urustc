@@ -14,7 +14,7 @@
 
 use super::{LResult, Levels, Lint, LintError, Linter, Scope};
 use crate::names::{DefKind, walk};
-use crate::syntax::{BinOp, Kind, NodeId, UnOp};
+use crate::syntax::{Kind, NodeId, UnOp};
 use crate::types::{Typed, ty};
 
 /// A `;` statement's expression in the body of `def`.
@@ -87,7 +87,7 @@ pub fn check_discards(
             continue;
         }
         let what = match kind {
-            Kind::Binary { op, .. } if !is_assignment(op) => "operation",
+            Kind::Binary { op, .. } if !op.assigns() => "operation",
             Kind::Unary {
                 op: UnOp::Negate | UnOp::Not | UnOp::Deref,
                 ..
@@ -285,22 +285,4 @@ fn must_use_callee(
         return None;
     }
     linter.must_use_of(def)
-}
-
-fn is_assignment(op: BinOp) -> bool {
-    use BinOp::*;
-    matches!(
-        op,
-        Assign
-            | AddAssign
-            | SubAssign
-            | MulAssign
-            | DivAssign
-            | RemAssign
-            | BitXorAssign
-            | BitAndAssign
-            | BitOrAssign
-            | ShlAssign
-            | ShrAssign
-    )
 }

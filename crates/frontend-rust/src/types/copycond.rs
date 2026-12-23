@@ -276,7 +276,6 @@ impl Body<'_, '_> {
                 keep(receiver);
             }
         }
-        let compound = |op| crate::names::library::assign_index(op).is_some();
         for at in 0..self.nodes.len() {
             match ast.node(NodeId::from_index(self.nodes[at].0)).kind {
                 Kind::Unary {
@@ -296,7 +295,7 @@ impl Body<'_, '_> {
                     keep(left);
                     keep(right);
                 }
-                Kind::Binary { op, left, right } if op == BinOp::Assign || compound(op) => {
+                Kind::Binary { op, left, right } if op.assigns() => {
                     keep(left);
                     if op == BinOp::Assign && matches!(ast.node(left).kind, Kind::Wildcard) {
                         keep(right);

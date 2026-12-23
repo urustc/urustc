@@ -1238,7 +1238,7 @@ impl Eval<'_, '_> {
             return Err(self.error(file, left, NOT_CONSTANT));
         };
         let access = self.here(self.node_ty(file, left));
-        match compound_base(op) {
+        match op.compound_base() {
             None => self.store_place(file, node, place, access, r)?,
             Some(base) => {
                 let old = self.load_place(file, node, place, access)?;
@@ -1569,28 +1569,6 @@ fn is_fault(message: &str) -> bool {
         )
 }
 
-/// The operator of a compound assignment.
-fn compound_base(op: BinOp) -> Option<BinOp> {
-    Some(match op {
-        BinOp::AddAssign => BinOp::Add,
-        BinOp::SubAssign => BinOp::Sub,
-        BinOp::MulAssign => BinOp::Mul,
-        BinOp::DivAssign => BinOp::Div,
-        BinOp::RemAssign => BinOp::Rem,
-        BinOp::BitXorAssign => BinOp::BitXor,
-        BinOp::BitAndAssign => BinOp::BitAnd,
-        BinOp::BitOrAssign => BinOp::BitOr,
-        BinOp::ShlAssign => BinOp::Shl,
-        BinOp::ShrAssign => BinOp::Shr,
-        _ => return None,
-    })
-}
-
-/// Whether `op` assigns.
-pub(super) fn is_assign(op: BinOp) -> bool {
-    op == BinOp::Assign || compound_base(op).is_some()
-}
-
 impl super::Cx<'_> {
     /// Whether evaluating expression `root` needs the machine: it holds,
     /// taken or not, a call other than a constructor's, a statement, a
@@ -1619,7 +1597,7 @@ impl super::Cx<'_> {
                 | Kind::Return(_)
                 | Kind::Match { .. } => return true,
                 Kind::If { cond, .. } if super::constmatch::has_let(ast, cond) => return true,
-                Kind::Binary { op, .. } if is_assign(op) => return true,
+                Kind::Binary { op, .. } if op.assigns() => return true,
                 Kind::Block {
                     flavor: BlockFlavor::Const,
                     ..

@@ -574,6 +574,34 @@ pub enum BinOp {
 }
 
 impl BinOp {
+    /// The operator that a compound assignment applies.
+    pub fn compound_base(self) -> Option<BinOp> {
+        use BinOp::*;
+        Some(match self {
+            AddAssign => Add,
+            SubAssign => Sub,
+            MulAssign => Mul,
+            DivAssign => Div,
+            RemAssign => Rem,
+            BitXorAssign => BitXor,
+            BitAndAssign => BitAnd,
+            BitOrAssign => BitOr,
+            ShlAssign => Shl,
+            ShrAssign => Shr,
+            _ => return None,
+        })
+    }
+
+    /// Whether the operator is a compound assignment.
+    pub fn is_compound(self) -> bool {
+        self.compound_base().is_some()
+    }
+
+    /// Whether the operator is an assignment, compound or not.
+    pub fn assigns(self) -> bool {
+        self == BinOp::Assign || self.is_compound()
+    }
+
     pub fn spelling(self) -> &'static str {
         use BinOp::*;
         match self {

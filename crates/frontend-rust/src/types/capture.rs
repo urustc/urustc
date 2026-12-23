@@ -1429,7 +1429,7 @@ impl Walk<'_, '_> {
             Kind::Binary { op, left, right } => {
                 if super::destructure::destructures(ast, node).is_some() {
                     self.destructure(left, right);
-                } else if is_assign(op) {
+                } else if op.assigns() {
                     if op == BinOp::Assign {
                         self.mutate(left);
                     } else {
@@ -2058,23 +2058,6 @@ impl Walk<'_, '_> {
         }
         Some((path, ty))
     }
-}
-
-fn is_assign(op: BinOp) -> bool {
-    matches!(
-        op,
-        BinOp::Assign
-            | BinOp::AddAssign
-            | BinOp::SubAssign
-            | BinOp::MulAssign
-            | BinOp::DivAssign
-            | BinOp::RemAssign
-            | BinOp::BitXorAssign
-            | BinOp::BitAndAssign
-            | BinOp::BitOrAssign
-            | BinOp::ShlAssign
-            | BinOp::ShrAssign
-    )
 }
 
 impl Cx<'_> {

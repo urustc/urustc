@@ -2089,7 +2089,7 @@ impl Body<'_, '_> {
         // A source core's place that is not a primitive selects its
         // method before its value is typed
         // ([`Body::source_operator_call`]).
-        let lang = crate::names::library::op_index(assign_base(op));
+        let lang = crate::names::library::assign_index(op);
         if let Some(lang) = lang
             && let Some(member) = self.source_overload(super::opcall::LANG_ASSIGN + lang, &[tp])?
         {
@@ -2099,7 +2099,7 @@ impl Body<'_, '_> {
                 node,
                 PFact::Assign {
                     def,
-                    op: Some(assign_base(op)),
+                    op: op.compound_base(),
                     left: tp,
                     right: tv,
                 },
@@ -2129,7 +2129,7 @@ impl Body<'_, '_> {
                 node,
                 PFact::Assign {
                     def,
-                    op: Some(assign_base(op)),
+                    op: op.compound_base(),
                     left: tp,
                     right: tv,
                 },
@@ -2171,7 +2171,7 @@ impl Body<'_, '_> {
             node,
             PFact::Assign {
                 def,
-                op: Some(assign_base(op)),
+                op: op.compound_base(),
                 left: tp,
                 right: tv,
             },
@@ -2203,7 +2203,7 @@ impl Body<'_, '_> {
     /// the operator's class.
     fn compound_operands(&mut self, node: NodeId, op: BinOp, tp: T, tv: T) -> TResult<()> {
         use BinOp::*;
-        let base = assign_base(op);
+        let base = op.compound_base().unwrap_or(op);
         match base {
             Shl | Shr => self.shift_operands(node, tp, tv),
             _ => {
@@ -3588,23 +3588,6 @@ enum PlaceContext {
     Read,
     Write,
     Raw,
-}
-
-/// The builtin operator of compound assignment operator `op`.
-pub(super) fn assign_base(op: BinOp) -> BinOp {
-    use BinOp::*;
-    match op {
-        AddAssign => Add,
-        SubAssign => Sub,
-        MulAssign => Mul,
-        DivAssign => Div,
-        RemAssign => Rem,
-        BitXorAssign => BitXor,
-        BitAndAssign => BitAnd,
-        BitOrAssign => BitOr,
-        ShlAssign => Shl,
-        _ => Shr,
-    }
 }
 
 /// The indices of call arguments `args` in checking order: rustc's

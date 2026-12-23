@@ -133,7 +133,7 @@ impl Suffix {
         if suffix.is_empty() {
             return Ok(Suffix::None);
         }
-        if let Some(ty) = IntTy::from_suffix(suffix) {
+        if let Some(ty) = IntTy::named(suffix) {
             return Ok(Suffix::Int(ty));
         }
         // Like rustc, a suffix starting with `f` makes an integer spelling a
