@@ -4,7 +4,7 @@ A student should be able to start with a compiling scaffold, implement one part 
 
 The [UTF-8 decoder](utf8-decode/) and [Rust lexer](rust-tokens/) have standalone exports. The [AArch64 backend](aarch64.md) is the first larger design.
 
-The [feature map](feature-map.md) connects the active test groups to their course material. The [RustGM plan](rustgm.md) maps 46 Rust groups to named features and ordered lessons. The [integration plan](../doc/rust-integration.md) covers the v1opus compiler, benchmarks and self-hosting.
+The [feature map](feature-map.md) connects the active test groups to their course material. The [Rust course](rustgm.md) contains 46 handouts with named test groups and an ordered export. The [integration plan](../doc/rust-integration.md) covers the v1opus compiler, benchmarks and self-hosting.
 
 ## Export one lesson
 
@@ -26,6 +26,15 @@ make test
 ~~~
 
 Edit `src/lexer.rs`. The supplied driver handles input, UTF-8, CRLF and record formatting. The stub passes the empty and invalid UTF-8 cases. The other 49 cases exercise the missing lexer. This lesson uses the same Perl runner and reference files as the [compiler suite](../validation/suite/rust-tokens/).
+
+## Export the full Rust course
+
+~~~sh
+python3 tools/export_assignment.py --course rustgm --preview
+python3 tools/export_assignment.py --course rustgm target/rust-course
+~~~
+
+The complete course targets students building their own compiler. The [course guide](rustgm.md) describes the expected interface, shared support and which checks run now. Use the tracks below for standalone starters with editable code.
 
 ## Export a track
 

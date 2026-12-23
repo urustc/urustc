@@ -67,6 +67,13 @@ jobs:
           cargo clippy --offline --locked -- -D warnings
           if make test > starter.log 2>&1; then exit 1; fi
           grep 'rust-tokens: 2/51 passed' starter.log
+      - name: Verify the full Rust course export
+        run: |
+          python3 tools/export_assignment.py --course rustgm "$RUNNER_TEMP/rust-course"
+          cd "$RUNNER_TEMP/rust-course"
+          (cd 01-rust-tokens && perl test.pl --check)
+          test -L 06-rust-name-resolution/tests/spec/modules/requested_root_alias/lib.rs
+          test -f 46-rust-frontend-acceptance/tests/suite.json
       - run: cargo test --workspace --locked
       - run: cargo test --workspace --locked --release
 

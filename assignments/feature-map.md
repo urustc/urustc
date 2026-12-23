@@ -8,7 +8,7 @@ For example, [aarch64](../validation/suite/aarch64/) covers both Linux and Apple
 
 ## Feature directories
 
-[The catalog](../validation/features.toml) defines the active names. Follow a feature to its tests or its origin to the original student materials. New features can omit the historical number. The [RustGM migration plan](rustgm.md) covers the second frontend.
+[The catalog](../validation/features.toml) defines the active names. Follow a feature to its tests or its origin to the original student materials. New features can omit the historical number. See the [Rust course guide](rustgm.md) for runner availability and the full ordered export.
 
 <!-- features:start -->
 

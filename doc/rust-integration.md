@@ -1,6 +1,6 @@
 # Integrating Rust into urustc
 
-Start with `rust-tokens` and the complete v1opus compiler in an isolated workspace. Measure the existing in-process LowIR path before changing it. The first target is Rust 1.98.0 on Linux x86-64. Broader target support needs independent evidence.
+The [complete course](../assignments/rustgm.md) is imported. The pilot measures the complete v1opus compiler in an isolated workspace before the implementation moves. The first target is Rust 1.98.0 on Linux x86-64. Broader target support needs independent evidence.
 
 ## What comes from each project
 
@@ -10,9 +10,31 @@ Start with `rust-tokens` and the complete v1opus compiler in an isolated workspa
 | v1opus `urustc-integration` at `139c392447f51699a8327a559ed3c80bc54bca72` | Reviewed Rust implementation from `src/`, its unit tests and selected regression inputs | Course layout, compatibility backend, generated workspace, toolchain pins and work directories |
 | urustc v0.15.9 | Existing crates, LowIR, optimizer, code generators, CLI, validation, lesson exporter, packaging and benchmark infrastructure | A second compiler distribution or a separately pinned copy of urustc |
 
-Use these revisions to reproduce the initial comparison. At import, record the selected commits, licenses and file inventories and review any changes since this snapshot. Bring in selected files from each source, with separate commits for material and implementation. Keep test programs, including build scripts that are themselves test inputs, in the fixture tree. Write the runner and orchestration in urustc.
+Use these revisions to reproduce the initial comparison. Review any subsequent changes at implementation import. Bring in selected files from each source, with separate commits for material and implementation. Keep test programs, including build scripts that are themselves test inputs, in the fixture tree. Write the runner and orchestration in urustc.
 
-RustGM alone defines the course order. V1opus can stay on its own curriculum. Its bootstrap helper reads an old `obj/pa37` receipt. Replace that assumption with a manifest of the frozen source graph. In today's course PA37 covers upstream crate consumers and the complete self-build belongs to PA46.
+RustGM defines the course order. V1opus can stay on its own curriculum. Its bootstrap helper reads an old `obj/pa37` receipt. Replace that assumption with a manifest of the frozen source graph. In today's course PA37 covers upstream crate consumers and the complete self-build belongs to PA46.
+
+## First course replay
+
+The frozen RustGM control passed 15,718 of 15,718 ordinary cases in both the checkout and the ordered export. The new runner compared 10,825 text results and 4,893 native executions. These numbers exclude all supplemental and whole-graph checks. The [runner guide](../assignments/rustgm.md#running-tests) lists the remaining contracts.
+
+The isolated v1opus build passed 15,659 cases. Investigate the remaining 59 at implementation import. Eight programs expected to fail were accepted, five expected to pass were rejected, 26 diagnostics differed and 20 outputs differed. No expected results were updated and none of these differences are waived.
+
+| Feature | Differences |
+| --- | ---: |
+| [rust-borrow-checking](../validation/suite/rust-borrow-checking/tests/) | 6 |
+| [rust-closures](../validation/suite/rust-closures/tests/) | 20 |
+| [rust-constant-evaluation](../validation/suite/rust-constant-evaluation/tests/) | 1 |
+| [rust-drop](../validation/suite/rust-drop/tests/) | 7 |
+| [rust-editions](../validation/suite/rust-editions/tests/) | 3 |
+| [rust-generic-bounds](../validation/suite/rust-generic-bounds/tests/) | 4 |
+| [rust-generics](../validation/suite/rust-generics/tests/) | 7 |
+| [rust-library-bindings](../validation/suite/rust-library-bindings/tests/) | 2 |
+| [rust-panic-unwinding](../validation/suite/rust-panic-unwinding/tests/) | 1 |
+| [rust-trait-objects](../validation/suite/rust-trait-objects/tests/) | 2 |
+| [rust-trait-solving](../validation/suite/rust-trait-solving/tests/) | 6 |
+
+Rerun the manifests against the selected v1opus revision before classifying any failure. Preserve the independent contract while deciding whether a compiler fix or a reviewed reference change is appropriate. Two input digests recorded in the RustGM generic-bounds manifest are already stale for the two `family-receiver-bound.rs` cases. Their imported files match the original Git tree. Leave both manifest entries intact pending review.
 
 ## Token pilot
 
@@ -132,7 +154,7 @@ The normalized duplicate scan also pairs unrelated matches over different enums.
 | Full language and Cargo | Unwinding, edition and target cases, async, offline workspaces and cross-feature acceptance | Candidate-built dependencies, scripts and macros, hosted success and failure cases, no compiler fallback |
 | Rebuild and release | Rust-only bootstrap followed by the actual shipping compiler graph | Stage convergence, all ordinary suites replayed, performance comparisons and offline package tests |
 
-Run the focused feature and its consumers on each move. Batch complete suite runs at the boundaries in this table. Keep renames separate from changes in behavior so a regression can be bisected. Use the unit graph for ordering within and across rows. Report missing capabilities before activating a suite. V1opus records 29 differences against an older export in its PA37 notes. Reproduce them against the new RustGM cases before classifying them. They confer no waivers. Retain targeted coverage for boolean byte copies, disjoint field tests and unwind cleanup values.
+Run the focused feature and its consumers on each move. Batch complete suite runs at the boundaries in this table. Keep renames separate from changes in behavior so a regression can be bisected. Use the unit graph for ordering within and across rows. Report missing capabilities before activating a suite. Use the [first course replay](#first-course-replay) for the current RustGM inventory. The earlier PA37 notes cover a different export. Retain targeted coverage for boolean byte copies, disjoint field tests and unwind cleanup values.
 
 ### Command and bootstrap
 

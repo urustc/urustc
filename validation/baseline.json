@@ -7,5 +7,10 @@
   "clean_suite_tree": "30872b380727d7d0b2a155e32761bb2aa3bbfdc1",
   "dev_tree": "e8222c6320ffed2ddcc8996b416611d4615d745a",
   "wasm_archive_sha256": "d8d5a7957445c4a3614d8950651f691aed17d1550afc1f6568d55e9177a43b80",
-  "assignments_revision": "a897a8c3a7d34b006b2f93066173e4d03b663820"
+  "assignments_revision": "a897a8c3a7d34b006b2f93066173e4d03b663820",
+  "rustgm": {
+    "revision": "4ded05170a5bf319fd0b878dfb882cb7cedca59a",
+    "import": "c6bb5cc3222b3b221e003e12536cb918776c3753",
+    "suite_tree": "514f1e0c5c0c920e5704060028c3582f6f9db974"
+  }
 }

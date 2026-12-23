@@ -4,7 +4,7 @@ Use [suite/](suite/) for all new compiler fixes, expected outputs and benchmarks
 
 Browse the [feature map](../assignments/feature-map.md) or run `python3 tools/features.py`. Run focused checks from the repository root with `make validation FEATURES="tokens-and-literals template-deduction"`. [Staging](../tools/validation.py) translates feature names, relative links and handout links to the original paths in an isolated copy for the inherited scripts. The working tree holds one copy of each case.
 
-The default report runs the C++ suite. Select Rust explicitly with `make validation FEATURES=rust-tokens RUST_COMPILER=/path/to/rustgm` using the [isolated v1opus build](../doc/rust-integration.md#token-pilot). Combine both selectors with `FEATURES="rust-tokens preprocessing-tokens"`. The Rust tests retain their feature name during staging. CI checks their inventory and [offline lesson export](../assignments/README.md#export-one-lesson) without the private driver.
+The default report runs the C++ suite. Select Rust explicitly with `make validation FEATURES=rust-tokens RUST_COMPILER=/path/to/rustgm` using the [isolated v1opus build](../doc/rust-integration.md#token-pilot). Combine both selectors with `FEATURES="rust-tokens preprocessing-tokens"`. The Rust tests retain their feature name during staging. CI checks the [complete course export](../assignments/rustgm.md) and starter inventory without the private driver. C++ jobs omit the Rust fixtures unless explicitly selected.
 
 ## Registering a feature
 
@@ -22,7 +22,13 @@ The v0.13.11 import preserves cppgm’s original inputs for historical replay. I
 2. Verify the failure with the old compiler, then run the corrected compiler against the same expectations. Run [the validation commands](../doc/validation.md) from the repository root. Staging protects the source tree from build outputs and guards against rebuilding the seed in C++.
 3. Stage the changes and run `python3 tools/compatibility.py`. New cases require no exception. Existing fixtures retain exact bytes, including LowIR, diagnostics and exit codes.
 
-When behavior intentionally differs from cppgm, add one entry per affected reference in [differences.json](differences.json). Set `path` and `test` relative to `suite/`. Name the focused `.t` case in `test`. For an inherited fixture use the exact old and new Git blob IDs printed by the checker for `before` and `after`. A newly demonstrated difference uses `null` for `before` and the result of `git hash-object` on the new `.ref` for `after`. Explain the corrected behavior in `reason`. A review only covers those bytes. The checker rejects missing files, mode changes, stale reviews and missing regression cases. The active suite still compares the result with the corrected reference.
+### How to review changed expectations
+
+[The compatibility check](../tools/compatibility.py) compares the Git index with the original clean-room C++ files and the [Rust course import](baseline.json). The original Rust test trees remain in urustc history. That import also covers the six hosted configuration files. Replaying the comparison needs a full clone of urustc. A RustGM checkout, matching frontend binary and per-build receipts are unnecessary.
+
+For an intentional change to an inherited file, add an entry to [differences.json](differences.json). Use paths relative to `suite/`. Put the changed file in `path`, a focused C++ `.t` or Rust `.rs` input in `test` and a specific explanation in `reason`. Set `before` and `after` to the exact Git blob IDs printed by the checker. For example, for a Rust input `rust-literals/tests/spec/example.rs` the output path ends in `example.rs.ref`. A review covers that one file only. A changed diagnostic, status or manifest needs its own review.
+
+New tests need no exception. To document a newly demonstrated difference from a predecessor, use `null` for `before` and the new output's Git blob ID for `after`. The check rejects deletions, mode changes, stale reviews and missing regression cases. Every test still runs against its checked-in expected result. Candidate failures belong in the [integration report](../doc/rust-integration.md#first-course-replay) until independently resolved.
 
 ## Maintaining workloads and versions
 

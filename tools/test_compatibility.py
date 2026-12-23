@@ -32,6 +32,19 @@ class Fixtures(TestCase):
         changes({}, self.current, [])
         changes(self.original, self.current, [self.review])
 
+    def test_rust_review_uses_the_source_and_its_appended_suffix(self):
+        case = 'rust-literals/tests/spec/example.rs'
+        output = case + '.ref'
+        before = {case: ('100644', 'source'), output: ('100644', 'old')}
+        after = {**before, output: ('100644', 'new')}
+        review = dict(self.review, test=case, path=output)
+        changes(before, after, [review])
+        changes({}, after, [dict(review, before=None)])
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            changes(before, after, [])
+        with self.assertRaisesRegex(ValueError, 'Missing regression'):
+            changes(before, {**after, **self.current}, [dict(review, test='x.t')])
+
     def test_documented_new_case_cannot_waive_an_old_reference(self):
         review = dict(self.review, before=None)
         changes({}, self.current, [review])
@@ -72,6 +85,7 @@ class Fixtures(TestCase):
             stage = Path(tmp) / 'staged'
             with patch.object(validation, 'SOURCE', local):
                 validation.extract(stage)
+                self.assertFalse((stage / 'rust-tokens').exists())
                 with self.assertRaises(FileExistsError):
                     validation.extract(stage)
                 with self.assertRaises(SystemExit):

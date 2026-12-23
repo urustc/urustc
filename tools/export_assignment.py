@@ -146,15 +146,22 @@ def export(source, destination, track=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--track', action='store_true', help='read an ordered TOML track')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--track', action='store_true', help='read an ordered TOML track')
+    mode.add_argument('--course', action='store_true', help='export the full rustgm handouts and tests')
     parser.add_argument('--preview', action='store_true', help='check dependencies and print the index')
-    parser.add_argument('source', help='lesson ID or track file with --track')
+    parser.add_argument('source', help='lesson ID, track file with --track, or rustgm with --course')
     parser.add_argument('destination', nargs='?', type=Path)
     args = parser.parse_args()
     if args.preview == bool(args.destination):
         parser.error('Choose a destination or --preview')
     try:
-        if args.preview:
+        if args.course:
+            import rust_course
+            index = rust_course.export(args.source, args.destination)
+            if args.preview:
+                print(index, end='')
+        elif args.preview:
             print(plan(args.source, args.track)[1])
         else:
             export(args.source, args.destination, args.track)

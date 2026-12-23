@@ -114,7 +114,7 @@ cargo test --workspace --locked --release
 
 ## Rebuild a component
 
-The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [UTF-8 decoder](assignments/utf8-decode/) or [Rust lexer](assignments/rust-tokens/), or [export an ordered track](assignments/README.md#export-a-track). The [Rust integration plan](doc/rust-integration.md) covers the experimental frontend and its validation.
+The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [UTF-8 decoder](assignments/utf8-decode/) or [Rust lexer](assignments/rust-tokens/), or [export an ordered track](assignments/README.md#export-a-track). The [Rust course](assignments/rustgm.md) includes all 46 handouts and their tests. The [integration plan](doc/rust-integration.md) covers the experimental frontend and its validation.
 
 The [feature map](assignments/feature-map.md) links to the original handouts in [cppgm-assignments](https://github.com/vishvananda/cppgm-assignments/tree/a897a8c3a7d34b006b2f93066173e4d03b663820). Run [student compatibility checks](doc/validation.md#original-student-assignments) on demand with `make course-test`. This is the only assignment command that downloads the C++ student project.
 

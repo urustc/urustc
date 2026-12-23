@@ -4,7 +4,7 @@ import json
 import re
 import subprocess
 
-from features import CATALOG, HISTORICAL, STAGED, check_layout, translate_link
+from features import CATALOG, HISTORICAL, RUST_FEATURES, STAGED, check_layout, translate_link
 from validation import BASELINE, ROOT, SOURCE, git
 
 
@@ -20,11 +20,15 @@ def changes(original, current, reviews):
         seen.add(path)
         if not review['reason'].strip():
             raise ValueError(f'Missing reason for {path}')
-        if test not in current or not test.endswith('.t') or current[test][0] != '100644':
+        rust = path.partition('/')[0] in RUST_FEATURES
+        if (test not in current or not test.endswith('.rs' if rust else '.t')
+                or current[test][0] != '100644'
+                or (rust and test.partition('/')[0] not in RUST_FEATURES)):
             raise ValueError(f'Missing regression case {test} for {path}')
         if review['before'] is None:
             # A newly demonstrated difference has no historical fixture.
-            if (test in original or path in original or path != test[:-2] + '.ref'
+            output = test + '.ref' if rust else test[:-2] + '.ref'
+            if (test in original or path in original or path != output
                     or current.get(path) != ('100644', review['after'])):
                 raise ValueError(f'Stale review for new case {test}')
         else:
@@ -51,20 +55,21 @@ def link_blob(path, blob):
                                    input=target).decode().strip()
 
 
-def fixtures(tree, historical=False):
+def fixtures(tree, historical=False, *, frozen=False):
     directories = set(git(ROOT, 'ls-tree', '-d', '--name-only', tree).splitlines())
     if historical:
         numbered = {d for d in directories if re.fullmatch('pa[0-9]+', d)}
         if numbered != HISTORICAL.keys():
             raise ValueError('Catalog does not cover the original cppgm groups exactly')
-    else:
+    elif not frozen:
         check_layout(directories)
     result = {}
     for row in git(ROOT, 'ls-tree', '-rz', tree).split('\0'):
         if row:
             info, path = row.split('\t', 1)
             group, _, rest = path.partition('/')
-            if not rest.startswith('tests/') or group == 'scripts':
+            config = group in RUST_FEATURES and (rest == 'configuration.json' or rest.startswith('hosted/'))
+            if not (config or rest.startswith('tests/')) or group == 'scripts':
                 continue
             mode, _, blob = info.split()
             if historical:
@@ -108,6 +113,15 @@ def main():
     original = fixtures(BASELINE['clean_suite_tree'], historical=True)
     current = fixtures(tree)
     check_replacements(historical, original, current)
+    rust = BASELINE['rustgm']
+    if git(ROOT, 'rev-parse', rust['import'] + ':validation/suite') != rust['suite_tree']:
+        raise SystemExit('Wrong RustGM import tree')
+    # Take only the Rust fixtures from the later import. The C++ comparison
+    # still starts at the original clean-room tree, including all prior reviews.
+    inherited = {path: item for path, item in fixtures(rust['suite_tree'], frozen=True).items()
+                 if path.partition('/')[0] in RUST_FEATURES}
+    print(f'{len(original)} C++ and {len(inherited)} Rust files in the two baselines')
+    original.update(inherited)
     reviews = json.loads((ROOT / 'validation/differences.json').read_text())
     changes(original, current, reviews)
     print(f'{len(original)} inherited files, {len(current) - len(original)} added, '
