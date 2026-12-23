@@ -817,6 +817,11 @@ may escape to an unknown call (`captured_before_drop`), when a return path
 leaves the result unwritten (`partial_return`), or when a post-copy
 cleanup handler can still observe the slot (`post_copy_handler_read`).
 
+In `711-equal-constants-at-a-join`, `pick` chooses one of three texts and
+its length. Two of the lengths are equal but each arm spells its own 3. At
+O2, compare the constants by value and choose between those two texts with
+one select for the address. Only the test for the shorter text may branch.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

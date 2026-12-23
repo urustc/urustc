@@ -1,0 +1,5 @@
+# explicit-outcomes
+
+# The last two texts are chosen without a branch, by one select.
+count(branch) <= 1 in @pick
+has(select) in @pick

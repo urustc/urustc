@@ -1816,8 +1816,8 @@ fn finish_optimization_passes(
         changed = true;
     }
     changed = form_late_selects(context)? || changed;
-    if context.magnitude_formed {
-        context.magnitude_formed = false;
+    if context.selects_fold {
+        context.selects_fold = false;
         crate::compat::cpp_try!(run_pass(context, &SIMPLIFY_VALUES, c"simplify_values"));
         crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
         crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));

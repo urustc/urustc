@@ -2841,3 +2841,38 @@ fn a_large_slot_copied_out_whole_with_one_field_updated_stays_one_copy() {
     assert!(output.contains("copyobj 256x8 %b, %out"), "{output}");
     assert_eq!(output.matches(" load ").count(), 1, "{output}");
 }
+
+#[test]
+fn equal_constants_at_a_join_need_no_select() {
+    // The reader gives each 3 its own place among the body's literals. They
+    // still are one value, so only the addresses need a choice.
+    let source = r#"function @pick(%x : u8, %end : ptr, %red : ptr, %sky : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %zero = cmp eq u8 %x, 0
+    branch %zero, ^first, ^rest
+
+  block ^first:
+    jump ^join
+
+  block ^rest:
+    %one = cmp eq u8 %x, 1
+    branch %one, ^second, ^other
+
+  block ^second:
+    jump ^join
+
+  block ^other:
+    jump ^join
+
+  block ^join:
+    %text = phi ptr [^first: %end, ^second: %red, ^other: %sky]
+    %len = phi i64 [^first: 1, ^second: 3, ^other: 3]
+    %at = index u8 %text, %len
+    %byte = load i64 %at
+    return i64 %byte
+}
+"#;
+    let output = optimize_at_level(source, false, 2);
+    assert!(output.contains("select ptr"), "{output}");
+    assert!(output.matches("  branch ").count() <= 1, "{output}");
+}

@@ -20,6 +20,13 @@ const kArmCopies: u32 = 2;
 const kSkippedCap: u32 = 4;
 const kCycleWalkCap: usize = 48;
 
+/// Whether both arms give a join the same value. Two uses of one constant can
+/// have separate places in the body's literals.
+#[inline]
+fn same_choice(body: &FunctionBody, ty: Type, a: Value, b: Value) -> bool {
+    a == b || (a.is_literal() && b.is_literal() && same_literal(body, ty, a, b))
+}
+
 fn selectable(r#type: Type) -> bool {
     (r#type.is_integer() || r#type.is_pointer()) && r#type.kind() != TypeKind::I128
 }
@@ -855,7 +862,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             })
         };
         if m.max && (negates(m.first, m.second) || negates(m.second, m.first)) {
-            c.magnitude_formed = true;
+            c.selects_fold = true;
         }
         let from = if wide {
             VectorOp::Fromf64
@@ -1076,7 +1083,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             let phi = body.instructions[i as usize];
             let a = phi_incoming(body, &phi, from_t);
             let b = phi_incoming(body, &phi, from_f);
-            if a == b {
+            if same_choice(body, phi.r#type, a, b) {
                 i = body.instructions[i as usize].next;
                 continue;
             }
@@ -1144,11 +1151,12 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             };
             let phi_ty = body.instructions[i as usize].r#type;
             let term_loc = body.instructions[term as usize].location;
-            if !(a == b) && !selectable(phi_ty) && self.min_or_max(cond, a, b, &mut lanes) {
+            let same = same_choice(body, phi_ty, a, b);
+            if !same && !selectable(phi_ty) && self.min_or_max(cond, a, b, &mut lanes) {
                 merged = crate::compat::cpp_try!(
                     self.emit_min_max(e, &mut at, &lanes, phi_ty, term_loc,)
                 );
-            } else if !(a == b)
+            } else if !same
                 && (!phi_ty.is_pointer()
                     || !crate::compat::cpp_try!(self.indexed_choice(
                         e,
@@ -1207,6 +1215,17 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             body.instructions[last as usize].op = Opcode::Unreachable;
             body.instructions[last as usize].ops[0] = Value::none();
         }
+        // A loop may now enter with the one value that its phi repeats. Left
+        // as a phi, that value looks variable to the loop passes.
+        let mut identical = false;
+        let mut i = body.blocks[join as usize].first;
+        while !identical && i != kNoId && body.instructions[i as usize].op == Opcode::Phi {
+            let phi = &body.instructions[i as usize];
+            identical = phi.extra_count > 2 && fold_identical_phi(body, phi, &mut Value::none());
+            i = phi.next;
+        }
+        self.c.selects_fold |= identical;
+        let body = self.body_mut();
         let jump = &mut body.instructions[term as usize];
         jump.op = Opcode::Jump;
         jump.sub = 0;
@@ -1524,8 +1543,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
     ) -> Result<Value, BadAlloc> {
         let cond = br.ops[0];
         let mut merged = a;
-        if a != b
-            && !same_literal(self.body(), ty, a, b)
+        if !same_choice(self.body(), ty, a, b)
             && !crate::compat::cpp_try!(self.truth_value(
                 e,
                 at,
@@ -2291,7 +2309,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
             if !selectable(phi.r#type) || a.is(ValueKind::Slot) || b.is(ValueKind::Slot) {
                 return Ok(false);
             }
-            if a != b {
+            if !same_choice(body, phi.r#type, a, b) {
                 selects += 1;
                 if selects > kSelectCap || (dependent && !self.unit_update(phi.r#type, a, b)) {
                     return Ok(false);
@@ -2315,7 +2333,7 @@ impl<'a, 'ctx> SelectFormation<'a, 'ctx> {
         // between its calls.
         let mut choose =
             |this: &mut Self, ty: Type, a: Value, b: Value| -> Result<Value, BadAlloc> {
-                if a == b {
+                if same_choice(this.body(), ty, a, b) {
                     return Ok(a);
                 }
                 let mut select = make_instruction(Opcode::Select, ty);

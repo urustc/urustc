@@ -327,7 +327,8 @@ pub struct FunctionContext<'a> {
     pub kept_body: Option<Pass>,
     pub running: Option<Pass>,
     pub ordered_version: u32,
-    pub magnitude_formed: bool,
+    /// Selects formed something that simplifying values folds.
+    pub selects_fold: bool,
     pub float_selects: bool,
     pub conditional_float_fields_from: SlotId,
     pub passed: Vec<u32>,
@@ -595,7 +596,7 @@ impl<'a> FunctionContext<'a> {
             kept_body: None,
             running: None,
             ordered_version: u32::MAX,
-            magnitude_formed: false,
+            selects_fold: false,
             float_selects: false,
             conditional_float_fields_from: kNoId,
             passed: Vec::new(),
