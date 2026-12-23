@@ -1964,6 +1964,35 @@ impl<'c, 'a> Body<'c, 'a> {
         Ok(())
     }
 
+    /// Progresses the goals a stored value added, those pushed since serial
+    /// `goals`, before the value's type is generalized or read.
+    fn progress_added(&mut self, goals: u32) -> TResult<()> {
+        if self.inf.goal_serial == goals {
+            return Ok(());
+        }
+        let start = self.goals_since(goals);
+        if start == self.goals.len() {
+            return Ok(());
+        }
+        self.sem.hold_bare = self.cx.semantics;
+        self.sem.hold_failed = !self.cx.semantics;
+        let progressed = self.progress_goals_from(start);
+        (self.sem.hold_bare, self.sem.hold_failed) = (false, false);
+        progressed
+    }
+
+    /// Lets the goals a value added since serial `goals` decide what the
+    /// type `stored` of its place leaves open (`let parts: Vec<_> =
+    /// text.split('-').collect();`): a later coercion of a part reads its
+    /// type and tries no goal of an earlier statement
+    /// ([`Body::progress_source_goals`]).
+    pub(super) fn decide_stored(&mut self, stored: T, goals: u32) -> TResult<()> {
+        match self.inf.goal_serial > goals && self.has_vars(stored) {
+            true => self.progress_added(goals),
+            false => Ok(()),
+        }
+    }
+
     fn let_stmt(&mut self, node: NodeId, stmt: crate::syntax::LetStmt) -> TResult<T> {
         // rustc gates `super let` at its keyword, where the statement
         // starts.
@@ -2024,15 +2053,8 @@ impl<'c, 'a> Body<'c, 'a> {
             // view's impl commits precede the local's generalization,
             // `dispatch-captured-lifetimes`), but a semantic goal on a known
             // `Self` or a bare variable formal ([`Body::unknown_self`]).
-            if stmt.ty.is_none() && !self.is_never(value) && self.inf.goal_serial > goals {
-                let start = self.goals_since(goals);
-                if start < self.goals.len() {
-                    self.sem.hold_bare = self.cx.semantics;
-                    self.sem.hold_failed = !self.cx.semantics;
-                    let progressed = self.progress_goals_from(start);
-                    (self.sem.hold_bare, self.sem.hold_failed) = (false, false);
-                    progressed?;
-                }
+            if stmt.ty.is_none() && !self.is_never(value) {
+                self.progress_added(goals)?;
             }
             match stmt.ty {
                 // An inline constant's holder meets its own instance
@@ -2059,8 +2081,9 @@ impl<'c, 'a> Body<'c, 'a> {
                 }
                 _ => self.coerce(init, value, target)?,
             }
-            if stmt.ty.is_none() {
-                self.let_wf(stmt.pat, init, target);
+            match stmt.ty {
+                None => self.let_wf(stmt.pat, init, target),
+                Some(_) => self.decide_stored(target, goals)?,
             }
         }
         let bound = self.bindings.len();

@@ -2116,6 +2116,7 @@ impl Body<'_, '_> {
             self.index_mutably(place)?;
         }
         let known = matches!(self.view(tp), View::Adt(..)).then(|| self.ungrouped(value));
+        let goals = self.inf.goal_serial;
         let outer = std::mem::replace(&mut self.sem.assigned, known);
         let tv = self.expr(value, Expect::Has(tp));
         self.sem.assigned = outer;
@@ -2128,6 +2129,7 @@ impl Body<'_, '_> {
         let coerced = self.coerce(value, tv, tp);
         self.sem.argument = None;
         coerced.map_err(|e| self.assignment_error(e, (node, place), (value, tp), false))?;
+        self.decide_stored(tp, goals)?;
         self.fact(
             node,
             PFact::Assign {

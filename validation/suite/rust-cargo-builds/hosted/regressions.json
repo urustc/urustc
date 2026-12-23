@@ -942,6 +942,7 @@
     "pa44/tests/hosted-future-send-value.json",
     "pa44/tests/hosted-future-sync-held.json",
     "pa44/tests/hosted-lending-async.json",
-    "pa44/tests/hosted-lending-capture-input.json"
+    "pa44/tests/hosted-lending-capture-input.json",
+    "pa9/tests/hosted-stored-collection-element.json"
   ]
 }

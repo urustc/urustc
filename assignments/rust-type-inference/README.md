@@ -45,7 +45,10 @@ A reference can coerce while its referent is
 [still an associated type](../../validation/suite/rust-type-inference/tests/spec/hosted-open-reference-coercions/main.rs)
 of a pending obligation. Try to solve that obligation before the coercion
 unifies the two referents. The value may dereference or unsize to the
-expected type instead of having it.
+expected type instead of having it. The obligation may belong to an earlier
+statement: `let parts: Vec<_> = text.split('-').collect();` leaves the
+[element type](../../validation/suite/rust-type-inference/tests/spec/hosted-stored-collection-element/main.rs)
+to one that a later use of `&parts[1]` depends on.
 
 A [recursive statement macro](../../validation/suite/rust-type-inference/tests/spec/expansion/recursive-statements.rs)
 can generate a long sequence of assignments. Check each one in order
