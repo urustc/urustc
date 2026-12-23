@@ -97,6 +97,7 @@ impl Encoder<'_> {
         }
         let params = self.type_params(inline.holder, ctx.lowered)?;
         crate::metadata::write_params(w, &params);
+        crate::metadata::nominal::write_item_regions(w, &Default::default());
         w.u8(0);
         Ok(())
     }

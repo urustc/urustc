@@ -207,10 +207,6 @@ impl Walk<'_, '_> {
         if !projected && !regions && !typed.types.has_params(declared) {
             return None;
         }
-        // Another crate's constant lists none of its lifetimes.
-        if regions && typed.generics_of(def).0.is_empty() && self.rx.k.imported.contains(def) {
-            return None;
-        }
         let (full, targs) = self.const_use_args(node, false);
         if projected {
             if let Some(given) = self.use_sig(node, &full, targs)

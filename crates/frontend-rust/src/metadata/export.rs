@@ -1540,7 +1540,7 @@ impl Encoder<'_> {
                 };
                 let params = self.type_params(def, lowered)?;
                 let preds = self.preds_of(def, lowered)?;
-                let regions = self.fn_regions(def)?;
+                let regions = self.item_regions(def)?;
                 // A module function's symbol is its path, a module trait's
                 // member's the trait's path and its name; a source core's
                 // other member or nested function's is its body and
@@ -1713,7 +1713,7 @@ impl Encoder<'_> {
                 let fallback = self.typed.traits.fallback_intrinsics.contains_key(&def);
                 w.u8(if bodiless { 1 } else { 2 * u8::from(fallback) });
                 super::write_preds(w, &preds);
-                nominal::write_fn_regions(w, &regions);
+                nominal::write_item_regions(w, &regions);
                 if !results.is_empty() {
                     super::results::write(w, &results);
                 }
@@ -1793,6 +1793,8 @@ impl Encoder<'_> {
                     false => Vec::new(),
                 };
                 super::write_params(w, &params);
+                let regions = self.item_regions(def)?;
+                nominal::write_item_regions(w, &regions);
                 // A templated aggregate constant's value too (version 31),
                 // for its client's typer.
                 let image = (value.is_none() && init.is_some())
@@ -2029,14 +2031,14 @@ impl Encoder<'_> {
     /// A function's lifetimes (each one's early-bound flag; a trait or
     /// impl member's signature binds its parent's first, early) and its
     /// outlives predicates (version 12).
-    fn fn_regions(&mut self, def: u32) -> Result<nominal::FnRegions, Refused> {
+    fn item_regions(&mut self, def: u32) -> Result<nominal::ItemRegions, Refused> {
         let typed = self.typed;
         let g = typed.generics.get(&def).copied().unwrap_or_default();
         let early = typed.lifetimes[g.lifetimes.0 as usize..g.lifetimes.1 as usize]
             .iter()
             .map(|l| l.early)
             .collect();
-        Ok(nominal::FnRegions {
+        Ok(nominal::ItemRegions {
             early,
             outlives: self.outlives(g.predicates)?,
         })

@@ -248,6 +248,11 @@
 //! Version 36: the entry of a generated body lists, after its call
 //! signature, the types its suspensions hold ([`crate::types::witness`]).
 //!
+//! Version 43: a constant lists its own lifetimes and outlives predicates
+//! as a function does, a closure's type record names the crate whose
+//! closures section has its entry, and the link contract ends with the
+//! statics `#[used]` keeps ([`link::Link::kept`]).
+//!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
 //! refused at admission.
@@ -304,7 +309,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 42;
+pub const VERSION: u16 = 43;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -852,7 +857,7 @@ pub enum Decl<'a> {
         /// Its trait predicates (version 10).
         preds: Vec<PredRecord>,
         /// Its lifetimes and outlives predicates (version 12).
-        regions: nominal::FnRegions,
+        regions: nominal::ItemRegions,
         /// A trait method's opaque results (version 41).
         results: Vec<results::ResultRecord>,
     },
@@ -879,13 +884,14 @@ pub enum Decl<'a> {
     },
     /// Its type record, its value's little-endian image when its
     /// provider evaluated one, and (version 24, a source core's) its
-    /// initializer's body template and its parameters (a trait's or an
-    /// impl's constant's are its owner's).
+    /// initializer's body template and its parameters and lifetimes (a
+    /// trait's or an impl's constant's are its owner's).
     Const {
         ty: u32,
         value: Option<&'a [u8]>,
         init: Option<u32>,
         params: Vec<ParamRecord>,
+        regions: nominal::ItemRegions,
         /// An aggregate constant's value as its packed scalar leaves
         /// ([`value`], version 31), which its client's typer reads
         /// (`[0; base::FREE[0] as usize]`).
@@ -1832,9 +1838,11 @@ impl Artifact {
                     value,
                     init,
                     params,
+                    regions,
                     ..
                 } => {
                     ty_ok(ty)?;
+                    self.check_outlives(regions.early.len() as u32, &regions.outlives)?;
                     if !params.iter().all(|p| {
                         self.head_at(p.ordinal)
                             .is_some_and(|h| h.kind == DeclKind::Hidden)
@@ -2091,7 +2099,7 @@ impl Artifact {
                     _ => return Err(Malformed("invalid metadata flag")),
                 };
                 let preds = read_preds(&mut r)?;
-                let regions = nominal::read_fn_regions(&mut r)?;
+                let regions = nominal::read_item_regions(&mut r)?;
                 let results = match opaque {
                     true => results::read(&mut r)?,
                     false => Vec::new(),
@@ -2131,6 +2139,7 @@ impl Artifact {
                 value: if r.bool()? { Some(r.bytes()?) } else { None },
                 init: if r.bool()? { Some(r.u32()?) } else { None },
                 params: read_params(&mut r)?,
+                regions: nominal::read_item_regions(&mut r)?,
                 leaves: if r.bool()? { Some(r.bytes()?) } else { None },
             },
             DeclKind::Alias => Decl::Alias {

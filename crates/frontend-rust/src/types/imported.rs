@@ -582,20 +582,7 @@ impl Cx<'_> {
                     true => vec![false; usize::from(binders)],
                     false => regions.early,
                 };
-                if !early.is_empty() {
-                    let at = self.out.lifetimes.len() as u32;
-                    self.out.lifetimes.extend(
-                        early
-                            .iter()
-                            .map(|&early| LifetimeParam { def: NONE, early }),
-                    );
-                    self.out.generics.entry(def).or_default().lifetimes =
-                        (at, self.out.lifetimes.len() as u32);
-                }
-                if !regions.outlives.is_empty() {
-                    let range = self.import_outlives(c, regions.outlives)?;
-                    self.out.generics.entry(def).or_default().predicates = range;
-                }
+                self.import_item_regions(c, def, &early, regions.outlives)?;
                 self.member_by_def(def);
             }
             Decl::Struct { .. } | Decl::Enum { .. } => {
@@ -623,6 +610,7 @@ impl Cx<'_> {
                 value,
                 init,
                 params,
+                regions,
                 ..
             } => {
                 if !params.is_empty() {
@@ -630,6 +618,7 @@ impl Cx<'_> {
                     self.param_bits(c, &params);
                 }
                 self.out.def_ty[def as usize] = self.import_type(c, ty)?;
+                self.import_item_regions(c, def, &regions.early, regions.outlives)?;
                 if value.is_none() && init.is_some() {
                     self.out.decoding.callees.push(def);
                 }
@@ -992,6 +981,31 @@ impl Cx<'_> {
             .out
             .types
             .dynamic(shape, &args, &targs, Region::from_raw(region)))
+    }
+
+    /// Records imported function or constant `def`'s lifetimes, each early
+    /// or late, and its outlives predicates.
+    fn import_item_regions(
+        &mut self,
+        c: u32,
+        def: u32,
+        early: &[bool],
+        outlives: Vec<(crate::metadata::nominal::OutlivesSubject, u32)>,
+    ) -> TResult<()> {
+        if !early.is_empty() {
+            let at = self.out.lifetimes.len() as u32;
+            let declared = early
+                .iter()
+                .map(|&early| LifetimeParam { def: NONE, early });
+            self.out.lifetimes.extend(declared);
+            self.out.generics.entry(def).or_default().lifetimes =
+                (at, self.out.lifetimes.len() as u32);
+        }
+        if !outlives.is_empty() {
+            let range = self.import_outlives(c, outlives)?;
+            self.out.generics.entry(def).or_default().predicates = range;
+        }
+        Ok(())
     }
 
     /// Records imported nominal type `def`'s lifetimes (version 12): each

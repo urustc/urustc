@@ -100,25 +100,25 @@ fn write_variance(w: &mut Writer, v: Variance) {
     });
 }
 
-/// A function's lifetimes (version 12): each one's early-bound flag, in
-/// its generics' order (its signature binds them by index), and its
-/// outlives predicates.
+/// A function's lifetimes (version 12), or a constant's (version 43):
+/// each one's early-bound flag, in its generics' order (its type binds
+/// them by index), and its outlives predicates.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FnRegions {
+pub struct ItemRegions {
     pub early: Vec<bool>,
     pub outlives: Vec<(OutlivesSubject, u32)>,
 }
 
-pub(super) fn read_fn_regions(r: &mut Reader<'_>) -> WResult<FnRegions> {
+pub(super) fn read_item_regions(r: &mut Reader<'_>) -> WResult<ItemRegions> {
     let n = r.count(1)?;
     let early = (0..n).map(|_| r.bool()).collect::<WResult<Vec<_>>>()?;
-    Ok(FnRegions {
+    Ok(ItemRegions {
         early,
         outlives: read_outlives(r)?,
     })
 }
 
-pub fn write_fn_regions(w: &mut Writer, regions: &FnRegions) {
+pub fn write_item_regions(w: &mut Writer, regions: &ItemRegions) {
     w.u32(regions.early.len() as u32);
     regions.early.iter().for_each(|&e| w.u8(u8::from(e)));
     write_outlives(w, &regions.outlives);
