@@ -457,6 +457,12 @@ impl Cx<'_> {
         )? {
             return Err(self.error(file, node, m));
         }
+        self.out.records.enter_body(own);
+        let formed = self.definition_formed(own, defined);
+        self.out.records.enter_body(super::NONE);
+        if !formed {
+            return Err(self.error(file, node, super::assoc::ILL_FORMED));
+        }
         // The result bounds, under the definition's contract.
         let bits = self
             .out

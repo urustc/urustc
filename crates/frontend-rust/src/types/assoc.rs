@@ -52,7 +52,7 @@ const DEFINITION_BOUNDS: &str =
 pub(super) const BOUNDS: &str = "associated type definition does not satisfy its declared bounds";
 const UNCONSTRAINED_LIFETIME: &str =
     "associated type uses an impl lifetime not constrained by Self or the trait arguments";
-const ILL_FORMED: &str = "associated type definition must be well-formed";
+pub(super) const ILL_FORMED: &str = "associated type definition must be well-formed";
 pub const LIFETIME: &str = "associated type lifetime requirement is not satisfied: required lifetime does not outlive its target";
 
 /// The definitions one normalization may substitute in a chain (rustc's
@@ -791,9 +791,12 @@ impl Cx<'_> {
             };
             let (file, node, _) = self.item_of(own);
             self.out.records.enter_body(self_def);
-            let builtin = self.meets_builtin_in(self_def, defined, bits);
+            let failed = match self.definition_formed(self_def, defined) {
+                false => Some(ILL_FORMED),
+                true => (!self.meets_builtin_in(self_def, defined, bits)).then_some(BOUNDS),
+            };
             self.out.records.enter_body(NONE);
-            if !builtin {
+            if let Some(message) = failed {
                 // An earlier member's failing bound is reported first.
                 self.prove_member_goals(
                     &goals,
@@ -801,7 +804,7 @@ impl Cx<'_> {
                     &mut needs,
                     (&args, &regions),
                 )?;
-                return Err(self.error(file, node, BOUNDS));
+                return Err(self.error(file, node, message));
             }
             if preds.is_empty() {
                 continue;

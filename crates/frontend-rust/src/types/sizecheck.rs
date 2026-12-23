@@ -165,6 +165,23 @@ impl Cx<'_> {
         Ok(())
     }
 
+    /// Whether impl `owner`'s definition `ty` is well formed once every
+    /// impl is indexed, itself or in its normal form: a position that must
+    /// be sized holds no relaxed projection that nothing sizes (`(T::Out,
+    /// u16)` for `type Out: ?Sized`).
+    pub(super) fn definition_formed(&mut self, owner: u32, ty: TyId) -> bool {
+        if !self.has_projected_tails() || !self.out.types.has_projections(ty) {
+            return true;
+        }
+        let normal = self.normal_assuming(owner, ty);
+        let formed = self.tail_formed(ty)
+            || normal != ty && self.out.types.is_well_formed(normal) && self.tail_formed(normal);
+        formed
+            && adt_uses(&self.out.types, normal)
+                .iter()
+                .all(|(def, args)| self.nominal_sizes_hold(owner, *def, args))
+    }
+
     /// Whether the parts of `ty` that must be sized are, once the
     /// parameters in `sized` are.
     fn formed_given(&mut self, ty: TyId, sized: &[u32]) -> bool {
