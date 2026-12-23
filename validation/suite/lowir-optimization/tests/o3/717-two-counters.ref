@@ -1,0 +1,163 @@
+global @bytes : obj<8x1> [binding=internal] = {
+  zero 8
+}
+
+function @filled(%to : ptr, %count : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %count, ^loop_preheader_1, ^done
+
+  block ^loop_preheader_1:
+    %t1 = cmp gt i64 %count, 0
+    %t2 = cmp uge i64 %count, 16
+    %t3 = binary and i64 %t1, %t2
+    branch %t3, ^loop_preheader_2, ^loop_preheader_5
+
+  block ^loop_preheader_2:
+    %t4 = vector fromi32 1799
+    %t5 = vector pshuflw %t4, 0
+    %t6 = vector pshufd %t5, 0
+    jump ^wide_loop_3
+
+  block ^wide_loop_3:
+    %t7 = phi i64 [^loop_preheader_2: 0, ^wide_loop_3: %t11]
+    %t8 = phi i64 [^loop_preheader_2: %count, ^wide_loop_3: %t10]
+    %t9 = index u8 %to, %t7
+    store v128 %t6, %t9
+    %t10 = binary add nowrap i64 %t8, -16
+    %t11 = binary add nowrap i64 %t7, 16
+    %t12 = cmp ge i64 %t10, 16
+    branch %t12, ^wide_loop_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    %t13 = cmp gt i64 %t10, 0
+    branch %t13, ^loop_preheader_5, ^done
+
+  block ^loop_preheader_5:
+    %t14 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t11]
+    %t15 = phi i64 [^loop_preheader_1: %count, ^loop_exit_4: %t10]
+    jump ^next
+
+  block ^next:
+    %t16 = phi i64 [^next: %left_next, ^loop_preheader_5: %t15]
+    %t17 = phi i64 [^next: %at_next, ^loop_preheader_5: %t14]
+    %place = index u8 %to, %t17
+    store u8 7, %place
+    %at_next = binary add i64 %t17, 1
+    %left_next = binary sub i64 %t16, 1
+    branch %left_next, ^next, ^done
+
+  block ^done:
+    %t21 = phi i64 [^entry: 0, ^next: %at_next, ^loop_exit_4: %t11]
+    return i64 %t21
+}
+function @below(%count : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    return i64 %count
+}
+function @by_two(%count : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %count, ^next, ^done
+
+  block ^next:
+    %t1 = phi i64 [^split_2: %left_next, ^entry: %count]
+    %t2 = phi i64 [^split_2: %at_next, ^entry: 0]
+    %at_next = binary add i64 %t2, 1
+    %left_next = binary sub i64 %t1, 2
+    branch %left_next, ^split_2, ^done
+
+  block ^split_2:
+    %t5 = cmp uge i64 %at_next, %count
+    branch %t5, ^failed, ^next
+
+  block ^done:
+    %t6 = phi i64 [^entry: 0, ^next: %at_next]
+    return i64 %t6
+
+  block ^failed:
+    return i64 -1
+}
+function @tested_late(%count : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %outside = cmp eq i64 %count, 0
+    branch %outside, ^failed, ^next
+
+  block ^next:
+    %left_next = binary sub i64 %count, 1
+    branch %left_next, ^split_2, ^done
+
+  block ^split_2:
+    %t3 = phi i64 [^split_3: %t7, ^next: %left_next]
+    %t4 = phi i64 [^split_3: %t6, ^next: 1]
+    %t5 = cmp uge i64 %t4, %count
+    branch %t5, ^failed, ^split_3
+
+  block ^split_3:
+    %t6 = binary add i64 %t4, 1
+    %t7 = binary sub i64 %t3, 1
+    branch %t7, ^split_2, ^done
+
+  block ^done:
+    %t8 = phi i64 [^next: 1, ^split_3: %t6]
+    return i64 %t8
+
+  block ^failed:
+    return i64 -1
+}
+function @goes_on(%count : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    jump ^test
+
+  block ^test:
+    %at = phi i64 [^entry: 0, ^next: %at_next]
+    %left = phi i64 [^entry: %count, ^next: %left_next]
+    branch %left, ^body, ^next
+
+  block ^body:
+    %outside = cmp uge i64 %at, %count
+    branch %outside, ^done, ^next
+
+  block ^next:
+    %at_next = binary add i64 %at, 1
+    %left_next = binary sub i64 %left, 1
+    jump ^test
+
+  block ^done:
+    return i64 %at
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %bytes = addr @bytes
+    %f0 = call i64 @filled(%bytes, 0)
+    %f5 = call i64 @filled(%bytes, 5)
+    %fifth_at = index u8 %bytes, 4
+    %fifth = load u8 %fifth_at
+    %sixth_at = index u8 %bytes, 5
+    %sixth = load u8 %sixth_at
+    %t4 = call i64 @by_two(4)
+    %t3 = call i64 @by_two(3)
+    %l0 = call i64 @tested_late(0)
+    %l3 = call i64 @tested_late(3)
+    %g2 = call i64 @goes_on(2)
+    %b6 = call i64 @below(6)
+    %a0 = cmp eq i64 %f0, 0
+    %a1 = cmp eq i64 %f5, 5
+    %a2 = cmp eq u8 %fifth, 7
+    %a3 = cmp eq u8 %sixth, 0
+    %a4 = cmp eq i64 %t4, 2
+    %a5 = cmp eq i64 %t3, -1
+    %a6 = cmp eq i64 %l0, -1
+    %a7 = cmp eq i64 %l3, 3
+    %a8 = cmp eq i64 %g2, 3
+    %a9 = cmp eq i64 %b6, 6
+    %b0 = binary and i1 %a0, %a1
+    %b1 = binary and i1 %a2, %a3
+    %b2 = binary and i1 %a4, %a5
+    %b3 = binary and i1 %a6, %a7
+    %c0 = binary and i1 %b0, %b1
+    %c1 = binary and i1 %b2, %b3
+    %c2 = binary and i1 %c0, %c1
+    %c3 = binary and i1 %a8, %a9
+    %good = binary and i1 %c2, %c3
+    %t35 = select i32 %good, 0, 1
+    return i32 %t35
+}

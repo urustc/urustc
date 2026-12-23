@@ -852,6 +852,14 @@ the product does not wrap. `words` divides by 8 and becomes one product by 3,
 and `is_empty` tests the count. In `wraps` the product carries no such fact,
 and in `pairs` the shift does not divide 24, so both keep their product.
 
+In `717-two-counters`, `at` counts up from zero in `filled` while `left`
+counts down from `count`, and the loop goes on while `left` is not zero. The
+two always add up to `count`, so at O3 `at < count` needs no test in the
+body. In `below` the loop's test is the other way around. Keep the test in
+the other functions. In `by_two` the counters move by different steps, in
+`tested_late` the first round runs before any test, and in `goes_on` the
+loop continues after `left` was zero.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

@@ -728,6 +728,13 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 let base = if side == 0 { y } else { x };
                 let p = if side == 0 { pred } else { swapped(pred) };
                 let dec = self.producer(d);
+                if dec.is_some_and(|dec| dec.op == Opcode::Phi)
+                    && let Some(below) = bounds::truth_below(p)
+                    && self.counts_below(d, base)
+                {
+                    *out = self.literal(truth_constant(below))?;
+                    return Ok(true);
+                }
                 let mut one = right;
                 if let Some(dec) = dec
                     && dec.op == Opcode::Binary

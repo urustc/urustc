@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# %at stays below %count all along the loop.
+none(/return i64 -1/) in @filled
+none(cmp) in @below
+# These tests can fail.
+count(/return i64 -1/) == 1 in @by_two
+count(/return i64 -1/) == 1 in @tested_late
+count(cmp uge) == 1 in @goes_on
