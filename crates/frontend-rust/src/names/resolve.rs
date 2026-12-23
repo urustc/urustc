@@ -1423,6 +1423,18 @@ impl Resolver<'_> {
         Ok(())
     }
 
+    /// Whether the identifier pattern at `offset` of unit `file` binds
+    /// although `found` is a constant or a static of its name: a derive
+    /// writes its bindings (`state`, `other`) with its own definition
+    /// site, where the item's scope is not seen. (Its other identifier
+    /// patterns are the unit struct it derives for.)
+    fn derived_binding(&self, file: u32, offset: u32, found: Binding) -> bool {
+        matches!(
+            self.k.defs[found.def as usize].kind,
+            DefKind::Generic | DefKind::Const | DefKind::Static
+        ) && self.pa8.is_some_and(|state| state.derived(file, offset))
+    }
+
     fn pattern(&mut self, ctx: Ctx, node: NodeId) -> Result<(), NameError> {
         let Some(node) = self.active(ctx.file, node) else {
             return Ok(());
@@ -1437,7 +1449,8 @@ impl Resolver<'_> {
                 let id = self.intern(ctx.file, name);
                 let offset = self.span(ctx.file, node).lo;
                 if !self.bodyless
-                    && let Some(binding) = self.k.lexical(ctx.scope, Ns::Value, id)
+                    && let Some(binding) = self.head_lookup(ctx, name.lo, Ns::Value, id)
+                    && !self.derived_binding(ctx.file, name.lo, binding)
                 {
                     let def = self.k.defs[binding.def as usize];
                     // A const generic parameter (the value namespace's

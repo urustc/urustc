@@ -324,9 +324,10 @@ impl Target {
                 self.assert_eq_body()
             ),
             Derivable::Hash => format!(
-                "{} {{ #[inline] fn hash<__H: ::core::hash::Hasher>(&self, state: &mut __H) {{ {} }} }}",
+                "{} {{ #[inline] fn hash<{hasher}: ::core::hash::Hasher>(&self, state: &mut {hasher}) {{ {} }} }}",
                 head(trait_path),
-                self.hash_body()
+                self.hash_body(),
+                hasher = self.hasher()
             ),
             Derivable::Default => {
                 let has_default = self.cases.iter().any(|case| case.default);
@@ -355,6 +356,20 @@ impl Target {
                 format!("{} {{}}", head(&format!("::core::cmp::Eq + {trait_path}")))
             }
         })
+    }
+
+    /// The name of `hash`'s own type parameter: one no parameter of the
+    /// item has, since a method may not repeat a parameter of its impl.
+    fn hasher(&self) -> String {
+        let mut name = "__H".to_owned();
+        while self
+            .args
+            .iter()
+            .any(|arg| unraw(arg.trim_matches(['{', '}'])) == name)
+        {
+            name.push('_');
+        }
+        name
     }
 
     /// The variants' arms of a `match` over `self` (`pair`: over
@@ -1028,7 +1043,11 @@ fn target(
             type_params.push(name.clone());
         }
         params.push((spelled, ty));
-        args.push(name);
+        // (A constant's name alone would be a type's of that name.)
+        args.push(match g.kind {
+            crate::syntax::GenericKind::Const => format!("{{{name}}}"),
+            _ => name,
+        });
     }
     let cx = Cx {
         ast,

@@ -1143,6 +1143,16 @@ impl State {
             .then(|| self.macros[mac as usize].module)
     }
 
+    /// Whether a derive that expansion implements wrote the token at
+    /// `offset` of unit `file`.
+    pub(crate) fn derived(&self, file: u32, offset: u32) -> bool {
+        let context = syntax_context(&self.files, file, offset);
+        (context as usize)
+            .checked_sub(1)
+            .and_then(|at| self.declared.get(&self.invocations.get(at)?.mac))
+            .is_some_and(|(declared, _)| matches!(declared, declared::Declared::Derivable(_)))
+    }
+
     /// The macro crate and expansion context of the token at `offset` of
     /// unit `file`, when a procedural macro spelled it with a def-site
     /// span.
