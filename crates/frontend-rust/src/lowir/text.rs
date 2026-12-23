@@ -541,18 +541,17 @@ impl<W: Write> Writer<'_, '_, W> {
         if f.entry {
             self.push(" [role=entry]");
         }
-        if f.weak {
-            self.push(" [binding=weak]");
-        }
-        let internal = self.internal_instance(f.sym) || crate::lowir::is_intrinsic(f.sym);
-        if !f.declare && (internal || p.private_function(f)) {
-            self.push(" [binding=internal]");
-        }
-        if !f.declare {
-            self.hints(p.hints_of(f.sym));
-        }
+        let internal = !f.declare
+            && (self.internal_instance(f.sym)
+                || crate::lowir::is_intrinsic(f.sym)
+                || p.private_function(f));
+        self.linkage(
+            f.weak,
+            internal,
+            if f.declare { 0 } else { p.hints_of(f.sym) },
+        );
         if f.declare && p.c_library.contains_key(&f.sym) {
-            self.push(" [unwind=no] [linkage=c]");
+            self.push(" [unwind=no, linkage=c]");
         }
         self.result_facts(abi.is_some_and(|a| a.variadic), f.noreturn, self.ret_obj);
         if p.nonnull_results.contains_key(&f.sym) {
@@ -702,19 +701,28 @@ impl<W: Write> Writer<'_, '_, W> {
         }
     }
 
-    /// What a definition's attributes ask of the backend
-    /// ([`Program::hints_of`]), in the order of the backend's keys.
-    fn hints(&mut self, hints: u8) {
+    /// The binding of a function and what a definition's attributes ask of
+    /// the backend ([`Program::hints_of`]), in the order of the backend's
+    /// keys: one list.
+    fn linkage(&mut self, weak: bool, internal: bool, hints: u8) {
         use crate::lints::linkage::{HINT_ALWAYS, HINT_COLD, HINT_INLINE, HINT_NEVER};
-        for (hint, spelled) in [
-            (HINT_ALWAYS, " [force_inline=yes]"),
-            (HINT_INLINE, " [inline_hint=yes]"),
-            (HINT_NEVER, " [no_inline=yes]"),
-            (HINT_COLD, " [cold=yes]"),
+        let mut before = " [";
+        for (stated, spelled) in [
+            (weak, "binding=weak"),
+            (internal, "binding=internal"),
+            (hints & HINT_ALWAYS != 0, "force_inline=yes"),
+            (hints & HINT_INLINE != 0, "inline_hint=yes"),
+            (hints & HINT_NEVER != 0, "no_inline=yes"),
+            (hints & HINT_COLD != 0, "cold=yes"),
         ] {
-            if hints & hint != 0 {
+            if stated {
+                self.push(before);
                 self.push(spelled);
+                before = ", ";
             }
+        }
+        if before == ", " {
+            self.push("]");
         }
     }
 
