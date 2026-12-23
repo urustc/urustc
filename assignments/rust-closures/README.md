@@ -204,6 +204,9 @@ LowIR instances.
   The lifetimes of an [input without a written type](../../validation/suite/rust-closures/tests/spec/hosted-expected-input-lifetimes/main.rs)
   are inferred too. Only a bound such as `Fn(&'static str)` makes one
   `'static`, not a literal that first gave the collection its element type.
+  A [returned `impl Fn`](../../validation/suite/rust-closures/tests/spec/hosted-returned-callable-lifetimes/main.rs)
+  gives the closure its inputs too. A lifetime of the function in it stays
+  the function's; only one that the bound binds is chosen by each call.
   An [inferred collection](../../validation/suite/rust-closures/tests/spec/pending-callback-inputs/collections/)
   may obtain its type from two branches. The empty branch determines
   the container and the other branch supplies the item through a trait

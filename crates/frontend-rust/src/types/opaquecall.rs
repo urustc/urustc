@@ -393,8 +393,9 @@ impl Body<'_, '_> {
         // `Output` its equality gives, as a parameter's bound expects
         // ([`Body::source_callable_sig`]; core `flatten_one`'s `move
         // |acc, inner| match inner.into_iter().next() { .. }` as `impl
-        // FnMut(Acc, I) -> Acc`). One over a binder's regions expects
-        // nothing.
+        // FnMut(Acc, I) -> Acc`). Lifetimes the function's own binder has
+        // (`fn f<'a>(..) -> impl Fn(&'a u8)`) stay its own: they are one
+        // binder further out within the signature.
         let types = &self.cx.out.types;
         let inputs = refs.iter().find_map(|r| match types.list(r.targs) {
             &[_, inputs] if source(r.def).is_some() => Some(inputs),
@@ -403,22 +404,26 @@ impl Body<'_, '_> {
         let TyKind::Tuple(items) = types.kind(inputs) else {
             return None;
         };
-        if types.binds_within(inputs, 1) {
-            return None;
-        }
-        let params: Vec<T> = types.list(items).iter().map(|&t| T::canon(t)).collect();
+        let params = types.list(items).to_vec();
         let output = refs.iter().find_map(|q| {
             let &at = traits.assoc_of.get(&q.def)?;
             match types.list(q.targs) {
                 &[_, args, value]
                     if args == inputs && traits.decls[at as usize].lang == Some(Lang::FnOnce) =>
                 {
-                    Some(T::canon(value))
+                    Some(value)
                 }
                 _ => None,
             }
         });
-        let result = output.unwrap_or_else(|| self.inf.new_var(super::infer::VarKind::General));
+        let types = &mut self.cx.out.types;
+        let params: Vec<T> = (params.into_iter())
+            .map(|t| T::canon(types.shift(t, 1)))
+            .collect();
+        let result = match output {
+            Some(value) => T::canon(types.shift(value, 1)),
+            None => self.inf.new_var(super::infer::VarKind::General),
+        };
         Some((self.inf.function(0, &params, result, false), kind))
     }
 }

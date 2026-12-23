@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-returned-callable-lifetimes/main.rs",
+  "source_sha256": "4aa66f4a98e78e74fbf50ea8676d1cf8bed98f805c3fbec0bdc67c73454dc755",
+  "stdout": "pear orange\n10 4\n4\n12 12\n"
+}
