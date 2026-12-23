@@ -1212,11 +1212,32 @@ impl Body<'_, '_> {
             };
             return Some((yields.unwrap_or(unit), result, resume.unwrap_or(unit)));
         }
-        let known = self.complete(self_ty)?;
-        let types = &mut self.cx.out.types;
-        let (yields, output) = types.generated_types(known)?;
-        let resume = types.resume_input(known)?;
-        Some((T::canon(yields), T::canon(output), T::canon(resume)))
+        if let Some(known) = self.complete(self_ty) {
+            let types = &mut self.cx.out.types;
+            let (yields, output) = types.generated_types(known)?;
+            let resume = types.resume_input(known)?;
+            return Some((T::canon(yields), T::canon(output), T::canon(resume)));
+        }
+        // An imported function's body, whose arguments the use still infers
+        // (`let x: u8 = later(2).await`).
+        let shape = self.cx.out.types.closures[id as usize];
+        let sig = self.closure_sig_of(id, self_ty);
+        let View::Function { params, result, .. } = self.view(sig) else {
+            return None;
+        };
+        let types = &self.cx.out.types;
+        let resume = match self.inf.child_count(params, types) {
+            0 => unit,
+            _ => self.inf.child(params, types, 0),
+        };
+        let yields = match shape.yields {
+            NONE => unit,
+            yields => {
+                let targs = self.inf.closure_targs(self_ty, &self.cx.out.types);
+                (self.inf).instantiate(&mut self.cx.out.types, yields, &targs)
+            }
+        };
+        Some((yields, result, resume))
     }
 
     /// Whether a closure or generated body of this body gives a value

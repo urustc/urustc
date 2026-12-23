@@ -3525,7 +3525,10 @@ impl Body<'_, '_> {
                 | View::Pattern(e, _) => stack.push(e),
                 View::ArrayN(e, n) => stack.extend([e, n]),
                 View::Rigid => stack.extend(self.inf.rigid_targs(t, types)),
-                View::Never | View::Prim | View::Len(_) | View::Closure(_) => {}
+                // (An imported function's result; the body's own closure
+                // is canonical.)
+                View::Closure(_) => stack.extend(self.inf.closure_targs(t, types)),
+                View::Never | View::Prim | View::Len(_) => {}
             }
         }
         found

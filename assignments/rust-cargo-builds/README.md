@@ -371,6 +371,9 @@ an item records what a dependent needs in order to compile a body with it:
 - [Closures and futures](../../validation/suite/rust-cargo-builds/tests/spec/hosted-shared-closures/main.rs) are one type in
   every crate. When a body of `middle` contains a closure of `base`, refer to
   the record in `base`. A second copy of it would be another type.
+- The arguments of such a result can [still be open](../../validation/suite/rust-cargo-builds/tests/spec/hosted-open-results/main.rs)
+  when the client awaits, calls or unsizes it. Apply the open arguments to
+  the recorded signature.
 - [Statics marked `#[used]`](../../validation/suite/rust-cargo-builds/tests/spec/hosted-kept-statics/hooks.rs) reach the
   program when nothing else needs their object. Record their symbols and ask
   the linker for each. Without them the hooks at startup and exit never run.
