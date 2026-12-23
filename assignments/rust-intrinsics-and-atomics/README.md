@@ -108,6 +108,15 @@ also describe exclusive access. Check interior mutability and pinning
 before granting either fact. Raw pointers, empty objects and dynamically
 sized pointees require separate treatment.
 
+An [element's address](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-element-addresses/main.rs)
+is the array's address plus the index times the element's size. For a
+checked index and for `offset`, both ends lie in one allocation, which has
+at most `isize::MAX` bytes. State that the product does not wrap and that
+the address is in bounds. `arith_offset` gives no such promise. The distance
+of two pointers into one array is an exact multiple of the element's size.
+`unchecked_add` does not wrap in the signedness of its type, so state that
+only where the operation in the listing has the same signedness.
+
 ## AtomicU32
 
 Resolve the canonical `AtomicU32` and atomic `Ordering` identities. The

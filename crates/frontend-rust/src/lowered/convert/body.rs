@@ -17,7 +17,8 @@ use urc_lowir::lowir_instruction_h::{Instruction, Literal, Slot, Value, kNoId as
 use urc_lowir::lowir_local_kinds_h::SlotKind;
 use urc_lowir::lowir_program_h::ArgumentFacts;
 use urc_lowir::lowir_types_h::{
-    IF_NONNULL, IF_SELECTOR, IF_SIGNATURE, IF_VOLATILE, MemoryOrder, Opcode, Type, TypeKind,
+    IF_NONNULL, IF_SELECTOR, IF_SIGNATURE, IF_VOLATILE, IndexBounds, MemoryOrder, Opcode, Type,
+    TypeKind,
 };
 
 const VOID: Type = Type(0);
@@ -138,6 +139,7 @@ impl Scratch {
                     | Inst::DataAddr { dst, .. }
                     | Inst::SlotAddr { dst, .. }
                     | Inst::Index { dst, .. }
+                    | Inst::Element { dst, .. }
                     | Inst::IndexOf { dst, .. }
                     | Inst::LoadPtr { dst, .. }
                     | Inst::LoadVolatile { dst, .. }
@@ -382,7 +384,7 @@ impl Encoder<'_, '_, '_> {
             }
             Inst::Binary { dst, op, ty, a, b } => {
                 let mut record = self.body.defining(Opcode::Binary, ty, dst);
-                record.sub = values::binary(op);
+                (record.sub, record.flags) = values::binary(op);
                 return self.typed(record, ty, &[a, b]);
             }
             Inst::Vector { dst, op, a, b } => {
@@ -449,13 +451,18 @@ impl Encoder<'_, '_, '_> {
                 record.ops[0] = Value::slot(slot);
                 record
             }
-            Inst::Index { dst, base, offset } => return self.index(dst, Ty::U8, base, offset),
+            Inst::Index { dst, base, offset } => {
+                return self.index(dst, Ty::U8, base, offset, IndexBounds::None);
+            }
+            Inst::Element { dst, base, offset } => {
+                return self.index(dst, Ty::U8, base, offset, IndexBounds::InBounds);
+            }
             Inst::IndexOf {
                 dst,
                 ty,
                 base,
                 offset,
-            } => return self.index(dst, ty, base, offset),
+            } => return self.index(dst, ty, base, offset, IndexBounds::None),
             Inst::LoadPtr { dst, ty, ptr } => {
                 let mut record = self.body.defining(Opcode::Load, ty, dst);
                 record.ops[0] = self.value(ptr, pointer)?;
@@ -538,8 +545,16 @@ impl Encoder<'_, '_, '_> {
 
     /// `%t<dst> = index ty base, offset`: the element type beside a
     /// pointer base and an offset read against no type.
-    fn index(&mut self, dst: u32, ty: Ty, base: Operand, offset: Operand) -> Result<(), String> {
+    fn index(
+        &mut self,
+        dst: u32,
+        ty: Ty,
+        base: Operand,
+        offset: Operand,
+        bounds: IndexBounds,
+    ) -> Result<(), String> {
         let mut record = self.body.defining(Opcode::Index, ty, dst);
+        record.set_index_bounds(bounds);
         record.ops[0] = self.value(base, Ctx::of(Ty::Ptr))?;
         record.ops[1] = self.value(offset, Ctx::Wide)?;
         self.body.insts.push(record);

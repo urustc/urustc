@@ -625,8 +625,7 @@ impl Lower<'_> {
                         at
                     }
                 } else {
-                    let stride = self.p.int(u128::from(elem.size));
-                    let offset = self.bin(BinOp::Mul, Ty::I64, index, stride);
+                    let offset = self.scaled(index, elem.size);
                     // An empty array behind a pointer is indexed in a fresh
                     // aligned slot (`operands/nominal-array-index-panic`).
                     let array = self.typed.layouts.get(base_ty);
@@ -639,14 +638,8 @@ impl Lower<'_> {
                         _ => base,
                     };
                     let p = self.ptr(frame, base);
-                    let dst = self.temp();
-                    self.emit(Inst::Index {
-                        dst,
-                        base: p,
-                        offset,
-                    });
                     At {
-                        addr: Addr::Ptr(Operand::Temp(dst)),
+                        addr: Addr::Ptr(self.inside(p, offset)),
                         align: base.align.min(elem.align),
                     }
                 }

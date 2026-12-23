@@ -1,0 +1,13 @@
+# explicit-outcomes
+
+# The length is the count that made the end.
+none(binary) in @length
+# 24 bytes are three words of 8.
+none(binary shr) in @words
+count(binary mul) == 1 in @words
+none(binary) in @is_empty
+# This product may wrap.
+count(binary mul) == 1 in @wraps
+# 16 does not divide 24.
+count(binary mul) == 1 in @pairs
+count(binary shr) == 1 in @pairs

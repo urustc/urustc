@@ -846,6 +846,12 @@ then covers the first, and both leave for the same place with the same
 answer, so keep only the second. In `which` the answers differ, and in
 `wrapped` the product can wrap, so these tests stay as they are.
 
+In `716-a-scaling-that-fits`, `length` finds the length of an array from its
+two ends. At O3, return the count itself: `count * 24 / 24` is `count` where
+the product does not wrap. `words` divides by 8 and becomes one product by 3,
+and `is_empty` tests the count. In `wraps` the product carries no such fact,
+and in `pairs` the shift does not divide 24, so both keep their product.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

@@ -1142,6 +1142,12 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                         )
                     {
                         let rewritten = (rhs_lit && self.reassociate(id)?)
+                            || (rhs_lit
+                                && matches!(
+                                    sub_op,
+                                    BinaryOp::Div | BinaryOp::UDiv | BinaryOp::Shr | BinaryOp::UShr
+                                )
+                                && self.undo_scaling(id)?)
                             || (sub_op == BinaryOp::Sub && !rhs_lit && self.cancel_sub(id))
                             || (matches!(sub_op, BinaryOp::Div | BinaryOp::UDiv) && {
                                 let mut edit = *Self::inst_in(&self.c.body, id);

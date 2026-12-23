@@ -64,6 +64,28 @@ impl Lower<'_> {
         Operand::Temp(dst)
     }
 
+    /// The bytes that element `index` of `size` bytes is into its array,
+    /// for [`Lower::inside`].
+    pub(super) fn scaled(&mut self, index: Operand, size: u64) -> Operand {
+        let size = self.p.int(u128::from(size));
+        let op = match self.rich_lowering() {
+            true => BinOp::MulNoWrap,
+            false => BinOp::Mul,
+        };
+        self.bin(op, Ty::I64, index, size)
+    }
+
+    /// The address `offset` bytes from `base`, which the program promises is
+    /// in one allocation with it.
+    pub(super) fn inside(&mut self, base: Operand, offset: Operand) -> Operand {
+        let dst = self.temp();
+        self.emit(match self.rich_lowering() {
+            true => Inst::Element { dst, base, offset },
+            false => Inst::Index { dst, base, offset },
+        });
+        Operand::Temp(dst)
+    }
+
     pub(super) fn cmp(&mut self, pred: Pred, ty: Ty, a: Operand, b: Operand) -> Operand {
         let dst = self.temp();
         self.emit(Inst::Cmp {

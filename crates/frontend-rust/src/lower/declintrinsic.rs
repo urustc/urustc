@@ -208,7 +208,8 @@ impl Lower<'_> {
                 &[t],
                 2,
             ) => {
-                let (Some(Repr::Scalar(ty)), Some(_)) = (self.repr(t), crate::types::ty::as_int(t))
+                let (Some(Repr::Scalar(ty)), Some(int)) =
+                    (self.repr(t), crate::types::ty::as_int(t))
                 else {
                     return Err(unsupported(self));
                 };
@@ -216,7 +217,11 @@ impl Lower<'_> {
                     self.operand(frame, arg(0), node)?,
                     self.operand(frame, arg(1), node)?,
                 );
-                (Some(self.bin(arith_op(name), ty, a, b)), NONE)
+                let mut op = arith_op(name);
+                if name.starts_with("unchecked") && self.rich_lowering() {
+                    op = fits(op, ty, int.is_signed());
+                }
+                (Some(self.bin(op, ty, a, b)), NONE)
             }
             ("add_with_overflow" | "sub_with_overflow" | "mul_with_overflow", &[t], 2) => {
                 self.with_overflow(frame, arith_op(name), (t, result), (arg(0), arg(1)), node)?
@@ -264,13 +269,13 @@ impl Lower<'_> {
             ),
             ("offset", &[ptr, _], 2) => match self.typed.types.kind(ptr) {
                 TyKind::Pointer { pointee, .. } => {
-                    self.offset(frame, pointee, (arg(0), arg(1)), node)?
+                    self.offset(frame, pointee, (arg(0), arg(1)), true, node)?
                 }
                 _ => return Err(unsupported(self)),
             },
             // A wrapping offset's address is the same sum (core's
             // `wrapping_offset` in slice iteration).
-            ("arith_offset", &[t], 2) => self.offset(frame, t, (arg(0), arg(1)), node)?,
+            ("arith_offset", &[t], 2) => self.offset(frame, t, (arg(0), arg(1)), false, node)?,
             ("read_via_copy", &[t], 1) => self.read_via_copy(frame, t, arg(0), node)?,
             ("aggregate_raw_ptr", &[p, _, metadata], 2) => {
                 self.aggregate_raw_ptr(frame, (p, metadata), (arg(0), arg(1)), node)?
@@ -790,12 +795,14 @@ impl Lower<'_> {
     /// `offset::<Ptr, Delta>(p, n)` and `arith_offset::<T>(p, n)`: thin
     /// pointer `p` moved `n` pointees (`pointee`) on, as the reference
     /// computes it (`mul` by the pointee's size, then `index`); a
-    /// zero-sized pointee's is `p`.
+    /// zero-sized pointee's is `p`. The first promises to stay `inside` one
+    /// allocation.
     fn offset(
         &mut self,
         frame: Frame,
         pointee: TyId,
         (p, n): (u32, u32),
+        inside: bool,
         node: u32,
     ) -> LResult<(Option<Operand>, u32)> {
         let layout = *self.typed.layouts.get(pointee);
@@ -806,6 +813,10 @@ impl Lower<'_> {
         let n = self.operand(frame, n, node)?;
         if layout.size == 0 {
             return Ok((Some(base), NONE));
+        }
+        if inside {
+            let offset = self.scaled(n, layout.size);
+            return Ok((Some(self.inside(base, offset)), NONE));
         }
         let step = self.p.int(u128::from(layout.size));
         let offset = self.bin(BinOp::Mul, Ty::I64, n, step);
@@ -978,6 +989,23 @@ impl Lower<'_> {
             overflow = self.bin(BinOp::Or, Ty::I64, overflow, negated_min);
         }
         (product, overflow)
+    }
+}
+
+/// The operation that states that the result of `op` on integers of LowIR
+/// type `ty` fits the source's type. An `i64` is signed in that statement,
+/// so there is none for a `u64` or `usize`.
+fn fits(op: BinOp, ty: Ty, signed: bool) -> BinOp {
+    let stated = match ty {
+        Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64 | Ty::I128 => signed,
+        Ty::U8 | Ty::U16 | Ty::U32 => !signed,
+        _ => false,
+    };
+    match op {
+        BinOp::Add if stated => BinOp::AddNoWrap,
+        BinOp::Sub if stated => BinOp::SubNoWrap,
+        BinOp::Mul if stated => BinOp::MulNoWrap,
+        _ => op,
     }
 }
 

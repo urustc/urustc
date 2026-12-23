@@ -48,6 +48,76 @@ impl Simplifier<'_, '_> {
                 most.min(bound.1)
             })
     }
+    /// Whether `v * factor` is less than 2^64 in the current block.
+    fn product_fits(&self, v: Value, r#type: Type, factor: u64) -> bool {
+        self.upper_bound(v, r#type) <= u64::MAX / factor
+    }
+    /// `n * c / d` is `n * (c / d)` where the product does not wrap and `d`
+    /// divides `c`; so is a shift.
+    pub(super) fn undo_scaling(&mut self, id: InstId) -> Result<bool, BadAlloc> {
+        let divide = self.inst(id);
+        let (ty, op) = (divide.r#type, BinaryOp(divide.sub));
+        // The distance of two pointers is a pointer's bits.
+        let distance = |def: &&Instruction| {
+            def.op == Opcode::Copy && def.r#type.is_pointer() && ty.kind() == TypeKind::I64
+        };
+        let mut scaled = self.producer_view(divide.ops[0]);
+        if let Some(copied) = scaled.filter(distance) {
+            scaled = self.producer_view(copied.ops[0]);
+        }
+        let Some(product) = scaled else {
+            return Ok(false);
+        };
+        if product.op != Opcode::Binary
+            || BinaryOp(product.sub) != BinaryOp::Mul
+            || product.r#type != ty
+            || ty.kind() == TypeKind::I128
+            || !product.ops[0].is(ValueKind::Temp)
+            || !product.ops[1].is(ValueKind::Integer)
+        {
+            return Ok(false);
+        }
+        let (divide, product) = (*divide, *product);
+        let bits = super::super::lowir_types_h::integer_bits(ty.kind());
+        let literal = |v: Value| self.body().literals[v.index as usize].low;
+        let (by, factor) = (literal(divide.ops[1]), literal(product.ops[1]));
+        let shifts = matches!(op, BinaryOp::Shr | BinaryOp::UShr);
+        let by = match shifts {
+            true if by < u64::from(bits) - 1 => 1u64 << by,
+            true => return Ok(false),
+            false => by,
+        };
+        // Both are positive at either signedness of the type.
+        if by == 0 || factor == 0 || (by | factor) >> (bits - 1) != 0 || factor % by != 0 {
+            return Ok(false);
+        }
+        let unsigned = matches!(op, BinaryOp::UDiv | BinaryOp::UShr);
+        let fits = product.flags & IF_NO_WRAP.0 != 0 && unsigned == is_unsigned(ty.kind());
+        let within =
+            unsigned && ty.kind() == TypeKind::I64 && self.product_fits(product.ops[0], ty, factor);
+        if !(fits || within) {
+            return Ok(false);
+        }
+        let less = Literal {
+            low: factor / by,
+            high: 0,
+        };
+        let less = self.literal(integer_constant(ty, less))?;
+        let slot = self.inst_mut(id);
+        slot.ops[0] = product.ops[0];
+        slot.flags = if fits { IF_NO_WRAP.0 } else { 0 };
+        if factor == by {
+            slot.op = Opcode::Copy;
+            slot.sub = 0;
+            slot.flags = 0;
+            slot.ops[1] = Value::none();
+        } else {
+            slot.sub = BinaryOp::Mul.0;
+            slot.ops[1] = less;
+        }
+        self.count_reader(divide.ops[0], product.ops[0]);
+        Ok(true)
+    }
     /// A test of `n * c`, which does not wrap here, is a test of `n`.
     pub(super) fn unscale_comparison(&mut self, id: InstId) -> Result<bool, BadAlloc> {
         let test = self.inst(id);
@@ -70,12 +140,17 @@ impl Simplifier<'_, '_> {
         }
         let literal = |v: Value| self.body().literals[v.index as usize].low;
         let (limit, factor) = (literal(test.ops[1]), literal(product.ops[1]));
-        if factor == 0 || self.upper_bound(product.ops[0], ty) > u64::MAX / factor {
+        // A signed product that fits is in order with `n` as far as a limit
+        // that is not negative.
+        let signed = product.flags & IF_NO_WRAP.0 != 0 && (factor | limit) >> 63 == 0;
+        if factor == 0 || !(signed || self.product_fits(product.ops[0], ty, factor)) {
             return Ok(false);
         }
         let limit = match ComparePredicate(test.sub) {
             ComparePredicate::Ule | ComparePredicate::Ugt => limit / factor,
             ComparePredicate::Ult | ComparePredicate::Uge => limit.div_ceil(factor),
+            ComparePredicate::Le | ComparePredicate::Gt if signed => limit / factor,
+            ComparePredicate::Lt | ComparePredicate::Ge if signed => limit.div_ceil(factor),
             ComparePredicate::Eq | ComparePredicate::Ne if limit.is_multiple_of(factor) => {
                 limit / factor
             }

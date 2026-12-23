@@ -543,6 +543,14 @@ pub enum BinOp {
     Shl,
     Shr,
     UShr,
+    /// `add nowrap`, `sub nowrap` and `mul nowrap`: the exact result fits the
+    /// type at its signedness, where `i64` is signed.
+    AddNoWrap,
+    SubNoWrap,
+    MulNoWrap,
+    /// `div exact` and `shr exact`: a division without a remainder.
+    DivExact,
+    ShrExact,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -642,6 +650,13 @@ pub enum Inst {
     },
     /// `%dst = index u8 base, offset`: the address `offset` bytes on.
     Index {
+        dst: u32,
+        base: Operand,
+        offset: Operand,
+    },
+    /// `%dst = index inbounds u8 base, offset`: the same in one allocation
+    /// with `base`, or `base` itself.
+    Element {
         dst: u32,
         base: Operand,
         offset: Operand,

@@ -328,6 +328,17 @@ impl Lower<'_> {
                     return Err(unsupported(self));
                 }
                 let (a, b) = (self.operand(frame, a, node)?, self.operand(frame, b, node)?);
+                // The distance is a whole number of elements, and at most
+                // `isize::MAX` where it is unsigned.
+                if self.rich_lowering() {
+                    let bytes = self.bin(BinOp::Sub, Ty::Ptr, a, b);
+                    let (op, by) = match layout.size.max(1) {
+                        size if size.is_power_of_two() => (BinOp::ShrExact, size.ilog2().into()),
+                        size => (BinOp::DivExact, size),
+                    };
+                    let by = self.p.int(u128::from(by));
+                    return Ok(Some(Some(self.bin(op, Ty::I64, bytes, by))));
+                }
                 let (a, b) = (self.copy(Ty::I64, a), self.copy(Ty::I64, b));
                 let bytes = self.bin(BinOp::Sub, Ty::I64, a, b);
                 let op = if name == "ptr_offset_from" {

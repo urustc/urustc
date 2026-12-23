@@ -885,6 +885,7 @@
     "pa28/tests/hosted-bit-scans.json",
     "pa28/tests/hosted-compact-bytes.json",
     "pa28/tests/hosted-direct-transmute.json",
+    "pa28/tests/hosted-element-addresses.json",
     "pa28/tests/hosted-interior-transfers.json",
     "pa28/tests/hosted-memory-routines.json",
     "pa28/tests/hosted-parameter-facts.json",

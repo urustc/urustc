@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-element-addresses/main.rs",
+  "source_sha256": "6caebe73bb53fbe2a12d85711830988d3a5970b90df48fec39a7b55a96e53268",
+  "stdout": "2 8\n9 3\n4\ntrue\n5\n3 -3\n0 7\n(-2, 9223372036854775816)\n",
+  "lowir_checks": [
+    "@stepped reaches (%\\S+) = binary mul nowrap i64 %\\S+, 12\\s+%\\S+ = index inbounds u8 %\\S+, \\1\\s",
+    "@stepped_back reaches (%\\S+) = binary mul nowrap i64 %\\S+, 12\\s+%\\S+ = index inbounds u8 %\\S+, \\1\\s",
+    "@indexed has (%\\S+) = binary mul nowrap i64 %\\S+, 12\\s+%\\S+ = index inbounds u8 %\\S+, \\1\\s",
+    "@around reaches (%\\S+) = binary mul i64 %\\S+, 12\\s+%\\S+ = index u8 %\\S+, \\1\\s",
+    "@around avoids nowrap|inbounds",
+    "@distance reaches (%\\S+) = binary sub ptr %\\S+, %\\S+\\s+%\\S+ = binary div exact i64 \\1, 12\\s",
+    "@length reaches (%\\S+) = binary sub ptr %\\S+, %\\S+\\s+%\\S+ = binary shr exact i64 \\1, 3\\s",
+    "@unchecked reaches binary add nowrap i32 ",
+    "@unchecked avoids binary add nowrap i64 "
+  ]
+}

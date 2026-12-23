@@ -53,7 +53,9 @@ impl Program {
             Inst::Store { value, .. } => Self::operand_ref(value, out),
             Inst::Addr { sym, .. } => out(Ref::Sym(sym)),
             Inst::DataAddr { data, .. } => out(Ref::Data(data)),
-            Inst::Index { base, offset, .. } | Inst::IndexOf { base, offset, .. } => {
+            Inst::Index { base, offset, .. }
+            | Inst::Element { base, offset, .. }
+            | Inst::IndexOf { base, offset, .. } => {
                 Self::operand_ref(base, out);
                 Self::operand_ref(offset, out);
             }

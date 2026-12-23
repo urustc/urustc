@@ -911,9 +911,12 @@ impl<W: Write> Writer<'_, '_, W> {
                 self.push("addr $s");
                 self.num(u128::from(slot));
             }
-            Inst::Index { dst, base, offset } => {
+            Inst::Index { dst, base, offset } | Inst::Element { dst, base, offset } => {
                 self.dst(dst);
-                self.push("index u8 ");
+                self.push(match *inst {
+                    Inst::Element { .. } => "index inbounds u8 ",
+                    _ => "index u8 ",
+                });
                 self.operand(base);
                 self.push(", ");
                 self.operand(offset);
@@ -1351,6 +1354,11 @@ fn bin_name(op: BinOp) -> &'static str {
         BinOp::Shl => "shl",
         BinOp::Shr => "shr",
         BinOp::UShr => "ushr",
+        BinOp::AddNoWrap => "add nowrap",
+        BinOp::SubNoWrap => "sub nowrap",
+        BinOp::MulNoWrap => "mul nowrap",
+        BinOp::DivExact => "div exact",
+        BinOp::ShrExact => "shr exact",
     }
 }
 

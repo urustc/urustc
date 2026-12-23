@@ -11,7 +11,7 @@ use crate::lowered::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp, VecOp
 use urc_lowir::lowir_instruction_h::Literal;
 use urc_lowir::lowir_types_h::{
     BinaryOp, ComparePredicate, ConvertOp, EB_INTEGER, EB_NONE, EB_SSE, EB_SSEUP, IF_EXACT,
-    OC_MEMORY, OC_SSE256, OC_SSE512, OC_STATED, Type, TypeKind, UnaryOp, ValueKind,
+    IF_NO_WRAP, OC_MEMORY, OC_SSE256, OC_SSE512, OC_STATED, Type, TypeKind, UnaryOp, ValueKind,
 };
 
 pub fn unary(op: UnOp) -> u8 {
@@ -25,7 +25,8 @@ pub fn unary(op: UnOp) -> u8 {
     op.0
 }
 
-pub fn binary(op: BinOp) -> u8 {
+/// An operation and the flags of its instruction.
+pub fn binary(op: BinOp) -> (u8, u8) {
     let op = match op {
         BinOp::Add => BinaryOp::Add,
         BinOp::Sub => BinaryOp::Sub,
@@ -40,8 +41,13 @@ pub fn binary(op: BinOp) -> u8 {
         BinOp::Shl => BinaryOp::Shl,
         BinOp::Shr => BinaryOp::Shr,
         BinOp::UShr => BinaryOp::UShr,
+        BinOp::AddNoWrap => return (BinaryOp::Add.0, IF_NO_WRAP.0),
+        BinOp::SubNoWrap => return (BinaryOp::Sub.0, IF_NO_WRAP.0),
+        BinOp::MulNoWrap => return (BinaryOp::Mul.0, IF_NO_WRAP.0),
+        BinOp::DivExact => return (BinaryOp::Div.0, IF_EXACT.0),
+        BinOp::ShrExact => return (BinaryOp::Shr.0, IF_EXACT.0),
     };
-    op.0
+    (op.0, 0)
 }
 
 pub fn compare(pred: Pred) -> u8 {
