@@ -25,9 +25,9 @@
 //! flag effects: all flags clear at entry and parameters' paths set; a
 //! `live` or storage end clears a local's flagged paths, a store sets the
 //! stored path's subtree, a move clears it, and a flagged destruction
-//! clears it after the destruction (its reset, then its move). A store that
-//! another to the same flag follows, with nothing lowered between them, is
-//! left out ([`Planner::events`]).
+//! clears it after the destruction (its reset, then its move). A clear that
+//! another write of the same flag follows, with only storage markers or a
+//! store to a whole local between them, is left out ([`Planner::events`]).
 //!
 //! Glue recipes ([`recipe`]) are keyed by the destroyed type's identity
 //! (its regions from the region check's facts,
@@ -1886,10 +1886,11 @@ impl Planner<'_, '_> {
     // ----- events -----
 
     /// Records the flag stores of the reached blocks' statements. Between
-    /// two stores to one flag that only storage markers separate, no path
-    /// reads the first: it is dropped. The entry's stores are the flags'
-    /// initialization and stay (the reference stores a parameter's flag
-    /// twice there).
+    /// two stores to one flag that only storage markers and stores to whole
+    /// locals separate (`let held = Held(value);` clears its flag, stores
+    /// the value and sets the flag), no path reads the first: it is
+    /// dropped. The entry's stores are the flags' initialization and stay
+    /// (the reference stores a parameter's flag twice there).
     fn events(&mut self, count: usize) -> LResult<()> {
         self.s.entry_end = self.plan.events.len() as u32;
         if self.s.flags == 0 {
@@ -1924,7 +1925,7 @@ impl Planner<'_, '_> {
             self.s.run = self.plan.events.len();
             for at in record.first..record.end {
                 let stmt = self.b.stmts[at as usize];
-                if !self.lowers_to_nothing(at, stmt.kind) {
+                if !self.passes_flags(at, stmt.kind) {
                     self.s.run = self.plan.events.len();
                 }
                 match stmt.kind {
@@ -2007,10 +2008,12 @@ impl Planner<'_, '_> {
         Ok(())
     }
 
-    /// Whether statement `stmt`, of kind `kind`, only marks storage or
-    /// scopes: no instruction separates the flag stores around it.
-    fn lowers_to_nothing(&self, stmt: u32, kind: StmtKind) -> bool {
+    /// Whether no flag is read, and nothing can unwind to a cleanup that
+    /// reads one, at statement `stmt` of kind `kind`: it only marks storage
+    /// or scopes, or stores an evaluated value into a local.
+    fn passes_flags(&self, stmt: u32, kind: StmtKind) -> bool {
         match kind {
+            StmtKind::Store { place, .. } => matches!(place, Place::Local(_)),
             StmtKind::Live(_)
             | StmtKind::Dead(_)
             | StmtKind::EndStorage { .. }
