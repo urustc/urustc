@@ -14,6 +14,7 @@ use urc_frontend_rust::cfg::CfgOption;
 use urc_frontend_rust::compile::{self, Products, Request, Source, Stopped, Until, View};
 use urc_frontend_rust::diag;
 use urc_frontend_rust::edition::Edition;
+use urc_frontend_rust::expand::procedural::interface::library_identity;
 use urc_frontend_rust::expand::reads::Reads;
 use urc_frontend_rust::lints::commandline::CommandLine;
 use urc_frontend_rust::metadata::link::Link;
@@ -126,7 +127,7 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
     let session = Session {
         lints: unit.lints.clone(),
         entrance: unit.entrance,
-        identity: disambiguator.clone(),
+        identity: library_identity(&unit.name, &disambiguator),
         program: unit.program,
         libraries: unit.native.clone(),
         ..Session::default()

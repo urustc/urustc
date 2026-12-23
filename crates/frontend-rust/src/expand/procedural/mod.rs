@@ -46,7 +46,8 @@ pub struct Options {
     pub interface_output: Option<PathBuf>,
     /// `--proc-macro-harness-output PATH`.
     pub harness_output: Option<PathBuf>,
-    /// `--proc-macro-extern NAME=PATH`: a macro crate's interface.
+    /// `--proc-macro-extern NAME=PATH`: a macro crate's interface, or its
+    /// compiled library, which is its host as well.
     pub externs: Vec<(Selected, PathBuf)>,
     /// `--proc-macro-host NAME=PATH`: a macro crate's host executable.
     pub hosts: Vec<(Selected, PathBuf)>,

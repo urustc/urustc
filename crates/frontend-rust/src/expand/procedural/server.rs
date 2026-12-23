@@ -3,13 +3,14 @@
 //! the host names spans by, the callbacks it makes (rustc's
 //! `proc_macro_server.rs` does this work in process) and the spelling of
 //! an entry's output into the invocation's unit.
-use std::io;
-use std::path::PathBuf;
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::fragments::{self, Inner, SpanAt, View};
 use super::host::{Failure, MacroHost, Outcome, Server};
-use super::interface::{Entry, EntryKind, Interface};
+use super::interface::{Entry, EntryKind, Interface, library_identity};
 use super::tokens::{self, Spacing, TT, Tok};
 use super::wire::{
     Delimiter, LitKind, Literal, MAX_DEPTH, Message, Question, Reader, Remark, Spaced, Tree,
@@ -23,6 +24,7 @@ use crate::expand::{
 };
 use crate::lexer::{Lexer, Span, TokenKind};
 use crate::metadata::Artifact;
+use crate::metadata::extent::OBJECT;
 use crate::names::{Crate, DefKind, NONE, Ns, PUBLIC, ScopeKind};
 use crate::syntax::generated::OpaqueRef;
 use crate::syntax::{Kind, classify};
@@ -92,6 +94,47 @@ fn plain(message: String) -> ExpandError {
     }
 }
 
+/// The interface that the library `artifact` of a macro crate holds.
+fn compiled(artifact: &Artifact) -> Interface {
+    let entries = artifact.macros.iter().filter_map(|m| {
+        let entry = m.entry.as_ref()?;
+        Some(Entry {
+            kind: entry.kind,
+            name: m.name.clone(),
+            function: String::new(),
+            helpers: entry.helpers.clone(),
+            location: entry.location.clone(),
+        })
+    });
+    Interface {
+        crate_name: artifact.name.clone(),
+        edition: artifact.edition,
+        identity: library_identity(&artifact.name, &artifact.disambiguator),
+        entries: entries.collect(),
+    }
+}
+
+/// The host that a macro crate's library at `path` is. A bare file name
+/// would be a command to look for.
+fn host(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_owned())
+}
+
+/// The interface at `path`, and the host there if the file is the whole
+/// library of the macro crate.
+fn interface(path: &Path) -> Result<(Interface, Option<PathBuf>), String> {
+    let library = |mut file: File| {
+        let mut start = [0; OBJECT.len()];
+        file.read_exact(&mut start).is_ok() && start == *OBJECT
+    };
+    if File::open(path).is_ok_and(library) {
+        let artifact = Artifact::open(path)?;
+        return Ok((compiled(&artifact), Some(host(path))));
+    }
+    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    Ok((Interface::parse(&text)?, None))
+}
+
 impl Runtime {
     /// Adds a macro crate whose host is at `host_path`; returns its
     /// index.
@@ -115,31 +158,14 @@ impl State {
         artifact: &Artifact,
     ) -> u32 {
         self.procedural = true;
-        let entries = artifact.macros.iter().filter_map(|m| {
-            let entry = m.entry.as_ref()?;
+        let interface = compiled(artifact);
+        for entry in &interface.entries {
             if entry.kind == EntryKind::Derive {
-                self.derive_entries.push(m.name.as_str().into());
+                self.derive_entries.push(entry.name.as_str().into());
             }
-            Some(Entry {
-                kind: entry.kind,
-                name: m.name.clone(),
-                function: String::new(),
-                helpers: entry.helpers.clone(),
-                location: entry.location.clone(),
-            })
-        });
-        let entries = entries.collect();
-        let interface = Interface {
-            crate_name: artifact.name.clone(),
-            edition: artifact.edition,
-            identity: artifact.disambiguator.clone(),
-            entries,
-        };
+        }
         runtime.timeout = Duration::from_secs(u64::from(super::DEFAULT_TIMEOUT));
-        // A bare file name is no command to look for.
-        let path = std::path::absolute(&artifact.path);
-        let path = path.unwrap_or_else(|_| artifact.path.clone());
-        runtime.add(artifact.name.clone(), interface, Some(path))
+        runtime.add(artifact.name.clone(), interface, Some(host(&artifact.path)))
     }
 }
 
@@ -160,17 +186,16 @@ impl Session<'_> {
         self.procedural.timeout = Duration::from_secs(u64::from(seconds));
         for (selected, path) in &options.externs {
             let name = &selected.name;
-            let text = std::fs::read_to_string(path).map_err(|error| {
+            let (interface, own) = interface(path).map_err(|why| {
                 plain(format!(
-                    "cannot read the interface {} of procedural macro crate `{name}`: {error}",
+                    "cannot read the interface {} of procedural macro crate `{name}`: {why}",
                     path.display()
                 ))
             })?;
-            let interface = Interface::parse(&text)
-                .map_err(|why| plain(format!("{}: {why}", path.display())))?;
             let host_path = (options.hosts.iter())
                 .find(|(host, _)| host == selected)
-                .map(|(_, path)| path.clone());
+                .map(|(_, path)| path.clone())
+                .or(own);
             // Its crate's number is its place among the guests.
             let krate = match &selected.guest {
                 Some(guest) => {

@@ -72,6 +72,11 @@ pub struct Interface {
     pub entries: Vec<Entry>,
 }
 
+/// The identity of the host that the library of macro crate `name` is.
+pub fn library_identity(name: &str, disambiguator: &str) -> String {
+    format!("{name}-{disambiguator}")
+}
+
 impl Interface {
     /// The interface file's text: one tab-separated record per line.
     pub fn text(&self) -> String {
