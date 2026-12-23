@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-counting-allocator/counted.rs": "a83bd1ef5f9a1c7b4432a7dd31a60a43c55377dcf283a67df91edda034d05071",
+    "spec/hosted-counting-allocator/main.rs": "247d291afc4598cb080f8df46b4a0e349dd9ab239f48d68d21c6bad29ada9d92"
+  },
+  "guests": [
+    {
+      "name": "counted",
+      "edition": "2024",
+      "source": "spec/hosted-counting-allocator/counted.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-counting-allocator/main.rs"
+    }
+  ],
+  "stdout": "([(1, 20), (1, 20), (0, 0), (0, 0)], ())\n([(0, 0), (1, 48), (1, 56), (0, 0)], 6)\n[(1, 4), (0, 0), (0, 0), (3, 28)] [0, 1, 2, 3, 4, 5, 6, 7, 8]\n([(1, 4), (1, 32), (0, 0), (0, 0)], [8, 7])\n([(1, 4), (0, 0), (0, 0), (1, 4)], \"texts\")\n([(0, 0), (0, 0), (0, 0), (0, 0)], 0)\n"
+}

@@ -39,6 +39,14 @@ object layout. A library can prove the size and exclusive use of a private
 receiver even when the client cannot. Keep those guarantees where proved.
 Their absence at the call site must not cause a signature conflict.
 
+A program without a `#[global_allocator]` uses std's own. The entries that
+`alloc` calls pass each [size and alignment](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-default-allocator/main.rs)
+on to it, also when a block is zeroed or moved. An allocator that a
+[library declares](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-counting-allocator/counted.rs)
+serves the whole program, with std and `alloc`. A
+[failed allocation](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-allocation-failure/main.rs)
+is reported and aborts the process. No destructor runs.
+
 ## Tool surface
 
 Build the original Rust sources and all selected target Rust dependencies

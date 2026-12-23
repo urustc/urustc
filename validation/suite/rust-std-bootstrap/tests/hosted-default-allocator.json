@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-default-allocator/main.rs",
+  "source_sha256": "a5ec833336e2f5ba4de73d29786127c4347db1d35bba219eb478442ab93832a3",
+  "stdout": "1: (true, true) true\n2: (true, true) true\n8: (true, true) true\n16: (true, true) true\n32: (true, true) true\n64: (true, true) true\n4096: (true, true) true\ntrue 36\ntrue\n"
+}
