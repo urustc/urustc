@@ -1,0 +1,3670 @@
+{
+  "schema": 1,
+  "mode": "--emit-lowir",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "panic": "abort",
+  "overflow_checks": true,
+  "debug_assertions": false,
+  "cases": [
+    {
+      "path": "tests/spec/contexts/unsafe-block-value.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-constant-block.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/safe-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-read.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-read-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-write.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/const-pointer-write.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-fn-body.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-call.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-call-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-fn-caller.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-pointer-call.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-pointer-call-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-method.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-method-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/nested-block.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-does-not-leak.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/nested-item-reset.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/nested-unsafe-item.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-address-cancel.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-address-field-needs-unsafe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-index.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-slice.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-to-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-to-mut-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-const-to-mut-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-copy-move.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-uninitialized.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-uninitialized-write.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/mutable-static-read-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/mutable-static-read.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/const-mutable-static-read.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/mutable-static-raw-address.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/mutable-static-raw-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/mutable-static-raw-field-unsafe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/mutable-static-pointer-read.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/unsafe-type-checks.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/packed-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/packed-raw-address.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/native/read-write.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:raw_access_and_unsafe_calls_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/native/reborrow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:raw_access_and_unsafe_calls_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/native/function-pointer.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:raw_access_and_unsafe_calls_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/native/wide-slice.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:raw_access_and_unsafe_calls_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/native/raw-aliases.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_contexts.rs:raw_access_and_unsafe_calls_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-mut-reference-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-const-reference-store.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/contexts/raw-mut-shared-reference-store.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/store-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/immutable-store.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/field-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/immutable-field-store.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/index-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/compound-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/unsafe-function-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-mut-address.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-mut-immutable.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/shared-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/mutable-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/field-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/method-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/unused-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/unreachable-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/immutable-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/ref-binding.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/ref-mut-binding.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/paren-ref-binding.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/let-else-ref-binding.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES"
+    },
+    {
+      "path": "tests/spec/statics/match-ref-lint-control.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/struct-ref-lint-control.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/if-let-ref-lint-control.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/guard-copy.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics/destructor-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/contexts/raw-mut-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.contexts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/statics-native/destructor-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:static_stores_and_raw_addresses_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/statics-native/direct-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:static_stores_and_raw_addresses_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/statics-native/field-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:static_stores_and_raw_addresses_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/statics-native/indexed-store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:static_stores_and_raw_addresses_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/statics-native/raw-mut-address.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.statics"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_statics.rs:static_stores_and_raw_addresses_execute",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/policies/statement-operation-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/statement-operation-deny.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/statement-reference-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/statement-reference-deny.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/operation-deny.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/operation-forbid.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/operation-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/operation-warn.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/operation-explicit.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/allow-safe-function.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/deny-call.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/deny-static.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/crate-deny.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/crate-override.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/block-override.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/nested-item-inherit.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/nested-item-override.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/inline-module-inherit.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/inline-module-override.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/inline-inner-deny.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/forbid-allow.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/forbid-warn.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/forbid-deny.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/forbid-same.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/forbid-deny-allow.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/reference-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/reference-warn.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/reference-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/reference-deny-override.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/reference-forbid.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/reference-binding-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/reference-method-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/configured-allow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/configured-disabled.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/unknown-path.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_policies.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/unsafe-read.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/safe-read.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/safe-write.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/safe-compound.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/unsafe-compound.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/single-init.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/empty-init.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/multiple-init.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/update-init.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/empty-union.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/nondrop-noncopy-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/copy-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/mut-reference-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/tuple-mut-reference-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/array-mut-reference-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/manuallydrop-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/fake-manuallydrop.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/copy-generic.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/unbound-generic.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/c-layout.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/packed-layout.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/packed-field-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/packed-raw-field-address.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/transparent-layout.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/borrow-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/borrow-unsafe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/raw-address-safe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/uninit-field-write.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES",
+      "type_inspection_status": 0
+    },
+    {
+      "path": "tests/spec/unions/uninit-field-read.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/nested-field-write.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/array-element-write.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/different-field-borrow.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/same-field-subfield-disjoint.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/different-field-subfield-overlap.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/union-move-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/union-move-reuse.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/pattern-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/pattern-unsafe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/pattern-two-fields.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/pattern-rest.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/invalid-bool-const.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/uninitialized-byte-const.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/raw-nested-field-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/raw-array-element-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/index-field-write-unsafe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/uninit-field-write-unsafe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/wildcard-pattern-safe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/reference-field-store.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/tuple-reference-field-store.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/clone-without-copy.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/clone-with-copy.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/derive-equality.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/uninhabited-union-match.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/uninhabited-union-wildcard.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/packed-aligned-union.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/packed-aligned-union-container.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/grouped-wildcard-safe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/nested-wildcard-safe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/uninit-wildcard-safe.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and body checking control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/unions/raw-uninit-union-address.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/destructor-field-move.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/unused-invalid-bool-const.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/unused-uninitialized-byte-const.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions-native/shared-bytes.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:union_storage_executes",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/unions-native/float-bits.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:union_storage_executes",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/unions-native/value-transfer.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:union_storage_executes",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/unions-native/raw-field-address.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:union_storage_executes",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/unions-native/union-destructor.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/unsafe_unions.rs:union_storage_executes",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/policies/modules/external-inherit/main.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/policies/modules/external-inherit/m.rs"
+      ],
+      "maintainer_origin": "dev/tests/unsafe_policy_modules.rs:CASES"
+    },
+    {
+      "path": "tests/spec/policies/modules/external-outer-override/main.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/policies/modules/external-outer-override/m.rs"
+      ],
+      "maintainer_origin": "dev/tests/unsafe_policy_modules.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and module policy control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/modules/external-inner-override/main.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/policies/modules/external-inner-override/m.rs"
+      ],
+      "maintainer_origin": "dev/tests/unsafe_policy_modules.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Declared source acceptance and module policy control; no runtime execution claim."
+      }
+    },
+    {
+      "path": "tests/spec/policies/modules/external-forbid/main.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.policies"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/policies/modules/external-forbid/m.rs"
+      ],
+      "maintainer_origin": "dev/tests/unsafe_policy_modules.rs:CASES"
+    },
+    {
+      "path": "tests/spec/unions/valid-bool-const-unsupported.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/callable-safety/unsafe-closure.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.callable-safety"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "native": {
+        "kind": "codegen",
+        "reason": "Callable ABI/safety identity and ordinary lowering; selected independent native controls are in foreign_conventions.rs."
+      },
+      "maintainer_origin": "dev/tests/foreign_conventions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/callable-safety/nested-safety.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.callable-safety"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "native": {
+        "kind": "codegen",
+        "reason": "Callable ABI/safety identity and ordinary lowering; selected independent native controls are in foreign_conventions.rs."
+      },
+      "maintainer_origin": "dev/tests/foreign_conventions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/callable-safety/captured-unsafe.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.callable-safety"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "native": {
+        "kind": "codegen",
+        "reason": "Callable ABI/safety identity and ordinary lowering; selected independent native controls are in foreign_conventions.rs."
+      },
+      "maintainer_origin": "dev/tests/foreign_conventions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/callable-safety/zero-repeat.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.callable-safety"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "native": {
+        "kind": "codegen",
+        "reason": "Callable ABI/safety identity and ordinary lowering; selected independent native controls are in foreign_conventions.rs."
+      },
+      "maintainer_origin": "dev/tests/foreign_conventions.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/word-byte.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/bool-zero.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/bool-one.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/invalid-alternative.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/char-valid.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/char-surrogate.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/char-above-unicode.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/float-from-bits.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/negative-zero-bits.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/wide-low-byte.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/partial-preserve.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/partial-uninitialized.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/copy-snapshot.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/const-function.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/nested-product.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/static-partial.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/pointer-family.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "reason": "explicit unsupported provenance family"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/array-family.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "reason": "explicit unsupported aggregate family"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/field-address.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/ordinary-scalar.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/static-field-address.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "reason": "accepted static-backed union field address; explicit byte-offset origin boundary"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/reference-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/reference-function.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/atomic-context.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/signed-bits.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/mutable-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/image-size-limit.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "reason": "explicit image size limit before payload allocation"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/generic-scalar.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/scalar-union/zero-image.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.unions",
+        "pa27.scalar-union-images"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/image_storage.rs:CASES"
+    },
+    {
+      "path": "tests/spec/string-byte-words/string-union-roundtrip.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/string-raw-word-roundtrip.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/string-union-roundtrip-check.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/string-raw-word-roundtrip-check.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/ordinary-string-control.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-valid-widths.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-mutable-roundtrip.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-empty-roundtrip.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES"
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-offset-view.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/raw-invalid-utf8.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/invalid-utf8-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Source/CTFE only; no native validity claim"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/truncated-utf8-reference.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Source/CTFE only; no native validity claim"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/oversized-raw-string.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/oversized-string-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES"
+    },
+    {
+      "path": "tests/spec/string-byte-words/shared-mutable-string.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES"
+    },
+    {
+      "path": "tests/spec/string-byte-words/expired-string-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES"
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-reread-after-write.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "codegen",
+        "reason": "Source/CTFE only; no native validity claim"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-empty-local-cell.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Literal native value contract",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/utf8-empty-one-past.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "reason": "Qualified empty live one-past range, no data access",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/string-byte-words/published-string-runtime.rs",
+      "exit_status": 0,
+      "features": [
+        "pa27.string-byte-words"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "maintainer_origin": "dev/tests/string_words.rs:CASES",
+      "native": {
+        "kind": "execute",
+        "outcome": "pass",
+        "reason": "Qualified published nonempty/empty Str data and length through ordinary runtime argument ABI"
+      }
+    }
+  ]
+}

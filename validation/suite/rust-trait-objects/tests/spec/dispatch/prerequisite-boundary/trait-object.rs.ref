@@ -1,0 +1,61 @@
+global @rg.data.0 : obj<1x1> [storage=readonly] = {
+  u8 7
+}
+global @rg.vtable.0 : obj<32x8> [storage=readonly] = {
+  zero 8
+  i64 1
+  i64 1
+  ptr addr @rg.17
+}
+function @rg.18() -> void {
+  slot $s0 : obj<16x8>
+  slot $s1 : ptr
+  slot $s2 : obj<16x8>
+  slot $s3 : obj<16x8>
+  block ^b0:
+    %t0 = addr @rg.data.0
+    store ptr %t0, $s1
+    %t1 = load ptr $s1
+    %t2 = addr @rg.vtable.0
+    store ptr %t1, $s2
+    %t3 = addr $s2
+    %t4 = index u8 %t3, 8
+    store ptr %t2, %t4
+    %t5 = addr $s2
+    %t6 = addr $s0
+    copyobj 16x8 %t5, %t6
+    %t7 = load ptr $s0
+    %t8 = addr $s0
+    %t9 = index u8 %t8, 8
+    %t10 = load ptr %t9
+    store ptr %t7, $s3
+    %t11 = addr $s3
+    %t12 = index u8 %t11, 8
+    store ptr %t10, %t12
+    %t13 = addr $s3
+    %t14 = call u8 @rg.virtual.0.0(%t13)
+    return void
+}
+function @rg.virtual.0.0(%p0 : ptr) -> u8 {
+  block ^b0:
+    %t0 = load ptr %p0
+    %t1 = index u8 %p0, 8
+    %t2 = load ptr %t1
+    %t3 = index u8 %t2, 24
+    %t4 = load ptr %t3
+    %t5 = call u8 %t4(%t0) as (%p0 : ptr) -> u8
+    return u8 %t5
+}
+function @rg.17(%p0 : ptr) -> u8 {
+  slot $s0 : ptr
+  block ^b0:
+    store ptr %p0, $s0
+    %t0 = load ptr $s0
+    %t1 = load u8 %t0
+    return u8 %t1
+}
+function @main() -> i64 [role=entry] {
+  block ^b0:
+    call void @rg.18()
+    return i64 0
+}

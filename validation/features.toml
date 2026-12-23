@@ -56,3 +56,48 @@ compiler-performance = { cppgm = 36, coverage = "Compiler workloads and generate
 
 ["Rust frontend"]
 rust-tokens = { rustgm = 1, coverage = "Rust 2024 source normalization, token boundaries, byte spans and diagnostics" }
+rust-literals = { rustgm = 2, coverage = "Literals" }
+rust-token-trees = { rustgm = 3, coverage = "Token trees and attributes" }
+rust-expressions = { rustgm = 4, coverage = "Expressions and statements" }
+rust-items-and-patterns = { rustgm = 5, coverage = "Items types and patterns" }
+rust-name-resolution = { rustgm = 6, coverage = "Modules and names" }
+rust-macro-matching = { rustgm = 7, coverage = "Macro matching" }
+rust-macro-expansion = { rustgm = 8, coverage = "Expansion and hygiene" }
+rust-type-inference = { rustgm = 9, coverage = "Types and inference" }
+rust-typed-bodies = { rustgm = 10, coverage = "Typed bodies" }
+rust-procedural-lowering = { rustgm = 11, coverage = "Procedural LowIR" }
+rust-aggregate-layout = { rustgm = 12, coverage = "Aggregates and layout" }
+rust-pattern-matching = { rustgm = 13, coverage = "Pattern semantics" }
+rust-moves = { rustgm = 14, coverage = "Moves and initialization" }
+rust-lifetimes = { rustgm = 15, coverage = "Lifetime contracts" }
+rust-borrow-checking = { rustgm = 16, coverage = "Borrow checking" }
+rust-drop = { rustgm = 17, coverage = "Destruction" }
+rust-generics = { rustgm = 18, coverage = "Generics" }
+rust-traits = { rustgm = 19, coverage = "Traits and methods" }
+rust-trait-solving = { rustgm = 20, coverage = "Trait solving" }
+rust-generic-bounds = { rustgm = 21, coverage = "Advanced generic relationships" }
+rust-unsized-types = { rustgm = 22, coverage = "Unsized types" }
+rust-trait-objects = { rustgm = 23, coverage = "Trait objects" }
+rust-closures = { rustgm = 24, coverage = "Closures" }
+rust-constant-evaluation = { rustgm = 25, coverage = "Constant evaluation" }
+rust-language-hooks = { rustgm = 26, coverage = "Language and library hooks" }
+rust-unsafe-semantics = { rustgm = 27, coverage = "Unsafe language" }
+rust-intrinsics-and-atomics = { rustgm = 28, coverage = "Intrinsics and atomics" }
+rust-crate-metadata = { rustgm = 29, coverage = "Crates and metadata" }
+rust-ffi = { rustgm = 30, coverage = "Foreign interfaces" }
+rust-library-bindings = { rustgm = 31, coverage = "Compiler/library bindings" }
+rust-core-bootstrap = { rustgm = 32, coverage = "Pinned core bootstrap" }
+rust-alloc-bootstrap = { rustgm = 33, coverage = "Allocator and alloc bootstrap" }
+rust-crate-builds = { rustgm = 34, coverage = "Edition and crate build integration" }
+rust-std-bootstrap = { rustgm = 35, coverage = "Std and platform bootstrap" }
+rust-build-scripts = { rustgm = 36, coverage = "Build scripts" }
+rust-upstream-crates = { rustgm = 37, coverage = "Upstream crate acceptance" }
+rust-proc-macro-host = { rustgm = 38, coverage = "Procedural macro hosts" }
+rust-derive-and-attributes = { rustgm = 39, coverage = "Derive and attribute macros" }
+rust-panic-unwinding = { rustgm = 40, coverage = "Panic and unwinding" }
+rust-editions = { rustgm = 41, coverage = "Edition and attribute closure" }
+rust-target-features = { rustgm = 42, coverage = "Target-specific closure" }
+rust-async-lowering = { rustgm = 43, coverage = "Async lowering" }
+rust-async-ownership = { rustgm = 44, coverage = "Async ownership" }
+rust-cargo-builds = { rustgm = 45, coverage = "Cargo builds" }
+rust-frontend-acceptance = { rustgm = 46, coverage = "Frontend acceptance and self-hosting" }

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "kind": "host-tools",
+  "stage": "pa36",
+  "outcomes": "tests/outcomes.json",
+  "oracles": "tests/oracles.json",
+  "hosted_configuration": "../shared/hosted/configuration.json",
+  "families": [
+    "scripts",
+    "programs"
+  ],
+  "requires_rust_src": true
+}

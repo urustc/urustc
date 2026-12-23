@@ -1,0 +1,16 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11]
+node 0 7 10 name "Vec"
+node 1 11 14 name "Vec"
+node 2 15 21 name "Option"
+node 3 22 24 name "u8"
+node 4 15 25 applied 2 [3] -
+node 5 15 25 path false [4]
+node 6 11 26 applied 1 [5] -
+node 7 11 26 path false [6]
+node 8 7 27 applied 0 [7] -
+node 9 7 27 path false [8]
+node 10 0 28 item 0
+item 0 "T" private [] [] type-alias [] 9
+node 11 0 28 crate [10]
+root 11
+eof 29

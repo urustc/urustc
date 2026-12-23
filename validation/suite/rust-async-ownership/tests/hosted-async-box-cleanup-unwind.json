@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "rustc_bootstrap": true,
+  "source": "spec/hosted-async-box-cleanup/main.rs",
+  "source_sha256": "dc11cf04bf74c0b8b84fae3921af65364874b5c36bf6d8e25e6334cfb54761cb",
+  "stdout": "Box released before the enclosing unwind suffix\n",
+  "cfg": [
+    "box_unwind"
+  ]
+}

@@ -1,0 +1,20 @@
+function @rg.19() -> void {
+  slot $s0 : u8
+  block ^b0:
+    store u8 7, $s0
+    %t0 = load u8 $s0
+    %t1 = binary add u8 %t0, 1
+    %t2 = cmp ult u8 %t1, %t0
+    branch %t2, ^b1, ^b2
+  block ^b2:
+    return void
+  block ^b1:
+    call void @abort()
+    unreachable
+}
+declare function @abort() -> void [return=noreturn]
+function @main() -> i64 [role=entry] {
+  block ^b0:
+    call void @rg.19()
+    return i64 0
+}

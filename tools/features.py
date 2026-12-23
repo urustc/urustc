@@ -83,18 +83,18 @@ def translate_documents(directory, mapping):
                 path.write_bytes(result.encode())
 
 
-def stage_features(directory):
-    check_layout({p.name for p in directory.iterdir() if p.is_dir() and not p.is_symlink()})
-    for name, alias in STAGED.items():
+def stage_features(directory, mapping=STAGED):
+    check_layout({p.name for p in directory.iterdir() if p.is_dir() and not p.is_symlink()}, mapping)
+    for name, alias in mapping.items():
         if name != alias:
             (directory / name).rename(directory / alias)
-    translate_documents(directory, STAGED)
+    translate_documents(directory, mapping)
     for base, dirs, files in os.walk(directory):
         for item in dirs + files:
             path = os.path.join(base, item)
             if os.path.islink(path):
                 old = os.readlink(path)
-                new = translate_link(os.path.relpath(path, directory), old, STAGED)
+                new = translate_link(os.path.relpath(path, directory), old, mapping)
                 if new != old:
                     os.unlink(path)
                     os.symlink(new, path)
@@ -104,6 +104,11 @@ def handout(alias):
     return f'{ASSIGNMENTS}/blob/{BASELINE["assignments_revision"]}/{alias}/README.md'
 
 
+def rust_handout(name):
+    # The independent token scaffold has its own README.
+    return f'{name}/course.md' if name == 'rust-tokens' else f'{name}/README.md'
+
+
 def index_text():
     lines = [START]
     for section, items in GROUPS.items():
@@ -111,7 +116,7 @@ def index_text():
         for name, info in items.items():
             origin = f'[PA{info["cppgm"]}]({handout(STAGED[name])})' if 'cppgm' in info else 'urustc'
             if name in RUST_FEATURES:
-                origin = f'[RustGM PA{RUST_FEATURES[name]}]({name}/README.md)'
+                origin = f'[RustGM PA{RUST_FEATURES[name]}]({rust_handout(name)})'
             lines.append(f'| [{name}](../validation/suite/{name}/) | {origin} | {info["coverage"]} |')
     return '\n'.join([*lines, '', END])
 
@@ -133,7 +138,7 @@ def main():
         update_index()
     elif args.course == 'rustgm':
         for name, number in sorted(RUST_FEATURES.items(), key=lambda item: item[1]):
-            print(f'* [RustGM PA{number} · {name}](assignments/{name}/README.md)')
+            print(f'* [RustGM PA{number} · {name}](assignments/{rust_handout(name)})')
     elif args.course:
         for alias in sorted(HISTORICAL, key=lambda key: int(key[2:])):
             print(f'* [{alias.upper()} · {HISTORICAL[alias]}]({handout(alias)})')

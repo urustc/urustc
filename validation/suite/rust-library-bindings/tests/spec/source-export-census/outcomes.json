@@ -1,0 +1,19 @@
+{
+  "source": "provider.rs",
+  "refused": [
+    {"name": "crate::First", "source": "type First", "diagnostic": "named, associated or generic alias transport requires its wider profile"},
+    {"name": "crate::Last", "source": "type Last", "diagnostic": "named, associated or generic alias transport requires its wider profile"},
+    {"name": "crate::Unpublished", "source": "enum Unpublished", "diagnostic": "source nominal representation requires its wider complete contract"}
+  ],
+  "guest": {
+    "source": "guest.rs",
+    "preflight": [
+      {"source": "#[rustc_deprecated_safe_2024", "diagnostic": "rustc_deprecated_safe_2024 requires declaration and call-origin transport"}
+    ],
+    "refused": [
+      {"name": "guest::base", "source": "extern crate base", "diagnostic": "source extern crate declaration requires its wider profile"},
+      {"name": "guest::Borrowed", "source": "type Borrowed", "diagnostic": "named, associated or generic alias transport requires its wider profile"}
+    ]
+  },
+  "independent": {"rustc": 0}
+}

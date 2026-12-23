@@ -1,0 +1,20 @@
+node 0 6 11 binding true false "x" -
+node 1 2 12 let 0 - - -
+node 2 17 22 binding true false "y" -
+node 3 13 23 let 2 - - -
+node 4 25 26 name "x"
+node 5 28 29 name "y"
+node 6 24 30 tuple [4,5]
+node 7 34 35 literal 0
+value 0 integer 34 35 infer 1
+node 8 37 38 literal 1
+value 1 integer 37 38 infer 2
+node 9 33 39 tuple [7,8]
+node 10 24 39 binary = 6 9
+node 11 24 40 statement 10
+node 12 41 42 name "x"
+node 13 45 46 name "y"
+node 14 41 46 binary + 12 13
+node 15 0 48 block Plain [1,3,11] 14
+root 15
+eof 49

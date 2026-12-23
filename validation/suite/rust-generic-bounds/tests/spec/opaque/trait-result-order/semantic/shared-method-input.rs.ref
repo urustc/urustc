@@ -1,0 +1,180 @@
+generic-semantics 1
+type 0 never
+type 1 tuple []
+type 2 primitive bool
+type 3 primitive char
+type 4 primitive str
+type 5 primitive i8
+type 6 primitive i16
+type 7 primitive i32
+type 8 primitive i64
+type 9 primitive i128
+type 10 primitive isize
+type 11 primitive u8
+type 12 primitive u16
+type 13 primitive u32
+type 14 primitive u64
+type 15 primitive u128
+type 16 primitive usize
+type 17 primitive f32
+type 18 primitive f64
+type 19 primitive f16
+type 20 primitive f128
+type 21 parameter def=14 index=0
+type 22 parameter def=15 index=0
+type 23 reference mutable=false region=bound:0:0 referent=22
+type 24 opaque id=0 arguments=[region:bound:0:0,type:22,type:21]
+type 25 opaque id=1 arguments=[region:bound:0:0,type:22,type:21]
+type 26 tuple [24,25]
+type 27 function binders=1 parameters=[23] result=26 unsafe=false
+type 28 function-item def=15 signature=27
+type 29 parameter def=17 index=0
+type 30 reference mutable=false region=bound:0:0 referent=29
+type 31 opaque id=2 arguments=[region:bound:0:0,type:29]
+type 32 opaque id=3 arguments=[region:bound:0:0,type:29]
+type 33 tuple [31,32]
+type 34 function binders=1 parameters=[30] result=33 unsafe=false
+type 35 function-item def=17 signature=34
+type 36 function binders=0 parameters=[] result=1 unsafe=false
+type 37 function-item def=18 signature=36
+type 38 opaque id=1 arguments=[region:bound:0:0,type:22,type:11]
+type 39 opaque id=0 arguments=[region:bound:0:0,type:22,type:11]
+type 40 tuple [39,38]
+type 41 function binders=0 parameters=[23] result=40 unsafe=false
+type 42 reference mutable=false region=region:1 referent=22
+type 43 opaque id=3 arguments=[region:region:1,type:22]
+type 44 opaque id=2 arguments=[region:region:1,type:22]
+type 45 tuple [44,43]
+type 46 function binders=0 parameters=[42] result=45 unsafe=false
+type 47 opaque id=2 arguments=[region:bound:0:0,type:22]
+type 48 opaque id=3 arguments=[region:bound:0:0,type:22]
+type 49 tuple [47,48]
+type 50 function binders=0 parameters=[23] result=49 unsafe=false
+type 51 opaque id=2 arguments=[region:region:1,type:29]
+type 52 opaque id=3 arguments=[region:region:1,type:29]
+type 53 reference mutable=false region=region:2 referent=29
+type 54 reference mutable=false region=region:3 referent=29
+type 55 tuple [53,54]
+type 56 opaque id=3 arguments=[region:region:2,type:22]
+type 57 opaque id=0 arguments=[region:bound:0:0,type:11,type:11]
+type 58 opaque id=2 arguments=[region:region:5,type:11]
+type 59 opaque id=2 arguments=[region:bound:0:0,type:11]
+type 60 opaque id=1 arguments=[region:bound:0:0,type:11,type:11]
+type 61 opaque id=3 arguments=[region:region:6,type:11]
+type 62 opaque id=3 arguments=[region:bound:0:0,type:11]
+type 63 opaque id=2 arguments=[region:region:8,type:11]
+type 64 opaque id=3 arguments=[region:region:9,type:11]
+type 65 tuple [63,64]
+type 66 reference mutable=false region=bound:0:0 referent=11
+type 67 tuple [59,62]
+type 68 function binders=1 parameters=[66] result=67 unsafe=false
+type 69 function-item def=15 signature=68 arguments=[type:11,type:11]
+type 70 reference mutable=false region=region:3 referent=11
+type 71 opaque id=2 arguments=[region:region:3,type:11]
+type 72 opaque id=3 arguments=[region:region:3,type:11]
+type 73 tuple [71,72]
+type 74 function binders=0 parameters=[70] result=73 unsafe=false
+type 75 reference mutable=false region=region:4 referent=11
+type 76 reference mutable=false region=region:7 referent=11
+def 14 type=21 name="Self" source=0:21
+def 15 type=28 name="f" source=0:20
+def 16 type=11 name="Self" source=0:49
+def 17 type=35 name="f" source=0:48
+def 18 type=37 name="main" source=0:63
+def 19 type=2 name="bool"
+def 20 type=3 name="char"
+def 21 type=4 name="str"
+def 22 type=5 name="i8"
+def 23 type=6 name="i16"
+def 24 type=7 name="i32"
+def 25 type=8 name="i64"
+def 26 type=9 name="i128"
+def 27 type=10 name="isize"
+def 28 type=11 name="u8"
+def 29 type=12 name="u16"
+def 30 type=13 name="u32"
+def 31 type=14 name="u64"
+def 32 type=15 name="u128"
+def 33 type=16 name="usize"
+def 34 type=17 name="f32"
+def 35 type=18 name="f64"
+def 36 type=19 name="f16"
+def 37 type=20 name="f128"
+def 39 type=22 name="T" source=0:3
+def 41 type=29 name="T" source=0:27
+def 50 type=30 name="x" source=0:28
+def 51 type=11 name="n" source=0:50
+associated-owner 0 kind=trait self-def=14 self=21 source=0:21 trait=13 unsafe=false name="A"
+associated-owner 1 kind=trait-impl self-def=16 self=11 source=0:49 unsafe=false
+associated-member def=15 owner=0
+associated-member def=17 owner=1
+parameter owner=14 binding=14 argument=type:21 default=-
+parameter owner=15 binding=39 argument=type:22 default=-
+parameter owner=17 binding=41 argument=type:29 default=-
+predicate owner=13 source=0:21 subject=21 bound=trait:13 arguments=[]
+predicate owner=15 source=0:2 subject=22 bound=copy
+predicate owner=17 source=0:26 subject=29 bound=copy
+impl owner=16 source=0:49 subject=11 bound=trait:13 arguments=[]
+impl-method owner=16 declaration=15 selected=17 default=false
+trait-path source=0:57 method=15 trait=13 qualifier=explicit origin=ordinary subject-source=0:54
+implementation-use source=0:57 owner=16 arguments=[]
+region-var region:1 body=0:47 source=0:47 origin=universal-alias pending
+region-var region:2 body=0:47 source=0:44 origin=inference pending
+region-var region:3 body=0:47 source=0:45 origin=inference pending
+region-var region:1 body=0:62 source=0:57 origin=quantified-proof pending
+region-var region:2 body=0:62 source=0:57 origin=quantified-proof pending
+region-var region:3 body=0:62 source=0:60 origin=call-argument pending
+region-var region:4 body=0:62 source=0:59 origin=expression-borrow pending
+region-var region:5 body=0:62 source=0:57 origin=quantified-proof pending
+region-var region:6 body=0:62 source=0:57 origin=quantified-proof pending
+region-var region:7 body=0:62 source=0:59 origin=inference pending
+region-var region:8 body=0:62 source=0:60 origin=inference pending
+region-var region:9 body=0:62 source=0:60 origin=inference pending
+region-equal body=0:47 left=region:1 right=bound:0:0
+region-coercion body=0:47 source=0:44 actual=30 expected=53 kind=same-shape pending
+region-coercion body=0:47 source=0:45 actual=30 expected=54 kind=same-shape pending
+region-coercion body=0:62 source=0:59 actual=75 expected=70 kind=reborrow pending
+region-coercion body=0:62 source=0:59 actual=76 expected=70 kind=same-shape pending
+region-coercion body=0:62 source=0:60 actual=73 expected=65 kind=same-shape pending
+type-outlives body=0:47 source=0:37 type=53 shorter=bound:0:0 pending
+type-outlives body=0:47 source=0:42 type=54 shorter=bound:0:0 pending
+opaque 0 owner=15 source=0:13 application=24 hidden=- role=trait-result storage-proof=pending
+opaque-bound id=0 index=0 subject=24 bound=copy
+opaque-bound id=0 index=1 subject=24 bound=outlives:bound:0:0
+opaque 1 owner=15 source=0:18 application=25 hidden=- role=trait-result storage-proof=pending
+opaque-bound id=1 index=0 subject=25 bound=copy
+opaque-bound id=1 index=1 subject=25 bound=outlives:bound:0:0
+opaque 2 owner=17 source=0:37 application=31 hidden=- role=defining-result storage-proof=pending
+opaque-bound id=2 index=0 subject=31 bound=copy
+opaque-bound id=2 index=1 subject=31 bound=outlives:bound:0:0
+opaque 3 owner=17 source=0:42 application=32 hidden=- role=defining-result storage-proof=pending
+opaque-bound id=3 index=0 subject=32 bound=copy
+opaque-bound id=3 index=1 subject=32 bound=outlives:bound:0:0
+opaque-body-result def=17 type=55
+opaque-implementation owner=16 id=0 type=47 parent-regions=0 regions=[bound:0:0]
+opaque-implementation owner=16 id=1 type=48 parent-regions=0 regions=[bound:0:0]
+proof 0 body=0:62 source=0:57 pending
+proof-scope proof=0 scope=1 parent=0 regions=1 depth=1
+proof-owned proof=0 start=1 end=2
+proof-block proof=0 index=0 scope=0 aliases=false source=0 start=1 end=2
+proof-block proof=0 index=1 scope=1 aliases=false source=0 start=1 end=2
+proof-relation proof=0 block=1 kind=equal left=region:1 right=bound:0:0
+proof 1 body=0:62 source=0:57 pending
+proof-scope proof=1 scope=1 parent=0 regions=1 depth=1
+proof-owned proof=1 start=2 end=3
+proof-block proof=1 index=0 scope=0 aliases=false source=0 start=2 end=3
+proof-block proof=1 index=1 scope=1 aliases=false source=0 start=2 end=3
+proof-relation proof=1 block=1 kind=equal left=region:2 right=bound:0:0
+proof 2 body=0:62 source=0:57 pending
+proof-scope proof=2 scope=1 parent=0 regions=1 depth=1
+proof-owned proof=2 start=5 end=6
+proof-block proof=2 index=0 scope=0 aliases=false source=0 start=5 end=6
+proof-block proof=2 index=1 scope=1 aliases=false source=0 start=5 end=6
+proof-relation proof=2 block=1 kind=equal left=region:5 right=bound:0:0
+proof 3 body=0:62 source=0:57 pending
+proof-scope proof=3 scope=1 parent=0 regions=1 depth=1
+proof-owned proof=3 start=6 end=7
+proof-block proof=3 index=0 scope=0 aliases=false source=0 start=6 end=7
+proof-block proof=3 index=1 scope=1 aliases=false source=0 start=6 end=7
+proof-relation proof=3 block=1 kind=equal left=region:6 right=bound:0:0
+eof owners=2 members=2 parameters=3 predicates=3 impls=1 calls=0 paths=1 impl-uses=1 type-members=0 constant-members=0 result-contracts=0 result-bounds=0 impl-constants=0 constant-uses=0 constant-dispatches=0 normalized-nodes=0 normalized-definitions=0 quantifiers=0 families=0 family-bounds=0 family-regions=0 opaques=4 opaque-bounds=8 hidden-types=0 opaque-body-results=1 opaque-implementations=2 proofs=4 proof-scopes=4 proof-blocks=8 proof-sources=0 proof-owned=4 proof-relations=4 proof-types=0

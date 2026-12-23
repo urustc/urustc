@@ -1,0 +1,23 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]
+node 0 10 22 item 0
+item 0 "Output" private [] [] type-alias [] -
+node 1 31 36 name "usize"
+node 2 37 38 literal 0
+value 0 integer 37 38 infer 1
+node 3 23 39 item 1
+item 1 "N" private [] [] const 1 2
+node 4 46 50 binding false false "self" -
+node 5 45 50 reference-pattern false 4
+node 6 45 50 parameter 5 -
+node 7 53 58 name "usize"
+node 8 59 63 name "Self"
+node 9 65 66 name "N"
+node 10 59 66 path false [8,9]
+node 11 58 67 block Plain [] 10
+node 12 40 67 item 2
+item 2 "f" private [] [] function false false false false - [6] 7 11
+node 13 0 69 item 3
+item 3 "A" private [] [] trait false [] [0,3,12]
+node 14 0 69 crate [13]
+root 14
+eof 70

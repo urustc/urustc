@@ -28,7 +28,7 @@ class Features(TestCase):
         self.assertEqual(features.names(groups), {'cpp': 'pa1', 'rust': 'rust'})
         self.assertEqual(features.HISTORICAL['pa1'], 'preprocessing-tokens')
         self.assertEqual(features.RUST_FEATURES['rust-tokens'], 1)
-        self.assertIn('[RustGM PA1](rust-tokens/README.md)', features.index_text())
+        self.assertIn('[RustGM PA1](rust-tokens/course.md)', features.index_text())
         for extra in [{'rustgm': 1}, {'rustgm': 0}, {'rustgm': True}, {'cppgm': 2, 'rustgm': 2}]:
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 features.names({**groups, 'another': {'two': extra}})

@@ -1,0 +1,10 @@
+node 0 6 7 binding false false "x" -
+node 1 10 13 name "i32"
+node 2 9 14 group 1
+node 3 17 18 literal 0
+value 0 integer 17 18 infer 1
+node 4 2 19 let 0 2 3 -
+node 5 20 21 name "x"
+node 6 0 23 block Plain [4] 5
+root 6
+eof 24

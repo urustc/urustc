@@ -1,0 +1,9 @@
+node 0 6 7 binding false false "x" -
+node 1 9 10 infer-type
+node 2 13 14 literal 0
+value 0 integer 13 14 infer 3
+node 3 2 15 let 0 1 2 -
+node 4 16 17 name "x"
+node 5 0 19 block Plain [3] 4
+root 5
+eof 20

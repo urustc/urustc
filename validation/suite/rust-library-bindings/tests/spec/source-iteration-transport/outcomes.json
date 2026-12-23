@@ -1,0 +1,83 @@
+{
+  "foundation": "pa31/tests/spec/source-alloc-layout-transport/provider.rs",
+  "prefix_marker": "// Reduced from library/core/src/alloc/layout.rs",
+  "provider": "provider.rs",
+  "client": "client.rs",
+  "observer": "observer.c",
+  "stdout": "7 41\n",
+  "wrong_bound": "IntoIterator changed its actual Iterator<Item = Self::Item> result bounds",
+  "wrong_owner": "source iteration requires its actual Iterator, IntoIterator and Option",
+  "old_profile": "source iteration declarations require version fourteen",
+  "old_reader": "source role has a different actual declaration/header kind",
+  "blanket": {
+    "provider": "blanket.rs",
+    "client_without_local_impl": [
+      "impl base::IntoIterator for Values {",
+      "fn consume"
+    ],
+    "ordinary_bound": "I: [const] Iterator",
+    "ordinary_bound_diagnostic": "source iterator blanket requires its actual conditional Iterator and MetaSized premises",
+    "const": {
+      "client_suffix": "blanket-const-client.rs",
+      "observer": "blanket-observer.c",
+      "stdout": "7 41 42\n",
+      "implementation": "impl base::Iterator for Values"
+    }
+  },
+  "size_hint": {
+    "provider_member": "size-hint-member.rs",
+    "provider_anchor": "    #[lang=\"next\"]",
+    "client": "size-hint-client.rs",
+    "observer": "size-hint-observer.c",
+    "stdout": "0 0\n",
+    "implementation": "impl base::Iterator for Values",
+    "wrong_receiver": "source size_hint requires its actual late-bound shared Self input",
+    "wrong_arity": "source tuple value changed its complete actual field count",
+    "old_reader": "source nonordinary callable effect/safety/convention requires a wider profile"
+  },
+  "by_ref": {
+    "provider_member": "by-ref-member.rs",
+    "provider_anchor": "    #[lang=\"next\"]",
+    "client": "by-ref-client.rs",
+    "observer": "size-hint-observer.c",
+    "stdout": "73 42\n",
+    "implementation": "impl base::Iterator for Values",
+    "escaping_suffix": "by-ref-escaping.rs",
+    "wrong_sized": "source by_ref requires its actual ordinary Self: Sized premise"
+  },
+  "fold": {
+    "features": ["const_destruct", "const_closures", "const_precise_live_drops", "unboxed_closures"],
+    "provider_extra": "fold-callables.rs",
+    "provider_member": "fold-member.rs",
+    "provider_anchor": "    #[lang=\"next\"]",
+    "client": "fold-client.rs",
+    "observer": "fold-observer.c",
+    "stdout": "73 42 73\n",
+    "implementation": "impl base::Iterator for Values",
+    "wrong_callback_bound": "source fold has an extra or altered method premise",
+    "ordinary_closure": "const |_, item| item"
+  },
+  "last": {
+    "features": ["const_destruct", "const_closures", "const_precise_live_drops", "unboxed_closures"],
+    "provider_extra": "fold-callables.rs",
+    "provider_member": "last-member.rs",
+    "provider_anchor": "    #[lang=\"next\"]",
+    "client": "last-client.rs",
+    "observer": "fold-observer.c",
+    "stdout": "73 42 73\n",
+    "implementation": "impl base::Iterator for Values",
+    "wrong_item_bound": "source last has an extra method premise"
+  },
+  "count": {
+    "features": ["pattern_types", "const_destruct", "const_closures", "const_precise_live_drops", "unboxed_closures", "stmt_expr_attributes"],
+    "provider_extra": ["fold-callables.rs", "count-add.rs"],
+    "provider_member": "count-member.rs",
+    "provider_anchor": "    #[lang=\"next\"]",
+    "client": "count-client.rs",
+    "observer": "fold-observer.c",
+    "stdout": "12 71 0\n",
+    "implementation": "impl base::Iterator for Values",
+    "nonconst_add_suffix": "\nconst BAD_ADD: u8 = base::Add::add(1u8, 2u8);\n",
+    "wrong_item_bound": "source count has an extra method premise"
+  }
+}

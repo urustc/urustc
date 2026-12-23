@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "path": "workloads/unwinding.rs",
+  "source_sha256": "9977304613ef779018ad67f78e9e28f8b6cb0ab1b49ed36a3fc9ce603eb566fb",
+  "cases": [
+    {
+      "case": "payload-and-guards",
+      "status": 0,
+      "stdout": "payload 43, cleanup 2134\n",
+      "stderr": ""
+    },
+    {
+      "case": "normal",
+      "status": 0,
+      "stdout": "parent 1\nfield\nouter\nstopped true\n",
+      "stderr": ""
+    },
+    {
+      "case": "return",
+      "status": 0,
+      "stdout": "parent 1\nfield\nstopped true\n",
+      "stderr": ""
+    },
+    {
+      "case": "assign",
+      "status": 0,
+      "stdout": "parent 1\nfield\nstopped true current 2\nparent 2\nfield\n",
+      "stderr": ""
+    },
+    {
+      "case": "double",
+      "signal": "SIGABRT",
+      "stdout": "parent 1\nfield\n",
+      "stderr": "thread caused non-unwinding panic. aborting.\n"
+    },
+    {
+      "case": "binding",
+      "status": 0,
+      "stdout": "parent 1\nfield\nstopped true\n",
+      "stderr": ""
+    },
+    {
+      "case": "break",
+      "status": 0,
+      "stdout": "parent 1\nfield\nstopped true\n",
+      "stderr": ""
+    },
+    {
+      "case": "array",
+      "status": 0,
+      "stdout": "parent 1\nfield\nparent 2\nfield\nstopped true\n",
+      "stderr": ""
+    },
+    {
+      "case": "selected-arm",
+      "status": 0,
+      "stdout": "const 17\ndrop\nruntime 29\ndrop\ncaught true\n",
+      "stderr": ""
+    },
+    {
+      "case": "once-adapter",
+      "status": 0,
+      "stdout": "false 1\ntrue 1\n",
+      "stderr": ""
+    }
+  ],
+  "macro": {
+    "source": "workloads/caught_panic.rs",
+    "consumer": "workloads/macro-consumer.rs",
+    "hashes": {
+      "source": "599ba4721739d2affdca4e6358e52792993bd9481f760352226f3bf82726db08",
+      "consumer": "f2b9ac14b2e3a711964e7d350cfc3ecb6ac4c9970b4c85bcb077447baacf9a52"
+    },
+    "output": "caught 17"
+  },
+  "dependency": {
+    "library": {
+      "name": "pa40_guards",
+      "path": "workloads/dependency_guards.rs",
+      "sha256": "aef6e15557d6139ac44e6396a8e261668f172e4696e131f68eca5bbcec0616c3"
+    },
+    "program": {
+      "path": "workloads/dependency_panics.rs",
+      "sha256": "e48ed8d2246d778f811e59741aead79092e7703845f16a42635611b664aaf8fa"
+    },
+    "cases": [
+      {
+        "case": "dependency",
+        "status": 0,
+        "stdout": "double: 42\ndouble panicked: attempt to multiply with overflow\npick panicked: index out of bounds: the len is 2 but the index is 5\nshare panicked: attempt to divide by zero\n",
+        "stderr": ""
+      },
+      {
+        "case": "local",
+        "status": 0,
+        "stdout": "double: 42\ndouble panicked: attempt to multiply with overflow\npick panicked: index out of bounds: the len is 2 but the index is 5\nshare panicked: attempt to divide by zero\n",
+        "stderr": ""
+      }
+    ]
+  }
+}

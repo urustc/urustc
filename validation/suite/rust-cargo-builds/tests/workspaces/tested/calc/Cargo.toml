@@ -1,0 +1,14 @@
+[package]
+name = "calc"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+doctest = false
+
+[features]
+test-support = []
+
+[dev-dependencies]
+answer_derive = { path = "../answer_derive" }
+calc = { path = ".", features = ["test-support"] }

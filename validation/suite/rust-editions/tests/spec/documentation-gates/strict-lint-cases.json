@@ -1,0 +1,8 @@
+{
+  "bootstrap": true,
+  "cases": [
+    {"path": "cfg-auto-hide.rs", "status": 0, "lint": null},
+    {"path": "cfg-false.rs", "status": 0, "lint": null},
+    {"path": "notable-trait.rs", "status": 0, "lint": null}
+  ]
+}

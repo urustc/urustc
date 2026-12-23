@@ -1,0 +1,10 @@
+active [0,1,2,3,4,5]
+node 0 8 13 name "Clone"
+node 1 8 13 bound false [] 0
+node 2 14 18 name "Send"
+node 3 14 18 bound false [] 2
+node 4 0 21 item 0
+item 0 "A" private [] [] trait false [1,3] []
+node 5 0 21 crate [4]
+root 5
+eof 22

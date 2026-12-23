@@ -1,0 +1,15 @@
+node 0 6 15 binding true true "x" -
+node 1 18 19 literal 0
+value 0 integer 18 19 infer 3
+node 2 2 20 let 0 - 1 -
+node 3 22 23 name "x"
+node 4 21 23 unary deref 3
+node 5 27 28 literal 1
+value 1 integer 27 28 infer 1
+node 6 21 28 binary += 4 5
+node 7 21 29 statement 6
+node 8 31 32 name "x"
+node 9 30 32 unary deref 8
+node 10 0 34 block Plain [2,7] 9
+root 10
+eof 35

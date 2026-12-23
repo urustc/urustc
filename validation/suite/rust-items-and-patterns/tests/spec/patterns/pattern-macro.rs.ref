@@ -1,0 +1,20 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12]
+node 0 0 24 item 0
+item 0 "p" private [] [] macro-rules 0
+node 1 30 31 binding false false "x" -
+node 2 32 35 name "i32"
+node 3 30 35 parameter 1 2
+node 4 43 44 name "x"
+node 5 45 46 name "p"
+node 6 45 49 macro 5 1
+node 7 51 53 tuple []
+node 8 45 53 arm 6 - 7
+node 9 37 54 match 4 [8]
+node 10 36 55 block Plain [] 9
+node 11 25 55 item 1
+item 1 "f" private [] [] function false false false false - [3] - 10
+node 12 0 55 crate [0,11]
+capture 0 15 24 5 "{()=>{_}}"
+capture 1 47 49 1 "()"
+root 12
+eof 56

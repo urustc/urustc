@@ -1,0 +1,17 @@
+function @rg.17() -> void {
+  block ^b0:
+    %t0 = binary add i64 3, 5
+    %t1 = cmp ult i64 %t0, 3
+    branch %t1, ^b1, ^b2
+  block ^b2:
+    return void
+  block ^b1:
+    call void @abort()
+    unreachable
+}
+declare function @abort() -> void [return=noreturn]
+function @main() -> i64 [role=entry] {
+  block ^b0:
+    call void @rg.17()
+    return i64 0
+}

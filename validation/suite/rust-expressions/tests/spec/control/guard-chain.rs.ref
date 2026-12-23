@@ -1,0 +1,33 @@
+node 0 7 10 literal 0
+value 0 integer 7 10 u8 0
+node 1 11 14 literal 1
+value 1 integer 11 14 u8 7
+node 2 6 15 tuple [0,1]
+node 3 16 17 binding false false "x" -
+node 4 26 27 literal 2
+value 2 integer 26 27 infer 0
+node 5 28 29 binding false false "n" -
+node 6 25 30 pattern Tuple - [4,5]
+node 7 31 32 name "x"
+node 8 21 32 let-condition 6 7
+node 9 34 35 name "n"
+node 10 37 38 literal 3
+value 3 integer 37 38 infer 7
+node 11 34 38 binary == 9 10
+node 12 21 38 binary && 8 11
+node 13 44 45 binding false false "m" -
+node 14 46 47 name "n"
+node 15 48 49 literal 4
+value 4 integer 48 49 infer 1
+node 16 46 49 binary + 14 15
+node 17 40 49 let-condition 13 16
+node 18 21 49 binary && 12 17
+node 19 51 52 name "m"
+node 20 16 52 arm 3 18 19
+node 21 53 54 wildcard
+node 22 56 58 literal 5
+value 5 integer 56 58 infer 99
+node 23 53 58 arm 21 - 22
+node 24 0 59 match 2 [20,23]
+root 24
+eof 60

@@ -34,14 +34,22 @@ def git(directory, *args):
     return subprocess.check_output(['git', '-C', directory, *args], text=True).strip()
 
 
-def extract(directory, baseline=False):
+def extract(directory, baseline=False, rust=()):
     if not baseline:
         # Include local edits and new cases before they are committed.
         if directory.resolve().is_relative_to(SOURCE.resolve()):
             raise SystemExit('Stage validation outside the source suite')
-        shutil.copytree(SOURCE, directory, symlinks=True,
-                        ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-        stage_features(directory)
+        # Avoid copying the Rust course into every C++ benchmark and bootstrap.
+        omit = RUST_FEATURES.keys() - set(rust)
+        if not rust:
+            omit.add('rust-course')
+        caches = shutil.ignore_patterns('__pycache__', '*.pyc')
+
+        def ignore(folder, names):
+            return omit if Path(folder) == SOURCE else caches(folder, names)
+
+        shutil.copytree(SOURCE, directory, symlinks=True, ignore=ignore)
+        stage_features(directory, {key: value for key, value in STAGED.items() if key not in omit})
         shutil.copytree(ROOT / 'crates/c-api/include', directory / 'include')
         return
     # Replay the original import in urustc history without contacting cppgm.
@@ -53,7 +61,7 @@ def extract(directory, baseline=False):
             raise SystemExit('Cannot extract historical tests. Fetch the urustc import commit.')
 
 
-def stage(directory, bins, libraries=False, baseline=False):
+def stage(directory, bins, libraries=False, baseline=False, rust=()):
     files = {name: name for name in TOOLS}
     if libraries:
         files.update(LIBRARIES)
@@ -61,7 +69,7 @@ def stage(directory, bins, libraries=False, baseline=False):
         path = bins / name
         if not path.is_file() or (name in TOOLS and not os.access(path, os.X_OK)):
             raise SystemExit(f'Missing built tool or library {path}')
-    extract(directory, baseline)
+    extract(directory, baseline, rust)
     (directory / 'urc-version').write_text(VERSION + '\n')
     dev = directory / 'dev'
     for name, destination in files.items():
@@ -87,7 +95,7 @@ def destination(path):
             yield Path(temp) / 'validation'
 
 
-def feature_command(name, rust_compiler=None):
+def feature_command(name, rust_compiler=None, bins=None):
     if name == 'cppgm-bootstrap':
         return ['python3', str(ROOT / 'tools/bootstrap.py')]
     if name == 'compiler-performance':
@@ -96,6 +104,8 @@ def feature_command(name, rust_compiler=None):
     if name in RUST_FEATURES and rust_compiler is not None:
         # Override relative command-line paths inherited through MAKEFLAGS.
         command.append(f'RUST_COMPILER={rust_compiler}')
+        if bins:
+            command.append(f'BIN_DIR={bins.resolve()}')
     return command
 
 
@@ -122,20 +132,21 @@ def main():
             parser.error(f'Missing Rust compiler {compiler}. Set RUST_COMPILER to the integrated '
                          'executable (see doc/rust-integration.md).')
         compiler = compiler.resolve()
-    commands = ([feature_command(name, compiler) for name in args.feature] if args.feature
-                else [args.command or ['make', 'test-report-nobuild']])
+    rust = selected.intersection(RUST_FEATURES)
     # Rust-only validation reads fixtures in place and needs no C++ build.
     if compiler and selected.issubset(RUST_FEATURES) and not args.stage and not args.libraries:
-        for command in commands:
-            subprocess.run(command, cwd=SOURCE, env=env, check=True)
+        for name in args.feature:
+            subprocess.run(feature_command(name, compiler, args.bin_dir), cwd=SOURCE, env=env, check=True)
         return
     bins = args.bin_dir or cargo_bin_dir()
     if args.libraries and not args.bin_dir:
         subprocess.run(['make', 'library'], cwd=ROOT, check=True)
     with destination(args.stage) as root:
-        stage(root, bins, args.libraries, args.baseline)
+        stage(root, bins, args.libraries, args.baseline, rust)
         if args.command or args.feature or not args.stage:
             try:
+                commands = ([feature_command(name, compiler, bins) for name in args.feature] if args.feature
+                            else [args.command or ['make', 'test-report-nobuild']])
                 for command in commands:
                     subprocess.run(command, env=env, cwd=root, check=True)
             finally:

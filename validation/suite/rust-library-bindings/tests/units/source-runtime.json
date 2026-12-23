@@ -1,0 +1,831 @@
+{
+ "schema": 1,
+ "mode": "--emit-lowir",
+ "language": "Rust 1.98.0",
+ "edition": "2024",
+ "target": "x86_64-unknown-linux-gnu",
+ "discovery": [
+  "tests/spec/const-eval-select-runtime/ctfe-placeholder-must-not-run.rs",
+  "tests/spec/const-eval-select-ctfe/owned-tuple.rs",
+  "tests/spec/const-eval-select-ctfe/mapped-through-return.rs",
+  "tests/spec/const-eval-select-ctfe/mapped-without-static-proof.rs",
+  "tests/spec/const-eval-select-ctfe/operand-order.rs",
+  "tests/spec/const-eval-select-ctfe/repeated-empty.rs",
+  "tests/spec/const-eval-select-ctfe/unreached-const-loop.rs",
+  "tests/spec/const-eval-select-ctfe/unselected-runtime-loop.rs",
+  "tests/spec/const-eval-select-ctfe/same-item-instances.rs",
+  "tests/spec/const-eval-select-ctfe/conditional-owner-two-selectors.rs",
+  "tests/spec/const-eval-select-ctfe/conditional-empty.rs",
+  "tests/spec/const-eval-select-ctfe/conditional-nonempty.rs",
+  "tests/spec/const-eval-select-ctfe/null-raw-read-runtime-opposite.rs",
+  "tests/spec/const-eval-select-ctfe/selected-null-raw-read-fault.rs",
+  "tests/spec/const-eval-select-ctfe/owned-argument-reuse-reject.rs",
+  "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+  "tests/spec/box-receivers/box-self.rs",
+  "tests/spec/box-receivers/mut-box-self.rs",
+  "tests/spec/box-receivers/receiverless-sized.rs",
+  "tests/spec/box-receivers/rc-through-reference.rs",
+  "tests/spec/box-receivers/receiverless.rs",
+  "tests/spec/box-receivers/boxed-reference-self.rs",
+  "tests/spec/box-receivers/pin-mut-self.rs",
+  "tests/spec/box-receivers/pin-box-method.rs",
+  "tests/spec/box-receivers/prelude.rs"
+ ],
+ "cases": [
+  {
+   "path": "tests/spec/const-eval-select-runtime/ctfe-placeholder-must-not-run.rs",
+   "source_sha256": "4864064c23fdd7f4368ea8322b3572f9ac6e1c11c2a0fd3138fdef6700485229",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "retained_original_empty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7\n",
+    "providers": [
+     "tests/spec/const-eval-select-runtime/item-empty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/owned-tuple.rs",
+   "source_sha256": "f29bcd0c160dc3112ebfaf50869d0b222267f15335546adb5526ce48cdfefe7d",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "owned_tuple"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "37 9\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/owned-tuple.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/mapped-through-return.rs",
+   "source_sha256": "f4d1693f173517a477458f67a7aa511076123bb87eeeec53554532f009a56474",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "mapped_through_return"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/mapped-through-return.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/mapped-without-static-proof.rs",
+   "source_sha256": "67a4de41aa1459b5ca7f15b265a997b3971c77b31c6d6377c62fc5e5aadea4ab",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "mapped_without_static_proof"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/mapped-through-return.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/operand-order.rs",
+   "source_sha256": "e4e450df878ca11baaf7dc0905543579b9d8019f0db5d83e47a6c40feb28e4ae",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "operand_order"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 3 1 3\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/operand-order.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/repeated-empty.rs",
+   "source_sha256": "a9ec47b5a9c403ea0fd7e1c37178fc10be53bf8db633b1b2e69256bc9cc678fd",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "repeated_empty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/repeated-empty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/unreached-const-loop.rs",
+   "source_sha256": "2cb2010bc5ed746ecf158c33dee1a149084d96f9e8d20a80e15a9eac439e55c0",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "unreached_const_loop"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/unreached-const-loop.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/unselected-runtime-loop.rs",
+   "source_sha256": "1ef9f0f2114d194c717970ca278f12068f77f4e6cafce485d10eb79b820b9973",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "unselected_runtime_loop"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/unselected-runtime-loop.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/same-item-instances.rs",
+   "source_sha256": "5ac2ef52dbccdb21735fd6d3dc421262fc8fc56495aa88af9a265fb96eb048df",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "same_item_instances"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/same-item-instances.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/conditional-owner-two-selectors.rs",
+   "source_sha256": "fcfe1fce8e4c2ae8fd13120ce45f64a29458d74894b42da4cb3a4d73e1de08c0",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "conditional_owner_two_selectors"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/conditional-owner-two-selectors.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/conditional-empty.rs",
+   "source_sha256": "84ef7eabbb15379aa56d21741bb725c0dccbf03e1771fd8a41ee1e9e664c3a08",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "conditional_empty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/conditional-empty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/conditional-nonempty.rs",
+   "source_sha256": "b6292b5347eb90e01db54544d0c221ffe661d2e214002b4b7ad967ef1adf3e6f",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "conditional_nonempty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "37 9\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/conditional-nonempty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/null-raw-read-runtime-opposite.rs",
+   "source_sha256": "5d3f9fde781e62c912a9d00770bc03358ec842c2b9b9a616fbd1d6c041703ab3",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "null_raw_read_runtime_opposite"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "9\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/null-raw-read-runtime-opposite.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/selected-null-raw-read-fault.rs",
+   "source_sha256": "d212db8026f50fa2e991bbef4f24040c3f98fddf15f4c9a97dc317691af62da6",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "selected_null_raw_read_fault"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "null pointer"
+    ]
+   },
+   "diagnostic_contains": [
+    "constant pointer has no allocation provenance"
+   ],
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/owned-argument-reuse-reject.rs",
+   "source_sha256": "189ee9305b83a1ad131db0c9505835b3e064e96786308b55d24c30c8086eb1e1",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "owned_argument_reuse_reject"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "use of moved value"
+    ]
+   },
+   "diagnostic_contains": [
+    "local may be uninitialized at this read"
+   ],
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/box-self.rs",
+   "source_sha256": "cbb33024f86e4da0fea96f112367aab666d9004513dfd5efd08aa506b9a081d5",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_box_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/mut-box-self.rs",
+   "source_sha256": "3b19b8688709e0c7430e33401f3aba81b8ec80bc974836ee9b81f14e70fec227",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_mut_box_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 9\nfree\nvalue 9\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/receiverless-sized.rs",
+   "source_sha256": "472a742f95e7ad0dca50edb1766578325754d1d245f416085b8c07247604a580",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_receiverless_sized"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 6\nfree\nvalue 6\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/pin-mut-self.rs",
+   "source_sha256": "752e8d7be907313577598abe996dfd0f9be85af9a0d45d42fe452d74f52ea586",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_pin_mut_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 5\nfree\ndrop 7\nvalue 5\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/pin-box-method.rs",
+   "source_sha256": "fafbf2bedf7feb30cf76375910bfadc74059373f30a017bdbf0016c6e89f9f79",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_pin_box_method"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 2\nfree\nalloc 1\ndrop 2\nfree\nvalue 2\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/rc-through-reference.rs",
+   "source_sha256": "c2fc7c8c32ffedb0283a1d7e8f8695f4812cbfe3b862c84d8505f1d5aeba48b8",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_rc_through_reference"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "no method named `get` found"
+    ]
+   },
+   "diagnostic_contains": [
+    "no applicable method for this receiver"
+   ],
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/receiverless.rs",
+   "source_sha256": "f46801a790ec0aa334f7586d0637853d02d20a5297285bace7679c4a5bbf69b6",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_receiverless"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "is not dyn compatible"
+    ]
+   },
+   "diagnostic_contains": [
+    "has an associated function without a receiver"
+   ],
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/boxed-reference-self.rs",
+   "source_sha256": "6e7662236b3ef10b3bdcb9eb084e3c45dbe2a1a12436d28b5b4d3249b7601970",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_boxed_reference_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "is not dyn compatible"
+    ]
+   },
+   "diagnostic_contains": [
+    "has a receiver that cannot be dispatched"
+   ],
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  }
+ ]
+}

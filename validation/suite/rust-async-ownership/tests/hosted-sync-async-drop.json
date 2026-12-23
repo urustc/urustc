@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-sync-async-drop/main.rs",
+  "source_sha256": "4846656a138066e46807d09eabfe64c6fe32c19ebbd0555065883f9472c200ef",
+  "stdout": "a synchronous dropee uses ordinary drop order on the first cleanup poll\n",
+  "rustc_bootstrap": true
+}

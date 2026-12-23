@@ -1,0 +1,12 @@
+node 0 1 2 binding false false "x" -
+node 1 4 7 name "i32"
+node 2 1 7 parameter 0 1
+node 3 9 10 binding false false "y" -
+node 4 12 15 name "i32"
+node 5 9 15 parameter 3 4
+node 6 17 18 name "x"
+node 7 21 22 name "y"
+node 8 17 22 binary + 6 7
+node 9 0 22 closure false false [2,5] - 8
+root 9
+eof 23

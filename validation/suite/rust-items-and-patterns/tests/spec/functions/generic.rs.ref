@@ -1,0 +1,13 @@
+active [0,1,2,3,4,5,6,7,8]
+node 0 10 11 generic Type "T" - [] -
+node 1 13 14 binding false false "x" -
+node 2 15 16 name "T"
+node 3 13 16 parameter 1 2
+node 4 19 20 name "T"
+node 5 23 24 name "x"
+node 6 21 26 block Plain [] 5
+node 7 0 26 item 0
+item 0 "id" public [0] [] function false false false false - [3] 4 6
+node 8 0 26 crate [7]
+root 8
+eof 27

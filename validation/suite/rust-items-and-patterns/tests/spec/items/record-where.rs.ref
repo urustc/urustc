@@ -1,0 +1,13 @@
+active [0,1,2,3,4,5,6,7,8]
+node 0 9 10 generic Type "T" - [] -
+node 1 18 19 name "T"
+node 2 20 25 name "Clone"
+node 3 20 25 bound false [] 2
+node 4 18 25 where [] 1 [3]
+node 5 33 34 name "T"
+node 6 27 34 field-definition "value" private 5
+node 7 0 35 item 0
+item 0 "W" private [0] [4] struct Record [6]
+node 8 0 35 crate [7]
+root 8
+eof 36

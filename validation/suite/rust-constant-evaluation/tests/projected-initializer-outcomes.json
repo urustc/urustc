@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "status": "draft",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "cases": [
+    {
+      "name": "reference",
+      "source_sha256": "da962b41142e268cc1f76d36b08e23ee5ad366efad6b276f583f63e897b8c3ea",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/reference.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "product",
+      "source_sha256": "1ad00224c6739098bf939e0ad0394deec9c51c6cf755e775541f3266187a1315",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/product.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "paid-normalization",
+      "source_sha256": "619d122acf16f0811297380463f7e8ba4ac438ca5d997cb5bfb8198b6475d143",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/paid-normalization.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "unpaid-normalization",
+      "source_sha256": "246798564e45979a097494c5a14a1e958a51c3d7cb92ecfbed02c9ea8f75bc26",
+      "diagnostic": "lifetime",
+      "path": "tests/spec/projected-initializer-patterns/unpaid-normalization.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      }
+    },
+    {
+      "name": "wrong-referent",
+      "source_sha256": "9ca47e726f7622f2b2db691623a073a2fb09a7620d381e41db8b3f3976fa5b12",
+      "diagnostic": "incompatible types",
+      "path": "tests/spec/projected-initializer-patterns/wrong-referent.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 1,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      }
+    },
+    {
+      "name": "wrong-mutability",
+      "source_sha256": "0d6d365b826dd1803dcf47e1be53b06c4460fb70b2e66f223329378db9d5fac8",
+      "diagnostic": "incompatible types",
+      "path": "tests/spec/projected-initializer-patterns/wrong-mutability.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 1,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      }
+    },
+    {
+      "name": "selected-tuple",
+      "source_sha256": "f800c390da6dbe9d48b5f36b889c6ebfae2a456ad76424a14321d280ef7d1cc1",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/selected-tuple.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "selected-record",
+      "source_sha256": "8bc632955ad836c1abe15f39b8cfb5a0f1be4cf26e6a30ff7a5a0d6d14a17f70",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/selected-record.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "nested-reference",
+      "source_sha256": "61475af90360f9551c342aefe409f4f4db4cd414d6c9f6222a37c05f85ea1b53",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/nested-reference.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "nested-tuple",
+      "source_sha256": "3ad38862e3e130e3436ed78bf2a2dc51c819f62dc2896512535447c4a10f0947",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/nested-tuple.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "constant-function",
+      "source_sha256": "2e3c6cb635a95fb35689a9a23126252b5be7b0c73c6c2788d15e78fa7c9fcde7",
+      "diagnostic": "",
+      "path": "tests/spec/projected-initializer-patterns/constant-function.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      }
+    },
+    {
+      "name": "unpaid-source-relation",
+      "source_sha256": "87b98b9af01aab6531d1947a641db94e2895fd0ecaaf9e8a639d03a67ef14efa",
+      "diagnostic": "lifetime",
+      "path": "tests/spec/projected-initializer-patterns/unpaid-source-relation.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      }
+    },
+    {
+      "name": "unused-runtime-call",
+      "source_sha256": "946a5202e934f03689c9f95fd4135c29f2eec8e1edc463d2ab359b4523a255aa",
+      "diagnostic": "non-const",
+      "path": "tests/spec/projected-initializer-patterns/unused-runtime-call.rs",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      }
+    },
+    {
+      "name": "selected-reference",
+      "path": "tests/spec/projected-initializer-patterns/selected-reference.rs",
+      "source_sha256": "ec473fef1ab7facb1de325dd26d3b68a9d6fdaab4b32d77f672507623515e640",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      },
+      "diagnostic": "",
+      "note": "Declared unchanged outcome before reference pattern adjustment; current compiler boundary retained separately."
+    },
+    {
+      "name": "selected-paid",
+      "path": "tests/spec/projected-initializer-patterns/selected-paid.rs",
+      "source_sha256": "0bea6a09f6212962f4eeb60673dc3da14de9ff1f4d980803b6279eae94eaa2ce",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      },
+      "diagnostic": "",
+      "note": "Declared unchanged outcome before reference pattern adjustment; current compiler boundary retained separately."
+    },
+    {
+      "name": "selected-unpaid",
+      "path": "tests/spec/projected-initializer-patterns/selected-unpaid.rs",
+      "source_sha256": "15c26158c9dd442d63b93efee5ff9805158c8ce70c13adbc297cbacfab62d774",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      },
+      "diagnostic": "lifetime",
+      "note": "Independent Rust rejection preserved; types inventory succeeds, demanded constants/LowIR reject at required lifetime proof."
+    },
+    {
+      "name": "selected-scalar",
+      "path": "tests/spec/projected-initializer-patterns/selected-scalar.rs",
+      "source_sha256": "abcc86a1eebabbdc61bb45866490e2f0e85abcf4b3a30df1104d89f24333df33",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      },
+      "diagnostic": ""
+    },
+    {
+      "name": "selected-wrong-referent",
+      "path": "tests/spec/projected-initializer-patterns/selected-wrong-referent.rs",
+      "source_sha256": "75332166c59cf33792e3f0ff2ebe8eb606c6e2d09a2e23df02ac58be32f8cda3",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 1,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      },
+      "diagnostic": "type",
+      "note": "Declared unchanged outcome before reference pattern adjustment; current compiler boundary retained separately."
+    },
+    {
+      "name": "selected-wrong-mutability",
+      "path": "tests/spec/projected-initializer-patterns/selected-wrong-mutability.rs",
+      "source_sha256": "62ab953d0aec8f168963330b3499d763bd658bad26a5cd0a524ac2a8121071d5",
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": false,
+      "modes": {
+        "--emit-types": 1,
+        "--emit-constants": 1,
+        "--emit-lowir": 1
+      },
+      "diagnostic": "type",
+      "note": "Declared unchanged outcome before reference pattern adjustment; current compiler boundary retained separately."
+    },
+    {
+      "name": "selected-forward-pattern",
+      "path": "tests/spec/projected-initializer-patterns/selected-forward-pattern.rs",
+      "source_sha256": "76f6a03ae6126fbf18dd9c2b79eb47c1a77cd161e75d37e743458118146c7f02",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      },
+      "diagnostic": "",
+      "note": "Declared unchanged outcome before reference pattern adjustment; current compiler boundary retained separately."
+    },
+    {
+      "name": "selected-nested-pattern",
+      "path": "tests/spec/projected-initializer-patterns/selected-nested-pattern.rs",
+      "source_sha256": "a142aa922c25c0817c3beab8687ed749ae5f323a1e30cc1d550bc7db08270413",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": true,
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      },
+      "diagnostic": "",
+      "note": "Declared unchanged outcome before reference pattern adjustment; current compiler boundary retained separately."
+    },
+    {
+      "name": "selected-early-pattern",
+      "path": "tests/spec/projected-initializer-patterns/selected-early-pattern.rs",
+      "source_sha256": "77cdadedeced5b7862fade7ea0e5af3149a905a70767cd5ea872b5ea6c8def9c",
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "modes": {
+        "--emit-types": 0,
+        "--emit-constants": 0,
+        "--emit-lowir": 0
+      },
+      "native": true,
+      "diagnostic": "",
+      "note": "Const root precedes trait, impl and callee declarations; exact projected constant type must be ready before ergonomics."
+    }
+  ]
+}

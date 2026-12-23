@@ -1,0 +1,23 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+node 0 26 28 generic Lifetime "'a" - [] -
+node 1 36 40 name "Self"
+node 2 41 43 name "'a"
+node 3 41 43 bound false [] 2
+node 4 36 43 where [] 1 [3]
+node 5 16 44 item 0
+item 0 "Item" private [0] [4] type-alias [] -
+node 6 53 55 generic Lifetime "'a" - [] -
+node 7 57 65 receiver false "'a"
+node 8 57 65 parameter 7 -
+node 9 68 72 name "Self"
+node 10 74 78 name "Item"
+node 11 79 81 name "'a"
+node 12 74 82 applied 10 [11] -
+node 13 68 82 path false [9,12]
+node 14 45 83 item 1
+item 1 "lend" private [6] [] function false false false false - [8] 13 -
+node 15 0 85 item 2
+item 2 "Lending" private [] [] trait false [] [5,14]
+node 16 0 85 crate [15]
+root 16
+eof 86

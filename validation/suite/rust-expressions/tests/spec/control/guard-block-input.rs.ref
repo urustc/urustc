@@ -1,0 +1,22 @@
+node 0 6 9 literal 0
+value 0 integer 6 9 u8 0
+node 1 10 11 wildcard
+node 2 19 20 binding false false "n" -
+node 3 22 25 literal 1
+value 1 integer 22 25 u8 7
+node 4 21 26 block Plain [] 3
+node 5 15 26 let-condition 2 4
+node 6 28 29 name "n"
+node 7 31 32 literal 2
+value 2 integer 31 32 infer 7
+node 8 28 32 binary == 6 7
+node 9 15 32 binary && 5 8
+node 10 34 35 name "n"
+node 11 10 35 arm 1 9 10
+node 12 36 37 wildcard
+node 13 39 41 literal 3
+value 3 integer 39 41 infer 99
+node 14 36 41 arm 12 - 13
+node 15 0 42 match 0 [11,14]
+root 15
+eof 43

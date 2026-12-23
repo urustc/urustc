@@ -1,0 +1,17 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11]
+node 0 11 12 binding false false "x" -
+node 1 13 16 name "i32"
+node 2 11 16 parameter 0 1
+node 3 19 22 name "i32"
+node 4 32 33 name "x"
+node 5 34 35 literal 0
+value 0 integer 34 35 infer 1
+node 6 32 35 binary + 4 5
+node 7 25 36 block Async [] 6
+node 8 25 42 unary await 7
+node 9 23 44 block Plain [] 8
+node 10 0 44 item 0
+item 0 "f" private [] [] function false true false false - [2] 3 9
+node 11 0 44 crate [10]
+root 11
+eof 45

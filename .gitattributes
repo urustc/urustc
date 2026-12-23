@@ -9,5 +9,10 @@ validation/suite/third_party/** linguist-vendored
 doc/release-licenses/*.txt -text whitespace=-blank-at-eof
 
 # Imported Rust fixtures include raw CRLF, BOM, invalid UTF-8 and partial lines.
-validation/suite/rust-tokens/tests/** -text -whitespace
+validation/suite/rust-*/tests/** -text -whitespace
+validation/suite/rust-*/hosted/** -text -whitespace
+validation/suite/rust-course/reference/** -text -whitespace linguist-vendored
+validation/suite/rust-course/maintainer/** -text -whitespace
+validation/suite/rust-course/shared/** -text -whitespace
+validation/suite/benchmarks/rust-codegen/** -text -whitespace
 validation/suite/third_party/rustgm/** -text whitespace=-blank-at-eof

@@ -1,0 +1,21 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12]
+node 0 0 9 item 0
+item 0 "S" private [] [] struct Unit []
+node 1 15 16 name "S"
+node 2 27 32 name "usize"
+node 3 33 34 literal 0
+value 0 integer 33 34 infer 1
+node 4 19 35 item 1
+item 1 "N" private [] [] const 2 3
+node 5 44 49 name "usize"
+node 6 50 54 name "Self"
+node 7 56 57 name "N"
+node 8 50 57 path false [6,7]
+node 9 49 58 block Plain [] 8
+node 10 36 58 item 2
+item 2 "f" private [] [] function false false false false - [] 5 9
+node 11 10 60 item 3
+item 3 - private [] [] impl false false - 1 [4,10]
+node 12 0 60 crate [0,11]
+root 12
+eof 61

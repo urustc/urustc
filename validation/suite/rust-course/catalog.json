@@ -1,0 +1,1954 @@
+{
+  "schema": 1,
+  "source": "RustGM",
+  "revision": "4ded05170a5bf319fd0b878dfb882cb7cedca59a",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "inventory": {
+    "assignments.json": "af41dd36e08de9090e3e8981be6412a8103c175a",
+    "assignment-plan.json": "c241d2ee7dc5f5494eb8b7af8741ab6df9798836"
+  },
+  "assets": {
+    "reference": "6b6becaa9fd13e833e62a4b14feea68d397e72b5",
+    "shared/hosted/configuration.json": "35a6a7a13788f8fac14ded7f0132b03ccf7f28ec",
+    "shared/lowir.md": "8f6c742f46e79f05f2354bfaf6e0c95db9478cd7",
+    "shared/original_core_manifest.json": "fd8eca24992b2b7fe45db1e3310161649ddd2ee1",
+    "sources.json": "63535ec21670342329c55b6c66f35399d0a3f705"
+  },
+  "lessons": [
+    {
+      "feature": "rust-tokens",
+      "origin": "pa1",
+      "title": "Source and tokens",
+      "handout_blob": "2377bb095a5dc87efcb83d1b279c9017e2252000",
+      "test_files": 206,
+      "cases": 51,
+      "suite": null,
+      "inputs": {
+        "tests": "4916c7988154ee3d3002847dc01be4e611c74379"
+      },
+      "mode": "--emit-tokens",
+      "scope": "UTF-8, BOM/CRLF/shebang handling, comments, token boundaries, spans",
+      "test_families": [
+        "invalid encodings",
+        "nested comments",
+        "lifetime/character ambiguity",
+        "raw delimiters"
+      ],
+      "handout": "course.md"
+    },
+    {
+      "feature": "rust-literals",
+      "origin": "pa2",
+      "title": "Literals",
+      "handout_blob": "356afbda6c3bb7d86f63b6f75eb5441bcddf5c96",
+      "test_files": 571,
+      "cases": 142,
+      "suite": null,
+      "inputs": {
+        "tests": "8e5d337fda0c60d1afb210338006d5ad47dbc96b"
+      },
+      "mode": "--emit-literals",
+      "scope": "Literal values, escapes, suffixes and typed target numeric conversion; contextual lints deferred",
+      "test_families": [
+        "integer boundaries",
+        "floating rounding",
+        "string escapes",
+        "invalid suffixes"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-token-trees",
+      "origin": "pa3",
+      "title": "Token trees and attributes",
+      "handout_blob": "53ff1ed8a29a544f536d5e6687a5a9e77f155737",
+      "test_files": 376,
+      "cases": 93,
+      "suite": null,
+      "inputs": {
+        "tests": "96ed18214802e072c56cf7d602687b34e50e11ed"
+      },
+      "mode": "--emit-token-trees",
+      "scope": "Delimiter trees, attribute/doc syntax and cfg facts; syntax-owned attachment and elision follow in PA5",
+      "test_families": [
+        "nested groups",
+        "mismatched delimiters",
+        "cfg/cfg_attr",
+        "disabled items"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-expressions",
+      "origin": "pa4",
+      "title": "Expressions and statements",
+      "handout_blob": "8e98ec99e77c2d5ca81a8fc621e91bfbe7739cc7",
+      "test_files": 822,
+      "cases": 205,
+      "suite": null,
+      "inputs": {
+        "tests": "c3d25ec58577f6fe7e331b4a1d21fcdafed32a60"
+      },
+      "mode": "--emit-ast",
+      "scope": "Expression fragments and statements with bounded lookahead; full item/type/pattern grammar and attribute attachment at PA5",
+      "test_families": [
+        "precedence",
+        "blocks",
+        "labels",
+        "loops",
+        "calls",
+        "malformed expressions"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-items-and-patterns",
+      "origin": "pa5",
+      "title": "Items types and patterns",
+      "handout_blob": "bd83d0b27dbef5ac4d4a367dc5d6d67866a71d46",
+      "test_files": 986,
+      "cases": 246,
+      "suite": null,
+      "inputs": {
+        "tests": "e0c3efb4aeba45e3829b05c54c029579ad0c7444"
+      },
+      "mode": "--emit-crate-ast",
+      "scope": "Crate/item/type/pattern syntax, attribute ownership and configuration-aware typed traversal; module loading and names follow at PA6",
+      "test_families": [
+        "functions",
+        "ADTs",
+        "traits",
+        "impls",
+        "generic syntax",
+        "pattern forms"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-name-resolution",
+      "origin": "pa6",
+      "title": "Modules and names",
+      "handout_blob": "788dcae6abac407269a6270b3e30e908ab4ab8d3",
+      "test_files": 1123,
+      "cases": 272,
+      "suite": null,
+      "inputs": {
+        "tests": "4a266b1abfa6f8e4fea45f99ea30e80ef25776b1"
+      },
+      "mode": "--emit-names",
+      "scope": "Crate/module scopes, visibility, namespaces, imports and interning",
+      "test_families": [
+        "shadowing",
+        "globs",
+        "privacy",
+        "module files",
+        "Unicode NFC identity"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-macro-matching",
+      "origin": "pa7",
+      "title": "Macro matching",
+      "handout_blob": "994db22c8565efdca2c1ffff05276dc8dde170f4",
+      "test_files": 750,
+      "cases": 187,
+      "suite": null,
+      "inputs": {
+        "tests": "306c25f37af36da8e15537d45bf1eeaf2f0f4bb5"
+      },
+      "mode": "--emit-expanded",
+      "scope": "macro_rules matchers, fragment parser callbacks and transcription",
+      "test_families": [
+        "repetitions",
+        "separators",
+        "ordered rules",
+        "ambiguity",
+        "follow sets"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-macro-expansion",
+      "origin": "pa8",
+      "title": "Expansion and hygiene",
+      "handout_blob": "3ae2fddab0c7c37bc2e4899a5d6f39ba616f09c6",
+      "test_files": 801,
+      "cases": 191,
+      "suite": null,
+      "inputs": {
+        "tests": "db11902236aed1bb002a2e77ca5ba7be8e104781"
+      },
+      "mode": "--emit-expanded-crate",
+      "scope": "Worklist expansion, mixed-site hygiene, macro/name resolution, eager builtins and cached source inclusion",
+      "test_families": [
+        "dollar-crate",
+        "generated imports/items",
+        "recursion",
+        "definition/call-site spans",
+        "eager builtin dependencies",
+        "source and resource inclusion",
+        "environment providers"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-type-inference",
+      "origin": "pa9",
+      "title": "Types and inference",
+      "handout_blob": "33f3281e30930f89c729f0b61c7f2ee0014ac773",
+      "test_files": 833,
+      "cases": 207,
+      "suite": null,
+      "inputs": {
+        "tests": "748eb1c825ef7c20a6b0ec0191135c9285207bdf"
+      },
+      "mode": "--emit-types",
+      "scope": "Canonical structural types, declaration/lifetime elaboration, scalar body constraints, coercions and retained typed facts; later validity obligations remain explicit",
+      "test_families": [
+        "type identity",
+        "numeric fallback",
+        "unresolved variables",
+        "occurs check"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-typed-bodies",
+      "origin": "pa10",
+      "title": "Typed bodies",
+      "handout_blob": "785d7a05a5c4a1d5a0302257c5a7976bf967eddf",
+      "test_files": 388,
+      "cases": 96,
+      "suite": null,
+      "inputs": {
+        "tests": "1496d11dee132f6ed1758a5b83dd858e0337beba"
+      },
+      "mode": "--emit-body-ir",
+      "scope": "Typed function/initializer CFGs, snapshot values, places, storage boundaries, evaluation order and explicit pending region obligations",
+      "test_families": [
+        "control-flow joins",
+        "short circuit",
+        "calls",
+        "return paths",
+        "side effects"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-procedural-lowering",
+      "origin": "pa11",
+      "title": "Procedural LowIR",
+      "handout_blob": "c78e7844d00002f2d6a919c74bb67fbfce5d9952",
+      "test_files": 780,
+      "cases": 194,
+      "suite": null,
+      "inputs": {
+        "tests": "5ff15410e3ef800cc8a8160f54444643b74a34fd"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Checked scalar procedures, initialization/write permission, demanded typed LowIR, native signatures, Rust arithmetic/casts and entry shim",
+      "test_families": [
+        "native scalar/control-flow programs",
+        "checked arithmetic panics",
+        "saturating casts and floating remainder",
+        "calls and stack arguments",
+        "initialization joins",
+        "entry shim and source packages"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-aggregate-layout",
+      "origin": "pa12",
+      "title": "Aggregates and layout",
+      "handout_blob": "b08e9324385fa7c3c681deb98ce04bea7414f147",
+      "test_files": 599,
+      "cases": 149,
+      "suite": null,
+      "inputs": {
+        "tests": "680880d472ac76942f7040bf69bdfc167073de2e"
+      },
+      "mode": "--emit-lowir",
+      "additional_modes": [
+        "--emit-layouts"
+      ],
+      "scope": "Concrete owned aggregates, typed scalar discriminants, cached layouts, checked indexing, by-value calls and zero-sized values",
+      "test_families": [
+        "offsets",
+        "sizes",
+        "alignment",
+        "array indexing",
+        "enum variants",
+        "ZSTs"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-pattern-matching",
+      "origin": "pa13",
+      "title": "Pattern semantics",
+      "handout_blob": "2bd2635c1d696060e8caa6f2e0c526ee816e45fa",
+      "test_files": 3329,
+      "cases": 830,
+      "suite": null,
+      "inputs": {
+        "tests": "faf726f75a4196d4667b22b9d9cc5e0fb725697b"
+      },
+      "mode": "--emit-lowir",
+      "additional_modes": [
+        "--emit-patterns"
+      ],
+      "scope": "Owned pattern decisions, guards, conditional bindings and constant patterns; borrowed/text/slice inspection with explicit pending region/loan proofs",
+      "test_families": [
+        "guards",
+        "or-patterns",
+        "slices",
+        "unreachable arms",
+        "missing constructors"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-moves",
+      "origin": "pa14",
+      "title": "Moves and initialization",
+      "handout_blob": "aac4e58972c83f3986d6b490d479bea7d47a4441",
+      "test_files": 514,
+      "cases": 128,
+      "suite": null,
+      "inputs": {
+        "tests": "0d8a9d74f92fc3551c5fa1ca15306217d694a233"
+      },
+      "mode": "--emit-ownership",
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "scope": "Owned move paths, Copy/Clone obligations, definite initialization and maybe-written joins; user-reference loans, outlives and destruction remain separate proofs",
+      "test_families": [
+        "partial moves",
+        "disjoint fields",
+        "reinitialization",
+        "branch/loop joins"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-lifetimes",
+      "origin": "pa15",
+      "title": "Lifetime contracts",
+      "handout_blob": "7025b4bb5b97b5e04aa9bb6bcd610b26d5bc192d",
+      "test_files": 1078,
+      "cases": 269,
+      "suite": null,
+      "inputs": {
+        "tests": "d8301760603ea025c02b8754ef5ea2b3fd0b5d18"
+      },
+      "mode": "--emit-regions",
+      "scope": "Region parameters, elision, outlives constraints and reference returns",
+      "test_families": [
+        "valid/invalid returns",
+        "nested references",
+        "caller/callee constraints"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-borrow-checking",
+      "origin": "pa16",
+      "title": "Borrow checking",
+      "handout_blob": "d4af9e2b741f63b691e3b84e775a89d9e3ad982b",
+      "test_files": 1916,
+      "cases": 477,
+      "suite": null,
+      "inputs": {
+        "tests": "b136043b30f19205f02590c232c6fd363858f7fb"
+      },
+      "mode": "--emit-loans",
+      "scope": "Non-lexical lifetimes, reborrows, loans and two-phase borrowing",
+      "test_families": [
+        "last use",
+        "alias conflicts",
+        "reborrows",
+        "field disjointness",
+        "loop loans"
+      ],
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-drop",
+      "origin": "pa17",
+      "title": "Destruction",
+      "handout_blob": "591e21bfb9f62e272514b564f72f2ebc81da4dee",
+      "test_files": 916,
+      "cases": 228,
+      "suite": null,
+      "inputs": {
+        "tests": "1772293da52a5b56f0dfee08522cd1fdef2492e7"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Drop scopes, conditional drop flags and cleanup elaboration",
+      "test_families": [
+        "drop order",
+        "moved fields",
+        "partial initialization",
+        "replacement",
+        "early exits"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-generics",
+      "origin": "pa18",
+      "title": "Generics",
+      "handout_blob": "78921472c3d01d412ab729f554dfdca16fea4267",
+      "test_files": 2375,
+      "cases": 590,
+      "suite": null,
+      "inputs": {
+        "tests": "b1f3c08ff5df79287f8da0be495415262f53213c"
+      },
+      "mode": "--emit-lowir",
+      "additional_modes": [
+        "--emit-patterns"
+      ],
+      "scope": "Type/const substitution, generic bodies and demanded monomorphization",
+      "test_families": [
+        "instance identity",
+        "recursive demand",
+        "const arguments",
+        "repeated instantiations"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-traits",
+      "origin": "pa19",
+      "title": "Traits and methods",
+      "handout_blob": "c7ea7a6d6df3ebdf85f7f2260cebfbbbc4af1ee8",
+      "test_files": 5492,
+      "cases": 1370,
+      "suite": null,
+      "inputs": {
+        "tests": "d9180d6f3111c4862ed793d56faa90f61925d75f"
+      },
+      "mode": "--emit-semantics",
+      "scope": "Trait and inherent impls, method lookup, bounds, receiver adjustments",
+      "test_families": [
+        "autoderef/autoref",
+        "qualified calls",
+        "bounds",
+        "ambiguous methods"
+      ],
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-trait-solving",
+      "origin": "pa20",
+      "title": "Trait solving",
+      "handout_blob": "d23ad5a5fa9c8837193dfa22eb843ae93a95a9ca",
+      "test_files": 8359,
+      "cases": 2056,
+      "suite": null,
+      "inputs": {
+        "tests": "bb021e0e28a833197723bf1c1845f107ec09f9e1"
+      },
+      "mode": "--emit-trait-semantics",
+      "scope": "Obligations, associated items, normalization and coherence",
+      "test_families": [
+        "projections",
+        "orphan/overlap checks",
+        "recursive goals",
+        "solver caching"
+      ],
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-generic-bounds",
+      "origin": "pa21",
+      "title": "Advanced generic relationships",
+      "handout_blob": "f09c2c1698d1ba3b8b863538d195a41654217e6c",
+      "test_files": 4527,
+      "cases": 1127,
+      "suite": null,
+      "inputs": {
+        "tests": "27d584e04e14aacc1b28041623b47513157c2ed5"
+      },
+      "mode": "--emit-generic-semantics",
+      "scope": "Variance, higher-ranked bounds, GATs, opaque types and generic drop checking",
+      "test_families": [
+        "binders",
+        "contracts",
+        "families",
+        "opaque",
+        "variance",
+        "dropck",
+        "integration"
+      ],
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-unsized-types",
+      "origin": "pa22",
+      "title": "Unsized types",
+      "handout_blob": "2b6b8cffe474e04722445555b77a6eafa293b609",
+      "test_files": 1761,
+      "cases": 439,
+      "suite": null,
+      "inputs": {
+        "tests": "03028e8f11ff889cf8f9f312121fc2468021ab77"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Slices str metadata, fat pointers, unsizing and coercion sites",
+      "test_families": [
+        "sizedness",
+        "coercions",
+        "projections",
+        "pointers",
+        "addresses",
+        "casts",
+        "constants",
+        "integration"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-trait-objects",
+      "origin": "pa23",
+      "title": "Trait objects",
+      "handout_blob": "ba54b48c68e041904293969be6a0d86794af3645",
+      "test_files": 2330,
+      "cases": 581,
+      "suite": null,
+      "inputs": {
+        "tests": "086e8871d1deb9d547751b42af27549cd83c9eb9"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Dyn compatibility, object lifetimes, marker obligations, vtables, dispatch, upcasting and dynamic storage tails",
+      "test_families": [
+        "annotations",
+        "conversions",
+        "members",
+        "markers",
+        "hidden-results",
+        "dispatch",
+        "lifetimes",
+        "upcasts",
+        "storage"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-closures",
+      "origin": "pa24",
+      "title": "Closures",
+      "handout_blob": "7c22be9260d27092536cc3e7e0b351206d2396ef",
+      "test_files": 6952,
+      "cases": 1715,
+      "suite": null,
+      "inputs": {
+        "tests": "004d040b3eaf585aee0e346e2e094b7b037ac6f5"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Capture analysis, environment layout, move capture and call-trait shims",
+      "test_families": [
+        "capture precision",
+        "Fn/FnMut/FnOnce",
+        "moved captures",
+        "closure coercions"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-constant-evaluation",
+      "origin": "pa25",
+      "title": "Constant evaluation",
+      "handout_blob": "c741064ba4b26df96104aa12446421e8d4799bcb",
+      "test_files": 2642,
+      "cases": 534,
+      "suite": null,
+      "inputs": {
+        "tests": "b76040b2356c689d10a21a5939f843e5e5a1173f"
+      },
+      "mode": "--emit-constants",
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "scope": "Const functions, statics, promotions and symbolic allocation provenance",
+      "test_families": [
+        "const restrictions",
+        "pointers",
+        "recursive calls",
+        "limits",
+        "const generics"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-language-hooks",
+      "origin": "pa26",
+      "title": "Language and library hooks",
+      "handout_blob": "34505ab8b51f77f37570f5967e0042250a8ba9e0",
+      "test_files": 5720,
+      "cases": 996,
+      "suite": null,
+      "inputs": {
+        "tests": "48ca20ae3ecab89d4063f549719a477a7b2411b8"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Operators, indexing, iteration, question-mark, built-in derives and formatting",
+      "test_families": [
+        "desugaring",
+        "trait selection",
+        "early return",
+        "derive bounds",
+        "formatting"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-unsafe-semantics",
+      "origin": "pa27",
+      "title": "Unsafe language",
+      "handout_blob": "6341a6aaa9c6820e16f4523619889b78065cc154",
+      "test_files": 2492,
+      "cases": 445,
+      "suite": null,
+      "inputs": {
+        "tests": "abcc6cfbdec7d615ab094963391e9798efe6eb34"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Unsafe operations, raw pointers, unions, packed access and validity",
+      "test_families": [
+        "required unsafe contexts",
+        "alignment",
+        "raw borrows",
+        "union reads"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-intrinsics-and-atomics",
+      "origin": "pa28",
+      "title": "Intrinsics and atomics",
+      "handout_blob": "ce10263cf29bac23067a2d741911111af403476c",
+      "test_files": 3829,
+      "cases": 633,
+      "suite": null,
+      "inputs": {
+        "tests": "48e23aa6cfbf9e0fd90949ead98dbba45f5fc6b8"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Memory and numeric intrinsics, atomics and volatile operations",
+      "test_families": [
+        "orderings",
+        "compare-exchange",
+        "casts",
+        "u128",
+        "memory overlap"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-crate-metadata",
+      "origin": "pa29",
+      "title": "Crates and metadata",
+      "handout_blob": "bc75392f2bc35524f8d3c234ebe83d6511f38319",
+      "test_files": 2175,
+      "cases": 342,
+      "suite": null,
+      "inputs": {
+        "tests": "8fcb0b8fc7ff5aa9455206eaae2fc17229438fba"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Separate compilation, crate identities, metadata and generic body exports",
+      "test_families": [
+        "multi-crate dependencies",
+        "symbol identity",
+        "visibility",
+        "deterministic exports"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-ffi",
+      "origin": "pa30",
+      "title": "Foreign interfaces",
+      "handout_blob": "b8d1eec7a3e69729f17218a08e6f4483d6143360",
+      "test_files": 988,
+      "cases": 186,
+      "suite": null,
+      "inputs": {
+        "tests": "dd454940e486e56c81561733646a1061943480bf"
+      },
+      "mode": "--emit-lowir",
+      "scope": "C ABI, repr attributes, linkage and imported/exported declarations",
+      "test_families": [
+        "repr(C)",
+        "aggregate ABI",
+        "callbacks",
+        "exported globals",
+        "C interoperability"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-library-bindings",
+      "origin": "pa31",
+      "title": "Compiler/library bindings",
+      "handout_blob": "616187532066672065a6451150282f40dcc7a329",
+      "test_files": 11059,
+      "cases": 78,
+      "suite": null,
+      "inputs": {
+        "tests": "9ea053508d31b791a263e59684f01adead8eff73"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Source-declared lang items, compiler intrinsics and builtins, internal features and sysroot ownership",
+      "test_families": [
+        "lang-item identity and signatures",
+        "intrinsic declarations and const eligibility",
+        "builtin expansion and capability answers",
+        "duplicate and forged bindings",
+        "panic-abort runtime boundary"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-core-bootstrap",
+      "origin": "pa32",
+      "title": "Pinned core bootstrap",
+      "handout_blob": "733d1127351cc09217a445001078c74b2d2f86c5",
+      "test_files": 57,
+      "cases": 0,
+      "suite": "consumers",
+      "inputs": {
+        "tests": "e31dfc5cdd292ea184efedbedf1d0793951c2372"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Original pinned upstream core, its required internal language features and independently executed consumers",
+      "test_families": [
+        "complete core source build",
+        "real generic bodies across crates",
+        "layout and const trait protocols",
+        "slices iterators and formatting",
+        "deterministic sysroot metadata"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-alloc-bootstrap",
+      "origin": "pa33",
+      "title": "Allocator and alloc bootstrap",
+      "handout_blob": "c20f235ebd528d11def02b95e18ffaa3ced0d706",
+      "test_files": 56,
+      "cases": 0,
+      "suite": "consumers",
+      "inputs": {
+        "tests": "5f726b6d05fc9c37901b31a7b43419b43be1af9d"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Allocator/runtime contracts and original upstream alloc with real container and destruction behavior",
+      "test_families": [
+        "allocation and reallocation",
+        "Box Vec String and collections",
+        "allocation failure",
+        "drop and ownership across crates",
+        "allocator ABI and symbols"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-crate-builds",
+      "origin": "pa34",
+      "title": "Edition and crate build integration",
+      "handout_blob": "93b4a724fe152dc88380747a2e42dd679cbd6a70",
+      "test_files": 715,
+      "cases": 76,
+      "suite": null,
+      "inputs": {
+        "tests": "a4ca8a8532945de1148213df42b0b94f261a6ce8"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Rust 2021 and 2024 crate graphs, features, target cfg, build scripts and generated inputs",
+      "test_families": [
+        "per-crate editions",
+        "feature and dependency resolution",
+        "host versus target artifacts",
+        "build script outputs",
+        "reproducible build provenance"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "additional_checks": [
+        "crate build driver"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-std-bootstrap",
+      "origin": "pa35",
+      "title": "Std and platform bootstrap",
+      "handout_blob": "d60060bbec9d33f41952b1941cac878969dc87d9",
+      "test_files": 36,
+      "cases": 0,
+      "suite": "consumers",
+      "inputs": {
+        "tests": "fe0298c9a477bc306db2f7762fd48438cb4c3b9c"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Original upstream std for the pinned platform and panic-abort profile, with independent platform consumers",
+      "test_families": [
+        "complete std dependency graph",
+        "platform runtime and linkage",
+        "thread and TLS behavior",
+        "I/O and error consumers",
+        "panic abort and panic hooks"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-build-scripts",
+      "origin": "pa36",
+      "title": "Build scripts",
+      "handout_blob": "ae3070003520498fa0fec29703308bb508743298",
+      "test_files": 16,
+      "cases": 0,
+      "suite": "host-tools",
+      "inputs": {
+        "tests": "d677e81f0c63e6c6a0ad4943f0ed679bc524e5f9"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Compile build scripts with RustGM over the original std graph and consume their directives and generated files",
+      "test_families": [
+        "host and target contexts",
+        "package environment and directives",
+        "failures and generated source",
+        "PA34 driver replay"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-upstream-crates",
+      "origin": "pa37",
+      "title": "Upstream crate acceptance",
+      "handout_blob": "9b2ada63af6bfbf325a231c2a6322b663827ea40",
+      "test_files": 29,
+      "cases": 0,
+      "suite": "consumers",
+      "inputs": {
+        "tests": "eb98d826ee55cf22107225fc8b4cf8de93b3fb07"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Original pinned upstream crates across core-crates (itoa, serde_core), alloc-crates (itoa, memchr, zmij, serde_core, serde_json), and unicode-crates (unicode-ident, tinyvec_macros, tinyvec, unicode-normalization) with RustGM-compiled build scripts and independent consumers",
+      "test_families": [
+        "complete locked dependency graphs",
+        "core-only itoa and serde_core consumers",
+        "alloc-only serde_json and zmij consumers",
+        "Unicode XID, normalization, and tinyvec consumers",
+        "deterministic whole-graph reproducibility",
+        "compile time and memory scaling"
+      ],
+      "contract": {
+        "kind": "finite",
+        "carried_by": "pa46",
+        "deferred_units": [],
+        "deferred_requirements": []
+      },
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-proc-macro-host",
+      "origin": "pa38",
+      "title": "Procedural macro hosts",
+      "handout_blob": "2cbf642f36b27eff659ca2c5366c15212483b07f",
+      "test_files": 79,
+      "cases": 0,
+      "suite": "host-tools",
+      "inputs": {
+        "tests": "16a71a369c6ea573a00d3bda0418810d2cbf2d97"
+      },
+      "mode": "--emit-expanded-crate",
+      "scope": "Build function-like procedural macros over the original proc_macro library and preserve token identity, hygiene and host isolation",
+      "test_families": [
+        "host/target split",
+        "token transport",
+        "isolation",
+        "expansion failures",
+        "native programs",
+        "identity and scaling"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-derive-and-attributes",
+      "origin": "pa39",
+      "title": "Derive and attribute macros",
+      "handout_blob": "c4673da963fe49a8c814e00937f86690e876544e",
+      "test_files": 42,
+      "cases": 0,
+      "suite": "host-tools",
+      "inputs": {
+        "tests": "66eba3609336b4567a81755ed1ba1a914c5ab8ca"
+      },
+      "mode": "--emit-expanded-crate",
+      "scope": "Item replacement, helper attributes, nested expansion and token conversion; original serde_derive and its graph compiled by RustGM, with native derived applications",
+      "test_families": [
+        "derive output",
+        "attribute order",
+        "punctuation jointness",
+        "delimiter-none groups",
+        "serde_derive integration"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-panic-unwinding",
+      "origin": "pa40",
+      "title": "Panic and unwinding",
+      "handout_blob": "791decd86b4d3e9a254e47b4df60abca0868a2e6",
+      "test_files": 63,
+      "cases": 9,
+      "suite": null,
+      "inputs": {
+        "hosted": "100bb60fccf50aacf5c00fa450710ed8e858b73c",
+        "tests": "0477df3d63b93c9a1c087dcd93c51d4252b21ac8"
+      },
+      "mode": "--emit-types",
+      "additional_modes": [
+        "--emit-lowir"
+      ],
+      "scope": "Panic abort/unwind modes and cleanup/runtime boundaries",
+      "test_families": [
+        "cleanup after panic",
+        "double panic",
+        "C-unwind",
+        "abort boundaries",
+        "panicking destruction",
+        "procedural macro unwinding"
+      ],
+      "additional_checks": [
+        "native unwind"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-editions",
+      "origin": "pa41",
+      "title": "Edition and attribute closure",
+      "handout_blob": "0e140dcb1d6bec9186445f0bd20765ad5d9d6a2a",
+      "test_files": 1908,
+      "cases": 454,
+      "suite": null,
+      "inputs": {
+        "tests": "8578a3a035d3221857283260d16ebd9d73e4c705"
+      },
+      "mode": "--emit-types",
+      "scope": "Pinned edition differences and remaining mandatory attribute semantics",
+      "test_families": [
+        "2015/2018/2021/2024 differences",
+        "capture",
+        "drop scope",
+        "fragment editions",
+        "attribute placement and scoped diagnostics"
+      ],
+      "additional_modes": [
+        "--emit-lowir",
+        "--emit-loans",
+        "--emit-crate-ast"
+      ],
+      "additional_checks": [
+        "hosted editions"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-target-features",
+      "origin": "pa42",
+      "title": "Target-specific closure",
+      "handout_blob": "676a560b66da5c353678ecbe3fbf94f0fa2fea11",
+      "test_files": 1020,
+      "cases": 78,
+      "suite": null,
+      "inputs": {
+        "tests": "4713259336bbeee3fc77c5929f328a5e33b5f93c"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Target attributes and assembly contracts against explicit backend capabilities",
+      "test_families": [
+        "asm constraints",
+        "target features",
+        "unsupported capability rejection"
+      ],
+      "additional_modes": [
+        "--emit-types"
+      ],
+      "additional_checks": [
+        "target capabilities",
+        "hosted execution"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-async-lowering",
+      "origin": "pa43",
+      "title": "Async lowering",
+      "handout_blob": "fc70464ffe2271ef1018ab4533b5a7859d25b840",
+      "test_files": 248,
+      "cases": 22,
+      "suite": null,
+      "inputs": {
+        "tests": "0e63b6936d7111a68c8e4543aa36e5c248c63178"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Async functions/blocks, suspension liveness and future state machines",
+      "test_families": [
+        "poll transitions",
+        "stored locals",
+        "readiness",
+        "suspension state"
+      ],
+      "additional_modes": [
+        "--emit-types",
+        "--emit-crate-ast",
+        "--emit-expanded-crate",
+        "--emit-names"
+      ],
+      "additional_checks": [
+        "hosted execution"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-async-ownership",
+      "origin": "pa44",
+      "title": "Async ownership",
+      "handout_blob": "529a3f6c3e96ba0c1f5950fed25641c2431dcd36",
+      "test_files": 316,
+      "cases": 12,
+      "suite": null,
+      "inputs": {
+        "tests": "a04ee94068515bcd38e20485d368c7790398c88f"
+      },
+      "mode": "--emit-lowir",
+      "additional_modes": [
+        "--emit-types"
+      ],
+      "scope": "Borrowing across suspension, pinning, cancellation and advanced async forms",
+      "test_families": [
+        "cancel at each state",
+        "drop order",
+        "self references",
+        "async closures/traits"
+      ],
+      "additional_checks": [
+        "hosted execution",
+        "source transport"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-cargo-builds",
+      "origin": "pa45",
+      "title": "Cargo builds",
+      "handout_blob": "33890b784e9200878d2d8f89f593e6c4b22927e7",
+      "test_files": 141,
+      "cases": 0,
+      "suite": "cargo",
+      "inputs": {
+        "hosted": "a5afd214ef110d81a9ebc5ed482393c5fa9aa9f0",
+        "tests": "b2bb44e4974d09f0837c162259bce37956d8fe51"
+      },
+      "mode": "--emit-lowir",
+      "scope": "A rustc-compatible driver that Cargo, build scripts and people can use in place of rustc: rustc's stable command line, queries, output names and diagnostic formats; per-crate keys, crate names and extern lists in source graphs, rustc dep-info, the stable release channel, library recipes, procedural-macro hosts, build scripts, tests and linked programs; Cargo only plans",
+      "test_families": [
+        "offline workspaces against the pinned toolchain's build",
+        "rebuilds",
+        "failures in a dependency's unit",
+        "test harnesses under --test and cargo test",
+        "vendored crates.io graph with build scripts and derive macros"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-frontend-acceptance",
+      "origin": "pa46",
+      "title": "Frontend acceptance and self-hosting",
+      "handout_blob": "b253688da1c82c8e6adf876d790e558ea43fc133",
+      "test_files": 52,
+      "cases": 10,
+      "suite": "self-hosting",
+      "inputs": {
+        "configuration.json": "e38fd5e747d3ef7ba6d80b83db0123bde381d076",
+        "tests": "3d5dd3a59de7e040d4483d89d94ea39955c2f71b"
+      },
+      "mode": "--emit-lowir",
+      "scope": "Complete language/library census, upstream crate corpus, debug locations, reproducibility and scaling; full self-hosting with every Rust crate compiled by RustGM",
+      "test_families": [
+        "all previous stages",
+        "round trips",
+        "no stubs",
+        "deterministic output",
+        "performance",
+        "upstream library and crate acceptance",
+        "full self-hosting"
+      ],
+      "carries": {
+        "pa25": {
+          "units": [],
+          "requirements": []
+        },
+        "pa26": {
+          "units": [],
+          "requirements": []
+        },
+        "pa27": {
+          "units": [],
+          "requirements": []
+        },
+        "pa28": {
+          "units": [],
+          "requirements": []
+        },
+        "pa29": {
+          "units": [],
+          "requirements": []
+        },
+        "pa30": {
+          "units": [],
+          "requirements": []
+        },
+        "pa31": {
+          "units": [],
+          "requirements": []
+        },
+        "pa34": {
+          "units": [],
+          "requirements": []
+        },
+        "pa37": {
+          "units": [],
+          "requirements": []
+        }
+      },
+      "self_hosting": "tests/suite.json",
+      "additional_checks": [
+        "hosted execution",
+        "self-hosting"
+      ],
+      "handout": "README.md"
+    }
+  ],
+  "units": [
+    {
+      "id": "declarations",
+      "owner": "rust-crate-metadata",
+      "title": "Crate identities and declaration metadata",
+      "depends_on": [],
+      "scope": "Finite identity, namespace and signature-only schemas; excludes completed values and executable bodies.",
+      "requirements": [
+        "29.1",
+        "29.2",
+        "29.4"
+      ],
+      "exit": "Publish nonempty header round-trip text cases, identity/collision negatives and original schema compatibility.",
+      "manifest": "tests/units/declarations.json"
+    },
+    {
+      "id": "operator-kernel",
+      "owner": "rust-language-hooks",
+      "title": "Canonical operator and indexing kernels",
+      "depends_on": [],
+      "scope": "Qualified canonical operators/comparisons/indexing/assignment and nominal constructor protocols; actual source dispatch and remaining library/coercion forms continue separately.",
+      "requirements": [
+        "26.1",
+        "26.2",
+        "26.3",
+        "26.4"
+      ],
+      "exit": "Publish existing finite kernel text/native cases without treating unsupported source comparisons as expected Rust rejections.",
+      "manifest": "tests/units/operator-kernel.json"
+    },
+    {
+      "id": "unsafe-places",
+      "owner": "rust-unsafe-semantics",
+      "title": "Unsafe permission and native places",
+      "depends_on": [
+        "operator-kernel"
+      ],
+      "scope": "Lexical permissions and required unsafe-policy warning diagnostics, raw/static places, unions and packed native access; excludes symbolic CTFE and full interior-mutation validity.",
+      "requirements": [
+        "27.1",
+        "27.2",
+        "27.3"
+      ],
+      "exit": "Publish the finite native place/lint contract and independently checked positive/negative/native fixtures.",
+      "manifest": "tests/units/unsafe-places.json"
+    },
+    {
+      "id": "c-abi",
+      "owner": "rust-ffi",
+      "title": "Local C ABI and linkage",
+      "depends_on": [
+        "unsafe-places"
+      ],
+      "scope": "Qualified fixed/scalar and aligned nonempty repr(C) ABI, callbacks, linkage/storage and variadic callers on pinned x86-64; excludes broader representations and metadata.",
+      "requirements": [
+        "30.1",
+        "30.2",
+        "30.3",
+        "30.4",
+        "30.7"
+      ],
+      "exit": "Publish exact C object/native and text matrices; retained unsupported representations remain in ffi-closure.",
+      "manifest": "tests/units/c-abi.json"
+    },
+    {
+      "id": "source-declarations",
+      "owner": "rust-library-bindings",
+      "title": "Local compiler declarations and attribute authority",
+      "depends_on": [
+        "declarations"
+      ],
+      "scope": "Local source lang/diagnostic/builtin identities, declaration signatures, feature/cfg origins and bounded attribute/lint ownership; excludes executing their bodies.",
+      "requirements": [],
+      "exit": "Close LIB-046 storage growth; independently check genuine declarations and wrong/missing/duplicate owners.",
+      "manifest": "tests/units/source-declarations.json"
+    },
+    {
+      "id": "const-machine",
+      "owner": "rust-constant-evaluation",
+      "title": "Typed constant machine and inspection",
+      "depends_on": [],
+      "scope": "Ordinary const eligibility, bounded typed CFG execution and deterministic inspection for implemented closed values/queries. Open queries, symbolic memory and const closures have separate units.",
+      "requirements": [
+        "25.1",
+        "25.2",
+        "25.3",
+        "25.4",
+        "25.10"
+      ],
+      "exit": "Publish ordinary const source/inspection cases, reached faults, recursion/work/storage limits and native constants.",
+      "manifest": "tests/units/const-machine.json"
+    },
+    {
+      "id": "runtime-memory",
+      "owner": "rust-intrinsics-and-atomics",
+      "title": "Runtime memory and scalar volatile kernels",
+      "depends_on": [
+        "unsafe-places"
+      ],
+      "scope": "Qualified canonical native transfers and scalar/thin volatile profile, independently of const permission or actual source-library dispatch.",
+      "requirements": [
+        "28.1",
+        "28.2"
+      ],
+      "exit": "Publish effect/alignment/overlap/volatile and actual native controls against locked backend.",
+      "manifest": "tests/units/runtime-memory.json"
+    },
+    {
+      "id": "atomic-u32",
+      "owner": "rust-intrinsics-and-atomics",
+      "title": "Core AtomicU32 protocol",
+      "depends_on": [
+        "unsafe-places"
+      ],
+      "scope": "Qualified U32 load/store/exchange/CAS/order protocol; excludes other widths, full accessors/fences and general concurrency claims.",
+      "requirements": [
+        "28.3"
+      ],
+      "exit": "Publish finite ordering/CAS/native matrix and invalid-order negatives.",
+      "manifest": "tests/units/atomic-u32.json"
+    },
+    {
+      "id": "iteration-kernel",
+      "owner": "rust-language-hooks",
+      "title": "Core iteration and residual protocols",
+      "depends_on": [
+        "operator-kernel"
+      ],
+      "scope": "Qualified user/slice/range iteration and local Try/FromResidual control flow. Full iterator/library and imported source closure remain required.",
+      "requirements": [
+        "26.5",
+        "26.6",
+        "26.7"
+      ],
+      "exit": "Publish actual local protocol source/native and control/drop cases; preserve every remaining iterator and imported-family requirement.",
+      "manifest": "tests/units/iteration-kernel.json"
+    },
+    {
+      "id": "raw-validity",
+      "owner": "rust-unsafe-semantics",
+      "title": "Interior mutation and wide-value validity",
+      "depends_on": [
+        "unsafe-places",
+        "runtime-memory"
+      ],
+      "scope": "UnsafeCell/shared-derived permissions, validity lints, raw slices/ranges and reconstructed wide values.",
+      "requirements": [
+        "27.6",
+        "27.7"
+      ],
+      "exit": "Close retained valid unsupported cases with ordinary proof, memory and native opponents.",
+      "manifest": "tests/units/raw-validity.json"
+    },
+    {
+      "id": "const-memory",
+      "owner": "rust-constant-evaluation",
+      "title": "Symbolic constant storage and provenance",
+      "depends_on": [
+        "const-machine",
+        "unsafe-places",
+        "runtime-memory"
+      ],
+      "scope": "Complete static/promoted allocation graphs, raw/reference permissions and byte/sequence/DST transport; reuses memory kernels without granting volatile/atomic const eligibility.",
+      "requirements": [
+        "25.7",
+        "25.8",
+        "27.4",
+        "27.5",
+        "28.1",
+        "28.5"
+      ],
+      "exit": "Close complete numeric/ZST/union/enum/closure/static/reference graph families and escape/validity controls.",
+      "manifest": "tests/units/const-memory.json"
+    },
+    {
+      "id": "const-callables",
+      "owner": "rust-constant-evaluation",
+      "title": "Advanced const queries and callables",
+      "depends_on": [
+        "const-machine",
+        "const-memory",
+        "source-declarations"
+      ],
+      "scope": "Open/generic/associated queries, anonymous instances, source callbacks, const destruction contracts and real const closures.",
+      "requirements": [
+        "25.3",
+        "25.4",
+        "25.5",
+        "25.6",
+        "25.9",
+        "28.6"
+      ],
+      "exit": "Implement actual const-closure creation/invocation/storage and retained conditional/open callback and cleanup cases. Retain the Rust-positive composite conditional Destruct provider impro3.rs and its exact PA25/31 proof/cleanup requirement in docs/parallel/source-const-repair.md.",
+      "manifest": "tests/units/const-callables.json"
+    },
+    {
+      "id": "hook-closure",
+      "owner": "rust-language-hooks",
+      "title": "Source operators, iteration and library hook closure",
+      "depends_on": [
+        "operator-kernel",
+        "iteration-kernel",
+        "source-declarations"
+      ],
+      "scope": "Genuine source owners/bodies, Deref and remaining operator/coercion/iterator/Try/library methods; ordinary lookup regressions remain earlier PA6/19 work.",
+      "requirements": [
+        "26.3",
+        "26.6",
+        "26.7",
+        "26.10",
+        "26.1"
+      ],
+      "exit": "Execute required upstream operator/iterator/Try implementations with wrong-owner and ordinary-user controls.",
+      "manifest": "tests/units/hook-closure.json"
+    },
+    {
+      "id": "format-derive",
+      "owner": "rust-language-hooks",
+      "title": "Built-in derives, formatting and panic consumers",
+      "depends_on": [
+        "source-declarations",
+        "operator-kernel",
+        "iteration-kernel",
+        "const-machine",
+        "hook-closure"
+      ],
+      "scope": "Actual derive bodies, nonempty format arguments, evaluation/temporary order, Formatter/Arguments helpers and assertion-to-abort path.",
+      "requirements": [
+        "26.8",
+        "26.9"
+      ],
+      "exit": "Execute genuine Formatter/helper/panic bodies; no generated library substitutes or erased operands.",
+      "manifest": "tests/units/format-derive.json"
+    },
+    {
+      "id": "intrinsic-closure",
+      "owner": "rust-intrinsics-and-atomics",
+      "title": "Source intrinsic and atomic family closure",
+      "depends_on": [
+        "runtime-memory",
+        "atomic-u32",
+        "source-declarations",
+        "const-machine",
+        "c-abi"
+      ],
+      "scope": "Full selected-source intrinsic signatures/effects/const eligibility, numeric/volatile/atomic width/type/fence/accessor families.",
+      "requirements": [
+        "28.4",
+        "28.6"
+      ],
+      "exit": "Close every retained positive, qualify native capabilities and distinguish const eligibility from runtime operations.",
+      "manifest": "tests/units/intrinsic-closure.json"
+    },
+    {
+      "id": "simd-abi",
+      "owner": "rust-target-features",
+      "title": "Nominal SIMD copy layout and C128 ABI",
+      "depends_on": [
+        "c-abi"
+      ],
+      "scope": "Qualified one-array scalar/wrapper lane profile, Rust-indirect and C128 SSE/SSEUP copy ABI; excludes vector operations, wider C ABI and representation transport.",
+      "requirements": [],
+      "exit": "Publish source layout/text and the exact-source native C copy observers; keep broader lanes/widths in target-closure.",
+      "manifest": "tests/units/simd-abi.json"
+    },
+    {
+      "id": "target-features",
+      "owner": "rust-target-features",
+      "title": "Typed target features and call permissions",
+      "depends_on": [
+        "source-declarations",
+        "c-abi"
+      ],
+      "scope": "Authenticate per-site feature inputs, declared versus adjusted safety and actual caller-body features on Linux x86-64.",
+      "requirements": [],
+      "exit": "Publish the independent attribute and call-permission controls.",
+      "manifest": "tests/units/target-features.json"
+    },
+    {
+      "id": "assembly",
+      "owner": "rust-target-features",
+      "title": "Required core assembly path",
+      "depends_on": [
+        "unsafe-places",
+        "runtime-memory",
+        "source-declarations",
+        "const-machine",
+        "simd-abi",
+        "target-features"
+      ],
+      "scope": "Genuine source asm, typed SIMD operands/const/symbol facts, effects, body transport and selected-target backend emission.",
+      "requirements": [],
+      "exit": "The original _mm_stream_ps passes native MOVNTPS and 128-bit storage checks. Complete the typed constant and symbol contracts, qualified output forms and fixture publication.",
+      "manifest": "tests/units/assembly.json"
+    },
+    {
+      "id": "ffi-closure",
+      "owner": "rust-ffi",
+      "title": "Foreign representation and callable closure",
+      "depends_on": [
+        "c-abi",
+        "raw-validity",
+        "source-declarations",
+        "simd-abi"
+      ],
+      "scope": "Remaining valid representations, opaque foreign identity/sizedness, ABI/variadic/storage and selected-target cases, including retained unsupported positives.",
+      "requirements": [
+        "30.6"
+      ],
+      "exit": "Close all remaining declared PA30 representations and preserve explicit backend capability limits.",
+      "manifest": "tests/units/ffi-closure.json"
+    },
+    {
+      "id": "value-metadata",
+      "owner": "rust-crate-metadata",
+      "title": "Completed constant and foreign value metadata",
+      "depends_on": [
+        "declarations",
+        "c-abi",
+        "const-memory"
+      ],
+      "scope": "Completed value/storage/reference graphs and C callable/storage/variadic schema extensions; not a prerequisite for local C ABI.",
+      "requirements": [
+        "29.2",
+        "30.5"
+      ],
+      "exit": "Publish deterministic complete graph round trips, remapping, malformed-schema and old-byte compatibility controls.",
+      "manifest": "tests/units/value-metadata.json"
+    },
+    {
+      "id": "provided-profile",
+      "owner": "rust-crate-metadata",
+      "title": "Provided-body public artifact profile",
+      "depends_on": [
+        "declarations",
+        "source-declarations",
+        "c-abi"
+      ],
+      "scope": "Qualified tag11/v1 carry/borrow artifact with fresh named original/instance proof and native7; excludes universal source-body contracts.",
+      "requirements": [
+        "29.5"
+      ],
+      "exit": "Publish the existing finite artifact/text/native graph and wrong-owner/remap controls.",
+      "manifest": "tests/units/provided-profile.json"
+    },
+    {
+      "id": "generic-transport",
+      "owner": "rust-crate-metadata",
+      "title": "Generic and source body transport closure",
+      "depends_on": [
+        "declarations",
+        "source-declarations",
+        "const-machine",
+        "value-metadata",
+        "provided-profile"
+      ],
+      "scope": "Complete ordinary/const/default/region/policy/alias/object/foreign/target body and proof-contract graph; full source structure retained, selected proofs paid on demand.",
+      "requirements": [
+        "29.3",
+        "29.4",
+        "29.6",
+        "26.7",
+        "26.10",
+        "28.5",
+        "30.6"
+      ],
+      "exit": "Qualify real separately compiled providers and fresh named generic consumers with complete original/instance, body/region/policy proofs and exact artifact round trips. Whole core is the downstream integration gate.",
+      "manifest": "tests/units/generic-transport.json"
+    },
+    {
+      "id": "build-editions",
+      "owner": "rust-crate-builds",
+      "title": "Edition and crate build pipeline",
+      "depends_on": [
+        "declarations"
+      ],
+      "scope": "Edition 2018/2021/2024 semantics, multi-edition crate graphs and host build-script driver provenance.",
+      "requirements": [],
+      "exit": "Use RustGM for every selected target Rust crate; retain independent Cargo/host observations and reproducible complete inputs.",
+      "manifest": "tests/units/build-editions.json"
+    },
+    {
+      "id": "host-graph-closure",
+      "owner": "rust-crate-builds",
+      "title": "Remaining host graph and workspace closure",
+      "depends_on": [
+        "build-editions"
+      ],
+      "scope": "Broader Cargo workspace/feature-resolver edge cases and non-pinned host script protocols beyond the finite PA34 contract.",
+      "requirements": [],
+      "exit": "Qualify remaining multi-package workspace build-script and feature-unification cases.",
+      "manifest": "tests/units/host-graph-closure.json"
+    },
+    {
+      "id": "source-runtime",
+      "owner": "rust-library-bindings",
+      "title": "Compiler runtime and source callable integration",
+      "depends_on": [
+        "source-declarations",
+        "const-machine",
+        "runtime-memory",
+        "operator-kernel",
+        "iteration-kernel",
+        "hook-closure",
+        "c-abi"
+      ],
+      "scope": "Actual source intrinsic/callable identities, runtime/const selectors and panic-abort boundary, beyond registration alone.",
+      "requirements": [
+        "25.9",
+        "26.8",
+        "26.9",
+        "28.6"
+      ],
+      "exit": "Execute genuine source callbacks, library helpers and panic handler through Abort; imported consumers use authenticated transport. Preserve the defining owner's cleanup policy and the const cleanup/Code boundary.",
+      "manifest": "tests/units/source-runtime.json"
+    },
+    {
+      "id": "core-artifact",
+      "owner": "rust-core-bootstrap",
+      "title": "Original core artifact and independent consumers",
+      "depends_on": [
+        "declarations",
+        "source-declarations",
+        "build-editions"
+      ],
+      "scope": "Entire original pinned core on honest x86-64/abort cfg, every active required feature and exported demanded bodies. Unrelated broader closure is not an artificial prerequisite.",
+      "requirements": [],
+      "exit": "Build the whole original crate, then execute separate generic/native consumers and record artifact/source/config hashes.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "alloc-artifact",
+      "owner": "rust-alloc-bootstrap",
+      "title": "Original alloc and allocator/runtime consumers",
+      "depends_on": [
+        "core-artifact",
+        "build-editions"
+      ],
+      "scope": "Original alloc, real allocation/reallocation/deallocation/OOM contracts and complete target dependencies.",
+      "requirements": [],
+      "exit": "Build original alloc and execute collections/allocation/destruction consumers.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "std-artifact",
+      "owner": "rust-std-bootstrap",
+      "title": "Original std and platform consumers",
+      "depends_on": [
+        "alloc-artifact",
+        "build-editions"
+      ],
+      "scope": "Original std and selected dependencies, platform/TLS/thread/I/O/runtime contracts, abort profile; every actually active feature must work here.",
+      "requirements": [],
+      "exit": "Build original std and execute std-facing and default-feature consumers.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "host-tools",
+      "owner": "rust-build-scripts",
+      "title": "Build scripts compiled by RustGM",
+      "depends_on": [
+        "std-artifact",
+        "build-editions"
+      ],
+      "scope": "The real std-graph configuration (sysroot features from the pinned library workspace plan, sysroot build-script outputs recorded from the pinned toolchain) and non-sysroot build scripts compiled and run by RustGM; the pinned rustc is only an oracle and the source of recorded compiler probes.",
+      "requirements": [],
+      "exit": "RustGM-built scripts, including PA34's driver script and proc-macro2's, emit the same directives and outputs as their rustc-built oracles, and their consumers run natively; no hand-written sysroot cfg remains.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "core-crates",
+      "owner": "rust-upstream-crates",
+      "title": "Original core-only crate graph",
+      "depends_on": [
+        "core-artifact",
+        "build-editions",
+        "host-tools"
+      ],
+      "scope": "Original itoa and no-default-features serde_core plus complete selected dependencies; alloc is not required for this unit.",
+      "requirements": [],
+      "exit": "Execute independently specified formatting/visitor consumers against the original complete graph.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "alloc-crates",
+      "owner": "rust-upstream-crates",
+      "title": "Original alloc-only serde_json graph",
+      "depends_on": [
+        "core-crates",
+        "alloc-artifact"
+      ],
+      "scope": "Pinned serde_json with alloc and its entire selected dependency graph.",
+      "requirements": [],
+      "exit": "Execute JSON parsing/serialization, numeric/string/error/depth and round-trip controls.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "unicode-crates",
+      "owner": "rust-upstream-crates",
+      "title": "Original locked Unicode and tinyvec crate consumers",
+      "depends_on": [
+        "std-artifact",
+        "host-tools"
+      ],
+      "scope": "Original pinned unicode-ident 1.0.24, tinyvec_macros 0.1.1, tinyvec 1.10.0 and unicode-normalization 0.1.25 with independent consumers.",
+      "requirements": [],
+      "exit": "Execute independent XID, normalization, identifier and small-vector consumers against unmodified upstream crates.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "proc-host",
+      "owner": "rust-proc-macro-host",
+      "title": "Procedural macro host",
+      "depends_on": [
+        "std-artifact",
+        "build-editions",
+        "host-tools"
+      ],
+      "scope": "Original proc_macro compiled by RustGM; one host executable per macro crate with the generated entry table and RustGM's bridge server half; macro interfaces, token/span/isolation protocol and bang expansion.",
+      "requirements": [],
+      "exit": "Build and run genuine host macros compiled by RustGM, including a macro crate over original proc-macro2 and quote; qualify transport, expansion failures and source identities against rustc-built native oracles.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "proc-derive",
+      "owner": "rust-derive-and-attributes",
+      "title": "Original derives and attribute macros",
+      "depends_on": [
+        "proc-host",
+        "std-artifact"
+      ],
+      "scope": "Original serde_derive and its complete graph compiled by RustGM, with actual target applications.",
+      "requirements": [],
+      "exit": "Execute Serialize/Deserialize derive applications and native round trips with every host crate compiled by RustGM.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "unwind",
+      "owner": "rust-panic-unwinding",
+      "title": "Unwinding and C-unwind",
+      "depends_on": [
+        "std-artifact",
+        "c-abi"
+      ],
+      "scope": "Unwind cleanup on scope exit and replacement, including a panicking destructor, double panic, personalities and C-unwind interoperability. Retain the earlier abort runtime.",
+      "requirements": [],
+      "exit": "Qualify real runtime/backend unwind semantics and cleanup consumers.",
+      "manifest": "tests/units/unwind.json"
+    },
+    {
+      "id": "edition-closure",
+      "owner": "rust-editions",
+      "title": "Remaining edition and attribute closure",
+      "depends_on": [
+        "build-editions",
+        "source-declarations"
+      ],
+      "scope": "Remaining Rust 2015, 2018, 2021 and 2024 edition rules and retained attribute contracts.",
+      "requirements": [],
+      "exit": "Close full pinned edition/attribute census with mixed-origin controls.",
+      "manifest": "tests/units/edition-closure.json"
+    },
+    {
+      "id": "target-closure",
+      "owner": "rust-target-features",
+      "title": "Remaining target and assembly closure",
+      "depends_on": [
+        "assembly",
+        "ffi-closure",
+        "intrinsic-closure"
+      ],
+      "scope": "All remaining PA42 forms: broader lanes/widths/registers/labels/symbols/clobbers/global/naked assembly and target/unwind contracts.",
+      "requirements": [],
+      "exit": "Close full selected-target census and explicit unsupported-capability policy; no waiver of an active required library path.",
+      "manifest": "tests/units/target-closure.json"
+    },
+    {
+      "id": "async",
+      "owner": "rust-async-lowering",
+      "title": "Async lowering",
+      "depends_on": [
+        "operator-kernel",
+        "source-runtime"
+      ],
+      "scope": "Future and coroutine state machines, suspension and resumption, async functions and blocks, and generated iterators.",
+      "requirements": [],
+      "exit": "Execute actual future/state-machine source and native controls.",
+      "manifest": "tests/units/async.json"
+    },
+    {
+      "id": "async-ownership",
+      "owner": "rust-async-ownership",
+      "title": "Async ownership and pinning",
+      "depends_on": [
+        "async",
+        "raw-validity"
+      ],
+      "scope": "Suspension loans, cancellation, Pin and advanced async forms.",
+      "requirements": [],
+      "exit": "Qualify ownership/destruction across suspension and cancellation.",
+      "manifest": "tests/units/async-ownership.json"
+    },
+    {
+      "id": "cargo-builds",
+      "owner": "rust-cargo-builds",
+      "title": "Cargo builds",
+      "depends_on": [
+        "host-graph-closure",
+        "host-tools",
+        "proc-host",
+        "proc-derive",
+        "unwind",
+        "edition-closure",
+        "target-closure",
+        "async-ownership"
+      ],
+      "scope": "rustgm as a replacement for rustc, called directly by Cargo, build scripts and people: rustc command lines and queries, a RustGM sysroot, scoped extern lists and crate keys, dep-info, stable channel, library recipes, macro hosts and linked programs over the hosted std graph.",
+      "requirements": [],
+      "exit": "Offline workspaces, including a vendored crates.io graph, build under Cargo with outputs identical to the pinned toolchain's build. Rebuilds and dependency failures behave as with rustc.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "frontend-acceptance",
+      "owner": "rust-frontend-acceptance",
+      "title": "Complete frontend acceptance",
+      "depends_on": [
+        "declarations",
+        "unsafe-places",
+        "c-abi",
+        "source-declarations",
+        "const-machine",
+        "runtime-memory",
+        "atomic-u32",
+        "operator-kernel",
+        "iteration-kernel",
+        "raw-validity",
+        "const-memory",
+        "const-callables",
+        "hook-closure",
+        "format-derive",
+        "intrinsic-closure",
+        "simd-abi",
+        "target-features",
+        "assembly",
+        "ffi-closure",
+        "value-metadata",
+        "provided-profile",
+        "generic-transport",
+        "build-editions",
+        "host-graph-closure",
+        "source-runtime",
+        "core-artifact",
+        "core-crates",
+        "alloc-artifact",
+        "alloc-crates",
+        "std-artifact",
+        "unicode-crates",
+        "host-tools",
+        "proc-host",
+        "proc-derive",
+        "unwind",
+        "edition-closure",
+        "target-closure",
+        "async",
+        "async-ownership",
+        "cargo-builds"
+      ],
+      "scope": "All retained assignment requirements, whole-library/crate graphs, debug locations, deterministic outputs, scaling and full self-hosting.",
+      "requirements": [],
+      "exit": "Full assignment closure, the full self-hosting gate, independent/source/native/debug/architecture/Clippy and performance release qualification.",
+      "manifest": "tests/units/frontend-acceptance.json"
+    },
+    {
+      "id": "self-hosting",
+      "owner": "rust-frontend-acceptance",
+      "title": "Reproducible self-hosting",
+      "depends_on": [
+        "std-artifact",
+        "unicode-crates",
+        "alloc-crates",
+        "cargo-builds"
+      ],
+      "scope": "Freeze the compiler source graph and verify two generations with the original sysroot and pinned native backend.",
+      "requirements": [],
+      "exit": "Stage 1 can run PA1 through PA24 as an optional checkpoint. The capstone verifies both generations, their object and executable identity and the negative controls.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "complete-self-hosting",
+      "owner": "rust-frontend-acceptance",
+      "title": "Full self-hosting",
+      "depends_on": [
+        "self-hosting",
+        "host-tools",
+        "proc-host",
+        "proc-derive",
+        "frontend-acceptance"
+      ],
+      "scope": "Self-hosting under the rule that RustGM compiles every Rust crate in a graded build: real configuration, host tools, every RustGM package including dev/backend-bridge, and every active suite through stage 1.",
+      "requirements": [],
+      "exit": "Stage 1 passes every active ordinary suite including Cargo. The final generation reproduces stage 1 at -O3, with zero bring-up records and both negative controls rejected.",
+      "manifest": "tests/suite.json"
+    }
+  ],
+  "requirements": {
+    "25.1": "Iterative typed CFG interpreter",
+    "25.2": "Const eligibility, ordinary const fn and unused-body checks",
+    "25.3": "Named/generic/associated initializer demand and readiness",
+    "25.4": "Array lengths, discriminants, constant patterns and const arguments",
+    "25.5": "Inline/anonymous and generic closure-owned const bodies",
+    "25.6": "Const closures",
+    "25.7": "Statics, promotions and symbolic allocation graph",
+    "25.8": "Array/slice/rest/DST constant operations",
+    "25.9": "Actual source const calls, selectors and cleanup",
+    "25.10": "Deterministic constants inspection/count view",
+    "26.1": "Canonical operators/indexing/assignment and ordinary method proof",
+    "26.2": "Canonical comparison/Ord/sequence protocols",
+    "26.3": "Remaining operator/coercion library surface",
+    "26.4": "Nominals/option_env/constructor-promotion boundary",
+    "26.5": "for/Iterator/IntoIterator and slice Iter/IterMut",
+    "26.6": "Remaining iteration/library methods",
+    "26.7": "Try/FromResidual/question-mark control flow",
+    "26.8": "Built-in derives",
+    "26.9": "Formatting and assertion/panic hooks",
+    "26.10": "Actual source binding versus canonical bootstrap compatibility",
+    "27.1": "Lexical unsafe, scoped unsafe-op/static-mut lint policies",
+    "27.2": "Runtime raw places and mutable statics",
+    "27.3": "Runtime unions and packed access",
+    "27.4": "CTFE raw access, references and symbolic permissions",
+    "27.5": "Byte-backed unions/enums/closures/opaque/string storage",
+    "27.6": "Interior mutation and runtime validity lints",
+    "27.7": "Raw slices/ranges and reconstructed wide values",
+    "28.1": "Typed intrinsic safety/const/runtime descriptor and native memory transfers",
+    "28.2": "Scalar/thin-value volatile operations",
+    "28.3": "Core AtomicU32 operation protocol",
+    "28.4": "Full atomics/volatile/numeric intrinsic families",
+    "28.5": "CTFE byte transport and symbolic fragments",
+    "28.6": "Actual source transmute/layout/needs_drop and related calls",
+    "29.1": "Crate identity/dependency aliases/reservation/symbols",
+    "29.2": "Closed interface/value/namespace codecs0–8",
+    "29.3": "Ordinary generic executable body/const transport9",
+    "29.4": "Source Functions/attributes/namespace profiles10",
+    "29.5": "Provided source artifact→fresh named body/instance/native consumer11v1",
+    "29.6": "Full generic/source metadata closure and allocation/proof replay",
+    "30.1": "Fixed C callable ABI/safety/coercion and scalar import/export",
+    "30.2": "Exact linkage and foreign/global storage",
+    "30.3": "Aligned repr(C) aggregate/nested-array call ABI",
+    "30.4": "C variadic calls and scalar/record tails",
+    "30.5": "Foreign signature/storage/array/variadic metadata",
+    "30.6": "Opaque external types and full repr/ABI closure",
+    "30.7": "Pinned optional object bridge and C native qualification"
+  }
+}

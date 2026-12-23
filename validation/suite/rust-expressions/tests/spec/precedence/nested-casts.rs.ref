@@ -1,0 +1,8 @@
+node 0 0 3 literal 0
+value 0 integer 0 3 u8 1
+node 1 7 10 name "u16"
+node 2 0 10 cast 0 1
+node 3 14 17 name "u32"
+node 4 0 17 cast 2 3
+root 4
+eof 18

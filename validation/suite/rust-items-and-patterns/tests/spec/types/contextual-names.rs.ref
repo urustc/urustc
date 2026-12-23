@@ -1,0 +1,25 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
+node 0 11 16 binding false false "union" -
+node 1 17 18 literal 0
+value 0 integer 17 18 infer 1
+node 2 7 19 let 0 - 1 -
+node 3 24 35 binding false false "macro_rules" -
+node 4 36 37 literal 1
+value 1 integer 36 37 infer 2
+node 5 20 38 let 3 - 4 -
+node 6 43 47 binding false false "safe" -
+node 7 48 49 literal 2
+value 2 integer 48 49 infer 3
+node 8 39 50 let 6 - 7 -
+node 9 51 56 name "union"
+node 10 57 68 name "macro_rules"
+node 11 51 68 binary + 9 10
+node 12 69 73 name "safe"
+node 13 51 73 binary + 11 12
+node 14 51 74 statement 13
+node 15 6 75 block Plain [2,5,8,14] -
+node 16 0 75 item 0
+item 0 "f" private [] [] function false false false false - [] - 15
+node 17 0 75 crate [16]
+root 17
+eof 76

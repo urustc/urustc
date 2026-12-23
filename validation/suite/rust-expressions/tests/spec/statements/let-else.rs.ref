@@ -1,0 +1,16 @@
+node 0 6 10 name "Some"
+node 1 11 12 binding false false "x" -
+node 2 6 13 pattern Variant 0 [1]
+node 3 16 20 name "Some"
+node 4 21 22 literal 0
+value 0 integer 21 22 infer 3
+node 5 16 23 call 3 [4]
+node 6 31 37 return -
+node 7 31 38 statement 6
+node 8 29 40 block Plain [7] -
+node 9 2 41 let 2 - 5 8
+node 10 42 43 name "x"
+node 11 42 44 statement 10
+node 12 0 46 block Plain [9,11] -
+root 12
+eof 47

@@ -1,0 +1,11 @@
+# Unsigned zero niches
+
+The finite profile accepts closed unsigned `1..=MAX` carriers for u8/u16/u32/u64/u128/usize. The authored declaration macro shell and invocations retain the exact original `new`, `new_unchecked` and `as_inner` block from pinned `core/num/niche_types.rs`; `source-provenance.json` identifies its bytes. The minimal actual Option lang-role protocol is authored. Complete original declarations/derives/generic projection graphs remain required.
+
+`source-runtime.rs` exercises None/Some1/MAX, source checked construction, indirect C calls, layout, CTFE transmute in both directions, nested transparent wrappers and mixed/composite C signatures. `standard-reference.rs` separately checks the genuine standard NonZero guarantees. The observer is a separately compiled C object. Source/oracle profiles explicitly cap diagnostics at allow without weakening hard requirements.
+
+`cleanup/` extends the same carrier with a non-Copy transparent payload and actual source destructor. The minimal Drop declaration reuses the established source role protocol and exact pinned regular/const-stability header; the original Pin/pin_drop fallback body graph remains required. None has no destructor trace; Some1/255 and a local Some7 do. The original first frozen attempt lacked const stability and its independent failure is retained.
+
+Some0 is invalid and must never silently encode as None. Partial ranges are valid Rust and remain an explicit unsupported nullable profile; their ordinary physical storage is unchanged. Pointer provenance, initialization and reference validity are separate from the integer encoding. Char/partial niches, metadata and full core/alloc/std artifacts remain required.
+
+`signed/` extends the same carrier to i8/i16/i32/i64/i128/isize, whose only excluded bit pattern is also zero. The source writes `..=-1 | 1..`, as pinned `core/num/niche_types.rs` does, over the source-pattern-endpoints foundation with authored canonical endpoints. `signed/contract.json` freezes None0/Some1/Some-1/MIN/MAX at every C boundary, CTFE transmutes in both directions and the invalid Some0 and valid partial `1..=127` opponents; its predictions were declared before any Rust or candidate run and its two authoring corrections are recorded there. The parent contract and its files are unchanged.

@@ -1,0 +1,30 @@
+configured 4 false
+attribute-effect 4 0 0 root cfg=false
+active [0,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+node 0 20 21 binding false false "f" -
+node 1 39 43 binding false false "gone" -
+node 2 45 52 name "Missing"
+node 3 39 52 parameter 1 2
+node 4 25 52 attributed 0 1 3
+node 5 54 59 binding false false "value" -
+node 6 61 63 name "u8"
+node 7 54 63 parameter 5 6
+node 8 65 70 name "value"
+node 9 73 74 literal 0
+value 0 integer 73 74 infer 1
+node 10 65 74 binary + 8 9
+node 11 24 74 closure false false [4,7] - 10
+node 12 16 75 let 0 - 11 -
+node 13 84 85 wildcard
+node 14 88 89 name "f"
+node 15 90 91 literal 1
+value 1 integer 90 91 infer 2
+node 16 88 92 call 14 [15]
+node 17 80 93 let 13 - 16 -
+node 18 10 95 block Plain [12,17] -
+node 19 0 95 item 0
+item 0 "main" private [] [] function false false false false - [] - 18
+node 20 0 95 crate [19]
+attribute-capture 0 outer 25 38 "#[cfg(false)]"
+root 20
+eof 96

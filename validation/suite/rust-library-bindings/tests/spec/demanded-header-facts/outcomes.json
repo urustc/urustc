@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "declared": "2026-11-07, before the frozen oracle and before any implementation change",
+ "declaration_sha256": "ef901bd758a8824d0a1502db40877f4598267730c9db4e54759171618cf6cb5b",
+ "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+ "rustc_argv": "RUSTC_BOOTSTRAP=1 rustc +1.98.0 --edition=2024 --crate-type=lib --emit=metadata",
+ "cases": {
+  "impl-length-sub.rs": {
+   "sha256": "089a7294fa738009374c09bcd55440c840c027051ec9278f4a21200d48b3bb4c",
+   "declared": 0,
+   "reason": "trait impl self type [T; 3 - 1]; the length uses the source const Sub impl for usize",
+   "rustc_status": 0,
+   "error_codes": []
+  },
+  "impl-length-chain.rs": {
+   "sha256": "60a9b3626c9f2a0874b1c3c017dcd16125802caa4137dbbe96e4101988bf415c",
+   "declared": 0,
+   "reason": "array_impl_default-shaped chain [T; 3], [T; (3 - 1)], ... down to 0",
+   "rustc_status": 0,
+   "error_codes": []
+  },
+  "impl-length-overlap.rs": {
+   "sha256": "9be58b1db12fbee7b4d2011326c37ba0ef29f8c03e61be168ea8462cbb8b758f",
+   "declared": 1,
+   "reason": "[T; 2] and [T; 3 - 1] are the same type: conflicting implementations (E0119)",
+   "rustc_status": 1,
+   "error_codes": [
+    "E0119"
+   ]
+  },
+  "impl-length-missing-sub.rs": {
+   "sha256": "b29b7e8051462b1b6cc976413c0c94855b8c83320f618434ead3c2d7926e3efb",
+   "declared": 1,
+   "reason": "no Sub impl for usize: the length cannot be subtracted",
+   "rustc_status": 1,
+   "error_codes": [
+    "E0369"
+   ]
+  },
+  "impl-length-cycle.rs": {
+   "sha256": "f78bce1ccc67e0ea013b01bde248cee6d3930fd7cff81802ae1bedc11f0ad888",
+   "declared": 1,
+   "reason": "const N = N - 1 used as an impl self-type length is a genuine cycle (E0391)",
+   "rustc_status": 1,
+   "error_codes": [
+    "E0391"
+   ]
+  },
+  "static-length-neg-sync.rs": {
+   "sha256": "0c4fe4f2128835a7801c74d52c919dd3d875eeed8ffb37d39c11b2b91eb5104d",
+   "declared": 0,
+   "reason": "static array length (L - S + 1) as usize with const S: i32 = -1; Neg/Sub/Add impls for i32 follow the static",
+   "declaration_sha256": "e2df6908511cb1d8e5f329082367f443bf9ddf93df91831bad1e22b6a51c4910",
+   "rustc_status": 0,
+   "error_codes": []
+  },
+  "static-length-missing-neg-sync.rs": {
+   "sha256": "ba3d47c5c5c5ab92d517631d2f34a82bc637badcfa2801218f071dfddcfd6fa6",
+   "declared": 1,
+   "reason": "same shape without a Neg impl for i32 (E0600)",
+   "declaration_sha256": "e2df6908511cb1d8e5f329082367f443bf9ddf93df91831bad1e22b6a51c4910",
+   "rustc_status": 1,
+   "error_codes": [
+    "E0600"
+   ]
+  }
+ },
+ "later_declarations": "static-length-*-sync.rs: census batch 2's third declaration (its declaration_sha256), declared and oracle-checked before census batch 3 changed the unary operand path."
+}

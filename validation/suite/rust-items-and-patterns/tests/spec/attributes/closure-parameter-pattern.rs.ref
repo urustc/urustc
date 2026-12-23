@@ -1,0 +1,33 @@
+configured 8 true
+attribute-effect 8 0 0 root keep
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
+node 0 20 21 binding false false "f" -
+node 1 43 47 binding false false "left" -
+node 2 49 54 binding false false "right" -
+node 3 42 55 pattern Tuple - [1,2]
+node 4 58 60 name "u8"
+node 5 62 64 name "u8"
+node 6 57 65 type Tuple [4,5]
+node 7 42 65 parameter 3 6
+node 8 25 65 attributed 0 1 7
+node 9 67 71 name "left"
+node 10 74 79 name "right"
+node 11 67 79 binary + 9 10
+node 12 24 79 closure false false [8] - 11
+node 13 16 80 let 0 - 12 -
+node 14 89 90 wildcard
+node 15 93 94 name "f"
+node 16 96 97 literal 0
+value 0 integer 96 97 infer 2
+node 17 99 100 literal 1
+value 1 integer 99 100 infer 3
+node 18 95 101 tuple [16,17]
+node 19 93 102 call 15 [18]
+node 20 85 103 let 14 - 19 -
+node 21 10 105 block Plain [13,20] -
+node 22 0 105 item 0
+item 0 "main" private [] [] function false false false false - [] - 21
+node 23 0 105 crate [22]
+attribute-capture 0 outer 25 41 "#[allow(unused)]"
+root 23
+eof 106

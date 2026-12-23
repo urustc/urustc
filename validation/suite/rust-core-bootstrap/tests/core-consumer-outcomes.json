@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "stage": "planned",
+  "rung": "M1: core plus a no_std consumer runs natively",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "oracle": "scripts/consumer_oracle.py: rustc 1.98.0 with opt-level 0, overflow checks, panic=abort and std rebuilt from the pinned library sources; a second build at opt-level 2 must print the same bytes",
+  "expectation_frozen_before_candidate": true,
+  "entry": "#![no_std] #![no_main]; an unmangled C `main`; a panic handler that aborts; libc `write` and `abort` only",
+  "run": {
+    "working_directory": "fresh and empty; the program must leave it empty",
+    "environment": "only the declared variables",
+    "repeats": 3
+  },
+  "status": "an exit status, or \"abort\": rustc output dies of SIGABRT; RustGM's course runtime reports exit status 134",
+  "stderr": "the exact text, or {\"contains\": [...]} when the text names a thread id or source path",
+  "cases": [
+    {
+      "name": "option-result",
+      "path": "tests/spec/core-consumers/option-result.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/option-result.stdout",
+      "features": [
+        "Option and Result combinators",
+        "the ? operator",
+        "derived Debug",
+        "qualified core prelude test attribute removal",
+        "closures whose input lifetime the caller infers, collecting a borrowed result or returning an invariant guard"
+      ],
+      "source_sha256": "5762c3af8ef7f7ca1596a6afeac9fbfe4894862206de2f34b1cb490566b59d3f",
+      "stdout_sha256": "662fac7812545962db503e596245bca8e6d3451a7e8df1f74302b4ad5d293365"
+    },
+    {
+      "name": "slices",
+      "path": "tests/spec/core-consumers/slices.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/slices.stdout",
+      "features": [
+        "slice methods and iterators",
+        "slice patterns",
+        "binary search",
+        "call arguments that deref-coerce to an expected result's element type"
+      ],
+      "source_sha256": "183a7fd71162276b6f68e8ad094ce540bc4c222c873ec51b69f9455cec94955b",
+      "stdout_sha256": "6302895755168d573aab0aea7f3a21eb78649190cca2ef71c1ce35adc66b6a14"
+    },
+    {
+      "name": "iterators",
+      "path": "tests/spec/core-consumers/iterators.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/iterators.stdout",
+      "features": [
+        "iterator adapters and consumers",
+        "ranges",
+        "custom and dyn iterators",
+        "IntoIterator for Pin<&mut Local> beside core's blanket IntoIterator for I",
+        "map and filter over items borrowed for the caller's lifetime",
+        "a stable trait method beside core's unstable Iterator::intersperse, at the same or a later step",
+        "a crate-local generic Iterator adapter beside for loops over an opaque iterator and over flatten and filter of iter_mut"
+      ],
+      "source_sha256": "fc18c66057d278029e49c34b61735feb60992a011762a3da5613d279d424f5b5",
+      "stdout_sha256": "083b5f2482e72992516481f8327212dbab6a4101f46bb97e63c04422352b0b85"
+    },
+    {
+      "name": "fmt-integers",
+      "path": "tests/spec/core-consumers/fmt-integers.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/fmt-integers.stdout",
+      "features": [
+        "integer, char, str and bool formatting",
+        "width, fill, precision and radix",
+        "Debug builders and pretty printing",
+        "u128 formatting",
+        "thin and wide pointer formatting",
+        "type identity and Any downcasts"
+      ],
+      "source_sha256": "fb5f0b7c8fc9f71f2aa2a80f16f683765e4e34736b19268af58b6e1cebcbb137",
+      "stdout_sha256": "4eaeabc4ffc0fec9cf990ae950596c9559cb8806359e13a65078888a2f9bdc39"
+    },
+    {
+      "name": "fmt-floats",
+      "path": "tests/spec/core-consumers/fmt-floats.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/fmt-floats.stdout",
+      "features": [
+        "float formatting and parsing",
+        "float arithmetic and classification",
+        "float and integer casts including i128"
+      ],
+      "source_sha256": "de8d553597312f8ecf5ff48dd6d3a1032624a3126aefea4b83b10cee69e6328b",
+      "stdout_sha256": "4e9cba28069acea74a12ed560ed8a9df53924b37558b0e389c925ccbe9d5311a"
+    },
+    {
+      "name": "conversions",
+      "path": "tests/spec/core-consumers/conversions.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/conversions.stdout",
+      "features": [
+        "From, Into, TryFrom and FromStr",
+        "integer parsing errors",
+        "UTF-8 and UTF-16 conversion",
+        "NonZero, Wrapping and Saturating",
+        "TryFrom through a caller premise beside core's blanket implementation"
+      ],
+      "source_sha256": "9562d32af717a7755103cc4209029a49bad36d8227f8fa7aca832a652bf38746",
+      "stdout_sha256": "641c82f5e3efa9c4386fb1dec461fcdbc88b328a81fef3ca212c28748a5fc6d8"
+    },
+    {
+      "name": "consts-statics",
+      "path": "tests/spec/core-consumers/consts-statics.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/consts-statics.stdout",
+      "features": [
+        "const items and const fn",
+        "statics and static mut",
+        "const generics and associated consts",
+        "inline const and promotion",
+        "constant array reinterpretation with a reference niche and trailing data"
+      ],
+      "source_sha256": "9a4d09cbd5fc14087d1363bb4700a82097934622682b83b29112e9db08794180",
+      "stdout_sha256": "7883a54bda22e474d3e804d5360b78175349586a7ce9af7b8e650271f07cf273"
+    },
+    {
+      "name": "atomics",
+      "path": "tests/spec/core-consumers/atomics.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/atomics.stdout",
+      "features": [
+        "atomic integers of 8, 16, 32 and 64 bits, usize, bool and pointer",
+        "every ordering",
+        "compare-exchange strong and weak",
+        "fence and spin loop"
+      ],
+      "source_sha256": "394fe851514955c9080fd0cb420553036d06cc586bb3872ed6940af46b8f52d0",
+      "stdout_sha256": "a83625f1f99e3074cca6d8efcf84e42c5255b1db7a7ca3fba3dd7875fbd31300"
+    },
+    {
+      "name": "sorting",
+      "path": "tests/spec/core-consumers/sorting.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/sorting.stdout",
+      "features": [
+        "sort_unstable family and select_nth_unstable",
+        "Ord, PartialOrd and Reverse",
+        "derived equality and ordering for signed sparse tags and equality for payload variants",
+        "generic sorts through closures"
+      ],
+      "source_sha256": "0f7b894334b87b20f4a4fe5f238147c1dc012ec703087da136d5272f242c9f18",
+      "stdout_sha256": "9ea4556a8048904e58734de2e722f6cc91eaad2f51d15d496bd12da71a0785cd"
+    },
+    {
+      "name": "chars-strs",
+      "path": "tests/spec/core-consumers/chars-strs.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/chars-strs.stdout",
+      "features": [
+        "char classification and case mapping",
+        "str search, split and trim",
+        "non-ASCII text",
+        "substring search that takes the SSE2 path"
+      ],
+      "source_sha256": "81a65c47e440bd206f2db3f893cf1eaa221c0a8ba7774419b1cdca4d593e5001",
+      "stdout_sha256": "2612a83c60d129baf50f1a516bc127f4bd6ad95a78e1946f5e6056370db168c5"
+    },
+    {
+      "name": "traits-generics",
+      "path": "tests/spec/core-consumers/traits-generics.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/traits-generics.stdout",
+      "features": [
+        "trait objects and supertraits",
+        "operator traits",
+        "Hash and Hasher",
+        "closures, fn pointers and impl Trait",
+        "drop order",
+        "test attribute removal through a core prelude import alias",
+        "generic arrays and tuples of a derived Copy struct copied by value",
+        "method lookup on tuple, Option and literal receivers whose types still hold integer literals",
+        "borrowed function items and stored closures that give a callable bound's result",
+        "forwarded callable bounds whose inputs name the callee's own lifetime",
+        "premises on a projection used at its normal form under the same environment's associated equality",
+        "a borrowed argument that dereferences to an open referent only after its one candidate settles it",
+        "callee parameters fixed by a chain of associated equalities",
+        "a closure operand whose inputs name a type argument that an earlier operand's callable output fixes",
+        "a method item whose higher-ranked callback signature projects from an earlier argument",
+        "a forwarded callback whose nested output determines a type argument of the next callback"
+      ],
+      "source_sha256": "2c393f161d67d2fc1831847faa684ebe1cb4cfddb26b435fe436f9bc584627b7",
+      "stdout_sha256": "c6d95bec6916f3d536ee58ecc7af3fd409afb35fdf8677572d27be195362e90e"
+    },
+    {
+      "name": "cells-mem",
+      "path": "tests/spec/core-consumers/cells-mem.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/cells-mem.stdout",
+      "features": [
+        "Cell, RefCell, OnceCell and LazyCell",
+        "mem and ptr functions",
+        "MaybeUninit, unions and transmute",
+        "type sizes, alignments and field offsets",
+        "NonNull unsizing to an object or slice through a call result type",
+        "an unstable inherent Layout method passed over for stable trait methods at the by-value and autoref steps and in a type-relative path",
+        "size and alignment of generic tuple elements first used behind raw pointers"
+      ],
+      "source_sha256": "0b2c08ddd941d70cfaf15f4096d5c3033719f09af0a7819710c45f6e5c375e72",
+      "stdout_sha256": "b0f7e3a7f1aab90e20a7b6cb00576c910fb5fa900e20271aa4da271ce0f0ad88"
+    },
+    {
+      "name": "integers",
+      "path": "tests/spec/core-consumers/integers.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/integers.stdout",
+      "features": [
+        "checked, wrapping, saturating and overflowing arithmetic",
+        "bit operations",
+        "u128 and i128 arithmetic including division",
+        "trait methods on integer and float literals that share an inherent method's name",
+        "primitive method lookup on an inferred field and array bindings in a for loop"
+      ],
+      "source_sha256": "7a45bb6563664819b8cf0cf70b546b531b91dce321ee2f1b1cbbbc012338d2d4",
+      "stdout_sha256": "685c62ba62cbe0930d324142eea53eb28586780f37c7b10decb7cb2dae0950a4"
+    },
+    {
+      "name": "patterns-ranges",
+      "path": "tests/spec/core-consumers/patterns-ranges.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/patterns-ranges.stdout",
+      "features": [
+        "match patterns, guards and bindings",
+        "let-else and let chains",
+        "labelled loops and blocks",
+        "range types and bounds",
+        "recursion"
+      ],
+      "source_sha256": "c7a790d40fde6fc1babe330adb95cb7327df6a377801533300a5317bf734ad81",
+      "stdout_sha256": "6f09139f4824b11373a1ae612e154c7c845c0fa1d2ac4cd16d008f2867330e36"
+    },
+    {
+      "name": "duration-net",
+      "path": "tests/spec/core-consumers/duration-net.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/duration-net.stdout",
+      "features": [
+        "Duration arithmetic and formatting",
+        "IP and socket address formatting and parsing"
+      ],
+      "source_sha256": "86d76ade08c026bd6ed71836991d78f7219de48d06ac7cd4140e95486815d4f0",
+      "stdout_sha256": "93cc7b13e72857e27f27e4eeef70f32853d888c5d298c888ec53a25979f40a2f"
+    },
+    {
+      "name": "panic-index",
+      "path": "tests/spec/core-consumers/panic-index.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": "abort",
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/panic-index.stdout",
+      "features": [
+        "bounds-check panic",
+        "panic handler",
+        "abort"
+      ],
+      "source_sha256": "d20d594eacf15cfc7453d6a1bec2a1292d7bf5d2017b28dc1abf68da744edf63",
+      "stdout_sha256": "2f61bb23264ee84297c54ccfdac360451a5cccb7913f45ab37dcf11a64e99c3d"
+    },
+    {
+      "name": "panic-overflow",
+      "path": "tests/spec/core-consumers/panic-overflow.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": "abort",
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/panic-overflow.stdout",
+      "features": [
+        "overflow-check panic",
+        "panic handler",
+        "abort"
+      ],
+      "source_sha256": "4736bf26731fa57df53e51085dc846ee27997de290c3060c838c43ea94ea5780",
+      "stdout_sha256": "01df093a303a3904ef31e027a208e8e57734f205601bc72303df5991dc4ea328"
+    },
+    {
+      "name": "intrinsic-ops",
+      "path": "tests/spec/core-consumers/intrinsic-ops.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/core-consumers/intrinsic-ops.stdout",
+      "features": [
+        "bit counts, byte swaps and bit reversal at every integer width",
+        "overflowing, checked and saturating sums and differences",
+        "raw pointer offsets and distances",
+        "unchecked slice access",
+        "ptr::read, ptr::write and mem::replace",
+        "atomic integers, booleans and pointers at every width",
+        "counted copies, fills and byte comparisons",
+        "size_of_val, volatile accesses, mem::zeroed and float sign bits",
+        "spin_loop, select_unpredictable and mem::forget",
+        "output without core::fmt"
+      ],
+      "source_sha256": "38b13142c1a301ef64b86adf3ab20eee869d8e74a5ef5a8449c3791cad74c962",
+      "stdout_sha256": "26faba4752def90f6df85a5143f35373c9c8f4fdc0f1afa33940d09fed93671d"
+    }
+  ]
+}

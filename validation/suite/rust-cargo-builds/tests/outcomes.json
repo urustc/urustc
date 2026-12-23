@@ -1,0 +1,3568 @@
+{
+  "schema": 1,
+  "stage": "pa45",
+  "options": [
+    {
+      "name": "cargo-query",
+      "args": [
+        "-",
+        "--crate-name",
+        "___",
+        "--print=file-names",
+        "--crate-type",
+        "bin",
+        "--crate-type",
+        "rlib",
+        "--crate-type",
+        "dylib",
+        "--crate-type",
+        "cdylib",
+        "--crate-type",
+        "staticlib",
+        "--crate-type",
+        "proc-macro",
+        "--print=sysroot",
+        "--print=split-debuginfo",
+        "--print=crate-name",
+        "--print=cfg",
+        "-Wwarnings"
+      ],
+      "status": 0,
+      "compare": "stdout",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "version-verbose",
+      "args": [
+        "-vV"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "version-short-verbose",
+      "args": [
+        "-V",
+        "-v"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg",
+      "args": [
+        "--print",
+        "cfg"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-opt-level-3",
+      "args": [
+        "--print",
+        "cfg",
+        "-C",
+        "opt-level=3"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-o-then-opt-level-0",
+      "args": [
+        "--print",
+        "cfg",
+        "-O",
+        "-C",
+        "opt-level=0"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-debug-assertions",
+      "args": [
+        "--print",
+        "cfg",
+        "-C",
+        "opt-level=2",
+        "-C",
+        "debug-assertions"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-overflow-checks-panic-abort",
+      "args": [
+        "--print",
+        "cfg",
+        "-C",
+        "overflow-checks",
+        "-C",
+        "panic=abort"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-cfg-options",
+      "args": [
+        "--print",
+        "cfg",
+        "--cfg",
+        "foo",
+        "--cfg",
+        "feature=\"std\"",
+        "--cfg",
+        "bar=\"x y\""
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-crate-types",
+      "args": [
+        "--print",
+        "cfg",
+        "--crate-type",
+        "lib",
+        "--crate-type",
+        "proc-macro"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-test",
+      "args": [
+        "--print",
+        "cfg",
+        "--test"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-cfg-target",
+      "args": [
+        "--print",
+        "cfg",
+        "--target",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "status": 0,
+      "compare": "stdout"
+    },
+    {
+      "name": "print-file-names-extra-filename",
+      "args": [
+        "-",
+        "--crate-name",
+        "foo",
+        "-C",
+        "extra-filename=-abc",
+        "--crate-type",
+        "lib",
+        "--crate-type",
+        "bin",
+        "--print",
+        "file-names"
+      ],
+      "status": 0,
+      "compare": "stdout",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "print-file-names-crate-name",
+      "args": [
+        "probe.rs",
+        "--print",
+        "file-names",
+        "--print",
+        "crate-name"
+      ],
+      "status": 0,
+      "compare": "stdout",
+      "files": [
+        "probe.rs"
+      ]
+    },
+    {
+      "name": "print-crate-name-host-tuple",
+      "args": [
+        "-",
+        "--print",
+        "crate-name",
+        "--print",
+        "host-tuple",
+        "--print",
+        "split-debuginfo"
+      ],
+      "status": 0,
+      "compare": "stdout",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "print-sysroot-target-libdir",
+      "args": [
+        "-",
+        "--print",
+        "sysroot",
+        "--print",
+        "target-libdir"
+      ],
+      "status": 0,
+      "compare": "stdout",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "print-crate-name-no-input",
+      "args": [
+        "--print",
+        "crate-name"
+      ],
+      "status": 1,
+      "compare": "status"
+    },
+    {
+      "name": "print-crate-name-invalid",
+      "args": [
+        "-",
+        "--crate-name",
+        "foo-bar",
+        "--print",
+        "crate-name"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "print-unknown-kind",
+      "args": [
+        "-",
+        "--print",
+        "bogus"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "unknown-option",
+      "args": [
+        "--bogus"
+      ],
+      "status": 1,
+      "compare": "status"
+    },
+    {
+      "name": "unstable-z-option",
+      "args": [
+        "-Zunpretty=expanded",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "crate-name-twice",
+      "args": [
+        "--crate-name",
+        "a",
+        "--crate-name",
+        "b",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "opt-level-out-of-range",
+      "args": [
+        "-C",
+        "opt-level=9",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "removed-codegen-option",
+      "args": [
+        "-C",
+        "ar=x",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "edition-future",
+      "args": [
+        "--edition",
+        "future",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "json-without-error-format",
+      "args": [
+        "--json",
+        "artifacts",
+        "--print",
+        "crate-name",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "extern-private-modifier",
+      "args": [
+        "--extern",
+        "priv:foo=x",
+        "-"
+      ],
+      "status": 1,
+      "compare": "status",
+      "stdin": "probe.rs"
+    },
+    {
+      "name": "probe-autocfg-type",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "stdin": "sized.rs",
+      "args": [
+        "--crate-name",
+        "probe0",
+        "--crate-type",
+        "lib",
+        "--emit=llvm-ir",
+        "--out-dir",
+        "out",
+        "-"
+      ]
+    },
+    {
+      "name": "probe-autocfg-path",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "stdin": "no_std_path.rs",
+      "args": [
+        "--crate-name",
+        "probe1",
+        "--crate-type=lib",
+        "--emit=llvm-ir",
+        "--out-dir",
+        "out",
+        "-"
+      ]
+    },
+    {
+      "name": "probe-autocfg-missing",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "stdin": "missing_path.rs",
+      "args": [
+        "--crate-name",
+        "probe2",
+        "--crate-type=lib",
+        "--emit=llvm-ir",
+        "--out-dir",
+        "out",
+        "-"
+      ]
+    },
+    {
+      "name": "probe-type-error",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "stdin": "type_error.rs",
+      "args": [
+        "--crate-name",
+        "probe3",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ]
+    },
+    {
+      "name": "probe-file-metadata",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "files": [
+        "sized.rs"
+      ],
+      "args": [
+        "--crate-name",
+        "probe4",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "sized.rs"
+      ]
+    },
+    {
+      "name": "probe-anyhow-nightly",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "files": [
+        "nightly_api.rs"
+      ],
+      "args": [
+        "--edition=2018",
+        "--crate-name=anyhow",
+        "--crate-type=lib",
+        "--cap-lints=allow",
+        "--emit=dep-info,metadata",
+        "--out-dir",
+        "out",
+        "nightly_api.rs"
+      ]
+    },
+    {
+      "name": "probe-feature-stable",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "stdin": "feature.rs",
+      "args": [
+        "--crate-name",
+        "probe5",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ]
+    },
+    {
+      "name": "probe-feature-bootstrap",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "stdin": "feature.rs",
+      "args": [
+        "--crate-name",
+        "probe6",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      }
+    },
+    {
+      "name": "probe-feature-bootstrap-named",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "stdin": "feature.rs",
+      "args": [
+        "--crate-name",
+        "probe7",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "environment": {
+        "RUSTC_BOOTSTRAP": "probe7"
+      }
+    },
+    {
+      "name": "probe-feature-bootstrap-other",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "stdin": "feature.rs",
+      "args": [
+        "--crate-name",
+        "probe8",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "environment": {
+        "RUSTC_BOOTSTRAP": "other"
+      }
+    },
+    {
+      "name": "probe-feature-bootstrap-off",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "stdin": "feature.rs",
+      "args": [
+        "--crate-name",
+        "probe9",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "environment": {
+        "RUSTC_BOOTSTRAP": "-1"
+      }
+    },
+    {
+      "name": "probe-bin-without-main",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "stdin": "library_only.rs",
+      "args": [
+        "--crate-name",
+        "probe10",
+        "--crate-type=bin",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ]
+    },
+    {
+      "name": "probe-deny-by-default",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "files": [
+        "overflowing.rs"
+      ],
+      "args": [
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "overflowing.rs"
+      ]
+    },
+    {
+      "name": "probe-cap-lints-warn",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "files": [
+        "overflowing.rs"
+      ],
+      "args": [
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cap-lints",
+        "warn",
+        "--out-dir",
+        "out",
+        "overflowing.rs"
+      ]
+    },
+    {
+      "name": "probe-cap-lints-warn-forbid",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "files": [
+        "forbidden.rs"
+      ],
+      "args": [
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cap-lints=warn",
+        "--out-dir",
+        "out",
+        "forbidden.rs"
+      ]
+    },
+    {
+      "name": "probe-crate-name-attribute",
+      "directories": [
+        "out"
+      ],
+      "status": 0,
+      "compare": "files",
+      "files": [
+        "named_library.rs"
+      ],
+      "args": [
+        "--crate-type=lib",
+        "--emit=dep-info,metadata",
+        "--out-dir",
+        "out",
+        "named_library.rs"
+      ]
+    },
+    {
+      "name": "probe-test-panic-abort",
+      "directories": [
+        "out"
+      ],
+      "status": 1,
+      "compare": "files",
+      "files": [
+        "library_only.rs"
+      ],
+      "args": [
+        "--test",
+        "-C",
+        "panic=abort",
+        "--out-dir",
+        "out",
+        "library_only.rs"
+      ]
+    },
+    {
+      "name": "emit-library-outputs",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--crate-name",
+        "names",
+        "--edition",
+        "2021",
+        "--emit=dep-info,metadata,link",
+        "-C",
+        "extra-filename=-0123abcd",
+        "-C",
+        "metadata=0123abcd",
+        "--out-dir",
+        "out",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "emit-explicit-paths",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit",
+        "metadata=out/custom.rmeta,dep-info=out/deps.d",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "emit-output-file",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit",
+        "metadata",
+        "-o",
+        "out/renamed.rmeta",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "emit-llvm-ir-probe",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=llvm-ir",
+        "--out-dir",
+        "out",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "argument-file",
+      "files": [
+        "args.txt",
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "@args.txt",
+        "--out-dir",
+        "out",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "argument-file-missing",
+      "args": [
+        "@missing.txt"
+      ],
+      "status": 1,
+      "compare": "status"
+    },
+    {
+      "name": "extern-unused-without-path",
+      "stdin": "emit_names.rs",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--extern",
+        "nothere",
+        "-"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "extern-used-without-path",
+      "files": [
+        "uses_missing.rs"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--extern",
+        "nothere",
+        "uses_missing.rs"
+      ],
+      "status": 1,
+      "compare": "status"
+    },
+    {
+      "name": "target-other",
+      "args": [
+        "--print",
+        "cfg",
+        "--target",
+        "wasm32-unknown-unknown"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--target wasm32-unknown-unknown",
+        "class": "rejected: one target"
+      }
+    },
+    {
+      "name": "emit-object",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=obj",
+        "--out-dir",
+        "out",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--emit=obj",
+        "class": "stage B"
+      }
+    },
+    {
+      "name": "emit-assembly",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=asm",
+        "--out-dir",
+        "out",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--emit=asm",
+        "class": "rejected: no assembly text"
+      }
+    },
+    {
+      "name": "crate-type-cdylib",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type=cdylib",
+        "-o",
+        "out/renamed.so",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "files"
+    },
+    {
+      "name": "crate-type-staticlib",
+      "files": [
+        "emit_names.rs"
+      ],
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "staticlib",
+        "--out-dir",
+        "out",
+        "emit_names.rs"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--crate-type staticlib",
+        "class": "stage B"
+      }
+    },
+    {
+      "name": "print-native-static-libs",
+      "stdin": "emit_names.rs",
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--print",
+        "native-static-libs",
+        "--emit=metadata",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--print native-static-libs",
+        "class": "stage B"
+      }
+    },
+    {
+      "name": "print-target-list",
+      "args": [
+        "--print",
+        "target-list"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--print target-list",
+        "class": "later"
+      }
+    },
+    {
+      "name": "codegen-target-cpu",
+      "args": [
+        "--print",
+        "cfg",
+        "-C",
+        "target-cpu=native"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "-C target-cpu",
+        "class": "later"
+      }
+    },
+    {
+      "name": "codegen-llvm-args",
+      "args": [
+        "--print",
+        "cfg",
+        "-C",
+        "llvm-args=-x86-asm-syntax=intel"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "-C llvm-args",
+        "class": "rejected: text for LLVM"
+      }
+    },
+    {
+      "name": "explain-code",
+      "args": [
+        "--explain",
+        "E0308"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--explain",
+        "class": "later"
+      }
+    },
+    {
+      "name": "json-unused-externs",
+      "stdin": "emit_names.rs",
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--error-format=json",
+        "--json=unused-externs",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--json=unused-externs",
+        "class": "later"
+      }
+    },
+    {
+      "name": "remap-path-prefix",
+      "stdin": "emit_names.rs",
+      "directories": [
+        "out"
+      ],
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--remap-path-prefix",
+        "a=b",
+        "--out-dir",
+        "out",
+        "-"
+      ],
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "--remap-path-prefix",
+        "class": "later"
+      }
+    },
+    {
+      "name": "unstable-z-bootstrap",
+      "args": [
+        "-Zunpretty=expanded",
+        "-"
+      ],
+      "stdin": "probe.rs",
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "status": 0,
+      "compare": "status",
+      "difference": {
+        "status": 1,
+        "names": "Z",
+        "class": "rejected: no unstable options"
+      }
+    }
+  ],
+  "direct": [
+    {
+      "name": "hello",
+      "files": [
+        "hello.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "hello.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "hello",
+        "status": 0
+      }
+    },
+    {
+      "name": "overflow-checked",
+      "files": [
+        "overflow.rs"
+      ],
+      "args": [
+        "overflow.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "overflow",
+        "status": 101
+      }
+    },
+    {
+      "name": "overflow-forced",
+      "files": [
+        "overflow.rs"
+      ],
+      "args": [
+        "-O",
+        "-C",
+        "overflow-checks=on",
+        "overflow.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "overflow",
+        "status": 101
+      }
+    },
+    {
+      "name": "overflow-optimized",
+      "files": [
+        "overflow.rs"
+      ],
+      "args": [
+        "-O",
+        "overflow.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "overflow",
+        "status": 0
+      }
+    },
+    {
+      "name": "overflow-off",
+      "files": [
+        "overflow.rs"
+      ],
+      "args": [
+        "-C",
+        "overflow-checks=off",
+        "overflow.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "overflow",
+        "status": 0
+      }
+    },
+    {
+      "name": "overflow-wrapping",
+      "files": [
+        "wrapping.rs"
+      ],
+      "args": [
+        "-C",
+        "overflow-checks=off",
+        "wrapping.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "wrapping",
+        "status": 0
+      }
+    },
+    {
+      "name": "overflow-inherited",
+      "files": [
+        "inherited.rs"
+      ],
+      "args": [
+        "inherited.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "inherited",
+        "status": 101
+      }
+    },
+    {
+      "name": "overflow-inherited-off",
+      "files": [
+        "inherited.rs"
+      ],
+      "args": [
+        "-O",
+        "inherited.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "inherited",
+        "status": 0
+      }
+    },
+    {
+      "name": "panic-unwind",
+      "files": [
+        "panics.rs"
+      ],
+      "args": [
+        "panics.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "panics",
+        "status": 101
+      }
+    },
+    {
+      "name": "panic-abort",
+      "files": [
+        "panics.rs"
+      ],
+      "args": [
+        "-C",
+        "panic=abort",
+        "panics.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "panics",
+        "status": -6
+      }
+    },
+    {
+      "name": "assertions-on",
+      "files": [
+        "assertions.rs"
+      ],
+      "args": [
+        "assertions.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "assertions",
+        "status": 101
+      }
+    },
+    {
+      "name": "assertions-off",
+      "files": [
+        "assertions.rs"
+      ],
+      "args": [
+        "-C",
+        "opt-level=2",
+        "assertions.rs"
+      ],
+      "status": 0,
+      "run": {
+        "program": "assertions",
+        "status": 0
+      }
+    },
+    {
+      "name": "exit-status",
+      "files": [
+        "exit.rs"
+      ],
+      "args": [
+        "exit.rs",
+        "-o",
+        "out/renamed"
+      ],
+      "status": 0,
+      "run": {
+        "program": "out/renamed",
+        "status": 3
+      },
+      "directories": [
+        "out"
+      ]
+    },
+    {
+      "name": "extra-filename",
+      "files": [
+        "exit.rs"
+      ],
+      "args": [
+        "exit.rs",
+        "--crate-name",
+        "tool",
+        "--out-dir",
+        "out",
+        "-C",
+        "extra-filename=-abc",
+        "--emit=dep-info,link"
+      ],
+      "status": 0,
+      "run": {
+        "program": "out/tool-abc",
+        "status": 3
+      },
+      "directories": [
+        "out"
+      ]
+    },
+    {
+      "name": "crate-name-attribute",
+      "files": [
+        "named.rs"
+      ],
+      "args": [
+        "named.rs",
+        "--emit=dep-info,link"
+      ],
+      "status": 0,
+      "run": {
+        "program": "declared",
+        "status": 0
+      }
+    },
+    {
+      "name": "extern-library",
+      "files": [
+        "greet.rs",
+        "greet_user.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--crate-type",
+            "lib",
+            "--edition",
+            "2021",
+            "greet.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "greet_user.rs",
+            "--extern",
+            "greet=libgreet.rlib",
+            "--extern",
+            "greet=libgreet.rlib"
+          ],
+          "status": 0
+        }
+      ],
+      "run": {
+        "program": "greet_user",
+        "status": 0
+      }
+    },
+    {
+      "name": "extern-conflict",
+      "files": [
+        "greet.rs",
+        "greet_user.rs"
+      ],
+      "steps": [
+        {
+          "args": ["--crate-type=lib", "--edition=2021", "greet.rs"],
+          "status": 0
+        },
+        {
+          "args": ["--crate-type=lib", "--crate-name=other", "--edition=2021", "greet.rs"],
+          "status": 0
+        },
+        {
+          "args": [
+            "greet_user.rs",
+            "--extern",
+            "greet=libgreet.rlib",
+            "--extern",
+            "greet=libother.rlib"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "cdylib-and-rlib",
+      "files": [
+        "dual.rs",
+        "dual_native.rs",
+        "dual_rust.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type",
+            "cdylib",
+            "--crate-type",
+            "rlib",
+            "--emit=dep-info,metadata,link",
+            "dual.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "-Lnative=.",
+            "-ldylib=dual",
+            "-Clink-arg=-Wl,-rpath,$ORIGIN",
+            "dual_native.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "--extern=dual=libdual.rlib",
+            "dual_rust.rs"
+          ],
+          "status": 0
+        }
+      ],
+      "runs": [
+        {
+          "program": "dual_native",
+          "status": 0
+        },
+        {
+          "program": "dual_rust",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "extern-library-wrapping",
+      "files": [
+        "counter.rs",
+        "counter_user.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--crate-type",
+            "lib",
+            "--edition",
+            "2021",
+            "--crate-name",
+            "greet",
+            "-C",
+            "overflow-checks=off",
+            "counter.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "counter_user.rs",
+            "--extern",
+            "greet=libgreet.rlib"
+          ],
+          "status": 0
+        }
+      ],
+      "run": {
+        "program": "counter_user",
+        "status": 0
+      }
+    },
+    {
+      "name": "argument-file",
+      "files": [
+        "hello.rs",
+        "hello.args"
+      ],
+      "args": [
+        "@hello.args"
+      ],
+      "status": 0,
+      "run": {
+        "program": "greeting",
+        "status": 0
+      }
+    },
+    {
+      "name": "test-harness-empty",
+      "files": [
+        "empty_harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "empty_harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "empty_harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "empty_harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        }
+      ]
+    },
+    {
+      "name": "test-harness-documented",
+      "files": [
+        "documented_harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "documented_harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "documented_harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "documented_harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        }
+      ]
+    },
+    {
+      "name": "test-harness-disabled",
+      "files": [
+        "disabled_harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "disabled_harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "disabled_harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "disabled_harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        }
+      ]
+    },
+    {
+      "name": "test-harness",
+      "files": [
+        "harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 101,
+          "results": [
+            [
+              7,
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--test-threads=1",
+            "--ignored"
+          ],
+          "status": 101,
+          "results": [
+            [
+              1,
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--test-threads=1",
+            "nested"
+          ],
+          "status": 0,
+          "results": [
+            [
+              2,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--test-threads=1",
+            "--include-ignored",
+            "--exact",
+            "tests::ignored_plain"
+          ],
+          "status": 101,
+          "results": [
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--list",
+            "--ignored"
+          ],
+          "status": 0,
+          "results": []
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--test-threads=1",
+            "--nocapture",
+            "tests::nested"
+          ],
+          "status": 0,
+          "results": [
+            [
+              2,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "harness",
+          "args": [
+            "--test-threads=1",
+            "--skip",
+            "fails",
+            "--skip",
+            "wrong",
+            "--skip",
+            "err"
+          ],
+          "status": 0,
+          "results": [
+            [
+              7,
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "program": "harness",
+          "args": [
+            "-Zunstable-options",
+            "--format=json",
+            "--list"
+          ],
+          "status": 0,
+          "results": [],
+          "environment": {
+            "RUSTC_BOOTSTRAP": "1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "test-dependency-overflow",
+      "files": [
+        "double.rs",
+        "double_tests.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--crate-type",
+            "lib",
+            "--edition",
+            "2024",
+            "double.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition",
+            "2024",
+            "--test",
+            "double_tests.rs",
+            "--extern",
+            "double=libdouble.rlib"
+          ],
+          "status": 0
+        }
+      ],
+      "runs": [
+        {
+          "program": "double_tests",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              3,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "compiled-diamond",
+      "files": [
+        "compiled/provider.rs",
+        "compiled/left.rs",
+        "compiled/right.rs",
+        "compiled/client.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/provider.rs",
+            "--crate-type=lib",
+            "--emit=metadata,link",
+            "-Cmetadata=bottom"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/left.rs",
+            "--crate-type=lib",
+            "--extern",
+            "provider=libprovider.rmeta"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/provider.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/right.rs",
+            "--crate-type=lib",
+            "--extern",
+            "provider=libprovider.rlib"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/left.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/client.rs",
+            "-Ldependency=.",
+            "--extern",
+            "a=libleft.rlib",
+            "--extern",
+            "b=libright.rlib",
+            "-Copt-level=3"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/right.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/client.rs",
+            "-Ldependency=.",
+            "--extern",
+            "a=libleft.rlib",
+            "--extern",
+            "b=libright.rlib",
+            "--test",
+            "-o",
+            "client_tests"
+          ],
+          "status": 0
+        }
+      ],
+      "runs": [
+        {
+          "program": "client",
+          "status": 0
+        },
+        {
+          "program": "client_tests",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "compiled-visibility",
+      "files": [
+        "compiled/provider.rs",
+        "compiled/left.rs",
+        "compiled/private.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/provider.rs",
+            "--crate-type=lib",
+            "--emit=metadata"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/left.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--extern",
+            "provider=libprovider.rmeta"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/provider.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/private.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--extern",
+            "provider=libprovider.rmeta"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "compiled-std",
+      "files": [
+        "compiled/hosted.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/hosted.rs",
+            "-Cpanic=unwind",
+            "-o",
+            "unwinding"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/hosted.rs",
+            "-Cpanic=abort",
+            "-o",
+            "aborting"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/hosted.rs",
+            "--test",
+            "-o",
+            "test_hosted"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "unwinding",
+          "status": 0
+        },
+        {
+          "program": "aborting",
+          "status": 0
+        },
+        {
+          "program": "test_hosted",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "compiled-archive-mismatch",
+      "files": [
+        "compiled/provider.rs",
+        "compiled/left.rs",
+        "compiled/other.rs",
+        "compiled/stale.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/provider.rs",
+            "--crate-type=lib",
+            "--emit=metadata,link",
+            "-Cmetadata=bottom"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/left.rs",
+            "--crate-type=lib",
+            "--extern",
+            "provider=libprovider.rmeta"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/provider.rs"
+          ]
+        },
+        {
+          "remove": [
+            "compiled/left.rs"
+          ],
+          "args": [
+            "--edition=2024",
+            "compiled/other.rs",
+            "--crate-name=provider",
+            "--crate-type=lib",
+            "--emit=link",
+            "-Cmetadata=bottom"
+          ],
+          "status": 0
+        },
+        {
+          "remove": [
+            "compiled/other.rs"
+          ],
+          "args": [
+            "--edition=2024",
+            "compiled/stale.rs",
+            "-Ldependency=.",
+            "--extern",
+            "a=libleft.rlib"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "compiled-stale-dependent",
+      "files": [
+        "compiled/provider.rs",
+        "compiled/left.rs",
+        "compiled/other.rs",
+        "compiled/stale.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/provider.rs",
+            "--crate-type=lib",
+            "--emit=metadata,link",
+            "-Cmetadata=bottom"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/left.rs",
+            "--crate-type=lib",
+            "--extern",
+            "provider=libprovider.rmeta"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/provider.rs"
+          ]
+        },
+        {
+          "remove": [
+            "compiled/left.rs"
+          ],
+          "args": [
+            "--edition=2024",
+            "compiled/other.rs",
+            "--crate-name=provider",
+            "--crate-type=lib",
+            "--emit=metadata,link",
+            "-Cmetadata=bottom"
+          ],
+          "status": 0
+        },
+        {
+          "remove": [
+            "compiled/other.rs"
+          ],
+          "args": [
+            "--edition=2024",
+            "compiled/stale.rs",
+            "-Ldependency=.",
+            "--extern",
+            "a=libleft.rlib"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "compiled-allocators",
+      "files": [
+        "compiled/provider.rs",
+        "compiled/duplicate.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/provider.rs",
+            "--crate-type=lib",
+            "--emit=metadata,link",
+            "-Cmetadata=bottom"
+          ],
+          "status": 0
+        },
+        {
+          "remove": [
+            "compiled/provider.rs"
+          ],
+          "args": [
+            "--edition=2024",
+            "compiled/duplicate.rs",
+            "--extern",
+            "provider=libprovider.rlib"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "compiled-sections",
+      "files": [
+        "compiled/sectioned.rs",
+        "compiled/section_user.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/sectioned.rs",
+            "--crate-type=lib",
+            "-Copt-level=0"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/section_user.rs",
+            "--extern",
+            "sectioned=libsectioned.rlib",
+            "-Copt-level=0"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/sectioned.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "section_user",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-local-symbols",
+      "files": [
+        "compiled/twin.rs",
+        "compiled/use_twin.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/twin.rs",
+            "--crate-type=lib",
+            "-Cmetadata=left",
+            "--cfg",
+            "first",
+            "-o",
+            "libleft.rlib"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/twin.rs",
+            "--crate-type=lib",
+            "-Cmetadata=right",
+            "-o",
+            "libright.rlib"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_twin.rs",
+            "--extern",
+            "left=libleft.rlib",
+            "--extern",
+            "right=libright.rlib"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/twin.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_twin",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-inline-reader",
+      "files": [
+        "compiled/reader.rs",
+        "compiled/use_reader.rs",
+        "compiled/read_external.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/reader.rs",
+            "--crate-type=lib",
+            "-Copt-level=3",
+            "-Coverflow-checks=no",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_reader.rs",
+            "--extern",
+            "reader=libreader.rlib",
+            "-Copt-level=3",
+            "-Cpanic=unwind"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/reader.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/read_external.rs",
+            "--extern",
+            "reader=libreader.rlib",
+            "-Copt-level=3",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/read_external.rs",
+            "--extern",
+            "reader=libreader.rlib",
+            "-Copt-level=0",
+            "-Coverflow-checks=yes",
+            "-Cpanic=unwind",
+            "-o",
+            "read_unoptimized"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_reader",
+          "status": 0
+        },
+        {
+          "program": "read_external",
+          "status": 0
+        },
+        {
+          "program": "read_unoptimized",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-small-accessor",
+      "files": [
+        "compiled/accessor.rs",
+        "compiled/reexport_accessor.rs",
+        "compiled/use_accessor.rs",
+        "compiled/accessor_external.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/accessor.rs",
+            "--crate-type=lib",
+            "-Copt-level=3",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/reexport_accessor.rs",
+            "--crate-type=lib",
+            "--extern",
+            "accessor=libaccessor.rlib",
+            "-Copt-level=3",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_accessor.rs",
+            "-Ldependency=.",
+            "--extern",
+            "accessor=libaccessor.rlib",
+            "--extern",
+            "reexport_accessor=libreexport_accessor.rlib",
+            "-Copt-level=3",
+            "-Cpanic=unwind"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/accessor.rs",
+            "compiled/reexport_accessor.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/accessor_external.rs",
+            "--extern",
+            "accessor=libaccessor.rlib",
+            "-Copt-level=3",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/accessor_external.rs",
+            "--extern",
+            "accessor=libaccessor.rlib",
+            "-Copt-level=0",
+            "-Cpanic=unwind",
+            "-Coverflow-checks=yes",
+            "-o",
+            "accessor_unoptimized"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_accessor",
+          "status": 0
+        },
+        {
+          "program": "accessor_external",
+          "status": 0
+        },
+        {
+          "program": "accessor_unoptimized",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-generic-relays",
+      "files": [
+        "compiled/relays.rs",
+        "compiled/use_relays.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/relays.rs",
+            "--crate-type=lib",
+            "-Copt-level=0",
+            "-o",
+            "librelays0.rlib"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/relays.rs",
+            "--crate-type=lib",
+            "-Copt-level=3",
+            "-o",
+            "librelays3.rlib"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_relays.rs",
+            "--extern",
+            "relays=librelays0.rlib",
+            "-Copt-level=0",
+            "--crate-name",
+            "client0"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/relays.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_relays.rs",
+            "--extern",
+            "relays=librelays0.rlib",
+            "-Copt-level=0",
+            "--crate-name",
+            "client0",
+            "--emit=llvm-ir"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_relays.rs",
+            "--extern",
+            "relays=librelays3.rlib",
+            "-Copt-level=0",
+            "--crate-name",
+            "client3"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_relays.rs",
+            "--extern",
+            "relays=librelays3.rlib",
+            "-Copt-level=0",
+            "--crate-name",
+            "client3",
+            "--emit=llvm-ir"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "client0",
+          "status": 0
+        },
+        {
+          "program": "client3",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-boxed-receiver",
+      "files": [
+        "compiled/boxed_receiver.rs",
+        "compiled/use_boxed_receiver.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/boxed_receiver.rs",
+            "--crate-type=lib",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_boxed_receiver.rs",
+            "--extern",
+            "boxed_receiver=libboxed_receiver.rlib",
+            "-Cpanic=unwind"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/boxed_receiver.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_boxed_receiver",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-boxed-tree",
+      "files": [
+        "compiled/boxed_tree.rs",
+        "compiled/use_boxed_tree.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/boxed_tree.rs",
+            "--crate-type=lib",
+            "-Cpanic=unwind"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_boxed_tree.rs",
+            "--extern",
+            "boxed_tree=libboxed_tree.rlib",
+            "-Cpanic=unwind"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/boxed_tree.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_boxed_tree",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-tokens",
+      "files": [
+        "compiled/tokens.rs",
+        "compiled/read_tokens.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/tokens.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/read_tokens.rs",
+            "--extern",
+            "tokens=libtokens.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/tokens.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "read_tokens",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-token-method",
+      "files": [
+        "compiled/tokens.rs",
+        "compiled/add_tokens.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/tokens.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/add_tokens.rs",
+            "--extern",
+            "tokens=libtokens.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/tokens.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "add_tokens",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-token-escape",
+      "files": [
+        "compiled/tokens.rs",
+        "compiled/escape_token.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/tokens.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/escape_token.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--extern",
+            "tokens=libtokens.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 1,
+          "remove": [
+            "compiled/tokens.rs"
+          ]
+        }
+      ],
+      "installed_only": true
+    },
+    {
+      "name": "compiled-palette",
+      "files": [
+        "compiled/palette.rs",
+        "compiled/read_palette.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/palette.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/read_palette.rs",
+            "--extern",
+            "palette=libpalette.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/palette.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "read_palette",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-palette-cell",
+      "files": [
+        "compiled/palette.rs",
+        "compiled/escape_counts.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/palette.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/escape_counts.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--extern",
+            "palette=libpalette.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 1,
+          "remove": [
+            "compiled/palette.rs"
+          ]
+        }
+      ],
+      "installed_only": true
+    },
+    {
+      "name": "compiled-hidden-wrapper",
+      "files": [
+        "compiled/wrapper.rs",
+        "compiled/use_wrapper.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/wrapper.rs",
+            "--crate-type=lib"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_wrapper.rs",
+            "--extern",
+            "wrapper=libwrapper.rlib"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/wrapper.rs"
+          ]
+        }
+      ],
+      "runs": [
+        {
+          "program": "use_wrapper",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-conventions",
+      "files": [
+        "compiled/calling.rs",
+        "compiled/use_calling.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/calling.rs",
+            "--crate-type=lib",
+            "--emit=metadata"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_calling.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--extern",
+            "calling=libcalling.rmeta"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/calling.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_calling.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--extern",
+            "calling=libcalling.rmeta",
+            "--cfg=wrong"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "compiled-const-limit",
+      "files": [
+        "compiled/long_eval.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/long_eval.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--cfg=short"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/long_eval.rs",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--cfg=long",
+            "--cfg=permitted"
+          ],
+          "status": 0
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "name": "diagnostic-expansion-reject",
+      "files": [
+        "expansion/dependency.rs",
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:3:5",
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "expansion/dependency.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--cfg",
+            "reject",
+            "expansion/lib.rs",
+            "--extern",
+            "dependency=libdependency.rmeta"
+          ],
+          "remove": [
+            "expansion/dependency.rs"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "diagnostic-expansion-unresolved",
+      "files": [
+        "expansion/dependency.rs",
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:5:5",
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "expansion/dependency.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--cfg",
+            "unresolved",
+            "expansion/lib.rs",
+            "--extern",
+            "dependency=libdependency.rmeta"
+          ],
+          "remove": [
+            "expansion/dependency.rs"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "diagnostic-expansion-forward",
+      "files": [
+        "expansion/dependency.rs",
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:7:26",
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "expansion/dependency.rs"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--cfg",
+            "forward",
+            "expansion/lib.rs",
+            "--extern",
+            "dependency=libdependency.rmeta"
+          ],
+          "remove": [
+            "expansion/dependency.rs"
+          ],
+          "status": 1
+        }
+      ]
+    },
+    {
+      "name": "diagnostic-expansion-missing",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:9:27",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "missing",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-escaped",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:11:41",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "escaped",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-raw",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:13:34",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "raw",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-numbered",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:15:41",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "numbered",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-raw-index",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:17:34",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "raw_index",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-width",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:19:29",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "width",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-precision",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:21:31",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "precision",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-specifier",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:23:29",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "specifier",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-closing",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:25:28",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "closing",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-expansion-unused-argument",
+      "files": [
+        "expansion/lib.rs",
+        "expansion/first.rs",
+        "expansion/last.rs"
+      ],
+      "format": "human",
+      "position": "expansion/first.rs:27:43",
+      "args": [
+        "--edition=2024",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg",
+        "unused_argument",
+        "expansion/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "diagnostic-const-limit",
+      "base": "direct",
+      "files": [
+        "compiled/long_eval.rs"
+      ],
+      "format": "human",
+      "position": "compiled/long_eval.rs:3:5",
+      "args": [
+        "--edition=2024",
+        "compiled/long_eval.rs",
+        "--crate-type=lib",
+        "--emit=metadata",
+        "--cfg=long"
+      ],
+      "status": 1
+    },
+    {
+      "name": "type-error-human",
+      "files": [
+        "type_error.rs"
+      ],
+      "format": "human",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "type_error.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "type-error-short",
+      "files": [
+        "type_error.rs"
+      ],
+      "format": "short",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--error-format=short",
+        "type_error.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "type-error-json",
+      "files": [
+        "type_error.rs"
+      ],
+      "format": "json",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=dep-info,metadata",
+        "--error-format=json",
+        "--json=diagnostic-rendered-ansi,artifacts,future-incompat",
+        "type_error.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "feature-stable-human",
+      "files": [
+        "feature.rs"
+      ],
+      "format": "human",
+      "code": "E0554",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "feature.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "feature-stable-json",
+      "files": [
+        "feature.rs"
+      ],
+      "format": "json",
+      "code": "E0554",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--error-format=json",
+        "feature.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "module-file-json",
+      "files": [
+        "modules/lib.rs",
+        "modules/broken.rs"
+      ],
+      "format": "json",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--error-format=json",
+        "--json=diagnostic-rendered-ansi",
+        "modules/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "module-file-human",
+      "files": [
+        "modules/lib.rs",
+        "modules/broken.rs"
+      ],
+      "format": "human",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "modules/lib.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "standard-input-json",
+      "stdin": "type_error.rs",
+      "format": "json",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--error-format=json",
+        "-"
+      ],
+      "status": 1
+    },
+    {
+      "name": "program-human",
+      "files": [
+        "main_error.rs"
+      ],
+      "format": "human",
+      "args": [
+        "main_error.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "macro-expansion-json",
+      "files": [
+        "macro_error.rs"
+      ],
+      "format": "json",
+      "args": [
+        "--error-format=json",
+        "macro_error.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "unresolved-name-short",
+      "files": [
+        "unresolved.rs"
+      ],
+      "format": "short",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--error-format=short",
+        "unresolved.rs"
+      ],
+      "status": 1
+    },
+    {
+      "name": "capped-lint-warning-json",
+      "files": [
+        "overflowing.rs"
+      ],
+      "format": "json",
+      "level": "warning",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--cap-lints",
+        "warn",
+        "--error-format=json",
+        "overflowing.rs"
+      ],
+      "status": 0
+    },
+    {
+      "name": "capped-lint-warning-human",
+      "files": [
+        "overflowing.rs"
+      ],
+      "format": "human",
+      "level": "warning",
+      "args": [
+        "--crate-type",
+        "lib",
+        "--emit=metadata",
+        "--cap-lints",
+        "warn",
+        "overflowing.rs"
+      ],
+      "status": 0
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "library",
+      "path": "workspaces/library",
+      "command": [
+        "check"
+      ],
+      "status": 0,
+      "rebuilds": [
+        {
+          "touch": "alpha/src/data.txt",
+          "rebuilt": [
+            "alpha",
+            "beta"
+          ]
+        },
+        {
+          "touch": "beta/src/lib.rs",
+          "rebuilt": [
+            "beta"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "five",
+      "path": "workspaces/five",
+      "command": [
+        "build"
+      ],
+      "status": 0,
+      "programs": [
+        {
+          "name": "app",
+          "status": 0
+        }
+      ],
+      "rebuilds": [
+        {
+          "touch": "leaf/build.rs",
+          "rebuilt": [
+            "app",
+            "leaf"
+          ]
+        },
+        {
+          "touch": "hashbrown/src/lib.rs",
+          "rebuilt": [
+            "app",
+            "hashbrown"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "native",
+      "path": "workspaces/native",
+      "command": [
+        "build"
+      ],
+      "status": 0,
+      "programs": [
+        {
+          "name": "runner",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "mixed",
+      "path": "workspaces/mixed",
+      "installed_only": true,
+      "command": [
+        "build"
+      ],
+      "status": 0,
+      "programs": [
+        {
+          "name": "tool",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "tested",
+      "path": "workspaces/tested",
+      "command": [
+        "test",
+        "--lib",
+        "--bins",
+        "--tests",
+        "--no-fail-fast",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": 0,
+      "results": [
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "serde",
+      "path": "workspaces/serde",
+      "command": [
+        "build"
+      ],
+      "status": 0,
+      "registry": true,
+      "programs": [
+        {
+          "name": "app",
+          "status": 0
+        }
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "name": "dependency-type-error",
+      "workspace": "library",
+      "command": [
+        "check"
+      ],
+      "replace": {
+        "alpha/src/util.rs": "failures/util_type_error.rs"
+      },
+      "status": 101,
+      "failing": [
+        "alpha"
+      ]
+    },
+    {
+      "name": "build-script-dependency",
+      "workspace": "five",
+      "command": [
+        "build"
+      ],
+      "replace": {
+        "leaf/src/lib.rs": "failures/leaf_type_error.rs"
+      },
+      "status": 101,
+      "failing": [
+        "leaf"
+      ]
+    },
+    {
+      "name": "failing-test",
+      "workspace": "tested",
+      "command": [
+        "test",
+        "--lib",
+        "--bins",
+        "--tests",
+        "--no-fail-fast",
+        "--",
+        "--test-threads=1"
+      ],
+      "replace": {
+        "calc/tests/failing.rs": "failures/failing_test.rs"
+      },
+      "status": 101,
+      "failing": [],
+      "results": [
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ]
+    }
+  ]
+}

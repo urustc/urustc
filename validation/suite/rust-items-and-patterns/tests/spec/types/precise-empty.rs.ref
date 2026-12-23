@@ -1,0 +1,13 @@
+active [0,1,2,3,4,5,6,7]
+node 0 13 17 name "Copy"
+node 1 13 17 bound false [] 0
+node 2 18 23 precise-capture []
+node 3 8 23 trait-type true [1,2]
+node 4 24 27 literal 0
+value 0 integer 24 27 u8 1
+node 5 23 28 block Plain [] 4
+node 6 0 28 item 0
+item 0 "f" private [] [] function false false false false - [] 3 5
+node 7 0 28 crate [6]
+root 7
+eof 29

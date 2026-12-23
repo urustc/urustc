@@ -1,0 +1,4 @@
+[workspace]
+members = ["calc", "answer_derive"]
+default-members = ["calc"]
+resolver = "3"

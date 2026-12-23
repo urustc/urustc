@@ -1,0 +1,16 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11]
+node 0 8 13 name "Clone"
+node 1 7 14 bound false [] 0
+node 2 5 14 generic Type "T" - [1] -
+node 3 16 17 binding false false "x" -
+node 4 18 19 name "T"
+node 5 16 19 parameter 3 4
+node 6 22 23 name "T"
+node 7 24 25 name "x"
+node 8 24 33 method-call 7 "clone" []
+node 9 23 34 block Plain [] 8
+node 10 0 34 item 0
+item 0 "f" private [2] [] function false false false false - [5] 6 9
+node 11 0 34 crate [10]
+root 11
+eof 35

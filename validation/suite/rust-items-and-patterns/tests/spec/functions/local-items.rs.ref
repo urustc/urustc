@@ -1,0 +1,27 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]
+node 0 8 11 name "i32"
+node 1 22 25 name "i32"
+node 2 26 27 literal 0
+value 0 integer 26 27 infer 3
+node 3 14 28 item 0
+item 0 "X" private [] [] const 1 2
+node 4 34 35 binding false false "x" -
+node 5 36 39 name "i32"
+node 6 34 39 parameter 4 5
+node 7 42 45 name "i32"
+node 8 46 47 name "x"
+node 9 48 49 literal 1
+value 1 integer 48 49 infer 1
+node 10 46 49 binary + 8 9
+node 11 45 50 block Plain [] 10
+node 12 29 50 item 1
+item 1 "g" private [] [] function false false false false - [6] 7 11
+node 13 51 52 name "g"
+node 14 53 54 name "X"
+node 15 51 55 call 13 [14]
+node 16 12 57 block Plain [3,12] 15
+node 17 0 57 item 2
+item 2 "f" private [] [] function false false false false - [] 0 16
+node 18 0 57 crate [17]
+root 18
+eof 58

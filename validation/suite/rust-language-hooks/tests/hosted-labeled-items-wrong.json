@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-labeled-items/main.rs",
+  "source_sha256": "ea157f9f08376deb9e5d865aa3b0acf3a1ec06dfab3a1a7954a894b76cafa7ba",
+  "cfg": [
+    "wrong"
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustc": "error[E0308]",
+    "rustgm": "incompatible types"
+  }
+}

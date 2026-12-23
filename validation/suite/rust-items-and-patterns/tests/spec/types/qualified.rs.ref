@@ -1,0 +1,21 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12]
+node 0 8 15 item 0
+item 0 "T" private [] [] type-alias [] -
+node 1 0 16 item 1
+item 1 "A" private [] [] trait false [] [0]
+node 2 22 23 name "A"
+node 3 28 31 name "i32"
+node 4 39 41 name "u8"
+node 5 32 42 item 2
+item 2 "T" private [] [] type-alias [] 4
+node 6 17 43 item 3
+item 3 - private [] [] impl false false 2 3 [5]
+node 7 52 55 name "i32"
+node 8 59 60 name "A"
+node 9 63 64 name "T"
+node 10 51 64 qualified 7 8 9
+node 11 44 65 item 4
+item 4 "X" private [] [] type-alias [] 10
+node 12 0 65 crate [1,6,11]
+root 12
+eof 66

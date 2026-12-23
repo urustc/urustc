@@ -1,0 +1,20 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]
+node 0 9 11 name "u8"
+node 1 12 13 literal 0
+value 0 integer 12 13 infer 4
+node 2 8 14 type Array [0,1]
+node 3 16 23 name "'static"
+node 4 24 27 name "str"
+node 5 15 27 type Ref [3,4]
+node 6 35 37 name "u8"
+node 7 28 37 type PointerConst [6]
+node 8 41 44 name "i32"
+node 9 41 44 field-definition - private 8
+node 10 47 50 name "i32"
+node 11 38 50 function-type false - [] [9] 10
+node 12 7 51 type Tuple [2,5,7,11]
+node 13 0 52 item 0
+item 0 "T" private [] [] type-alias [] 12
+node 14 0 52 crate [13]
+root 14
+eof 53

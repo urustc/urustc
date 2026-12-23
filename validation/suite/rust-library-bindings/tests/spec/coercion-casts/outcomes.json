@@ -1,0 +1,368 @@
+{
+  "schema": 1,
+  "owner": "pa31",
+  "state": "Independent metadata16/native2 and candidate source16+19existing/all751PA24text/native15/harness/upstream pass. Exact ordinary output comparisons and original Vec native3repeat contract pass under18libraryskips.5private controls remain pending CI after local compile timeout; full core/alloc/std and strict qualification remain required.",
+  "original_declaration_sha256": "652d9ac9bc20b4bace3722e51e3379e72a390f94059e3609d1016bbe8c72131c",
+  "profile": {
+    "version": "1.98.0",
+    "commit": "88d9e12ae178fab0fb5cc050a94da85685d449ea",
+    "executable_sha256": "3690cc576ede140504698405d5d8fa3826aaadbe71699c6c4ed0a565d6f493e2",
+    "target": "x86_64-unknown-linux-gnu",
+    "edition": "2024",
+    "flags": [
+      "--crate-type=rlib",
+      "--emit=metadata",
+      "-Cpanic=abort",
+      "--cap-lints=allow"
+    ],
+    "environment": {
+      "RUSTC_BOOTSTRAP": "1",
+      "LC_ALL": "C"
+    }
+  },
+  "cases": [
+    {
+      "name": "generic-array",
+      "input": "generic-array.rs",
+      "profile": "source",
+      "rustc": 0,
+      "rustgm": 0,
+      "semantic_contract": "same owner; all non-tail arguments equal; generic element and const extent retained",
+      "required_rustc_diagnostic": null,
+      "native_stdout": null,
+      "source_sha256": "a4b45055a5d4c936cbbf952b1836236e1e1ea63dbb00a20b2b78dc6854e6e1ec",
+      "independent_metadata_status": 0
+    },
+    {
+      "name": "method-result",
+      "input": "method-result.rs",
+      "profile": "source",
+      "rustc": 0,
+      "rustgm": 0,
+      "semantic_contract": "cast consumes actual typed method result; does not infer eligibility from method spelling",
+      "required_rustc_diagnostic": null,
+      "native_stdout": null,
+      "source_sha256": "b375eb6ceac249078f619f3b09e9cdb66bf63e50fada4133dce2e502fb1f1b01",
+      "independent_metadata_status": 0
+    },
+    {
+      "name": "caller-bound",
+      "input": "caller-bound.rs",
+      "profile": "source",
+      "rustc": 0,
+      "rustgm": 0,
+      "semantic_contract": "ordinary selected CoerceUnsized application retains caller Unsize premise and endpoints",
+      "required_rustc_diagnostic": null,
+      "native_stdout": null,
+      "source_sha256": "74dc566a0f10fea0962e921edcf9fbc476b8fbca925c9a3f5bfbc794ecaad0c5",
+      "independent_metadata_status": 0
+    },
+    {
+      "name": "slice-once",
+      "input": "slice-once.rs",
+      "profile": "source",
+      "rustc": 0,
+      "rustgm": 0,
+      "semantic_contract": "one actual source evaluation and nominal conversion; content drops then allocation frees",
+      "required_rustc_diagnostic": null,
+      "native_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nvalue 9\n",
+      "source_sha256": "5132d65a58ff5e1a168c825f0b15ca0362ce7e8b0f7bb87a84ae9af3ed20e1b7",
+      "independent_metadata_status": 0
+    },
+    {
+      "name": "dyn",
+      "input": "dyn.rs",
+      "profile": "source",
+      "rustc": 0,
+      "rustgm": 0,
+      "semantic_contract": "already-owned source object conversion and real dynamic dispatch; content drops once",
+      "required_rustc_diagnostic": null,
+      "native_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n",
+      "source_sha256": "1fae4d561a06a7e36571f5684110823c0731597a45ae71913419a99393b5cad8",
+      "independent_metadata_status": 0
+    },
+    {
+      "name": "different-owner",
+      "input": "different-owner.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "cast cannot change nominal owner",
+      "required_rustc_diagnostic": "E0605",
+      "native_stdout": null,
+      "source_sha256": "fc85f8d17048c1abece57723d69c9aecb7c2799665723bd6e640d61c8a8e531f",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "wrong-element",
+      "input": "wrong-element.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "tail proof cannot change slice element identity",
+      "required_rustc_diagnostic": "E0605",
+      "native_stdout": null,
+      "source_sha256": "3dd2e385d1988c1265c7bc5c09194d70a64f64ad3bcc4861282b2618f9ab651c",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "reverse",
+      "input": "reverse.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "unsizing is not reversible",
+      "required_rustc_diagnostic": "E0605",
+      "native_stdout": null,
+      "source_sha256": "bf0e7787afe4ecb2b349ca0fa55988cfe1a2dd8866e9632cc5ec15302714a247",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "changed-allocator",
+      "input": "changed-allocator.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "unchanged allocator argument must remain equal",
+      "required_rustc_diagnostic": "E0605",
+      "native_stdout": null,
+      "source_sha256": "d2b5383f4798a059d14ab838ae0160682ae43efee7b9a0c5a0144a1bb8446961",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "missing-implementation",
+      "input": "missing-implementation.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "pointer-shaped data alone cannot grant a CoerceUnsized implementation",
+      "required_rustc_diagnostic": "E0605",
+      "native_stdout": null,
+      "source_sha256": "e23fbd39136e8a8be46e2a6587d622a5b82829d21726beff92313c292209799a",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "stronger-mutability",
+      "input": "stronger-mutability.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "nominal conversion cannot strengthen content pointer mutability",
+      "required_rustc_diagnostic": "E0605",
+      "native_stdout": null,
+      "source_sha256": "a52e70ec4945332126ab444e301147be4d75ed729a3a18c08ac77b6a4f4c779c",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "unimplemented-dyn",
+      "input": "unimplemented-dyn.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "object terminal still requires the source trait implementation",
+      "required_rustc_diagnostic": "E0277",
+      "native_stdout": null,
+      "source_sha256": "19b566c43515666f6c4fce04d085c0493878fe6b5b8bf3921d35d58b544a53bb",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "moved-source",
+      "input": "moved-source.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "semantic_contract": "coercion cast moves the owning source exactly once; no Copy permission",
+      "required_rustc_diagnostic": "E0382",
+      "native_stdout": null,
+      "source_sha256": "f55e110cceda1667f01c082f5c0c54a1c3a6e101e6e058f94a2944106a9c8ab6",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "drop-opponent",
+      "input": "drop-opponent.rs",
+      "profile": "source",
+      "rustc": 1,
+      "rustgm": 1,
+      "required_rustc_diagnostic": "E0509",
+      "semantic_contract": "unchanged owning-content Drop move fence",
+      "copied_from": "pa31/tests/spec/owned-boxes/move-from-drop-content.rs",
+      "source_sha256": "bfeb037a39ad09b028aabe8f0737a0165f315b6cf91a2c131b8482fcca2dcb3d",
+      "independent_metadata_status": 1
+    },
+    {
+      "name": "ordinary-reference",
+      "input": "ordinary-reference.rs",
+      "profile": "ordinary",
+      "rustc": 0,
+      "rustgm": 0,
+      "required_rustc_diagnostic": null,
+      "semantic_contract": "unchanged ordinary reference coercion cast; compare immutable before/after IR",
+      "copied_from": "pa22/tests/spec/casts/reference-unsizing/generic.rs",
+      "source_sha256": "4e29044809a0c1fa81fcdca21ba05abd9c4abcbbdf5606380dd7185a55691b79",
+      "independent_metadata_status": 0
+    },
+    {
+      "name": "ordinary-nominal",
+      "input": "ordinary-nominal.rs",
+      "profile": "ordinary",
+      "rustc": 1,
+      "rustgm": 1,
+      "required_rustc_diagnostic": "E0605",
+      "semantic_contract": "ordinary PA24 bootstrap receives no new source CoerceUnsized authority",
+      "source_sha256": "c3f63a086d08e7c22c19ea38e3851f714421f15eb895c5d0abb124f24b72f577",
+      "independent_metadata_status": 1
+    }
+  ],
+  "auxiliary": [
+    {
+      "path": "prefix.rs",
+      "source_sha256": "de8e6d839f4f1859881e986d173d18ef696fc12d52ad8fa9834e8aba79b96c86",
+      "purpose": "Byte-identical mini-core foundation reference; every complete source already includes these bytes."
+    },
+    {
+      "path": "observe.c",
+      "source_sha256": "a3d959c0f8d1b6a2c24ba5a88381ac99f737c7e37af9b6c32c59a510033247e4",
+      "purpose": "Existing host allocation/drop/free observer; no backend contract change."
+    }
+  ],
+  "independent_metadata": {
+    "receipt": "obj/parallel/continuation-20261117/box-cast-oracle-v1/records.json",
+    "receipt_sha256": "7906171abb08db1c729594eb9a18cbf347cd0b1109210f74a7945b3087db0bd9",
+    "status": "passed",
+    "cases": 16,
+    "candidate_or_native_claim": false
+  },
+  "actual_alloc": {
+    "path": "/home/user/rustgm-scratch/rustgm-pa26-work/obj/parallel/frontier3/library/alloc/src/boxed.rs",
+    "sha256": "ad1b7ab420ae7fced26fbd1ff0b8b1b603057d509f75b283d285b3d3bd0a7d0f",
+    "row": "alloc:boxed.rs\t10093\tbox_assume_init_into_vec_unsafe\tonly eligible field-less enums can be cast to integers",
+    "offset": 10093,
+    "line": 262,
+    "bytes_at_offset": "pub fn box_assume_init_into_vec_unsafe<T, const N: usize>(\n    b: Box<MaybeUnini"
+  },
+  "private_plan": [
+    "same source body and type arena retain exact selected Conversion::Nominal endpoints and paid NominalUse",
+    "reject removed terminal, changed target, different nominal owner, or forged source proof; lowering forwards only exact already-adjusted target",
+    "cast does not create scalar/pointer Rvalue::Cast for nominal aggregate; actual selected nominal use remains consumed by dispatch",
+    "retain NodeFacts80, TypeId4, Type24 and BodyValue24 exact pins; ordinary scalar/reference controls preserve existing artifacts"
+  ],
+  "retained_requirements": [
+    "Only source-profile nominal casts gain this path; both frozen ordinary controls retain their old artifacts/outcome.",
+    "Every accepted nominal cast needs the original CoerceUnsized goal, unchanged non-tail arguments, endpoint/lifetime proof and retained NominalUse.",
+    "No scalar/pointer Rvalue::Cast may stand in for a nominal aggregate conversion.",
+    "Complete original source and demanded bodies remain required; metadata acceptance alone is not artifact/native success."
+  ],
+  "qualification": {
+    "independent_metadata": {
+      "receipt": "obj/parallel/continuation-20261117/box-cast-oracle-v1/records.json",
+      "receipt_sha256": "7906171abb08db1c729594eb9a18cbf347cd0b1109210f74a7945b3087db0bd9",
+      "status": "passed",
+      "cases": 16,
+      "candidate_or_native_claim": false
+    },
+    "independent_native": {
+      "path": "/home/user/rustgm-scratch/rustgm-async-work/obj/parallel/vec-method-lookup/box-coercion-casts/independent-native2-v1/results/receipt.json",
+      "sha256": "6f36e17873614c87a7a4e67d2f4b70060ca24863f2d58dedc42aa4da65d02b2e",
+      "programs": 2,
+      "state": "passed; exactdeclaredallocation/drop/free/value stdout andempty stderr; alltoolchain/source/observer hashes verified before/after"
+    },
+    "candidate_source": {
+      "path": "obj/qualification/fast/1794926593074925387/receipt.json",
+      "sha256": "718c08a9786b87fe2d393bb841fa82e2156f265aa4908f75ceca9caa8c6219ec",
+      "state": "passed",
+      "tests": 2,
+      "new_cases": 16,
+      "existing_cases": 19,
+      "seconds": 83.52,
+      "strict_selected_clippy": true,
+      "format": true,
+      "architecture": true,
+      "course_cases": 751,
+      "source_negative_internal_cause_rejections": true
+    },
+    "candidate_native": {
+      "path": "obj/qualification/fast/1794926100560438546/receipt.json",
+      "sha256": "58bf461de96eb3b6caf1102010c7b55366c391865e81c32e3bca1fe2fb4c54d8",
+      "state": "passed",
+      "tests": 2,
+      "new_programs": 2,
+      "existing_programs": 13,
+      "seconds": 62.06,
+      "backend": "locked CPPGMv0.9.3 ABI4 text path",
+      "cleanup": "Native helper roots explicitly pruned; raw diagnostics/source/traces retained."
+    },
+    "private": {
+      "path": "obj/qualification/fast/1794926248433502030/receipt.json",
+      "sha256": "271bebf5f1d35901b3a8ec167a83aabddae773ed10c623cf107ad05f9c8f97e7",
+      "state": "PendingCI;5exactselectedcontrols never executed. Linked private harness compile exceeded227s phase/five-minute budget. No semantic or Clippy pass claimed.",
+      "new_tests": 2,
+      "existing_controls": 3
+    },
+    "integration_repairs": [
+      "Read the actual unadjusted operand NodeFacts.ty; Checker::ty returns adjusted target and caused valid casts to fail endpoint validation.",
+      "Reuse typed16-case table instead of unavailable serde_json dependency, preserving every frozen acceptance/profile column.",
+      "Source negative checks forbid internal cast endpoint/provenance errors."
+    ],
+    "ordinary_bytes": {
+      "state": "passed",
+      "receipt": {
+        "path": "/home/user/rustgm-scratch/rustgm-async-work/obj/parallel/vec-method-lookup/box-coercion-casts/ordinary-equality-v1/results/receipt.json",
+        "sha256": "e604af901544b8d1e3667d358613d8c809ac3baa8ea64a7c493474bbf7b59fc2"
+      },
+      "ordinary_reference": "status0; completeLowIR sha256d89dc1195d838107ab0555e7222fbf9240614413e1de3433f55356ceb727ba6b equals old250 bytes; empty stdout/stderr",
+      "ordinary_nominal": "status1; rawstderr sha256919bc5f1b66a65649b579629df722b6f8f35bece2c5f59d15fd73d30213ba06e equals old250 bytes; empty stdout/LowIR"
+    },
+    "actual_replay": {
+      "date": "2026-11-17",
+      "compiler_commit": "36cf4f8ec8f803f25f1cceb66f1757ece3e077b0",
+      "compiler_sha256": "0547025be3b5fcc457792889a0385b4b29972c55fbfaa6117df79b25da543c67",
+      "profile": "Original source core+alloc in one bring-up session; unqualified library profile; locked CPPGMv0.9.3 ABI4 text object path and host C link.",
+      "source_sha256": "0445365f2344bf64a745aaa30334e218a382a02b3c98d177360b4af678711ceb",
+      "stdout_sha256": "65e3d11f65850682b3f487dcc99368d99555677ff59334e750a443d81a1b0d5d",
+      "stdout_bytes": 1494,
+      "frontend_status": 0,
+      "object_status": 0,
+      "link_status": 0,
+      "native_status": 0,
+      "native_repeats": 3,
+      "native_stderr": "",
+      "fresh_empty_directories": true,
+      "native_environment": {},
+      "app_blockers": 0,
+      "app_unproven": 0,
+      "library_inputs_unchanged": 801,
+      "library_skip_rows": 18,
+      "core_skip_rows": 0,
+      "app_skip_rows": 0,
+      "skip_sha256": "49621bc8096ebbcad0a11d6c6799451ba0be5b9f9de3b80bfd2c9442c261830e",
+      "removed_from_original20": [
+        "alloc:boxed.rs:10093 box_assume_init_into_vec_unsafe",
+        "alloc:str.rs:5886 join_generic_copy"
+      ],
+      "original20_sha256": "f165596bb7460b385cb0d3198058fc5bfa1c3f38422ab0145c773a2ac6203302",
+      "skip_history": "Original20 and Box-only19 lists preserved unchanged.19 compiled/linked but native aborted.18 additionally removes an obsolete join skip and matches the complete native contract. No added rows or rewritten original sources.",
+      "intentional_final_heap": "1block/4bytes live, from Vec::leak; exact unchanged golden",
+      "frontend_receipt": {
+        "path": "/home/user/rustgm-scratch/rustgm-async-work/obj/parallel/vec-method-lookup/box-coercion-casts/full-vec-derived18-v1/results/receipt.json",
+        "sha256": "3cdc6d0f54c9999776effb9d0f59aa48b14d84ad7366ad399edc4fc949fc07b3"
+      },
+      "native_repeat_receipt": {
+        "path": "/home/user/rustgm-scratch/rustgm-async-work/obj/parallel/vec-method-lookup/box-coercion-casts/vec-repeat3-from-lowir-v1/results/receipt.json",
+        "sha256": "45f295e9443bde0686d7065987cd1c3db9bb0a7dd5a137d5a10763967dae8830"
+      },
+      "recovered_elf_sha256": "53911b156f5d200644c6a6ec6ed91b4ec38f6bf12c3a797b46f3dff0e3ed267f",
+      "native_recovery": "Successful frontend/object/link/native observation produced retained immutable LowIR. After normal ELF cleanup, the pinned backend rebuilt one byte-identical ELF from that LowIR for the three declared fresh native runs; no new Rust frontend or oracle invocation.",
+      "remaining": "Other M2 consumers, full core/alloc/std artifacts and strict/no-skips qualification remain required; PA33 remains planned."
+    },
+    "harness_upstream": {
+      "log": "obj/parallel/continuation-20261117/box-coercion-harness.log",
+      "sha256": "7e90ede58b7d8484ccdadb7970974c95c3dfeee64db94c326adb876eb412c41a",
+      "state": "passed",
+      "maintainer_roots": 528,
+      "maintainer_binaries": 13,
+      "script_tests": 376,
+      "upstream_fixtures": 128,
+      "reference_files": 126
+    }
+  }
+}

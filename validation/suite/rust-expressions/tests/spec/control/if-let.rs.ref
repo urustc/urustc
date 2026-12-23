@@ -1,0 +1,16 @@
+node 0 7 11 name "Some"
+node 1 12 13 binding false false "x" -
+node 2 7 14 pattern Variant 0 [1]
+node 3 17 21 name "Some"
+node 4 22 23 literal 0
+value 0 integer 22 23 infer 3
+node 5 17 24 call 3 [4]
+node 6 3 24 let-condition 2 5
+node 7 27 28 name "x"
+node 8 25 30 block Plain [] 7
+node 9 38 39 literal 1
+value 1 integer 38 39 infer 0
+node 10 36 41 block Plain [] 9
+node 11 0 41 if 6 8 10
+root 11
+eof 42

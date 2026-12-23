@@ -1,0 +1,14 @@
+node 0 6 7 binding false false "x" -
+node 1 10 11 literal 0
+value 0 integer 10 11 infer 3
+node 2 2 12 let 0 - 1 -
+node 3 13 18 name "Point"
+node 4 21 22 name "x"
+node 5 21 22 field-init "x" 4
+node 6 27 28 literal 1
+value 1 integer 27 28 infer 4
+node 7 24 28 field-init "y" 6
+node 8 13 30 struct 3 [5,7] -
+node 9 0 32 block Plain [2] 8
+root 9
+eof 33

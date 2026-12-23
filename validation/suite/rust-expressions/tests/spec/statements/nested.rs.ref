@@ -1,0 +1,16 @@
+node 0 6 7 binding false false "x" -
+node 1 16 17 binding false false "y" -
+node 2 20 21 literal 0
+value 0 integer 20 21 infer 2
+node 3 12 22 let 1 - 2 -
+node 4 23 24 name "y"
+node 5 27 28 literal 1
+value 1 integer 27 28 infer 1
+node 6 23 28 binary + 4 5
+node 7 10 30 block Plain [3] 6
+node 8 2 31 let 0 - 7 -
+node 9 34 35 name "x"
+node 10 32 37 block Plain [] 9
+node 11 0 39 block Plain [8] 10
+root 11
+eof 40

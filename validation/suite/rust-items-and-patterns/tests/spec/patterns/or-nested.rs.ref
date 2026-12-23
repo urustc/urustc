@@ -1,0 +1,30 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]
+node 0 5 6 binding false false "x" -
+node 1 7 13 name "Option"
+node 2 14 17 name "i32"
+node 3 7 18 applied 1 [2] -
+node 4 7 18 path false [3]
+node 5 5 18 parameter 0 4
+node 6 21 24 name "i32"
+node 7 31 32 name "x"
+node 8 33 37 name "Some"
+node 9 38 39 literal 0
+value 0 integer 38 39 infer 1
+node 10 40 41 literal 1
+value 1 integer 40 41 infer 2
+node 11 38 41 pattern Or - [9,10]
+node 12 33 42 pattern Variant 8 [11]
+node 13 44 45 literal 2
+value 2 integer 44 45 infer 3
+node 14 33 45 arm 12 - 13
+node 15 46 47 wildcard
+node 16 49 50 literal 3
+value 3 integer 49 50 infer 0
+node 17 46 50 arm 15 - 16
+node 18 25 51 match 7 [14,17]
+node 19 24 52 block Plain [] 18
+node 20 0 52 item 0
+item 0 "f" private [] [] function false false false false - [5] 6 19
+node 21 0 52 crate [20]
+root 21
+eof 53

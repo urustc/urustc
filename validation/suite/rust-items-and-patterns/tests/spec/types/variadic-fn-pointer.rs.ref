@@ -1,0 +1,13 @@
+active [0,1,2,3,4,5,6,7]
+node 0 21 24 literal 0
+value 0 string 21 24 1 "C"
+node 1 28 31 name "i32"
+node 2 28 31 field-definition - private 1
+node 3 32 35 variadic
+node 4 38 41 name "i32"
+node 5 7 41 function-type true 0 [] [2,3] 4
+node 6 0 42 item 0
+item 0 "F" private [] [] type-alias [] 5
+node 7 0 42 crate [6]
+root 7
+eof 43

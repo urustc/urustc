@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-operator-hooks/main.rs",
+  "source_sha256": "a8551fefb4e116292d379b6caab47fde21df63c11e682ec0ac541f225c4240db",
+  "stdout": "42 77 6 96\n"
+}

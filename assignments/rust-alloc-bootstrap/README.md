@@ -1,0 +1,69 @@
+# Allocator and alloc bootstrap
+
+[Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-alloc-bootstrap/tests/) · [Consumers contract](../../validation/suite/rust-alloc-bootstrap/tests/suite.json)
+
+> This lesson also requires consumers. The original RustGM commands describe the required checks. See the course guide for runner availability.
+
+Run `make validation FEATURES=rust-alloc-bootstrap` to grade the original Rust 1.98.0 `alloc` crate in
+strict mode (zero bring-up records) across all 14 `no_std` consumers
+(`validation/suite/rust-alloc-bootstrap/tests/alloc-consumer-outcomes.json`), including leak-tracking
+`#[global_allocator]` verification and deterministic LowIR reproducibility.
+A separate case compiles a program that links `alloc` without a provider
+and checks that compilation fails before native linking.
+
+Build the original Rust 1.98.0 `alloc` crate against the
+[`core` artifact from rust-core-bootstrap](../rust-core-bootstrap/README.md). Use the same pinned source
+revision and target configuration. Compile every selected target Rust
+dependency with RustGM.
+
+Compare [the constant destruction cases](../../validation/suite/rust-alloc-bootstrap/tests/spec/const-destruction/cases.json)
+using the original `alloc`. A constant function can return its vector.
+Dropping the vector at the function exit requires permission in the client.
+Repeat inside a generic inline constant with and without `forget`.
+
+## Allocator boundary
+
+Connect the library to an explicitly selected native allocator provider.
+Implement the compiler's allocator hooks and check size, alignment, allocation,
+zeroed allocation, reallocation, deallocation, and allocation failure.
+Preserve ownership through allocation and cleanup.
+
+Record `#![needs_allocator]` on the crate that declares it. Allow later crates
+in the graph to supply a `#[global_allocator]` or the default library allocator.
+When the final program still needs an allocator and has neither provider,
+return exit 1 with a diagnostic containing `no global memory allocator found`.
+The negative case must reach this check while compiling the original `alloc`
+sources.
+
+Use [rust-ffi](../rust-ffi/README.md) to validate the native ABI at the provider
+boundary. The pinned source requires compiler-generated `__rust_*` shims
+with Rust ABI, typed `Alignment` and `NonNull` arguments, and an
+out-of-memory handler. Keep this interface distinct from the provider's C
+functions. Container algorithms, methods, and trait implementations come
+from the original library source.
+
+## Tool surface
+
+Produce `alloc` metadata and native objects with the same crate-build
+interfaces as rust-core-bootstrap. Link complete consumers with the built `core` and
+`alloc` objects and the declared allocator provider.
+
+## Check your implementation
+
+Run consumers of the original `Box`, `Vec`, `String`, and collections.
+Exercise growth, zero-sized elements, iteration, moved values, destruction,
+and allocation failure. In [caller-lifetime-collect](../../validation/suite/rust-alloc-bootstrap/tests/spec/alloc-consumers/caller-lifetime-collect.rs),
+the annotated vector supplies the type argument of a constructor inside
+`map`. The constructed value borrows the caller's evaluator across calls
+of the closure. Its lifetime must remain distinct from any borrow of the
+current element.
+
+The `Box` consumer implements `IntoIterator` for
+`Box<Values<T>>`, as indexmap does for its boxed slice. Like `Pin`, `Box` is
+fundamental, so alloc's `Iterator for Box<I, A>` can apply only if this
+crate makes `Values<T>` an `Iterator`. The implementation does not overlap
+core's `impl<I: Iterator> IntoIterator for I`. Complete the full library
+build and execute the linked consumers. Then run the allocation-dependent
+graph in [rust-upstream-crates](../rust-upstream-crates/README.md).
+
+Adapted from the RustGM handout under Apache-2.0. Copyright 2026 The RustGM Authors.

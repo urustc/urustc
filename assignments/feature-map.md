@@ -91,7 +91,52 @@ For example, [aarch64](../validation/suite/aarch64/) covers both Linux and Apple
 
 | Feature | Origin | Coverage |
 | --- | --- | --- |
-| [rust-tokens](../validation/suite/rust-tokens/) | [RustGM PA1](rust-tokens/README.md) | Rust 2024 source normalization, token boundaries, byte spans and diagnostics |
+| [rust-tokens](../validation/suite/rust-tokens/) | [RustGM PA1](rust-tokens/course.md) | Rust 2024 source normalization, token boundaries, byte spans and diagnostics |
+| [rust-literals](../validation/suite/rust-literals/) | [RustGM PA2](rust-literals/README.md) | Literals |
+| [rust-token-trees](../validation/suite/rust-token-trees/) | [RustGM PA3](rust-token-trees/README.md) | Token trees and attributes |
+| [rust-expressions](../validation/suite/rust-expressions/) | [RustGM PA4](rust-expressions/README.md) | Expressions and statements |
+| [rust-items-and-patterns](../validation/suite/rust-items-and-patterns/) | [RustGM PA5](rust-items-and-patterns/README.md) | Items types and patterns |
+| [rust-name-resolution](../validation/suite/rust-name-resolution/) | [RustGM PA6](rust-name-resolution/README.md) | Modules and names |
+| [rust-macro-matching](../validation/suite/rust-macro-matching/) | [RustGM PA7](rust-macro-matching/README.md) | Macro matching |
+| [rust-macro-expansion](../validation/suite/rust-macro-expansion/) | [RustGM PA8](rust-macro-expansion/README.md) | Expansion and hygiene |
+| [rust-type-inference](../validation/suite/rust-type-inference/) | [RustGM PA9](rust-type-inference/README.md) | Types and inference |
+| [rust-typed-bodies](../validation/suite/rust-typed-bodies/) | [RustGM PA10](rust-typed-bodies/README.md) | Typed bodies |
+| [rust-procedural-lowering](../validation/suite/rust-procedural-lowering/) | [RustGM PA11](rust-procedural-lowering/README.md) | Procedural LowIR |
+| [rust-aggregate-layout](../validation/suite/rust-aggregate-layout/) | [RustGM PA12](rust-aggregate-layout/README.md) | Aggregates and layout |
+| [rust-pattern-matching](../validation/suite/rust-pattern-matching/) | [RustGM PA13](rust-pattern-matching/README.md) | Pattern semantics |
+| [rust-moves](../validation/suite/rust-moves/) | [RustGM PA14](rust-moves/README.md) | Moves and initialization |
+| [rust-lifetimes](../validation/suite/rust-lifetimes/) | [RustGM PA15](rust-lifetimes/README.md) | Lifetime contracts |
+| [rust-borrow-checking](../validation/suite/rust-borrow-checking/) | [RustGM PA16](rust-borrow-checking/README.md) | Borrow checking |
+| [rust-drop](../validation/suite/rust-drop/) | [RustGM PA17](rust-drop/README.md) | Destruction |
+| [rust-generics](../validation/suite/rust-generics/) | [RustGM PA18](rust-generics/README.md) | Generics |
+| [rust-traits](../validation/suite/rust-traits/) | [RustGM PA19](rust-traits/README.md) | Traits and methods |
+| [rust-trait-solving](../validation/suite/rust-trait-solving/) | [RustGM PA20](rust-trait-solving/README.md) | Trait solving |
+| [rust-generic-bounds](../validation/suite/rust-generic-bounds/) | [RustGM PA21](rust-generic-bounds/README.md) | Advanced generic relationships |
+| [rust-unsized-types](../validation/suite/rust-unsized-types/) | [RustGM PA22](rust-unsized-types/README.md) | Unsized types |
+| [rust-trait-objects](../validation/suite/rust-trait-objects/) | [RustGM PA23](rust-trait-objects/README.md) | Trait objects |
+| [rust-closures](../validation/suite/rust-closures/) | [RustGM PA24](rust-closures/README.md) | Closures |
+| [rust-constant-evaluation](../validation/suite/rust-constant-evaluation/) | [RustGM PA25](rust-constant-evaluation/README.md) | Constant evaluation |
+| [rust-language-hooks](../validation/suite/rust-language-hooks/) | [RustGM PA26](rust-language-hooks/README.md) | Language and library hooks |
+| [rust-unsafe-semantics](../validation/suite/rust-unsafe-semantics/) | [RustGM PA27](rust-unsafe-semantics/README.md) | Unsafe language |
+| [rust-intrinsics-and-atomics](../validation/suite/rust-intrinsics-and-atomics/) | [RustGM PA28](rust-intrinsics-and-atomics/README.md) | Intrinsics and atomics |
+| [rust-crate-metadata](../validation/suite/rust-crate-metadata/) | [RustGM PA29](rust-crate-metadata/README.md) | Crates and metadata |
+| [rust-ffi](../validation/suite/rust-ffi/) | [RustGM PA30](rust-ffi/README.md) | Foreign interfaces |
+| [rust-library-bindings](../validation/suite/rust-library-bindings/) | [RustGM PA31](rust-library-bindings/README.md) | Compiler/library bindings |
+| [rust-core-bootstrap](../validation/suite/rust-core-bootstrap/) | [RustGM PA32](rust-core-bootstrap/README.md) | Pinned core bootstrap |
+| [rust-alloc-bootstrap](../validation/suite/rust-alloc-bootstrap/) | [RustGM PA33](rust-alloc-bootstrap/README.md) | Allocator and alloc bootstrap |
+| [rust-crate-builds](../validation/suite/rust-crate-builds/) | [RustGM PA34](rust-crate-builds/README.md) | Edition and crate build integration |
+| [rust-std-bootstrap](../validation/suite/rust-std-bootstrap/) | [RustGM PA35](rust-std-bootstrap/README.md) | Std and platform bootstrap |
+| [rust-build-scripts](../validation/suite/rust-build-scripts/) | [RustGM PA36](rust-build-scripts/README.md) | Build scripts |
+| [rust-upstream-crates](../validation/suite/rust-upstream-crates/) | [RustGM PA37](rust-upstream-crates/README.md) | Upstream crate acceptance |
+| [rust-proc-macro-host](../validation/suite/rust-proc-macro-host/) | [RustGM PA38](rust-proc-macro-host/README.md) | Procedural macro hosts |
+| [rust-derive-and-attributes](../validation/suite/rust-derive-and-attributes/) | [RustGM PA39](rust-derive-and-attributes/README.md) | Derive and attribute macros |
+| [rust-panic-unwinding](../validation/suite/rust-panic-unwinding/) | [RustGM PA40](rust-panic-unwinding/README.md) | Panic and unwinding |
+| [rust-editions](../validation/suite/rust-editions/) | [RustGM PA41](rust-editions/README.md) | Edition and attribute closure |
+| [rust-target-features](../validation/suite/rust-target-features/) | [RustGM PA42](rust-target-features/README.md) | Target-specific closure |
+| [rust-async-lowering](../validation/suite/rust-async-lowering/) | [RustGM PA43](rust-async-lowering/README.md) | Async lowering |
+| [rust-async-ownership](../validation/suite/rust-async-ownership/) | [RustGM PA44](rust-async-ownership/README.md) | Async ownership |
+| [rust-cargo-builds](../validation/suite/rust-cargo-builds/) | [RustGM PA45](rust-cargo-builds/README.md) | Cargo builds |
+| [rust-frontend-acceptance](../validation/suite/rust-frontend-acceptance/) | [RustGM PA46](rust-frontend-acceptance/README.md) | Frontend acceptance and self-hosting |
 
 <!-- features:end -->
 

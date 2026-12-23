@@ -1,0 +1,25 @@
+configured 8 false
+attribute-effect 8 0 0 root cfg=false
+active [0,1,2,3,4,9,10,11,12,13,14,15]
+node 0 11 14 name "i32"
+node 1 9 14 field-definition "x" private 0
+node 2 0 15 item 0
+item 0 "S" private [] [] struct Record [1]
+node 3 27 28 wildcard
+node 4 29 30 name "S"
+node 5 53 60 name "unknown"
+node 6 53 62 call 5 []
+node 7 45 62 field-init "missing" 6
+node 8 31 62 attributed 0 1 7
+node 9 65 66 literal 0
+value 0 integer 65 66 infer 1
+node 10 63 66 field-init "x" 9
+node 11 29 67 struct 4 [8,10] -
+node 12 23 68 let 3 - 11 -
+node 13 22 69 block Plain [12] -
+node 14 16 69 item 1
+item 1 "f" private [] [] function false false false false - [] - 13
+node 15 0 69 crate [2,14]
+attribute-capture 0 outer 31 44 "#[cfg(false)]"
+root 15
+eof 70

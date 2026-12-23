@@ -1,0 +1,22 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+node 0 7 9 name "Fn"
+node 1 10 13 name "i32"
+node 2 16 19 name "i32"
+node 3 7 19 applied 0 [1] 2
+node 4 7 19 path false [3]
+node 5 7 19 bound false [] 4
+node 6 5 19 generic Type "F" - [5] -
+node 7 21 22 binding false false "g" -
+node 8 23 24 name "F"
+node 9 21 24 parameter 7 8
+node 10 27 30 name "i32"
+node 11 31 32 name "g"
+node 12 33 34 literal 0
+value 0 integer 33 34 infer 2
+node 13 31 35 call 11 [12]
+node 14 30 36 block Plain [] 13
+node 15 0 36 item 0
+item 0 "f" private [6] [] function false false false false - [9] 10 14
+node 16 0 36 crate [15]
+root 16
+eof 37

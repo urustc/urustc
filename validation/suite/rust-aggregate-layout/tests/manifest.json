@@ -1,0 +1,2427 @@
+{
+  "schema": 1,
+  "mode": "--emit-lowir",
+  "additional_modes": [
+    "--emit-layouts"
+  ],
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "panic": "abort",
+  "overflow_checks": true,
+  "debug_assertions": false,
+  "cases": [
+    {
+      "path": "tests/spec/representation/aligned.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.representation"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/array-repeat.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/assignment.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/enum-array.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/enum-payload.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/function-pointer.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/nested-arrays.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/representation/packed.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.representation"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/repeat-zero-one.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/snapshot.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-c.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-constant.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-cross-constant.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-fieldless.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-forward-constant.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-i8.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-lazy-constant.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-u128.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/tag-zst.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/tuple.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/update.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/zero-sized.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/zst-effects.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/aggregate-branch.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/aggregate-initialization.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/transparent-result.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/field-temporary.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/tuple-assignment.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/array-call-snapshots.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/array-index-order.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/wildcard-place.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/array-wide-values.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/array-function-pointers.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/update-retains-copy-fields.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/unicode-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/macro-constructor.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/cfg-fields.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/self-discriminants.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/aggregates/zero-inhabited-array.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/read.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/wildcard.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/maximum-index.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/zero-sized.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/empty.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/huge-zst.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/bounds/nested.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.bounds"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/reject/missing-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/duplicate-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/unknown-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/field-type.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/field-private.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/private-update.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/tuple-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/record-tuple-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/tuple-named-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/constructor-arity.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/record-called.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/unit-called.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/array-element-types.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/array-length-mismatch.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/array-index-type.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/index-tuple.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/duplicate-declaration-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/recursive-struct.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/recursive-mutual.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/recursive-zero-array.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/unsized-field.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/transparent-multiple.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/packed-aligned.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/packed-transitive-align.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/align-not-power-two.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/align-too-large.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/conflicting-repr.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/integer-repr-struct.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/empty-c-enum.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-duplicate.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-implicit-overflow.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-arithmetic-overflow.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-division-overflow.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-negative-shift.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-cycle.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-constant-cycle.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-suffix.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-data-explicit.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-data-cast.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-empty-nonunit-cast.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-float-cast.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-nonconst-call.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/enum-dead-nonconst-call.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/array-mismatched-function-items.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/layout/c-record.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "C",
+          "rust_type": "C",
+          "size": 24,
+          "align": 8,
+          "offsets": [
+            0,
+            8,
+            16
+          ],
+          "field_names": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/packed.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "P",
+          "rust_type": "P",
+          "size": 12,
+          "align": 2,
+          "offsets": [
+            0,
+            2,
+            10
+          ],
+          "field_names": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/aligned-zst.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Z",
+          "rust_type": "Z",
+          "size": 0,
+          "align": 32,
+          "offsets": [],
+          "field_names": []
+        },
+        {
+          "name": "C",
+          "rust_type": "C",
+          "size": 64,
+          "align": 32,
+          "offsets": [
+            0,
+            32,
+            32
+          ],
+          "field_names": [
+            "a",
+            "z",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/transparent.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "T",
+          "rust_type": "T",
+          "size": 8,
+          "align": 8,
+          "offsets": [
+            0,
+            0,
+            0
+          ],
+          "field_names": [
+            "0",
+            "1",
+            "2"
+          ],
+          "rustc_offsets": false,
+          "reason": "Transparent representation guarantees size/alignment; RustGM places the ancillary zero-sized fields at offset zero."
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/array-stride.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "C",
+          "rust_type": "C",
+          "size": 16,
+          "align": 8,
+          "offsets": [
+            0,
+            8
+          ],
+          "field_names": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "A",
+          "rust_type": "A",
+          "size": 48,
+          "align": 8
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/huge-zst.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Z",
+          "rust_type": "Z",
+          "size": 0,
+          "align": 16,
+          "offsets": [],
+          "field_names": []
+        },
+        {
+          "name": "A",
+          "rust_type": "A",
+          "size": 0,
+          "align": 16
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/uninhabited.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Void",
+          "rust_type": "Void",
+          "size": 0,
+          "align": 1
+        },
+        {
+          "name": "Empty",
+          "rust_type": "Empty",
+          "size": 0,
+          "align": 1
+        },
+        {
+          "name": "S",
+          "rust_type": "S",
+          "size": 0,
+          "align": 1,
+          "offsets": [
+            0
+          ],
+          "field_names": [
+            "0"
+          ],
+          "rustc_layout": false,
+          "reason": "RustGM fixes source-order layout where Rust deliberately leaves field layout unspecified."
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/recursive-pointer.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Node",
+          "rust_type": "Node",
+          "size": 16,
+          "align": 8,
+          "offsets": [
+            0,
+            8
+          ],
+          "field_names": [
+            "value",
+            "next"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/enum-tags.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Byte",
+          "rust_type": "Byte",
+          "size": 1,
+          "align": 1
+        },
+        {
+          "name": "Wide",
+          "rust_type": "Wide",
+          "size": 16,
+          "align": 16
+        },
+        {
+          "name": "Large",
+          "rust_type": "Large",
+          "size": 8,
+          "align": 8
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/enum-payload.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "CE",
+          "rust_type": "CE",
+          "size": 32,
+          "align": 16
+        },
+        {
+          "name": "IE",
+          "rust_type": "IE",
+          "size": 32,
+          "align": 16
+        },
+        {
+          "name": "CIE",
+          "rust_type": "CIE",
+          "size": 32,
+          "align": 16
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/source-order.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "S",
+          "rust_type": "S",
+          "size": 24,
+          "align": 8,
+          "offsets": [
+            0,
+            8,
+            16
+          ],
+          "field_names": [],
+          "rustc_layout": false,
+          "reason": "RustGM fixes source-order layout where Rust deliberately leaves field layout unspecified."
+        },
+        {
+          "name": "T",
+          "rust_type": "T",
+          "size": 24,
+          "align": 8,
+          "offsets": [
+            0,
+            8,
+            16
+          ],
+          "field_names": [],
+          "rustc_layout": false,
+          "reason": "RustGM fixes source-order layout where Rust deliberately leaves field layout unspecified."
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/configured-fields.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "C",
+          "rust_type": "C",
+          "size": 8,
+          "align": 4,
+          "offsets": [
+            0,
+            4
+          ],
+          "field_names": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/packages/modules/main.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.packages"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/packages/modules/items.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/arrays/empty-array-index.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/empty-field-index.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "panic"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/array-function-items.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/enums/reject-qualified-record-variant.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/enums/qualified-variants.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.enums"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/privacy/private-return.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/privacy/private-nested-signature.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/privacy/public-erased-function.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.aggregates"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/must-use/struct-discard-deny.rs",
+      "source_sha256": "f8ceb52ef9eb4382e6529f4a0a6bb8573a09c9f3ac0d2e7fd5bd4453f14cfa53",
+      "exit_status": 1,
+      "features": [
+        "pa12.attribute-contracts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/attribute_contracts.rs"
+    },
+    {
+      "path": "tests/spec/must-use/struct-explicit-let.rs",
+      "source_sha256": "b232050d80d6cdc990ee5a15a16320526526fcf06d7a3892301e935909a350bf",
+      "exit_status": 0,
+      "features": [
+        "pa12.attribute-contracts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/attribute_contracts.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/must-use/enum-discard-deny.rs",
+      "source_sha256": "bbfe5f706d4c67d8ca5deda6161b93514fb9c4c86140e55b118f432dc9132c8d",
+      "exit_status": 1,
+      "features": [
+        "pa12.attribute-contracts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/attribute_contracts.rs"
+    },
+    {
+      "path": "tests/spec/must-use/enum-explicit-let.rs",
+      "source_sha256": "2bc50aa02da3dbecfd01239de65832221b828b6c26d3f080f6ba1ed65cca4257",
+      "exit_status": 0,
+      "features": [
+        "pa12.attribute-contracts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/attribute_contracts.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/must-use/nominal-tuple-discard.rs",
+      "source_sha256": "00ec92def04b61a710b0cf2160c2d8cf2de971e0a504e6fddff5974ebe175fa3",
+      "exit_status": 1,
+      "features": [
+        "pa12.attribute-contracts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/attribute_contracts.rs"
+    },
+    {
+      "path": "tests/spec/must-use/nominal-empty-array-discard.rs",
+      "source_sha256": "7e3d1489d1194a56064ea390013f9bc646f36594953f515087d7af760ae3eb54",
+      "exit_status": 0,
+      "features": [
+        "pa12.attribute-contracts"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/attribute_contracts.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/unit-tuple-dereference.rs",
+      "source_sha256": "b2da358fdd5aeaa6e3df128c5a5baf5b6d45a2ae8f605af2a13640d97c128ae0",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/unit-array-dereference.rs",
+      "source_sha256": "ea43514038bdc157be26a9c5c32213655f0c6ffaa3fd95c91a1a9c8f21fb7c0d",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/marked-empty-enum.rs",
+      "source_sha256": "3fe08780c886870a28bfb510da50aaf4e2c5e3aee5a989ef1eeb0d401507806e",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/marked-public-empty-field.rs",
+      "source_sha256": "07bf600c318b896f557762af951a630088f112e88bd046e30cc4f1620dba1d4c",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/marked-private-empty-field-caller.rs",
+      "source_sha256": "5ccd9431531f73d9208c0d2f7c0e0166e08ff090a0a0f1042a367a33f0e42edf",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "warnings": [
+        "unused_must_use"
+      ],
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/marked-private-empty-field-owner.rs",
+      "source_sha256": "b1c73991da29c7ebad6e3bde3d5a98fd6f36934df83bdf1a9795637895fbe553",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/tuple-repeated-marked-type.rs",
+      "source_sha256": "dd0e078aa70f191898d07ce53e5e58ea6ec6f527f4f6688d1b0f942c00da389b",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "warnings": [
+        "unused_must_use"
+      ],
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/function-and-result-both-marked.rs",
+      "source_sha256": "19c20993aaf7d57b632c58a4414331c0ddcc34e690d7b9e3953eaca19952e77f",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "warnings": [
+        "unused_must_use"
+      ],
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/discard-domains/marked-array-one-warning.rs",
+      "source_sha256": "e2147a3353ff848725c05a1b8d6d9038f2ec7bf2fc748453b6199ce2a13be563",
+      "exit_status": 0,
+      "features": [
+        "pa12.discard-domains"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "maintainer_origin": "dev/tests/discarded_domains.rs",
+      "warnings": [
+        "unused_must_use"
+      ],
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/direct.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Scratch",
+          "rust_type": "Scratch",
+          "size": 64,
+          "align": 64,
+          "offsets": [
+            0,
+            2
+          ],
+          "field_names": [
+            "first",
+            "next"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/forward.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Field",
+          "rust_type": "Field",
+          "size": 10,
+          "align": 2,
+          "offsets": [
+            0,
+            2
+          ],
+          "field_names": [
+            "first",
+            "next"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/attr-meta.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Block",
+          "rust_type": "Block",
+          "size": 16,
+          "align": 16,
+          "offsets": [
+            0
+          ],
+          "field_names": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/attr-cfg.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Marker",
+          "rust_type": "Marker",
+          "size": 0,
+          "align": 128,
+          "offsets": [],
+          "field_names": []
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/attr-expr.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Scratch",
+          "rust_type": "Scratch",
+          "size": 64,
+          "align": 64,
+          "offsets": [
+            0
+          ],
+          "field_names": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/attr-legacy.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts",
+      "layout_checks": [
+        {
+          "name": "Scratch",
+          "rust_type": "Scratch",
+          "size": 64,
+          "align": 64,
+          "offsets": [
+            0
+          ],
+          "field_names": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-large.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-negative.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-odd.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-packed.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-string.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-suffix.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-zero.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-expr.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/layout/macro-alignment/invalid-group.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.layout"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "mode": "--emit-layouts"
+    },
+    {
+      "path": "tests/spec/arrays/array-identity-cast.rs",
+      "exit_status": 0,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/reject/array-cast-element.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/reject/array-cast-length.rs",
+      "exit_status": 1,
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/representation/float-saturate.rs",
+      "source_sha256": "4a65bb8e909fa43e592b8e3d49a3534ccf193c0943276371dbb2ea52e4427aea",
+      "exit_status": 0,
+      "input": "file",
+      "features": [
+        "pa12.representation"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj",
+        "default_lints": true
+      },
+      "native": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arithmetic/wrapping.rs",
+      "exit_status": 0,
+      "overflow_checks": false,
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/arrays/inferred-count.rs",
+      "source_sha256": "ceb0f02966dc9aed704f9ff9fc4a14d0cdfc6f225d000f308a2ca7283e8f42b0",
+      "exit_status": 0,
+      "input": "file",
+      "features": [
+        "pa12.arrays"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/reject/inferred-count.rs",
+      "source_sha256": "78a3f4dc87a4fb4f1bddf3cf7a9cfc8a65104acf02d9e385a5f5928a52ee54e7",
+      "exit_status": 1,
+      "input": "file",
+      "features": [
+        "pa12.reject"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      }
+    }
+  ]
+}

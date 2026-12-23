@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "kind": "consumers",
+  "stage": "pa33",
+  "requires_rust_src": true,
+  "requires_upstream_crates": false,
+  "groups": [
+    {
+      "unit": "alloc-artifact",
+      "strategy": "whole-graph-alloc",
+      "outcomes": "tests/alloc-consumer-outcomes.json",
+      "programs_dir": "tests/spec/alloc-consumers",
+      "reproducibility_case": "vec"
+    },
+    {
+      "unit": "allocator-selection",
+      "strategy": "whole-graph-alloc",
+      "outcomes": "tests/spec/allocator-required/cases.json",
+      "programs_dir": "tests/spec/allocator-required"
+    },
+    {
+      "unit": "method-stability",
+      "strategy": "whole-graph-alloc",
+      "outcomes": "tests/spec/unstable-methods/cases.json",
+      "programs_dir": "tests/spec/unstable-methods"
+    },
+    {
+      "unit": "trait-argument-regions",
+      "strategy": "whole-graph-alloc",
+      "outcomes": "tests/spec/trait-argument-regions/cases.json",
+      "programs_dir": "tests/spec/trait-argument-regions"
+    },
+    {
+      "unit": "caller-lifetime-collect",
+      "strategy": "whole-graph-alloc",
+      "outcomes": "tests/spec/caller-lifetime-collect/cases.json",
+      "programs_dir": "tests/spec/caller-lifetime-collect"
+    },
+    {
+      "unit": "const-destruction",
+      "strategy": "whole-graph-alloc",
+      "outcomes": "tests/spec/const-destruction/cases.json",
+      "programs_dir": "tests/spec/const-destruction"
+    }
+  ]
+}

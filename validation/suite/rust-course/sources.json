@@ -1,0 +1,1499 @@
+{
+  "schema": 1,
+  "repositories": {
+    "rust": {
+      "github": "rust-lang/rust",
+      "commit": "88d9e12ae178fab0fb5cc050a94da85685d449ea",
+      "release": "1.98.0",
+      "license": "MIT OR Apache-2.0"
+    },
+    "rust-analyzer": {
+      "github": "rust-lang/rust-analyzer",
+      "commit": "2ad81e72b7e978cb800dffe1bcce5c9f98032acf",
+      "license": "MIT OR Apache-2.0"
+    }
+  },
+  "files": [
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/floating-point-0e10-issue-40408.rs",
+      "destination": "pa1/tests/upstream/rust/floating-point-0e10-issue-40408.rs",
+      "sha256": "a348f0f48a28ff7c2f9e2a3caea513bff605df3e5c808a0b89f09a906132af90",
+      "adaptation": "none; original bytes retained",
+      "oracle": "check-pass",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/ident_normalization.rs",
+      "destination": "pa1/tests/upstream/rust/ident_normalization.rs",
+      "sha256": "5542ace1ed207fd2a3c56f5f8ecc47c9af791c9a3c9d4ff3f882d7147a70fdf6",
+      "adaptation": "none; original bytes retained",
+      "oracle": "check-pass",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/unicode-pattern-white-space.rs",
+      "destination": "pa1/tests/upstream/rust/unicode-pattern-white-space.rs",
+      "sha256": "ca16c50732c00d89078181a3875d94e6d8475792e6b44370acabf47675fbf580",
+      "adaptation": "none; original bytes retained",
+      "oracle": "check-pass",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/unterminated-nested-comment.rs",
+      "destination": "pa1/tests/upstream/rust/unterminated-nested-comment.rs",
+      "sha256": "952cee3d6d25162db44f6e20d3c705ec08ea742a0792a9fe86eadbcb5c42feb6",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/unterminated-comment.rs",
+      "destination": "pa1/tests/upstream/rust/unterminated-comment.rs",
+      "sha256": "dd68c8ac2cd23e6e29211f3c69213f110f1dfcf67a20629b559fb06030ac90e0",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/numbers.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/numbers.rs",
+      "sha256": "190d02db16f0f4ade15eb5e3270e0cebb04de091b6598dccbfede6be4a2486f7",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/lifetimes.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/lifetimes.rs",
+      "sha256": "2d534ad9ee8634dd1fa6eda9b1d7dc6d3ad578e1d677a27b10961a53e9abb9c1",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/raw_strings.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/raw_strings.rs",
+      "sha256": "1512c9588427dcabb74a58aa42922ce373d5f4df212d98a05d91a9d58aef7c1b",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/symbols.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/symbols.rs",
+      "sha256": "bfaa164a4dbf26b42457e1e72dd4b12ac427f37d14c628ad77055f90d5e82479",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/hello.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/hello.rs",
+      "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/block_comment.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/block_comment.rs",
+      "sha256": "43a2466ca6b959abacbecd60da20df4d259a2e2f60e5a5a308d2e0aae17b72cd",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/byte_strings.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/byte_strings.rs",
+      "sha256": "0095f1dfe55a2d6efcb9a223d9563cb8a3b56c3e269a22df8ac0a5b678e6bf62",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/raw_ident.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/raw_ident.rs",
+      "sha256": "e903014ced9599d8e74afd49dbacdeaad9fa398f3917a1d5fa8c592c0b68d6ff",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/single_line_comments.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/single_line_comments.rs",
+      "sha256": "fcc011c59b4b69fa74c5ebef310ac08559293b1dc9cbff0d80a0df5d6f86669b",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/ok/whitespace.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/whitespace.rs",
+      "sha256": "2111e2b8bdd8494c7bbef95522907675310c98e4dc0b2385b8bc031ad56b51b1",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/err/unclosed_block_comment_at_eof.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/unclosed_block_comment_at_eof.rs",
+      "sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/err/unclosed_raw_string_at_eof.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/unclosed_raw_string_at_eof.rs",
+      "sha256": "a99ef4261b23e0300d289e196636917a2db8bb1a0c2d06a46655d009f8fee462",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust-analyzer",
+      "path": "crates/parser/test_data/lexer/err/unclosed_byte_string_at_eof.rs",
+      "destination": "pa1/tests/upstream/rust-analyzer/unclosed_byte_string_at_eof.rs",
+      "sha256": "49380cc4776b23ebfd7fe37a90dc2657e7009ead4a08afb15b379d9f94046a22",
+      "adaptation": "none; original bytes retained",
+      "oracle": "lexical-fragment",
+      "owning_assignment": "pa1"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/crlf-in-byte-string-literal.rs",
+      "destination": "pa2/tests/upstream/rust/crlf-in-byte-string-literal.rs",
+      "sha256": "eab527c26a70e0a80691f675b40f3beccc93420c9089ebcda8a977919687b947",
+      "adaptation": "none; original bytes retained",
+      "oracle": "check-pass",
+      "owning_assignment": "pa2"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/lex-bad-binary-literal.rs",
+      "destination": "pa2/tests/upstream/rust/lex-bad-binary-literal.rs",
+      "sha256": "ae1de2a139283ca6fd879d148cad2cd53a917a27c8d104bf0249f29e4f28cd8f",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa2"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/lex-bad-numeric-literals.rs",
+      "destination": "pa2/tests/upstream/rust/lex-bad-numeric-literals.rs",
+      "sha256": "df3510535c7ccc9e36286e296a763b40a89e6b3178db557f06cc506be8fce22a",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa2"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/lex-bad-octal-literal.rs",
+      "destination": "pa2/tests/upstream/rust/lex-bad-octal-literal.rs",
+      "sha256": "13b864563123887c80bbaa2fee29e9305de9245b2b6d6bbdc5c9b6e877c60499",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa2"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/lex-bad-char-literals-1.rs",
+      "destination": "pa2/tests/upstream/rust/lex-bad-char-literals-1.rs",
+      "sha256": "5f35c4a0bbf4a3931f6715418007ca43a8a0977d62aa4e6d349d6ee7c7c8d9a6",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa2"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/lexer/lex-bad-char-literals-2.rs",
+      "destination": "pa2/tests/upstream/rust/lex-bad-char-literals-2.rs",
+      "sha256": "e4299cd45cec0a5f410654c29bc64f85d7a85baf743fa1ead3c8129ac08a6915",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa2"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/traits/const-traits/const-impl-inherent.rs",
+      "destination": "pa25/tests/spec/const-inherent/upstream/const-impl-inherent.rs",
+      "sha256": "51ebb27a1a9e1f39df8c5617a8b826dd39a6a5d977242c96eca3b8fb30fc345f",
+      "adaptation": "none; original bytes retained",
+      "oracle": "check-pass",
+      "owning_assignment": "pa25"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/traits/const-traits/const-impl-inherent-bounds.rs",
+      "destination": "pa25/tests/spec/const-inherent/upstream/const-impl-inherent-bounds.rs",
+      "sha256": "9538606b72f3586d00227741efb52896073b14f88ca2038eb05fd0d9efc6e0b0",
+      "adaptation": "none; original bytes retained",
+      "oracle": "check-pass",
+      "owning_assignment": "pa25"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/traits/const-traits/const-impl-inherent-double-const.rs",
+      "destination": "pa25/tests/spec/const-inherent/upstream/const-impl-inherent-double-const.rs",
+      "sha256": "39ab01401f27e0013555831e22ba1532bdee6fd6f1b55f5872a249d780ac2287",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa25"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/traits/const-traits/ice-149083-async-in-const-impl.rs",
+      "destination": "pa25/tests/spec/const-inherent/upstream/ice-149083-async-in-const-impl.rs",
+      "sha256": "8f04cd7c1c2e0f37a53a3091275fe35d1672928e1d0cb130cd44a44cb0ee0ebb",
+      "adaptation": "none; original bytes retained",
+      "oracle": "compile-fail",
+      "owning_assignment": "pa25"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ops/drop.rs",
+      "destination": "pa31/tests/spec/source-const-drop/original/drop.rs",
+      "sha256": "1d91c5e4e5868e8d2e6860da6fb5353f69172623a8ea7b9d7969e1ebd0fe7055",
+      "adaptation": "none; full original bytes retained separately from finite required-member authored controls",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/full-drop-source/whole.rs",
+        "sha256": "dfd9ba573ddfaac897a6050da29b6a026f908c709e64f53dce492b66c2e41aa9",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ops/async_function.rs",
+      "destination": "pa31/tests/spec/async-calls/original.rs",
+      "sha256": "fcda67887e19c20fd7b26db4a94ec7d5e42a38fcccac04cf16fad564e0b2ece1",
+      "adaptation": "none; original bytes retained, whole.rs embeds them after the authored no_core provider foundation",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/async-calls/whole.rs",
+        "sha256": "4b232e0fbcb084a6acbcb8d79b9408a6a96ddfb34ce6e444e8a875b108b1e1bd",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/iter/traits/marker.rs",
+      "destination": "pa31/tests/spec/fused-iterator/original.rs",
+      "sha256": "855c9e3a90fe4f1b689c0458c7d2c02bef0c32c776fcc1888c437830c72e457e",
+      "adaptation": "none; full original bytes retained and embedded after the authored no_core provider foundation",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/fused-iterator/whole.rs",
+        "sha256": "3af819eb5ff295959096e4f4a721a3f8b6bf54ceec33a226b44a72e6bad51485",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/async_iter/async_iter.rs",
+      "destination": "pa31/tests/spec/async-iterator/original.rs",
+      "sha256": "90d7c43c1335f58e4db6d016db2638a5d14406caf34d12714f626b71d4690e9a",
+      "adaptation": "none; original bytes retained; whole providers prepend authored no_core foundation",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/async-iterator/whole.rs",
+        "sha256": "05350cccee0180952df499d6e2d209e653edbe007cc86e9ac177e17b55a055ee",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ops/coroutine.rs",
+      "destination": "pa31/tests/spec/source-coroutines/full/original.rs",
+      "sha256": "2efdc7a8f95729f287c19d4d64498f278b78f9cc018c3ecf3f7430ece96284a4",
+      "adaptation": "none; full original bytes retained including all8 derives and both forwarding implementations; companion wraps authored no_core dependency declarations",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/source-coroutines/full/whole.rs",
+        "sha256": "16d65565c187e3b10e8b189ed8690dcd053d999abd10ab5944be0d90f9e1ace6",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ops/try_trait.rs",
+      "destination": "pa31/tests/spec/from-yeet-source/original-module.rs",
+      "sha256": "61bc75cb647e8fae3812dfda5bbc2a88f4dc54372dc64108a713d87191202ee7",
+      "adaptation": "none; full original bytes retained as reference; exact from_yeet function slice and explicit-call companions independently qualified; whole module qualification remains required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/marker.rs",
+      "destination": "pa31/tests/spec/coerce-pointee-source/original-marker.rs",
+      "sha256": "5b388584b55f419a199045740f598a464fdcc0d3d717969df6dbe70957a97575",
+      "adaptation": "none; full original retained as reference; exact CoercePointeeValidated slice is qualified independently, full marker module remains required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/future/mod.rs",
+      "destination": "pa31/tests/spec/resume-context/original-future.rs",
+      "sha256": "3e9d8d8c48ef0dd86e0f6980b72e9aa4cdd9dc72f55d9995766d430bc59440b3",
+      "adaptation": "none; full reference retained; exact get_context body independently executed with explicitly authored Context companion, full original graph/derives remain required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ops/range.rs",
+      "destination": "pa31/tests/spec/source-ranges/original-ops-range.rs",
+      "sha256": "4ce46aa140f364787ac5584154035dd766150cec32a7e5358193425cafc8b6fc",
+      "adaptation": "none; full reference retained; exact field blocks/constructor and authored construction companions are qualified separately; full derive/module/metadata remain required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/range.rs",
+      "destination": "pa31/tests/spec/source-ranges/original-new-range.rs",
+      "sha256": "2a7539638bc58a1142af0580217e857b0b5731c2eeb36da356b852dcc9a3e6e0",
+      "adaptation": "none; full reference retained; exact field blocks/constructor and authored construction companions are qualified separately; full derive/module/metadata remain required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/future/future.rs",
+      "destination": "pa31/tests/spec/into-future-source/original-future.rs",
+      "sha256": "0220631d95ab45f4b769911df75da8d5542eae1eacb771aa9164c48ddb452bcf",
+      "adaptation": "none; full original bytes retained; actual Future/IntoFuture modules embedded unchanged with inherited authored protocol foundation; future/mod.rs ResumeTy/get_context closure remains required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/into-future-source/whole.rs",
+        "sha256": "392e27ac6700dceb6ce824dbda85612a81b39682743508aaf00bc1c02538cab4",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/future/into_future.rs",
+      "destination": "pa31/tests/spec/into-future-source/original-into.rs",
+      "sha256": "076941ebe7b191e304bb0a852935f1ecc910284cd94350d5de00e8022952811f",
+      "adaptation": "none; full original bytes retained; actual Future/IntoFuture modules embedded unchanged with inherited authored protocol foundation; future/mod.rs ResumeTy/get_context closure remains required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31",
+      "oracle_companion": {
+        "path": "pa31/tests/spec/into-future-source/whole.rs",
+        "sha256": "392e27ac6700dceb6ce824dbda85612a81b39682743508aaf00bc1c02538cab4",
+        "expected_status": 0
+      }
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/future/mod.rs",
+      "destination": "pa31/tests/spec/into-future-source/original-mod.rs",
+      "sha256": "3e9d8d8c48ef0dd86e0f6980b72e9aa4cdd9dc72f55d9995766d430bc59440b3",
+      "adaptation": "none; full original bytes retained; actual Future/IntoFuture modules embedded unchanged with inherited authored protocol foundation; future/mod.rs ResumeTy/get_context closure remains required",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ffi/c_str.rs",
+      "destination": "pa31/tests/spec/cstr-source/original-cstr.rs",
+      "sha256": "d70203ccebe03eb6b24666154f88951faa58b0d19b431510d1ce69dbf5a3daac",
+      "adaptation": "none; complete original module bytes retained for reference-only CStr packet; reached consumer intervals recorded separately",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/slice/mod.rs",
+      "destination": "pa31/tests/spec/cstr-source/original-slice.rs",
+      "sha256": "453bfd6e0fc09e06ac1793ccb03e2e2f04fae149db6a079256097c8fad510669",
+      "adaptation": "none; complete original module bytes retained for reference-only CStr packet; reached consumer intervals recorded separately",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ffi/primitives.rs",
+      "destination": "pa31/tests/spec/cstr-source/original-primitives.rs",
+      "sha256": "905b68ca42cb0181788962c2c7d83a0897fc8096758d3cc11aaabf2776f05ed4",
+      "adaptation": "none; complete original module bytes retained for reference-only CStr packet; reached consumer intervals recorded separately",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ptr/mod.rs",
+      "destination": "pa31/tests/spec/cstr-source/original-drop-glue.rs",
+      "sha256": "5a60a9b1a527f153e485e5d7cc760531d7cd28ea055e539b645271ea559d10af",
+      "adaptation": "exact lines821-829 helper declaration/body plus existing trailing newline; complete original module/interval hashes in source-intervals.json; compiler-owned synchronous drop glue, not authored replacement",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/marker.rs",
+      "destination": "pa31/tests/spec/reborrow-source/original-marker.rs",
+      "sha256": "5b388584b55f419a199045740f598a464fdcc0d3d717969df6dbe70957a97575",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/marker.rs",
+      "destination": "pa31/tests/spec/reborrow-source/original-declarations.rs",
+      "sha256": "2dddefefdd14c613106d2fb8217c5b57bdba25d97b410cc3bd0ac6db3f7e2b1c",
+      "adaptation": "exact final Reborrow and CoerceShared documentation/attributes/declarations; byte interval and whole module checksum in source-intervals.json",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/auxiliary/reborrow_foreign_private.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/auxiliary/reborrow_foreign_private.rs",
+      "sha256": "ae0c5448fd81516b9005a0b8be93a21d8772980517cb7360cfac286ce7516518",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-associated-type-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-associated-type-field.rs",
+      "sha256": "900c380d1464b6b892877b00ba74d268bdf1fef2aec4755b79c91e7ec548bfad",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-associated-type-field.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-associated-type-field.stderr",
+      "sha256": "af8324dccc6458359919750333e3af62b6a09fef617503cc310144c6ccf78160",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-decl-macro-hygiene.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-decl-macro-hygiene.rs",
+      "sha256": "f821926514eb78deaff90d0cb8dc873002bd23cc55a2d8e49735dc3bc4a1bf77",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-decl-macro-hygiene.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-decl-macro-hygiene.stderr",
+      "sha256": "305980469d2a481391ef4e696cbaa0329794873df346025483be3f6c330c72af",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-extra-marker.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-extra-marker.rs",
+      "sha256": "e2d13bc7361d567c47dac24abb686b7051efa1dab1c62435fe4cc2ba5a7d732d",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-field-lifetime-swap.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-field-lifetime-swap.rs",
+      "sha256": "87d1acae940cea4bc43eff8a3da14fa8f859bb86fd833ff6ba7916767d4c75ce",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-field-lifetime-swap.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-field-lifetime-swap.stderr",
+      "sha256": "9c196d0d37ac6da24e8608c18df55463b1405643aa6bdb79975e3af9f8c314c7",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-field-relations.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-field-relations.rs",
+      "sha256": "3b1226d0d0db2902354299fbb4fc09668fe99c6664494e885bc0a09c07151a1c",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-field-relations.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-field-relations.stderr",
+      "sha256": "aa28b4d5f0fc829de16190158a5613a4b17fe9cbd5a981a898f1c3032a72c82d",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-foreign-private-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-foreign-private-field.rs",
+      "sha256": "89c44c56cb38ac68786f406afbf5d0c33a69bed3f7422b48cd7529d66852f363",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-foreign-private-tuple-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-foreign-private-tuple-field.rs",
+      "sha256": "daa3dc7f0c774be20eaf329cd9e2a4a6eebfa5ccfc2ad39328da97e43cae975e",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-generics.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-generics.rs",
+      "sha256": "337d31e542900a1ab0b909855105e0fe875ffc88c2c97c2815e7210d7024f1b2",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-generics.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-generics.stderr",
+      "sha256": "7262818bcef8d2f48a5ac6d57c95f9f23bb08a20552d38259065942cff35ec43",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-lifetime-mismatch.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-lifetime-mismatch.rs",
+      "sha256": "f7b37ed00eb56364748ee92d940a8efbdf2c1d852fad03c053eaf0d2ee85aa76",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-lifetime-mismatch.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-lifetime-mismatch.stderr",
+      "sha256": "ef5cec073746405d0736ab279b48ac5264c06667aa7054f87b1cf620c11497f5",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-missing-target-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-missing-target-field.rs",
+      "sha256": "173a3c39dd044068b6bdc036292e67f27dc438a50b12b0e42e2f5d384dd4861f",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-missing-target-field.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-missing-target-field.stderr",
+      "sha256": "d6e56bb65c613cb16830aca140a56c3612897957d94967fbf2c2b96135b671c3",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-mut-ref-field-validation.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-mut-ref-field-validation.rs",
+      "sha256": "b08d5c143515b47925c51576ac96664a82989a7fc13cbac88755e5f3275013ec",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-mut-ref-field-validation.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-mut-ref-field-validation.stderr",
+      "sha256": "573addde56f4cc4ba9d4d7663821c6dbbe6546299a00d85b86118f5fd8275c55",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-omitted-reborrow-field-after-dead.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-omitted-reborrow-field-after-dead.rs",
+      "sha256": "0cab3fd6c201fdceaf39d61b2eed9688df39d0d62864f67e4f4a7b020cdb83f6",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-omitted-reborrow-field-after-dead.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-omitted-reborrow-field-after-dead.stderr",
+      "sha256": "d3e19fa54605e519a7b8ee01cce9268113bbbbb92e8e521ddb74c42d043016c8",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-omitted-reborrow-field-locked.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-omitted-reborrow-field-locked.rs",
+      "sha256": "8c4e8acd5edee19f55d0736a5991052911fb31d00227dbd532bd7a3f6573583d",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-omitted-reborrow-field-locked.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-omitted-reborrow-field-locked.stderr",
+      "sha256": "f340ab3b7f9e4f6f6271ba108d77abc2398202b0a90a4ccacea8a0a05e0f13fb",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-omitted-reborrow-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-omitted-reborrow-field.rs",
+      "sha256": "dbe34d0ac0395117972bac9ba44c1207ac715bab9bf661bdf0ca6faed2354915",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-omitted-reborrow-field.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-omitted-reborrow-field.stderr",
+      "sha256": "5862d50212d63414292a274999a49ca27b73b7736e1d2bf2de7bf45ba60d0fe5",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-reordered-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-reordered-field.rs",
+      "sha256": "ea4e5e5bbcc56b959b411fdaef285f075acd17c510c4cf228c7aa40f660a203d",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-reordered-field.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-reordered-field.stderr",
+      "sha256": "fafef7c6ede30575126daa196a9e9a2e4190561861bfabdd738f6f24a0b3a706",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-wrong-generic.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-wrong-generic.rs",
+      "sha256": "3ea6350ccd4717e58267abbe4631c6f47a121e8879cb7547880142c20e9c8726",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-wrong-generic.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce-shared-wrong-generic.stderr",
+      "sha256": "3637ac02ca5b506a879f8c5333192430b3f172bc52e1f45351ff6055d89c467e",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce_shared_consteval.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/coerce_shared_consteval.rs",
+      "sha256": "200e0114fd5422c5d7a2c8a97f1b8028bf422caee13890e475301c45eca3c404",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker.rs",
+      "sha256": "5bd91d4e852b268b8d72ab850ebe2f03362c07d7308f3ba004a0606bd8b0678f",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_assign_deref.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_assign_deref.rs",
+      "sha256": "09b610077a5644a1df6f5405a1e9d2f8016e0a5d91a7e19db5957905130a034f",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_coerce_shared.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_coerce_shared.rs",
+      "sha256": "9b4f1cffd306c45b61ba6dc1250589943564eed58948970236ab9c5f9235e557",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_coerce_shared_copy.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_coerce_shared_copy.rs",
+      "sha256": "508cd8e89556462415919b143f532ae6df8be58ddf551fb793f1bc5dd322d21c",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_coerce_shared_move.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_coerce_shared_move.rs",
+      "sha256": "81fdec51a389d076d31585d26ecd3379be80e190933d58223c304dde617ac769",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_coerce_shared_move.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_coerce_shared_move.stderr",
+      "sha256": "573df45963ef84522b45b999a4aaec7b790475cb65369cf025254d0389460d84",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_deref.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_deref.rs",
+      "sha256": "8ab1a2aae5fbb577636696c3a44a1ea08ccff476c73967edb4034da2189603ec",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_a_b.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_a_b.rs",
+      "sha256": "cdd232e859bdfd2aebe2494f6302160acd7becdd5259e148203b4fe0d1d3ab71",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_a_b.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_a_b.stderr",
+      "sha256": "c938d2122121f415a2fef615e23cae4e1eb5098041a32459454f4b2e18417fe2",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_self.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_self.rs",
+      "sha256": "92786a21af734ac601749165a8ed19538bd9b89af7ca7d922b74b2bf13efa4e4",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_self.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_self.stderr",
+      "sha256": "614b774686bf886d6c750ca029d49b07f1cad90cd2dc149ecd876291cebcfece",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_self_a.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_self_a.rs",
+      "sha256": "6ca9ba4f9a04bafcd8581e0f6906cf25e28e42b6f53667cb4af1634be3215cf8",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_self_a.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_self_a.stderr",
+      "sha256": "a4296b267a322aa0ed75d062f598f1d453bdcda5405cc1fd88d8b2e96babfe47",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_self_b.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_self_b.rs",
+      "sha256": "88b86a78bc49bfec8f5f8f0dc95bf07ef92fdbe8821ac18635bea59eccb0d742",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_mut_self_b.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_mut_self_b.stderr",
+      "sha256": "204639428f9d38545de4fcf1ef785da91e407796ac4b4a1d3c1626f4841efc77",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_two_lifetimes.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_two_lifetimes.rs",
+      "sha256": "211e11b4f8b10882c841405d956f5471fb4fd8eb8551929c219f31d7338b1d77",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_marker_two_lifetimes.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_marker_two_lifetimes.stderr",
+      "sha256": "1e04d1fb2994b8dee13094c47834a11bb6a787c9e3c2f7a5b3614638e0c62ec8",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_mut.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_mut.rs",
+      "sha256": "3a19cecf372713dbb5440a3a39b417c5948b7408d870fa804ae721a65c67f79a",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/custom_mut_coerce_shared.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/custom_mut_coerce_shared.rs",
+      "sha256": "fd1538e6e24aa889b4f78c4aa2951bcf46e4d6e9f3af4dcacd6d6171db2ccd1e",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/generic-reborrow-expr-use-visitor-closure.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/generic-reborrow-expr-use-visitor-closure.rs",
+      "sha256": "45d016e2da42cddc55726cd09a0cc952c55653d6a5c9eec166bd360c24f926d5",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/generic-reborrow-expr-use-visitor.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/generic-reborrow-expr-use-visitor.rs",
+      "sha256": "205dab997e81111b1d9c7c48580af97e87cebe3da4a7c2e7d27e4c15e66c0f2d",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/generic-reborrow-rvalue-contract.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/generic-reborrow-rvalue-contract.rs",
+      "sha256": "1787cb16ebcad23321eff801da3855559d785b05282bf21795c34f9ec3bcdef8",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/option_mut.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/option_mut.rs",
+      "sha256": "e8f1b6821f1066aaf79b31ef813e8d3f707fdde070d2df6839ae86b6270150c4",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/option_mut.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/option_mut.stderr",
+      "sha256": "6222a40d00ce1dc4551c35cb568c965cdb94f5a4e377674bee5998a2a4c3e060",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/option_mut_coerce_shared.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/option_mut_coerce_shared.rs",
+      "sha256": "71dd1c5df11381b83ab57ef2fd448cb17fbefa96c44429f398df48892092dc13",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/option_mut_coerce_shared.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/option_mut_coerce_shared.stderr",
+      "sha256": "10f378bd6b00685b584a8d3b253bd29f938082318d27faeab928d39056b7c4be",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/pin_mut.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/pin_mut.rs",
+      "sha256": "b397a7345da4d4185bc10ba09ce821778047a30361b8b533c758dcb201490f30",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/pin_mut.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/pin_mut.stderr",
+      "sha256": "25bf990b8f40a045266b60dba9a9b1a3b680c263feccd1af474cc45abec7ae9f",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/pin_mut_coerce_shared.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/pin_mut_coerce_shared.rs",
+      "sha256": "eb701e2e79c1c48a0cf38344ec7ffbcb77610ad7f4ebc8694d2543c494cf90e8",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/pin_mut_coerce_shared.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/pin_mut_coerce_shared.stderr",
+      "sha256": "e64d8dfb40ee8652dfb2b2a6152644689ae23e3e9c14bae9aa9bae2075011ba6",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow-mutable-reference.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow-mutable-reference.rs",
+      "sha256": "f6ecb4d3b110188c6df537d02c1ce11a5949bea6c3d73ed08388532a4e7e7b2a",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow-promotion-rejected.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow-promotion-rejected.rs",
+      "sha256": "df4c0b52645d0b8dedeb70a97df8aa333763738834db792f5a43377ea2c84b4c",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow-promotion-rejected.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow-promotion-rejected.stderr",
+      "sha256": "d44aeb974f74a887369425b675ff1e8a794f45bd3f15fd64bc7e525160b8afa5",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow-source-unsafety.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow-source-unsafety.rs",
+      "sha256": "cf66a4b891e14151d62212f3c533046b988fc3369a3a3d2a36587695dcef79d7",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow-source-unsafety.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow-source-unsafety.stderr",
+      "sha256": "c588d0b91cfe21d852cf250930400957df1eb91ec63459cc92461c43da6fc0d0",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow_let_match.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow_let_match.rs",
+      "sha256": "06b5b6959e60e2d06cc47f51dcc405660ee9e0b48c86b44cf346085bce02a265",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow_multi_field_validation.rs",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow_multi_field_validation.rs",
+      "sha256": "395e3c1a46601381a2e6b5c50e45e437dc6658041d250c919a8ec497b9069970",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/reborrow_multi_field_validation.stderr",
+      "destination": "pa31/tests/spec/reborrow-source/upstream/reborrow_multi_field_validation.stderr",
+      "sha256": "88df8749aabb3554630feae411f82cc1308c588e3b19373da9e089fc15205251",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/coerce-shared-alias-projection.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/coerce-shared-alias-projection.rs",
+      "sha256": "c2661f023bf70c193af0afc23959b3f082bef4570f34ae235ef78f725b907659",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/coerce-shared-different-layout.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/coerce-shared-different-layout.rs",
+      "sha256": "4eaae464485bc0fa9e095e6b9441033812427c45d0edc13132f20ca9b0301423",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/coerce-shared-marker-no-target-lifetime.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/coerce-shared-marker-no-target-lifetime.rs",
+      "sha256": "ca6f8efcc831623fdedcd72c2767aad098149878557b99acbfc323b889b02de6",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/coerce-shared-multi-field.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/coerce-shared-multi-field.rs",
+      "sha256": "931db757d0b35dfc32e88c354165aafd8094abadd991bce595fb485a9f89c98c",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/coerce-shared-nested.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/coerce-shared-nested.rs",
+      "sha256": "abbbeb7d901c9ba85bd7ee8464ba6610584bca57e9a7a6fffe69496dcba645c5",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/coerce-shared-tuple-phantom-position.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/coerce-shared-tuple-phantom-position.rs",
+      "sha256": "295e6195b26791c947bf2d136074643e6ed597984fc301f8a580f77934c96298",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/corrected-field-mismatch-coerce-shared-issue-156315.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/corrected-field-mismatch-coerce-shared-issue-156315.rs",
+      "sha256": "bed9158f3bff4bbf7933f7e5a076c4da8af166c9cf475be4ef3cf829f8f0915b",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/malformed-marker-coerce-shared-issue-156309.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/malformed-marker-coerce-shared-issue-156309.rs",
+      "sha256": "aed062a0764983ea37f5ccf0421fe952cc3aec70cae86eb19d66dc515831bf17",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/crashes/reborrow/missing-generic-args-coerce-shared-issue-156315.rs",
+      "destination": "pa31/tests/spec/reborrow-source/known-bugs/missing-generic-args-coerce-shared-issue-156315.rs",
+      "sha256": "3a2acb376e4fe533c0101caf56cd4ca9733a105d52367ee03bcff1bcfae179d6",
+      "adaptation": "none; complete original bytes retained in reference-only Reborrow/CoerceShared packet",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "tests/ui/reborrow/coerce-shared-mut-ref-field-validation.rs",
+      "destination": "pa31/tests/spec/reborrow-source/alias-direct.rs",
+      "sha256": "5c469a1dc1bbd0536e753aca6e9f29cea028a208bfd1b2d0bdcadd0b59f26a8f",
+      "adaptation": "authored exact opponent: only two field-type aliases replaced by literal outer reference syntax while original aliases/other fields/bodies/comments remain; original copied unchanged separately",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/field.rs",
+      "destination": "pa31/tests/spec/field-source/original-field.rs",
+      "sha256": "2255c3352e8496a805e189b283dffd14e5e3d3678c0ac94606cefeae0f7a202f",
+      "adaptation": "none; complete original module retained, independently checked no_core companions embed exact declaration intervals",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/rustc-std-workspace-core/lib.rs",
+      "destination": "pa29/tests/spec/shim-globs/upstream-shim.rs",
+      "sha256": "6e011f4fb187509bfc0728a12685dcca772954ba3f50c013d1c630d77773b7bc",
+      "adaptation": "none; complete original crate root, whose rustc 1.98.0 outcome with its core and compiler_builtins dependencies is frozen in pa29/tests/shim-glob-outcomes.json",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa29"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/contracts.rs",
+      "destination": "pa31/tests/spec/source-contract-helper-transport/original-contracts.rs",
+      "sha256": "3153f260290aa5a47fadc548a0f19dd932c81b6241f13003fdffe80b1631b11d",
+      "adaptation": "none; complete original module retained; separate source-provider control uses the original function declaration and body",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/ops/deref.rs",
+      "destination": "pa31/tests/spec/source-receiver-transport/original-deref.rs",
+      "sha256": "55d940bd62685513afbc552b96ea42974a45fc16f6db1d4971d56c332074eca5",
+      "adaptation": "none; complete original module retained; a reduced provider uses the exact declaration interval",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/task/poll.rs",
+      "destination": "pa31/tests/spec/source-poll-transport/original-poll.rs",
+      "sha256": "dbaf9d13639e373517116869dbced2a438dc0cb297308b431da7484823294ee0",
+      "adaptation": "none; complete original module retained; a reduced provider uses the exact declaration interval",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa31"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/eflags.rs",
+      "destination": "pa42/tests/upstream/rust/eflags.rs",
+      "sha256": "9662f8eaabf031a5c941ea3e9473bd781115fb2581c7e0c38d8e8ae18beb92d9",
+      "adaptation": "none; original bytes retained; x86-64 function bodies are inserted verbatim into the no_core fixture",
+      "oracle": "source-integer-assembly/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/cpuid.rs",
+      "destination": "pa42/tests/upstream/rust/cpuid.rs",
+      "sha256": "7061c9caa88fe5ddeff983f94cb921c921f948f85bd483c56fd62001136747c3",
+      "adaptation": "none; original bytes retained; declaration and complete active tail are inserted verbatim into an authored generic wrapper",
+      "oracle": "source-fixed-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/sse2.rs",
+      "destination": "pa42/tests/upstream/rust/sse2.rs",
+      "sha256": "d156dbd31cc547034e7950cc169943e9ec69bfc3e74911f0529d6fca3030c7a5",
+      "adaptation": "none; original bytes retained; complete _mm_stream_si32 declaration and body inserted verbatim into a source provider",
+      "oracle": "source-fixed-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/sse41.rs",
+      "destination": "pa42/tests/upstream/rust/sse41.rs",
+      "sha256": "cf570ce5b07bf529bbf7e7759701a52a09e0ad119108ed58c600886e7f651647",
+      "adaptation": "none; original bytes retained; complete _mm_stream_load_si128 declaration and body inserted verbatim into a source provider",
+      "oracle": "source-memory-assembly/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/avx.rs",
+      "destination": "pa42/tests/upstream/rust/avx.rs",
+      "sha256": "c50244e9e20413e5044d101b5ba63792dd730afcb31c0338f213092c69968e00",
+      "adaptation": "none; original bytes retained; selected complete streaming functions inserted verbatim into source-wide-registers",
+      "oracle": "source-wide-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/avx2.rs",
+      "destination": "pa42/tests/upstream/rust/avx2.rs",
+      "sha256": "658c474f8b9a798c190095562504727e1a4ece787dd6798b85a3bcbfacb6b172",
+      "adaptation": "none; original bytes retained; selected complete streaming functions inserted verbatim into source-wide-registers",
+      "oracle": "source-wide-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/avx512f.rs",
+      "destination": "pa42/tests/upstream/rust/avx512f.rs",
+      "sha256": "4af745549c5b2767a496732d06fd8325b1ad46705f648aebc0656a330e0e28c1",
+      "adaptation": "none; original bytes retained; selected complete streaming functions inserted verbatim into source-wide-registers",
+      "oracle": "source-wide-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/bt.rs",
+      "destination": "pa42/tests/upstream/rust/x86_bt.rs",
+      "sha256": "af67a510f27a4db2f62658d055e004f390429bd1e1a23c273796ac8bf586777a",
+      "adaptation": "none; the original 64-bit pointer macro and four functions are used verbatim",
+      "oracle": "source-byte-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86_64/bt.rs",
+      "destination": "pa42/tests/upstream/rust/x86_64_bt.rs",
+      "sha256": "5be7e08dc0b9eb3227790e33731b8052ca901790692f5dc76a3a2bd657c6ed72",
+      "adaptation": "none; the original 64-bit pointer macro and four functions are used verbatim",
+      "oracle": "source-byte-registers/outcomes.json",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/compiler-builtins/compiler-builtins/src/probestack.rs",
+      "destination": "pa42/tests/upstream/rust/probestack.rs",
+      "sha256": "0ee11ae0cce89f3727341bb825e235736a4f666c5f04c9ac5303ba2f30fa460b",
+      "adaptation": "none; complete original module used by asm-native/custom-stack-control.json",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/avx512fp16.rs",
+      "destination": "pa42/tests/upstream/rust/avx512fp16.rs",
+      "sha256": "52c4ac09a450232c95add80327ecd8747448eb3d5e245adcab02501feebc9f51",
+      "adaptation": "none; selected functions or macros inserted byte for byte by asm-native/fp16-control.json",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/macros.rs",
+      "destination": "pa42/tests/upstream/rust/x86_macros.rs",
+      "sha256": "6dcbb17e71adbd31fce60f1838aa0f3cef392c359c2601d96b1986075bf89d8e",
+      "adaptation": "none; selected functions or macros inserted byte for byte by asm-native/fp16-control.json",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/x86/sse.rs",
+      "destination": "pa42/tests/upstream/rust/sse.rs",
+      "sha256": "1fb5cd529eca1b2f1afc7c809357bd7d5be62b60555984fa2c31f53ad47842a8",
+      "adaptation": "none; selected declarations or functions appear byte for byte in the SIMD arithmetic fixture",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/core/src/intrinsics/simd/mod.rs",
+      "destination": "pa42/tests/upstream/rust/simd_intrinsics.rs",
+      "sha256": "07df38c7ccb6ddccbdf7c905869adc2d2a3af77a70c69e2b2e7cfdd3efff838b",
+      "adaptation": "none; selected declarations or functions appear byte for byte in the SIMD arithmetic fixture",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/simd.rs",
+      "destination": "pa42/tests/upstream/rust/stdarch_simd.rs",
+      "sha256": "e015a74955dff1f3a989387937ec1cd25934e533600bd6858f0887c2255b0e94",
+      "adaptation": "none; original SIMD minimum and maximum helpers appear byte for byte in the SIMD arithmetic fixture",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    },
+    {
+      "repository": "rust",
+      "path": "library/stdarch/crates/core_arch/src/macros.rs",
+      "destination": "pa42/tests/upstream/rust/core_arch_macros.rs",
+      "sha256": "1dbdf5eb7d56f5a5765aae6d616d04bdad7bbfd465d891f94b8779afe808d723",
+      "adaptation": "none; the original SIMD shuffle type and macro appear byte for byte in the SIMD arithmetic fixture",
+      "oracle": "source-fragment",
+      "owning_assignment": "pa42"
+    }
+  ],
+  "crates": [
+    {
+      "registry": "crates.io",
+      "name": "itoa",
+      "version": "1.0.18",
+      "sha256": "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+      "repository": "https://github.com/dtolnay/itoa",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "memchr",
+      "version": "2.7.6",
+      "sha256": "f52b00d39961fc5b2736ea853c9cc86238e165017a493d1d5c8eac6bdc4cc273",
+      "repository": "https://github.com/BurntSushi/memchr",
+      "license": "Unlicense OR MIT",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "proc-macro2",
+      "version": "1.0.107",
+      "sha256": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+      "repository": "https://github.com/dtolnay/proc-macro2",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "quote",
+      "version": "1.0.47",
+      "sha256": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+      "repository": "https://github.com/dtolnay/quote",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "serde",
+      "version": "1.0.229",
+      "sha256": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+      "repository": "https://github.com/serde-rs/serde",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "serde_core",
+      "version": "1.0.229",
+      "sha256": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
+      "repository": "https://github.com/serde-rs/serde",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "serde_derive",
+      "version": "1.0.229",
+      "sha256": "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348",
+      "repository": "https://github.com/serde-rs/serde",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "serde_json",
+      "version": "1.0.151",
+      "sha256": "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14",
+      "repository": "https://github.com/serde-rs/json",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "syn",
+      "version": "3.0.7",
+      "sha256": "d62a2e0561533f2ca2561d0cf27fd9fedb640a1bf2616ff5d5c80d99017faadc",
+      "repository": "https://github.com/dtolnay/syn",
+      "license": "MIT OR Apache-2.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "unicode-ident",
+      "version": "1.0.26",
+      "sha256": "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954",
+      "repository": "https://github.com/dtolnay/unicode-ident",
+      "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    },
+    {
+      "registry": "crates.io",
+      "name": "zmij",
+      "version": "1.0.23",
+      "sha256": "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b",
+      "repository": "https://github.com/dtolnay/zmij",
+      "license": "MIT",
+      "adaptation": "none; the original .crate archive, verified by SHA-256 and extracted at test time",
+      "owning_assignment": "pa45",
+      "fixture": "pa45/tests/workspaces/serde/Cargo.lock"
+    }
+  ]
+}

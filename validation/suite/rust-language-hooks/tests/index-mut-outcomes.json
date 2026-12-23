@@ -1,0 +1,592 @@
+{
+  "schema": 1,
+  "status": "draft",
+  "mode": "--emit-lowir",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "cases": [
+    {
+      "path": "tests/spec/index-mut/store.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/borrow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/compound.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/deref-chain.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/nested.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/generic.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/alias.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/shared.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/lifetime.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/immutable.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/shared-base.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/shared-deref.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/missing-mut.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/borrow-conflict.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/index-conflict.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/missing-supertrait.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/extra-output.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/wrong-reference.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/lookalike.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/compound-library-boundary.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/store-order.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/compound-order.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/reference-deref.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/reference-deref-missing.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/unsized.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/captured.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      },
+      "native": {
+        "kind": "execute",
+        "outcome": "pass"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/escape.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/closure-parameter.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/index-read-conflict.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/index-borrow-conflict.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/shared-read-argument.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/trait-method-boundary.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/method-reservation.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/mutable-method.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/mutable-method-shared.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/mutable-method-argument.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/read-method.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/reference-method.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/ref-mut-binding.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/ref-mut-binding-field.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/ref-mut-binding-shared.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/ref-mut-binding-let-shared.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/ref-mut-binding-immutable.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/literal-index.rs",
+      "exit_status": 0,
+      "features": [
+        "pa26.indexing",
+        "pa26.mutable-indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/literal-index-ambiguous.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/literal-index-out-of-range.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj",
+        "default_lints": true
+      }
+    },
+    {
+      "path": "tests/spec/index-mut/literal-index-mismatch.rs",
+      "exit_status": 1,
+      "features": [
+        "pa26.indexing"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "emit": "obj"
+      }
+    }
+  ]
+}

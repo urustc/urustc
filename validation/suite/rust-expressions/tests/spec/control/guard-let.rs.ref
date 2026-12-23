@@ -1,0 +1,15 @@
+node 0 6 9 literal 0
+value 0 integer 6 9 u8 7
+node 1 10 11 binding false false "x" -
+node 2 19 20 binding false false "n" -
+node 3 21 22 name "x"
+node 4 15 22 let-condition 2 3
+node 5 24 25 name "n"
+node 6 10 25 arm 1 4 5
+node 7 26 27 wildcard
+node 8 29 31 literal 1
+value 1 integer 29 31 infer 99
+node 9 26 31 arm 7 - 8
+node 10 0 32 match 0 [6,9]
+root 10
+eof 33

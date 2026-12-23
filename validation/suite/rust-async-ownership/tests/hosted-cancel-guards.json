@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-cancel-guards/main.rs",
+  "source_sha256": "d33bdefa6366bb27911a4c4793a90fcd2c5e44bafa9c15c8b7ad2e933c897dd0",
+  "stdout": "cancellation drops exactly the active owners\n"
+}

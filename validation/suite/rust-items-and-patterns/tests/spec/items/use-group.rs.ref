@@ -1,0 +1,16 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11]
+node 0 4 8 name "core"
+node 1 11 14 name "fmt"
+node 2 17 22 name "Debug"
+node 3 17 22 use-tree 2 [] false -
+node 4 23 30 name "Display"
+node 5 23 30 use-tree 4 [] false -
+node 6 11 31 use-tree 1 [3,5] false -
+node 7 32 38 name "marker"
+node 8 32 41 use-tree 7 [] true -
+node 9 4 43 use-tree 0 [6,8] false -
+node 10 0 44 item 0
+item 0 - private [] [] use 9
+node 11 0 44 crate [10]
+root 11
+eof 45

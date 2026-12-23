@@ -1,0 +1,26 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+node 0 5 6 binding false false "x" -
+node 1 9 12 name "i32"
+node 2 8 13 type Slice [1]
+node 3 7 13 type Ref [2]
+node 4 5 13 parameter 0 3
+node 5 16 21 name "usize"
+node 6 28 29 name "x"
+node 7 31 32 wildcard
+node 8 40 42 rest-pattern
+node 9 33 42 binding false false "tail" 8
+node 10 30 43 pattern Slice - [7,9]
+node 11 45 49 name "tail"
+node 12 45 55 method-call 11 "len" []
+node 13 30 55 arm 10 - 12
+node 14 56 58 pattern Slice - []
+node 15 60 61 literal 0
+value 0 integer 60 61 infer 0
+node 16 56 61 arm 14 - 15
+node 17 22 62 match 6 [13,16]
+node 18 21 63 block Plain [] 17
+node 19 0 63 item 0
+item 0 "f" private [] [] function false false false false - [4] 5 18
+node 20 0 63 crate [19]
+root 20
+eof 64

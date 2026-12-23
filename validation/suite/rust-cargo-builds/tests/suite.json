@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "kind": "cargo",
+  "stage": "pa45",
+  "outcomes": "tests/outcomes.json",
+  "families": ["options", "direct", "diagnostics", "workspaces", "real-graphs", "rebuilds", "failures"],
+  "requires_rust_src": true
+}

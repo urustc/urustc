@@ -1,0 +1,2885 @@
+{
+ "schema": 1,
+ "mode": "--emit-lowir",
+ "language": "Rust 1.98.0",
+ "edition": "2024",
+ "target": "x86_64-unknown-linux-gnu",
+ "contract": "finite",
+ "units": [
+  "source-declarations",
+  "source-runtime"
+ ],
+ "discovery": [
+  "tests/grading",
+  "tests/spec/diagnostic-values/native.rs",
+  "tests/spec/diagnostic-values/missing-feature.rs",
+  "tests/spec/diagnostic-values/duplicate.rs",
+  "tests/spec/derive-crate-roots",
+  "tests/spec/const-eval-select-runtime/ctfe-placeholder-must-not-run.rs",
+  "tests/spec/const-eval-select-ctfe/owned-tuple.rs",
+  "tests/spec/const-eval-select-ctfe/mapped-through-return.rs",
+  "tests/spec/const-eval-select-ctfe/mapped-without-static-proof.rs",
+  "tests/spec/const-eval-select-ctfe/operand-order.rs",
+  "tests/spec/const-eval-select-ctfe/repeated-empty.rs",
+  "tests/spec/const-eval-select-ctfe/unreached-const-loop.rs",
+  "tests/spec/const-eval-select-ctfe/unselected-runtime-loop.rs",
+  "tests/spec/const-eval-select-ctfe/same-item-instances.rs",
+  "tests/spec/const-eval-select-ctfe/conditional-owner-two-selectors.rs",
+  "tests/spec/const-eval-select-ctfe/conditional-empty.rs",
+  "tests/spec/const-eval-select-ctfe/conditional-nonempty.rs",
+  "tests/spec/const-eval-select-ctfe/null-raw-read-runtime-opposite.rs",
+  "tests/spec/const-eval-select-ctfe/selected-null-raw-read-fault.rs",
+  "tests/spec/const-eval-select-ctfe/owned-argument-reuse-reject.rs",
+  "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+  "tests/spec/box-receivers/box-self.rs",
+  "tests/spec/box-receivers/mut-box-self.rs",
+  "tests/spec/box-receivers/receiverless-sized.rs",
+  "tests/spec/box-receivers/rc-through-reference.rs",
+  "tests/spec/box-receivers/receiverless.rs",
+  "tests/spec/box-receivers/boxed-reference-self.rs",
+  "tests/spec/box-receivers/pin-mut-self.rs",
+  "tests/spec/box-receivers/pin-box-method.rs",
+  "tests/spec/box-receivers/prelude.rs"
+ ],
+ "cases": [
+  {
+   "path": "tests/grading/local/valid-no-core-provider.rs",
+   "source_sha256": "eddddaf24474b1c66f2f8b87cd38de5ee0eef0d17d96efa0b436ceb7a56ed8e4",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_valid_provider"
+   },
+   "source_provider": true,
+   "source_profile": "module-body-operations-v14",
+   "native": {
+    "kind": "object",
+    "reason": "Source provider library crate; verify relocatable object acceptance."
+   }
+  },
+  {
+   "path": "tests/grading/local/duplicate-lang-item.rs",
+   "source_sha256": "89b36ab53dc8949a36a91cadecd0d6e6d0c8f766770296b9490f66d8c4994a97",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_dup_lang"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/grading/local/wrong-lang-kind.rs",
+   "source_sha256": "ae9ed9900d0376e435d16e1cebd9ed1538ebb3ad85ecc0fbd8f6bba845ee0b31",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_wrong_kind"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/grading/local/invalid-unwind-not-auto.rs",
+   "source_sha256": "497ef2fcbfcf301040d4ae53ed4b32d246bcf9ebf097aa7f2939aa961d348954",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "default_lints": false,
+    "reason": "Diagnostic-item auto-trait validation is enforced by the PA31 source-core binding contract."
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_not_auto"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/grading/local/invalid-unwind-lang-claim.rs",
+   "source_sha256": "9df7f0959cbba743f8f44cdc742dd21b9633705391a401b49f961ba2091e200f",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_forged_unwind"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/grading/local/unreachable-pub-deny.rs",
+   "source_sha256": "cf432a16a57441ab4533df14c06c4a7dae348b833cfa6ebf67867161df43369a",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": true
+   },
+   "library": {
+    "crate_name": "lint_pub_deny",
+    "disambiguator": "pa31_pub_deny"
+   }
+  },
+  {
+   "path": "tests/grading/local/unreachable-pub-reexported.rs",
+   "source_sha256": "faf75f479937a2a4e8fbce23020925e57493811bee17d97ea2371909b6ca5fde",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "default_lints": true
+   },
+   "library": {
+    "crate_name": "lint_pub_ok",
+    "disambiguator": "pa31_pub_ok"
+   },
+   "native": {
+    "kind": "object",
+    "reason": "Library lint acceptance check."
+   }
+  },
+  {
+   "path": "tests/grading/local/missing-docs-deny.rs",
+   "source_sha256": "77dcf0503289935bb797150dc22feccb08d9df8b3d71388c674a4ee628ee0155",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": true
+   },
+   "library": {
+    "crate_name": "lint_docs_deny",
+    "disambiguator": "pa31_docs_deny"
+   }
+  },
+  {
+   "path": "tests/grading/local/missing-docs-documented.rs",
+   "source_sha256": "b5b3fc98dd794da905bab34ba55bd1d39ba40e489065fcacf5a5f3c45522bf7e",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "default_lints": true
+   },
+   "library": {
+    "crate_name": "lint_docs_ok",
+    "disambiguator": "pa31_docs_ok"
+   },
+   "native": {
+    "kind": "object",
+    "reason": "Library lint acceptance check."
+   }
+  },
+  {
+   "path": "tests/grading/transport/unwind-marker-transport/client.rs",
+   "source_sha256": "96d0a76d5fb104d842e2685ff8326463fe9a837de53af05c9b4ae3d7d5846172",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/unwind-marker-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "unwind_marker_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "unwind_marker_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/unwind-marker-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/unwind-marker-transport/reject-unique.rs",
+   "source_sha256": "b55fd6e407f398619a0d40a16fed002e0ef98e9bf8ef560c77e7c36df1ed077b",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/unwind-marker-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "unwind_marker_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "unwind_marker_transport_reject_unique"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/specialization-transport/client.rs",
+   "source_sha256": "dac0e4e41c933c6e7158e58414903512601badffcf4597d1692a68da41c9d112",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/specialization-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "specialization_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "specialization_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/specialization-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/feature-relationships/client.rs",
+   "source_sha256": "7dd5b3644d9bb0b930e94d97a418eaddd72e2ef21461d9502a3e8f64fc56b473",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/feature-relationships/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "feature_relationships",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "feature_relationships_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/feature-relationships/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/feature-relationships/missing.rs",
+   "source_sha256": "945292b79d37c6aed1c43b84b826a8c2f66b829e80e410e2ef19365588f7afcb",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/feature-relationships/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "feature_relationships",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "feature_relationships_missing"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/feature-relationships/reverse.rs",
+   "source_sha256": "2f8ea864c019b0c3ba221a20354b3c7937b10aa92cddda17169052ca18c272fd",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/feature-relationships/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "feature_relationships",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "feature_relationships_reverse"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/feature-relationships/old-name.rs",
+   "source_sha256": "c1c392fbba5c7271977263fc656dca111eb94806360fb7b667e910399210f4bd",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/feature-relationships/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "feature_relationships",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "feature_relationships_old_name"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/deprecated-macro-transport/client.rs",
+   "source_sha256": "5c9c0e5bb53b405b792c671c4b6e1abcecb3822c8f4a208ab01960f12182043f",
+   "exit_status": 0,
+   "warnings": [
+    "deprecated"
+   ],
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/deprecated-macro-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "deprecated_macro_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "deprecated_macro_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/deprecated-macro-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/final-method-transport/client.rs",
+   "source_sha256": "bcb66d17b66099a0d8c2aef57cc91d9f5eb799c66119ff3a59e748887494aecc",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/final-method-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "final_method_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow",
+     "rustc_oracle": true
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "final_method_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/final-method-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/final-method-transport/final-override.rs",
+   "source_sha256": "ec9b8e88faccc6970a404d8b35908afeb1edc99c02925694ff68c1a1e619dbf2",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/final-method-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "final_method_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow",
+     "rustc_oracle": true
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "final_method_transport_final_override"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/pointer-lint-transport/client.rs",
+   "source_sha256": "9ee2faef60f7427320849312dff2438a4a8bd59cbcf1f314b5cbeb34792c7893",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/pointer-lint-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "pointer_lint_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow",
+     "rustc_oracle": true
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "pointer_lint_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/pointer-lint-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/pointer-lint-transport/wrong-result.rs",
+   "source_sha256": "8eb9947c872269d04c5e9938af951a675182c4e3fce49d8f895cf40fcf0abdd2",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/pointer-lint-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "pointer_lint_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow",
+     "rustc_oracle": true
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "pointer_lint_transport_wrong_result"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/slice-length-transport/client.rs",
+   "source_sha256": "34c956a075f70d53b4ba1b25f187ba93f9d5818139b0fbf1d7ea98ed46db4d9c",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/slice-length-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "slice_length_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "slice_length_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/slice-length-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/slice-length-transport/reject-explicit-impl.rs",
+   "source_sha256": "8e400150e2a02db78db72e71aa6353faec4baca95f6ac8b8456f4841e10a086a",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/slice-length-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "slice_length_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "slice_length_transport_reject_explicit_impl"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/derived-sizing-transport/client.rs",
+   "source_sha256": "9fcfaeaa548e2d1872d179fe61caa16b491030ca409b7308d643df5d6e3765db",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/derived-sizing-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "derived_sizing_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "derived_sizing_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/derived-sizing-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/derived-sizing-transport/reject-slice.rs",
+   "source_sha256": "354d8254300f652dda67779d1e1fe8e59e09146ef594472cbaf0190cfcb14e70",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/derived-sizing-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "derived_sizing_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "derived_sizing_transport_reject_slice"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/enum-policy-and-dyn-inherent/client.rs",
+   "source_sha256": "35482b97e9454127bddb3b629df4baa3753721582e746848d5a342e1810f8da1",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/enum-policy-and-dyn-inherent/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "enum_policy_and_dyn_inherent",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "enum_policy_and_dyn_inherent_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/enum-policy-and-dyn-inherent/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/enum-policy-and-dyn-inherent/unshared_inherent.rs",
+   "source_sha256": "7bb794e51ca4ab02100c58140246f235abceb302761d2820f40b96d50a4e6845",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/enum-policy-and-dyn-inherent/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "enum_policy_and_dyn_inherent",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "enum_policy_and_dyn_inherent_unshared_inherent"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/caller-site-transport/client.rs",
+   "source_sha256": "7594f6d77fe91434871bc4e655056c55527ddbb8bcd673f545fa174cecb518b7",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/caller-site-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "caller_site_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "caller_site_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/caller-site-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/caller-site-transport/private_helper.rs",
+   "source_sha256": "43239c773e9550aa57979df216b21900a74b0e814ef7357183110456f73f27d8",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/caller-site-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "caller_site_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "caller_site_transport_private_helper"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/range-transport/client.rs",
+   "source_sha256": "baced031a679a305aa3aa122e7e8fa4d96835c722867209df7ccd96d07dd4a4d",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/range-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "range_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "range_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/range-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/cstr-transport/client.rs",
+   "source_sha256": "1bb1e8de38bbb7827ec7bb21b1c37aabe9d2a8f8523cb2d7417e8f33a6bef4d8",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/cstr-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "cstr_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "cstr_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/cstr-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/dynamic-transport/client.rs",
+   "source_sha256": "07fcea8b3c932c65c72a00474febe1c5e1d249b27803a600fac4328a1b348b9f",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/dynamic-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "dynamic_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "dynamic_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/dynamic-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/dynamic-transport/unshared.rs",
+   "source_sha256": "3ab7b9db2dad79c4a426709b48ff3ac1cbd3b256f9ff88a81502f0b743a7f2a5",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/dynamic-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "dynamic_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "dynamic_transport_unshared"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/declared-intrinsic-transport/client.rs",
+   "source_sha256": "34fa3a395c5bb1eca74c53e32566d3df90db70f3a15d873ecc28275d7819b330",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/declared-intrinsic-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "declared_intrinsic_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "declared_intrinsic_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/declared-intrinsic-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/declared-intrinsic-transport/runtime_comptime.rs",
+   "source_sha256": "97b3b8724d65e040ea7e883bf80e44857a4e0f3f0902c24b59bdf9fc25eb4b4f",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/declared-intrinsic-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "declared_intrinsic_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "declared_intrinsic_transport_runtime_comptime"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/const-trait-transport/client.rs",
+   "source_sha256": "09659875078898d72d2ebf5a2792d6b889fef15c72048c8bdf6071d2f4c4d390",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/const-trait-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "const_trait_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "const_trait_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/const-trait-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/const-trait-transport/non_const_in_const.rs",
+   "source_sha256": "1780d9af4da9524c813bd358c9264c9f45e2cc2a7b702f6a577022631e6e2519",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/const-trait-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "const_trait_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "const_trait_transport_non_const_in_const"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/offset-intrinsic-transport/client.rs",
+   "source_sha256": "1bc986674fceedfab3ab8894034264f02186fb288266f6422283cafbecd9d8ba",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/offset-intrinsic-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "offset_intrinsic_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "offset_intrinsic_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/offset-intrinsic-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/promotion-transport/client.rs",
+   "source_sha256": "37bd7823bff62b05693c23faf685c5cdef7b8556b6930861b7d504e98d033f68",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/promotion-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "promotion_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "promotion_transport_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/promotion-transport/observe.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/unwind-marker-transport/forged-foreign-role.rs",
+   "source_sha256": "96d0a76d5fb104d842e2685ff8326463fe9a837de53af05c9b4ae3d7d5846172",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/unwind-marker-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "unwind_marker_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "forged_foreign_role"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "reason": "Metadata forgery/identity mismatch is a RustGM crate-artifact contract check."
+   },
+   "forge": {
+    "provider": "base",
+    "kind": "foreign_role",
+    "tag": 254,
+    "spelling": "ref_unwind_safe_trait"
+   }
+  },
+  {
+   "path": "tests/grading/transport/unwind-marker-transport/client-identity-mismatch.rs",
+   "source_sha256": "96d0a76d5fb104d842e2685ff8326463fe9a837de53af05c9b4ae3d7d5846172",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/unwind-marker-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "unwind_marker_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "client_identity_mismatch"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "reason": "Metadata forgery/identity mismatch is a RustGM crate-artifact contract check."
+   },
+   "source_client_mismatch": true
+  },
+  {
+   "path": "tests/grading/capped-tool-lints/client.rs",
+   "source_sha256": "67f5cd623864aef4c070e73bce2d38080830669ece238ed73c3ea74893b317a4",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "crates": [
+    {
+     "name": "tools",
+     "path": "tests/grading/capped-tool-lints/provider.rs",
+     "crate_name": "tools",
+     "disambiguator": "capped_tool_lints",
+     "externs": {},
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "tools": "tools"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass"
+   }
+  },
+  {
+   "path": "tests/grading/local/forwarded-macro-attributes.rs",
+   "source_sha256": "b2fc28585ebba21b5740729e2d67292870d36c174588fcedb7548f6776e59823",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass"
+   }
+  },
+  {
+   "path": "tests/grading/transport/instance-linkage/left.rs",
+   "source_sha256": "425e402768f00ab8840d6782fbbbcccc38507ecb044825b7d4742dc418874020",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/instance-linkage/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "linkage",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "left",
+    "disambiguator": "linkage"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/instance-linkage/left.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/instance-linkage/right.rs",
+   "source_sha256": "5ef0dd0e8aa93fb4831d50f62471d6a1688fb90213d2d1c64ed402e44c630966",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/instance-linkage/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "linkage",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "right",
+    "disambiguator": "linkage"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/instance-linkage/right.c"
+   }
+  },
+  {
+   "path": "tests/grading/transport/client-identity/duplicate-sized.rs",
+   "source_sha256": "8ad14a94790381234720cc9c9a7df9b1985bb5fac0770fb299fd8e1352570b30",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/local/valid-no-core-provider.rs",
+     "crate_name": "base",
+     "disambiguator": "pa31_valid_provider",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "client_duplicate_sized"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/client-identity/unknown-extern.rs",
+   "source_sha256": "1c9601d64e01f3c545e5a37d949d07bf2f8842d60741152625465c08671fb319",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/local/valid-no-core-provider.rs",
+     "crate_name": "base",
+     "disambiguator": "pa31_valid_provider",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "client_unknown_extern"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/spec/diagnostic-values/native.rs",
+   "source_sha256": "347b331deea4d70979c0d19ba8b17318d63c65b900f7311d490164a3773696e7",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_diagnostic_native"
+   },
+   "source_provider": true,
+   "native": {
+    "kind": "object",
+    "reason": "Check the exported C function after expanding its diagnostic name."
+   }
+  },
+  {
+   "path": "tests/spec/diagnostic-values/missing-feature.rs",
+   "source_sha256": "1483f7337e98fa87985a39cb0e2b33586213fe1076e955a537c2fc695c9f9c28",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_diagnostic_missing_feature"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/spec/diagnostic-values/duplicate.rs",
+   "source_sha256": "09a59b831b1bdadc0a0e7c99b55a3386202ee3d1da1a431d155968c8dff54042",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_diagnostic_duplicate"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/spec/derive-crate-roots/local-macro.rs",
+   "source_sha256": "bd2a35604f4184b2f3fbd5646c54048d67b329fcd6016a03b7821913ec3b0e1d",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_derive_roots_local"
+   },
+   "source_provider": true,
+   "native": {
+    "kind": "object",
+    "reason": "Source provider library crate; verify relocatable object acceptance."
+   }
+  },
+  {
+   "path": "tests/spec/derive-crate-roots/local-macro-unequal.rs",
+   "source_sha256": "e0fd00bdb9dbde4e31404ef5f7e06e7ccbb6e0b90664c336842e734a718418df",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1,
+    "default_lints": false
+   },
+   "library": {
+    "crate_name": "base",
+    "disambiguator": "pa31_derive_roots_unequal"
+   },
+   "source_provider": true
+  },
+  {
+   "path": "tests/spec/derive-crate-roots/client.rs",
+   "source_sha256": "e90e5907893492fe8831752517ae1b2bc05e5166302a99d1f8326e1c351fea36",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/spec/derive-crate-roots/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "pa31_derive_roots",
+     "externs": {},
+     "source_core": true,
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "pa31_derive_roots_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "kind": "object",
+    "reason": "Source client library crate; verify relocatable object acceptance."
+   }
+  },
+  {
+   "path": "tests/spec/derive-crate-roots/client-unequal.rs",
+   "source_sha256": "616f0c899c47e11257529fc4ac6d31a208823c613ad00bf59c6800d02ad82f23",
+   "exit_status": 1,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/spec/derive-crate-roots/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "pa31_derive_roots",
+     "externs": {},
+     "source_core": true,
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "pa31_derive_roots_client_unequal"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 1
+   }
+  },
+  {
+   "path": "tests/grading/transport/caller-site-transport/inherited.rs",
+   "source_sha256": "e8857262b138aaf67d3db82fcaa3991c3cad52fde73c09c350031481d41f19c4",
+   "exit_status": 0,
+   "input": "file",
+   "features": [
+    "pa31.source-declarations"
+   ],
+   "work_units": [
+    "source-declarations"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "crates": [
+    {
+     "name": "base",
+     "path": "tests/grading/transport/caller-site-transport/provider.rs",
+     "crate_name": "base",
+     "disambiguator": "caller_site_transport",
+     "externs": {},
+     "source_core": true,
+     "source_profile": "module-body-operations-v14",
+     "cap_lints": "allow"
+    }
+   ],
+   "externs": {
+    "base": "base"
+   },
+   "source_client": "base",
+   "library": {
+    "crate_name": "client",
+    "disambiguator": "inherited_site_client"
+   },
+   "rustc": {
+    "kind": "library",
+    "status": 0
+   },
+   "native": {
+    "outcome": "pass",
+    "driver": "tests/grading/transport/caller-site-transport/inherited.c"
+   }
+  },
+  {
+   "path": "tests/spec/const-eval-select-runtime/ctfe-placeholder-must-not-run.rs",
+   "source_sha256": "4864064c23fdd7f4368ea8322b3572f9ac6e1c11c2a0fd3138fdef6700485229",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "retained_original_empty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7\n",
+    "providers": [
+     "tests/spec/const-eval-select-runtime/item-empty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/owned-tuple.rs",
+   "source_sha256": "f29bcd0c160dc3112ebfaf50869d0b222267f15335546adb5526ce48cdfefe7d",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "owned_tuple"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "37 9\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/owned-tuple.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/mapped-through-return.rs",
+   "source_sha256": "f4d1693f173517a477458f67a7aa511076123bb87eeeec53554532f009a56474",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "mapped_through_return"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/mapped-through-return.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/mapped-without-static-proof.rs",
+   "source_sha256": "67a4de41aa1459b5ca7f15b265a997b3971c77b31c6d6377c62fc5e5aadea4ab",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "mapped_without_static_proof"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/mapped-through-return.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/operand-order.rs",
+   "source_sha256": "e4e450df878ca11baaf7dc0905543579b9d8019f0db5d83e47a6c40feb28e4ae",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "operand_order"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 3 1 3\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/operand-order.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/repeated-empty.rs",
+   "source_sha256": "a9ec47b5a9c403ea0fd7e1c37178fc10be53bf8db633b1b2e69256bc9cc678fd",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "repeated_empty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/repeated-empty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/unreached-const-loop.rs",
+   "source_sha256": "2cb2010bc5ed746ecf158c33dee1a149084d96f9e8d20a80e15a9eac439e55c0",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "unreached_const_loop"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/unreached-const-loop.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/unselected-runtime-loop.rs",
+   "source_sha256": "1ef9f0f2114d194c717970ca278f12068f77f4e6cafce485d10eb79b820b9973",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "unselected_runtime_loop"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/unselected-runtime-loop.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/same-item-instances.rs",
+   "source_sha256": "5ac2ef52dbccdb21735fd6d3dc421262fc8fc56495aa88af9a265fb96eb048df",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "same_item_instances"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/same-item-instances.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/conditional-owner-two-selectors.rs",
+   "source_sha256": "fcfe1fce8e4c2ae8fd13120ce45f64a29458d74894b42da4cb3a4d73e1de08c0",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "conditional_owner_two_selectors"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/conditional-owner-two-selectors.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/conditional-empty.rs",
+   "source_sha256": "84ef7eabbb15379aa56d21741bb725c0dccbf03e1771fd8a41ee1e9e664c3a08",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "conditional_empty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "7 1\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/conditional-empty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/conditional-nonempty.rs",
+   "source_sha256": "b6292b5347eb90e01db54544d0c221ffe661d2e214002b4b7ad967ef1adf3e6f",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "conditional_nonempty"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "37 9\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/conditional-nonempty.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/null-raw-read-runtime-opposite.rs",
+   "source_sha256": "5d3f9fde781e62c912a9d00770bc03358ec842c2b9b9a616fbd1d6c041703ab3",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "null_raw_read_runtime_opposite"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "9\n",
+    "providers": [
+     "tests/spec/const-eval-select-ctfe/null-raw-read-runtime-opposite.c"
+    ]
+   },
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/selected-null-raw-read-fault.rs",
+   "source_sha256": "d212db8026f50fa2e991bbef4f24040c3f98fddf15f4c9a97dc317691af62da6",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "selected_null_raw_read_fault"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "null pointer"
+    ]
+   },
+   "diagnostic_contains": [
+    "constant pointer has no allocation provenance"
+   ],
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/const-eval-select-ctfe/owned-argument-reuse-reject.rs",
+   "source_sha256": "189ee9305b83a1ad131db0c9505835b3e064e96786308b55d24c30c8086eb1e1",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "owned_argument_reuse_reject"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "use of moved value"
+    ]
+   },
+   "diagnostic_contains": [
+    "local may be uninitialized at this read"
+   ],
+   "prelude": "tests/spec/const-eval-select-ctfe/course-no-main.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/box-self.rs",
+   "source_sha256": "cbb33024f86e4da0fea96f112367aab666d9004513dfd5efd08aa506b9a081d5",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_box_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/mut-box-self.rs",
+   "source_sha256": "3b19b8688709e0c7430e33401f3aba81b8ec80bc974836ee9b81f14e70fec227",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_mut_box_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 9\nfree\nvalue 9\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/receiverless-sized.rs",
+   "source_sha256": "472a742f95e7ad0dca50edb1766578325754d1d245f416085b8c07247604a580",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_receiverless_sized"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 6\nfree\nvalue 6\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/pin-mut-self.rs",
+   "source_sha256": "752e8d7be907313577598abe996dfd0f9be85af9a0d45d42fe452d74f52ea586",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_pin_mut_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 5\nfree\ndrop 7\nvalue 5\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/pin-box-method.rs",
+   "source_sha256": "fafbf2bedf7feb30cf76375910bfadc74059373f30a017bdbf0016c6e89f9f79",
+   "exit_status": 0,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_pin_box_method"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 0,
+    "emit": "obj"
+   },
+   "native": {
+    "kind": "execute",
+    "outcome": "pass",
+    "stdout": "alloc 1\ndrop 2\nfree\nalloc 1\ndrop 2\nfree\nvalue 2\n",
+    "providers": [
+     "tests/spec/owned-boxes/observe.c"
+    ]
+   },
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/rc-through-reference.rs",
+   "source_sha256": "c2fc7c8c32ffedb0283a1d7e8f8695f4812cbfe3b862c84d8505f1d5aeba48b8",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_rc_through_reference"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "no method named `get` found"
+    ]
+   },
+   "diagnostic_contains": [
+    "no applicable method for this receiver"
+   ],
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/receiverless.rs",
+   "source_sha256": "f46801a790ec0aa334f7586d0637853d02d20a5297285bace7679c4a5bbf69b6",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_receiverless"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "is not dyn compatible"
+    ]
+   },
+   "diagnostic_contains": [
+    "has an associated function without a receiver"
+   ],
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  },
+  {
+   "path": "tests/spec/box-receivers/boxed-reference-self.rs",
+   "source_sha256": "6e7662236b3ef10b3bdcb9eb084e3c45dbe2a1a12436d28b5b4d3249b7601970",
+   "exit_status": 1,
+   "input": "stdin",
+   "cap_lints": "allow",
+   "features": [
+    "pa31.source-runtime"
+   ],
+   "work_units": [
+    "source-runtime"
+   ],
+   "environment": {
+    "RUSTC_BOOTSTRAP": "1"
+   },
+   "library": {
+    "crate_name": "probe",
+    "disambiguator": "box_receivers_boxed_reference_self"
+   },
+   "rustc": {
+    "kind": "program",
+    "status": 1,
+    "emit": "metadata",
+    "diagnostic_contains": [
+     "is not dyn compatible"
+    ]
+   },
+   "diagnostic_contains": [
+    "has a receiver that cannot be dispatched"
+   ],
+   "prelude": "tests/spec/box-receivers/prelude.rs",
+   "source_program": true
+  }
+ ]
+}

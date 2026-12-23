@@ -1,0 +1,19 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11]
+node 0 17 22 name "usize"
+node 1 9 22 generic Const "N" 0 [] -
+node 2 0 24 item 0
+item 0 "A" private [1] [] struct Unit []
+node 3 32 33 name "A"
+node 4 35 36 literal 0
+value 0 integer 35 36 infer 1
+node 5 37 38 literal 1
+value 1 integer 37 38 infer 2
+node 6 35 38 binary + 4 5
+node 7 34 39 block Plain [] 6
+node 8 32 40 applied 3 [7] -
+node 9 32 40 path false [8]
+node 10 25 41 item 1
+item 1 "T" private [] [] type-alias [] 9
+node 11 0 41 crate [2,10]
+root 11
+eof 42

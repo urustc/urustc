@@ -1,0 +1,14 @@
+node 0 6 7 binding false false "x" -
+node 1 10 13 name "i32"
+node 2 15 19 name "bool"
+node 3 9 20 type Tuple [1,2]
+node 4 24 25 literal 0
+value 0 integer 24 25 infer 1
+node 5 27 31 literal 1
+value 1 boolean 27 31 true
+node 6 23 32 tuple [4,5]
+node 7 2 33 let 0 3 6 -
+node 8 34 35 name "x"
+node 9 0 37 block Plain [7] 8
+root 9
+eof 38

@@ -1,0 +1,17 @@
+active [0,1,2,3,4,5,6,7,8,9]
+node 0 14 17 literal 0
+value 0 string 14 17 1 "C"
+node 1 27 28 binding false false "x" -
+node 2 29 32 name "i32"
+node 3 27 32 parameter 1 2
+node 4 35 38 name "i32"
+node 5 20 39 item 0
+item 0 "abs" private [] [] function false false false false - [3] 4 -
+node 6 53 56 name "i32"
+node 7 40 57 item 1
+item 1 "errno" private [] [] static false 6 -
+node 8 0 59 item 2
+item 2 - private [] [] extern-block true 0 [5,7]
+node 9 0 59 crate [8]
+root 9
+eof 60

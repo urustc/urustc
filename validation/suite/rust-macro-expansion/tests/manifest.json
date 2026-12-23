@@ -1,0 +1,2398 @@
+{
+  "schema": 1,
+  "mode": "--emit-expanded-crate",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "panic": "abort",
+  "debug_assertions": false,
+  "cases": [
+    {
+      "path": "tests/spec/expansion/generated-items.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/generated-definitions.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/generated-import.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/opaque-expression.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/repeated-opaque.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/generated-cfg.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/disabled-input.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/bad-output.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trailing-output.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/recursive.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/unknown.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/statements.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/type-and-pattern.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/empty-items.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/nested-attributes.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/definition-local.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/captured-local.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/nested-captured.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/nested-same-spelling.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/nested-late.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/template-local-hidden.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/generated-local-hidden.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/captured-binding.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/definition-label.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/callsite-item.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/dollar-crate.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/source-context.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/resolution/textual-shadow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/block-restore.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/forward-textual.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/resolution/export-forward.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/generated-export.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/alias.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/module-barrier.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/resolution/macro-use.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/builtin-shadow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/local-inner.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/path-missing.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/resolution/namespace-separation.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/cfg.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/cfg-invalid.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/locations.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/location-args.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/stringify.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/stringify-doc.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/stringify-opaque.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-empty.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-nested.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-generated.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-parenthesis.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-bytes.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-expression.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/concat-unknown.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/compile-error.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/compile-error-arity.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/builtins/compile-error-disabled.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/builtins/environment.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "environment": {
+        "RUSTGM_FIXTURE_VALUE": "\u00e9\r\nvalue"
+      }
+    },
+    {
+      "path": "tests/spec/builtins/environment-missing.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "environment": {
+        "RUSTGM_FIXTURE_ABSENT": null
+      }
+    },
+    {
+      "path": "tests/spec/builtins/environment-custom.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "environment": {
+        "RUSTGM_FIXTURE_ABSENT": null
+      }
+    },
+    {
+      "path": "tests/spec/builtins/environment-arity.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "environment": {}
+    },
+    {
+      "path": "tests/spec/builtins/environment-message.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.builtins"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "environment": {
+        "RUSTGM_FIXTURE_VALUE": "present"
+      }
+    },
+    {
+      "path": "tests/spec/include/items/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/items/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/expression/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/expression/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/trailing/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/trailing/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/statements/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/statements/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/block-item/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/block-item/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/block/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/block/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/type/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/type/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/pattern/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/pattern/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/shebang/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/shebang/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/inner-attribute/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/inner-attribute/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/expression-shebang/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/expression-shebang/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/trait/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/trait/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/impl/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/impl/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/foreign/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/foreign/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/hygiene-hidden/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/hygiene-hidden/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/hygiene-caller/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/hygiene-caller/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/statement-expression/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/statement-expression/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/empty-items/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/empty-items/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/empty-expression/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/empty-expression/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/recursive/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/recursive/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/cached-scopes/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/cached-scopes/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/locations/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/locations/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/directories/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/directories/generated/part.rs",
+        "tests/spec/include/directories/generated/child.rs",
+        "tests/spec/include/directories/generated/nested/leaf.rs",
+        "tests/spec/include/directories/after.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/eager-path/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/eager-path/path.rs",
+        "tests/spec/include/eager-path/part.rs"
+      ]
+    },
+    {
+      "path": "tests/spec/include/resources/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/resources/text.txt",
+        "tests/spec/include/resources/data.bin"
+      ]
+    },
+    {
+      "path": "tests/spec/include/invalid-utf8/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": [
+        "tests/spec/include/invalid-utf8/data.bin"
+      ]
+    },
+    {
+      "path": "tests/spec/include/missing/lib.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "input": "file",
+      "auxiliary": []
+    },
+    {
+      "path": "tests/spec/include/disabled/lib.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.include"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "input": "file",
+      "auxiliary": []
+    },
+    {
+      "path": "tests/spec/expansion/enum-discriminant-shadow.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/self-nominal-macro.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/or-pattern-capture.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/or-pattern-distinct-context.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/guard-captured-binding.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/hygiene/guard-definition-site.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.hygiene"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/generated-trait-member-access.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/unnamed-constants.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/captured-cfg/literal.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/raw.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/escaped.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/expr-literal.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/expr-group.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/expression.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/bytes.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/integer.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/boolean.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/suffix.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/forwarded.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/metadata.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/short-circuit-invalid.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/disabled-inner-invalid.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/disabled-predicate-invalid.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": null
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/target-widths.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/target-bare.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/target-captured.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/missing-feature.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/false-missing-feature.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/short-circuit-feature.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/disabled-attr-feature.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/disabled-inner-feature.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/removed-first-feature.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/captured-cfg/feature-first-removed.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1,
+        "default_lints": true
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "LIB-044 pinned52 preimplementation observations; exact opaque string root and actual target gate ordering"
+    },
+    {
+      "path": "tests/spec/bare-atomic/bare-helper.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "Independent pinned bootstrap target; bare atomic is separate from load-store feature permission."
+    },
+    {
+      "path": "tests/spec/bare-atomic/bare-generated.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "Independent pinned bootstrap target; bare atomic is separate from load-store feature permission."
+    },
+    {
+      "path": "tests/spec/bare-atomic/bare-captured.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "Independent pinned bootstrap target; bare atomic is separate from load-store feature permission."
+    },
+    {
+      "path": "tests/spec/bare-atomic/bare-no-permission.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "Independent pinned bootstrap target; bare atomic is separate from load-store feature permission."
+    },
+    {
+      "path": "tests/spec/bare-atomic/bare-authorized.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "Independent pinned bootstrap target; bare atomic is separate from load-store feature permission."
+    },
+    {
+      "path": "tests/spec/bare-atomic/bare-macro-no-permission.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "environment": {
+        "RUSTC_BOOTSTRAP": "1"
+      },
+      "maintainer_origin": "Independent pinned bootstrap target; bare atomic is separate from load-store feature permission."
+    },
+    {
+      "path": "tests/spec/statement-forwarding/recursive-cfg.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Recursive std_detect-shaped cfg statement forwarding"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/bracket-call.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Raw bracket-delimited nested invocation in a statement expansion"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/local-items.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Raw final invocation may produce local item statements"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/empty-output.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Raw final invocation may produce no statements"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/brace-block-tail.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Brace-delimited source block tail retains statement grammar"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/final-value.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Statement caller semicolon consumes a nested final expression"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/initializer-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Initializer forces expression grammar"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/parenthesized-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Parentheses force expression grammar inside a statement"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/ordinary-tail-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Ordinary parenthesized source block tail remains an expression"
+    },
+    {
+      "path": "tests/spec/statement-forwarding/opaque-expression-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      },
+      "maintainer_origin": "Predeclared raw statement forwarding contract: Captured expr retains expression grammar through a statement caller"
+    },
+    {
+      "path": "tests/spec/expansion/fragment-use-paths.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-module-paths.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-use-generic.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-use-suffix.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-use-rooted.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-use-type.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-visibility-generic.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-extern.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-owners.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-forwarded-starts.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-free-function-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-free-static-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-free-type-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-free-const-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-block-function-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-impl-function-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-extern-body-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-extern-initializer-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-extern-const-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-trait-static-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-block-forwarded-expr-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/fragment-item-forwarded-expr-rejected.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/forwarded-attribute-path.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/crate-macro-paths.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/resolution/crate-macro-visibility.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/resolution/private-macro-path.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-qualified.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-generic.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-where.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-forwarded.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-type.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-tuple.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/trait-path-expression.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/record.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/variant.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/qualified.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/generic.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/forwarded.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/arm.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/expression.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/let.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/argument.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/record-paths/bare.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/simple.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/nested.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/absolute.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/late.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/selected.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/invalid.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/missing.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/expansion/cfg-crate-root/bad-dollar.rs",
+      "exit_status": 1,
+      "features": [
+        "pa8.expansion"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 1
+      }
+    },
+    {
+      "path": "tests/spec/resolution/self-parents.rs",
+      "exit_status": 0,
+      "features": [
+        "pa8.resolution"
+      ],
+      "rustc": {
+        "kind": "program",
+        "status": 0
+      }
+    }
+  ]
+}

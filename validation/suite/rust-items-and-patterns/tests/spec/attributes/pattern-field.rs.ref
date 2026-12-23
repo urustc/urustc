@@ -1,0 +1,26 @@
+configured 9 false
+attribute-effect 9 0 0 root cfg=false
+active [0,1,2,3,4,5,6,10,11,12,13,14,15,16,17]
+node 0 11 14 name "i32"
+node 1 9 14 field-definition "x" private 0
+node 2 0 15 item 0
+item 0 "S" private [] [] struct Record [1]
+node 3 21 22 binding false false "s" -
+node 4 23 24 name "S"
+node 5 21 24 parameter 3 4
+node 6 30 31 name "S"
+node 7 54 61 binding false false "unknown" -
+node 8 46 61 pattern-field "missing" 7
+node 9 32 61 attributed 0 1 8
+node 10 62 63 binding false false "x" -
+node 11 62 63 pattern-field "x" 10
+node 12 30 64 struct-pattern 6 [9,11] false
+node 13 65 66 name "s"
+node 14 26 67 let 12 - 13 -
+node 15 25 68 block Plain [14] -
+node 16 16 68 item 1
+item 1 "f" private [] [] function false false false false - [5] - 15
+node 17 0 68 crate [2,16]
+attribute-capture 0 outer 32 45 "#[cfg(false)]"
+root 17
+eof 69

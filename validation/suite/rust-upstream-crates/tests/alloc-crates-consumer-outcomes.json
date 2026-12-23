@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "stage": "planned",
+  "rung": "PA37 alloc-crates: serde_json (alloc) + serde_core (alloc) + itoa + memchr + zmij over core + alloc",
+  "language": "Rust 1.98.0",
+  "edition": "2024",
+  "target": "x86_64-unknown-linux-gnu",
+  "oracle": "scripts/consumer_oracle.py: rustc 1.98.0 with opt-level 0, overflow checks, panic=abort and core+alloc rebuilt from the pinned library sources; a second build at opt-level 2 must print the same bytes",
+  "expectation_frozen_before_candidate": true,
+  "entry": "#![no_std] #![no_main] program with extern crate alloc linked against core, compiler_builtins, alloc, itoa 1.0.18, memchr 2.7.6, zmij 1.0.23, serde_core 1.0.228 (alloc) and serde_json 1.0.151 (alloc); no std",
+  "run": {
+    "working_directory": "fresh and empty; the program must leave it empty",
+    "environment": "only the declared variables",
+    "repeats": 3
+  },
+  "status": "an exit status, or \"abort\": rustc output dies of SIGABRT; RustGM's course runtime reports exit status 134",
+  "stderr": "the exact text, or {\"contains\": [...]} when the text names a thread id or source path",
+  "cases": [
+    {
+      "name": "json-parse-serialize",
+      "path": "tests/spec/alloc-crates-consumers/json-parse-serialize.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/alloc-crates-consumers/json-parse-serialize.stdout",
+      "features": [
+        "serde_json Value parsing, compact/pretty serialization, to_vec/from_slice, json! macro",
+        "custom serde_core Serialize/Deserialize over alloc String and Vec"
+      ],
+      "source_sha256": "7ce3105e54f714d6294c73541494ed9dc99ab8147c9827de1616ba4a8767c17d",
+      "stdout_sha256": "d13b889e2d500b88bc07c3a9d5db9f5a6dc926beac6d02b14419cd2347cdef78"
+    },
+    {
+      "name": "json-numbers-strings",
+      "path": "tests/spec/alloc-crates-consumers/json-numbers-strings.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/alloc-crates-consumers/json-numbers-strings.stdout",
+      "features": [
+        "itoa integer boundaries and zmij bit-exact f64 round-trips",
+        "JSON escapes, UTF-16 surrogate pairs, long memchr strings and invalid-string/number rejections"
+      ],
+      "source_sha256": "5f7093a1aeeee2d404cdd86d267dbfcb8f0f0ab5cfee094696bea201328336b5",
+      "stdout_sha256": "37ec91c0f1dbb7acfacd24e13ac6e2489c632accb4ee2eed0ca91af8a867c095"
+    },
+    {
+      "name": "json-errors-depth",
+      "path": "tests/spec/alloc-crates-consumers/json-errors-depth.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/alloc-crates-consumers/json-errors-depth.stdout",
+      "features": [
+        "serde_json syntax/EOF/data Error classification and line/column reporting",
+        "128-level recursion depth boundary and StreamDeserializer"
+      ],
+      "source_sha256": "e23e01513f55ae07c86320c9e3f95e0f443d867740176ce21b1c12e32885e557",
+      "stdout_sha256": "7d7630d64a59e524547313a46387100643753a39d559aa09b621b2c3a9b4afbe"
+    },
+    {
+      "name": "json-roundtrip",
+      "path": "tests/spec/alloc-crates-consumers/json-roundtrip.rs",
+      "args": [],
+      "env": {},
+      "stdin": "",
+      "status": 0,
+      "stderr": "",
+      "stdout": "tests/spec/alloc-crates-consumers/json-roundtrip.stdout",
+      "features": [
+        "BTreeMap/Vec/Option to_value/from_value and Value JSON Pointer round-trip",
+        "zero leaked heap blocks verified by custom GlobalAlloc"
+      ],
+      "source_sha256": "66254d7cf3486aa997323fec0710290d553f910f4a6f95bdec435ee916d9124d",
+      "stdout_sha256": "c839cb1d5f03de0c527d73d4874ef4fbc18d7efa719938c12c45291bcb734e30"
+    }
+  ]
+}

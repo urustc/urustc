@@ -1,0 +1,35 @@
+active [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]
+node 0 16 18 name "u8"
+node 1 8 19 item 0
+item 0 "N" private [] [] const 0 -
+node 2 0 20 item 1
+item 1 "A" private [] [] trait false [] [1]
+node 3 26 27 name "A"
+node 4 32 34 name "u8"
+node 5 43 45 name "u8"
+node 6 46 47 literal 0
+value 0 integer 46 47 infer 1
+node 7 35 48 item 2
+item 2 "N" private [] [] const 5 6
+node 8 21 49 item 3
+item 3 - private [] [] impl false false 3 4 [7]
+node 9 55 56 binding false false "x" -
+node 10 57 59 name "u8"
+node 11 55 59 parameter 9 10
+node 12 67 68 name "x"
+node 13 70 72 name "u8"
+node 14 76 77 name "A"
+node 15 80 81 name "N"
+node 16 69 81 qualified 13 14 15
+node 17 83 85 tuple []
+node 18 69 85 arm 16 - 17
+node 19 86 87 wildcard
+node 20 89 91 tuple []
+node 21 86 91 arm 19 - 20
+node 22 61 92 match 12 [18,21]
+node 23 60 93 block Plain [] 22
+node 24 50 93 item 4
+item 4 "f" private [] [] function false false false false - [11] - 23
+node 25 0 93 crate [2,8,24]
+root 25
+eof 94

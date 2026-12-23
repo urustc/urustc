@@ -1,0 +1,19 @@
+node 0 7 8 binding false false "x" -
+node 1 13 14 binding false false "n" -
+node 2 13 14 parameter 1 -
+node 3 16 17 name "n"
+node 4 20 21 literal 0
+value 0 integer 20 21 infer 1
+node 5 16 21 binary + 3 4
+node 6 12 21 closure false false [2] - 5
+node 7 11 23 tuple [6]
+node 8 3 24 let 0 - 7 -
+node 9 25 26 name "x"
+node 10 25 28 field 9 "0"
+node 11 1 30 block Plain [8] 10
+node 12 0 31 group 11
+node 13 32 33 literal 1
+value 1 integer 32 33 infer 4
+node 14 0 34 call 12 [13]
+root 14
+eof 35

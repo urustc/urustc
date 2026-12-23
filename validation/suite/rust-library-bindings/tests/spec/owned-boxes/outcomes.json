@@ -1,0 +1,196 @@
+{
+ "schema": 1,
+ "declared": "2026-11-16, before either compiler ran on these programs (obj/parallel/alloc-m3/box/declared.txt). The first oracle run showed the shared prefix lacked lang items rustc requires (freeze; dispatch_from_dyn for &T, without which a trait object's trait is not dyn compatible); the prefix gained them and the drop_glue and destruct items before the oracle ran again, and Box::new reads size_of in a const block, as rustc's codegen requires of that nullary intrinsic. RustGM's first run then rejected every case at the prefix's Unsize declaration, which RustGM pins to core's exact `T: PointeeSized` form; the prefix took core's PointeeSized bounds for its pointer, marker and conversion items, and the oracle ran again on these bytes. Declared outcomes did not change. 13/13 statuses and error codes agree; nested's declared allocation size (16) was wrong: this NonNull has no niche, so its List is 24 bytes, as rustc's build prints. The nominal-terminal cases were declared on 2026-11-16 before either compiler ran on them (obj/parallel/alloc-m3/dyn/declared.txt): dyn-content with the plain prefix, and pattern-move, pattern-dyn, pattern-slice and unimplemented-dyn with a prefix whose NonNull is #[repr(transparent)] over crate::pattern_type!(*const T is !null) with core's CoerceUnsized impl for it. rustc's first run rejected that prefix with E0635 (pattern_type_macro is core's library feature on its own macro) and E0512 (Box's Drop transmuted NonNull<T> to *mut T for T: ?Sized), its second with E0507 (this core's *mut T is not Copy); Box's Drop now reads the data pointer through *(&self.0.pointer as *const NonNull<T> as *const *const u8). Then all 5 statuses, the error code and the native output agree with the declarations. box-in-box was declared on 2026-11-16 before either compiler ran on it (obj/parallel/alloc-m3/boxbox/declared.txt), after the box-dyn consumer stopped at its rustgm_before; rustc's status and native output agree with the declaration. generic-wrapped-dyn was declared on 2026-12-04 before either compiler ran on it (obj/parallel/pa39-fixes/generic-wrapped-dyn/declared.txt), after syn's NoDrop<dyn Trait<T>> boxes stopped at its rustgm_before; rustc's status and native output agree with the declaration. prefixed-wrapped-dyn was declared on 2026-12-04 before either compiler ran on it (obj/parallel/pa39-fixes/prefixed-wrapped-dyn/declared.txt); rustc's first run rejected it with E0369 (this core has no Add for u8) and E0507 (u64 is not Copy here), so it gained Copy for u64 and returns only the tail's value, and its declared output changed with it before RustGM ran. Then rustc's status and native output agree with the declaration.",
+ "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+ "rustc_argv": "RUSTC_BOOTSTRAP=1 rustc +1.98.0 --edition=2024 --crate-type=lib --crate-name minialloc --emit=obj --cap-lints=allow -Cpanic=abort -Copt-level=0",
+ "observer_sha256": "a3d959c0f8d1b6a2c24ba5a88381ac99f737c7e37af9b6c32c59a510033247e4",
+ "cases": {
+  "move-out.rs": {
+   "sha256": "649e6180c284d1e4e9db7d2d55cda145905674e267d5c764ef709beda6f0aec2",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 1\ndrop 7\nfree\nvalue 7\n",
+   "native_stdout": "alloc 1\ndrop 7\nfree\nvalue 7\n"
+  },
+  "drop-whole.rs": {
+   "sha256": "601aa55e30a0b7af8826c26e16274e158531ba28c801e3a5ef415f17ac375b27",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 1\ndrop 5\nfree\nvalue 5\n",
+   "native_stdout": "alloc 1\ndrop 5\nfree\nvalue 5\n"
+  },
+  "partial-move.rs": {
+   "sha256": "1891eef259d72a53c8c24ebacfeba4611e2d7992aa5e9ac8712fbc82e1693f72",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 2\ndrop 1\ndrop 2\nfree\nvalue 1\n",
+   "native_stdout": "alloc 2\ndrop 1\ndrop 2\nfree\nvalue 1\n"
+  },
+  "reinitialize.rs": {
+   "sha256": "5b5fac814a1dd78733403ac57c37c837620242fac007a1ca584bfaf86ace2864",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 1\ndrop 1\ndrop 2\nfree\nvalue 2\n",
+   "native_stdout": "alloc 1\ndrop 1\ndrop 2\nfree\nvalue 2\n"
+  },
+  "nested.rs": {
+   "sha256": "9c4a399cac3543729938e2e7235e1d5ece177a28dd03bbdb1dc71092e438cb18",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 16\nalloc 16\ndrop 1\ndrop 2\nfree\nfree\nvalue 1\n",
+   "native_stdout": "alloc 24\nalloc 24\ndrop 1\ndrop 2\nfree\nfree\nvalue 1\n"
+  },
+  "method-move.rs": {
+   "sha256": "bcc9326b29a0911cb8b0a73b7eed4d44231c93bc42d308e86a415932699d1f24",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 2\ndrop 2\nfree\ndrop 1\nvalue 1\n",
+   "native_stdout": "alloc 2\ndrop 2\nfree\ndrop 1\nvalue 1\n"
+  },
+  "slice-content.rs": {
+   "sha256": "6e229bd3ac28a155ada729a2c370b50e85cd229231c15094098500e958720054",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nvalue 9\n",
+   "native_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nvalue 9\n"
+  },
+  "borrowed-content.rs": {
+   "sha256": "6fb0c23465cf94d93610c1cd1337d79a94c083ebb61948dd4760eb21dce754e9",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "unsupported source language item",
+   "declared_stdout": "alloc 1\ndrop 8\nfree\nvalue 8\n",
+   "native_stdout": "alloc 1\ndrop 8\nfree\nvalue 8\n"
+  },
+  "use-after-move.rs": {
+   "sha256": "54c98b2e671025a194bb4e8bdcde26979960805a80847dfaae3f47d234746954",
+   "declared": 1,
+   "rustc_status": 1,
+   "rustgm_before": "unsupported source language item",
+   "declared_error": "E0382",
+   "rustc_error": "E0382 use of moved value: `*b`"
+  },
+  "move-from-borrowed-box.rs": {
+   "sha256": "75b1cb70f221c4fd77111394562a5a529a986df97734aaabc9f0465bc8157719",
+   "declared": 1,
+   "rustc_status": 1,
+   "rustgm_before": "unsupported source language item",
+   "declared_error": "E0507",
+   "rustc_error": "E0507 cannot move out of `**b` which is behind a shared reference"
+  },
+  "use-whole-after-partial.rs": {
+   "sha256": "79b78103cee34252f2caad0307d63e471801c6d74a067a714b498aa2cf625d08",
+   "declared": 1,
+   "rustc_status": 1,
+   "rustgm_before": "unsupported source language item",
+   "declared_error": "E0382",
+   "rustc_error": "E0382 use of partially moved value: `b`"
+  },
+  "move-from-drop-content.rs": {
+   "sha256": "bfeb037a39ad09b028aabe8f0737a0165f315b6cf91a2c131b8482fcca2dcb3d",
+   "declared": 1,
+   "rustc_status": 1,
+   "rustgm_before": "unsupported source language item",
+   "declared_error": "E0509",
+   "rustc_error": "E0509 cannot move out of type `Guard`, which implements the `Drop` trait"
+  },
+  "immutable-box.rs": {
+   "sha256": "b600100fd558eda0f761740db28a871f6948c64ef0f12da26116cc6749bae186",
+   "declared": 1,
+   "rustc_status": 1,
+   "rustgm_before": "unsupported source language item",
+   "declared_error": "E0594",
+   "rustc_error": "E0594 cannot assign to `*b`, as `b` is not declared as mutable"
+  },
+  "dyn-content.rs": {
+   "sha256": "2f2a85bb0b9f7b9b0e7a06664f393dc559190c7b364318b4df1e01df5d8596bf",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "nominal pointer terminal requires its wider checked conversion profile",
+   "declared_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n",
+   "native_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n"
+  },
+  "pattern-move.rs": {
+   "sha256": "b29eb75ce9612f0432c82128e78b53100dcd2fcfc53d75e1c87930b7a72a2749",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "accepted: it converts no pointer",
+   "declared_stdout": "alloc 1\ndrop 7\nfree\nvalue 7\n",
+   "native_stdout": "alloc 1\ndrop 7\nfree\nvalue 7\n"
+  },
+  "pattern-dyn.rs": {
+   "sha256": "5932f629c1cec6087480334fd8a16bcfae1e131a22b0f25c1acca6dd812fabdc",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "nominal changed field lacks its checked physical conversion profile",
+   "declared_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n",
+   "native_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n"
+  },
+  "pattern-slice.rs": {
+   "sha256": "835e133e23acf9850539b0a4064b0910ece156b50c1db3397b169fe9ef348757",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "nominal changed field lacks its checked physical conversion profile",
+   "declared_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nvalue 9\n",
+   "native_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nvalue 9\n"
+  },
+  "unimplemented-dyn.rs": {
+   "sha256": "214db1610823b81485bdcffb3c2af146019d1c33a9dc201517888f6612f3e85d",
+   "declared": 1,
+   "rustc_status": 1,
+   "rustgm_before": "trait obligation requires an unambiguous matching assumption or implementation",
+   "declared_error": "E0277",
+   "rustc_error": "E0277 the trait bound `Noisy: Other` is not satisfied"
+  },
+  "box-in-box.rs": {
+   "sha256": "130473f2821582e583995fd8f3b846490108afae2c082df88258342f7dcb87d9",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "box cleanup changed its struct fields",
+   "declared_stdout": "alloc 1\nalloc 8\ndrop 3\nfree\nfree\nvalue 3\n",
+   "native_stdout": "alloc 1\nalloc 8\ndrop 3\nfree\nfree\nvalue 3\n"
+  },
+  "borrowed-field.rs": {
+   "sha256": "5f34eb982ca7fb32ab5d0161c550879d505f8ccb7afbe2713c23e96650006d84",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "generic aggregate requires instantiated fields",
+   "declared_stdout": "alloc 8\nfree\nvalue 42\n",
+   "native_stdout": "alloc 8\nfree\nvalue 42\n"
+  },
+  "generic-wrapped-dyn.rs": {
+   "sha256": "81c78bfc750f752bab10c10f2ec492004aef5278d4688e72bc8a0df58db51867",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "trait obligation requires an unambiguous matching assumption or implementation",
+   "declared_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n",
+   "native_stdout": "alloc 1\ndrop 4\nfree\nvalue 4\n"
+  },
+  "conditional-wide.rs": {
+   "sha256": "8c87b34c887ed6b6765d68c70a4e3b1711d006225c3f12d06182effba8651113",
+   "declared": 0,
+   "rustc_status": 0,
+   "declared_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nalloc 1\ndrop 4\nfree\nvalue 9\n",
+   "native_stdout": "alloc 2\ndrop 3\ndrop 6\nfree\nalloc 1\ndrop 4\nfree\nvalue 9\n"
+  },
+  "prefixed-wrapped-dyn.rs": {
+   "sha256": "f90bcd590a8d88240577984287dae33f11ed5e4c4e8fc9f14ac8132a7a592fa3",
+   "declared": 0,
+   "rustc_status": 0,
+   "rustgm_before": "trait obligation requires an unambiguous matching assumption or implementation",
+   "declared_stdout": "alloc 16\ndrop 5\nfree\nvalue 5\n",
+   "native_stdout": "alloc 16\ndrop 5\nfree\nvalue 5\n"
+  }
+ },
+ "rustgm_before": "050a72a9b's strict source profile (obj/rust/observe/rustgm, sha256 4b7b18f840a55805d0869cf530f98b64fc2640bb00f63b26869551a46a39a140) rejects every case at its owned_box lang item",
+ "rustgm_before_nominal_terminals": "d3ed974a1's maintainer test (box_contents::owned_boxes_lower_and_their_controls_reject) rejects each accepted nominal-terminal case with the message recorded as its rustgm_before",
+ "rustgm_before_box_in_box": "983e09945's maintainer test rejects box-in-box with its rustgm_before: completing the inner box's recipe added a box the completion then lost",
+ "rustgm_before_generic_wrapped_dyn": "the PA38 release build (sha256 a5654fd175e460d8b7f0c9c36cd16340d5d65bb4876991cd08f430b2dda16c41) rejects generic-wrapped-dyn and prefixed-wrapped-dyn with their rustgm_before: a result hint naming a caller parameter kept the unsized Wrap<dyn Speak<T>> as Wrap::new's by-value input; with that fixed, both boxes' cleanup stopped at \"trait object has no fixed layout\", since drop glue gave a struct with an unsized tail a thin entry"
+}
