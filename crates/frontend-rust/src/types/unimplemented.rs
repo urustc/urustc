@@ -197,16 +197,76 @@ impl Body<'_, '_> {
         {
             return base;
         }
-        let Some(directive) = self.cx.unimplemented_directive(def) else {
-            return base;
+        match self.unimplemented_text(def, targs, UNPROVED) {
+            // The diagnostic ends type checking; its text lives as long as
+            // the process.
+            Some(text) => TypeError {
+                message: Box::leak(text.into_boxed_str()),
+                ..base
+            },
+            None => base,
+        }
+    }
+
+    /// The error `e` of the right operand `right` of operator `node` of
+    /// trait `def` with a left operand of type `tl`: when the operand is
+    /// right on its own and only its type is not the one that the left
+    /// operand's implementation takes, the trait says which two types those
+    /// are.
+    #[cold]
+    pub(super) fn refused_operand(
+        &mut self,
+        e: TypeError,
+        (node, def): (NodeId, u32),
+        tl: T,
+        right: NodeId,
+    ) -> TypeError {
+        // (The operator's, whose goal decided the type: `decided_error`.)
+        let own = e == self.error(node, UNPROVED);
+        if !own && e.message != super::INCOMPATIBLE {
+            return e;
+        }
+        let Ok(tr) = self.expr(right, super::body::Expect::None) else {
+            return e;
         };
-        let args: Vec<String> = targs
-            .iter()
-            .map(|&t| {
-                self.resolve(t)
-                    .map_or_else(|| "_".to_owned(), |ty| self.cx.render(ty))
-            })
-            .collect();
+        if own {
+            return self.unproved(node, def, &[tl, tr]);
+        }
+        match self.unimplemented_text(def, &[tl, tr], "") {
+            Some(text) if !text.is_empty() => TypeError {
+                message: Box::leak(format!("{}: {text}", e.message).into_boxed_str()),
+                ..e
+            },
+            _ => e,
+        }
+    }
+
+    /// `t` as rustc's diagnostics print it: a number whose type nothing
+    /// decided yet as its default type, another open type as `_`.
+    fn shown(&mut self, t: T) -> String {
+        let mut open = Vec::new();
+        self.unbound_vars(t, &mut open);
+        if !open.is_empty() {
+            let unknown = TyKind::Foreign { def: NONE };
+            let unknown = self.cx.out.types.intern(unknown);
+            self.inf.probe();
+            for &var in &open {
+                self.inf.stand_in_var(var, unknown);
+            }
+        }
+        let ty = self.resolve(t);
+        if !open.is_empty() {
+            self.inf.rollback();
+        }
+        ty.map_or_else(|| "_".to_owned(), |ty| self.cx.render(ty))
+    }
+
+    /// The text of trait `def`'s `on_unimplemented` directive for its
+    /// arguments `targs`, `base` standing for a message it does not give;
+    /// `None` when it says nothing.
+    fn unimplemented_text(&mut self, def: u32, targs: &[T], base: &str) -> Option<String> {
+        let directive = self.cx.unimplemented_directive(def)?;
+        let args: Vec<String> = targs.iter().map(|&t| self.shown(t)).collect();
         let k = self.cx.k;
         let params: Vec<&str> = match k.imported.contains(def) {
             true => (self.cx.params_of(def).iter().skip(1))
@@ -228,15 +288,7 @@ impl Body<'_, '_> {
                 .position(|p| *p == name)
                 .and_then(|at| args.get(at + 1).cloned()),
         };
-        let Some(text) = unimplemented::custom_text(directive.eval(&arg), UNPROVED) else {
-            return base;
-        };
-        // The diagnostic ends type checking; its text lives as long as
-        // the process.
-        TypeError {
-            message: Box::leak(text.into_boxed_str()),
-            ..base
-        }
+        unimplemented::custom_text(directive.eval(&arg), base)
     }
 }
 

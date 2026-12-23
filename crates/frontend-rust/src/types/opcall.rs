@@ -785,7 +785,9 @@ impl Body<'_, '_> {
         let tr = self.inf.new_var(VarKind::General);
         self.push_member_goal(node, member.0, vec![tl, tr], None);
         self.argument_target(tr)?;
-        self.expr_coerce(right, tr)?;
+        if let Err(e) = self.expr_coerce(right, tr) {
+            return Err(self.refused_operand(e, (node, member.0), tl, right));
+        }
         let result = self.source_operator_result(node, member.1, (tl, tr), borrow)?;
         Ok((tr, result))
     }
