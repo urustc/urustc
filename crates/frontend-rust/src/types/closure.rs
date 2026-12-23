@@ -82,7 +82,11 @@ pub enum CaptureMode {
 /// A closure's record.
 #[derive(Clone, Debug)]
 pub struct ClosureRec {
+    /// Its file, [`NONE`] for another crate's.
     pub file: u32,
+    /// Another crate's: that crate and its entry there
+    /// ([`super::importclosure`]).
+    pub origin: Option<(u32, u32)>,
     /// The closure expression.
     pub node: u32,
     /// Its body expression.
@@ -1289,6 +1293,7 @@ impl super::Cx<'_> {
         }
         let id = self.push_closure(ClosureRec {
             file,
+            origin: None,
             node: node.index(),
             body: body.index(),
             def,

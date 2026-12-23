@@ -1575,14 +1575,26 @@ impl Cx<'_> {
             // A body template's function item, its declaration declared
             // with it. A template's closure (version 26), its entry
             // decoded once.
-            TypeRecord::Closure { entry, args, targs } => {
-                let id = self.import_closure(c, entry)?;
+            TypeRecord::Closure {
+                krate,
+                entry,
+                args,
+                targs,
+            } => {
+                let from = self.k.imported.crate_named(c, krate);
+                let id = self.import_closure(from, entry)?;
                 let targs = targs
                     .into_iter()
                     .map(|i| self.import_type(c, i))
                     .collect::<TResult<Vec<_>>>()?;
                 let targs = self.out.types.intern_list(&targs);
                 let args = self.out.types.intern_list(&args);
+                // An application states its environment, as each other maker
+                // of one does; the closure's own type is met before its
+                // record is read and has the record's.
+                if self.out.types.closures[id as usize].ty != NONE {
+                    self.out.types.closure_fields(id, targs);
+                }
                 self.out.types.intern(TyKind::Closure { id, args, targs })
             }
             TypeRecord::Opaque {

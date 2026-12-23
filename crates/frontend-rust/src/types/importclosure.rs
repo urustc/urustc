@@ -5,7 +5,8 @@
 //! definition, its provider's symbol number ([`ClosureRec::index`]), its
 //! kind, `Copy` flag and shape over its enclosing generics, and its body,
 //! a template of its own the client instantiates as it calls it. An
-//! imported closure has no source: its record's file is [`IMPORTED`] and
+//! imported closure has no source: its record names its entry
+//! ([`ClosureRec::origin`]), as the client's own metadata then does, and
 //! its captures are only counted (an empty environment takes no
 //! receiver). The client's own closures follow every provider's in
 //! symbol order (the reference's `closure.4` after a provider's four).
@@ -27,9 +28,6 @@ pub(super) const PROTOCOLS: [&[&str]; 3] = [
     &["coroutine", "coroutine_state"],
 ];
 
-/// An imported closure record's file.
-pub const IMPORTED: u32 = NONE;
-
 /// A closure whose body template waits: its crate, entry and client
 /// closure, and the template's offset in the entry.
 pub(super) struct Pending {
@@ -40,9 +38,9 @@ pub(super) struct Pending {
 }
 
 impl ClosureRec {
-    /// Whether the closure is a provider's ([`IMPORTED`]).
+    /// Whether the closure is a provider's.
     pub fn is_imported(&self) -> bool {
-        self.file == IMPORTED
+        self.origin.is_some()
     }
 }
 
@@ -92,7 +90,8 @@ impl Cx<'_> {
         let id = self.out.closures.recs.len() as u32;
         self.out.decoding.closures.insert((c, entry), id);
         self.out.closures.recs.push(ClosureRec {
-            file: IMPORTED,
+            file: NONE,
+            origin: Some((c, entry)),
             node: NONE,
             body: NONE,
             def,

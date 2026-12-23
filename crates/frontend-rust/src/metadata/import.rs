@@ -281,23 +281,25 @@ impl Imported {
     /// The definition a reference of crate `c`'s artifact names: crate
     /// 0 is `c` itself, crate `k` its `k`-th dependency.
     pub fn def_in(&self, c: u32, krate: u32, ordinal: u32) -> u32 {
-        let target = match krate {
+        self.def_of(self.crate_named(c, krate), ordinal)
+    }
+
+    /// The crate that crate `c`'s records number `krate`: itself, then its
+    /// dependencies.
+    pub fn crate_named(&self, c: u32, krate: u32) -> u32 {
+        match krate {
             0 => c,
             k => match self.graph.crates[c as usize].deps.get(k as usize - 1) {
                 Some(&target) => target,
                 None => super::refuse(super::wire::Malformed(BAD_REFERENCE)),
             },
-        };
-        self.def_of(target, ordinal)
+        }
     }
 
     /// The macro definition a macro binding of crate `c`'s artifact names
     /// ([`super::macros::MacroBinding`]).
     fn macro_in(&self, c: u32, krate: u32, index: u32) -> u32 {
-        let target = match krate {
-            0 => c,
-            k => self.graph.crates[c as usize].deps[k as usize - 1],
-        };
+        let target = self.crate_named(c, krate);
         if index as usize >= self.artifact(target).macros.len() {
             super::refuse(super::wire::Malformed(BAD_REFERENCE));
         }
@@ -320,8 +322,8 @@ impl Imported {
     }
 
     /// Graph crate `target`'s number in crate `c`'s references: 0 for
-    /// `c` itself, `k` for its `k`-th dependency ([`Imported::def_in`]'s
-    /// inverse); `None` if `c` does not depend on it.
+    /// `c` itself, `k` for its `k`-th dependency
+    /// ([`Imported::crate_named`]'s inverse); `None` if `c` does not depend on it.
     pub fn crate_in(&self, c: u32, target: u32) -> Option<u32> {
         if target == c {
             return Some(0);

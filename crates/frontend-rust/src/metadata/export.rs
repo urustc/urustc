@@ -3173,11 +3173,17 @@ impl Encoder<'_> {
             }
             // A template's closure (version 26).
             TyKind::Closure { id, args, targs } => {
-                let entry = self.closure_entry(id)?;
+                // Another crate's keeps the entry it has there: the type
+                // is one whichever crate names it.
+                let (krate, entry) = match self.typed.closures.recs[id as usize].origin {
+                    Some((c, entry)) => (c + 1, entry),
+                    None => (0, self.closure_entry(id)?),
+                };
                 let args = self.region_words_short(args)?;
                 let targs = self.encode_list_short(targs)?;
                 start = self.types.position();
                 self.types.u8(tag::CLOSURE);
+                self.types.vu32(krate);
                 self.types.vu32(entry);
                 self.types.vu32(args.len() as u32);
                 for &a in args.iter() {

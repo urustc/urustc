@@ -598,10 +598,11 @@ pub enum TypeRecord {
     /// associated types' and the auto traits' identities, the principal's
     /// lifetime arguments (raw regions) and type argument records (then
     /// each equality's value), and its lifetime bound (a raw region).
-    /// A template's closure (version 26): its entry in the closures
-    /// section, its lifetime arguments (raw regions) and its type
-    /// argument records.
+    /// A template's closure (version 26): its crate and entry in that
+    /// one's closures section (version 43), its lifetime arguments (raw
+    /// regions) and its type argument records.
     Closure {
+        krate: u32,
         entry: u32,
         args: Vec<u32>,
         targs: Vec<u32>,
@@ -2557,7 +2558,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             ordinal: r.vu32()?,
         },
         tag::CLOSURE => {
-            let entry = r.vu32()?;
+            let (krate, entry) = (r.vu32()?, r.vu32()?);
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
             let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
@@ -2725,7 +2726,10 @@ fn check_type(record: &TypeRecord, index: u32, ndeps: u32) -> WResult<()> {
         TypeRecord::Adt { .. } => Err(BAD_TYPE),
         TypeRecord::Foreign { krate, .. } if *krate <= ndeps => Ok(()),
         TypeRecord::Foreign { .. } => Err(BAD_TYPE),
-        TypeRecord::Closure { targs, .. } => targs.iter().try_for_each(|&t| earlier(t)),
+        TypeRecord::Closure { krate, targs, .. } if *krate <= ndeps => {
+            targs.iter().try_for_each(|&t| earlier(t))
+        }
+        TypeRecord::Closure { .. } => Err(BAD_TYPE),
         // A trait method has its trait's `Self`.
         TypeRecord::Opaque { krate, targs, .. } if *krate <= ndeps && !targs.is_empty() => {
             targs.iter().try_for_each(|&t| earlier(t))
