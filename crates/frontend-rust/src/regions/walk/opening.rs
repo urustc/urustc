@@ -577,7 +577,7 @@ impl<'r, 'a> Report<'r, 'a> {
         if let Some(at) = self.past_capture() {
             return at;
         }
-        if self.rx.g.is_placeholder(self.edge(last).short)
+        if self.rx.g.is_placeholder(self.edge(last).short) && self.edge(last).source != self.block
             || self.rx.g.is_local(self.edge(0).long)
             || last == start + 1 && borrows_holder(self.edge(last))
         {

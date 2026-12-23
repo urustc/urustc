@@ -87,7 +87,7 @@ impl Walk<'_, '_> {
             if !self.rx.decls.families.is_empty() && typed.types.has_projections(c.sig) {
                 let sig = self.rx.rt.import(&typed.types, c.sig, &mut |r, _| r);
                 let sig = self.rx.rt.substitute_all(sig, full, targs);
-                self.family_inputs(node, sig);
+                self.family_inputs(sig);
             }
             let sig = match normal.iter().find(|n| n.0 == at) {
                 Some(&(_, sig)) => sig,
@@ -114,13 +114,15 @@ impl Walk<'_, '_> {
     }
 
     /// The family applications callable signature `sig` states at a use
-    /// (`T::Item<'x>` of `F: for<'x> FnMut(T::Item<'x>)`) are well formed
-    /// for every lifetime of its binder: `where Self: 'x` holds of the
-    /// use's `T` whatever `'x` a call takes, unless another input gives
-    /// it (`&'x T`). The impl's definition no longer names the clause, so
-    /// it is met here, a universal's failure blamed at the body as the
-    /// bound's own ([`Walk::closure_aliased`]).
-    fn family_inputs(&mut self, node: NodeId, sig: RTy) {
+    /// (`T::Item<'x>` of `F: for<'x> FnMut(T::Item<'x>)`) meet their
+    /// declarations' clauses for every lifetime of its binder where they
+    /// take an impl's definition: `where Self: 'x` holds of the use's `T`
+    /// whatever `'x` a call takes, another input that implies it (`&'x
+    /// T`) or not. That definition no longer names the clause, so it is
+    /// met here, a universal's failure blamed at the body as the bound's
+    /// own ([`Walk::closure_aliased`]); a parameter's stays as written,
+    /// its clause unasked.
+    fn family_inputs(&mut self, sig: RTy) {
         let TyKind::Function { binders, .. } = self.rx.rt.kind(sig) else {
             return;
         };
@@ -134,35 +136,35 @@ impl Walk<'_, '_> {
             .map(|_| Some(self.rx.g.hidden(universe, true)))
             .collect();
         let mut stack = vec![self.rx.rt.open(sig, &own)];
-        let (mut needed, mut given) = (Vec::new(), Vec::new());
+        let mut needed = Vec::new();
         while let Some(ty) = stack.pop() {
-            match self.rx.rt.kind(ty) {
-                TyKind::Projection {
-                    def, args, targs, ..
-                } => {
-                    let args = self.rx.rt.list(args).to_vec();
-                    self.rx.family_pairs(def, &args, targs, &mut needed);
-                }
-                TyKind::Reference {
-                    region, referent, ..
-                } => {
-                    if let Some(r) = rty::rg(region) {
-                        self.rx.outlives(referent, r, &mut given);
-                    }
-                }
-                TyKind::Adt { def, args, targs } => {
-                    let args = self.rx.rt.list(args).to_vec();
-                    self.rx.adt_pairs(def, &args, targs, &mut given);
-                }
-                _ => {}
+            if let TyKind::Projection {
+                def, args, targs, ..
+            } = self.rx.rt.kind(ty)
+                && self.selects_impl(targs)
+            {
+                let args = self.rx.rt.list(args).to_vec();
+                self.rx.family_pairs(def, &args, targs, &mut needed);
             }
             self.rx.rt.t.parts(ty, &mut stack);
         }
         for (long, short) in needed {
-            if own.contains(&Some(short)) && !given.contains(&(long, short)) {
-                self.require(long, short, node);
+            if own.contains(&Some(short)) {
+                self.require(long, short, self.root);
             }
         }
+    }
+
+    /// Whether a projection over `targs` takes its definition from an
+    /// impl: its `Self` is no parameter, nor what a bound alone tells of.
+    fn selects_impl(&self, targs: ty::List) -> bool {
+        let rt = &self.rx.rt;
+        rt.list(targs).first().is_some_and(|&t| {
+            !matches!(
+                rt.kind(t),
+                TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. }
+            )
+        })
     }
 
     /// The hidden types of `f`'s opaque results, in `result`, meet their
