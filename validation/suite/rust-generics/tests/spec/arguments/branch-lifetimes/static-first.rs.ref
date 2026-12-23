@@ -136,7 +136,7 @@ function @rg.20(%p0 : ptr, %p1 : ptr) -> void {
     store ptr %p1, $s0
     %t0 = load ptr $s0
     %t1 = addr $s1
-    call void @rg.15.i7(%t1, %t0)
+    call void @rg.15.i6(%t1, %t0)
     %t2 = addr $s1
     copyobj 16x8 %t2, %p0
     return void
@@ -150,20 +150,6 @@ function @rg.19() -> ptr {
     return ptr %t1
 }
 function @rg.15.i6(%p0 : ptr, %p1 : ptr) -> void {
-  slot $s0 : ptr
-  slot $s1 : obj<16x8>
-  block ^b0:
-    store ptr %p1, $s0
-    %t0 = load ptr $s0
-    store i64 0, $s1
-    %t1 = addr $s1
-    %t2 = index u8 %t1, 8
-    store ptr %t0, %t2
-    %t3 = addr $s1
-    copyobj 16x8 %t3, %p0
-    return void
-}
-function @rg.15.i7(%p0 : ptr, %p1 : ptr) -> void {
   slot $s0 : ptr
   slot $s1 : obj<16x8>
   block ^b0:

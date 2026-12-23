@@ -628,5 +628,180 @@
     "before": "322209c7c33ea3bad5ae04328b066ba9444a0b2e",
     "after": "2adb702ad66bd052eb9f2d70d903c0846d80c0d3",
     "reason": "An x86-64 target keeps a second running sum when two copies of the lanes add to one integer sum, so one addition does not wait for the other. Six of the additions gain a wide phi. The other reductions keep one."
+  },
+  {
+    "test": "rust-borrow-checking/tests/spec/loans/cursor-reassigned-through-variant-fields.rs",
+    "path": "rust-borrow-checking/tests/spec/loans/cursor-reassigned-through-variant-fields.rs.ref",
+    "before": "b6f0c1f2e9e281300296a1b7801eac5e7e09e97d",
+    "after": "b2834c026c31f8edd21d4390553faa94df3800e0",
+    "reason": "A `match` arm `&mut place` is a new borrow already. RustGM borrowed its value again where the arms join, although nothing else uses the first. The view has one loan and three program points fewer."
+  },
+  {
+    "test": "rust-borrow-checking/tests/spec/loans/cursor-stored-reference-slot-kept-reject.rs",
+    "path": "rust-borrow-checking/tests/spec/loans/cursor-stored-reference-slot-kept-reject.rs.ref.stderr",
+    "before": "a5912c4a63819fed709b52f27aae9a865615f1da",
+    "after": "a5a5e550874d71c94fcd63e84f210ba93a358379",
+    "reason": "The error is at the second mutable borrow, `next` in `Slot::Held(next)`, where rustc 1.98.0 reports E0499. RustGM reported `&mut cur.next`, which is a conflict only through the later `if let`. Without that statement RustGM accepts the program, which rustc still rejects."
+  },
+  {
+    "test": "rust-drop/tests/spec/field-moves/shared-cleanups/borrowed-variant-plans.rs",
+    "path": "rust-drop/tests/spec/field-moves/shared-cleanups/borrowed-variant-plans.rs.ref",
+    "before": "a08a2f2bfa1e72ecdf1f3ca48b3d4614f5bf5483",
+    "after": "bd241f2ca9493c7d1f8ef201e2cebf8ce69b0881",
+    "reason": "The address of the matched field continues from the address of its enclosing field. RustGM formed it from the slot again, one instruction more."
+  },
+  {
+    "test": "rust-generics/tests/spec/constructors/direct-and-pointer.rs",
+    "path": "rust-generics/tests/spec/constructors/direct-and-pointer.rs.ref",
+    "before": "ca657b0739dd72737385716bdb12566c3df19ad6",
+    "after": "ba6fc5651cf8f6c0d2f7fd379e82a59482d6a1f0",
+    "reason": "RustGM formed the address of the first field again and did not use it. The program is the same without that instruction."
+  },
+  {
+    "test": "rust-generics/tests/spec/arguments/branch-lifetimes/static-first.rs",
+    "path": "rust-generics/tests/spec/arguments/branch-lifetimes/static-first.rs.ref",
+    "before": "770d58886faa28473da6c0a3a807b8d92d810e31",
+    "after": "2cde46103e3f87b2e51fcf9d3bc9eb891f58bae5",
+    "reason": "The two calls differ only in lifetimes, so they share one instance. RustGM emitted the same function twice."
+  },
+  {
+    "test": "rust-generics/tests/spec/arguments/branch-lifetimes/match-static-first.rs",
+    "path": "rust-generics/tests/spec/arguments/branch-lifetimes/match-static-first.rs.ref",
+    "before": "39296cfc2b33f87c98769f2d781c78190df3122d",
+    "after": "bdce92c26ab478f2cc78cd11243e09b6448a6f5f",
+    "reason": "The two calls differ only in lifetimes, so they share one instance. RustGM emitted the same function twice."
+  },
+  {
+    "test": "rust-trait-solving/tests/spec/contracts/member-requirements/semantics/self-bound.rs",
+    "path": "rust-trait-solving/tests/spec/contracts/member-requirements/semantics/self-bound.rs.ref",
+    "before": "8d4af745b7f8430d5a717c1e7033f5d212500754",
+    "after": "1f9160d1ce77b0ac1a964b9f4f0c5fe5c33716a4",
+    "reason": "The method's own bound `Self: Mapped<T, U>` keeps `<Self as Sequence<T>>::Len` abstract in its body, as in rustc 1.98.0. RustGM replaced it by the implementation's `N`. With that rule it rejects one valid signature and accepts two bodies that rustc rejects with E0308."
+  },
+  {
+    "test": "rust-generic-bounds/tests/spec/families/projected-storage/cases/semantics/nested-size.rs",
+    "path": "rust-generic-bounds/tests/spec/families/projected-storage/cases/semantics/nested-size.rs.ref",
+    "before": "6173bf6cc87936c38b8d490c6d4b9e5ba3da88d4",
+    "after": "7e7e03664ba3911015b5fd621d16b100be23c1ed",
+    "reason": "The value of an associated type with a lifetime is normalized like any other, `&Array<u8, Two>` here. RustGM left the projection `<Four as Divide<Two>>::Output` in the row. Its own lowering normalizes it. A program that needs the normal form is refused in this view alone."
+  },
+  {
+    "test": "rust-closures/tests/spec/pending-callback-inputs/nested-input/escapes.rs",
+    "path": "rust-closures/tests/spec/pending-callback-inputs/nested-input/escapes.rs.ref.stderr",
+    "before": "c31ec014eda40aa5195d844e693df0dda6154038",
+    "after": "a318e5bd6f0f19a77dcf2af22ee0834b481a2f41",
+    "reason": "rustc 1.98.0 reports the borrow of `local`, which does not live long enough. The view reports the loan where the block that ends it begins. RustGM reported `saved = Some(value)`. It also refuses the same closure when `local` outlives the block, which is valid."
+  },
+  {
+    "test": "rust-closures/tests/spec/projected-generators/generate-wrong.rs",
+    "path": "rust-closures/tests/spec/projected-generators/generate-wrong.rs.ref.stderr",
+    "before": "a35ee5017a4b67983b4823e7bb6b376d591afb57",
+    "after": "47697091382ba5b7584dab9f6ec58092e3c77ecb",
+    "reason": "`Data(T::empty())` has the wrong type, and rustc 1.98.0 reports E0308 there. RustGM took the trait's argument from the closure and reported the call. By that rule it also refuses the valid `u8::generate(|_| &ST)` when the one implementation's argument is `&[u8]`."
+  },
+  {
+    "test": "rust-closures/tests/spec/opaque-callback-results/composed-error.rs",
+    "path": "rust-closures/tests/spec/opaque-callback-results/composed-error.rs.ref.stderr",
+    "before": "4b6e2ece81527b32d97a9e2ca68d19925a9eaeab",
+    "after": "185a75afa12e9f3cfb05b70829f7a02a8649ec76",
+    "reason": "The body returns `Maybe<u8>` where `Maybe<E>` is declared, and rustc 1.98.0 reports E0308 for the returned value. RustGM left the error type of the inner `opt` open and reported that call. It also refuses a valid program there whose error coerces from `&[u8; 2]` to `&[u8]` later."
+  },
+  {
+    "test": "rust-closures/tests/spec/opaque-callback-results/wrong-error.rs",
+    "path": "rust-closures/tests/spec/opaque-callback-results/wrong-error.rs.ref.stderr",
+    "before": "67b95d2c0ebc26968ff08ba9beb6b686a5788911",
+    "after": "69c6f56dc50929f5e0a61d07d691038877036e0a",
+    "reason": "`err` has the wrong type, and rustc 1.98.0 reports E0308 there. RustGM left the error type of `opt` open and reported that call. It also refuses a valid program there whose error coerces from `&[u8; 2]` to `&[u8]` later."
+  },
+  {
+    "test": "rust-closures/tests/spec/nested-closure-inputs/consume.rs",
+    "path": "rust-closures/tests/spec/nested-closure-inputs/consume.rs.ref.stderr",
+    "before": "16b89c70ef4cf755a9381fb6f67704d681768600",
+    "after": "9ad74c380dd519d71ea8acc2662c95bd1d8e7ba4",
+    "reason": "The inner closure moves the captured `tag` out, so it is only `FnOnce` and does not meet the bound of `wrap`. rustc 1.98.0 reports it at the same closure (E0507). RustGM reported the later call `read(a)`, and accepts similar closures whose bounds fail."
+  },
+  {
+    "test": "rust-closures/tests/spec/borrowed-alternatives/mismatched-branch.rs",
+    "path": "rust-closures/tests/spec/borrowed-alternatives/mismatched-branch.rs.ref.stderr",
+    "before": "43e6ddd1d1258d97d312d778b59762491668bae1",
+    "after": "59dd790831ca14e82db905dffe3c0809779faeda",
+    "reason": "The two branches of `alt` have different outputs, so `spaced` is refused, as rustc 1.98.0 does there (E0277). RustGM checks the closure before its inputs are known and reports the body. It also refuses a valid program that coerces one of these inputs, such as passing `&[u8; 2]` to `fn first(x: &[u8])`. "
+  },
+  {
+    "test": "rust-closures/tests/spec/late-fields/reader-escape-reject.rs",
+    "path": "rust-closures/tests/spec/late-fields/reader-escape-reject.rs.ref.stderr",
+    "before": "024c8c46e7a102ee56fa1553f357f36508d08787",
+    "after": "f45c4c42043d0a86902919ba13cf8070d74e26f2",
+    "reason": "The caller's reader has the shorter lifetime, and the report is at that argument. RustGM reported the closure's tuple. It also refuses the tuple in a valid program, where the argument is a `Cursor<'static>`."
+  },
+  {
+    "test": "rust-closures/tests/spec/open-alternatives/wrong-output.rs",
+    "path": "rust-closures/tests/spec/open-alternatives/wrong-output.rs.ref.stderr",
+    "before": "0bbbc99cd85547b3ef3ba2156b5402741f682b02",
+    "after": "784b708f78feee597476f49a993c722b3f8224ec",
+    "reason": "The branches of `alt` have different outputs, so its result has no method `run`. rustc 1.98.0 reports E0599. RustGM checks the closure before its inputs are known and reports there. It also refuses a valid program that coerces one of these inputs, such as passing `&[u8; 2]` to `fn first(x: &[u8])`. "
+  },
+  {
+    "test": "rust-closures/tests/spec/captured-call-input/return-inner.rs",
+    "path": "rust-closures/tests/spec/captured-call-input/return-inner.rs.ref.stderr",
+    "before": "ed72f8b5ebf700e81f72d0a8c6566b98ec8e7faa",
+    "after": "b5999d5e7e39bfdb59c0764dcd16efc962301303",
+    "reason": "The closure returns a borrow of its own local `n`, and rustc 1.98.0 reports that expression (E0515). RustGM reported the input `i` of the call, which is valid. It also refuses a valid call whose input lives less long than its result."
+  },
+  {
+    "test": "rust-closures/tests/spec/mapped-alternatives/wrong-error.rs",
+    "path": "rust-closures/tests/spec/mapped-alternatives/wrong-error.rs.ref.stderr",
+    "before": "e77a22f72ab66395d96dacb6141b8d83f7b7353d",
+    "after": "4053f26c95e9900a8e31a075fe581a0cbf4f7ae0",
+    "reason": "The body returns `Mark<u8>` where `Mark<&u8>` is declared, and rustc 1.98.0 reports E0308 for the returned value. RustGM left the error type of `alt` open and reported `map`. It also refuses a valid program there whose error coerces from `&[u8; 2]` to `&[u8]` later."
+  },
+  {
+    "test": "rust-closures/tests/spec/conversion-fallback/temporary.rs",
+    "path": "rust-closures/tests/spec/conversion-fallback/temporary.rs.ref.stderr",
+    "before": "245326b39e7a2e9e4ad92f0d32582dfb78697d89",
+    "after": "7a7294ef9f54796a96cc65819210eb2296d591e1",
+    "reason": "The closure returns a borrow of its own local `other`, and rustc 1.98.0 reports that expression (E0515). RustGM reported `&mut n` outside the closure, which is valid."
+  },
+  {
+    "test": "rust-closures/tests/spec/projected-pairs/escape-reject.rs",
+    "path": "rust-closures/tests/spec/projected-pairs/escape-reject.rs.ref.stderr",
+    "before": "826477f5520ed7d729cee81dc6960e00648e1f3d",
+    "after": "4ecb1222d619115c71425e09d714dea55809c1d5",
+    "reason": "The returned pair needs `'static` where the input has `'a`, and rustc 1.98.0 reports the returned value. RustGM reported the argument `i`. It also refuses a valid program there, whose input is longer than its result."
+  },
+  {
+    "test": "rust-closures/tests/spec/nested-parser-inputs/three-escape-reject.rs",
+    "path": "rust-closures/tests/spec/nested-parser-inputs/three-escape-reject.rs.ref.stderr",
+    "before": "f1af05561598bf540ded7da31247df93ad50ee8d",
+    "after": "d8842c100457576153e858d2129e26c42979940b",
+    "reason": "The function's input `i` escapes into a reader of `'static` input. The report is at that argument, which rustc 1.98.0 names too (E0521). RustGM reported the outer closure. It also refuses it in a valid program, where `i` is an `Input<'static>`."
+  },
+  {
+    "test": "rust-library-bindings/tests/spec/derive-crate-roots/local-macro.rs",
+    "path": "rust-library-bindings/tests/spec/derive-crate-roots/local-macro.rs.ref",
+    "before": "5dd14ab35e7ee318396fbfbeed8b5a4372326018",
+    "after": "94bde7f305cbb724f582b3c414dc16722b23aea3",
+    "reason": "A derived `eq` compares `self.0 == other.0` as written source would. RustGM called `<u8 as PartialEq>::eq` through two more slots for each field, though it compares a handwritten `self.0 == other.0` directly."
+  },
+  {
+    "test": "rust-library-bindings/tests/spec/derive-crate-roots/client.rs",
+    "path": "rust-library-bindings/tests/spec/derive-crate-roots/client.rs.ref",
+    "before": "7677db8a875dacc4932de4b123958d721691e6c5",
+    "after": "f55019c7dd533351b9c173b6851e88c746d747d9",
+    "reason": "A derived `eq` compares `self.0 == other.0` as written source would. RustGM called `<u8 as PartialEq>::eq` through two more slots for each field, though it compares a handwritten `self.0 == other.0` directly."
+  },
+  {
+    "test": "rust-panic-unwinding/tests/spec/native-unwind/drop-branch.rs",
+    "path": "rust-panic-unwinding/tests/spec/native-unwind/drop-branch.rs.ref",
+    "before": "794e3f0658253a5c793670a2d097379c95df23dd",
+    "after": "737f3be02d02f594671b6e16f3f3238173d57f25",
+    "reason": "The calls, cleanup regions and their order are the same. RustGM stored the reference that an unwinding call returns in a slot and loaded it at once, and added a cleanup point without actions around each replacement."
+  },
+  {
+    "test": "rust-generics/tests/spec/arguments/array-pattern/assignment.rs",
+    "path": "rust-generics/tests/spec/arguments/array-pattern/assignment.rs.ref",
+    "before": "bc2a07fa86978b8c5dce36fe9900b7f6bc7851e8",
+    "after": "980e7783e644a61c9a8abcd7996f7a1d962acf7f",
+    "reason": "The elements of a destructuring assignment are stored into their places directly. RustGM copied each through one more slot."
   }
 ]

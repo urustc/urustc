@@ -6,54 +6,51 @@ body 0 source=0:91
   place p3 root=l3 shared=false
   place p4 root=l3 parent=p3 dereference mutable=true shared=false
   place p5 root=l3 parent=p4 nominal-field=0 shared=false
-  place p6 root=v2 shared=false
-  place p7 root=v2 parent=p6 dereference mutable=true shared=false
-  place p8 root=l0 parent=p1 nominal-field=6 shared=false
-  place p9 root=l4 shared=false
-  place p10 root=l4 parent=p9 dereference mutable=true shared=false
-  place p11 root=l4 parent=p10 nominal-field=3 shared=false
-  place p12 root=v7 shared=false
-  place p13 root=v7 parent=p12 dereference mutable=true shared=false
-  place p14 root=l0 parent=p1 nominal-field=7 shared=false
-  place p15 root=l5 shared=false
-  place p16 root=l5 parent=p15 dereference mutable=true shared=false
-  place p17 root=l6 shared=false
-  place p18 root=l6 parent=p17 dereference mutable=true shared=false
-  place p19 root=l2 shared=false
-  place p20 root=l7 shared=false
-  place p21 root=l1 shared=false
+  place p6 root=l0 parent=p1 nominal-field=6 shared=false
+  place p7 root=l4 shared=false
+  place p8 root=l4 parent=p7 dereference mutable=true shared=false
+  place p9 root=l4 parent=p8 nominal-field=3 shared=false
+  place p10 root=v6 shared=false
+  place p11 root=v6 parent=p10 dereference mutable=true shared=false
+  place p12 root=l0 parent=p1 nominal-field=7 shared=false
+  place p13 root=l5 shared=false
+  place p14 root=l5 parent=p13 dereference mutable=true shared=false
+  place p15 root=l6 shared=false
+  place p16 root=l6 parent=p15 dereference mutable=true shared=false
+  place p17 root=l2 shared=false
+  place p18 root=l7 shared=false
+  place p19 root=l1 shared=false
   loan q0 borrow=v1 place=p2 region=g4 kind=mutable
   loan q1 borrow=v2 place=p5 region=g5 kind=mutable
-  loan q2 borrow=v3 place=p7 region=g10 kind=mutable
-  loan q3 borrow=v6 place=p8 region=g6 kind=mutable
-  loan q4 borrow=v7 place=p11 region=g7 kind=mutable
-  loan q5 borrow=v8 place=p13 region=g11 kind=mutable
-  loan q6 borrow=v11 place=p14 region=g8 kind=mutable
-  loan q7 borrow=v12 place=p16 region=g12 kind=mutable
+  loan q2 borrow=v5 place=p6 region=g6 kind=mutable
+  loan q3 borrow=v6 place=p9 region=g7 kind=mutable
+  loan q4 borrow=v7 place=p11 region=g11 kind=mutable
+  loan q5 borrow=v10 place=p12 region=g8 kind=mutable
+  loan q6 borrow=v11 place=p14 region=g12 kind=mutable
   point t0 block=b0 at=s0 reachable=true
   point t1 block=b0 at=s1 reachable=true
   point t2 block=b0 at=s2 reachable=true
   point t3 block=b0 at=s3 reachable=true
   point t4 block=b0 at=s4 reachable=true
   point t5 block=b0 at=end reachable=true
-  point t6 block=b1 at=s51 reachable=true
-  point t7 block=b1 at=s52 reachable=true
-  point t8 block=b1 at=s53 reachable=true
-  point t9 block=b1 at=s54 reachable=true
-  point t10 block=b1 at=s55 reachable=true
-  point t11 block=b1 at=s56 reachable=true
-  point t12 block=b1 at=s57 reachable=true
-  point t13 block=b1 at=s58 reachable=true
-  point t14 block=b1 at=s59 reachable=true
-  point t15 block=b1 at=s60 reachable=true
-  point t16 block=b1 at=s61 reachable=true
-  point t17 block=b1 at=s62 reachable=true
-  point t18 block=b1 at=s63 reachable=true
-  point t19 block=b1 at=s64 reachable=true
-  point t20 block=b1 at=s65 reachable=true
-  point t21 block=b1 at=s66 reachable=true
-  point t22 block=b1 at=s67 reachable=true
-  point t23 block=b1 at=s68 reachable=true
+  point t6 block=b1 at=s49 reachable=true
+  point t7 block=b1 at=s50 reachable=true
+  point t8 block=b1 at=s51 reachable=true
+  point t9 block=b1 at=s52 reachable=true
+  point t10 block=b1 at=s53 reachable=true
+  point t11 block=b1 at=s54 reachable=true
+  point t12 block=b1 at=s55 reachable=true
+  point t13 block=b1 at=s56 reachable=true
+  point t14 block=b1 at=s57 reachable=true
+  point t15 block=b1 at=s58 reachable=true
+  point t16 block=b1 at=s59 reachable=true
+  point t17 block=b1 at=s60 reachable=true
+  point t18 block=b1 at=s61 reachable=true
+  point t19 block=b1 at=s62 reachable=true
+  point t20 block=b1 at=s63 reachable=true
+  point t21 block=b1 at=s64 reachable=true
+  point t22 block=b1 at=s65 reachable=true
+  point t23 block=b1 at=s66 reachable=true
   point t24 block=b1 at=end reachable=true
   point t25 block=b2 at=s7 reachable=true
   point t26 block=b2 at=s8 reachable=true
@@ -66,16 +63,16 @@ body 0 source=0:91
   point t33 block=b2 at=s15 reachable=true
   point t34 block=b2 at=s16 reachable=true
   point t35 block=b2 at=s17 reachable=true
-  point t36 block=b2 at=s18 reachable=true
-  point t37 block=b2 at=s19 reachable=true
-  point t38 block=b2 at=end reachable=true
-  point t39 block=b3 at=end reachable=true
-  point t40 block=b4 at=s5 reachable=true
-  point t41 block=b4 at=s6 reachable=true
-  point t42 block=b4 at=end reachable=true
-  point t43 block=b5 at=s20 reachable=true
-  point t44 block=b5 at=s21 reachable=true
-  point t45 block=b5 at=end reachable=true
+  point t36 block=b2 at=end reachable=true
+  point t37 block=b3 at=end reachable=true
+  point t38 block=b4 at=s5 reachable=true
+  point t39 block=b4 at=s6 reachable=true
+  point t40 block=b4 at=end reachable=true
+  point t41 block=b5 at=s18 reachable=true
+  point t42 block=b5 at=s19 reachable=true
+  point t43 block=b5 at=end reachable=true
+  point t44 block=b6 at=s22 reachable=true
+  point t45 block=b6 at=s23 reachable=true
   point t46 block=b6 at=s24 reachable=true
   point t47 block=b6 at=s25 reachable=true
   point t48 block=b6 at=s26 reachable=true
@@ -87,16 +84,16 @@ body 0 source=0:91
   point t54 block=b6 at=s32 reachable=true
   point t55 block=b6 at=s33 reachable=true
   point t56 block=b6 at=s34 reachable=true
-  point t57 block=b6 at=s35 reachable=true
-  point t58 block=b6 at=s36 reachable=true
-  point t59 block=b6 at=end reachable=true
-  point t60 block=b7 at=end reachable=true
-  point t61 block=b8 at=s22 reachable=true
-  point t62 block=b8 at=s23 reachable=true
-  point t63 block=b8 at=end reachable=true
-  point t64 block=b9 at=s37 reachable=true
-  point t65 block=b9 at=s38 reachable=true
-  point t66 block=b9 at=end reachable=true
+  point t57 block=b6 at=end reachable=true
+  point t58 block=b7 at=end reachable=true
+  point t59 block=b8 at=s20 reachable=true
+  point t60 block=b8 at=s21 reachable=true
+  point t61 block=b8 at=end reachable=true
+  point t62 block=b9 at=s35 reachable=true
+  point t63 block=b9 at=s36 reachable=true
+  point t64 block=b9 at=end reachable=true
+  point t65 block=b10 at=s39 reachable=true
+  point t66 block=b10 at=s40 reachable=true
   point t67 block=b10 at=s41 reachable=true
   point t68 block=b10 at=s42 reachable=true
   point t69 block=b10 at=s43 reachable=true
@@ -105,79 +102,75 @@ body 0 source=0:91
   point t72 block=b10 at=s46 reachable=true
   point t73 block=b10 at=s47 reachable=true
   point t74 block=b10 at=s48 reachable=true
-  point t75 block=b10 at=s49 reachable=true
-  point t76 block=b10 at=s50 reachable=true
-  point t77 block=b10 at=end reachable=true
-  point t78 block=b11 at=end reachable=true
-  point t79 block=b12 at=s39 reachable=true
-  point t80 block=b12 at=s40 reachable=true
-  point t81 block=b12 at=end reachable=true
-  point t82 block=b13 at=end reachable=true
+  point t75 block=b10 at=end reachable=true
+  point t76 block=b11 at=end reachable=true
+  point t77 block=b12 at=s37 reachable=true
+  point t78 block=b12 at=s38 reachable=true
+  point t79 block=b12 at=end reachable=true
+  point t80 block=b13 at=end reachable=true
   live-region g0 word=0 bits=ffffffffffffffff
-  live-region g0 word=1 bits=000000000007ffff
+  live-region g0 word=1 bits=000000000001ffff
   live-region g2 word=0 bits=ffffffffffffffff
-  live-region g2 word=1 bits=000000000007ffff
+  live-region g2 word=1 bits=000000000001ffff
   live-region g3 word=0 bits=ffffffffffffffff
-  live-region g3 word=1 bits=000000000007ffff
-  live-region g4 word=0 bits=0e00007ff007ffc0
-  live-region g4 word=1 bits=0000000000003800
-  live-region g5 word=0 bits=0e00007f0007ffc0
-  live-region g5 word=1 bits=0000000000003800
-  live-region g6 word=0 bits=0ffe00700007ffc0
-  live-region g6 word=1 bits=0000000000003800
-  live-region g7 word=0 bits=0fe000700007ffc0
-  live-region g7 word=1 bits=0000000000003800
-  live-region g8 word=0 bits=0e0000700007ffc0
-  live-region g8 word=1 bits=0000000000003fc0
-  live-region g9 word=0 bits=0e0000700007ffc0
-  live-region g9 word=1 bits=0000000000003800
-  live-region g10 word=0 bits=0e00007c0007ffc0
-  live-region g10 word=1 bits=0000000000003800
-  live-region g11 word=0 bits=0f8000700007ffc0
-  live-region g11 word=1 bits=0000000000003800
-  live-region g12 word=0 bits=0e0000700007ffc0
-  live-region g12 word=1 bits=0000000000003e00
+  live-region g3 word=1 bits=000000000001ffff
+  live-region g4 word=0 bits=0300001ff007ffc0
+  live-region g4 word=1 bits=0000000000000c00
+  live-region g5 word=0 bits=0300001f0007ffc0
+  live-region g5 word=1 bits=0000000000000c00
+  live-region g6 word=0 bits=03ff80180007ffc0
+  live-region g6 word=1 bits=0000000000000c00
+  live-region g7 word=0 bits=03f800180007ffc0
+  live-region g7 word=1 bits=0000000000000c00
+  live-region g8 word=0 bits=030000180007ffc0
+  live-region g8 word=1 bits=0000000000000ff0
+  live-region g9 word=0 bits=030000180007ffc0
+  live-region g9 word=1 bits=0000000000000c00
+  live-region g10 word=0 bits=030000180007ffc0
+  live-region g10 word=1 bits=0000000000000c00
+  live-region g11 word=0 bits=036000180007ffc0
+  live-region g11 word=1 bits=0000000000000c00
+  live-region g12 word=0 bits=030000180007ffc0
+  live-region g12 word=1 bits=0000000000000d80
   live-region g13 word=0 bits=000000000007ff00
-  state t6 word=0 live=00000000000000ff activated=0000000000000000
-  state t7 word=0 live=00000000000000ff activated=0000000000000000
-  state t8 word=0 live=00000000000000ff activated=0000000000000000
-  state t9 word=0 live=00000000000000ff activated=0000000000000000
-  state t10 word=0 live=00000000000000ff activated=0000000000000000
-  state t11 word=0 live=00000000000000ff activated=0000000000000000
-  state t12 word=0 live=00000000000000ff activated=0000000000000000
-  state t13 word=0 live=00000000000000ff activated=0000000000000000
-  state t14 word=0 live=00000000000000ff activated=0000000000000000
-  state t15 word=0 live=00000000000000ff activated=0000000000000000
-  state t16 word=0 live=00000000000000ff activated=0000000000000000
-  state t17 word=0 live=00000000000000ff activated=0000000000000000
-  state t18 word=0 live=00000000000000ff activated=0000000000000000
+  state t6 word=0 live=000000000000002f activated=0000000000000000
+  state t7 word=0 live=000000000000002f activated=0000000000000000
+  state t8 word=0 live=000000000000002f activated=0000000000000000
+  state t9 word=0 live=000000000000002f activated=0000000000000000
+  state t10 word=0 live=000000000000002f activated=0000000000000000
+  state t11 word=0 live=000000000000002f activated=0000000000000000
+  state t12 word=0 live=000000000000002f activated=0000000000000000
+  state t13 word=0 live=000000000000002f activated=0000000000000000
+  state t14 word=0 live=000000000000002f activated=0000000000000000
+  state t15 word=0 live=000000000000002f activated=0000000000000000
+  state t16 word=0 live=000000000000002f activated=0000000000000000
+  state t17 word=0 live=000000000000002f activated=0000000000000000
+  state t18 word=0 live=000000000000002f activated=0000000000000000
   state t29 word=0 live=0000000000000001 activated=0000000000000000
   state t30 word=0 live=0000000000000001 activated=0000000000000000
   state t31 word=0 live=0000000000000001 activated=0000000000000000
   state t32 word=0 live=0000000000000001 activated=0000000000000000
   state t33 word=0 live=0000000000000003 activated=0000000000000000
   state t34 word=0 live=0000000000000003 activated=0000000000000000
-  state t35 word=0 live=0000000000000007 activated=0000000000000000
-  state t36 word=0 live=0000000000000007 activated=0000000000000000
-  state t37 word=0 live=0000000000000007 activated=0000000000000000
-  state t38 word=0 live=0000000000000007 activated=0000000000000000
-  state t50 word=0 live=0000000000000008 activated=0000000000000000
-  state t51 word=0 live=0000000000000008 activated=0000000000000000
-  state t52 word=0 live=0000000000000008 activated=0000000000000000
-  state t53 word=0 live=0000000000000008 activated=0000000000000000
-  state t54 word=0 live=0000000000000018 activated=0000000000000000
-  state t55 word=0 live=0000000000000018 activated=0000000000000000
-  state t56 word=0 live=0000000000000038 activated=0000000000000000
-  state t57 word=0 live=0000000000000038 activated=0000000000000000
-  state t58 word=0 live=0000000000000038 activated=0000000000000000
-  state t59 word=0 live=0000000000000038 activated=0000000000000000
-  state t71 word=0 live=0000000000000040 activated=0000000000000000
-  state t72 word=0 live=0000000000000040 activated=0000000000000000
-  state t73 word=0 live=0000000000000040 activated=0000000000000000
-  state t74 word=0 live=00000000000000c0 activated=0000000000000000
-  state t75 word=0 live=00000000000000c0 activated=0000000000000000
-  state t76 word=0 live=00000000000000c0 activated=0000000000000000
-  state t77 word=0 live=00000000000000c0 activated=0000000000000000
+  state t35 word=0 live=0000000000000003 activated=0000000000000000
+  state t36 word=0 live=0000000000000003 activated=0000000000000000
+  state t48 word=0 live=0000000000000004 activated=0000000000000000
+  state t49 word=0 live=0000000000000004 activated=0000000000000000
+  state t50 word=0 live=0000000000000004 activated=0000000000000000
+  state t51 word=0 live=0000000000000004 activated=0000000000000000
+  state t52 word=0 live=000000000000000c activated=0000000000000000
+  state t53 word=0 live=000000000000000c activated=0000000000000000
+  state t54 word=0 live=000000000000001c activated=0000000000000000
+  state t55 word=0 live=000000000000000c activated=0000000000000000
+  state t56 word=0 live=000000000000000c activated=0000000000000000
+  state t57 word=0 live=000000000000000c activated=0000000000000000
+  state t69 word=0 live=0000000000000020 activated=0000000000000000
+  state t70 word=0 live=0000000000000020 activated=0000000000000000
+  state t71 word=0 live=0000000000000020 activated=0000000000000000
+  state t72 word=0 live=0000000000000060 activated=0000000000000000
+  state t73 word=0 live=0000000000000020 activated=0000000000000000
+  state t74 word=0 live=0000000000000020 activated=0000000000000000
+  state t75 word=0 live=0000000000000020 activated=0000000000000000
 end-body
 body 1 source=0:157
   place p0 root=l2 shared=false
@@ -442,7 +435,6 @@ body 2 source=0:215
   place p12 root=l0 shared=false
   place p13 root=l1 shared=false
   place p14 root=l2 shared=false
-  place p15 root=v26 shared=false
   loan q0 borrow=v7 place=p12 region=g6 kind=mutable
   loan q1 borrow=v8 place=p1 region=g7 kind=mutable
   loan q2 borrow=v16 place=p13 region=g11 kind=mutable
@@ -499,56 +491,40 @@ body 2 source=0:215
   point t46 block=b1 at=s52 reachable=true
   point t47 block=b1 at=s53 reachable=true
   point t48 block=b1 at=s54 reachable=true
-  point t49 block=b1 at=s55 reachable=true
-  point t50 block=b1 at=end reachable=true
-  point t51 block=b2 at=end reachable=true
+  point t49 block=b1 at=end reachable=true
+  point t50 block=b2 at=end reachable=true
+  point t51 block=b3 at=s55 reachable=true
   point t52 block=b3 at=s56 reachable=true
-  point t53 block=b3 at=s57 reachable=true
-  point t54 block=b3 at=end reachable=true
-  point t55 block=b4 at=s45 reachable=true
-  point t56 block=b4 at=s46 reachable=true
-  point t57 block=b4 at=s47 reachable=true
-  point t58 block=b4 at=s48 reachable=true
-  point t59 block=b4 at=s49 reachable=true
-  point t60 block=b4 at=end reachable=true
-  point t61 block=b5 at=end reachable=true
-  point t62 block=b6 at=s43 reachable=true
-  point t63 block=b6 at=s44 reachable=true
-  point t64 block=b6 at=end reachable=true
+  point t53 block=b3 at=end reachable=true
+  point t54 block=b4 at=s45 reachable=true
+  point t55 block=b4 at=s46 reachable=true
+  point t56 block=b4 at=s47 reachable=true
+  point t57 block=b4 at=s48 reachable=true
+  point t58 block=b4 at=s49 reachable=true
+  point t59 block=b4 at=end reachable=true
+  point t60 block=b5 at=end reachable=true
+  point t61 block=b6 at=s43 reachable=true
+  point t62 block=b6 at=s44 reachable=true
+  point t63 block=b6 at=end reachable=true
   live-region g0 word=0 bits=ffffffffffffffff
-  live-region g0 word=1 bits=0000000000000001
-  live-region g2 word=0 bits=df803ffffffffff8
-  live-region g2 word=1 bits=0000000000000001
-  live-region g3 word=0 bits=df803ffffffffff8
-  live-region g3 word=1 bits=0000000000000001
-  live-region g4 word=0 bits=df803ffffffffff8
-  live-region g4 word=1 bits=0000000000000001
-  live-region g5 word=0 bits=df803ffffffffff8
-  live-region g5 word=1 bits=0000000000000001
-  live-region g6 word=0 bits=df803ffffffffff8
-  live-region g6 word=1 bits=0000000000000001
-  live-region g7 word=0 bits=df803ffffffffff8
-  live-region g7 word=1 bits=0000000000000001
-  live-region g8 word=0 bits=df803ffffffffff8
-  live-region g8 word=1 bits=0000000000000001
-  live-region g9 word=0 bits=df803ffffffffff8
-  live-region g9 word=1 bits=0000000000000001
-  live-region g10 word=0 bits=df803ffffffffff8
-  live-region g10 word=1 bits=0000000000000001
-  live-region g11 word=0 bits=df803ffffffffff8
-  live-region g11 word=1 bits=0000000000000001
-  live-region g12 word=0 bits=df803ffffffffff8
-  live-region g12 word=1 bits=0000000000000001
-  live-region g13 word=0 bits=df803ffffffffff8
-  live-region g13 word=1 bits=0000000000000001
+  live-region g2 word=0 bits=efc03ffffffffff8
+  live-region g3 word=0 bits=efc03ffffffffff8
+  live-region g4 word=0 bits=efc03ffffffffff8
+  live-region g5 word=0 bits=efc03ffffffffff8
+  live-region g6 word=0 bits=efc03ffffffffff8
+  live-region g7 word=0 bits=efc03ffffffffff8
+  live-region g8 word=0 bits=efc03ffffffffff8
+  live-region g9 word=0 bits=efc03ffffffffff8
+  live-region g10 word=0 bits=efc03ffffffffff8
+  live-region g11 word=0 bits=efc03ffffffffff8
+  live-region g12 word=0 bits=efc03ffffffffff8
+  live-region g13 word=0 bits=efc03ffffffffff8
   live-region g14 word=0 bits=0000006000000000
-  live-region g15 word=0 bits=df803ffffffffff8
-  live-region g15 word=1 bits=0000000000000001
+  live-region g15 word=0 bits=efc03ffffffffff8
   live-region g16 word=0 bits=0000007e00000000
   live-region g17 word=0 bits=0000007800000000
-  live-region g18 word=0 bits=df803f0000000000
-  live-region g18 word=1 bits=0000000000000001
-  live-region g19 word=0 bits=1c00300000000000
+  live-region g18 word=0 bits=efc03f0000000000
+  live-region g19 word=0 bits=0e00300000000000
   state t10 word=0 live=0000000000000001 activated=0000000000000000
   state t11 word=0 live=0000000000000001 activated=0000000000000000
   state t12 word=0 live=0000000000000003 activated=0000000000000000
@@ -585,15 +561,15 @@ body 2 source=0:215
   state t43 word=0 live=000000000000004f activated=0000000000000000
   state t44 word=0 live=000000000000004f activated=0000000000000000
   state t45 word=0 live=000000000000004f activated=0000000000000000
+  state t54 word=0 live=000000000000004f activated=0000000000000000
   state t55 word=0 live=000000000000004f activated=0000000000000000
   state t56 word=0 live=000000000000004f activated=0000000000000000
   state t57 word=0 live=000000000000004f activated=0000000000000000
   state t58 word=0 live=000000000000004f activated=0000000000000000
   state t59 word=0 live=000000000000004f activated=0000000000000000
-  state t60 word=0 live=000000000000004f activated=0000000000000000
+  state t61 word=0 live=000000000000004f activated=0000000000000000
   state t62 word=0 live=000000000000004f activated=0000000000000000
   state t63 word=0 live=000000000000004f activated=0000000000000000
-  state t64 word=0 live=000000000000004f activated=0000000000000000
 end-body
 body 3 source=0:30
 end-body
@@ -601,4 +577,4 @@ body 4 source=0:36
 end-body
 body 5 source=0:39
 end-body
-eof bodies=6 loans=25 places=62 points=244 region_words=91 state_words=168
+eof bodies=6 loans=24 places=59 points=241 region_words=76 state_words=166

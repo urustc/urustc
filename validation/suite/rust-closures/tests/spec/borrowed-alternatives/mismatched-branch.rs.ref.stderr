@@ -1,1 +1,1 @@
-ERROR: file 0: 2096: incompatible types
+ERROR: file 0: 2102: associated type requires an unambiguous validated implementation

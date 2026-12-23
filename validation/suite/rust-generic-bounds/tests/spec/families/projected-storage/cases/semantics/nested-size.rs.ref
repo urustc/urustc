@@ -105,8 +105,8 @@ type 102 reference mutable=false region=region:1 referent=63
 type 103 reference mutable=false region=region:1 referent=98
 type 104 reference mutable=false region=region:1 referent=100
 type 105 projection def=50 self=90 trait=48 arguments=[type:24] family arguments=[region:region:5]
-type 106 reference mutable=false region=region:5 referent=72
-type 107 reference mutable=false region=region:5 referent=98
+type 106 reference mutable=false region=bound:0:0 referent=98
+type 107 reference mutable=false region=bound:0:0 referent=100
 type 108 reference mutable=false region=region:9 referent=90
 type 109 function binders=0 parameters=[108] result=16 unsafe=false
 type 110 function-item def=44 signature=109 arguments=[type:108,type:24]
@@ -122,15 +122,13 @@ type 119 reference mutable=false region=region:13 referent=38
 type 120 function-item def=26 signature=93 arguments=[type:11,type:25]
 type 121 function binders=0 parameters=[118] result=100 unsafe=false
 type 122 function-item def=26 signature=121 arguments=[type:11,type:24]
-type 123 function binders=0 parameters=[118] result=98 unsafe=false
-type 124 function-item def=26 signature=123 arguments=[type:11,type:97]
-type 125 reference mutable=false region=region:11 referent=90
-type 126 reference mutable=false region=region:12 referent=90
-type 127 reference mutable=false region=region:3 referent=100
-type 128 reference mutable=false region=region:4 referent=100
-type 129 reference mutable=false region=region:6 referent=98
-type 130 reference mutable=false region=region:7 referent=98
-type 131 reference mutable=false region=region:8 referent=90
+type 123 reference mutable=false region=region:3 referent=100
+type 124 reference mutable=false region=region:4 referent=100
+type 125 reference mutable=false region=region:6 referent=100
+type 126 reference mutable=false region=region:7 referent=100
+type 127 reference mutable=false region=region:8 referent=90
+type 128 reference mutable=false region=region:11 referent=90
+type 129 reference mutable=false region=region:12 referent=90
 def 13 type=56 name="check" source=0:13
 def 14 type=58 name="fail" source=0:22
 def 16 type=26 name="Self" source=0:27
@@ -340,14 +338,13 @@ region-var region:12 body=0:351 source=0:322 origin=inference pending
 region-var region:13 body=0:351 source=0:307 origin=inference pending
 region-equal body=0:351 left=region:1 right=region:2
 region-equal body=0:351 left=region:9 right=region:13
-region-coercion body=0:351 source=0:278 actual=127 expected=104 kind=reborrow pending
-region-coercion body=0:351 source=0:278 actual=128 expected=104 kind=same-shape pending
-region-coercion body=0:351 source=0:300 actual=129 expected=107 kind=reborrow pending
-region-coercion body=0:351 source=0:300 actual=130 expected=107 kind=same-shape pending
-region-coercion body=0:351 source=0:309 actual=131 expected=108 kind=same-shape pending
-region-coercion body=0:351 source=0:322 actual=125 expected=114 kind=reborrow pending
-region-coercion body=0:351 source=0:322 actual=126 expected=114 kind=same-shape pending
-type-outlives body=0:351 source=0:294 type=90 shorter=region:5 pending
+region-coercion body=0:351 source=0:278 actual=123 expected=104 kind=reborrow pending
+region-coercion body=0:351 source=0:278 actual=124 expected=104 kind=same-shape pending
+region-coercion body=0:351 source=0:300 actual=125 expected=107 kind=reborrow pending
+region-coercion body=0:351 source=0:300 actual=126 expected=107 kind=same-shape pending
+region-coercion body=0:351 source=0:309 actual=127 expected=108 kind=same-shape pending
+region-coercion body=0:351 source=0:322 actual=128 expected=114 kind=reborrow pending
+region-coercion body=0:351 source=0:322 actual=129 expected=114 kind=same-shape pending
 associated-constant def=17 type=16
 associated-type def=20 type=51
 result-contract def=20 projection=51

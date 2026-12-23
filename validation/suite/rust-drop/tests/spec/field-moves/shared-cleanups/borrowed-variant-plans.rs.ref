@@ -907,12 +907,11 @@ function @rg.38(%p0 : ptr, %p1 : ptr) -> void {
     %t215 = cmp eq i64 %t213, 1
     branch %t215, ^b98, ^b99
   block ^b98:
-    %t216 = addr $s0
-    %t217 = index u8 %t216, 16
-    %t218 = load u8 $s19
-    branch %t218, ^b100, ^b101
+    %t216 = index u8 %t212, 8
+    %t217 = load u8 $s19
+    branch %t217, ^b100, ^b101
   block ^b100:
-    call void @rg.drop.0(%t217)
+    call void @rg.drop.0(%t216)
     jump ^b101
   block ^b101:
     jump ^b95
