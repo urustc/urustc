@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-byte-arguments/main.rs",
+  "source_sha256": "33a4c16a2abd381fc6299a8770acef00cb919cbc01d6bbe2f48bd99f275b1ea9",
+  "stdout": "97 x is special\n'\\n' 'c'\n122 255\n"
+}

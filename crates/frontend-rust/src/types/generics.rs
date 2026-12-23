@@ -1024,6 +1024,7 @@ impl Cx<'_> {
         let bits = match lit {
             LitValue::Bool(b) if ty == ty::BOOL => u128::from(b),
             LitValue::Char(c) if ty == ty::CHAR => u128::from(u32::from(c)),
+            LitValue::Byte(b) if ty::as_int(ty) == Some(IntTy::U8) => u128::from(b),
             LitValue::Int(int) => {
                 let Some(target) = ty::as_int(ty) else {
                     return Err(self.error(file, node, super::INCOMPATIBLE));

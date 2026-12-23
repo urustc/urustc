@@ -8,6 +8,7 @@
     "pa16/tests/hosted-attributed-field-values.json",
     "pa17/tests/hosted-borrowed-variant-plans.json",
     "pa17/tests/hosted-variant-plans.json",
+    "pa18/tests/hosted-byte-arguments.json",
     "pa18/tests/hosted-direct-and-pointer.json",
     "pa18/tests/hosted-growing-function.json",
     "pa18/tests/hosted-later-parameter-default.json",
