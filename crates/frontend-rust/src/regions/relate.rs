@@ -862,24 +862,34 @@ impl Rx<'_> {
     /// [`Rx::leave_signature`]. What it would give of two regions around
     /// the closure is not known there: a function that writes `|_:
     /// Option<&'a &'b u8>| {}` does not thereby have `'b: 'a`, nor `T:
-    /// 'static` by writing `|_: Option<&'static T>| {}`.
+    /// 'static` by writing `|_: Option<&'static T>| {}`. It only tells the
+    /// nearest of the regions above the signature's own ([`Graph::raised`]).
+    ///
+    /// [`Graph::raised`]: super::graph::Graph::raised
     pub fn enter_signature(&mut self, items: &[RTy], own: &[Option<Rg>]) -> Outer {
         let mut outer = Outer {
             implied: self.implied.len(),
             params: None,
         };
+        // The parameters' regions given others, and those.
+        let mut renewed: FxMap<Rg, Rg> = FxMap::default();
         for &ty in items {
             let pairs = self.implied_pairs(ty);
             for &(mut long, short) in &pairs {
                 let is_own = |rg: Rg| own.contains(&Some(rg));
                 if self.g.is_param(long) {
-                    if !is_own(short) {
+                    if let Some(&own) = renewed.get(&long) {
+                        long = own;
+                    } else if !is_own(short) {
                         let saved = outer.params.get_or_insert_with(|| self.g.saved_params());
                         if saved.values().any(|&rg| rg == long) {
-                            long = self.g.renew_param(long);
+                            let own = self.g.renew_param(long);
+                            renewed.insert(long, own);
+                            long = own;
                         }
                     }
                 } else if !is_own(long) && !is_own(short) {
+                    self.g.order(long, short);
                     continue;
                 }
                 self.g.assume(long, short, false);

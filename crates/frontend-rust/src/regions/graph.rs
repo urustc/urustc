@@ -202,6 +202,9 @@ pub struct Graph {
     pub edges: Vec<Edge>,
     /// `(long, short)` assumptions in creation order.
     pub assumptions: Vec<(Rg, Rg)>,
+    /// What closures' inputs give of two regions around them, `(long,
+    /// short)` ([`Graph::raised`]).
+    orders: Vec<(Rg, Rg)>,
     /// The type parameters' regions by parameter type.
     params: FxMap<u32, Rg>,
     /// The components of each projection's region: it outlives what all
@@ -323,6 +326,7 @@ impl Graph {
         self.elements.clear();
         self.picks.clear();
         self.assumptions.clear();
+        self.orders.clear();
         self.params.clear();
         self.aliases.clear();
         self.overflow = false;
@@ -964,6 +968,12 @@ impl Graph {
         if self.exceeds(self.count()) {
             self.overflow = true;
         }
+    }
+
+    /// Of two regions around a closure, `long` outlives `short` where its
+    /// inputs are well formed: no assumption ([`Graph::raised`]).
+    pub fn order(&mut self, long: Rg, short: Rg) {
+        self.orders.push((long, short));
     }
 
     /// Whether `count` regions, requirements or assumptions are too many.
@@ -2052,7 +2062,9 @@ impl Graph {
     /// (graph numbers), where one is: rustc's `non_local_upper_bounds`.
     /// What must outlive the late-bound region from outside must outlive
     /// them: `'env` for `'s` of `|s| { s.spawn(&v); }`, whose input is
-    /// `&'s Scope<'s, 'env>`.
+    /// `&'s Scope<'s, 'env>`. One known to outlive another of them there is
+    /// not among the nearest (`'a` of an input `Handle<'p, 's, &'a T>` whose
+    /// `T: 's`).
     pub fn raised(&self) -> FxMap<u32, Vec<u32>> {
         if self.assumptions.is_empty() || self.hidden.is_empty() {
             return FxMap::default();
@@ -2099,7 +2111,37 @@ impl Graph {
                 raised.insert(late, above);
             }
         }
+        if raised.values().any(|above| above.len() > 1) {
+            self.keep_nearest(&mut raised);
+        }
         raised
+    }
+
+    /// Leaves of each region's bounds `raised` those that are not known to
+    /// outlive another of them.
+    fn keep_nearest(&self, raised: &mut FxMap<u32, Vec<u32>>) {
+        let mut longer: FxMap<u32, Vec<u32>> = FxMap::default();
+        for &(long, short) in self.orders.iter().chain(&self.assumptions) {
+            let (long, short) = (self.number(long), self.number(short));
+            longer.entry(short).or_default().push(long);
+        }
+        let mut seen: FxMap<u32, ()> = FxMap::default();
+        for above in raised.values_mut().filter(|above| above.len() > 1) {
+            let mut at = 0;
+            while let Some(&near) = above.get(at) {
+                at += 1;
+                seen.clear();
+                let mut stack = vec![near];
+                while let Some(short) = stack.pop() {
+                    if seen.insert(short, ()).is_none() {
+                        stack.extend(longer.get(&short).into_iter().flatten());
+                    }
+                }
+                let before = above[..at].iter().filter(|l| seen.contains_key(l)).count() - 1;
+                above.retain(|&l| l == near || !seen.contains_key(&l));
+                at -= before;
+            }
+        }
     }
 
     /// The universe of a hidden region by graph number (0 for the
@@ -2211,6 +2253,11 @@ impl Graph {
                                 return failed;
                             };
                             s.seen[to as usize] = stamp;
+                            // One of them on every way here is outlived
+                            // already, and gives the rest.
+                            if above.len() > 1 && !self.avoids(u, to, above, s)? {
+                                continue;
+                            }
                             let from = Some(raised.unwrap_or(to));
                             s.targets.extend(above.iter().rev().map(|&l| (l, from)));
                             continue;
@@ -2245,6 +2292,39 @@ impl Graph {
             }
         }
         Ok(None)
+    }
+
+    /// Whether some way from `u` to `to` over the walked requirements
+    /// meets none of the regions `through`.
+    fn avoids(&self, u: u32, to: u32, through: &[u32], s: &mut CheckScratch) -> Result<bool, ()> {
+        let mut seen = vec![false; self.count()];
+        for &at in through.iter().chain([&u]) {
+            seen[at as usize] = true;
+        }
+        let mut stack = vec![u];
+        while let Some(at) = stack.pop() {
+            let (lo, hi) = (s.start[at as usize], s.start[at as usize + 1]);
+            s.work += u64::from(hi - lo) + 1;
+            if self.exhausted(s.work) {
+                return Err(());
+            }
+            for &index in &s.adjacent[lo as usize..hi as usize] {
+                if s.level != NONE
+                    && (s.edge_level[index as usize] > s.level
+                        || s.hop != NONE && at == u && s.edge_body[index as usize] != s.hop)
+                {
+                    continue;
+                }
+                let next = self.number(self.edges[index as usize].short);
+                if next == to {
+                    return Ok(true);
+                }
+                if !std::mem::replace(&mut seen[next as usize], true) {
+                    stack.push(next);
+                }
+            }
+        }
+        Ok(false)
     }
 }
 

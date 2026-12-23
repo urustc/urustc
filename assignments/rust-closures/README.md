@@ -373,6 +373,10 @@ LowIR instances.
   A [nominal argument](../../validation/suite/rust-closures/tests/spec/callback-contracts/nominal-input.rs)
   like `Checked<T>` still requires evidence for its trait bounds, even
   when the callback is never called.
+  Inside the callback, assume the bounds that its
+  [input types imply](../../validation/suite/rust-closures/tests/spec/hosted-input-lifetime-bounds/main.rs). A value of
+  type `Scope<'p, 's, T>` proves `'s: 'p` and `T: 's` when the
+  declaration of `Scope` requires them.
   A struct field of type `&'a T` [implies](../../validation/suite/rust-closures/tests/spec/callback-contracts/implied-field.rs)
   `T: 'a`. Separate [fields](../../validation/suite/rust-closures/tests/spec/callback-contracts/missing-field.rs)
   of types `&'a u8` and `T` do not.
