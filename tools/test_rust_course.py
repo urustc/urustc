@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 import json
+import os
 import subprocess
 
 import rust_course as course
@@ -58,14 +59,16 @@ class RustCourse(TestCase):
             with self.assertRaisesRegex(ValueError, 'Inconsistent status'):
                 course.check_cases(group, row, [])
 
-    def test_unavailable_runner_and_incorrect_compiler_fail(self):
+    def test_missing_sources_and_incorrect_compiler_fail(self):
         for feature, flags, error in [
-            ('rust-core-bootstrap', [], 'requires the separate consumers runner'),
-            ('rust-literals', ['--case', 'unknown.rs'], 'unknown case'),
+            ('rust-core-bootstrap', [], 'has no Rust 1.98.0 sources'),
+            ('rust-literals', ['--case', 'unknown.rs'], 'no case has that name'),
+            ('rust-literals', ['--hosted-only'], 'has no such checks'),
             ('rust-literals', [], 'differs'),
         ]:
-            with self.subTest(feature=feature, flags=flags):
+            with self.subTest(feature=feature, flags=flags), TemporaryDirectory() as tmp:
                 result = subprocess.run(['perl', course.COURSE / 'test.pl', '/usr/bin/true', *flags],
-                                        cwd=course.SUITE / feature, capture_output=True, timeout=30)
+                                        cwd=course.SUITE / feature, capture_output=True, timeout=30,
+                                        env=os.environ | {'RUST_SRC': tmp, 'RUST_WORK': tmp})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(error.encode(), result.stderr)

@@ -223,13 +223,13 @@ array length in fresh clients.
 
 The [scalar client](../../validation/suite/rust-crate-metadata/tests/spec/scalar/client.rs) links two providers named
 `shared` with different disambiguators. The second provider calls the first.
-Build your compiler and install the pinned backend with `make` and
-`make setup-backend`, then run these commands from the student repository root.
+Build your compiler, then run these commands from the repository root. Its
+[tools](../rustgm.md#running-tests) compile the LowIR.
 
 ```sh
 compiler="$RUST_COMPILER"
 src=validation/suite/rust-crate-metadata/tests/spec/scalar
-out=obj/pa29-example
+out=target/rust-crate-metadata
 mkdir -p "$out"
 
 "$compiler" --emit-lowir --crate-type=lib --crate-name shared \
@@ -240,8 +240,10 @@ mkdir -p "$out"
     --metadata-output "$out/second.rgm" -o "$out/second.lowir" "$src/second.rs"
 "$compiler" --emit-lowir --extern "one=$out/first.rgm" --extern "two=$out/second.rgm" \
     -o "$out/client.lowir" "$src/client.rs"
-python3 scripts/backend.py "$out/first.lowir" "$out/second.lowir" "$out/client.lowir" \
-    -o "$out/client"
+for unit in first second client; do
+    "$BIN_DIR/urc" -O0 -c "$out/$unit.lowir" -o "$out/$unit.o"
+done
+cc "$out/first.o" "$out/second.o" "$out/client.o" -lm -o "$out/client"
 "$out/client"
 ```
 

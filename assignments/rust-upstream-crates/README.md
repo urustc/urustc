@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-upstream-crates/tests/) · [Consumers contract](../../validation/suite/rust-upstream-crates/tests/suite.json)
 
-> This lesson also requires consumers. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
 Build and execute consumers over real, unmodified upstream crates using
 [rust-std-bootstrap’s standard library](../rust-std-bootstrap/README.md), [rust-build-scripts’s build-script support](../rust-build-scripts/README.md)
@@ -34,9 +34,8 @@ selections, and target configuration without patching crate sources.
 
 ## Tool surface
 
-Run `make setup-rust-src` once from the repository root to verify and unpack
-the pinned Rust 1.98.0 library sources and all nine locked upstream crates (or
-set `RUSTGM_RUST_SRC` and `RUSTGM_CRATE_CACHE` for offline replay).
+[Fetch the locked upstream crates](../rustgm.md#original-sources) once, or set
+`RUST_CRATES` to a folder with their archives.
 
 Build every target crate (and its build script) in strict mode with zero
 bring-up records, link through CPPGM, and verify byte-identical LowIR

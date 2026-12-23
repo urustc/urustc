@@ -1,6 +1,6 @@
 # Rust compiler course
 
-The [46 handouts](#course-order) and their fixtures come from RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for Rust 1.98.0 on Linux x86-64. The implementation will come from v1opus through the [frontend integration](../doc/rust-integration.md). The import contains no RustGM compiler, starter solution, grading scripts or backend distribution. The public `urc` build still needs the Rust frontend.
+The [46 handouts](#course-order) and their fixtures come from RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for Rust 1.98.0 on Linux x86-64. The compiler that passes them is urustc's own [Rust frontend](../doc/rust-integration.md). The import contains no RustGM compiler, starter solution, grading scripts or backend distribution.
 
 ## Export the handouts and tests
 
@@ -16,21 +16,36 @@ The [starter track](tracks/rust.toml) is a separate option for students implemen
 
 ## Running tests
 
-Use the [isolated compiler](../doc/rust-integration.md#token-pilot) or set `RUST_COMPILER` to the absolute path of a candidate. Set `BIN_DIR` to the absolute directory containing the urustc `lowir`, `lowir2native` and `urc` tools for execution tests. Native tests also need a host C and C++ toolchain. Run the following from the repository root.
+Set `RUST_COMPILER` to the absolute path of a candidate. A release build has urustc's own as `target/release/urustc`. Set `BIN_DIR` to the absolute directory containing the urustc `lowir`, `lowir2native` and `urc` tools for execution tests, `target/release` as well. Native tests also need a host C and C++ toolchain. Run the following from the repository root.
 
 ~~~sh
 python3 tools/rust_course.py
 make validation FEATURES="rust-literals rust-token-trees"
 make -C validation/suite/rust-crate-metadata test
 make -C validation/suite/rust-frontend-acceptance test-manifest
+make -C validation/suite/rust-unsafe-semantics test-hosted JOBS=16
 perl validation/suite/rust-course/test.pl "$RUST_COMPILER" --bin-dir "$BIN_DIR" --all-manifests
 ~~~
 
 In the ordered export, use `make -C 02-rust-literals test` and `perl rust-course/test.pl "$RUST_COMPILER" --bin-dir "$BIN_DIR" --all-manifests`. To select one manifest case, pass its relative path with `CASE=tests/…`. The runner supplies the original input paths in temporary directories for tests that observe file names. RustGM numbers inside fixtures, manifest keys and diagnostic oracles are part of the original data.
 
 * **38 case manifests** contain 15,718 cases at import. The runner checks status and diagnostics exactly. It compares text, including LowIR for procedural lowering, aggregate layout, drop and generics. Pattern coverage counters must add up and stay within the stated bound. For other executable LowIR cases, the runner compiles the candidate's output and checks native behavior. It builds provider crates with the candidate and links any supplied host inputs. Maintainers may add `--exact` to compare all LowIR text. The [direct backend replay](../doc/rust-integration.md#required-rust-lowir-round-trip) remains an independent requirement.
-* **Nine suite descriptors** cover core, alloc, std, build scripts, upstream crates, procedural macros, derive and attribute expansion, Cargo, and self-hosting. Frontend acceptance has both a descriptor and ordinary cases. The data and configuration are available now. Execution of those contracts needs the corresponding integrated tools. The crate driver, unwind, edition, target, async and final acceptance groups also have supplemental checks. An unavailable check fails a full lesson run. `test-manifest` and `--all-manifests` explicitly select the case manifests alone. Commands in the original host-tool sections describe RustGM's build environment.
+* **Nine suite descriptors** cover core, alloc, std, build scripts, upstream crates, procedural macros, derive and attribute expansion, Cargo, and self-hosting. Frontend acceptance has both a descriptor and ordinary cases. The crate driver, unwind, edition, target, async and final acceptance groups also have supplemental checks. These use an installed compiler over the [original sources](#original-sources). The runner does not have the self-hosting check yet, which fails a full run of the last lesson. `test-manifest` and `--all-manifests` select the case manifests alone.
+* **1,114 hosted programs** in `tests/hosted-*.json` run over the original standard library. From `rust-std-bootstrap` on, a lesson runs its own. The Cargo lesson runs those of the earlier lessons that its [list](../validation/suite/rust-cargo-builds/hosted/regressions.json) names. `test-hosted` runs a lesson's programs alone.
 * **Maintainer material** includes [120 reduction records and backend probes](../validation/suite/rust-course/maintainer/), as well as [code generation workloads](../validation/suite/benchmarks/rust-codegen/). Those inputs stay outside the student export. The old compiler's dormant internal modules under `tests/porting` depend on its private representations. Review their observable contracts as the matching v1opus passes arrive.
+
+## Original sources
+
+The lessons from `rust-core-bootstrap` on compile the library sources of Rust 1.98.0, and `rust-upstream-crates` and `rust-cargo-builds` locked crates from crates.io. Get both once.
+
+~~~sh
+rustup toolchain install 1.98.0 --profile minimal --component rust-src
+python3 validation/suite/rust-course/graphs.py --fetch
+~~~
+
+The runner finds the sources in the installed toolchain and the crates in Cargo's cache or its own folder. Set `RUST_SRC` to use another folder that has `library`, and `RUST_CRATES` for a folder of `.crate` archives. The runner checks each archive against its [lock](../validation/suite/rust-course/sources.json) and downloads nothing during a test.
+
+Your compiler builds its own sysroot. The runner copies it to `bin/urustc` of a new folder, links the sources at `lib/rustlib/src/rust/library` and runs `bin/urustc --urustc-build-sysroot`. This writes the metadata and archives of the libraries to `lib/rustlib/x86_64-unknown-linux-gnu/lib/abort` and `unwind`. With `--urustc-last-library=NAME` it stops after that library, so the core and alloc lessons need no std. Afterwards the runner uses rustc's command line, `bin/urustc --edition=2024 -Cpanic=abort main.rs -o main`. The folder is kept while the compiler is the same. `RUST_WORK` names another place than `target/rust-suites` for such folders, and for what the pinned rustc did in the Cargo comparisons.
 
 ## Reviewing changes
 

@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-std-bootstrap/tests/) · [Consumers contract](../../validation/suite/rust-std-bootstrap/tests/suite.json)
 
-> This lesson also requires consumers. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
 Run `make validation FEATURES=rust-std-bootstrap` to grade the original Rust 1.98.0 `std` crate graph
 in strict mode (zero bring-up records) across all 15 native consumers

@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-panic-unwinding/tests/) · [9 cases](../../validation/suite/rust-panic-unwinding/tests/manifest.json)
 
-> This lesson also requires native unwind. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> This lesson also runs programs over the original standard library. [Set up its sources](../rustgm.md#original-sources) first.
 
 Extend [rust-std-bootstrap](../rust-std-bootstrap/README.md)'s panic-abort profile with unwinding.
 Reuse [rust-drop](../rust-drop/README.md)'s cleanup plans and
@@ -128,19 +128,14 @@ checked arithmetic, indexing or division: they must report through the
 runtime's panic functions and unwind into the caller. Observe the
 destructor sequence in the running program as well as its termination.
 
-Run `make validation FEATURES=rust-panic-unwinding` from the repository root. To run just the
-native comparisons with a prebuilt compiler, use
-`make -C pa40 test-native RUSTGM_TEST_APP=/absolute/path/to/rustgm`.
+Run `make validation FEATURES=rust-panic-unwinding` from the repository root.
 The [hosted workload manifest](../../validation/suite/rust-panic-unwinding/tests/spec/native-unwind/stdlib-unwind.json)
 lists the expected output, status and signals.
 
-Run the generic reader separately against the original standard library
-sources. Substitute the path to your optimized compiler if needed.
+Run the generic reader separately against the original standard library.
 
 ```sh
-python3 scripts/storage.py run --prune-under obj/hosted-fixtures -- \
-    python3 scripts/check_hosted_fixture.py --app "$RUST_COMPILER" \
-    --manifest validation/suite/rust-panic-unwinding/tests/hosted-resume.json
+make -C validation/suite/rust-panic-unwinding test CASE=tests/hosted-resume.json
 ```
 
 The same [fixture](../../validation/suite/rust-panic-unwinding/tests/hosted-resume.json) runs with the installed

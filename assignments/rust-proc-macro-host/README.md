@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-proc-macro-host/tests/) · [Host-tools contract](../../validation/suite/rust-proc-macro-host/tests/suite.json)
 
-> This lesson also requires host-tools. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
 Use the [rust-build-scripts build scripts](../rust-build-scripts/README.md) to configure macro
 dependencies. Build each host with your compiler, using the original
@@ -85,12 +85,12 @@ link. Now trace the [nested invocation](../../validation/suite/rust-proc-macro-h
 and the forwarded expressions in the [native client](../../validation/suite/rust-proc-macro-host/tests/native/introspection.rs).
 The spelling of a token alone cannot tell you which expansion supplied it.
 
-From a student checkout, run these cases and their prerequisites with
-your prebuilt compiler.
+Run each of these cases with your compiler. The runner builds what it needs.
 
 ```sh
-make -C pa38 test-selected RUSTGM_TEST_APP=/absolute/path/to/rustgm \
-    PA38_ARGS='--family expansions --family programs --case spans --case crate-root --case introspection'
+for name in expansion/spans expansion/crate-root native/introspection; do
+    make -C validation/suite/rust-proc-macro-host test CASE="tests/$name.rs"
+done
 ```
 
 ## Grading
@@ -99,8 +99,7 @@ Run `make validation FEATURES=rust-proc-macro-host` at the root for all 48 check
 [outcomes.json](../../validation/suite/rust-proc-macro-host/tests/outcomes.json), declared before any reference existed;
 [tests/README.md](../../validation/suite/rust-proc-macro-host/tests/README.md) describes its families. The pinned rustc's
 results are recorded under `tests/oracles/`, with their hashes in
-`tests/oracles.json`. The grader builds every host tool with your compiler and
-caches it by identity under `obj/host-tools`.
+`tests/oracles.json`. The runner builds every host tool with your compiler.
 
 - **Macros:** each macro crate builds into a host, over original crates that
   the scripts your compiler built have configured.
@@ -108,8 +107,8 @@ caches it by identity under `obj/host-tools`.
   view, equals what the rustc-built program prints. Each failure case fails
   with status 1 and names its cause.
 - **Programs:** native programs print what the rustc-built programs print.
-- **Identity and scaling:** a host's key follows its compiler, plan and
-  sources, and a macro's cost grows linearly with its input.
+- **Identity and scaling:** the same sources and options make the same host, and a
+  macro's cost grows linearly with its input.
 
 The interface records attribute and derive entries, and rust-proc-macro-host grades
 function-like expansion. [rust-derive-and-attributes](../rust-derive-and-attributes/README.md) applies attribute and

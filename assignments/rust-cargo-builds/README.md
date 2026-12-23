@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-cargo-builds/tests/) · [Cargo contract](../../validation/suite/rust-cargo-builds/tests/suite.json)
 
-> This lesson also requires cargo. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
 Build real Cargo workspaces with your compiler. Cargo plans the build and
 runs build scripts. Your compiler compiles every crate, including build
@@ -48,10 +48,12 @@ Extend [rust-core-bootstrap](../rust-core-bootstrap/README.md)'s standalone `cor
 dependency chain of length *n* should check *n* crates. Reading each
 dependency's source again at every step would check *n(n + 1)/2* crates.
 
-1. **Prepare the sysroot.** The setup script puts the original sources and
-   the [recorded standard library configuration](../../validation/suite/rust-course/shared/hosted/configuration.json) under
-   `lib/rustlib` and runs `bin/rustgm --rustgm-build-sysroot`. Implement
-   this setup command in your compiler. Build the hosted libraries from
+1. **Prepare the sysroot.** The runner copies your compiler to `bin/urustc` of
+   a new folder, puts the original sources under `lib/rustlib/src/rust` and
+   runs `bin/urustc --urustc-build-sysroot`. Implement
+   this setup command in your compiler. Keep the features, options and build
+   script outputs of the
+   [recorded standard library configuration](../../validation/suite/rust-course/shared/hosted/configuration.json) in it. Build the hosted libraries from
    those sources for unwind and abort. Extend the unwind set with the
    test-specific crates. Install the checked metadata and optimized native
    objects under `lib/rustlib/x86_64-unknown-linux-gnu/lib`. A later
@@ -186,8 +188,8 @@ dependency's source again at every step would check *n(n + 1)/2* crates.
    even when a later build reused the same crate name and output paths.
    Reject incompatible or incomplete artifacts with a diagnostic.
 
-Run `make validation FEATURES=rust-cargo-builds PA45_ARGS='--family direct'`. The `compiled-*`
-cases include clients built after removing the provider sources.
+The `direct/compiled-*` cases include clients built after removing the provider sources.
+Pass one as `CASE=direct/compiled-allocators`.
 The [rebuild checks](../../validation/suite/rust-cargo-builds/tests/README.md#families) exercise Cargo's invalidation.
 
 ## Required implementation
@@ -284,7 +286,7 @@ Extend the source-graph options of [rust-crate-builds](../rust-crate-builds/READ
 
 ## Grading
 
-Run `make validation FEATURES=rust-cargo-builds`. The grader, `scripts/grade_cargo.py`, runs every case
+Run `make validation FEATURES=rust-cargo-builds`. The [runner](../../validation/suite/rust-course/cargo_suite.py) runs every case
 twice: first with the pinned rustc 1.98.0 and its Cargo, then with your
 compiler as rustc, and compares the results. The pinned toolchain's results
 are saved, so it only runs again after its inputs change. See
@@ -305,7 +307,7 @@ are saved, so it only runs again after its inputs change. See
 - **Failures.** A type error in a dependency fails that crate's unit, and
   a failing test fails `cargo test`. In both cases Cargo exits with status
   101.
-- **Real graphs.** A vendored crates.io graph (serde, serde_derive, syn and
+- **A real graph.** The `serde` workspace is a vendored crates.io graph (serde, serde_derive, syn and
   serde_json) with build scripts and derive macros. The [application](../../validation/suite/rust-cargo-builds/tests/workspaces/serde/app/src/main.rs)
   decodes an untagged revision from a number or a label. It must
   also reject a boolean that matches neither variant.
@@ -328,15 +330,15 @@ inspect the field offsets and how an optional boolean is tested.
 
 ## Reproduce a crate regression
 
-Run `make -C pa45 test-regressions` from the repository root to check
+The lesson also runs
 [small examples from the Cargo builds](../../validation/suite/rust-cargo-builds/hosted/regressions.json) against
 the original standard library. Each entry names a test in the assignment
-that introduces the feature. These examples are separate from the graded
-Cargo workspaces. The runner prepares the hosted sysroot once and uses
-your rust-cargo-builds command line for every case. It compares each program with
-pinned Rust, including the expected failures. For a manifest with
-`also_test_installed_o3`, repeat the comparison with both compilers
-at `-Copt-level=3`. Keep the panic and overflow settings unchanged.
+that introduces the feature, by its number in the original course. The runner
+prepares the hosted sysroot once and uses
+your rust-cargo-builds command line for every case. Each manifest declares the
+output of its program, or the diagnostic that refuses it. A manifest with
+`also_test_installed_o3` also runs
+at `-Copt-level=3`. The panic and overflow settings stay the same.
 The [rust-ffi aggregate example](../../validation/suite/rust-ffi/tests/hosted-aggregate-slots.json)
 checks the storage of the C return value in both builds. The
 [rust-unsafe-semantics slice example](../../validation/suite/rust-unsafe-semantics/tests/hosted-empty-slice-storage.json)
@@ -344,13 +346,11 @@ checks alignment and the addresses of empty views into a static.
 The [rust-language-hooks pinned box](../../validation/suite/rust-language-hooks/tests/hosted-pinned-box.json) checks
 both a virtual call and indexing a slice inside the same two wrappers.
 
-To work on one case, build your compiler and run the following command
-with its path and the manifest you want to check.
+To work on one case, run it from the lesson that has it. `test-hosted` selects
+the programs of a lesson that comes before the standard library.
 
 ```sh
-python3 scripts/storage.py run --prune-under obj/hosted-fixtures -- \
-    python3 scripts/check_hosted_fixture.py --app "$RUST_COMPILER" \
-    --installed-manifest validation/suite/rust-language-hooks/tests/hosted-forwarded-try.json
+make -C validation/suite/rust-language-hooks test-hosted CASE=tests/hosted-forwarded-try.json
 ```
 
 ## Check your implementation

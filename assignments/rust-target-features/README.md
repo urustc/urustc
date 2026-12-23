@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-target-features/tests/) · [78 cases](../../validation/suite/rust-target-features/tests/manifest.json)
 
-> This lesson also requires target capabilities, hosted execution. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> This lesson also runs programs over the original standard library. [Set up its sources](../rustgm.md#original-sources) first.
 
 The [graded suite](../../validation/suite/rust-target-features/tests/manifest.json) contains 78 course cases. Run
 `make validation FEATURES=rust-target-features` from the repository root.
@@ -47,9 +47,11 @@ Compile through the typed LowIR pipeline and link against the pinned
 backend. Report an unavailable backend operation separately from an invalid
 Rust assembly invocation.
 
-The selected LLVM declaration inventory is an analysis-only report. Run
-`scripts/check_export_census.py --target-intrinsics --hosted std` with the
-prebuilt compiler and an output directory. A recognized entry has a typed
+The selected LLVM declaration inventory is an analysis-only report. Write it for
+`--emit-lowir --export-census FILE --target-intrinsics`, one line for each `llvm.x86` declaration
+of the crate, and exit with status 1. The
+[capability profile](../../validation/suite/rust-target-features/tests/target-capabilities.json) lists
+the operations of the original `core` that the backend lacks. A recognized entry has a typed
 operation selector. It does not by itself prove that a call was reached or
 qualified for execution.
 
@@ -67,17 +69,17 @@ at compile time. The pinned rustc accepts the source. The course compiler
 must diagnose the unsupported intrinsic before linking. This case does
 not require a CPU with transactional memory.
 
-Run `make -C pa42 test-text`, `test-targets` and `test-hosted` separately
-to isolate the text, target profile and hosted checks. The full `test`
+To isolate the text or hosted checks, replace `test` in
+`make -C validation/suite/rust-target-features test` by `test-manifest` or `test-hosted`. Pass
+`CASE=tests/target-capabilities.json` for the target profile. The full `test`
 target requires all three.
 
 Your compiler must accept or reject every fixture as specified, even when
 your CPU lacks an instruction. The hosted check compiles and links every
-positive fixture with RustGM and the pinned Rust oracle. It runs each pair
+positive fixture. It runs each program
 when all required CPU flags are available. For example, an AVX2-only machine
 can check AVX-512 code generation. A second machine with the required flags
-also checks its behavior. Each hosted batch records the cases it ran and
-the missing flags for every compile-only result in `coverage.json`. A failed
+also checks its behavior. The runner counts the programs that it only compiled. A failed
 build or a mismatch on a supported case fails the check.
 
 The [timestamp intrinsic](../../validation/suite/rust-target-features/tests/spec/hosted-timestamp-pair/main.rs)

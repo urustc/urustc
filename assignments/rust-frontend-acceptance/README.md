@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-frontend-acceptance/tests/) · [10 cases](../../validation/suite/rust-frontend-acceptance/tests/manifest.json) · [Self-hosting contract](../../validation/suite/rust-frontend-acceptance/tests/suite.json)
 
-> This lesson also requires hosted execution, self-hosting. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> This lesson also runs programs over the original standard library. [Set up its sources](../rustgm.md#original-sources) first.
 
 Qualify the complete configured Rust 1.98.0 frontend for Linux x86-64.
 Exercise combinations of language features through checked LowIR, native

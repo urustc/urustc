@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-async-ownership/tests/) · [12 cases](../../validation/suite/rust-async-ownership/tests/manifest.json)
 
-> This lesson also requires hosted execution, source transport. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> This lesson also runs programs over the original standard library. [Set up its sources](../rustgm.md#original-sources) first.
 
 The course suite checks pointer receivers. The hosted and separate-crate
 suites check actual polling, retained storage and destruction.
@@ -78,12 +78,12 @@ async destruction. Include a separate consumer of an imported async
 operation. Run native controls to check the selected constructor,
 polling, and cleanup behavior.
 
-Run the hosted and source-transport checks with
-`make -C pa44 test-hosted test-source-transport` in the student tree. The
-hosted checks use the project Rust pin except for the suspending-array
-comparison. Install that case's independent oracle with
-`rustup toolchain install 1.100.0 --profile minimal`. Rust 1.98.0 can restart
-a suspended array element instead of resuming it. This additional toolchain
-does not build the graded program or replace rust-frontend-acceptance's seed.
+Run the hosted programs alone with
+`make -C validation/suite/rust-async-ownership test-hosted`, and the separate
+[provider and consumer](../../validation/suite/rust-async-ownership/tests/spec/source-borrowed-transport/)
+with `CASE=tests/spec/source-borrowed-transport`. Each manifest declares the
+output. To try a program with rustc, use 1.98.0 for all but the suspending
+array. Rust 1.98.0 can restart a suspended array element instead of resuming
+it, and 1.100.0 has the declared output.
 
 Adapted from the RustGM handout under Apache-2.0. Copyright 2026 The RustGM Authors.

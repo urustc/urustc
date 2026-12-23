@@ -2,12 +2,13 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-async-lowering/tests/) · [22 cases](../../validation/suite/rust-async-lowering/tests/manifest.json)
 
-> This lesson also requires hosted execution. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> This lesson also runs programs over the original standard library. [Set up its sources](../rustgm.md#original-sources) first.
 
 The [graded suite](../../validation/suite/rust-async-lowering/tests/manifest.json) contains 22 course cases. Run
 `make validation FEATURES=rust-async-lowering` from the repository root. This includes the hosted
-async checks over the original standard library. Run `make -C pa43 test-text`
-or `make -C pa43 test-hosted` to isolate either part.
+async checks over the original standard library. Replace `test` in
+`make -C validation/suite/rust-async-lowering test` by `test-manifest` or
+`test-hosted` to isolate either part.
 
 Use [rust-library-bindings](../rust-library-bindings/README.md)'s actual source callable and coroutine
 declarations to lower async functions, async blocks, and generated
@@ -198,8 +199,8 @@ aggregate after creating the generator.
 
 The wide-state fixture uses original std and checks 256 distinct await sites
 in one function. It expects 256 pending polls followed by the returned value.
-Run `scripts/check_hosted_fixture.py` with the optimized compiler and the
-[wide-state manifest](../../validation/suite/rust-async-lowering/tests/hosted-wide-state.json).
+Run its [manifest](../../validation/suite/rust-async-lowering/tests/hosted-wide-state.json)
+with an optimized compiler and `CASE=tests/hosted-wide-state.json`.
 
 The [separate crate fixture](../../validation/suite/rust-async-lowering/tests/spec/source-generated-transport/outcomes.json)
 polls two generic future instances from a separately compiled provider

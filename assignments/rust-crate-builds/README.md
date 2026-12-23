@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-crate-builds/tests/) · [76 cases](../../validation/suite/rust-crate-builds/tests/manifest.json)
 
-> This lesson also requires crate build driver. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The check of a whole crate graph runs its build script with the pinned `rustc`.
 
 Run the grading suite with `make validation FEATURES=rust-crate-builds` (76 edition and mixed-crate
 cases covering Rust 2018/2021/2024 semantics and host-graph closure, plus the

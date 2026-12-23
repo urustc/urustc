@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-build-scripts/tests/) · [Host-tools contract](../../validation/suite/rust-build-scripts/tests/suite.json)
 
-> This lesson also requires host-tools. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
 Compile and run the build-time tools of a crate graph. In
 [rust-crate-builds](../rust-crate-builds/README.md) the pinned host toolchain built the driver
@@ -48,8 +48,7 @@ distinct for each build. A nonzero exit or a panic must reach the driver
 with its declared diagnostic.
 
 The [suite](../../validation/suite/rust-build-scripts/tests/outcomes.json) grades six scripts, the rust-crate-builds replay
-and the native client. To isolate scripts in a student checkout, run
-`python3 scripts/verify_assignment.py pa36 --family scripts`. A full
-grade includes both families.
+and the native client. To isolate a script, pass its name to
+`make validation FEATURES=rust-build-scripts` as in `CASE=scripts/directives`.
 
 Adapted from the RustGM handout under Apache-2.0. Copyright 2026 The RustGM Authors.

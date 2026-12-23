@@ -6,24 +6,20 @@ import json
 import os
 from pathlib import Path
 import re
-import signal
+import shutil
 import subprocess
 import sys
+import tempfile
 from tempfile import TemporaryDirectory
+
+from installed import Failure, work_folder
+from native import observe, run, unwind
+import suites
 
 HERE = Path(__file__).resolve().parent
 # These handouts explicitly grade the structure of the serialized program.
 TEXT = {'rust-procedural-lowering', 'rust-aggregate-layout', 'rust-drop', 'rust-generics'}
 WORK = re.compile(rb'(?m)^(match [^\n]* work=|eof [^\n]* coverage-work=)([0-9]+)(?=[ \n]|$)')
-
-
-def run(command, cwd, env, data=b'', allow=(0,), timeout=30):
-    result = subprocess.run(command, input=data, capture_output=True, timeout=timeout,
-                            cwd=cwd, env=env)
-    if result.returncode not in allow:
-        raise ValueError(f'{Path(command[0]).name} exited {result.returncode}: '
-                         f'{result.stderr[:220]!r}')
-    return result
 
 
 def environment(base, spec):
@@ -157,39 +153,6 @@ def compile_case(app, case, mode, stage, cwd, folder, env):
     return result, units
 
 
-def observe(tools, group, native, program, units, folder, env):
-    def build(tool, *args):
-        run([tools / tool if tools else tool, *args], folder, env, timeout=60)
-
-    source = folder / 'main.lowir'
-    source.write_bytes(program)
-    exe = folder / 'run'
-    linked = units or native.get('driver') or native.get('providers')
-    if linked:
-        objects = []
-        for i, unit in enumerate([*units, source]):
-            obj = folder / f'module{i}.o'
-            build('urc', '-O0', '-c', unit, '-o', obj)
-            objects.append(obj)
-        host = native.get('providers', [])
-        if 'driver' in native:
-            host = [native['driver']]
-        for i, path in enumerate(host):
-            obj = folder / f'host{i}.o'
-            standard = '-std=c++17' if path.endswith('.cc') else '-std=c11'
-            run(['cc', standard, '-O0', '-c', group / path, '-o', obj], folder, env)
-            objects.append(obj)
-        libs = ['-lstdc++'] if any(p.endswith('.cc') for p in host) else []
-        run(['cc', *objects, *libs, '-lm', '-o', exe], folder, env)
-    else:
-        build('lowir', '-o', 'checked.lowir', source)
-        build('lowir2native', '-O0', '-o', exe, 'checked.lowir')
-    status = {'pass': 0, 'panic': -signal.SIGABRT if linked else 134}[native['outcome']]
-    result = run([exe], folder, env, allow=(status,), timeout=10)
-    if result.stderr or result.stdout != native.get('stdout', '').encode():
-        raise ValueError(f'native output differs: {result.stdout[:100]!r}, {result.stderr[:100]!r}')
-
-
 def pattern(data):
     counters = list(WORK.finditer(data))
     if not counters or not counters[-1][1].startswith(b'eof '):
@@ -224,53 +187,101 @@ def compare(case, mode, result, source, native):
         raise ValueError(f'stdout differs at byte {at}')
 
 
+def attempt(name, check):
+    """Runs one check: what it returned or `held`, or `failed` with its failure reported."""
+    try:
+        return check() or 'held'
+    except (Failure, OSError, ValueError, subprocess.SubprocessError, KeyError) as error:
+        print(f'{name}: {error}', file=sys.stderr)
+        return 'failed'
+
+
 def grade(group, lesson, args):
-    manifest = group / 'tests/manifest.json'
-    if not manifest.exists():
-        raise ValueError(f"{lesson['feature']} requires the separate {lesson['suite']} runner")
-    data = json.loads(manifest.read_bytes())
+    """Checks the cases of a lesson's manifest."""
+    data = json.loads((group / 'tests/manifest.json').read_bytes())
     cases = [c for c in data['cases'] if not args.case or c['path'] == args.case]
     if not cases:
-        raise ValueError('unknown case or empty manifest')
+        return 0, 0
     with TemporaryDirectory(prefix='urc-course-') as temp:
         cwd = Path(temp)
         stage = Path(lesson['origin'])
         # File names and include paths are observable in several contracts.
         (cwd / stage).symlink_to(group, target_is_directory=True)
 
-        def check(case):
-            mode = case.get('mode', data['mode'])
-            native = (not args.exact and lesson['feature'] not in TEXT and mode == '--emit-lowir'
-                      and case['exit_status'] == 0 and 'native' in case
-                      and case['native'].get('kind', 'execute') == 'execute')
+        def execution(case, mode):
+            if mode != '--emit-lowir' or case['exit_status'] != 0:
+                return None
+            if 'unwind_execution' in case:
+                return 'unwind'
+            execute = 'native' in case and case['native'].get('kind', 'execute') == 'execute'
+            exact = args.exact or lesson['feature'] in TEXT
+            return 'native' if execute and not exact else None
+
+        def check(case, mode, kind):
             env = environment(os.environ, case)
-            try:
-                with TemporaryDirectory(dir=cwd) as work:
-                    folder = Path(work)
-                    result, units = compile_case(args.compiler, case, mode, stage, cwd, folder, env)
-                    compare(case, mode, result, group / case['path'], native)
-                    if native:
-                        observe(args.bin_dir, group, case['native'], result.stdout, units, folder, env)
-                return 'native' if native else 'text'
-            except (OSError, ValueError, subprocess.TimeoutExpired, KeyError) as error:
-                print(f"{lesson['feature']} {case['path']}: {error}", file=sys.stderr)
-                return 'failed'
+            with TemporaryDirectory(dir=cwd) as work:
+                folder = Path(work)
+                result, units = compile_case(args.compiler, case, mode, stage, cwd, folder, env)
+                compare(case, mode, result, group / case['path'], kind == 'native')
+                if kind == 'native':
+                    observe(args.bin_dir, group, case['native'], result.stdout, units, folder, env)
+                elif kind:
+                    unwind(args.bin_dir, group, case, result.stdout, folder, env)
+            return kind or 'text'
+
+        def outcome(case):
+            mode = case.get('mode', data['mode'])
+            kind = execution(case, mode)
+            name = f"{lesson['feature']} {case['path']}"
+            return attempt(name, lambda: check(case, mode, kind))
 
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            outcomes = list(pool.map(check, cases))
+            outcomes = list(pool.map(outcome, cases))
     passed = len(cases) - outcomes.count('failed')
-    print(f"{lesson['feature']}: {passed}/{len(cases)} passed "
-          f"({outcomes.count('text')} text, {outcomes.count('native')} native)", flush=True)
-    return passed == len(cases)
+    text = outcomes.count('text')
+    print(f"{lesson['feature']}: {passed}/{len(cases)} passed ({text} text, {passed - text} native)",
+          flush=True)
+    return len(cases), len(cases) - passed
 
 
-def main():
+def grade_suites(group, lesson, args, groups):
+    """Checks what a lesson has beside its manifest, with an installed compiler."""
+    work = work_folder()
+    work.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix='run-', dir=work))
+    try:
+        found = suites.checks(suites.Lesson(args.compiler, args.bin_dir, group, root), groups)
+        found = [(name, check) for name, check in found if not args.case or name == args.case]
+
+        def outcome(item):
+            name, check = item
+            folder = Path(tempfile.mkdtemp(dir=root))
+            held = attempt(f"{lesson['feature']} {name}", lambda: check(folder))
+            shutil.rmtree(folder)
+            return held
+
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            outcomes = list(pool.map(outcome, found))
+    finally:
+        shutil.rmtree(root)
+    failed = outcomes.count('failed')
+    if found:
+        # A program that needs more than this processor has is only compiled.
+        only = outcomes.count('compiled')
+        print(f"{lesson['feature']}: {len(found) - failed}/{len(found)} installed checks passed"
+              + (f' ({only} compiled only)' if only else ''), flush=True)
+    return len(found), failed
+
+
+def arguments_of_command():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('compiler', type=Path)
     parser.add_argument('--bin-dir', type=Path)
     parser.add_argument('--case')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--manifest-only', action='store_true')
+    parser.add_argument('--hosted-only', action='store_true',
+                        help="run only the lesson's programs over the original std")
     parser.add_argument('--exact', action='store_true', help='compare stored LowIR text for every case')
     parser.add_argument('--all-manifests', action='store_true')
     args = parser.parse_args()
@@ -279,28 +290,38 @@ def main():
         parser.error('set RUST_COMPILER to an executable Rust driver')
     if args.bin_dir:
         args.bin_dir = args.bin_dir.resolve()
+    if args.all_manifests and args.case:
+        parser.error('--case needs a single lesson')
+    return parser, args
+
+
+def main():
+    parser, args = arguments_of_command()
     rows = json.loads((HERE / 'catalog.json').read_bytes())['lessons']
-    if args.all_manifests:
-        if args.case:
-            parser.error('--case needs a single lesson')
-        selected = [r for r in rows if r['cases']]
-    else:
-        selected = [r for r in rows if r.get('directory', r['feature']) == Path.cwd().name]
+    here = Path.cwd().name
+    selected = [r for r in rows if (r['cases'] if args.all_manifests
+                                    else r.get('directory', r['feature']) == here)]
     if not selected:
         parser.error('run from a Rust lesson directory or use --all-manifests')
-    ok = True
+    ran = failed = 0
     for row in selected:
         group = HERE.parent / row.get('directory', row['feature'])
-        try:
-            ok = grade(group, row, args) and ok
-        except ValueError as error:
-            print(error, file=sys.stderr)
-            ok = False
-        if row['cases'] and row.get('additional_checks') and not (args.case or args.manifest_only
-                                                                 or args.all_manifests):
-            print(f"{row['feature']} still needs {', '.join(row['additional_checks'])}", file=sys.stderr)
-            ok = False
-    return int(not ok)
+        counts = []
+        if not args.hosted_only and (group / 'tests/manifest.json').is_file():
+            counts.append(grade(group, row, args))
+        if not (args.manifest_only or args.all_manifests):
+            groups = ['hosted execution'] if args.hosted_only else suites.selected(row, rows)
+            try:
+                counts.append(grade_suites(group, row, args, groups))
+            except Failure as error:
+                print(f"{row['feature']}: {error}", file=sys.stderr)
+                counts.append((1, 1))
+        ran += sum(count for count, _ in counts)
+        failed += sum(count for _, count in counts)
+    if not ran:
+        print('no case has that name' if args.case else 'the lesson has no such checks',
+              file=sys.stderr)
+    return int(failed > 0 or not ran)
 
 
 if __name__ == '__main__':

@@ -2,13 +2,26 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-core-bootstrap/tests/) · [Consumers contract](../../validation/suite/rust-core-bootstrap/tests/suite.json)
 
-> This lesson also requires consumers. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
-Run `make setup-rust-src` once from the repository root, then run the grading
-suite with `make validation FEATURES=rust-core-bootstrap`. It builds standalone `core` twice to verify
+Run the grading suite with `make validation FEATURES=rust-core-bootstrap`. It builds `core` twice to verify
 byte-identical reproducibility, checks panic-abort FFI unwind diagnostics, and
-compiles, links through CPPGM, and executes all 18 independent `no_std`
+compiles, links and executes all 18 independent `no_std`
 consumers (`validation/suite/rust-core-bootstrap/tests/core-consumer-outcomes.json`).
+
+The runner copies your compiler to `bin/urustc` of a new folder, links the
+original sources at `lib/rustlib/src/rust/library` and runs
+`bin/urustc --urustc-build-sysroot --urustc-last-library=compiler_builtins`. Compile
+`core` and then `compiler_builtins`, for aborting and for unwinding programs. Write each
+library's metadata and archive to `lib/rustlib/x86_64-unknown-linux-gnu/lib/abort` and
+`lib/unwind` beside it. A library's bytes may not depend on the folder. Then the runner
+compiles each consumer as it would with rustc:
+
+~~~sh
+bin/urustc --edition=2024 --cap-lints=allow -Cpanic=abort consumer.rs -o consumer
+~~~
+
+The next lessons end the same command with `alloc`, and then with nothing for all libraries.
 
 Build the complete upstream `core` crate for Rust 1.98.0 on Linux x86-64
 with aborting panics. Use the original sources at

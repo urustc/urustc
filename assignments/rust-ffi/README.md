@@ -124,20 +124,19 @@ before a destructor can change the source.
 
 The [Rust fixture](../../validation/suite/rust-ffi/tests/spec/aggregate-abi/interop.rs) calls a
 [C provider](../../validation/suite/rust-ffi/tests/spec/aggregate-abi/interop.c) and participates in a
-callback through the C ABI. Build your compiler and install the pinned
-backend with `make` and `make setup-backend`, then run these commands from
-the student repository root.
+callback through the C ABI. Build your compiler, then run these commands
+from the repository root. Its [tools](../rustgm.md#running-tests) compile the LowIR.
 
 ```sh
 compiler="$RUST_COMPILER"
 src=validation/suite/rust-ffi/tests/spec/aggregate-abi
-out=obj/pa30-example
+out=target/rust-ffi
 mkdir -p "$out"
 
 "$compiler" --emit-lowir -o "$out/interop.lowir" "$src/interop.rs"
 cc -std=c11 -O0 -c "$src/interop.c" -o "$out/provider.o"
-python3 scripts/backend.py "$out/interop.lowir" --native-object "$out/provider.o" \
-    -o "$out/interop"
+"$BIN_DIR/urc" -O0 -c "$out/interop.lowir" -o "$out/interop.o"
+cc "$out/interop.o" "$out/provider.o" -lm -o "$out/interop"
 "$out/interop"
 ```
 

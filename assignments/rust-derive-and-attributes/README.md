@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-derive-and-attributes/tests/) · [Host-tools contract](../../validation/suite/rust-derive-and-attributes/tests/suite.json)
 
-> This lesson also requires host-tools. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> The checks compile the original Rust sources. [Set them up](../rustgm.md#original-sources) first.
 
 Extend the [rust-proc-macro-host host interface](../rust-proc-macro-host/README.md) to expand procedural
 derives and attribute macros. Use ordinary typed expansion and name
@@ -81,12 +81,11 @@ output and the selected Serde dependency graph.
 
 ## Grading
 
-Run `make test` here, or `make test-pa39` at the root. The suite is
+Run `make validation FEATURES=rust-derive-and-attributes`. The suite is
 [outcomes.json](../../validation/suite/rust-derive-and-attributes/tests/outcomes.json), declared before any reference existed;
 [tests/README.md](../../validation/suite/rust-derive-and-attributes/tests/README.md) describes its families. The pinned rustc's
 results are recorded under `tests/oracles/`, with their hashes in
-`tests/oracles.json`. The grader builds every host tool with your compiler and
-caches it by identity under `obj/host-tools`.
+`tests/oracles.json`. The runner builds every host tool with your compiler.
 
 - **Scripts:** the build scripts of proc-macro2, quote, serde_core and serde
   report the same status, directives and compiler probes as their rustc-built

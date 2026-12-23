@@ -2,7 +2,7 @@
 
 [Course guide](../rustgm.md) · [Test inputs](../../validation/suite/rust-editions/tests/) · [454 cases](../../validation/suite/rust-editions/tests/manifest.json)
 
-> This lesson also requires hosted editions. The original RustGM commands describe the required checks. See the course guide for runner availability.
+> This lesson also runs programs over the original standard library. [Set up its sources](../rustgm.md#original-sources) first.
 
 Complete Rust 2015, 2018, 2021, and 2024 behavior beyond the subset used
 by [rust-crate-builds](../rust-crate-builds/README.md)'s selected crate graph. Extend the typed
@@ -123,11 +123,10 @@ and expected diagnostics. Check cases with disabled syntax, imported
 bindings, and actual macro allowances. Run executable examples when the
 edition changes evaluation or destruction behavior.
 
-Run `make test` in the assignment directory or `make test-pa41` from the
-maintainer repository root. The suite checks typed output, diagnostics and
+Run `make validation FEATURES=rust-editions`. The suite checks typed output, diagnostics and
 native execution. The [hosted edition graph](../../validation/suite/rust-editions/tests/hosted-editions.json)
-compiles guests from all four editions over original std and compares their
-exit status and output with pinned rustc. The program observes array method
+compiles crates of all four editions over original std and declares the
+output of their program. The program observes array method
 dispatch, macro fragment and token origins, closure captures and `if let`
 temporary destruction.
 

@@ -133,13 +133,24 @@ def audit():
     return catalog
 
 
+def original_sources():
+    """The course guide's section on the sources that the later lessons compile."""
+    guide = (LESSONS / 'rustgm.md').read_text()
+    section = guide[guide.index('## Original sources\n'):guide.index('## Reviewing changes\n')]
+    section = section.replace('](../validation/suite/rust-course/', '](rust-course/')
+    return section.replace('validation/suite/rust-course/', 'rust-course/').replace(
+        'target/rust-suites', 'work').strip()
+
+
 def course_index(rows):
     lines = ['# Rust compiler course', '',
              'Use Rust 1.98.0 for Linux x86-64. Set `RUST_COMPILER` to the absolute path of your '
              'compiler and `BIN_DIR` to the directory containing `urc`, `lowir` and `lowir2native`.',
              '', 'Run `make -C DIRECTORY test` from here. Use `test-manifest` to run just the '
-             'manifest in a lesson with additional checks. A separate contract requires its own '
-             'runner. The original RustGM host tools and compiler are outside this export.',
+             'manifest in a lesson with additional checks, and `test-hosted` for its programs over '
+             'the original standard library. The self-hosting contract requires its own '
+             'runner. The original RustGM host tools and compiler are outside this export. '
+             '[Get the original sources](#original-sources) before `rust-core-bootstrap`.',
              '', 'The [unit graph](rust-course/catalog.json) describes prerequisites and exit checks. '
              'The [Rust Reference](rust-course/reference/src/SUMMARY.md) is available offline. '
              'See [RustGM notices](licenses/rustgm/NOTICE) and [fixture origins](rust-course/sources.json).',
@@ -149,11 +160,12 @@ def course_index(rows):
         label = f"{row['directory']} · {row['title']}"
         lines.append(f"| [{label}]({row['directory']}/README.md) | {row['cases'] or '—'} | "
                      f"{', '.join(extra) or '—'} |")
-    return '\n'.join(lines) + '\n'
+    return '\n'.join([*lines, '', original_sources()]) + '\n'
 
 
 def export_text(row, directories):
     text = (LESSONS / rust_handout(row['feature'])).read_text()
+    text = text.replace('../rustgm.md#running-tests', '../README.md')
     text = text.replace('../rustgm.md', '../README.md')
     text = text.replace(' For an independent exercise with a supplied driver, see the [lexer starter](README.md).', '')
     text = text.replace('../../validation/suite/host-objects/tests/lowir-library/client.c',
@@ -164,6 +176,7 @@ def export_text(row, directories):
         text = text.replace(f'../../validation/suite/{name}/', f'../{folder}/')
         text = text.replace(f'validation/suite/{name}/', f'{folder}/')
         text = text.replace(f'make validation FEATURES={name}', f'make -C {folder} test')
+        text = text.replace(f'make -C validation/suite/{name} ', f'make -C {folder} ')
     return text
 
 
