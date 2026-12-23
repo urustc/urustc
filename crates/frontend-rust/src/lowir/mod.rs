@@ -189,7 +189,7 @@ pub fn is_intrinsic(sym: Sym) -> bool {
 /// The first float kernel symbol, below the intrinsic procedures:
 /// `SYM_FLOAT + K` is [`FLOAT_KERNELS`] entry `K`, a C library function
 /// `@NAME` or the program's `rg.powi.f32`/`rg.powi.f64` helper.
-pub const SYM_FLOAT: Sym = SYM_INTRINSIC - 64;
+pub const SYM_FLOAT: Sym = SYM_INTRINSIC - 128;
 
 /// Whether `sym` is a float kernel.
 pub fn is_float(sym: Sym) -> bool {
@@ -258,6 +258,75 @@ pub const MEMCPY: usize = 0;
 pub const MEMMOVE: usize = 1;
 pub const MEMSET: usize = 2;
 pub const MEMCMP: usize = 3;
+
+/// The first soft-float function symbol, after the memory kernels:
+/// `SYM_SOFT + K` is [`SOFT_KERNELS`] entry `K`, a function `@NAME` of the
+/// compiler runtime or the C library.
+pub const SYM_SOFT: Sym = SYM_MEMORY + MEMORY_KERNELS.len() as u32;
+
+/// Whether `sym` is a soft-float function.
+pub fn is_soft(sym: Sym) -> bool {
+    (SYM_SOFT..SYM_SOFT + SOFT_KERNELS.len() as u32).contains(&sym)
+}
+
+/// What a soft-float function takes or gives: an `f16`, an `f128` or a
+/// scalar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Soft {
+    Half,
+    Quad,
+    Native(Ty),
+}
+
+const HALF: Soft = Soft::Half;
+const QUAD: Soft = Soft::Quad;
+const SINGLE: Soft = Soft::Native(Ty::F32);
+const DOUBLE: Soft = Soft::Native(Ty::F64);
+const ORDER: Soft = Soft::Native(Ty::I32);
+const WHOLE: Soft = Soft::Native(Ty::I128);
+
+/// The functions that compute with `f16` and `f128`, which the target
+/// does not: the name, the parameters and the result.
+pub const SOFT_KERNELS: [(&str, &[Soft], Soft); 38] = [
+    ("__extendhfsf2", &[HALF], SINGLE),
+    ("__truncsfhf2", &[SINGLE], HALF),
+    ("__truncdfhf2", &[DOUBLE], HALF),
+    ("__trunctfhf2", &[QUAD], HALF),
+    ("__extendsftf2", &[SINGLE], QUAD),
+    ("__extenddftf2", &[DOUBLE], QUAD),
+    ("__trunctfsf2", &[QUAD], SINGLE),
+    ("__trunctfdf2", &[QUAD], DOUBLE),
+    ("__addtf3", &[QUAD, QUAD], QUAD),
+    ("__subtf3", &[QUAD, QUAD], QUAD),
+    ("__multf3", &[QUAD, QUAD], QUAD),
+    ("__divtf3", &[QUAD, QUAD], QUAD),
+    ("fmodf128", &[QUAD, QUAD], QUAD),
+    ("__eqtf2", &[QUAD, QUAD], ORDER),
+    ("__lttf2", &[QUAD, QUAD], ORDER),
+    ("__letf2", &[QUAD, QUAD], ORDER),
+    ("__gttf2", &[QUAD, QUAD], ORDER),
+    ("__getf2", &[QUAD, QUAD], ORDER),
+    ("__floattitf", &[WHOLE], QUAD),
+    ("__floatuntitf", &[WHOLE], QUAD),
+    ("__fixtfti", &[QUAD], WHOLE),
+    ("__fixunstfti", &[QUAD], WHOLE),
+    ("floorf128", &[QUAD], QUAD),
+    ("ceilf128", &[QUAD], QUAD),
+    ("truncf128", &[QUAD], QUAD),
+    ("roundf128", &[QUAD], QUAD),
+    ("roundevenf128", &[QUAD], QUAD),
+    ("sqrtf128", &[QUAD], QUAD),
+    ("fmaf128", &[QUAD, QUAD, QUAD], QUAD),
+    ("expf128", &[QUAD], QUAD),
+    ("exp2f128", &[QUAD], QUAD),
+    ("logf128", &[QUAD], QUAD),
+    ("log10f128", &[QUAD], QUAD),
+    ("log2f128", &[QUAD], QUAD),
+    ("powf128", &[QUAD, QUAD], QUAD),
+    ("sinf128", &[QUAD], QUAD),
+    ("cosf128", &[QUAD], QUAD),
+    ("__powitf2", &[QUAD, ORDER], QUAD),
+];
 
 /// The instance definition of a closure call adapter:
 /// `rg.closure.adapter.K.iB` is an instance of `ADAPTER_DEF + K` for call

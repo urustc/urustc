@@ -352,6 +352,10 @@ impl<W: Write> Writer<'_, '_, W> {
                     crate::lowir::MEMORY_KERNELS[(memory - crate::lowir::SYM_MEMORY) as usize].0,
                 );
             }
+            soft if crate::lowir::is_soft(soft) => {
+                self.push("@");
+                self.push(crate::lowir::SOFT_KERNELS[(soft - crate::lowir::SYM_SOFT) as usize].0);
+            }
             def if let Some(name) = symbols.named.get(&def) => {
                 match self.objects.functions.get(&**name) {
                     Some(spelled) => self.push(spelled),

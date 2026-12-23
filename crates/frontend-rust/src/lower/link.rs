@@ -360,6 +360,12 @@ impl Lower<'_> {
             crate::lowir::FLOAT_KERNELS[(sym - crate::lowir::SYM_FLOAT) as usize];
         let mut key = vec![ty as u64; usize::from(arity)];
         key.extend([u64::MAX, ty as u64, 0]);
+        self.link_c_function(name, key, sym)
+    }
+
+    /// The name of the C or compiler runtime's function `sym`, of the
+    /// signature `key`: whether it is declared here.
+    pub(super) fn link_c_function(&mut self, name: &str, key: Vec<u64>, sym: Sym) -> bool {
         match self.link(name, false, key, sym) {
             Ok(None) => true,
             Ok(Some(_)) => false,

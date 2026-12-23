@@ -48,7 +48,10 @@ pub const I32: TyId = 7;
 pub const U8: TyId = 11;
 pub const U32: TyId = 13;
 pub const USIZE: TyId = 16;
+pub const F32: TyId = 17;
 pub const F64: TyId = 18;
+pub const F16: TyId = 19;
+pub const F128: TyId = 20;
 /// The integer types.
 pub const INTEGERS: std::ops::RangeInclusive<TyId> = 5..=USIZE;
 

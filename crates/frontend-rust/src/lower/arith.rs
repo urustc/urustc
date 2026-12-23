@@ -43,6 +43,14 @@ fn wide(ty: Ty) -> Ty {
     }
 }
 
+/// A float operand: a native one's type and value, or an `f128`'s slot
+/// ([`super::softfloat`]).
+#[derive(Clone, Copy)]
+pub(super) enum Real {
+    Native(Ty, Operand),
+    Quad(Operand),
+}
+
 impl Lower<'_> {
     pub(super) fn unary_op(&mut self, op: crate::lowir::UnOp, ty: Ty, a: Operand) -> Operand {
         let dst = self.temp();
@@ -455,7 +463,7 @@ impl Lower<'_> {
                 let Some(int) = ty::as_int(t) else {
                     return Err(self.error(frame, node, UNSUPPORTED));
                 };
-                self.saturate(from, int, to, a)
+                self.saturate(Real::Native(from, a), int, to)
             }
             _ => self.resize(from, signed, to, a),
         }))
@@ -471,14 +479,35 @@ impl Lower<'_> {
         }
     }
 
+    /// Whether `pred` holds of `a` and `b`, two of a type, in a word.
+    fn real_compare(&mut self, pred: Pred, a: Real, b: Real) -> Operand {
+        match (a, b) {
+            (Real::Native(ty, a), Real::Native(_, b)) => self.cmp(pred, ty, a, b),
+            (Real::Quad(a), Real::Quad(b)) => self.quad_compare(pred, a, b),
+            _ => unreachable!("the operands of a comparison have one type"),
+        }
+    }
+
+    /// Zero, or plus or minus `2^power`, of `like`'s type.
+    fn real_bound(&mut self, like: Real, power: Option<u32>, negative: bool) -> Real {
+        match like {
+            Real::Native(ty, _) => {
+                let bound = power.map_or(0.0, |power| 2f64.powi(power as i32));
+                let bound = if negative { -bound } else { bound };
+                Real::Native(ty, self.float_lit(ty, bound))
+            }
+            Real::Quad(_) => Real::Quad(self.quad_bound(power, negative)),
+        }
+    }
+
     /// A saturating float-to-integer cast through a result slot: NaN is
     /// zero, values at or beyond a bound take the bound.
-    pub(super) fn saturate(&mut self, from: Ty, int: IntTy, to: Ty, a: Operand) -> Operand {
+    pub(super) fn saturate(&mut self, a: Real, int: IntTy, to: Ty) -> Operand {
         let width = int.bits();
         let signed = int.is_signed();
         let slot = self.slot(to);
         let [nan, number, high, below, low, convert, join] = [(); 7].map(|()| self.label());
-        let unordered = self.cmp(Pred::Ne, from, a, a);
+        let unordered = self.real_compare(Pred::Ne, a, a);
         self.terminate(Term::Branch {
             cond: unordered,
             then: nan,
@@ -488,27 +517,21 @@ impl Lower<'_> {
         self.store(to, Operand::Int(0), slot);
         self.terminate(Term::Jump(join));
         self.start(number);
-        let (upper, lower) = if signed {
-            let bound = 2f64.powi(width as i32 - 1);
-            (bound, -bound)
-        } else {
-            (2f64.powi(width as i32), 0.0)
-        };
-        let upper = self.float_lit(from, upper);
-        let at_upper = self.cmp(Pred::Ge, from, a, upper);
+        let power = if signed { width - 1 } else { width };
+        let upper = self.real_bound(a, Some(power), false);
+        let at_upper = self.real_compare(Pred::Ge, a, upper);
         self.terminate(Term::Branch {
             cond: at_upper,
             then: high,
             els: below,
         });
         self.start(high);
-        let max = if signed { ones(width - 1) } else { ones(width) };
-        let max = self.p.int(max);
+        let max = self.p.int(ones(power));
         self.store(to, max, slot);
         self.terminate(Term::Jump(join));
         self.start(below);
-        let lower = self.float_lit(from, lower);
-        let at_lower = self.cmp(Pred::Le, from, a, lower);
+        let lower = self.real_bound(a, signed.then_some(power), signed);
+        let at_lower = self.real_compare(Pred::Le, a, lower);
         self.terminate(Term::Branch {
             cond: at_lower,
             then: low,
@@ -523,15 +546,25 @@ impl Lower<'_> {
         self.store(to, min, slot);
         self.terminate(Term::Jump(join));
         self.start(convert);
-        let op = if signed {
-            ConvOp::FpToSi
-        } else {
-            ConvOp::FpToUi
-        };
-        let converted = self.convert(op, to, from, a);
+        let converted = self.real_to_int(a, signed, to);
         self.store(to, converted, slot);
         self.terminate(Term::Jump(join));
         self.start(join);
         self.load(to, slot)
+    }
+
+    /// `a` as an integer that holds it.
+    pub(super) fn real_to_int(&mut self, a: Real, signed: bool, to: Ty) -> Operand {
+        match a {
+            Real::Native(from, a) => {
+                let op = if signed {
+                    ConvOp::FpToSi
+                } else {
+                    ConvOp::FpToUi
+                };
+                self.convert(op, to, from, a)
+            }
+            Real::Quad(a) => self.quad_to_int(signed, to, a),
+        }
     }
 }

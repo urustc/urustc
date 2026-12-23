@@ -37,6 +37,7 @@
 //! The pointer and memory lanes are [`super::simdmemory`]'s.
 
 use super::aggr::Repr;
+use super::arith::Real;
 use super::func::Frame;
 use super::simdintrinsic::Lanes;
 use super::{LResult, Lower, UNSUPPORTED};
@@ -296,7 +297,7 @@ impl Lower<'_> {
         let saturating = name == "simd_as";
         let int = ty::as_int(elem);
         self.lane_map(at, (to, result), &[(v, from)], |this, l| match to_int {
-            true if saturating => Some(this.saturate(from.ty, int?, to.ty, l[0])),
+            true if saturating => Some(this.saturate(Real::Native(from.ty, l[0]), int?, to.ty)),
             true => {
                 let op = match to.signed {
                     true => ConvOp::FpToSi,

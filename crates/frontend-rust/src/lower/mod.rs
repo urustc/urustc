@@ -77,6 +77,7 @@ mod simdkernel;
 mod simdmemory;
 mod simdvector;
 mod sliceiter;
+mod softfloat;
 mod spill;
 mod srcintrinsic;
 pub mod symbolmap;
@@ -241,6 +242,8 @@ struct Demand {
     intrinsics: Vec<bool>,
     /// Per float kernel, whether it was demanded.
     floats: u64,
+    /// Per soft-float function, whether it was demanded ([`softfloat`]).
+    soft: u64,
     /// Per memory kernel, whether the unit may call it
     /// ([`memkernel`]).
     memory: [u8; crate::lowir::MEMORY_KERNELS.len()],
@@ -748,6 +751,7 @@ impl Lower<'_> {
             }
             float if crate::lowir::is_float(float) => self.float_kernel(float),
             memory if crate::lowir::is_memory(memory) => self.memory_kernel(memory),
+            soft if crate::lowir::is_soft(soft) => self.soft_kernel(soft),
             shim if crate::lowir::is_virtual(shim) => {
                 let n = shim - crate::lowir::SYM_VIRTUAL;
                 if self.objects.reified_of.contains_key(&n) {
@@ -849,6 +853,10 @@ impl Lower<'_> {
         }
         if crate::lowir::is_memory(def) {
             self.demand_memory(def);
+            return;
+        }
+        if crate::lowir::is_soft(def) {
+            self.demand_soft(def);
             return;
         }
         // A shim is queued when made (a reification shim a constant's

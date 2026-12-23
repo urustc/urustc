@@ -890,12 +890,12 @@ impl Lower<'_> {
                 Some(address) => Some(address),
                 None => Some(self.reify(frame, item, node)?),
             },
-            Rvalue::Unary { operand: a, .. }
-            | Rvalue::Binary { left: a, .. }
-            | Rvalue::Cast { value: a, .. }
-                if let Some(message) = self.wide_runtime(frame, v.ty, a) =>
+            Rvalue::Unary { .. } | Rvalue::Binary { .. } | Rvalue::Cast { .. }
+                if let Some((operand, slot)) =
+                    self.soft_operation(frame, (v.ty, v.rvalue), node)? =>
             {
-                return Err(self.error(frame, node, message));
+                self.f.val_slots[value as usize] = slot;
+                operand
             }
             Rvalue::Unary {
                 negate,
@@ -1155,19 +1155,6 @@ impl Lower<'_> {
             }
             Scalar::Float(..) => return Err(self.error(frame, node, UNSUPPORTED)),
         })
-    }
-
-    /// Why an operation producing `t` from value `a` has no runtime form,
-    /// if it computes on a wide float (`f16`, `f128`): the operand is an
-    /// object, not a scalar, or a scalar converts into one.
-    fn wide_runtime(&self, frame: Frame, t: TyId, a: u32) -> Option<&'static str> {
-        if super::wide_float_ty(self.b.values[frame.values + a as usize].ty).is_some() {
-            Some("missing runtime scalar value")
-        } else if super::wide_float_ty(t).is_some() {
-            Some("wide floating runtime casts are not implemented")
-        } else {
-            None
-        }
     }
 
     /// Whether a closure body's environment receiver of type `env` is

@@ -162,7 +162,7 @@ impl Lower<'_> {
             return Ok(Some((value, NONE)));
         }
         // The float math intrinsics ([`super::floatintrinsic`]).
-        if let Some(lowered) = self.float_intrinsic_call(frame, name, &values, node)? {
+        if let Some(lowered) = self.float_intrinsic_call(frame, (name, &targs), &values, node)? {
             return Ok(Some(lowered));
         }
         // The memory, bit and float intrinsics
@@ -244,19 +244,17 @@ impl Lower<'_> {
             // The cast without its bounds: a value outside them, or a
             // NaN, is undefined.
             ("float_to_int_unchecked", &[from, to], 1) => {
-                let repr = |this: &Self, t| match this.repr_at(frame, t, node)? {
-                    Repr::Scalar(ty) => Ok(ty),
-                    _ => Err(unsupported(this)),
+                let Repr::Scalar(scalar) = self.repr_at(frame, to, node)? else {
+                    return Err(unsupported(self));
                 };
-                let (from, scalar) = (repr(self, from)?, repr(self, to)?);
                 let signed = crate::types::ty::as_int(to).is_some_and(|int| int.is_signed());
-                let op = if signed {
-                    ConvOp::FpToSi
-                } else {
-                    ConvOp::FpToUi
+                let value = match self.repr_at(frame, from, node)? {
+                    Repr::Scalar(from) => {
+                        super::arith::Real::Native(from, self.operand(frame, arg(0), node)?)
+                    }
+                    _ => self.soft_real(frame, (from, arg(0)), node)?,
                 };
-                let value = self.operand(frame, arg(0), node)?;
-                (Some(self.convert(op, scalar, from, value)), NONE)
+                (Some(self.real_to_int(value, signed, scalar)), NONE)
             }
             ("discriminant_value", &[t], 1) => (
                 self.discriminant_value(frame, t, arg(0), result, node)?,

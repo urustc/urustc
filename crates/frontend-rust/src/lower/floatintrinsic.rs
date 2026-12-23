@@ -54,7 +54,7 @@ impl Lower<'_> {
     pub(super) fn float_intrinsic_call(
         &mut self,
         frame: Frame,
-        name: &str,
+        (name, targs): (&str, &[TyId]),
         args: &[u32],
         node: u32,
     ) -> LResult<Option<(Option<Operand>, u32)>> {
@@ -65,7 +65,7 @@ impl Lower<'_> {
         };
         let kernel = FLOAT_KERNELS.iter().position(|k| k.0 == name);
         if fused.is_none() && kernel.is_none() {
-            return Ok(None);
+            return self.soft_intrinsic_call(frame, (name, targs), args, node);
         }
         let arity = match kernel {
             Some(k) => usize::from(FLOAT_KERNELS[k].3),
