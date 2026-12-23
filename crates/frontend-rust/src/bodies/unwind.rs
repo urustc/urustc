@@ -422,6 +422,10 @@ impl Builder<'_> {
                 _ => continue,
             };
             let owner = self.owner_of(place);
+            // No scope destroys a static.
+            if matches!(owner, Place::Static(_)) {
+                continue;
+            }
             chains.changed.insert(owner, at);
             self.open_owner(&mut chains, owner, place);
         }

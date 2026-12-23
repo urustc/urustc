@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-static-field-reads/main.rs",
+  "source_sha256": "042937a44f9e037dca9ab77365ad0b1a443cb3d245280b6722b9aae00abbd2f0",
+  "stdout": "0 None 543\n1 None 543\n2 Some(Large(40)) 659\n3 None 597\n4 None 633\n5 Some(Large(40)) 659\n6 None 659\n3619810411250447536 144 [880, 480]\n"
+}

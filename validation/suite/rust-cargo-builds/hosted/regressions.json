@@ -887,6 +887,7 @@
     "pa40/tests/hosted-replacement-unwind.json",
     "pa40/tests/hosted-resume.json",
     "pa40/tests/hosted-stack-cleanup.json",
+    "pa40/tests/hosted-static-field-reads.json",
     "pa41/tests/hosted-dead-code-cycle-reachable.json",
     "pa41/tests/hosted-dead-code-cycle.json",
     "pa41/tests/hosted-dead-code-deny-reachable.json",
