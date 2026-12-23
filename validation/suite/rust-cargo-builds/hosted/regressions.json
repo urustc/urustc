@@ -31,6 +31,7 @@
     "pa22/tests/hosted-sized-self-in-bodies.json",
     "pa22/tests/hosted-thin-data.json",
     "pa23/tests/hosted-marker-conditions-select.json",
+    "pa23/tests/hosted-shortened-object-arms.json",
     "pa24/tests/hosted-attributed-field-captures.json",
     "pa24/tests/hosted-closure-object-output-reject.json",
     "pa24/tests/hosted-expected-input-lifetimes.json",

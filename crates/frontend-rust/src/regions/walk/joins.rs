@@ -7,6 +7,7 @@
 use super::copies::Site;
 use super::{Completed, Frame, NEVER, Place, UNIT, Val, Waiting, Walk};
 use crate::names::{FxMap, NONE};
+use crate::regions::dynobj::Unsized;
 use crate::regions::graph;
 use crate::regions::relate::Variance;
 use crate::regions::rty::{self, RTy};
@@ -455,10 +456,12 @@ impl Walk<'_, '_> {
         let (Some(x), Some(y)) = (rty::rg(x), rty::rg(y)) else {
             return;
         };
-        // One of another shape coerces: only the borrow meets the join.
+        // One of another shape coerces: only the borrow meets the join. An
+        // object's lifetime may shorten on the way, also behind `&mut`.
+        let source = node.index();
         match self.rx.differs_beyond_regions(ty, joined) {
             true => self.require(x, y, node),
-            false => self.rx.relate(ty, joined, Variance::Co, node.index()),
+            false => (self.rx).relate_coerced(ty, joined, source, Unsized::at(source)),
         }
         let r = self.var();
         self.require(r, y, node);

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-shortened-object-arms/main.rs",
+  "source_sha256": "8512ef12f6dc3dddee4a9e27d641c704d743308de15427b66ab4807f189c2b6c",
+  "stdout": "1\n2\n15\n10\n12\n"
+}
