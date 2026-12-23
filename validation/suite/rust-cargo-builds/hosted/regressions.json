@@ -23,6 +23,7 @@
     "pa24/tests/hosted-attributed-field-captures.json",
     "pa24/tests/hosted-expected-input-lifetimes.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",
+    "pa25/tests/hosted-borrowed-table-fill.json",
     "pa25/tests/hosted-c-string-lengths.json",
     "pa25/tests/hosted-nonzero-constant-patterns.json",
     "pa25/tests/hosted-null-check-undetermined.json",

@@ -19,7 +19,8 @@
 //! element store or read costs a binary search plus the writes it moves.
 //! A shared borrow of a local is a snapshot object (borrow checking keeps
 //! the local unchanged while the reference lives, and the reference
-//! inside its frame). A mutable borrow moves the local into a writable
+//! inside its frame). A borrow after a store to a local that has a
+//! snapshot, like a mutable borrow, moves the local into a writable
 //! object, its home: the local's storage until its storage ends, which
 //! its reads, stores and borrows then address, as do stores through the
 //! reference, from any activation. A home's or a mutably borrowed
@@ -566,7 +567,8 @@ impl Lower<'_> {
                 }
                 let value = self.b.values[top.e.frame.values + id as usize];
                 if let Rvalue::Borrow(place) = value.rvalue
-                    && self.homes_borrow(top.e.frame, value.ty, place)
+                    && (self.homes_borrow(top.e.frame, value.ty, place)
+                        || self.outdated_snapshot(&top.e, place))
                 {
                     self.home(&mut top.e, place)?;
                 }
@@ -823,22 +825,43 @@ impl Lower<'_> {
         }
     }
 
+    /// The local, temporary or static `place` selects from, unless through
+    /// a dereference.
+    fn selected_root(&self, frame: super::func::Frame, mut place: Place) -> Option<Place> {
+        while let Place::Projection(p) = place {
+            let proj = self.b.projections[frame.projections + p as usize];
+            if matches!(proj.kind, crate::bodies::ProjKind::Deref { .. }) {
+                return None;
+            }
+            place = proj.base;
+        }
+        Some(place)
+    }
+
+    /// Whether the local `place` selects from changed since its latest
+    /// snapshot. Another snapshot at each turn of `while i < a.len() { a[i]
+    /// = i; i += 1; }` would hold a copy of the whole array.
+    fn outdated_snapshot(&self, e: &Eval, place: Place) -> bool {
+        let Some(Place::Local(l)) = self.selected_root(e.frame, place) else {
+            return false;
+        };
+        let snapshots = self.data.local_objects.get(&(e.serial, l));
+        let Some(&latest) = snapshots.and_then(|objects| objects.last()) else {
+            return false;
+        };
+        match (&self.data.targets[latest as usize], e.locals.get(&l)) {
+            (Target::Object(held, _), Some(slot)) => !Rc::ptr_eq(held, &slot.value),
+            _ => false,
+        }
+    }
+
     /// Moves the local `place` selects from, unless through a
     /// dereference, into its home, once.
-    pub(super) fn home(&mut self, e: &mut Eval, mut place: Place) -> EResult<()> {
-        let l = loop {
-            match place {
-                Place::Local(l) => break l,
-                Place::Projection(p) => {
-                    let proj = self.b.projections[e.frame.projections + p as usize];
-                    if matches!(proj.kind, crate::bodies::ProjKind::Deref { .. }) {
-                        return Ok(());
-                    }
-                    place = proj.base;
-                }
-                Place::Static(_) => return Ok(()),
-                Place::Temporary(v) => return self.temporary_home(e, v),
-            }
+    pub(super) fn home(&mut self, e: &mut Eval, place: Place) -> EResult<()> {
+        let l = match self.selected_root(e.frame, place) {
+            Some(Place::Local(l)) => l,
+            Some(Place::Temporary(v)) => return self.temporary_home(e, v),
+            _ => return Ok(()),
         };
         if e.homes.contains_key(&l) {
             return Ok(());

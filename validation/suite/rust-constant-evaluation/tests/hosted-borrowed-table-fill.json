@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-borrowed-table-fill/main.rs",
+  "source_sha256": "db0675d2665e3f8f22dccbe574c61a4336c73d9978263482ee5508af35c92a8c",
+  "stdout": "49 399960001\n[1, 1, 2, 4, 8, 16] 90\n0 [1, 2, 3]\n6 [1, 2, 3]\n11 [6, 2, 3]\n"
+}

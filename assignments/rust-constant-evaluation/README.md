@@ -80,6 +80,9 @@ evaluating checked constant bodies, and inspecting the resulting values.
   of all retained values toward the storage limit
   ([independent writes](../../validation/suite/rust-constant-evaluation/tests/spec/constant-array-writes/independent.rs)).
   Each constant starts a new count, whatever the crate's earlier ones used.
+  A loop such as `while at < cells.len()` borrows the array at each turn
+  ([table](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-borrowed-table-fill/main.rs)).
+  Do not keep a copy of it for each borrow.
 
 [Comparing an address with null](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-null-checks/main.rs)
 runs in a constant through `guaranteed_eq`. An address inside its allocation
