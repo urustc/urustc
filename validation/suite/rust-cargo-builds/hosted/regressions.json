@@ -877,6 +877,8 @@
     "pa30/tests/hosted-compact-reads.json",
     "pa30/tests/hosted-compact-relay.json",
     "pa30/tests/hosted-exit-hooks.json",
+    "pa30/tests/hosted-function-pointer-convention-reject.json",
+    "pa30/tests/hosted-function-pointer-conventions.json",
     "pa30/tests/hosted-safe-section-reject.json",
     "pa30/tests/hosted-used-function-reject.json",
     "pa30/tests/hosted-weak-callback.json",

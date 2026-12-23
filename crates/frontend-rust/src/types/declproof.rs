@@ -836,17 +836,19 @@ fn match_erased_in(
             (
                 TyKind::Function {
                     is_unsafe: u,
+                    c_abi: c,
                     params: x,
                     result: r,
                     ..
                 },
                 TyKind::Function {
                     is_unsafe: v,
+                    c_abi: d,
                     params: y,
                     result: q,
                     ..
                 },
-            ) if u == v && types.list(x).len() == types.list(y).len() => {
+            ) if (u, c) == (v, d) && types.list(x).len() == types.list(y).len() => {
                 pairs.extend(
                     types
                         .list(x)

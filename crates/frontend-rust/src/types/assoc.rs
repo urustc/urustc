@@ -1963,19 +1963,19 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
             TyKind::Function {
                 binders: h,
                 is_unsafe: u,
+                c_abi: c,
                 params: p,
                 result: r,
-                ..
             },
             TyKind::Function {
                 binders: k,
                 is_unsafe: v,
+                c_abi: d,
                 params: q,
                 result: t,
-                ..
             },
         ) => {
-            u == v && (h == k || !types.keeps_binders()) && lists(p, q) && same_erased(types, r, t)
+            (u, c) == (v, d) && (h == k || !types.keeps_binders()) && lists(p, q) && same_erased(types, r, t)
         }
         (
             TyKind::FnItem {

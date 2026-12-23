@@ -460,11 +460,13 @@ pub(super) fn erased_key(types: &Types, ty: TyId, limit: u32) -> Option<(u64, u3
             }
             TyKind::Function {
                 is_unsafe,
+                c_abi,
                 params,
                 result,
                 ..
             } => {
                 h.write_u32(9 + is_unsafe as u32);
+                h.write_u32(c_abi as u32);
                 stack.push(result);
                 list(params, &mut h, &mut stack);
             }
@@ -527,18 +529,20 @@ fn erased_eq(types: &Types, a: TyId, b: TyId) -> bool {
             (
                 TyKind::Function {
                     is_unsafe: u,
+                    c_abi: c,
                     params: l,
                     result: r,
                     ..
                 },
                 TyKind::Function {
                     is_unsafe: v,
+                    c_abi: d,
                     params: m,
                     result: s,
                     ..
                 },
             ) => {
-                let same = u == v && lists(l, m);
+                let same = (u, c) == (v, d) && lists(l, m);
                 stack.push((r, s));
                 same
             }

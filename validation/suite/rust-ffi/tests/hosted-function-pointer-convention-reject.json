@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-function-pointer-convention-reject/main.rs",
+  "source_sha256": "73c14082d0cd4bfe396b769fc40574aeabdce3cd379f5e199b8c026febdcc84a",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "closed trait bounds require an implementation proof"
+  }
+}

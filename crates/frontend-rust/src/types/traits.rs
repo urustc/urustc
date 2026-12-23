@@ -3229,18 +3229,18 @@ pub fn match_deferring(
                 TyKind::Function {
                     binders: h,
                     is_unsafe: u,
+                    c_abi: c,
                     params: x,
                     result: r,
-                    ..
                 },
                 TyKind::Function {
                     binders: k,
                     is_unsafe: v,
+                    c_abi: d,
                     params: y,
                     result: q,
-                    ..
                 },
-            ) if u == v
+            ) if (u, c) == (v, d)
                 && (h == k || !types.keeps_binders())
                 && types.list(x).len() == types.list(y).len() =>
             {
