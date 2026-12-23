@@ -993,6 +993,8 @@ impl Cx<'_> {
             // parameters owes the bits when the parameter is bounded by
             // them; a concrete (`impl Copy for W<u8>`) or repeated one,
             // or any under a composite built-in where-clause, owes them.
+            // An associated type (`impl<S: Raw + Clone> Clone for
+            // Array<S, S::Elem>`) follows from the other arguments.
             let composite = self
                 .out
                 .records
@@ -1013,6 +1015,7 @@ impl Cx<'_> {
                             .get(&def)
                             .is_some_and(|&b| b & (COPY | CLONE) != 0)
                     }
+                    TyKind::Projection { .. } => composite,
                     _ => true,
                 };
                 if owed {
@@ -2341,7 +2344,10 @@ pub struct BuiltinTemplate {
 }
 
 /// Matches template `tpl` (over impl parameters) against `ty` up to
-/// regions, binding each parameter (by definition) in `binds`.
+/// regions, binding each parameter (by definition) in `binds`. An
+/// associated type of the template matches any type: whether it is that
+/// one is the impl's selection's to prove ([`super::copycond`] proves the
+/// copies of an aggregate with such an impl).
 fn match_template(types: &Types, tpl: TyId, ty: TyId, binds: &mut Vec<(u32, TyId)>) -> bool {
     match (types.kind(tpl), types.kind(ty)) {
         (TyKind::Param { def, .. } | TyKind::ConstParam { def, .. }, _) => {
@@ -2416,6 +2422,7 @@ fn match_template(types: &Types, tpl: TyId, ty: TyId, binds: &mut Vec<(u32, TyId
             matches!(types.kind(len), TyKind::ConstParam { .. })
                 && match_template(types, x, y, binds)
         }
+        (TyKind::Projection { .. }, _) => true,
         (TyKind::ArrayN { elem: x, len: a }, TyKind::ArrayN { elem: y, len: b }) => {
             match_template(types, a, b, binds) && match_template(types, x, y, binds)
         }

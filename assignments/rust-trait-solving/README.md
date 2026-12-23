@@ -497,6 +497,10 @@ An equality decides one application. With `T: IntoPage` and
 [type of its own](../../validation/suite/rust-trait-solving/tests/spec/hosted-rigid-result-premises/main.rs):
 a premise about it does not hold for a struct that contains it.
 
+A header may name an associated type of its own parameter, as
+`Clone for Grid<S, S::Elem>` does. The other arguments decide that type. It needs
+[no bound that the implementation does not write](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-clone-header/main.rs).
+
 Qualified local projections may contain inference holes in Self and the trait's
 type or const arguments. A unique header can refine those inputs while its own
 premises remain pending, and its associated result shape can supply later type

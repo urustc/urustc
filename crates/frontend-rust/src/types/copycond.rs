@@ -59,12 +59,16 @@ impl Cx<'_> {
             else {
                 continue;
             };
-            let conditional = traits.preds_of(i.self_def).iter().any(|p| {
-                !matches!(
-                    traits.lang_of(p.tref.def),
-                    Some(Lang::Copy | Lang::Clone | Lang::Sized)
-                )
-            });
+            // So does one whose header names an associated type, which
+            // the bits take for any type.
+            let projected = (types.list(i.tref.targs).iter()).any(|&t| types.has_projections(t));
+            let conditional = projected
+                || traits.preds_of(i.self_def).iter().any(|p| {
+                    !matches!(
+                        traits.lang_of(p.tref.def),
+                        Some(Lang::Copy | Lang::Clone | Lang::Sized)
+                    )
+                });
             let i = i.clone();
             let lifetimes = self.at_lifetimes(&i);
             let records = &mut self.out.records;

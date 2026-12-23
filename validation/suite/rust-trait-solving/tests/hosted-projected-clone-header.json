@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-projected-clone-header/main.rs",
+  "source_sha256": "bb446948984490ff1ef3241fba0708ce789503f5587e4f111636fcdb57398d0f",
+  "stdout": "a,b c,d 4\nd c\n3\n"
+}
