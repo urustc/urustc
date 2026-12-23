@@ -1362,6 +1362,11 @@ type](../../validation/suite/rust-language-hooks/tests/spec/hosted-associated-ar
 A bound such as `S: Source<Cells = [T; N]>` fixes both `T` and `N` once
 `S` is known.
 
+A dereference step also applies while [a bound of its
+implementation](../../validation/suite/rust-language-hooks/tests/spec/hosted-open-bound-deref/main.rs) still
+awaits an argument. With `impl<T, N: Size> Deref for Array<T, N>`, find a
+slice method on `Array<T, _>` first and check `N: Size` once `N` is known.
+
 In a [match on a borrowed option](../../validation/suite/rust-language-hooks/tests/spec/hosted-match-deref/main.rs),
 `Some(name) => name` can produce `&Arc<str>` while `None => "none"` gives
 `&str`. Choose a common target and coerce each arm to it. For a mutable

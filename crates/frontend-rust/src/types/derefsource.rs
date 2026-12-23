@@ -87,8 +87,7 @@ impl Body<'_, '_> {
         if !self.derefs_overloaded(t) || self.has_field(t, text)? {
             return Ok(false);
         }
-        let deref = self.cx.out.traits.lang_trait(Lang::Deref);
-        Ok(self.select_goal(deref.expect("declared"), &[t], 0, None)? != Outcome::Failed)
+        self.implements_deref(t)
     }
 
     /// The types a typed receiver's `Self` can be within receiver steps
@@ -149,12 +148,14 @@ impl Body<'_, '_> {
         pin
     }
 
-    /// Whether `t: Deref` holds.
+    /// Whether `t: Deref` may hold: autoderef takes the step of an
+    /// implementation whose own bounds an argument still unknown leaves
+    /// open (`Arr<?T, ?N>` under `impl<T, N: Size> Deref for Arr<T, N>`).
     pub(super) fn implements_deref(&mut self, t: T) -> TResult<bool> {
         let Some(def) = self.cx.out.traits.lang_trait(Lang::Deref) else {
             return Ok(false);
         };
-        Ok(self.select_goal(def, &[t], 0, None)? == Outcome::Proved)
+        Ok(self.select_goal(def, &[t], 0, None)? != Outcome::Failed)
     }
 }
 
