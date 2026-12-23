@@ -1,6 +1,6 @@
 # simdjson benchmarks
 
-Compiler: `f16d89ba783d193c86089b79e6b1f193ac8789ac` · CPU: AMD EPYC 7763 64-Core Processor
+Compiler: `e0587e98bfd0134f26d4345c32466593186ebf33` · CPU: INTEL(R) XEON(R) PLATINUM 8573C
 
 Unmodified simdjson v5.1.1 (`40a686ab89dc5ee58ec10d0514dd5c99abbc472b`), C++17 `-O3 -g0 -DNDEBUG`. Each backend is compiled separately; the SSE profile enables `-mpopcnt` for all three compilers. Compile times cover `src/simdjson.cpp` to an object; runtime covers repeated DOM parsing of hot input with a reused parser. One GCC-built driver per backend isolates library code generation. All three libraries produce identical canonical JSON for both inputs.
 
@@ -8,21 +8,21 @@ Ratios are reference time / cppgm time: **higher is better**. Medians of paired 
 
 | Backend | Measurement | vs GCC CPU | vs Clang CPU | vs GCC wall | vs Clang wall |
 |---|---|---:|---:|---:|---:|
-| scalar | Compile | 6.899× | 3.575× | 6.664× | 3.544× |
-| scalar | twitter.json | 1.137× | 1.037× | 1.137× | 1.037× |
-| scalar | citm_catalog.json | 1.016× | 1.073× | 1.016× | 1.073× |
-| sse | Compile | 6.759× | 3.859× | 6.568× | 3.744× |
-| sse | twitter.json | 1.029× | 1.026× | 1.029× | 1.026× |
-| sse | citm_catalog.json | 1.042× | 1.026× | 1.042× | 1.026× |
+| scalar | Compile | 6.411× | 3.063× | 6.143× | 2.943× |
+| scalar | twitter.json | 1.186× | 1.066× | 1.186× | 1.066× |
+| scalar | citm_catalog.json | 1.138× | 1.112× | 1.138× | 1.112× |
+| sse | Compile | 6.385× | 3.126× | 6.185× | 3.043× |
+| sse | twitter.json | 1.005× | 1.009× | 1.005× | 1.010× |
+| sse | citm_catalog.json | 0.998× | 1.027× | 0.998× | 1.027× |
 
-Calibration variation above 2%: scalar Compile clang cpu A/A after: 1.024×; sse citm_catalog.json clang cpu A/A before: 0.954×; sse citm_catalog.json clang wall A/A before: 0.954×. No observations are dropped.
+Calibration variation above 2%: none. No observations are dropped.
 
 ## Toolchains
 
-- cppgm: urc 0.15.3 (host configuration: /usr/bin/g++)
+- cppgm: urc 0.15.9 (host configuration: /usr/bin/g++)
 - gcc: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
 - clang: Ubuntu clang version 21.1.8 (6ubuntu1)
 
 [Results and per-block ratios](results.json) · [Provenance and header hashes](metadata.json) · [Compile observations](compile-observations.jsonl) · [Runtime observations](runtime-observations.jsonl)
 
-[CI run and complete artifacts](https://github.com/urustc/urustc/actions/runs/50687365954)
+[CI run and complete artifacts](https://github.com/urustc/urustc/actions/runs/51314049146)
