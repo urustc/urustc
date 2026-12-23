@@ -90,7 +90,7 @@ jobs:
           if [[ "$RUNNER_OS" = macOS ]]; then cxx=clang++; else cxx=g++; fi
           export CPPGM_BUILD_HOST_CXX="/usr/bin/$cxx"
           echo "CPPGM_BUILD_HOST_CXX=$CPPGM_BUILD_HOST_CXX" >> "$GITHUB_ENV"
-          rustup component add rust-docs
+          rustup component add rust-docs rust-src
           tar -xzf "$RUNNER_TEMP/input/urustc-$TAG-source.tar.gz" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/urustc-$TAG"
           cargo build --release --locked --workspace --offline
@@ -106,7 +106,7 @@ jobs:
           mkdir "$RUNNER_TEMP/tests"
           tar -xzf "$RUNNER_TEMP/input/urustc-$TAG-source-with-tests.tar.gz" -C "$RUNNER_TEMP/tests"
           cd "$RUNNER_TEMP/tests/urustc-$TAG"
-          make validation BIN_DIR="$RUNNER_TEMP/urustc-$TAG/target/release" FEATURES="preprocessing-tokens cpp-syntax"
+          make validation BIN_DIR="$RUNNER_TEMP/urustc-$TAG/target/release" FEATURES="preprocessing-tokens cpp-syntax rust-tokens rust-std-bootstrap"
           python3 tools/export_assignment.py utf8-decode "$RUNNER_TEMP/student"
           cargo check --locked --offline --workspace --all-targets
       - uses: actions/upload-artifact@v6

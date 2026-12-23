@@ -113,6 +113,17 @@ def pack(root, archive, epoch):
             tar.add(root, arcname=root.name, filter=normalize)
 
 
+def rust_usage(name):
+    if name != 'linux-x86_64':
+        return ['The urustc command compiles Rust for x86-64 Linux only.']
+    return ['The urustc command takes the options of rustc 1.98.0. Build its libraries once, from',
+            'the rust-src component of that toolchain, in the folder with this file:',
+            '  mkdir -p lib/rustlib/src',
+            '  ln -s "$(rustc +1.98.0 --print sysroot)/lib/rustlib/src/rust" lib/rustlib/src/rust',
+            '  bin/urustc --urustc-build-sysroot',
+            'Then run bin/urustc --edition=2024 example.rs, or set RUSTC to its path for Cargo.']
+
+
 def binary(destination, revision, name, build, cxx):
     wasm = name == WASI
     if not wasm and (platform.system(), platform.machine()) != TARGETS[name]:
@@ -143,7 +154,7 @@ def binary(destination, revision, name, build, cxx):
             # Materialize the shared ABI 5 headers as ordinary files in native downloads.
             shutil.copytree(ROOT / API, root / 'include')
             lines += ['The urc and cppgm commands select the same C and C++ compiler.',
-                      'The urustc command runs the Rust frontend, which is in development.',
+                      *rust_usage(name),
                       'Run bin/urc --version and bin/urc -O3 -c example.cpp -o example.o',
                       'Hosted builds use the system C++ toolchain and standard library headers.',
                       'Include lowir_interface.h and link liburc_c_api for the LowIR C API.']

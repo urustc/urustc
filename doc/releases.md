@@ -34,12 +34,30 @@ bin/urc -O3 hello.cpp -o hello
 ./hello
 ```
 
-`bin/cppgm` is an alias of `bin/urc`. `bin/urustc` runs the Rust frontend,
-which is in development. `urc` starts it for a `.rs` file or after `-x rust`. The eight stage tools and `install-wasm-headers` are alongside them. The LowIR C interface is in
+`bin/cppgm` is an alias of `bin/urc`. The eight stage tools and
+`install-wasm-headers` are alongside them. The LowIR C interface is in
 `include/lowir_interface.h`. Link with the static `lib/liburc_c_api.a` or
 the shared library (`.so` on Linux, `.dylib` on macOS). For a program next
 to the `lib/` directory, pass `-Llib -lurc_c_api` and add
 `'-Wl,-rpath,$ORIGIN/lib'` on Linux or `-Wl,-rpath,@loader_path/lib` on macOS.
+
+### Compile Rust on x86-64 Linux
+
+`bin/urustc` takes the options of rustc 1.98.0 and compiles for x86-64 Linux.
+It builds its own `core`, `alloc` and `std` from the sources of that toolchain.
+Do this once, in the unpacked directory:
+
+```sh
+rustup toolchain install 1.98.0 --profile minimal --component rust-src
+mkdir -p lib/rustlib/src
+ln -s "$(rustc +1.98.0 --print sysroot)/lib/rustlib/src/rust" lib/rustlib/src/rust
+bin/urustc --urustc-build-sysroot
+```
+
+Afterwards, `bin/urustc --edition=2024 hello.rs` builds a program.
+`bin/urc` starts the same frontend for a `.rs` file or after `-x rust`. For
+Cargo, set `RUSTC` to the absolute path of `bin/urustc`. The host's `cc` links
+the programs.
 
 The WASI package has `bin/urc.wasm` and the same eight stage tools as separate
 modules. Try `wasmtime --dir . bin/urc.wasm --emit-lowir hello.cpp -o hello.lowir`.
@@ -114,7 +132,8 @@ release. Manual runs and pull requests leave the verified downloads in the
 The workflow checks both source archives against the tracked files. Each
 native runner builds the source-only archive, tests the extracted commands,
 links and runs a generated program, and exercises the static and shared
-libraries. Linux also runs a subset of the packaged suite and exports a
+libraries. On x86-64 Linux the extracted `urustc` also builds its libraries and
+programs that use them. Linux also runs a subset of the packaged suite and exports a
 lesson outside Git. The WASI job checks every module's format and runs the
 compiler and tokenizer in Wasmtime. Assembly checks all seven provenance
 records against one commit and writes the checksums.
@@ -123,5 +142,4 @@ For a development release, update the workspace version in `Cargo.toml` and
 refresh `Cargo.lock`. Rehearse that commit, then push its matching `vX.Y.Z`
 tag. Only a matching tag push enables publication. The workflow uploads all
 assets to a draft, then publishes it as a GitHub prerelease. It leaves the
-latest stable release unchanged while the Rust frontend and self-compilation
-are in development.
+latest stable release unchanged.

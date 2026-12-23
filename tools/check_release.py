@@ -36,6 +36,18 @@ int main(void) {
 """
 
 
+RUST = """use std::collections::BTreeMap;
+fn main() {
+    let words = std::thread::spawn(|| "one two one".split(' ').map(str::to_owned).collect::<Vec<_>>());
+    let mut counts = BTreeMap::new();
+    for word in words.join().unwrap() {
+        *counts.entry(word).or_insert(0) += 1;
+    }
+    println!("{counts:?}");
+}
+"""
+
+
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
@@ -90,6 +102,27 @@ int main(void) {
                 expected.update(('dead_fn', 'dead_data'))
             actual = dead_symbols('linked')
             require(actual == expected, f'Unexpected survivors at -O{level}, flags={flags}: {actual}')
+
+
+def check_rust(root):
+    """Build the Rust libraries as the download's README says, then programs that use them."""
+    def run(*args):
+        env = {name: os.environ[name] for name in ('PATH', 'HOME') if name in os.environ}
+        return subprocess.run(args, check=True, cwd=root, env=env, stdout=subprocess.PIPE,
+                              text=True).stdout
+
+    folder = os.environ.get('RUST_SRC')
+    folder = Path(folder or run('rustc', '--print', 'sysroot').strip() + '/lib/rustlib/src/rust')
+    require((folder / 'library/std/src/lib.rs').is_file(), f'{folder} has no Rust sources')
+    (root / 'lib/rustlib/src').mkdir(parents=True)
+    (root / 'lib/rustlib/src/rust').symlink_to(folder, target_is_directory=True)
+    run('bin/urustc', '--urustc-build-sysroot')
+    (root / 'words.rs').write_text(RUST)
+    for command in ('bin/urustc', 'bin/urc'):
+        for panic in ('abort', 'unwind'):
+            run(command, '--edition=2024', '-Copt-level=3', f'-Cpanic={panic}', 'words.rs',
+                '-o', 'words')
+            require(run('./words') == '{"one": 2, "two": 1}\n', f'Wrong {command} program')
 
 
 def check(root, name, cc, cxx):
@@ -152,6 +185,8 @@ def check(root, name, cc, cxx):
         require(run(tool, env=env).strip() == VERSION, f'Wrong {tool} version')
     if not mac:
         check_sections(root, name, cc, env)
+    if name == 'linux-x86_64':
+        check_rust(root)
 
 
 def main():
