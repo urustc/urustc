@@ -1007,8 +1007,8 @@ pub struct Program {
     /// definition: each one's offset, target static and addend (`pub
     /// static FIELD: &u8 = &HIDDEN[1].values[2];`); not printed.
     pub static_pointers: crate::names::FxMap<u32, Vec<(u64, u32, u64)>>,
-    /// A library's statics its unit defines under their path names (a
-    /// source core's, which its body templates may read); not printed.
+    /// A library's statics its body templates may read: those its unit
+    /// defines under their path names, and foreign ones; not printed.
     pub statics: crate::names::FxMap<u32, ()>,
     /// A source core's concrete functions its unit defines under their
     /// symbols for its clients to call; not printed.

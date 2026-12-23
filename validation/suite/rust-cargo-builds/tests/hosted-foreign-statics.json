@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-foreign-statics/clib.rs": "fee482e172b1f77c0048a3232e5da3c2832e36e5a8a2083861e479e73796cc16",
+    "spec/hosted-foreign-statics/main.rs": "0576e4bfd7757ef790471a229723452e9b514df9d1543dfc64211b1a654422dc"
+  },
+  "guests": [
+    {
+      "name": "clib",
+      "edition": "2024",
+      "source": "spec/hosted-foreign-statics/clib.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-foreign-statics/main.rs"
+    }
+  ],
+  "stdout": "0 (0, true)\n"
+}

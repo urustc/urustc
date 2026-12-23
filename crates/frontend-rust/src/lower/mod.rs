@@ -633,6 +633,14 @@ pub fn lower_crate(
             Err(error) => return Err(error),
         }
     }
+    // Any client links a foreign static by its name. (A weak one's holder
+    // is this unit's own.)
+    if unit.library.is_some() {
+        let foreign = k.foreign.keys().filter(|def| {
+            k.defs[**def as usize].kind == DefKind::Static && !lower.data.weak.contains_key(*def)
+        });
+        lower.p.statics.extend(foreign.map(|&def| (def, ())));
+    }
     if let Some(Entry { def, .. }) = unit.main {
         // A `main` defining an opaque result is its instance.
         let main = match mono.entry_main {

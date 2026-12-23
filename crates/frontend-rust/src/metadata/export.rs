@@ -101,7 +101,7 @@ pub struct Templates<'a> {
     /// instance: the selected constant and its arguments (a concrete
     /// body's generic constant reads as instance `k.defs.len() + i`).
     pub instances: &'a [(u32, crate::types::ty::List)],
-    /// The statics the crate's unit defines under their declared symbols
+    /// The statics with symbols that every client can link
     /// ([`crate::lowir::Program::statics`]), which templates may read.
     pub statics: &'a FxMap<u32, ()>,
 }
@@ -3410,8 +3410,7 @@ impl super::template::Encode for Encoder<'_> {
 
     fn static_item(&mut self, def: u32) -> Result<(u32, u32), Refused> {
         const STATICS: Refused = "statics in body templates";
-        // Its own unit's or another crate's, whose declaration has its
-        // symbol.
+        // This crate's or another's, whose declaration has its symbol.
         let defined =
             self.k.imported.contains(def) || self.statics.is_some_and(|s| s.contains_key(&def));
         if self.k.defs[def as usize].kind != DefKind::Static || !defined {
