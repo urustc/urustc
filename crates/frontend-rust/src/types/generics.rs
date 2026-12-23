@@ -111,10 +111,10 @@ pub(super) enum Builtin {
 }
 
 impl Cx<'_> {
-    /// Declares the type and const parameters of every aggregate, every
-    /// trait's, then every Drop impl's; functions and the other impls
-    /// declare theirs in definition order with their signatures, and an
-    /// alias with its target (the declaration order).
+    /// Declares the parameters of every aggregate, the type and const
+    /// parameters of every trait, then every Drop impl's; functions and the
+    /// other impls declare theirs in definition order with their
+    /// signatures, and an alias with its target (the declaration order).
     pub fn declare_params(&mut self) -> TResult<()> {
         let k = self.k;
         for def in k.own_defs() {
@@ -126,6 +126,15 @@ impl Cx<'_> {
             // elaborated ([`Self::alias_target`]).
             if matches!(d.kind, DefKind::Struct | DefKind::Enum) {
                 self.declare_item_params(def)?;
+                // A header before its own may name it with its lifetimes
+                // (`struct P<'a, I = Q<'a>>(&'a I);` before `Q`).
+                let (file, _, item) = self.item_of(def);
+                let lifetimes = self.declared_lifetimes(file, &item);
+                if !lifetimes.is_empty() {
+                    let params = (lifetimes.iter())
+                        .map(|&(def, _)| super::LifetimeParam { def, early: true });
+                    self.record_generics(def, params, Vec::new());
+                }
             }
         }
         self.declare_trait_params()?;

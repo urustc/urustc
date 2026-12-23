@@ -1265,9 +1265,8 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// An aggregate's lifetime parameters (early, in declaration order)
-    /// and its explicit predicates; a type or const parameter is outside
-    /// the profile.
+    /// Checks an aggregate's lifetime parameters, recorded with its others
+    /// ([`Cx::declare_params`]), and records its explicit predicates.
     fn adt_generics(
         &mut self,
         def: u32,
@@ -1288,7 +1287,7 @@ impl Cx<'_> {
         let mut nodes = Vec::new();
         let predicates = {
             let mut lower = Lower::new(file, Mode::Signature, None, &mut nodes);
-            lower.declare(declared.clone());
+            lower.declare(declared);
             let predicates = self.item_predicates(&mut lower, item)?;
             // Composite built-in bounds are the aggregate's assumptions and
             // every use's obligations. The semantic view lowers path
@@ -1302,10 +1301,13 @@ impl Cx<'_> {
             predicates
         };
         self.record_lowered(file, &nodes);
-        let params = declared
-            .iter()
-            .map(|&(def, _)| super::LifetimeParam { def, early: true });
-        self.record_generics(def, params, predicates);
+        if !predicates.is_empty() {
+            let out = &mut self.out;
+            let first = out.predicates.len() as u32;
+            out.predicates.extend(predicates);
+            let range = (first, out.predicates.len() as u32);
+            out.generics.entry(def).or_default().predicates = range;
+        }
         Ok(())
     }
 

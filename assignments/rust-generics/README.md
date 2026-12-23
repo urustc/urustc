@@ -61,6 +61,10 @@ a borrowed `Stored<u8, u32>` and rejects `Stored<u8, u16>`. Infer missing
 arguments through the alias body even when it reverses their order
 (`tests/spec/aliases/record-alias/`).
 
+A default can name a type [declared later](../../validation/suite/rust-generics/tests/spec/hosted-later-parameter-default/main.rs)
+together with its lifetimes. Record every nominal type's lifetime
+parameters before you resolve the first default.
+
 A [tuple variant](../../validation/suite/rust-generics/tests/spec/constructors/defaults/enum.rs) uses the
 enum's trailing defaults when a caller supplies an explicit prefix of
 arguments. This also applies when the [constructor is stored](../../validation/suite/rust-generics/tests/spec/constructors/defaults/stored.rs)
