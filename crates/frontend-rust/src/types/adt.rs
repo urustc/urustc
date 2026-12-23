@@ -19,6 +19,7 @@ use crate::lexer::{Punct, TokenKind};
 use crate::literal::IntTy;
 use crate::names::intern::Interner;
 use crate::names::{DefKind, FxMap, NONE, Ns, PUBLIC, node_key, walk};
+use crate::short::Short;
 use crate::syntax::{ItemKind, Kind, ListId, NodeId, Shape, Vis};
 use crate::tree::NodeKind;
 
@@ -2201,26 +2202,40 @@ fn list_items<'s>(
     items
 }
 
-/// Whether type `ty` names type parameter `index` of its definition.
+/// Whether type `ty` names type or const parameter `index` of its
+/// definition, an array's length included.
 pub(super) fn mentions_param(types: &Types, ty: TyId, index: u32) -> bool {
-    let mut stack = vec![ty];
+    let mut stack = Short::<TyId, 16>::new(NONE);
+    stack.push(ty);
     while let Some(t) = stack.pop() {
+        if !types.has_params(t) {
+            continue;
+        }
         match types.kind(t) {
-            TyKind::Param { index: i, .. } if i == index => return true,
-            TyKind::Tuple(list) => stack.extend_from_slice(types.list(list)),
+            TyKind::Param { index: i, .. } | TyKind::ConstParam { index: i, .. } if i == index => {
+                return true;
+            }
+            TyKind::Tuple(list) => stack.extend(types.list(list).iter().copied()),
             TyKind::Adt { targs, .. }
             | TyKind::FnItem { targs, .. }
-            | TyKind::Projection { targs, .. } => {
-                stack.extend_from_slice(types.list(targs));
+            | TyKind::Projection { targs, .. }
+            | TyKind::Opaque { targs, .. }
+            | TyKind::Closure { targs, .. }
+            | TyKind::Dynamic { targs, .. } => {
+                stack.extend(types.list(targs).iter().copied());
             }
-            TyKind::Array { elem, .. } | TyKind::Slice(elem) | TyKind::ArrayN { elem, .. } => {
+            TyKind::ArrayN { elem, len } => {
                 stack.push(elem);
+                stack.push(len);
             }
+            TyKind::Array { elem, .. }
+            | TyKind::Slice(elem)
+            | TyKind::Pattern { base: elem, .. } => stack.push(elem),
             TyKind::Reference { referent: x, .. } | TyKind::Pointer { pointee: x, .. } => {
                 stack.push(x);
             }
             TyKind::Function { params, result, .. } => {
-                stack.extend_from_slice(types.list(params));
+                stack.extend(types.list(params).iter().copied());
                 stack.push(result);
             }
             _ => {}

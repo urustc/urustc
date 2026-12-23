@@ -1357,6 +1357,11 @@ the unique target to look up the method, then check the receiver and
 its trait bounds with the inferred element type. An exclusive borrow
 still needs `DerefMut`.
 
+An implementation can take an [array length from an associated
+type](../../validation/suite/rust-language-hooks/tests/spec/hosted-associated-array-length/main.rs).
+A bound such as `S: Source<Cells = [T; N]>` fixes both `T` and `N` once
+`S` is known.
+
 In a [match on a borrowed option](../../validation/suite/rust-language-hooks/tests/spec/hosted-match-deref/main.rs),
 `Some(name) => name` can produce `&Arc<str>` while `None => "none"` gives
 `&str`. Choose a common target and coerce each arm to it. For a mutable

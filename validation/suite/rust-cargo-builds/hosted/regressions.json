@@ -43,6 +43,7 @@
     "pa26/tests/hosted-array-recovery-read.json",
     "pa26/tests/hosted-array-recovery-stored.json",
     "pa26/tests/hosted-array-recovery-wrong.json",
+    "pa26/tests/hosted-associated-array-length.json",
     "pa26/tests/hosted-borrowed-adapters-adapter-reject.json",
     "pa26/tests/hosted-borrowed-adapters-adapter.json",
     "pa26/tests/hosted-borrowed-argument-escape.json",

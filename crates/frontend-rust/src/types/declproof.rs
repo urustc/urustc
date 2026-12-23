@@ -3041,7 +3041,7 @@ impl Cx<'_> {
             .filter(|p| self.out.traits.is_equality(p.def))
             .collect();
         loop {
-            let mut progress = false;
+            let unbound_before = out.iter().filter(|&&t| t == NONE).count();
             for p in &preds {
                 let items: Vec<TyId> = self.out.types.list(p.targs).to_vec();
                 let Some((&value, inputs)) = items.split_last() else {
@@ -3118,9 +3118,8 @@ impl Cx<'_> {
                         }
                     }
                 }
-                progress = true;
             }
-            if !progress {
+            if out.iter().filter(|&&t| t == NONE).count() == unbound_before {
                 return true;
             }
         }

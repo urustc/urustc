@@ -33,6 +33,9 @@ struct Bind<'p> {
     /// The type parameters bound below function pointer binders, with
     /// their depth: their values move out of those binders once bound.
     below: Vec<(usize, u32)>,
+    /// The const parameters that are lengths of the goal's arrays, which
+    /// become types once bound ([`Bind::lift`]).
+    lengths: Vec<(usize, u64)>,
 }
 
 impl Bind<'_> {
@@ -162,10 +165,28 @@ impl Bind<'_> {
                 }
                 (TyKind::Pointer { pointee: x, .. }, TyKind::Pointer { pointee: y, .. })
                 | (TyKind::Slice(x), TyKind::Slice(y))
-                | (TyKind::Array { elem: x, .. }, TyKind::Array { elem: y, .. })
-                | (TyKind::ArrayN { elem: x, .. }, TyKind::Array { elem: y, .. })
-                | (TyKind::ArrayN { elem: x, .. }, TyKind::ArrayN { elem: y, .. }) => {
+                | (TyKind::Array { elem: x, .. }, TyKind::Array { elem: y, .. }) => {
                     pairs.push((x, y, depth))
+                }
+                (TyKind::ArrayN { elem: x, len: m }, TyKind::ArrayN { elem: y, len: n }) => {
+                    pairs.push((x, y, depth));
+                    pairs.push((m, n, depth));
+                }
+                (
+                    TyKind::ArrayN { elem: x, len },
+                    TyKind::Array {
+                        elem: y,
+                        len_lo,
+                        len_hi,
+                    },
+                ) => {
+                    pairs.push((x, y, depth));
+                    if let TyKind::ConstParam { def, index, .. } = types.kind(len)
+                        && self.params.contains(&def)
+                    {
+                        let value = u64::from(len_lo) | u64::from(len_hi) << 32;
+                        self.lengths.push((index as usize, value));
+                    }
                 }
                 _ => {}
             }
@@ -174,8 +195,14 @@ impl Bind<'_> {
 
     /// Moves the values bound below function pointer binders out of
     /// them; one naming a region of its own pointer (`for<'x> fn(&'x
-    /// u8)` against `fn(T)`) binds nothing.
+    /// u8)` against `fn(T)`) binds nothing. The lengths bind their
+    /// parameters.
     fn lift(&mut self, types: &mut Types) {
+        for (at, value) in std::mem::take(&mut self.lengths) {
+            if self.types.get(at) == Some(&NONE) {
+                self.types[at] = types.const_value(super::ty::USIZE, u128::from(value));
+            }
+        }
         for (at, depth) in std::mem::take(&mut self.below) {
             let t = self.types[at];
             self.types[at] = match types.binds_within(t, depth) {
@@ -310,6 +337,7 @@ impl Typed {
             regions: vec![None; count as usize],
             eqs: None,
             below: Vec::new(),
+            lengths: Vec::new(),
         };
         for round in [types_first, !types_first] {
             if round {
@@ -349,6 +377,7 @@ impl Typed {
             regions: Vec::new(),
             eqs: None,
             below: Vec::new(),
+            lengths: Vec::new(),
         };
         let templates: Vec<TyId> = self.types.list(tref.targs).to_vec();
         for (&t, &g) in templates.iter().zip(goal) {
@@ -761,6 +790,7 @@ impl Typed {
             regions: Vec::new(),
             eqs: self.region_eqs.as_ref().map(|_| Vec::new()),
             below: Vec::new(),
+            lengths: Vec::new(),
         };
         for (&t, &g) in self.types.list(tref.args).iter().zip(self.types.list(args)) {
             bind.region(Region::from_raw(t), Region::from_raw(g), 0);
@@ -1078,6 +1108,7 @@ impl Types {
             regions: Vec::new(),
             eqs: None,
             below: Vec::new(),
+            lengths: Vec::new(),
         };
         for (&own, &given) in self.list(params).iter().zip(given) {
             if given != NONE {
@@ -1110,6 +1141,7 @@ pub(super) fn bind_kept(
         regions: Vec::new(),
         eqs: None,
         below: Vec::new(),
+        lengths: Vec::new(),
     };
     bind.parts(types, template, actual);
     bind.lift(types);
