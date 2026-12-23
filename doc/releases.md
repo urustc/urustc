@@ -35,7 +35,7 @@ bin/urc -O3 hello.cpp -o hello
 ```
 
 `bin/cppgm` is an alias of `bin/urc`. `bin/urustc` runs the Rust frontend,
-which is in development. The eight stage tools and `install-wasm-headers` are alongside them. The LowIR C interface is in
+which is in development. `urc` starts it for a `.rs` file or after `-x rust`. The eight stage tools and `install-wasm-headers` are alongside them. The LowIR C interface is in
 `include/lowir_interface.h`. Link with the static `lib/liburc_c_api.a` or
 the shared library (`.so` on Linux, `.dylib` on macOS). For a program next
 to the `lib/` directory, pass `-Llib -lurc_c_api` and add

@@ -81,6 +81,8 @@ pub mod pptoken_scaffold_cpp;
 pub mod preproc_cpp;
 #[path = "scaffolds/preproc.rs"]
 pub mod preproc_scaffold_cpp;
+#[path = "driver/rust_command.rs"]
+mod rust_command;
 #[path = "scaffolds/common.rs"]
 pub(crate) mod scaffold_common;
 pub mod test_runner;

@@ -1529,6 +1529,7 @@ pub fn run_cppgm(
         cout.insert_bytes(b"\n");
         cout.insert_bytes(
             br#"this compiler's flags:
+  -x rust, <file>.rs  run urustc, with rustc's options and -O0 to -O3
   -E -P              write preprocessed source without line markers
   -S -emit-lowir      write the LowIR that -c compiles, after the LowIR optimizer
                       (default output: <input>.lowir)
@@ -1561,6 +1562,7 @@ pub fn main(
 ) -> i32 {
     let result = (|| {
         let args = collect_args(argv)?;
+        crate::cpp::rust_command::run(&args)?;
         run_cppgm(&args, cin, cout, cerr)
     })();
     match result {
