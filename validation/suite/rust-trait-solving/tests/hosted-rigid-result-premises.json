@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-rigid-result-premises/main.rs",
+  "source_sha256": "75727a513a84162fcc2efb02000c9bcc594a7996e2f1dccbf5f348a50c096ce0",
+  "stdout": "#| chapter 4, chapter 5 .. end |#\n=| end, end .. end |=\n*! chapter 9, chapter 10 .. end !*\n"
+}

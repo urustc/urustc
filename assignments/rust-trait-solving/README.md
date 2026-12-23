@@ -492,6 +492,11 @@ the parameter (`tests/spec/projections/normalized-premises/`). A bound's
 supertrait may declare the name, wherever the
 [traits stand in the source](../../validation/suite/rust-trait-solving/tests/spec/hosted-supertrait-item-before-declaration/main.rs).
 
+An equality decides one application. With `T: IntoPage` and
+`<T::Page as Page>::Last: IntoPage<Page = End>`, `T::Page` stays a
+[type of its own](../../validation/suite/rust-trait-solving/tests/spec/hosted-rigid-result-premises/main.rs):
+a premise about it does not hold for a struct that contains it.
+
 Qualified local projections may contain inference holes in Self and the trait's
 type or const arguments. A unique header can refine those inputs while its own
 premises remain pending, and its associated result shape can supply later type

@@ -553,7 +553,19 @@ impl super::Typed {
         let types = &self.types;
         let mut at = l;
         while let TyKind::Projection { def, targs, .. } = types.kind(at) {
-            if env.iter().any(|a| a.def == def) {
+            // (An equality about another application says nothing of this
+            // one: `<T::Dim as Dimension>::Pattern: IntoDimension<Dim =
+            // T::Dim>` gives `<T as IntoDimension>::Dim` no value.)
+            let own = types.list(targs);
+            let decided = |a: &TraitRef| {
+                a.def == def
+                    && (types.list(a.targs).split_last()).is_some_and(|(_, inputs)| {
+                        inputs.len() == own.len()
+                            && (inputs.iter().zip(own))
+                                .all(|(&x, &y)| super::assoc::same_erased(types, x, y))
+                    })
+            };
+            if env.iter().any(decided) {
                 return false;
             }
             match types.list(targs).first() {
