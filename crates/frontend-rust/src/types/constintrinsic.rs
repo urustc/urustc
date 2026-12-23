@@ -1,0 +1,835 @@
+//! Declared intrinsics on the typer's constant machine (PA32): a source
+//! core's `#[rustc_intrinsic]` functions a constant evaluation calls
+//! (`uN::BITS`' `Self::MAX.count_ones()` reaches `ctpop`).
+//!
+//! The reference executes a fixed set natively over the call's type
+//! arguments (under the caller's environment, [`super::consttype`]),
+//! whether or not the declaration has a fallback body
+//! (probes `student.tests/pa32/loop177/machine/`):
+//!
+//! - bit counts `ctpop`, `ctlz`, `cttz` (the type's width for zero) and
+//!   `ctlz_nonzero`/`cttz_nonzero` (zero is the fault "a nonzero bit
+//!   count was executed on zero"); a non-integer operand is the fault
+//!   "source bit count execution requires a closed integer type";
+//!   `bswap`, `bitreverse`;
+//! - `add`/`sub`/`mul_with_overflow` (the wrapped value and the flag),
+//!   `wrapping_*`, `saturating_add`/`_sub`;
+//! - `unchecked_add`/`_sub`/`_mul`/`_div`/`_rem` with the operators'
+//!   faults (`MIN % -1` is the signed division fault, `MIN / -1` an
+//!   overflow); `exact_div` takes the remainder first (its faults), then
+//!   a nonzero remainder is "`exact_div` requires a zero remainder";
+//!   `unchecked_shl`/`_shr` with the shift fault for an amount at or past
+//!   the width (or negative);
+//! - `ub_checks()` and `overflow_checks()` are true,
+//!   `is_val_statically_known(_)` false (core's `checked_ilog`, rustc's
+//!   CTFE too); `assume(false)` is
+//!   the fault "`assume` was executed with a false condition";
+//! - `const_eval_select(args, called_in_const, _)` calls the compile-time
+//!   function on the tuple's elements
+//!   ([`super::constframe`]'s `call_value`);
+//! - `size_of`/`align_of` by the constant layouts
+//!   ([`super::constlayout`]); `offset_of::<T>(variant, field)` the
+//!   field's offset in them (a field past the variant's is the fault
+//!   "source offset_of field ordinal is out of bounds");
+//! - `transmute`/`transmute_unchecked` through a byte image of equal
+//!   sizes (else "source transmute requires equal source and destination
+//!   sizes" at a checked call, the fault "constant reinterpretation
+//!   requires equal source and destination sizes" for an unchecked one);
+//!   an invalid read is a fault ("constant union scalar read has invalid
+//!   bool representation", ...);
+//! - `assert_inhabited::<T>()` (an uninhabited `T` is the fault
+//!   "attempted to instantiate an uninhabited type"),
+//!   `assert_zero_valid::<T>()` and `assert_mem_uninitialized_valid`
+//!   by rustc's lax rule ([`super::constlayout`]'s `init_valid`; an
+//!   invalid `T` is the fault "source intrinsic constant execution is not
+//!   implemented", the reference's for `&u8` and `Void`; the reference
+//!   accepts only scalars and their products, rustc also pointers and
+//!   enums with a zero discriminant, PA32 probes `loop177/memory`);
+//! - `write_bytes::<T>(dst, byte, count)` through a pointer into the
+//!   machine's storage ([`super::constmem`]);
+//! - `simd_splat::<V, T>(value)`: the vector of `V`'s lanes each
+//!   `value` (stdarch's `Simd::<T, N>::ZERO`);
+//! - the `f32`/`f64` kernels of core's `const fn` float methods (PA36:
+//!   `abs`, `copysign`, `min` and `max` since Rust 1.85, the rounding
+//!   methods since 1.90, `mul_add` since 1.94), [`float_kernel`]'s,
+//!   shared with lowering's constant machine.
+//!
+//! Any other declared intrinsic (`rotate_left`, `black_box`, ..., also
+//! those whose fallback body core writes) is the fault "source intrinsic
+//! constant execution is not implemented". Faults are placed at the root
+//! of the body executing the call, as the machine's own are.
+
+use super::constlayout::{
+    DANGLING, INVALID_BOOL, INVALID_CHAR, INVALID_DISCR, Image, LErr, NICHE_PROFILE, PATTERN_RANGE,
+    SYMBOLIC, UNINIT,
+};
+use super::consttype::MTy;
+use super::discr::{
+    EResult, Eval, NOT_CONSTANT, SHIFT, Stop, Value, fits, int_arith, mask, signed,
+};
+use super::ty::List;
+use crate::literal::{FloatTy, IntTy};
+use crate::syntax::{BinOp, NodeId};
+
+pub(super) const NOT_IMPLEMENTED: &str = "source intrinsic constant execution is not implemented";
+pub(super) const NONZERO: &str = "a nonzero bit count was executed on zero";
+pub(super) const CLOSED_INT: &str = "source bit count execution requires a closed integer type";
+pub(super) const EXACT: &str = "`exact_div` requires a zero remainder";
+pub(super) const ASSUME: &str = "`assume` was executed with a false condition";
+/// `assert_inhabited` of an uninhabited type.
+pub(super) const UNINHABITED: &str = "attempted to instantiate an uninhabited type";
+/// A field ordinal past its variant's (`offset_of::<T>(variant, field)`).
+pub(super) const FIELD_BOUNDS: &str = "source offset_of field ordinal is out of bounds";
+const TRANSMUTE_SIZES: &str = "source transmute requires equal source and destination sizes";
+/// An unchecked reinterpretation between sizes, a fault.
+const REINTERPRET: &str = "constant reinterpretation requires equal source and destination sizes";
+/// The most bytes a transmuted value may have.
+const MAX_BYTES: u64 = 1 << 16;
+
+/// Whether `message` is one of the intrinsics' faults (placed at the
+/// executing body's root).
+pub(super) fn is_fault(message: &str) -> bool {
+    matches!(
+        message,
+        NOT_IMPLEMENTED
+            | NONZERO
+            | CLOSED_INT
+            | EXACT
+            | ASSUME
+            | UNINHABITED
+            | FIELD_BOUNDS
+            | REINTERPRET
+            | UNINIT
+            | INVALID_BOOL
+            | INVALID_CHAR
+            | INVALID_DISCR
+            | PATTERN_RANGE
+            | DANGLING
+            | SYMBOLIC
+            | super::constmem::EXPIRED
+            | super::constmem::SHARED_UNALIGNED
+            | super::constmem::MUTABLE_UNALIGNED
+    )
+}
+
+impl Eval<'_, '_> {
+    /// The value of a call of declared intrinsic `def` with type
+    /// arguments `targs`, or `None` when `def` is not one. A provider's
+    /// `const_eval_select` is one too, bodiless or written with a fallback
+    /// body, as in a template ([`Eval::imported_eval_select`]; PA31 review:
+    /// a client's direct call ran the fallback's template).
+    pub(super) fn call_intrinsic(
+        &self,
+        file: u32,
+        node: NodeId,
+        def: u32,
+        targs: List,
+        args: &[NodeId],
+        depth: u32,
+    ) -> Option<EResult<Value>> {
+        if !self.declared_intrinsic(def) && !self.imported_eval_select(def) {
+            return None;
+        }
+        Some(self.run_intrinsic(file, node, def, targs, args, depth))
+    }
+
+    /// Whether `def` is a source core's declared intrinsic, memoized per
+    /// evaluation.
+    pub(super) fn declared_intrinsic(&self, def: u32) -> bool {
+        let k = self.cx.k;
+        if !k.no_core || k.defs[def as usize].kind != crate::names::DefKind::Function {
+            return false;
+        }
+        // An imported core's (PA46), as its provider declared it.
+        if k.imported.contains(def) {
+            return self.imported_intrinsic(def);
+        }
+        if let Some(&known) = self.machine.borrow().intrinsics.get(&def) {
+            return known;
+        }
+        let declared = crate::sysroot::intrinsics::is_declared(k, def, |name| {
+            self.cx.has_attr_word(def, name)
+        });
+        self.machine.borrow_mut().intrinsics.insert(def, declared);
+        declared
+    }
+
+    /// The elements of `const_eval_select`'s argument tuple value `tuple`.
+    pub(super) fn select_elements(&self, tuple: Value) -> Option<Vec<Value>> {
+        match tuple {
+            Value::Tuple(first, len) => Some((first..first + len).map(|at| self.get(at)).collect()),
+            Value::Unit => Some(Vec::new()),
+            _ => None,
+        }
+    }
+
+    /// Whether imported `def` is a declared intrinsic of its provider.
+    fn imported_intrinsic(&self, def: u32) -> bool {
+        matches!(
+            self.cx.k.imported.decl(def),
+            Some((_, crate::metadata::Decl::Function { intrinsic, fallback_intrinsic, .. }))
+                if intrinsic || fallback_intrinsic
+        )
+    }
+
+    /// Whether imported function `def` is its provider's declared
+    /// `const_eval_select`, bodiless or written with a fallback body
+    /// (PA31): a call runs the compile-time function, never the
+    /// template of the fallback.
+    pub(super) fn imported_eval_select(&self, def: u32) -> bool {
+        let k = self.cx.k;
+        k.name(k.defs[def as usize].name) == "const_eval_select" && self.imported_intrinsic(def)
+    }
+
+    fn run_intrinsic(
+        &self,
+        file: u32,
+        node: NodeId,
+        def: u32,
+        targs: List,
+        args: &[NodeId],
+        depth: u32,
+    ) -> EResult<Value> {
+        let mut values = Vec::with_capacity(args.len());
+        for &arg in args {
+            values.push(self.expr(file, arg, depth)?);
+        }
+        self.intrinsic_value((file, node), def, targs, &values, depth)
+    }
+
+    /// Declared intrinsic `def` of type arguments `targs`, under the
+    /// caller's environment, on evaluated arguments `values`.
+    pub(super) fn intrinsic_value(
+        &self,
+        (file, node): (u32, NodeId),
+        def: u32,
+        targs: List,
+        values: &[Value],
+        depth: u32,
+    ) -> EResult<Value> {
+        let cx = self.cx;
+        let targs: Vec<MTy> = (cx.out.types.list(targs).iter())
+            .map(|&t| self.here(t))
+            .collect();
+        self.step()?;
+        let name = cx.k.name(cx.k.defs[def as usize].name);
+        let fault = |message: &'static str| Err(self.error(file, node, message));
+        match (name, values) {
+            ("ctpop" | "ctlz" | "cttz" | "ctlz_nonzero" | "cttz_nonzero", &[v]) => {
+                let Value::Int(bits, int) = v else {
+                    return fault(CLOSED_INT);
+                };
+                let width = int.bits();
+                let bits = bits & mask(int);
+                let count = match name {
+                    "ctpop" => bits.count_ones(),
+                    _ if bits == 0 && name.ends_with("_nonzero") => return fault(NONZERO),
+                    _ if bits == 0 => width,
+                    "ctlz" | "ctlz_nonzero" => bits.leading_zeros() - (128 - width),
+                    _ => bits.trailing_zeros(),
+                };
+                Ok(Value::Int(u128::from(count), IntTy::U32))
+            }
+            ("bswap" | "bitreverse", &[Value::Int(bits, int)]) => {
+                let shift = 128 - int.bits();
+                let bits = bits & mask(int);
+                let out = if name == "bswap" {
+                    bits.swap_bytes()
+                } else {
+                    bits.reverse_bits()
+                };
+                Ok(Value::Int(out >> shift, int))
+            }
+            (
+                "add_with_overflow" | "sub_with_overflow" | "mul_with_overflow",
+                &[Value::Int(a, int), Value::Int(b, _)],
+            ) => {
+                let (bits, overflow) = overflowing(op_of(name), a, b, int);
+                let first = self.push_all(&[Value::Int(bits, int), Value::Bool(overflow)]);
+                Ok(Value::Tuple(first, 2))
+            }
+            (
+                "wrapping_add" | "wrapping_sub" | "wrapping_mul",
+                &[Value::Int(a, int), Value::Int(b, _)],
+            ) => Ok(Value::Int(overflowing(op_of(name), a, b, int).0, int)),
+            ("saturating_add" | "saturating_sub", &[Value::Int(a, int), Value::Int(b, _)]) => {
+                let op = op_of(name);
+                let (bits, overflow) = overflowing(op, a, b, int);
+                Ok(Value::Int(
+                    if overflow {
+                        saturated(op, b, int)
+                    } else {
+                        bits
+                    },
+                    int,
+                ))
+            }
+            (
+                "unchecked_add" | "unchecked_sub" | "unchecked_mul" | "unchecked_div"
+                | "unchecked_rem",
+                &[Value::Int(a, int), Value::Int(b, _)],
+            ) => int_arith(op_of(name), a, b, int)
+                .map(|bits| Value::Int(bits, int))
+                .or_else(fault),
+            ("exact_div", &[Value::Int(a, int), Value::Int(b, _)]) => {
+                let rem =
+                    int_arith(BinOp::Rem, a, b, int).map_err(|m| self.error(file, node, m))?;
+                if rem != 0 {
+                    return fault(EXACT);
+                }
+                int_arith(BinOp::Div, a, b, int)
+                    .map(|bits| Value::Int(bits, int))
+                    .or_else(fault)
+            }
+            ("unchecked_shl" | "unchecked_shr", &[Value::Int(a, int), Value::Int(amount, by)]) => {
+                let amount = if by.is_signed() {
+                    signed(amount, by)
+                } else {
+                    (amount & mask(by)) as i128
+                };
+                if amount < 0 || amount >= i128::from(int.bits()) {
+                    return fault(SHIFT);
+                }
+                let amount = amount as u32;
+                let bits = match (name, int.is_signed()) {
+                    ("unchecked_shl", _) => a << amount,
+                    (_, true) => (signed(a, int) >> amount) as u128,
+                    (_, false) => (a & mask(int)) >> amount,
+                };
+                Ok(Value::Int(bits & mask(int), int))
+            }
+            ("ub_checks" | "overflow_checks", []) => Ok(Value::Bool(true)),
+            // rustc's compile-time evaluation knows no value statically.
+            ("is_val_statically_known", &[_]) => Ok(Value::Bool(false)),
+            // The compile-time function on the tuple's elements.
+            ("const_eval_select", &[tuple, Value::Fn(in_const), _]) => {
+                let Some(elements) = self.select_elements(tuple) else {
+                    return Err(self.error(file, node, NOT_CONSTANT));
+                };
+                self.call_value(file, node, in_const, &elements, depth)
+            }
+            ("assume", &[Value::Bool(holds)]) => match holds {
+                true => Ok(Value::Unit),
+                false => fault(ASSUME),
+            },
+            ("size_of" | "align_of", []) if targs.len() == 1 => match self.layout(targs[0], 0) {
+                Ok(lay) => Ok(Value::Int(
+                    u128::from(if name == "size_of" {
+                        lay.size
+                    } else {
+                        lay.align
+                    }),
+                    IntTy::Usize,
+                )),
+                Err(error) => Err(self.layout_error(file, node, error, false)),
+            },
+            // `builtin # offset_of`'s step called directly.
+            ("offset_of", &[Value::Int(variant, _), Value::Int(field, _)]) if targs.len() == 1 => {
+                let (Ok(variant), Ok(field)) = (u32::try_from(variant), u32::try_from(field))
+                else {
+                    return fault(FIELD_BOUNDS);
+                };
+                match self.field_offset(targs[0], variant, field) {
+                    Ok(offset) => Ok(Value::Int(u128::from(offset), IntTy::Usize)),
+                    Err(error) => Err(self.layout_error(file, node, error, false)),
+                }
+            }
+            ("transmute" | "transmute_unchecked", &[v]) if targs.len() == 2 => {
+                self.transmute(file, node, name == "transmute", (targs[0], targs[1]), v)
+            }
+            ("ptr_metadata", &[v]) if targs.len() == 2 => self
+                .ptr_metadata(targs[0], v)
+                .map_or_else(|| fault(NOT_CONSTANT), Ok),
+            ("aggregate_raw_ptr", &[data, _]) if targs.len() == 3 => self
+                .aggregate_thin((targs[1], targs[0]), data)
+                .map_or_else(|| fault(NOT_IMPLEMENTED), Ok),
+            ("assert_inhabited", []) if targs.len() == 1 => match self.inhabited(targs[0], 0) {
+                Ok(true) => Ok(Value::Unit),
+                Ok(false) => fault(UNINHABITED),
+                Err(error) => Err(self.layout_error(file, node, error, false)),
+            },
+            ("assert_zero_valid" | "assert_mem_uninitialized_valid", []) if targs.len() == 1 => {
+                let fill = u8::from(name != "assert_zero_valid");
+                let valid = self
+                    .inhabited(targs[0], 0)
+                    .and_then(|inhabited| match inhabited {
+                        true => self.init_valid(targs[0], fill, 0),
+                        false => Ok(false),
+                    });
+                match valid {
+                    Ok(true) => Ok(Value::Unit),
+                    Ok(false) => fault(NOT_IMPLEMENTED),
+                    Err(error) => Err(self.layout_error(file, node, error, false)),
+                }
+            }
+            ("write_bytes", &[dst, Value::Int(byte, _), Value::Int(count, _)])
+                if targs.len() == 1 =>
+            {
+                let count =
+                    u64::try_from(count).map_err(|_| self.error(file, node, NOT_CONSTANT))?;
+                self.write_bytes(file, node, (dst, targs[0]), byte as u8, count)
+            }
+            // `mem::replace`'s read and write (PA46).
+            ("read_via_copy", &[v]) if targs.len() == 1 => match v {
+                Value::Mut(p) => self
+                    .load(file, node, p, targs[0])
+                    .and_then(|v| self.owned(file, node, v)),
+                Value::Ref(at) => Ok(self.get(at)),
+                _ => fault(NOT_IMPLEMENTED),
+            },
+            ("write_via_move", &[Value::Mut(p), v]) if targs.len() == 1 => {
+                let place = self.pointee(file, node, p)?;
+                self.store_place(file, node, place, targs[0], v)?;
+                Ok(Value::Unit)
+            }
+            ("simd_splat", &[v]) if targs.len() == 2 => self
+                .simd_splat(targs[0], v)
+                .map_or_else(|| fault(NOT_CONSTANT), Ok),
+            // core's `const fn` float methods (PA36).
+            (_, &[Value::Float(_, float @ (FloatTy::F32 | FloatTy::F64)), ..]) => {
+                let wide = float == FloatTy::F64;
+                let bits = values.iter().map(|v| match *v {
+                    Value::Float(x, f) if f == float && wide => Some(u128::from(x.to_bits())),
+                    Value::Float(x, f) if f == float => Some(u128::from((x as f32).to_bits())),
+                    _ => None,
+                });
+                match bits
+                    .collect::<Option<Vec<u128>>>()
+                    .and_then(|args| float_kernel(name, wide, &args))
+                {
+                    Some(r) if wide => Ok(Value::Float(f64::from_bits(r as u64), float)),
+                    Some(r) => Ok(Value::Float(f64::from(f32::from_bits(r as u32)), float)),
+                    None => fault(NOT_IMPLEMENTED),
+                }
+            }
+            _ => fault(NOT_IMPLEMENTED),
+        }
+    }
+
+    /// `builtin # offset_of` expression `node`: its steps' field offsets
+    /// in the constant layouts ([`super::offsetof`]), summed.
+    pub(super) fn offset_of(&self, file: u32, node: NodeId) -> EResult<Value> {
+        let types = &self.cx.out.types;
+        let mut total = 0u64;
+        for &(_, fact) in self.cx.facts_at(file, node) {
+            let super::Fact::OffsetStep {
+                callee,
+                variant,
+                field,
+            } = fact
+            else {
+                continue;
+            };
+            let super::ty::TyKind::FnItem { targs, .. } = types.kind(callee) else {
+                return Err(self.error(file, node, NOT_CONSTANT));
+            };
+            let &[container] = types.list(targs) else {
+                return Err(self.error(file, node, NOT_CONSTANT));
+            };
+            self.step()?;
+            let offset = self
+                .field_offset(self.here(container), variant, field)
+                .map_err(|e| self.layout_error(file, node, e, false))?;
+            total = total
+                .checked_add(offset)
+                .ok_or_else(|| self.error(file, node, NOT_CONSTANT))?;
+        }
+        Ok(Value::Int(u128::from(total), IntTy::Usize))
+    }
+
+    /// `transmute::<src, dst>(value)`: `value`'s image of `src`'s
+    /// constant layout read as `dst` ([`super::constlayout`]).
+    fn transmute(
+        &self,
+        file: u32,
+        node: NodeId,
+        checked: bool,
+        (src, dst): (MTy, MTy),
+        value: Value,
+    ) -> EResult<Value> {
+        if let Some(value) = self.pointer_transmute((src, dst), value) {
+            return Ok(value);
+        }
+        // A checked transmute's layouts are its typing's (their errors
+        // at the call).
+        let fail = |error: LErr| Err(self.layout_error(file, node, error, checked));
+        let (from, to) = match (self.layout(src, 0), self.layout(dst, 0)) {
+            (Ok(from), Ok(to)) => (from.size, to.size),
+            (Err(error), _) | (_, Err(error)) => return fail(error),
+        };
+        if from != to {
+            return fail(LErr::Fail(if checked {
+                TRANSMUTE_SIZES
+            } else {
+                REINTERPRET
+            }));
+        }
+        if from > MAX_BYTES {
+            return fail(LErr::Fail(NOT_CONSTANT));
+        }
+        let mut image = Image::new(from);
+        if let Err(error) = self.encode(value, src, &mut image, 0, 0) {
+            return fail(error);
+        }
+        self.decode(dst, &image, 0, 0).or_else(fail)
+    }
+
+    /// `ptr_metadata::<P, M>(ptr)` (core's `ptr::metadata`) of a pointer
+    /// to `pointee`: a slice's or string's length, `()` for a thin
+    /// pointee; `None` for another (an object's vtable) or a referent
+    /// this machine does not hold.
+    fn ptr_metadata(&self, pointee: MTy, value: Value) -> Option<Value> {
+        let m = self.resolve(pointee)?;
+        let types = &self.cx.out.types;
+        if !matches!(types.kind(m.ty), super::ty::TyKind::Slice(_)) && m.ty != super::ty::STR {
+            return self
+                .is_thin(m)
+                .then(|| Value::Tuple(self.push(Value::Unit), 0));
+        }
+        let Value::Ref(at) = value else {
+            return None;
+        };
+        match self.get(at) {
+            Value::Str(_, len) | Value::Array(_, len) => {
+                Some(Value::Int(u128::from(len), IntTy::Usize))
+            }
+            Value::Repeat(_, count) => Some(Value::Int(u128::from(count), IntTy::Usize)),
+            _ => None,
+        }
+    }
+
+    /// `aggregate_raw_ptr::<P, D, M>(data, meta)` (core's
+    /// `ptr::from_raw_parts`) for a thin `P`, of data pointer type `src`:
+    /// the data pointer, opaque as it was (`ptr::null_mut()`'s address;
+    /// the constant machine computes addresses, [`Value::Ptr`]) or the
+    /// same referent for the same closed pointee. `None` for a wide
+    /// pointer or another pointee.
+    fn aggregate_thin(&self, (src, dst): (MTy, MTy), data: Value) -> Option<Value> {
+        let m = self.resolve(dst)?;
+        let super::ty::TyKind::Pointer { pointee, .. } = self.cx.out.types.kind(m.ty) else {
+            return None;
+        };
+        if !self.is_thin(MTy {
+            ty: pointee,
+            env: m.env,
+        }) {
+            return None;
+        }
+        match data {
+            Value::Ptr | Value::Address(_) => Some(data),
+            _ => self.pointer_transmute((src, dst), data),
+        }
+    }
+
+    /// A reference or raw pointer reinterpreted as another to a referent
+    /// this machine holds as a value, without its byte image: the same
+    /// value for the same closed pointee, a string's bytes as a `[u8]`
+    /// slice and back (core's `str::as_bytes`, `from_utf8_unchecked`);
+    /// `None` for another.
+    fn pointer_transmute(&self, (src, dst): (MTy, MTy), value: Value) -> Option<Value> {
+        use super::ty::TyKind;
+        let Value::Ref(at) = value else {
+            return None;
+        };
+        let types = &self.cx.out.types;
+        let pointee = |m: MTy| match types.kind(self.resolve(m)?.ty) {
+            TyKind::Reference { referent: ty, .. } | TyKind::Pointer { pointee: ty, .. } => self
+                .resolve(MTy {
+                    ty,
+                    env: self.resolve(m)?.env,
+                }),
+            _ => None,
+        };
+        let (from, to) = (pointee(src)?, pointee(dst)?);
+        if from.ty == to.ty && !types.has_params(from.ty) {
+            return Some(value);
+        }
+        if let Some(&other) = self.arena.borrow().reinterpreted.get(&at) {
+            return Some(Value::Ref(other));
+        }
+        let bytes = |m: MTy| match types.kind(m.ty) {
+            TyKind::Slice(elem) => self
+                .resolve(MTy {
+                    ty: elem,
+                    env: m.env,
+                })
+                .is_some_and(|e| e.ty == super::ty::U8),
+            _ => false,
+        };
+        let referent = match self.get(at) {
+            Value::Str(start, len) if from.ty == super::ty::STR && bytes(to) => {
+                let data: Vec<Value> = {
+                    let arena = self.arena.borrow();
+                    arena.bytes[start as usize..(start + len) as usize]
+                        .iter()
+                        .map(|&b| Value::Int(u128::from(b), IntTy::U8))
+                        .collect()
+                };
+                Value::Array(self.push_all(&data), len)
+            }
+            Value::Array(first, len) if bytes(from) && to.ty == super::ty::STR => {
+                let data = (first..first + len).map(|i| match self.get(i) {
+                    Value::Int(b, _) => Some(b as u8),
+                    _ => None,
+                });
+                let data: Vec<u8> = data.collect::<Option<_>>()?;
+                let mut arena = self.arena.borrow_mut();
+                let start = arena.bytes.len() as u32;
+                arena.bytes.extend_from_slice(&data);
+                Value::Str(start, len)
+            }
+            _ => return None,
+        };
+        let other = self.push(referent);
+        self.arena.borrow_mut().reinterpreted.insert(at, other);
+        Some(Value::Ref(other))
+    }
+
+    /// `simd_splat::<vector, _>(value)`: a vector whose lanes are each
+    /// `value`; `None` for a type that is not a `repr(simd)` struct of an
+    /// array.
+    fn simd_splat(&self, vector: MTy, value: Value) -> Option<Value> {
+        let types = &self.cx.out.types;
+        let m = self.resolve(vector)?;
+        let super::ty::TyKind::Adt { def, targs, .. } = types.kind(m.ty) else {
+            return None;
+        };
+        let adts = &self.cx.out.records;
+        let adt = adts.adts[self.adt_index(def).ok()? as usize];
+        let variant = adts.variants[adt.first as usize];
+        if !adt.repr.simd || adt.is_enum || variant.count != 1 {
+            return None;
+        }
+        let mark = self.env_mark();
+        let env = self.push_env(targs, m.env);
+        let lanes = self
+            .resolve(MTy {
+                ty: adts.fields[variant.first as usize].ty,
+                env,
+            })
+            .and_then(|field| self.array_lanes(field));
+        self.env_release(mark);
+        let element = self.push(value);
+        Some(Value::Adt(
+            adt.first,
+            self.push(Value::Repeat(element, lanes?)),
+        ))
+    }
+
+    /// A layout's or an image's failure: the solver's stop, a layout
+    /// profile's at the crate root (outside a checked transmute's
+    /// typing), any other at the call (a fault moves to its body's root).
+    pub(super) fn layout_error(&self, file: u32, node: NodeId, error: LErr, at_call: bool) -> Stop {
+        match error {
+            LErr::Stop(stop) => stop,
+            LErr::Fail(NICHE_PROFILE) if !at_call => {
+                Stop::Fail(super::TypeError::new(0, 0, NICHE_PROFILE))
+            }
+            LErr::Fail(message) => self.error(file, node, message),
+        }
+    }
+}
+
+/// The binary operator of an arithmetic intrinsic.
+/// Float intrinsic `name` (`floorf64`, `round_ties_even_f32`, `fabs`, ...)
+/// over `f64` (`wide`) or `f32` argument bits `args`: the result's bits as
+/// rustc's interpreter computes them (PA36), or `None` for another
+/// intrinsic. The rounding kernels and the fused `fma` are exact, a NaN
+/// result is the preferred quiet NaN (`adjust_nan`), `fabs` and
+/// `copysign` are bitwise, and `minimum_number_nsz`/`maximum_number_nsz`
+/// of equal operands (`0.0` and `-0.0`) give the left one.
+pub(crate) fn float_kernel(name: &str, wide: bool, args: &[u128]) -> Option<u128> {
+    let kernel = match name {
+        "fabs" => name,
+        _ => name.strip_suffix(if wide { "f64" } else { "f32" })?,
+    };
+    let kernel = kernel.strip_suffix('_').unwrap_or(kernel);
+    let sign = if wide { 1u128 << 63 } else { 1u128 << 31 };
+    match (kernel, args) {
+        ("fabs", &[x]) => return Some(x & !sign),
+        ("copysign", &[x, y]) => return Some((x & !sign) | (y & sign)),
+        _ => {}
+    }
+    if wide {
+        let a: Vec<f64> = args.iter().map(|&x| f64::from_bits(x as u64)).collect();
+        let r = match (kernel, a.as_slice()) {
+            ("floor", &[x]) => x.floor(),
+            ("ceil", &[x]) => x.ceil(),
+            ("trunc", &[x]) => x.trunc(),
+            ("round", &[x]) => x.round(),
+            ("round_ties_even", &[x]) => x.round_ties_even(),
+            ("fma", &[x, y, z]) => x.mul_add(y, z),
+            ("maximum_number_nsz", &[x, y]) => {
+                if x == y {
+                    x
+                } else {
+                    x.max(y)
+                }
+            }
+            ("minimum_number_nsz", &[x, y]) => {
+                if x == y {
+                    x
+                } else {
+                    x.min(y)
+                }
+            }
+            _ => return None,
+        };
+        Some(u128::from(if r.is_nan() { f64::NAN } else { r }.to_bits()))
+    } else {
+        let a: Vec<f32> = args.iter().map(|&x| f32::from_bits(x as u32)).collect();
+        let r = match (kernel, a.as_slice()) {
+            ("floor", &[x]) => x.floor(),
+            ("ceil", &[x]) => x.ceil(),
+            ("trunc", &[x]) => x.trunc(),
+            ("round", &[x]) => x.round(),
+            ("round_ties_even", &[x]) => x.round_ties_even(),
+            ("fma", &[x, y, z]) => x.mul_add(y, z),
+            ("maximum_number_nsz", &[x, y]) => {
+                if x == y {
+                    x
+                } else {
+                    x.max(y)
+                }
+            }
+            ("minimum_number_nsz", &[x, y]) => {
+                if x == y {
+                    x
+                } else {
+                    x.min(y)
+                }
+            }
+            _ => return None,
+        };
+        // The quiet NaN's bits as a literal: the pinned backend's `-O1`
+        // folds an `f32` constant's `to_bits` to the low word of its
+        // `f64` form (PA37's stage 1: `f32::NAN.to_bits()` is 0).
+        Some(u128::from(if r.is_nan() {
+            super::F32_QUIET_NAN
+        } else {
+            r.to_bits()
+        }))
+    }
+}
+
+fn op_of(name: &str) -> BinOp {
+    let op = name.split('_').find_map(|word| match word {
+        "add" => Some(BinOp::Add),
+        "sub" => Some(BinOp::Sub),
+        "mul" => Some(BinOp::Mul),
+        "div" => Some(BinOp::Div),
+        "rem" => Some(BinOp::Rem),
+        _ => None,
+    });
+    op.expect("an arithmetic intrinsic's name")
+}
+
+/// `a op b` in `int` wrapped to its width, and whether the mathematical
+/// result overflowed it.
+fn overflowing(op: BinOp, a: u128, b: u128, int: IntTy) -> (u128, bool) {
+    let m = mask(int);
+    if int.is_signed() {
+        let (x, y) = (signed(a, int), signed(b, int));
+        let (n, wrapped) = match op {
+            BinOp::Add => x.overflowing_add(y),
+            BinOp::Sub => x.overflowing_sub(y),
+            _ => x.overflowing_mul(y),
+        };
+        (n as u128 & m, wrapped || !fits(n, int))
+    } else {
+        let (a, b) = (a & m, b & m);
+        let (n, wrapped) = match op {
+            BinOp::Add => a.overflowing_add(b),
+            BinOp::Sub => a.overflowing_sub(b),
+            _ => a.overflowing_mul(b),
+        };
+        (n & m, wrapped || n > m)
+    }
+}
+
+/// The bound a saturating `op` with right operand `b` reaches.
+fn saturated(op: BinOp, b: u128, int: IntTy) -> u128 {
+    let m = mask(int);
+    if !int.is_signed() {
+        return if op == BinOp::Add { m } else { 0 };
+    }
+    let (min, max) = (1u128 << (int.bits() - 1), m >> 1);
+    let up = (signed(b, int) > 0) == (op == BinOp::Add);
+    if up { max } else { min }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operators() {
+        assert_eq!(op_of("add_with_overflow"), BinOp::Add);
+        assert_eq!(op_of("wrapping_sub"), BinOp::Sub);
+        assert_eq!(op_of("unchecked_rem"), BinOp::Rem);
+        assert_eq!(op_of("mul_with_overflow"), BinOp::Mul);
+    }
+
+    #[test]
+    fn overflowing_arithmetic() {
+        assert_eq!(overflowing(BinOp::Add, 250, 10, IntTy::U8), (4, true));
+        assert_eq!(overflowing(BinOp::Sub, 1, 2, IntTy::U8), (255, true));
+        assert_eq!(overflowing(BinOp::Mul, 0x80, 0xff, IntTy::I8), (0x80, true));
+        assert_eq!(overflowing(BinOp::Add, 0x7f, 1, IntTy::I8), (0x80, true));
+        assert_eq!(overflowing(BinOp::Add, 1, 2, IntTy::U128), (3, false));
+        assert_eq!(
+            overflowing(BinOp::Add, u128::MAX, 1, IntTy::U128),
+            (0, true)
+        );
+        assert_eq!(saturated(BinOp::Add, 0x9c, IntTy::I8), 0x80);
+        assert_eq!(saturated(BinOp::Sub, 0x9c, IntTy::I8), 0x7f);
+        assert_eq!(saturated(BinOp::Sub, 10, IntTy::U8), 0);
+    }
+
+    /// rustc's interpreter rules (PA36 probes `const-float/*`).
+    #[test]
+    fn float_kernels() {
+        let d = |x: f64| u128::from(x.to_bits());
+        let f = |x: f32| u128::from(x.to_bits());
+        assert_eq!(float_kernel("floorf64", true, &[d(-2.5)]), Some(d(-3.0)));
+        assert_eq!(
+            float_kernel("round_ties_even_f64", true, &[d(2.5)]),
+            Some(d(2.0))
+        );
+        assert_eq!(float_kernel("roundf32", false, &[f(-2.5)]), Some(f(-3.0)));
+        assert_eq!(float_kernel("ceilf64", true, &[d(-0.5)]), Some(d(-0.0)));
+        // Fused: the exact product's low bits survive the add.
+        assert_eq!(
+            float_kernel("fmaf64", true, &[d(0.1), d(10.0), d(-1.0)]),
+            Some(d(5.551115123125783e-17))
+        );
+        // A NaN result is the preferred NaN; `fabs` and `copysign` keep payloads.
+        assert_eq!(
+            float_kernel("truncf64", true, &[0x7ff0_0000_0000_0001]),
+            Some(d(f64::NAN))
+        );
+        assert_eq!(
+            float_kernel("fabs", true, &[0xfff8_0000_0000_0123]),
+            Some(0x7ff8_0000_0000_0123)
+        );
+        assert_eq!(
+            float_kernel("fabs", false, &[0xffc0_0042]),
+            Some(0x7fc0_0042)
+        );
+        assert_eq!(
+            float_kernel("copysignf64", true, &[d(1.0), 0xfff8_0000_0000_0123]),
+            Some(d(-1.0))
+        );
+        // Equal operands give the left one; a NaN operand the other.
+        assert_eq!(
+            float_kernel("maximum_number_nsz_f32", false, &[f(0.0), f(-0.0)]),
+            Some(f(0.0))
+        );
+        assert_eq!(
+            float_kernel("minimum_number_nsz_f64", true, &[d(f64::NAN), d(-1.0)]),
+            Some(d(-1.0))
+        );
+        assert_eq!(float_kernel("floorf32", true, &[d(1.5)]), None);
+        assert_eq!(float_kernel("sqrtf64", true, &[d(4.0)]), None);
+    }
+}

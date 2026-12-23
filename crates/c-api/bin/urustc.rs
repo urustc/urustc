@@ -1,5 +1,37 @@
-//! Compiler driver alias. The Rust frontend is reserved for a future release.
-#![cfg_attr(not(test), no_main)]
+//! The Rust compiler.
 
-#[cfg(not(test))]
-include!("compiler_entry.rs");
+use std::process::ExitCode;
+
+/// The compiler recurses over types, expressions and bodies: its thread
+/// has a stack for the nesting the language allows.
+const STACK: usize = 256 << 20;
+
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[global_allocator]
+static ARENA: urc_host::thread_arena::Arena = urc_host::thread_arena::Arena;
+
+fn main() -> ExitCode {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let compiler = std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || compile(&args));
+    match compiler.map(std::thread::JoinHandle::join) {
+        Ok(Ok(status)) => status,
+        // A panic has said what happened.
+        Ok(Err(_)) => ExitCode::from(101),
+        Err(error) => {
+            eprintln!("error: cannot start the compiler's thread: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+fn compile(args: &[std::ffi::OsString]) -> ExitCode {
+    urc_host::thread_arena::on(STACK, || urc_driver::rust::main(args))
+}
+
+#[cfg(not(all(target_os = "linux", target_pointer_width = "64")))]
+fn compile(args: &[std::ffi::OsString]) -> ExitCode {
+    urc_driver::rust::main(args)
+}

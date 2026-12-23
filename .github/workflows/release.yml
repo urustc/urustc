@@ -181,7 +181,7 @@ jobs:
           cat > notes.md <<'NOTES'
           This development release compiles C and C++. The Rust frontend and self-compilation are in development.
 
-          Native downloads include urc, its urustc and cppgm aliases, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes nine Preview 1 commands.
+          Native downloads include urc, its cppgm alias, the urustc command for the Rust frontend, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes nine Preview 1 commands.
 
           Choose the source archive for a standalone build or source-with-tests for the active compliance suite, benchmarks and lesson exports. SHA256SUMS covers all seven archives and their provenance files.
           NOTES

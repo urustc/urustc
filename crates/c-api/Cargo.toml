@@ -10,6 +10,9 @@ publish = false
 # code; the host and memory leaves below that hold the other unsafe primitives.
 
 [features]
+default = ["rust"]
+# The Rust frontend and its command, which need a 64-bit host's processes.
+rust = ["urc-driver/rust"]
 telemetry-off = ["urc-driver/telemetry-off"]
 lowir-library-scaffold = []
 
@@ -32,7 +35,7 @@ missing_safety_doc = "deny"
 
 [dependencies]
 urc-host = { path = "../host" }
-urc-driver = { path = "../driver" }
+urc-driver = { path = "../driver", default-features = false, features = ["cpp"] }
 
 [[bin]]
 name = "pptoken"
@@ -57,6 +60,7 @@ path = "bin/urc.rs"
 [[bin]]
 name = "urustc"
 path = "bin/urustc.rs"
+required-features = ["rust"]
 
 [[bin]]
 name = "cppgm"

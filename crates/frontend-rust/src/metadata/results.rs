@@ -1,0 +1,97 @@
+//! Trait methods' opaque results (version 41).
+//!
+//! A function's own opaque result travels as its body's hidden type. A
+//! trait method's is an interface: `fn items(&self) -> impl Iterator<Item
+//! = u8>;` or `async fn drop(self: Pin<&mut Self>);` has none until an
+//! implementation is selected, so its record keeps the declaration. A
+//! client states it again as its own ([`crate::types::Cx`]'s import) and
+//! refines, checks and selects it as one it wrote.
+
+use super::wire::{Malformed, Reader, WResult, Writer};
+use super::{Artifact, BAD_TYPE, PredRecord, TypeRecord};
+
+/// A trait method's `impl Trait` (or `async fn`) result (version 41): an
+/// implementation refines it, and a use reads its bounds until its `Self`
+/// selects one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResultRecord {
+    /// Its application over the method's own lifetimes and parameters, a
+    /// [`TypeRecord::Opaque`].
+    pub app: u32,
+    /// Its built-in bounds ([`crate::types::adt::COPY`] and the others).
+    pub bits: u8,
+    /// Its trait bounds, each followed by its equalities.
+    pub preds: Vec<PredRecord>,
+    /// Its quantified bounds: each one's lifetime count and range of
+    /// `preds`.
+    pub quantified: Vec<(u32, u32, u32)>,
+    /// Its lifetime bounds (raw regions).
+    pub outlives: Vec<u32>,
+    /// The default body's result in its place, with its lifetimes.
+    pub hidden: Option<u32>,
+}
+
+/// Reads a trait method's opaque results.
+pub(super) fn read(r: &mut Reader<'_>) -> WResult<Vec<ResultRecord>> {
+    let n = r.count(22)?;
+    let result = |r: &mut Reader<'_>| -> WResult<ResultRecord> {
+        let (app, bits) = (r.u32()?, r.u8()?);
+        let preds = super::read_preds(r)?;
+        let count = r.count(12)?;
+        let quantified = (0..count)
+            .map(|_| Ok((r.u32()?, r.u32()?, r.u32()?)))
+            .collect::<WResult<Vec<_>>>()?;
+        let within = |&(_, from, to): &(u32, u32, u32)| from <= to && to as usize <= preds.len();
+        if !quantified.iter().all(within) {
+            return Err(Malformed("invalid metadata opaque result"));
+        }
+        Ok(ResultRecord {
+            app,
+            bits,
+            preds,
+            quantified,
+            outlives: super::read_regions(r)?,
+            hidden: if r.bool()? { Some(r.u32()?) } else { None },
+        })
+    };
+    (0..n).map(|_| result(r)).collect()
+}
+
+/// Writes a trait method's opaque results as [`read`] reads them.
+pub fn write(w: &mut Writer, results: &[ResultRecord]) {
+    w.u32(results.len() as u32);
+    for result in results {
+        w.u32(result.app);
+        w.u8(result.bits);
+        super::write_preds(w, &result.preds);
+        w.u32(result.quantified.len() as u32);
+        for &(count, from, to) in &result.quantified {
+            [count, from, to].into_iter().for_each(|word| w.u32(word));
+        }
+        super::write_regions(w, &result.outlives);
+        w.u8(u8::from(result.hidden.is_some()));
+        result.hidden.into_iter().for_each(|t| w.u32(t));
+    }
+}
+
+impl Artifact {
+    /// Checks the opaque results of the trait method at `ordinal`: each
+    /// one's application names it, and its types are records.
+    pub(super) fn check_results(&self, ordinal: u32, results: &[ResultRecord]) -> WResult<()> {
+        let ntypes = self.type_count();
+        for (at, result) in (0u32..).zip(results) {
+            let own = matches!(
+                self.type_record(result.app),
+                Ok(TypeRecord::Opaque { krate: 0, ordinal: o, index, .. })
+                    if (o, index) == (ordinal, at)
+            );
+            let types = (result.preds.iter().flat_map(|p| p.targs.iter()))
+                .chain(&result.hidden)
+                .all(|&t| t < ntypes);
+            if !own || !types {
+                return Err(BAD_TYPE);
+            }
+        }
+        Ok(())
+    }
+}

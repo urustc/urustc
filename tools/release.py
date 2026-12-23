@@ -142,7 +142,8 @@ def binary(destination, revision, name, build, cxx):
                 shutil.copyfile(build / file, root / 'lib' / file)
             # Materialize the shared ABI 5 headers as ordinary files in native downloads.
             shutil.copytree(ROOT / API, root / 'include')
-            lines += ['The urc, urustc and cppgm commands select the same compiler.',
+            lines += ['The urc and cppgm commands select the same C and C++ compiler.',
+                      'The urustc command runs the Rust frontend, which is in development.',
                       'Run bin/urc --version and bin/urc -O3 -c example.cpp -o example.o',
                       'Hosted builds use the system C++ toolchain and standard library headers.',
                       'Include lowir_interface.h and link liburc_c_api for the LowIR C API.']

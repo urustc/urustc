@@ -1,0 +1,176 @@
+//! What a source graph's procedures state of their pointer parameters
+//! ([`crate::lowir::ParamFact`]), so that the backend may keep a value it
+//! loaded across a store it cannot see through and build a result where
+//! it is wanted.
+//!
+//! - The pointer an aggregate result is written through is the callee's
+//!   alone until it returns: every call passes a slot no other operand
+//!   and no live reference names ([`super::func`]). The slot holds the
+//!   result and nothing else, never a part of a larger object: the
+//!   backend takes the call to write all of it.
+//! - The object an aggregate argument passes the address of is the
+//!   callee's: a copy, or the place it is moved out of
+//!   ([`super::direct`]).
+//! - `&mut T` is unaliased when `T` is `Unpin` (a pinned value may refer
+//!   to itself), and `&T` and such an `&mut T` point to `T`'s bytes while
+//!   the callee runs, `&T` when `T` has no interior mutability (another
+//!   owner may free a `&T` whose reference count it holds). These are the
+//!   conditions rustc states the same to LLVM under.
+//!
+//! A reference, and what holds one, is never null: a procedure that
+//! returns one states it, and so does the payload of an enum whose other
+//! variant is null as the enum is made (`Some(&x)`), where the test for
+//! that variant looks. An iterator over a slice then has no test of each
+//! element's address.
+//!
+//! `T` is taken to be `Unpin` by its structure: no part of it by value has
+//! a negative impl, is a generated body or is unsized; a pointer is
+//! `Unpin` whatever it points to.
+
+use super::Lower;
+use super::aggr::Repr;
+use crate::lowir::{Inst, Operand, ParamFact, Sym, Ty};
+use crate::types::traits::{Lang, head_key};
+use crate::types::ty::{TyId, TyKind};
+
+/// How deep a type's parts are looked at.
+const DEPTH: u32 = 32;
+
+impl Lower<'_> {
+    /// The parameter an aggregate result of type `t` is written through.
+    pub(super) fn push_result(&mut self, t: TyId) {
+        if self.whole_graph() {
+            let bytes = self.typed.layouts.get(t).size;
+            self.state(ParamFact::Result(bytes));
+        }
+        self.p.types.push(Ty::Ptr);
+    }
+
+    /// States what the next parameter, of type `t` and held as `repr`,
+    /// points to.
+    pub(super) fn state_param(&mut self, t: TyId, repr: Repr) {
+        if !self.rich_lowering() {
+            return;
+        }
+        let fact = match repr {
+            Repr::Obj {
+                size, abi: None, ..
+            } if self.whole_graph() => ParamFact::Unaliased(size),
+            Repr::Scalar(Ty::Ptr) => match self.typed.types.kind(t) {
+                TyKind::Reference {
+                    referent, mutable, ..
+                } => {
+                    let layout = *self.typed.layouts.get(referent);
+                    match mutable {
+                        true if self.moves_freely(referent, 0) => ParamFact::Unaliased(layout.size),
+                        false if !layout.interior_mutable() => ParamFact::Readable(layout.size),
+                        _ => return,
+                    }
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        self.state(fact);
+    }
+
+    /// States `fact` of the next parameter.
+    fn state(&mut self, fact: ParamFact) {
+        if self.rich_lowering() && fact.bytes() != 0 {
+            let at = self.p.types.len() as u32;
+            self.p.param_facts.push((at, fact));
+        }
+    }
+
+    /// States that procedure `sym` returns no null pointer, if its result
+    /// type `t` says so.
+    pub(super) fn state_result(&mut self, sym: Sym, t: TyId, ret: Option<Ty>) {
+        if ret == Some(Ty::Ptr) && self.rich_lowering() && self.points(t, 0) {
+            self.p.nonnull_results.insert(sym, ());
+        }
+    }
+
+    /// Pointer `a`, known not to be null.
+    pub(super) fn not_null(&mut self, a: Operand) -> Operand {
+        let dst = self.temp();
+        self.emit(Inst::NonNull { dst, a });
+        Operand::Temp(dst)
+    }
+
+    /// Whether a value of type `t` holds a pointer that is not null at
+    /// byte `offset`, in whichever variant it is.
+    pub(super) fn points(&self, t: TyId, offset: u64) -> bool {
+        let types = &self.typed.types;
+        let layouts = &self.typed.layouts;
+        let within = |fields: &[TyId]| {
+            (fields.iter().enumerate()).any(|(at, &f)| {
+                (offset.checked_sub(layouts.offset(t, at as u32)))
+                    .is_some_and(|rest| rest < layouts.get(f).size && self.points(f, rest))
+            })
+        };
+        match types.kind(t) {
+            TyKind::Reference { .. } | TyKind::Function { .. } => offset == 0,
+            TyKind::Pattern { base, .. } => {
+                offset == 0
+                    && matches!(types.kind(base), TyKind::Pointer { .. })
+                    && layouts.niches.contains_key(&t)
+            }
+            TyKind::Tuple(items) => within(types.list(items)),
+            TyKind::Adt { .. } => {
+                let adts = &self.typed.adts;
+                match adts.of_ty(types, t).map(|adt| adts.adts[adt as usize]) {
+                    Some(a) if !a.is_enum && !a.is_union => {
+                        let fields = adts.variant_fields(a.first).iter().map(|f| f.ty);
+                        within(&fields.collect::<Vec<_>>())
+                    }
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is `Unpin` by its structure.
+    fn moves_freely(&self, t: TyId, depth: u32) -> bool {
+        if let Some(&known) = self.unpinned.borrow().get(&t) {
+            return known;
+        }
+        if depth > DEPTH {
+            return false;
+        }
+        let types = &self.typed.types;
+        let all = |items: &[TyId]| items.iter().all(|&t| self.moves_freely(t, depth + 1));
+        let free = match types.kind(t) {
+            TyKind::Prim(_)
+            | TyKind::Never
+            | TyKind::Pointer { .. }
+            | TyKind::Reference { .. }
+            | TyKind::Function { .. }
+            | TyKind::FnItem { .. } => return true,
+            TyKind::Tuple(items) => all(types.list(items)),
+            TyKind::Array { elem, .. } => self.moves_freely(elem, depth + 1),
+            TyKind::Closure { id, targs, .. } if types.generated(t).is_none() => {
+                types.closure_env(id, targs).is_some_and(all)
+            }
+            TyKind::Adt { def, targs, .. } => {
+                let adts = &self.typed.adts;
+                let traits = &self.typed.traits;
+                let refused = traits.lang_trait(Lang::Unpin).is_none_or(|unpin| {
+                    (traits.negatives(unpin, head_key(types, t)).next()).is_some()
+                });
+                !refused
+                    && match adts.of_ty(types, t).map(|adt| adts.adts[adt as usize]) {
+                        _ if def == adts.phantom_data => all(types.list(targs)),
+                        Some(a) => (a.first..a.first + a.count).all(|v| {
+                            (adts.variant_fields(v).iter())
+                                .all(|f| self.moves_freely(f.ty, depth + 1))
+                        }),
+                        None => false,
+                    }
+            }
+            _ => false,
+        };
+        self.unpinned.borrow_mut().insert(t, free);
+        free
+    }
+}

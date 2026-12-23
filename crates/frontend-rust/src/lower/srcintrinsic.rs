@@ -1,0 +1,408 @@
+//! Declared intrinsics in the constant machine (PA31): a source core's
+//! bodiless `#[rustc_intrinsic]` functions a client's constants call,
+//! executed by kernel name over the call's selected type arguments.
+//!
+//! `offset_of::<T>(variant, field)` is the byte offset of field `field`
+//! of variant `variant` of aggregate `T` in its layout; `size_of::<T>()`
+//! and `align_of::<T>()` (PA32) a sized type's size and alignment;
+//! `ctpop`, `ctlz` and `cttz` (PA32) an integer's bit counts over its
+//! width; `type_id::<T>()` (PA32) `T`'s identity hash;
+//! `size_of_val` and `align_of_val` the referent's, an unsized one's from
+//! its pointer's metadata;
+//! `ptr_metadata::<P, M>(ptr)` a slice or `str` pointer's length word (a
+//! thin pointer's `()`) and `aggregate_raw_ptr` (PA32) the pointer of a
+//! data pointer and that word; `transmute` (PA32) its operand's bytes; the integer arithmetic intrinsics (PA32) are
+//! [`super::intintrinsic`]'s; `read_via_copy`, `write_via_move`, `copy`,
+//! `copy_nonoverlapping` and `write_bytes` (PA32) the course `ptr`
+//! transfers ([`super::constptr`]); `assert_zero_valid`,
+//! `assert_mem_uninitialized_valid` and `assert_inhabited` of an
+//! inhabited type nothing; `simd_splat::<V, E>(x)` `x`'s bits in each
+//! lane; `needs_drop::<T>()` (PA36) whether destroying a `T` runs code;
+//! the `f32`/`f64` rounding, `fma`, `fabs`, `copysign` and number
+//! min/max kernels (PA36) [`super::floatintrinsic::const_float`]'s;
+//! `offset::<P, D>(ptr, count)` and `arith_offset::<T>(ptr, count)`
+//! (PA35, zmij's `POW10_MINOR.as_ptr().add(i)` tables) the pointer moved
+//! by `count` elements, its relocation's addend or its address (bounds
+//! are a read's to check); the `simd_*` lane kernels (PA42)
+//! [`super::constsimd`]'s. Any other intrinsic stops the evaluation as
+//! outside the profile.
+
+use super::Lower;
+use super::consteval::{EResult, Eval, Stop, Value, bits_of, push_len, write};
+use super::data::{Target, Write};
+use crate::bodies::Rvalue;
+use crate::names::library::{
+    PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_READ, PTR_WRITE, PTR_WRITE_BYTES,
+};
+use crate::types::layout::INHABITED;
+use crate::types::ty::{TyId, TyKind};
+use std::rc::Rc;
+
+/// The reference's fault for a field ordinal past the variant's.
+const FIELD_BOUNDS: &str = "source offset_of field ordinal is out of bounds";
+
+impl Lower<'_> {
+    /// The value of call `id` of `e`'s body, a call of the declared
+    /// intrinsic function item `item`.
+    pub(super) fn ev_source_intrinsic(&mut self, e: &Eval, id: u32, item: TyId) -> EResult<Value> {
+        let TyKind::FnItem { def, targs, .. } = self.typed.types.kind(item) else {
+            return Err(Stop::Unsupported);
+        };
+        let Rvalue::Call { args, .. } = self.b.values[e.frame.values + id as usize].rvalue else {
+            return Err(Stop::Unsupported);
+        };
+        let name = self.k.name(self.k.defs[def as usize].name);
+        match (name, self.arg_list(args)) {
+            ("ptr_metadata", _) => return self.ev_ptr_metadata(e, targs, args),
+            ("aggregate_raw_ptr", &[data, meta]) => {
+                return self.ev_aggregate_raw_ptr(e, targs, data, meta);
+            }
+            // A transmute keeps its operand's bytes (the typer checked the
+            // sizes; PA32 `usize::from_ne_bytes`).
+            ("transmute" | "transmute_unchecked", &[x]) => {
+                return e.vals.get(&x).cloned().ok_or(Stop::Unsupported);
+            }
+            // The pointer transfers are the course `ptr` functions' (PA32,
+            // core's `ptr::write_bytes` in `mem::zeroed`).
+            ("read_via_copy", _) => return self.ev_ptr_call(e, id, PTR_READ),
+            ("write_via_move", _) => return self.ev_ptr_call(e, id, PTR_WRITE),
+            ("copy", _) => return self.ev_ptr_call(e, id, PTR_COPY),
+            ("copy_nonoverlapping", _) => return self.ev_ptr_call(e, id, PTR_COPY_NONOVERLAPPING),
+            ("write_bytes", _) => return self.ev_ptr_call(e, id, PTR_WRITE_BYTES),
+            ("offset" | "arith_offset", &[ptr, count]) => {
+                let t = *self
+                    .typed
+                    .types
+                    .list(targs)
+                    .first()
+                    .ok_or(Stop::Unsupported)?;
+                let pointee = match (name, self.typed.types.kind(t)) {
+                    ("offset", TyKind::Pointer { pointee, .. }) => pointee,
+                    ("offset", _) => return Err(Stop::Unsupported),
+                    _ => t,
+                };
+                let (ptr, count) = (
+                    e.vals.get(&ptr).ok_or(Stop::Unsupported)?,
+                    e.vals.get(&count).ok_or(Stop::Unsupported)?,
+                );
+                return self.ev_offset(pointee, ptr, bits_of(count) as u64);
+            }
+            // The enum behind the reference's tag (`mem::discriminant`).
+            ("discriminant_value", &[p]) => {
+                let t = self.typed.types.list(targs).first().copied();
+                let t = t.ok_or(Stop::Unsupported)?;
+                let p = e.vals.get(&p).ok_or(Stop::Unsupported)?;
+                let place = self.raw_place(p, t, u64::MAX).ok_or(Stop::Unsupported)?;
+                let result = self.b.values[e.frame.values + id as usize].ty;
+                let bytes = self.typed.layouts.get(result).size as u32;
+                return self.ev_discriminant_value(e, (t, place), bytes);
+            }
+            ("size_of_val" | "align_of_val", &[p]) => {
+                let t = self.typed.types.list(targs).first().copied();
+                let p = e.vals.get(&p).ok_or(Stop::Unsupported)?;
+                let (size, align) = self.ev_value_shape(t.ok_or(Stop::Unsupported)?, p)?;
+                let value = if name == "size_of_val" { size } else { align };
+                return Ok(Rc::new(write(u128::from(value), 8)));
+            }
+            // The lane kernels (PA42, [`super::constsimd`]).
+            (n, _) if n.starts_with("simd_") => {
+                let targs = self.typed.types.list(targs).to_vec();
+                let result = self.b.values[e.frame.values + id as usize].ty;
+                let args = self.arg_list(args).to_vec();
+                if let Some(value) = self.ev_simd_intrinsic(e, n, (&targs, result), &args)? {
+                    return Ok(value);
+                }
+            }
+            _ => {}
+        }
+        let args: Vec<u128> = (self.arg_list(args).iter())
+            .map(|o| e.vals.get(o).map(|v| bits_of(v)).ok_or(Stop::Unsupported))
+            .collect::<EResult<_>>()?;
+        let targs = self.typed.types.list(targs).to_vec();
+        let result = self.b.values[e.frame.values + id as usize].ty;
+        if let Some(value) = self.ev_int_intrinsic(name, (&targs, result), &args)? {
+            return Ok(value);
+        }
+        // core's `const fn` float methods (PA36).
+        if let Some((bits, bytes)) = super::floatintrinsic::const_float(name, &targs, &args) {
+            return Ok(Rc::new(write(bits, bytes)));
+        }
+        match (name, targs.as_slice(), args.as_slice()) {
+            ("overflow_checks", [], []) => Ok(Rc::new(write(1, 1))),
+            ("offset_of", &[t], &[variant, field]) => Ok(Rc::new(write(
+                u128::from(self.field_offset(t, variant, field)?),
+                8,
+            ))),
+            // An integer's bit counts over its width (PA32, `u32::BITS`).
+            ("ctpop" | "ctlz" | "cttz", &[t], &[x]) => {
+                let width = crate::types::ty::as_int(t).ok_or(Stop::Unsupported)?.bits();
+                let x = if width == 128 {
+                    x
+                } else {
+                    x & ((1u128 << width) - 1)
+                };
+                let count = match self.k.name(self.k.defs[def as usize].name) {
+                    "ctpop" => x.count_ones(),
+                    "ctlz" => x.leading_zeros() - (128 - width),
+                    _ => x.trailing_zeros().min(width),
+                };
+                Ok(Rc::new(write(u128::from(count), 4)))
+            }
+            // A validity assertion of an inhabited type holds (PA32,
+            // `mem::zeroed`); an uninhabited one's is outside the machine.
+            (
+                "assert_zero_valid" | "assert_mem_uninitialized_valid" | "assert_inhabited",
+                &[t],
+                &[],
+            ) if self.typed.layouts.get(t).flags & INHABITED != 0 => Ok(Rc::new(Vec::new())),
+            // A vector of one scalar lane value (PA32, core's `Simd::splat`
+            // constants).
+            ("simd_splat", &[v, lane], &[x]) => {
+                let (size, width) = (
+                    self.typed.layouts.get(v).size,
+                    self.typed.layouts.get(lane).size,
+                );
+                if width == 0 || width > 16 || size % width != 0 {
+                    return Err(Stop::Unsupported);
+                }
+                let lanes = (0..size / width).filter(|_| x != 0);
+                Ok(Rc::new(
+                    lanes
+                        .map(|i| Write {
+                            offset: i * width,
+                            bytes: width as u8,
+                            bits: x,
+                        })
+                        .collect(),
+                ))
+            }
+            // A type's name, a `&'static str` ([`super::typename`]).
+            ("type_name", &[t], &[]) => {
+                let name = self.type_name(t).into_bytes();
+                let len = name.len() as u64;
+                let text = self.target(Target::Text(name.into()));
+                let mut out = vec![Write::reloc(0, text, 0)];
+                push_len(&mut out, len);
+                Ok(Rc::new(out))
+            }
+            // A type's identity as `TypeId`'s two words (PA32,
+            // [`super::typename`]).
+            ("type_id", &[t], &[]) => {
+                let Rvalue::Call { callee, .. } =
+                    self.b.values[e.frame.values + id as usize].rvalue
+                else {
+                    return Err(Stop::Unsupported);
+                };
+                let bits = self.type_id_bits(e.frame.values as u32 + callee, t);
+                let words = [(0, bits as u64), (8, (bits >> 64) as u64)]
+                    .into_iter()
+                    .filter(|w| w.1 != 0);
+                Ok(Rc::new(
+                    words
+                        .map(|(offset, w)| Write {
+                            offset,
+                            bytes: 8,
+                            bits: u128::from(w),
+                        })
+                        .collect(),
+                ))
+            }
+            // Whether destroying a value runs code (PA36: `mem::needs_drop`'s
+            // inline constant, hashbrown's `T::NEEDS_DROP`).
+            ("needs_drop", &[t], &[]) => {
+                let needs = self.type_needs_drop(t).ok_or(Stop::Unsupported)?;
+                Ok(Rc::new(write(u128::from(needs), 1)))
+            }
+            // A sized type's size and alignment (PA32, `SizedTypeProperties`).
+            ("size_of" | "align_of", &[t], &[]) => {
+                let layout = self.typed.layouts.get(t);
+                if !layout.is_sized() {
+                    return Err(Stop::Unsupported);
+                }
+                let value = if self.k.name(self.k.defs[def as usize].name) == "size_of" {
+                    layout.size
+                } else {
+                    u64::from(layout.align)
+                };
+                Ok(Rc::new(write(u128::from(value), 8)))
+            }
+            _ => Err(Stop::Unsupported),
+        }
+    }
+
+    /// Whether destroying a value of concrete type `t` runs code, as
+    /// rustc's `needs_drop` answers ([`crate::drops::Recipes::destroys`]):
+    /// none while `t` is still generic.
+    pub(super) fn type_needs_drop(&self, t: TyId) -> Option<bool> {
+        if let TyKind::Slice(elem) = self.typed.types.kind(t) {
+            return self.type_needs_drop(elem);
+        }
+        let generic = self.typed.layouts.get(t).flags & crate::types::layout::GENERIC != 0;
+        (!generic).then(|| crate::drops::Recipes::destroys(self.typed, t))
+    }
+
+    /// `offset_of::<t>(variant, field)`'s kernel, at compile time and at
+    /// runtime ([`super::declintrinsic`]): the byte offset of field
+    /// `field` of variant `variant` of tuple or aggregate `t` in its
+    /// layout (a tuple's fields are its elements, variant 0).
+    pub(super) fn field_offset(&self, t: TyId, variant: u128, field: u128) -> EResult<u64> {
+        if let TyKind::Tuple(items) = self.typed.types.kind(t) {
+            if variant != 0 {
+                return Err(Stop::Unsupported);
+            }
+            if field >= self.typed.types.list(items).len() as u128 {
+                return Err(Stop::Fault(FIELD_BOUNDS));
+            }
+            return Ok(self.typed.layouts.offset(t, field as u32));
+        }
+        let adts = &self.typed.adts;
+        let at = adts.of_ty(&self.typed.types, t).ok_or(Stop::Unsupported)?;
+        let a = adts.adts[at as usize];
+        let (variant, field) = (
+            u32::try_from(variant).map_err(|_| Stop::Unsupported)?,
+            u32::try_from(field).map_err(|_| Stop::Unsupported)?,
+        );
+        if variant >= a.count {
+            return Err(Stop::Unsupported);
+        }
+        let v = adts.variants[(a.first + variant) as usize];
+        if field >= v.count {
+            return Err(Stop::Fault(FIELD_BOUNDS));
+        }
+        let first = adts.variants[a.first as usize].first;
+        Ok(self.typed.layouts.offset(t, v.first - first + field))
+    }
+
+    /// `ptr_metadata::<P, M>(ptr)`: a wide pointer's second word, a thin
+    /// pointer's `()`.
+    fn ev_ptr_metadata(
+        &self,
+        e: &Eval,
+        targs: crate::types::ty::List,
+        args: u32,
+    ) -> EResult<Value> {
+        let types = &self.typed.types;
+        let (&[_, metadata], &[ptr]) = (types.list(targs), self.arg_list(args)) else {
+            return Err(Stop::Unsupported);
+        };
+        if self.typed.layouts.get(metadata).size == 0 {
+            return Ok(Rc::new(Vec::new()));
+        }
+        let value = e.vals.get(&ptr).ok_or(Stop::Unsupported)?;
+        // (An empty slice's length may be unwritten.)
+        Ok(Rc::new(match value.iter().find(|w| w.offset == 8) {
+            Some(&word) => vec![Write { offset: 0, ..word }],
+            None => write(0, 8),
+        }))
+    }
+
+    /// The size and alignment of the value of type `t` pointer `ptr`
+    /// addresses: an unsized one's from its metadata
+    /// (`Lower::dst_size_align` at compile time).
+    fn ev_value_shape(&self, t: TyId, ptr: &[Write]) -> EResult<(u64, u64)> {
+        let layouts = &self.typed.layouts;
+        let layout = layouts.get(t);
+        if layout.is_sized() {
+            return Ok((layout.size, u64::from(layout.align)));
+        }
+        let meta = ptr
+            .iter()
+            .find(|w| w.offset == 8)
+            .ok_or(Stop::Unsupported)?;
+        let (layers, tail) = self.tail_layers(t);
+        let (mut size, mut align) = match self.typed.types.kind(tail) {
+            TyKind::Dynamic { .. } => {
+                let (table, _) = meta.target().ok_or(Stop::Unsupported)?;
+                let Some(&Target::Table(source, _)) = self.data.targets.get(table as usize) else {
+                    return Err(Stop::Unsupported);
+                };
+                let concrete = layouts.get(self.mono.tables[source as usize].concrete);
+                (concrete.size, u64::from(concrete.align))
+            }
+            TyKind::Slice(elem) => {
+                let elem = layouts.get(elem);
+                let size = elem.size.checked_mul(meta.bits as u64);
+                (size.ok_or(Stop::Unsupported)?, u64::from(elem.align))
+            }
+            _ if tail == crate::types::ty::STR => (meta.bits as u64, 1),
+            _ => return Err(Stop::Unsupported),
+        };
+        for l in layers.iter().rev() {
+            if l.packed != 0 {
+                align = align.min(u64::from(l.packed));
+            }
+            align = align.max(u64::from(l.align));
+            size = (l.offset + size).next_multiple_of(align);
+        }
+        Ok((size, align))
+    }
+
+    /// Thin pointer `ptr` moved by `count` (wrapping) elements of type
+    /// `pointee`: a relocation's addend, or an address.
+    pub(super) fn ev_offset(&self, pointee: TyId, ptr: &Value, count: u64) -> EResult<Value> {
+        let layout = self.typed.layouts.get(pointee);
+        if !layout.is_sized() || ptr.iter().any(|w| w.offset >= 8) {
+            return Err(Stop::Unsupported);
+        }
+        let delta = count.wrapping_mul(layout.size);
+        let moved = match ptr.iter().find(|w| w.offset == 0) {
+            Some(w) => match w.target() {
+                Some((_, addend)) => Write {
+                    bits: w.bits & u128::from(u64::MAX)
+                        | u128::from(addend.wrapping_add(delta)) << 64,
+                    ..*w
+                },
+                None if w.bytes == 8 => Write {
+                    bits: u128::from((w.bits as u64).wrapping_add(delta)),
+                    ..*w
+                },
+                None => return Err(Stop::Unsupported),
+            },
+            None if delta == 0 => return Ok(ptr.clone()),
+            None => Write {
+                offset: 0,
+                bytes: 8,
+                bits: u128::from(delta),
+            },
+        };
+        Ok(Rc::new(match moved.bits {
+            0 if moved.bytes == 8 => Vec::new(),
+            _ => vec![moved],
+        }))
+    }
+
+    /// `aggregate_raw_ptr::<P, D, M>(data, meta)`'s pointer: a thin
+    /// pointer is its data pointer; a wide one its data pointer's word
+    /// and the metadata word after it (PA32, `ptr::from_raw_parts` in
+    /// core's constants), the shape [`Self::ev_ptr_metadata`] reads.
+    fn ev_aggregate_raw_ptr(
+        &self,
+        e: &Eval,
+        targs: crate::types::ty::List,
+        data: u32,
+        meta: u32,
+    ) -> EResult<Value> {
+        let &[pointer, ..] = self.typed.types.list(targs) else {
+            return Err(Stop::Unsupported);
+        };
+        let (data, meta) = (
+            e.vals.get(&data).ok_or(Stop::Unsupported)?,
+            e.vals.get(&meta).ok_or(Stop::Unsupported)?,
+        );
+        match self.typed.layouts.get(pointer).size {
+            8 => Ok(data.clone()),
+            16 => {
+                let words = data.iter().filter(|w| w.offset < 8).copied();
+                Ok(Rc::new(
+                    words
+                        .chain(meta.iter().map(|w| Write {
+                            offset: w.offset + 8,
+                            ..*w
+                        }))
+                        .collect(),
+                ))
+            }
+            _ => Err(Stop::Unsupported),
+        }
+    }
+}

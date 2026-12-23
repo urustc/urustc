@@ -115,9 +115,10 @@ jobs:
       - name: Check executable names and extended precision under Cachegrind
         run: |
           version=$(cat target/validation/urc-version)
-          for tool in urc cppgm urustc; do
+          for tool in urc cppgm; do
             target/release/"$tool" --version | grep -F "urc $version ("
           done
+          target/release/urustc --version | grep -F "rustc 1.98.0 ("
           casefile=validation/suite/tokens-and-literals/tests/310-extended-range
           valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
             target/validation/dev/posttoken < "$casefile.t" | cmp "$casefile.ref" -

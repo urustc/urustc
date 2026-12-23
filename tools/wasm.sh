@@ -18,7 +18,7 @@ if [ "${1:-}" = --all-tools ]; then
     tools="urc pptoken posttoken ppexpr preproc abimangle lowir lowiropt lowir2native"
 fi
 for tool in $tools; do
-    cargo rustc --target wasm32-wasip1 --release --locked -p urc-c-api --bin "$tool" -- \
+    cargo rustc --target wasm32-wasip1 --release --locked -p urc-c-api --no-default-features --bin "$tool" -- \
         -C link-self-contained=no -C link-arg="$lib/crt1-command.o" \
         -C link-arg="$builtins" -C link-arg=-z -C link-arg=stack-size=16777216
 done

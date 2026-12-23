@@ -125,20 +125,21 @@ def main():
         parser.error('--feature selects active tests and cannot accompany a command or --baseline')
     env = dict(os.environ, CPPGM_SKIP_DEV_REBUILD='1', CPPGM_LOWIR_DIRECT_TEXT_COMPARE='1')
     selected = set(args.feature or ())
-    compiler = None
+    bins, compiler = args.bin_dir, None
     if selected.intersection(RUST_FEATURES):
-        compiler = args.rust_compiler or ROOT / 'target/rust-integration/target/release/rustgm'
+        bins = bins or (None if args.rust_compiler else cargo_bin_dir())
+        compiler = args.rust_compiler or bins / 'urustc'
         if not compiler.is_file() or not os.access(compiler, os.X_OK):
-            parser.error(f'Missing Rust compiler {compiler}. Set RUST_COMPILER to the integrated '
-                         'executable (see doc/rust-integration.md).')
+            parser.error(f'Missing Rust compiler {compiler}. Set RUST_COMPILER to a candidate '
+                         'or build the workspace.')
         compiler = compiler.resolve()
     rust = selected.intersection(RUST_FEATURES)
-    # Rust-only validation reads fixtures in place and needs no C++ build.
+    # Rust-only validation reads fixtures in place.
     if compiler and selected.issubset(RUST_FEATURES) and not args.stage and not args.libraries:
         for name in args.feature:
-            subprocess.run(feature_command(name, compiler, args.bin_dir), cwd=SOURCE, env=env, check=True)
+            subprocess.run(feature_command(name, compiler, bins), cwd=SOURCE, env=env, check=True)
         return
-    bins = args.bin_dir or cargo_bin_dir()
+    bins = bins or cargo_bin_dir()
     if args.libraries and not args.bin_dir:
         subprocess.run(['make', 'library'], cwd=ROOT, check=True)
     with destination(args.stage) as root:

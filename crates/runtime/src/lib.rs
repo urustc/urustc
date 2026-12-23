@@ -4,9 +4,12 @@
     non_upper_case_globals,
     dead_code
 )]
-//! Target headers, grouped by runtime and include directory.
+//! Target headers and sources, grouped by runtime and include directory.
 #[path = "aarch64/include/arm_neon.rs"]
 pub mod arm_neon_h;
+
+#[path = "rust/allocator.rs"]
+pub mod rust_allocator;
 
 #[path = "wasm-freestanding/include/float.rs"]
 mod float_h;

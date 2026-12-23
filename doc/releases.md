@@ -34,8 +34,8 @@ bin/urc -O3 hello.cpp -o hello
 ./hello
 ```
 
-`bin/urustc` and `bin/cppgm` are aliases of `bin/urc`. The eight stage tools
-and `install-wasm-headers` are alongside them. The LowIR C interface is in
+`bin/cppgm` is an alias of `bin/urc`. `bin/urustc` runs the Rust frontend,
+which is in development. The eight stage tools and `install-wasm-headers` are alongside them. The LowIR C interface is in
 `include/lowir_interface.h`. Link with the static `lib/liburc_c_api.a` or
 the shared library (`.so` on Linux, `.dylib` on macOS). For a program next
 to the `lib/` directory, pass `-Llib -lurc_c_api` and add

@@ -14,6 +14,8 @@ pub mod process_abi;
 pub mod resource;
 pub mod static_destructors;
 pub mod stdio;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+pub mod thread_arena;
 pub mod tool_boundary;
 
 #[cfg(target_arch = "x86_64")]

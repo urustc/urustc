@@ -117,7 +117,8 @@ def check(root, name, cc, cxx):
         path = root / 'bin' / tool
         check_machine(path, name)
         require(os.access(path, os.X_OK), f'{tool} is not executable')
-    for alias in ('urc', 'cppgm', 'urustc'):
+    require(run('bin/urustc', '--version').startswith('rustc 1.98.0 ('), 'Wrong urustc version')
+    for alias in ('urc', 'cppgm'):
         cmd = 'bin/' + alias
         require(run(cmd, '--version').startswith(f'urc {VERSION} '), f'Wrong {alias} version')
         run(cmd, '--emit-lowir', 'test.cpp', '-o', alias + '.lowir')

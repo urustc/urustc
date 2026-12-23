@@ -1,0 +1,786 @@
+//! Concrete impl selection (PA20, PA26, PA32): the impl a complete
+//! trait application over erased types selects and its arguments, the
+//! value an associated constant use selects, the callable a trait member
+//! item resolves to, and whether a candidate impl's where-clauses may
+//! hold. Associated constants, size checks and monomorphization select
+//! here; bodies select through [`super::solve`].
+
+use super::conv::Conv;
+use super::overlap::{impl_binds, may_match_impl, names_unbound};
+use super::traits::{Lang, TraitRef, match_concrete, match_deferring};
+use super::ty::{List, TyId, TyKind, Types};
+use crate::names::NONE;
+
+impl super::Typed {
+    /// The associated equalities of impl `self_def` that fix a parameter
+    /// its header left unbound in `out` (`impl<I, U> It for Flat<I> where
+    /// I: It<Item = U>`), once their projection's inputs are bound: each
+    /// as its value template and its projection under `out`. rustc counts
+    /// such a parameter constrained; selecting the impl binds it to what
+    /// the value matches in the projection's normal form.
+    pub(super) fn equality_bindings(&mut self, self_def: u32, out: &[TyId]) -> Vec<(TyId, TyId)> {
+        let preds: Vec<TraitRef> = self
+            .traits
+            .preds_of(self_def)
+            .iter()
+            .map(|p| p.tref)
+            .filter(|p| self.traits.is_equality(p.def))
+            .collect();
+        let unbound = |types: &Types, t: TyId| {
+            (0..out.len()).any(|i| out[i] == NONE && super::adt::mentions_param(types, t, i as u32))
+        };
+        let mut found = Vec::new();
+        for p in preds {
+            let items: Vec<TyId> = self.types.list(p.targs).to_vec();
+            let Some((&value, inputs)) = items.split_last() else {
+                continue;
+            };
+            if !unbound(&self.types, value) || inputs.iter().any(|&t| unbound(&self.types, t)) {
+                continue;
+            }
+            let s = super::ty::Subst {
+                regions: None,
+                types: out,
+            };
+            let inputs: Vec<TyId> = inputs.iter().map(|&t| self.types.subst(t, s)).collect();
+            let owner = self.traits.decls[self.traits.assoc_of[&p.def] as usize].def;
+            let targs = self.types.intern_list(&inputs);
+            let projection = self.types.intern(TyKind::Projection {
+                def: p.def,
+                owner,
+                args: p.args,
+                targs,
+            });
+            found.push((value, projection));
+        }
+        found
+    }
+}
+
+impl super::Typed {
+    /// The value a concrete use of associated constant `def` over erased
+    /// arguments `args` selects (PA20): a trait declaration's impl
+    /// override under the impl's arguments, or its default under the
+    /// use's; an inherent constant is itself. `None` when no impl
+    /// matches.
+    pub fn select_const(&mut self, def: u32, args: List) -> Option<(u32, List)> {
+        let Some(&t) = self.traits.member_of.get(&def) else {
+            return Some((def, args));
+        };
+        let (imp, out) = self.const_impl(t, args)?;
+        let mut own = self.traits.impls[imp as usize]
+            .consts
+            .iter()
+            .find(|m| m.0 == def)
+            .map_or(NONE, |m| m.1);
+        let mut out = out;
+        // A specializing impl's omitted constant is its nearest defining
+        // ancestor's ([`super::specialize`]).
+        if own == NONE {
+            let goal: Vec<TyId> = self.types.list(args).to_vec();
+            let n = self
+                .params_of(self.traits.decls[t as usize].def)
+                .len()
+                .min(goal.len());
+            if let Some((anc, anc_out)) =
+                self.inherited_impl(imp, def, super::specialize::Item::Const, &goal[..n])
+            {
+                own = self.traits.impls[anc as usize]
+                    .consts
+                    .iter()
+                    .find(|m| m.0 == def)
+                    .map_or(NONE, |m| m.1);
+                out = anc_out;
+            }
+        }
+        if own == NONE {
+            return Some((def, args));
+        }
+        Some((own, self.types.intern_list(&out)))
+    }
+
+    /// The impl of trait declaration `t` that a use of its constant at
+    /// (erased) arguments `args` selects, with the impl's type arguments.
+    pub fn const_impl(&mut self, t: u32, args: List) -> Option<(u32, Vec<TyId>)> {
+        let trait_def = self.traits.decls[t as usize].def;
+        let n = self.params_of(trait_def).len();
+        let goal: Vec<TyId> = self.types.list(args).to_vec();
+        let self_ty = *goal.first()?;
+        let mut found: Vec<(u32, Vec<TyId>)> = Vec::new();
+        for imp in self.traits.candidates(&self.types, trait_def, self_ty) {
+            let (self_def, tref) = {
+                let i = &self.traits.impls[imp as usize];
+                (i.self_def, i.tref)
+            };
+            let params: Vec<u32> = self.params_of(self_def).iter().map(|p| p.def).collect();
+            let mut out = vec![NONE; params.len()];
+            let templates: Vec<TyId> = self.types.list(tref.targs).to_vec();
+            if templates.len() != n
+                || goal.len() < n
+                || !templates
+                    .iter()
+                    .zip(&goal[..n])
+                    .all(|(&tpl, &a)| match_concrete(&mut self.types, tpl, a, &params, &mut out))
+            {
+                continue;
+            }
+            if out.contains(&NONE) {
+                self.bind_equalities(self_def, &params, &mut out);
+            }
+            if out.contains(&NONE) {
+                continue;
+            }
+            found.push((imp, out));
+        }
+        self.pick_candidate(found)
+    }
+
+    /// The impl among header matches `found` (with their arguments) that
+    /// selection takes: the only one, else the first whose where-clauses
+    /// may hold (headers unify for impls their where-clauses keep
+    /// disjoint: PA20 `rigid-candidate-headers`).
+    fn pick_candidate(&mut self, found: Vec<(u32, Vec<TyId>)>) -> Option<(u32, Vec<TyId>)> {
+        if found.len() <= 1 {
+            return found.into_iter().next();
+        }
+        // An impl whose sized parameter would take an unsized tail does
+        // not apply (PA22 `tail-overlap`).
+        let found: Vec<(u32, Vec<TyId>)> = found
+            .into_iter()
+            .filter(|(imp, out)| {
+                let self_def = self.traits.impls[*imp as usize].self_def;
+                self.sized_args_hold(self_def, out)
+            })
+            .collect();
+        if found.len() <= 1 {
+            return found.into_iter().next();
+        }
+        // One another specializes does not apply ([`super::specialize`]),
+        // unless its own where-clauses cannot hold: a child that does not
+        // apply hides no parent.
+        let mut found = found;
+        found.retain(|(imp, out)| self.where_may_hold(*imp, out));
+        self.narrow_nested(&mut found);
+        if !self.traits.spec_parent.is_empty() {
+            self.traits.drop_specialized(&mut found, |f| f.0);
+        }
+        found.into_iter().next()
+    }
+
+    /// Narrows several candidates whose where-clauses may hold to those
+    /// whose nested obligations may hold too, once every impl is indexed,
+    /// as rustc's evaluation of each candidate does (PA32 core: `<[u8; 8]
+    /// as TryFrom<&[u8]>>` is the array impl, not the blanket `impl<T, U:
+    /// Into<T>> TryFrom<U> for T`, whose `[u8; 8]: From<&[u8]>` no impl
+    /// gives). Keeps them all when none passes.
+    fn narrow_nested(&mut self, found: &mut Vec<(u32, Vec<TyId>)>) {
+        if found.len() <= 1 || !self.traits.all_indexed {
+            return;
+        }
+        let keep: Vec<bool> = found
+            .iter()
+            .map(|(imp, out)| self.where_may_hold_under(*imp, out, &[]))
+            .collect();
+        if keep.iter().any(|&k| k) {
+            let mut at = 0;
+            found.retain(|_| {
+                at += 1;
+                keep[at - 1]
+            });
+        }
+    }
+
+    /// Whether impl `imp`'s where-clauses under its arguments `args` may
+    /// hold without assumptions: none names a type parameter, and the
+    /// user-trait ones may hold ([`Self::where_may_hold`]). A type
+    /// alias's `<W<T> as A>::Out` stays rigid for `impl<T: Copy> A for
+    /// W<T>` (PA20 `structured-identity-result`, loop 126 `r1`, `r5`).
+    pub(super) fn where_closed(&mut self, imp: u32, args: &[TyId]) -> bool {
+        let self_def = self.traits.impls[imp as usize].self_def;
+        // A built-in bound (`T: Copy`, `T: Clone`) on an impl parameter
+        // bound to a type naming the goal's parameters.
+        let params: Vec<u32> = self.params_of(self_def).iter().map(|p| p.def).collect();
+        for (&pdef, &arg) in params.iter().zip(args) {
+            if self.param_caps.contains_key(&pdef) && self.types.has_params(arg) {
+                return false;
+            }
+        }
+        if let Some(&(start, end)) = self.traits.pred_range.get(&self_def) {
+            for at in start..end {
+                let p = self.traits.preds[at as usize].tref;
+                let items: Vec<TyId> = self.types.list(p.targs).to_vec();
+                for t in items {
+                    let t = self.types.subst(
+                        t,
+                        super::ty::Subst {
+                            regions: None,
+                            types: args,
+                        },
+                    );
+                    if self.types.has_params(t) {
+                        return false;
+                    }
+                }
+            }
+        }
+        self.where_may_hold(imp, args)
+    }
+
+    /// Whether impl `imp`'s user-trait where-clauses under its arguments
+    /// `args` may hold: an impl of each one's trait may match it.
+    pub(super) fn where_may_hold(&mut self, imp: u32, args: &[TyId]) -> bool {
+        self.where_may_hold_at(imp, args, 0, None)
+    }
+
+    /// [`Self::where_may_hold`] under the known assumptions `env`: once
+    /// every impl is indexed, a source impl's own where-clauses are
+    /// consulted too, as rustc's
+    /// evaluation of a candidate's nested obligations does (PA32 core:
+    /// `&'a mut [T; N]: Iterator` fails through `impl<I: Iterator +
+    /// ?Sized> Iterator for &mut I`, so the blanket `impl<I: Iterator>
+    /// IntoIterator for I` gives no `<&'a mut [T; N] as
+    /// IntoIterator>::Item`), unless an assumption of the nested goal's
+    /// trait may give it.
+    pub(super) fn where_may_hold_under(
+        &mut self,
+        imp: u32,
+        args: &[TyId],
+        env: &[TraitRef],
+    ) -> bool {
+        self.where_may_hold_at(imp, args, 0, Some(env))
+    }
+
+    /// Whether a `no_core` crate's builtin language trait `trait_def`
+    /// holds for `self_ty` (no impl declares them): `sized` for the sized
+    /// types (PA25), `meta_sized`, `pointee_sized`, `destruct`,
+    /// `pointee_trait` and `discriminant_kind` for any, `tuple_trait` for
+    /// the tuples and `fn_ptr_trait` for the function pointers (PA32).
+    /// `None` for another trait.
+    pub(super) fn builtin_lang_holds(&self, trait_def: u32, self_ty: TyId) -> Option<bool> {
+        // A generated body's traits (PA43).
+        if let Some(holds) = self.generated_holds(trait_def, self_ty) {
+            return Some(holds);
+        }
+        Some(match self.traits.lang_of(trait_def)? {
+            Lang::Sized => self.types.is_sized(self_ty),
+            Lang::Tuple => matches!(self.types.kind(self_ty), TyKind::Tuple(_)),
+            Lang::FnPtr => matches!(self.types.kind(self_ty), TyKind::Function { .. }),
+            Lang::Unsized | Lang::Destruct | Lang::Pointee | Lang::DiscriminantKind => true,
+            _ => return None,
+        })
+    }
+
+    /// A parameter `args` leaves unbound ([`NONE`]: a goal's parameter
+    /// meets the header's as a wildcard) may be anything, so only the
+    /// where-clauses that name none are consulted (alloc's `impl<I,
+    /// A: Allocator> IntoIterator for Box<[I], A>` beside core's blanket
+    /// `impl<I: Iterator> IntoIterator for I`: `Box<[I], A>: Iterator`
+    /// fails through `impl<I: Iterator + ?Sized, A: Allocator> Iterator
+    /// for Box<I, A>`'s `[I]: Iterator`, whatever `A` is).
+    fn where_may_hold_at(
+        &mut self,
+        imp: u32,
+        args: &[TyId],
+        depth: u32,
+        env: Option<&[TraitRef]>,
+    ) -> bool {
+        let partial = args.contains(&NONE);
+        let self_def = self.traits.impls[imp as usize].self_def;
+        if !self.callables_may_hold(self_def, args) {
+            return false;
+        }
+        let Some(&(start, end)) = self.traits.pred_range.get(&self_def) else {
+            return true;
+        };
+        for at in start..end {
+            let p = self.traits.preds[at as usize].tref;
+            if self.traits.is_equality(p.def) {
+                if !self.equality_may_hold(imp, p, args) {
+                    return false;
+                }
+                continue;
+            }
+            if partial
+                && self
+                    .types
+                    .list(p.targs)
+                    .iter()
+                    .any(|&t| names_unbound(&self.types, t, args))
+            {
+                continue;
+            }
+            let items: Vec<TyId> = self.types.list(p.targs).to_vec();
+            let goal: Vec<TyId> = items
+                .into_iter()
+                .map(|t| {
+                    self.types.subst(
+                        t,
+                        super::ty::Subst {
+                            regions: None,
+                            types: args,
+                        },
+                    )
+                })
+                .collect();
+            if !self.goal_may_hold(p.def, &goal, depth, env) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Whether impl `self_def`'s callable bounds under its arguments
+    /// `args` may hold: only a safe Rust function, a closure, a callable
+    /// object and a reference to a callable (`&F` by `F: Fn`, `&mut F` by
+    /// `F: FnMut`) are callable, of the bound's input count (PA24
+    /// `callback-results/binding`: `(P, Q): Parser` is the pair's impl,
+    /// not `impl<F: FnMut(&mut I) -> O> Parser for F`).
+    pub(super) fn callables_may_hold(&mut self, self_def: u32, args: &[TyId]) -> bool {
+        let Some(count) = self.impl_callables.get(&self_def).map(Vec::len) else {
+            return true;
+        };
+        (0..count).all(|at| {
+            let c = self.impl_callables[&self_def][at];
+            if names_unbound(&self.types, c.subject, args) {
+                return true;
+            }
+            let s = super::ty::Subst {
+                regions: None,
+                types: args,
+            };
+            let (mut kind, mut subject) = (c.kind, self.types.subst(c.subject, s));
+            while let TyKind::Reference {
+                mutable, referent, ..
+            } = self.types.kind(subject)
+            {
+                if mutable && kind == 0 {
+                    return false;
+                }
+                (kind, subject) = (u8::from(mutable), referent);
+            }
+            match self.types.kind(subject) {
+                TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. } => true,
+                TyKind::FnItem { .. } | TyKind::Function { .. } | TyKind::Closure { .. } => {
+                    let Some(sig) = self.signature_given(kind, subject, false) else {
+                        return true;
+                    };
+                    match (self.types.kind(sig), self.types.kind(c.sig)) {
+                        (
+                            TyKind::Function {
+                                is_unsafe,
+                                c_abi,
+                                params: given,
+                                ..
+                            },
+                            TyKind::Function { params, .. },
+                        ) => {
+                            let count = |l: List| self.types.list(l).len();
+                            !is_unsafe && c_abi == Conv::Rust && count(given) == count(params)
+                        }
+                        _ => true,
+                    }
+                }
+                TyKind::Dynamic { .. } => (0..=kind).any(|k| {
+                    let def = self.types.fn_traits + 3 * u32::from(k);
+                    self.object_meets_auto(def, subject)
+                }),
+                _ => false,
+            }
+        })
+    }
+
+    /// Whether trait `def`'s goal `goal` (its type arguments, `Self`
+    /// first) may hold: a builtin candidate, an assumption of `env` or an
+    /// impl whose own where-clauses may.
+    pub(crate) fn goal_may_hold(
+        &mut self,
+        def: u32,
+        goal: &[TyId],
+        depth: u32,
+        env: Option<&[TraitRef]>,
+    ) -> bool {
+        // A parameter or projection `Self` may be anything.
+        let Some(&first) = goal.first() else {
+            return true;
+        };
+        if matches!(
+            self.types.kind(first),
+            TyKind::Param { .. } | TyKind::Projection { .. }
+        ) {
+            return true;
+        }
+        // So may an opaque `Self` its bounds name.
+        if matches!(self.types.kind(first), TyKind::Opaque { .. })
+            && self.opaque_bounds_name(first, def)
+        {
+            return true;
+        }
+        // An auto trait is met by structure, which decides no candidate of
+        // a body's: coherence tells no headers apart by it, and the goal is
+        // the selected implementation's requirement at the use.
+        if env.is_some() && self.traits.is_auto(def) {
+            return true;
+        }
+        // A builtin language trait holds by its rule (a source core's
+        // `impl<T: PointeeSized> BuiltinDeref for *const T` at `u32`).
+        if let Some(holds) = self.builtin_lang_holds(def, first) {
+            return holds;
+        }
+        // So may a callable trait of a built-in callable, which no
+        // impl declares (core's `impl<I: Iterator, P> Iterator for
+        // TakeWhile<I, P> where P: FnMut(&I::Item) -> bool` for a
+        // closure `P`; its goal is proved at the use,
+        // [`Body::source_callable_outcome`]).
+        if self.traits.lang_of(def).is_some_and(Lang::is_callable)
+            && matches!(
+                self.types.kind(first),
+                TyKind::Closure { .. } | TyKind::FnItem { .. } | TyKind::Function { .. }
+            )
+        {
+            return true;
+        }
+        if let Some(w) = &mut self.wanted_traits
+            && !w.contains(&def)
+        {
+            w.push(def);
+        }
+        // The library's primitive operator implementations (PA26:
+        // `impl<T: Add<Output = T>> Add for W<T>` for `<W<u8> as
+        // Add>::Output`).
+        if let Some(t) = self.library_traits.get(&def).copied()
+            && matches!(self.types.kind(first), TyKind::Prim(_))
+            && super::libtraits::primitive_op_output(
+                &self.types,
+                t.kind,
+                first,
+                (t.rhs != NONE).then(|| goal.get(1).copied()).flatten(),
+            )
+            .is_some()
+        {
+            return true;
+        }
+        // So do its comparison implementations over a type whose
+        // structure decides them (`impl<T: PartialOrd> Add for W<T>`
+        // at `u8`).
+        if let Some(t) = self.library_traits.get(&def).copied()
+            && let crate::names::library::LibTraitKind::Cmp(bit) = t.kind
+            && goal.get(1).is_none_or(|&r| r == first)
+        {
+            use crate::names::library::{CMP_EQ, CMP_PARTIAL_EQ, CMP_PARTIAL_ORD};
+            let flag = match bit {
+                CMP_PARTIAL_EQ => super::adt::PARTIAL_EQ,
+                CMP_EQ => super::adt::EQ,
+                CMP_PARTIAL_ORD => super::adt::PARTIAL_ORD,
+                _ => super::adt::ORD,
+            };
+            if self.adts.implements_cmp(&self.types, first, flag, &[]) {
+                return true;
+            }
+        }
+        // A nested goal an assumption may give holds (a parameter is
+        // rigid: `I: Iterator` gives no `[T; N]: Iterator`). A candidate's
+        // own where-clause holds by the assumption that states it (`impl<B,
+        // C> Claims for WithChild<B, C> where Self: Kinds<B::Family>`
+        // beside a blanket `impl<T: Node> Claims for T`, under the impl's
+        // own assumptions: rustc evaluates the candidate's nested
+        // obligations in the parameter environment); a projection there
+        // is no wildcard, or `T::Item: Iterator` would keep the blanket
+        // `impl<I: Iterator> IntoIterator for I` for `Vec<T>`, nor is a
+        // rigid one below ([`Self::rigid_apart`]).
+        if let Some(env) = env
+            && goal.iter().any(|&t| self.types.has_params(t))
+            && env.iter().any(|a| {
+                let types = &self.types;
+                let x = types.list(a.targs);
+                a.def == def
+                    && x.len() == goal.len()
+                    && x.iter().zip(goal).all(|(&l, &r)| {
+                        (depth > 0
+                            && (types.has_projections(l) || types.has_projections(r))
+                            && !self.rigid_apart(l, r, env))
+                            || super::assoc::same_erased(types, l, r)
+                    })
+            })
+        {
+            return true;
+        }
+        // An object meets its principal's closure (rustc's object
+        // candidate: `impl<T: ?Sized + Debug> Debug for &T` at `T =
+        // dyn Debug`).
+        if matches!(self.types.kind(first), TyKind::Dynamic { .. })
+            && self.object_meets_auto(def, first)
+        {
+            return true;
+        }
+        // rustc's own `Copy`, `Clone` and `TrivialClone` of a tuple or
+        // function (`copy_clone_conditions`; PA33 alloc's `impl<T:
+        // Clone + IsZero> SpecFromElem for T` at `(usize, u32)`).
+        if let Some(holds) = self.builtin_clone_may_hold(def, first, depth, env) {
+            return holds;
+        }
+        let candidates = self.traits.candidates(&self.types, def, first);
+        candidates
+            .iter()
+            .any(|&c| self.candidate_may_hold(c, goal, depth, env))
+    }
+
+    /// Whether assumption type `l` is a rigid projection of a parameter
+    /// (`S::Iter`), which no assumption of `env` equates, and so not the
+    /// type `r` of another kind: `S::Iter: Iterator` gives no `Map<S>:
+    /// Iterator` (litemap's `impl<S: Store> IntoIterator for &mut Map<S>`
+    /// beside the blanket `impl<I: Iterator> IntoIterator for I`).
+    fn rigid_apart(&self, l: TyId, r: TyId, env: &[TraitRef]) -> bool {
+        let types = &self.types;
+        let mut at = l;
+        while let TyKind::Projection { def, targs, .. } = types.kind(at) {
+            if env.iter().any(|a| a.def == def) {
+                return false;
+            }
+            match types.list(targs).first() {
+                Some(&inner) => at = inner,
+                None => return false,
+            }
+        }
+        at != l
+            && matches!(types.kind(at), TyKind::Param { .. })
+            && !matches!(
+                types.kind(r),
+                TyKind::Projection { .. } | TyKind::Param { .. } | TyKind::Opaque { .. }
+            )
+    }
+
+    /// Whether `ty` may meet a source core's `Copy`, `Clone` or
+    /// `TrivialClone` (`def`) by rustc's built-in rule: a function item or
+    /// pointer always, a tuple as each element may (by the rule or an
+    /// impl). `None` for another trait or type.
+    fn builtin_clone_may_hold(
+        &mut self,
+        def: u32,
+        ty: TyId,
+        depth: u32,
+        env: Option<&[TraitRef]>,
+    ) -> Option<bool> {
+        if !matches!(
+            self.traits.lang_of(def),
+            Some(Lang::Copy | Lang::Clone | Lang::TrivialClone)
+        ) {
+            return None;
+        }
+        let items: Vec<TyId> = match self.types.kind(ty) {
+            TyKind::Tuple(items) => self.types.list(items).to_vec(),
+            TyKind::FnItem { .. } | TyKind::Function { .. } => Vec::new(),
+            _ => return None,
+        };
+        for t in items {
+            if let Some(holds) = self.builtin_clone_may_hold(def, t, depth, env) {
+                if !holds {
+                    return Some(false);
+                }
+                continue;
+            }
+            if matches!(
+                self.types.kind(t),
+                TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. }
+            ) {
+                continue;
+            }
+            let candidates = self.traits.candidates(&self.types, def, t);
+            if !candidates
+                .iter()
+                .any(|&c| self.candidate_may_hold(c, &[t], depth + 1, env))
+            {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+
+    /// Whether impl `c`'s header may match `goal`, and, for a library
+    /// impl, its own where-clauses may hold under the match (PA26: `&mut
+    /// [u8]: Iterator` meets `impl<'a, I: Iterator + ?Sized> Iterator for
+    /// &'a mut I` only if `[u8]: Iterator`, so `IntoIterator for &'a mut
+    /// [T]` is the one candidate of a `for` over `&mut [u8]`, beside the
+    /// blanket `impl<I: Iterator>`). A source impl's are consulted only
+    /// under known assumptions `env` ([`Self::where_may_hold_under`];
+    /// PA20 `rigid-candidate-headers`), or for a goal without parameters,
+    /// which no assumption gives (a source core client's instance: `&str:
+    /// FnMut(char) -> bool` fails through core's `impl<F: ?Sized + Fn<A>>
+    /// FnMut<A> for &F`, so `<&str as Pattern>::Searcher<'_>` selects
+    /// `impl Pattern for &str`, not `impl<F: FnMut(char) -> bool> Pattern
+    /// for F`). Library impls shrink their goals (`&mut I` to `I`), so the
+    /// walk ends; it stops at a fixed depth regardless.
+    fn candidate_may_hold(
+        &mut self,
+        c: u32,
+        goal: &[TyId],
+        depth: u32,
+        env: Option<&[TraitRef]>,
+    ) -> bool {
+        let source = !self.traits.library_impls.contains_key(&c);
+        let assumable = env.is_none() && goal.iter().any(|&t| self.types.has_params(t));
+        if depth >= 8 || (source && (assumable || !self.traits.all_indexed)) {
+            return may_match_impl(&self.traits, &self.types, c, goal, &|t| t);
+        }
+        let Some(binds) = impl_binds(&self.traits, &self.types, c, goal, &|t| t) else {
+            return false;
+        };
+        let self_def = self.traits.impls[c as usize].self_def;
+        let args: Vec<TyId> = self
+            .params_of(self_def)
+            .iter()
+            .map(|p| binds.get(&p.def).copied().unwrap_or(NONE))
+            .collect();
+        self.where_may_hold_at(c, &args, depth + 1, env)
+    }
+
+    /// The impl of trait `trait_def` concrete trait arguments `args`
+    /// select and its arguments (the impl's parameters by matching its
+    /// header, an unmatched one through its equalities).
+    /// Whether each projection part a header match set aside
+    /// ([`match_deferring`]) normalizes under the impl's arguments `out`
+    /// to its counterpart (rustc's normalized impl header).
+    fn deferred_match(&mut self, deferred: &[(TyId, TyId)], out: &[TyId]) -> bool {
+        for &(template, actual) in deferred {
+            let t = self.types.subst(
+                template,
+                super::ty::Subst {
+                    regions: None,
+                    types: out,
+                },
+            );
+            let outer = std::mem::replace(&mut self.normalize_overflow, false);
+            let normal = self.normalize(t);
+            let overflow = std::mem::replace(&mut self.normalize_overflow, outer);
+            if overflow || !super::assoc::same_erased(&self.types, normal, actual) {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn select_concrete(&mut self, trait_def: u32, args: &[TyId]) -> Option<(u32, Vec<TyId>)> {
+        let impls = self
+            .traits
+            .candidates(&self.types, trait_def, *args.first()?);
+        let mut found: Vec<(u32, Vec<TyId>)> = Vec::new();
+        for imp in impls {
+            let (self_def, tref) = {
+                let i = &self.traits.impls[imp as usize];
+                (i.self_def, i.tref)
+            };
+            let params: Vec<u32> = self.params_of(self_def).iter().map(|p| p.def).collect();
+            let mut out = vec![NONE; params.len()];
+            let templates: Vec<TyId> = self.types.list(tref.targs).to_vec();
+            let mut deferred = Vec::new();
+            if templates.len() != args.len()
+                || !templates.iter().zip(args).all(|(&tpl, &a)| {
+                    match_deferring(&mut self.types, tpl, a, &params, &mut out, &mut deferred)
+                })
+            {
+                continue;
+            }
+            if out.contains(&NONE) {
+                self.bind_equalities(self_def, &params, &mut out);
+            }
+            if out.contains(&NONE) || !self.deferred_match(&deferred, &out) {
+                continue;
+            }
+            // An implicitly sized type parameter takes no unsized argument
+            // (PA23: `impl<T: I> A for T` is no `dyn A: A`).
+            let unsized_arg = self.params_of(self_def).iter().zip(&out).any(|(p, &t)| {
+                !p.is_const() && !self.types.is_unsized_param(p.def) && !self.types.is_sized(t)
+            });
+            if unsized_arg {
+                continue;
+            }
+            found.push((imp, out));
+        }
+        self.pick_candidate(found)
+    }
+
+    /// The callable a concrete trait member function item `item` selects:
+    /// the implementing impl's member under the impl's and the member's
+    /// own arguments, or the item itself for the trait's default body.
+    pub fn resolve_member(&mut self, item: TyId) -> Option<TyId> {
+        let TyKind::FnItem { def, targs, .. } = self.types.kind(item) else {
+            return None;
+        };
+        let &t = self.traits.member_of.get(&def)?;
+        let trait_def = self.traits.decls[t as usize].def;
+        let n = self.params_of(trait_def).len();
+        let args: Vec<TyId> = self.types.list(targs).to_vec();
+        if args.len() < n {
+            return None;
+        }
+        // The library's operator implementation for a primitive is the
+        // trait method's own instance, lowered as the builtin operator
+        // (PA26; the reference's instance of the trait method).
+        if let Some(t) = self.library_traits.get(&trait_def).copied()
+            && matches!(self.types.kind(args[0]), TyKind::Prim(_))
+            && super::libtraits::primitive_op_output(
+                &self.types,
+                t.kind,
+                args[0],
+                args.get(1).copied(),
+            )
+            .is_some()
+        {
+            return Some(item);
+        }
+        // So is a provided member of a trait a generated body implements
+        // by rule (PA43), which no impl defines.
+        if self.generated_holds(trait_def, args[0]) == Some(true) {
+            return Some(item);
+        }
+        if let Some((imp, out)) = self.select_concrete(trait_def, &args[..n]) {
+            let member = self.traits.impls[imp as usize]
+                .members
+                .iter()
+                .find(|m| m.0 == def)
+                .map_or(NONE, |m| m.1);
+            // A specializing impl's omitted member is its nearest
+            // defining ancestor's ([`super::specialize`]).
+            let (member, out) = match member {
+                NONE => {
+                    match self.inherited_impl(imp, def, super::specialize::Item::Member, &args[..n])
+                    {
+                        Some((anc, out)) => (
+                            self.traits.impls[anc as usize]
+                                .members
+                                .iter()
+                                .find(|m| m.0 == def)
+                                .map_or(NONE, |m| m.1),
+                            out,
+                        ),
+                        None => (NONE, out),
+                    }
+                }
+                member => (member, out),
+            };
+            if member == NONE {
+                return Some(item);
+            }
+            let mut new_args = out;
+            new_args.extend_from_slice(&args[n..]);
+            self.demand_member(member);
+            let template = self.def_type(member)?;
+            let s = super::ty::Subst {
+                regions: None,
+                types: &new_args,
+            };
+            let resolved = self.types.subst(template, s);
+            return Some(self.types.erase_regions(resolved));
+        }
+        // The library's comparison implementations, and its `Clone` of a
+        // `Copy` type, are its methods' own instances (PA26).
+        if self
+            .library_traits
+            .get(&trait_def)
+            .is_some_and(|t| matches!(t.kind, crate::names::library::LibTraitKind::Cmp(_)))
+            || self.copy_clone(trait_def, &args[..n])
+        {
+            return Some(item);
+        }
+        None
+    }
+}

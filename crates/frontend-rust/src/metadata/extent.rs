@@ -1,0 +1,127 @@
+//! Where a file holds an artifact: it is one, or the section of an
+//! object that is the artifact, or a library archive with either as a
+//! member (PA46). A linked host of procedural macros is such an object.
+
+use std::fs::File;
+use std::os::unix::fs::FileExt;
+use std::path::Path;
+
+/// How many bytes are read to find an artifact's directory: more than
+/// any preamble (an identity, a profile, the directory).
+const PREAMBLE_READ: u64 = 4096;
+
+/// An archive's first bytes, its members' header size and the name of
+/// the member that is the artifact.
+pub const ARCHIVE: &[u8; 8] = b"!<arch>\n";
+pub const HEADER: usize = 60;
+pub const MEMBER: &str = "lib.rmeta";
+
+/// An object's first bytes (a little-endian ELF64 one's) and the name of
+/// the section that is the artifact.
+pub const OBJECT: &[u8; 6] = b"\x7fELF\x02\x01";
+pub const SECTION: &str = ".urustc";
+
+/// An artifact's bytes in its file.
+pub struct Extent {
+    pub file: File,
+    pub base: u64,
+    pub len: u64,
+}
+
+impl Extent {
+    pub fn open(path: &Path) -> Result<Extent, String> {
+        let describe = |error: std::io::Error| error.to_string();
+        let file = File::open(path).map_err(describe)?;
+        let len = file.metadata().map_err(describe)?.len();
+        let mut extent = Extent { file, base: 0, len };
+        let mut magic = [0; ARCHIVE.len()];
+        if len >= magic.len() as u64 {
+            extent.read(&mut magic, 0)?;
+        }
+        if &magic == ARCHIVE {
+            (extent.base, extent.len) = extent.member()?;
+            extent.read(&mut magic, 0)?;
+        }
+        if magic.starts_with(OBJECT) {
+            let (at, len) = extent.section()?;
+            (extent.base, extent.len) = (extent.base + at, len);
+        }
+        Ok(extent)
+    }
+
+    /// Where the object's artifact starts, and its length.
+    fn section(&self) -> Result<(u64, u64), String> {
+        const HEADER: usize = 64;
+        const RECORD: usize = 64;
+        let malformed = || String::from("a malformed object");
+        let word = |bytes: &[u8], at: usize, len: usize| {
+            let mut word = [0; 8];
+            word[..len].copy_from_slice(&bytes[at..at + len]);
+            u64::from_le_bytes(word)
+        };
+        let mut header = [0; HEADER];
+        self.read(&mut header, 0)?;
+        let (table, size) = (word(&header, 0x28, 8), word(&header, 0x3a, 2));
+        let (count, names) = (word(&header, 0x3c, 2), word(&header, 0x3e, 2));
+        let end = table.checked_add(size * count);
+        if size != RECORD as u64 || names >= count || end.is_none_or(|end| end > self.len) {
+            return Err(malformed());
+        }
+        let mut records = vec![0; RECORD * count as usize];
+        self.read(&mut records, table)?;
+        let extent = |record: &[u8]| {
+            let (at, len) = (word(record, 0x18, 8), word(record, 0x20, 8));
+            let end = at.checked_add(len);
+            end.filter(|&end| end <= self.len).map(|_| (at, len))
+        };
+        let (at, len) =
+            extent(&records[RECORD * names as usize..][..RECORD]).ok_or_else(malformed)?;
+        let mut names = vec![0; len as usize];
+        self.read(&mut names, at)?;
+        let mut records = records.as_chunks::<RECORD>().0.iter();
+        let found = records.find(|&record| {
+            let name = names.get(word(record, 0, 4) as usize..).unwrap_or_default();
+            name.strip_prefix(SECTION.as_bytes())
+                .is_some_and(|rest| rest.first() == Some(&0))
+        });
+        let found = found.ok_or("the object has no urustc metadata")?;
+        extent(found).ok_or_else(malformed)
+    }
+
+    /// The artifact's first bytes, which hold its preamble.
+    pub fn first(&self) -> Result<Vec<u8>, String> {
+        let mut bytes = vec![0; self.len.min(PREAMBLE_READ) as usize];
+        self.read(&mut bytes, 0)?;
+        Ok(bytes)
+    }
+
+    /// Fills `bytes` from the artifact's offset `at`.
+    pub fn read(&self, bytes: &mut [u8], at: u64) -> Result<(), String> {
+        (self.file.read_exact_at(bytes, self.base + at)).map_err(|error| error.to_string())
+    }
+
+    /// Where the archive's artifact starts, and its length.
+    fn member(&self) -> Result<(u64, u64), String> {
+        let mut at = ARCHIVE.len() as u64;
+        let mut header = [0; HEADER];
+        while at + HEADER as u64 <= self.len {
+            self.read(&mut header, at)?;
+            at += HEADER as u64;
+            let (name, size) = (text(&header[..16]), text(&header[48..58]));
+            let size: u64 = size.parse().map_err(|_| "a malformed library archive")?;
+            if at.checked_add(size).is_none_or(|end| end > self.len) {
+                return Err("a truncated library archive".into());
+            }
+            if name.trim_end_matches('/') == MEMBER {
+                return Ok((at, size));
+            }
+            at += size + size % 2;
+        }
+        Err("the library archive has no urustc metadata".into())
+    }
+}
+
+/// A header field: text padded with spaces.
+fn text(field: &[u8]) -> &str {
+    std::str::from_utf8(field).unwrap_or_default().trim_end()
+}

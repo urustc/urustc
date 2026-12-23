@@ -1,0 +1,103 @@
+//! The edition of a token (rustc's `Span::edition`): its syntax context's,
+//! which is that of the crate whose macro wrote it.
+//!
+//! - A token a `macro_rules!` rule wrote has the edition of the crate its
+//!   definition's token is from (PA41), an installed library's included.
+//! - One a builtin macro wrote (a derive's `::core::clone::Clone`) has the
+//!   library's.
+//! - One a procedural macro spelled with its own sites' spans has its
+//!   crate's; [`FileInfo::editions`] keeps those that differ from the
+//!   call's.
+//! - Any other is source text of the crate it stands in: an invocation's
+//!   input, or an `include!`d file, whose cached text several crates share.
+
+use super::{FileInfo, INHERIT, MacroKind, State, find_origin};
+use crate::edition::Edition;
+use crate::names::{Crate, NONE};
+
+/// Where a token's edition comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// The crate of this unit, a `macro_rules!` definition's or the
+    /// token's own.
+    Unit(u32),
+    /// A builtin macro, or a procedural macro of another edition than its
+    /// call's.
+    Macro(Edition),
+}
+
+impl State {
+    /// Where the edition of position `offset` of unit `file` comes from.
+    pub fn edition_source(&self, unit: u32, offset: u32) -> Source {
+        let (mut file, mut at) = (unit, offset);
+        loop {
+            let info = &self.files[file as usize];
+            if at < info.src_len {
+                return Source::Unit(unit);
+            }
+            if let Some(edition) = info.spelled_edition(at) {
+                return Source::Macro(edition);
+            }
+            let Some(origin) = find_origin(info, at) else {
+                return Source::Unit(unit);
+            };
+            if origin.context != INHERIT {
+                return self.context_edition(unit, origin.context);
+            }
+            let within = (at - origin.lo).min(origin.src_hi - origin.src_lo);
+            (file, at) = (origin.file, origin.src_lo + within);
+        }
+    }
+
+    /// Where the edition of a token of unit `file` with hygiene context
+    /// `context` comes from.
+    fn context_edition(&self, mut file: u32, mut context: u32) -> Source {
+        while context != 0 && context != INHERIT {
+            let mac = &self.macros[self.invocations[context as usize - 1].mac as usize];
+            match mac.kind {
+                // A library's builtin has rules without a unit.
+                MacroKind::Rules { file: NONE, .. }
+                | MacroKind::Builtin(_)
+                | MacroKind::Attr(_) => return Source::Macro(Edition::LIBRARY),
+                MacroKind::Rules { file: def_file, .. } => {
+                    (file, context) = (def_file, mac.context);
+                }
+                MacroKind::Procedural { .. } => break,
+            }
+        }
+        Source::Unit(file)
+    }
+
+    /// The edition of position `offset` of unit `file`.
+    pub fn edition_at(&self, k: &Crate, file: u32, offset: u32) -> Edition {
+        match self.edition_source(file, offset) {
+            Source::Unit(unit) => match self.imported_unit(unit) {
+                Some(krate) => k.imported.artifact(krate).edition,
+                None => k.edition_of(unit),
+            },
+            Source::Macro(edition) => edition,
+        }
+    }
+}
+
+impl FileInfo {
+    /// The edition of the image token at `offset` if a procedural macro
+    /// of another edition than its call's spelled it.
+    fn spelled_edition(&self, offset: u32) -> Option<Edition> {
+        let at = self.editions.partition_point(|e| e.0.end <= offset);
+        let (range, edition) = self.editions.get(at)?;
+        range.contains(&offset).then_some(*edition)
+    }
+
+    /// Notes that the image tokens `tokens`, spelled last, have
+    /// `edition`, which is not their call's.
+    pub(super) fn note_editions(&mut self, tokens: Vec<(u32, u32)>, edition: Edition) {
+        for (lo, hi) in tokens {
+            match self.editions.last_mut() {
+                // The space after a token is its own.
+                Some((range, e)) if range.end + 1 == lo && *e == edition => range.end = hi,
+                _ => self.editions.push((lo..hi, edition)),
+            }
+        }
+    }
+}

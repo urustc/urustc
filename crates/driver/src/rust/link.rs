@@ -1,0 +1,203 @@
+//! The host link (PA46): the one place of the driver that runs another
+//! program, the C compiler as linker or `-C linker`'s.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use super::options::{NativeLibrary, Options, Strip};
+
+/// What is linked besides the options' own libraries and arguments.
+pub struct Inputs<'i> {
+    pub output: &'i Path,
+    /// The symbols a shared object shows; `None` links a program.
+    pub exports: Option<&'i [String]>,
+    /// The unit's object.
+    pub object: &'i [u8],
+    /// The metadata of a macro crate, which its host keeps.
+    pub interface: Option<&'i [u8]>,
+    /// The archives of the crates it needs, dependents first.
+    pub archives: &'i [PathBuf],
+    /// The native libraries the crates' `#[link]` attributes name.
+    pub native: &'i [NativeLibrary],
+}
+
+/// Links `inputs` as `options` say. `Err` explains a failure, with what
+/// the linker wrote.
+pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
+    // The linker reads the object, and what a shared object shows, from
+    // files beside the output.
+    let beside = |extension: &str| {
+        let mut path = inputs.output.as_os_str().to_owned();
+        path.push(format!(".urustc-{}.{extension}", std::process::id()));
+        PathBuf::from(path)
+    };
+    let (object, script, interface) = (beside("o"), beside("map"), beside("meta.o"));
+    let write = |path: &Path, bytes: &[u8]| {
+        std::fs::write(path, bytes)
+            .map_err(|error| format!("cannot write {}: {error}", path.display()))
+    };
+    let linked = write(&object, inputs.object).and_then(|()| {
+        let mut args = arguments(options, inputs, &object);
+        if let Some(metadata) = inputs.interface {
+            let (before, after) = super::object::around(metadata, true);
+            write(&interface, &[&before, metadata, &after].concat())?;
+            args.push(interface.clone().into());
+        }
+        if let Some(exports) = inputs.exports {
+            write(&script, version_script(exports).as_bytes())?;
+            let mut flag = OsString::from("-Wl,--version-script=");
+            flag.push(&script);
+            args.push(flag);
+        }
+        spawn(options, args)
+    });
+    // A file that was never made is no error.
+    let _ = std::fs::remove_file(&object);
+    let _ = std::fs::remove_file(&script);
+    let _ = std::fs::remove_file(&interface);
+    linked
+}
+
+/// Whether the host has LLVM's linker, which `cc` is then asked to use.
+fn has_lld() -> bool {
+    let folders = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&folders).any(|folder| folder.join("ld.lld").is_file())
+}
+
+/// A version script that shows `exports` alone.
+fn version_script(exports: &[String]) -> String {
+    let mut out = String::from("{\n");
+    if !exports.is_empty() {
+        out.push_str("  global:\n");
+    }
+    for name in exports {
+        out.push_str(&format!("    \"{name}\";\n"));
+    }
+    out.push_str("  local:\n    *;\n};\n");
+    out
+}
+
+fn spawn(options: &Options, args: Vec<OsString>) -> Result<(), String> {
+    let linker = (options.codegen.linker.as_deref()).unwrap_or(Path::new("cc"));
+    let shown = linker.display();
+    let output = Command::new(linker)
+        .args(args)
+        .stdin(Stdio::null())
+        .output();
+    let output = match output {
+        Ok(output) => output,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!("linker `{shown}` not found: {error}"));
+        }
+        Err(error) => return Err(format!("could not exec the linker `{shown}`: {error}")),
+    };
+    if output.status.success() {
+        return Ok(());
+    }
+    let mut said = String::from_utf8_lossy(&output.stderr).into_owned();
+    said.push_str(&String::from_utf8_lossy(&output.stdout));
+    Err(format!(
+        "linking with `{shown}` failed: {}\n{}",
+        output.status,
+        said.trim_end()
+    ))
+}
+
+fn arguments(options: &Options, inputs: &Inputs<'_>, object: &Path) -> Vec<OsString> {
+    let codegen = &options.codegen;
+    let mut args: Vec<OsString> = Vec::new();
+    if inputs.exports.is_some() {
+        args.push("-shared".into());
+    }
+    if codegen.linker.is_none() && has_lld() {
+        args.push("-fuse-ld=lld".into());
+    }
+    args.push(object.into());
+    // The libraries call one another both ways: `core` panics in `std`.
+    args.push("-Wl,--start-group".into());
+    args.extend(inputs.archives.iter().map(|path| path.clone().into()));
+    args.push("-Wl,--end-group".into());
+    args.push("-o".into());
+    args.push(inputs.output.into());
+    // An archive member can hold a function with a reference nothing
+    // reachable needs.
+    args.push("-Wl,--gc-sections".into());
+    match codegen.strip {
+        Strip::None => {}
+        Strip::Debuginfo => args.push("-Wl,--strip-debug".into()),
+        Strip::Symbols => args.push("-Wl,--strip-all".into()),
+    }
+    for folder in &options.native_search {
+        let mut arg = OsString::from("-L");
+        arg.push(folder);
+        args.push(arg);
+    }
+    // `-l` libraries before the crates', which the sysroot's end.
+    for library in options.native.iter().chain(inputs.native) {
+        args.extend(native(library).into_iter().map(Into::into));
+    }
+    args.extend(codegen.link_args.iter().map(Into::into));
+    args
+}
+
+/// The linker's arguments for one native library.
+fn native(library: &NativeLibrary) -> Vec<String> {
+    let name = match library.verbatim {
+        true => format!("-l:{}", library.name),
+        false => format!("-l{}", library.name),
+    };
+    let (before, after) = match (library.is_static, library.whole_archive) {
+        (true, true) => (
+            "-Wl,-Bstatic,--whole-archive",
+            "-Wl,--no-whole-archive,-Bdynamic",
+        ),
+        (true, false) => ("-Wl,-Bstatic", "-Wl,-Bdynamic"),
+        (false, _) if library.as_needed => ("-Wl,--push-state,--as-needed", "-Wl,--pop-state"),
+        (false, _) => return vec![name],
+    };
+    vec![before.into(), name, after.into()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Inputs, arguments, native};
+    use crate::rust::options::{NativeLibrary, parse};
+
+    #[test]
+    fn arguments_keep_their_order() {
+        let args = [
+            "-Lnative=n",
+            "-lstatic:+whole-archive=z",
+            "-Clink-arg=a",
+            "-Clink-args=b c",
+            "-Cstrip=symbols",
+        ];
+        let args: Vec<_> = args.iter().map(std::ffi::OsString::from).collect();
+        let options = parse(&args).expect("a valid command line");
+        let own = NativeLibrary {
+            name: "m".into(),
+            is_static: false,
+            verbatim: false,
+            whole_archive: false,
+            as_needed: false,
+        };
+        let inputs = Inputs {
+            output: "p".as_ref(),
+            exports: None,
+            object: &[],
+            interface: None,
+            archives: &["l.rlib".into()],
+            native: std::slice::from_ref(&own),
+        };
+        let shown: Vec<_> = (arguments(&options, &inputs, "p.o".as_ref()).iter())
+            .map(|arg| arg.to_str().expect("text").to_owned())
+            .filter(|arg| arg != "-fuse-ld=lld")
+            .collect();
+        assert_eq!(
+            shown.join(" "),
+            "p.o -Wl,--start-group l.rlib -Wl,--end-group -o p -Wl,--gc-sections -Wl,--strip-all -Ln -Wl,-Bstatic,--whole-archive -lz -Wl,--no-whole-archive,-Bdynamic -lm a b c"
+        );
+        assert_eq!(native(&own), ["-lm"]);
+    }
+}

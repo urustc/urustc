@@ -1,0 +1,751 @@
+//! Module loading: parsing each source once, interning its parse names
+//! and discovering the configured module tree.
+//!
+//! The traversal is depth-first in configured source order with an
+//! explicit stack, so module, file and unit IDs follow source order and
+//! deep nesting does not consume the call stack. A file module's path
+//! follows rustc's directory ownership rules (`name.rs`, `name/mod.rs`,
+//! `#[path]` acting like a `mod.rs` owner, no default paths in blocks);
+//! child directories follow the requested path, while the provider's
+//! canonical identity keys the parse cache and the inclusion cycle check.
+
+use std::path::{Path, PathBuf};
+
+use super::intern::{Interner, NameId};
+use super::walk::{self, PathAttr};
+use super::{FxMap, NONE, NameError, RootSource, SourceFile, SourceProvider};
+use crate::cfg::Config;
+use crate::lexer::Span;
+use crate::syntax::{self, Ast, ItemKind, Kind, NodeId};
+
+/// How a module's body is reached.
+#[derive(Clone, Copy, Debug)]
+pub enum Body {
+    /// The root items of the module's file.
+    FileRoot,
+    /// The items of an inline `mod` item in the module's file.
+    Inline(u32),
+}
+
+/// One module instance found by loading, in traversal order.
+#[derive(Clone, Copy, Debug)]
+pub struct ModPlan {
+    pub name: NameId,
+    pub file: u32,
+    pub unit: u32,
+    pub parent: u32,
+    pub body: Body,
+    pub no_implicit_prelude: bool,
+}
+
+pub struct Loaded {
+    pub names: Interner,
+    pub files: Vec<SourceFile>,
+    pub plans: Vec<ModPlan>,
+    /// `(unit, mod item node)` of a parent to the module it declares.
+    pub plan_of: FxMap<u64, u32>,
+    /// `(parent module, name)` to child modules, for visibility paths.
+    pub children: FxMap<(u32, NameId), u32>,
+    pub no_std: bool,
+    /// `#![compiler_builtins]`: rustc's `no_std` injection then names no
+    /// `compiler_builtins` crate (PA32).
+    pub compiler_builtins: bool,
+    /// `#![no_core]`: the crate has no library, preludes or builtin
+    /// macros (PA25 source cores).
+    pub no_core: bool,
+    /// Whether the crate root enables `cfg_target_has_atomic` (PA8).
+    pub atomic_feature: bool,
+    /// Whether the crate root enables `cfg_target_has_reliable_f16_f128`
+    /// (PA42).
+    pub reliable_floats_feature: bool,
+    /// The crate's edition (PA34).
+    pub edition: crate::edition::Edition,
+    /// What loading the modules of generated syntax resumes from (PA8).
+    pub resume: LoadResume,
+}
+
+/// Where a module's `mod name;` children are found.
+#[derive(Clone, Debug, Default)]
+pub struct ModDir {
+    pub dir: PathBuf,
+    /// `Some(name)` for a non-`mod.rs` file: children live in `dir/name`.
+    pub relative: Option<String>,
+}
+
+/// The loader state that loading generated modules resumes (PA8).
+#[derive(Debug, Default)]
+pub struct LoadResume {
+    identities: FxMap<PathBuf, u32>,
+    units: u32,
+    /// Per module plan.
+    pub dirs: Vec<ModDir>,
+    /// The requested path of each file, by file ID.
+    pub paths: Vec<PathBuf>,
+}
+
+/// Where generated syntax declares modules (PA8): the receiving module and
+/// unit, and the directory its `mod name;` items resolve against.
+pub struct GeneratedAt {
+    pub module: u32,
+    pub file: u32,
+    pub unit: u32,
+    pub dir: ModDir,
+    pub in_block: bool,
+}
+
+/// The collection state loading generated modules extends (PA8).
+pub struct LoadParts<'a> {
+    pub names: &'a mut Interner,
+    pub files: &'a mut Vec<SourceFile>,
+    pub plans: &'a mut Vec<ModPlan>,
+    pub plan_of: &'a mut FxMap<u64, u32>,
+    pub children: &'a mut FxMap<(u32, NameId), u32>,
+    pub resume: &'a mut LoadResume,
+}
+
+/// Plans the modules that the generated syntax `root` declares and loads
+/// their files (and their files' modules) through `provider`, as loading
+/// does for source modules. Module names and the parse names of loaded
+/// files are left for collection to intern in walk order.
+pub fn load_generated(
+    parts: LoadParts<'_>,
+    provider: &mut dyn SourceProvider,
+    config: &Config,
+    at: GeneratedAt,
+    root: NodeId,
+    ext: crate::cfg::Ext<'_>,
+) -> Result<(), NameError> {
+    let resume = parts.resume;
+    let mut active = vec![0; parts.files.len()];
+    active[at.file as usize] = 1;
+    let mut loader = Loader {
+        provider,
+        names: std::mem::take(parts.names),
+        files: std::mem::take(parts.files),
+        identities: std::mem::take(&mut resume.identities),
+        plans: std::mem::take(parts.plans),
+        plan_of: std::mem::take(parts.plan_of),
+        children: std::mem::take(parts.children),
+        units: resume.units,
+        active,
+        config: std::borrow::Cow::Borrowed(config),
+        dirs: std::mem::take(&mut resume.dirs),
+        paths: std::mem::take(&mut resume.paths),
+        defer_names: true,
+        generated: Some((at.file, ext)),
+        expanding: true,
+    };
+    let ctx = Ctx {
+        module: at.module,
+        file: at.file,
+        unit: at.unit,
+        dir: at.dir.dir,
+        relative: at.dir.relative,
+        in_block: at.in_block,
+    };
+    let result = loader.walk_from(ctx, root);
+    *parts.names = loader.names;
+    *parts.files = loader.files;
+    *parts.plans = loader.plans;
+    *parts.plan_of = loader.plan_of;
+    *parts.children = loader.children;
+    resume.identities = loader.identities;
+    resume.units = loader.units;
+    resume.dirs = loader.dirs;
+    resume.paths = loader.paths;
+    result
+}
+
+/// Loads a whole-graph guest crate's root file and module tree (PA33)
+/// after the loaded crates, and returns its root module plan. Its module
+/// names and parse names are left for collection, as for generated
+/// modules.
+pub fn load_guest(
+    parts: LoadParts<'_>,
+    provider: &mut dyn SourceProvider,
+    config: &Config,
+    root: RootSource,
+) -> Result<u32, NameError> {
+    let resume = parts.resume;
+    let active = vec![0; parts.files.len()];
+    let mut loader = Loader {
+        provider,
+        names: std::mem::take(parts.names),
+        files: std::mem::take(parts.files),
+        identities: std::mem::take(&mut resume.identities),
+        plans: std::mem::take(parts.plans),
+        plan_of: std::mem::take(parts.plan_of),
+        children: std::mem::take(parts.children),
+        units: resume.units,
+        active,
+        config: std::borrow::Cow::Borrowed(config),
+        dirs: std::mem::take(&mut resume.dirs),
+        paths: std::mem::take(&mut resume.paths),
+        defer_names: true,
+        generated: None,
+        expanding: true,
+    };
+    let result = loader.guest_root(root);
+    *parts.names = loader.names;
+    *parts.files = loader.files;
+    *parts.plans = loader.plans;
+    *parts.plan_of = loader.plan_of;
+    *parts.children = loader.children;
+    resume.identities = loader.identities;
+    resume.units = loader.units;
+    resume.dirs = loader.dirs;
+    resume.paths = loader.paths;
+    result
+}
+
+#[derive(Clone)]
+struct Ctx {
+    module: u32,
+    file: u32,
+    unit: u32,
+    dir: PathBuf,
+    /// `Some(name)` in a non-`mod.rs` file: children live in `dir/name`.
+    relative: Option<String>,
+    in_block: bool,
+}
+
+/// A step of the loading traversal: a node to visit, or the end of a file
+/// inclusion, which leaves the inclusion path.
+enum Step {
+    Node(NodeId, u32),
+    Leave(u32),
+}
+
+struct Loader<'p> {
+    provider: &'p mut dyn SourceProvider,
+    names: Interner,
+    files: Vec<SourceFile>,
+    identities: FxMap<PathBuf, u32>,
+    plans: Vec<ModPlan>,
+    plan_of: FxMap<u64, u32>,
+    children: FxMap<(u32, NameId), u32>,
+    /// The number of file inclusions (units) so far.
+    units: u32,
+    /// Per file: how many inclusions of it are on the current inclusion
+    /// path, so a circular inclusion is found in constant time.
+    active: Vec<u32>,
+    config: std::borrow::Cow<'p, Config>,
+    /// Per plan: where its `mod name;` children are found.
+    dirs: Vec<ModDir>,
+    /// Per file: the requested path.
+    paths: Vec<PathBuf>,
+    /// Loading for generated syntax (PA8): collection interns names.
+    defer_names: bool,
+    /// The generated unit and the opaque fragments its attributes'
+    /// predicates may read (PA8 substitutions such as a `meta` fragment
+    /// in `#[cfg(all($m, ..))] mod name;`).
+    generated: Option<(u32, crate::cfg::Ext<'p>)>,
+    /// Loading for expansion (PA8), whose collection removes an item an
+    /// attribute macro applies to.
+    expanding: bool,
+}
+
+/// `expanding`: loading for expansion (PA8).
+pub fn load(
+    root: RootSource,
+    provider: &mut dyn SourceProvider,
+    config: &Config,
+    expanding: bool,
+) -> Result<Loaded, NameError> {
+    let mut loader = Loader {
+        provider,
+        names: Interner::new(),
+        files: Vec::new(),
+        identities: FxMap::default(),
+        plans: Vec::new(),
+        plan_of: FxMap::default(),
+        children: FxMap::default(),
+        units: 1,
+        active: Vec::new(),
+        config: std::borrow::Cow::Owned(config.clone()),
+        dirs: Vec::new(),
+        paths: vec![PathBuf::new()],
+        defer_names: false,
+        generated: None,
+        expanding,
+    };
+    let krate = loader.names.intern("crate");
+    loader.parse_file(root.text)?;
+    if let Some(identity) = &root.identity {
+        loader.identities.insert(identity.clone(), 0);
+    }
+    let root_attrs = loader.root_attrs(0)?;
+    let no_std = walk::has_word_attr(
+        &loader.files[0].ast,
+        &loader.files[0].text,
+        &root_attrs,
+        "no_std",
+    );
+    let no_implicit_prelude = walk::has_word_attr(
+        &loader.files[0].ast,
+        &loader.files[0].text,
+        &root_attrs,
+        "no_implicit_prelude",
+    );
+    let no_core = walk::has_word_attr(
+        &loader.files[0].ast,
+        &loader.files[0].text,
+        &root_attrs,
+        "no_core",
+    );
+    let compiler_builtins = walk::has_word_attr(
+        &loader.files[0].ast,
+        &loader.files[0].text,
+        &root_attrs,
+        "compiler_builtins",
+    );
+    let feature = walk::lists_word(
+        &loader.files[0].ast,
+        &loader.files[0].text,
+        &root_attrs,
+        "feature",
+        "no_core",
+    );
+    (config.source_gate)
+        .check(no_core, no_std, feature)
+        .map_err(|message| NameError::new(0, 0, message))?;
+    loader.plans.push(ModPlan {
+        name: krate,
+        file: 0,
+        unit: 0,
+        parent: NONE,
+        body: Body::FileRoot,
+        no_implicit_prelude,
+    });
+    loader.active[0] = 1;
+    let dir = root
+        .path
+        .parent()
+        .map_or_else(PathBuf::new, Path::to_path_buf);
+    loader.dirs.push(ModDir {
+        dir: dir.clone(),
+        relative: None,
+    });
+    let ctx = Ctx {
+        module: 0,
+        file: 0,
+        unit: 0,
+        dir,
+        relative: None,
+        in_block: false,
+    };
+    loader.walk_file(ctx)?;
+    let resume = LoadResume {
+        identities: loader.identities,
+        units: loader.units,
+        dirs: loader.dirs,
+        paths: loader.paths,
+    };
+    Ok(Loaded {
+        names: loader.names,
+        files: loader.files,
+        plans: loader.plans,
+        plan_of: loader.plan_of,
+        children: loader.children,
+        no_std,
+        no_core,
+        compiler_builtins,
+        atomic_feature: loader.config.atomic_feature,
+        reliable_floats_feature: loader.config.reliable_floats_feature,
+        edition: config.edition,
+        resume,
+    })
+}
+
+/// The root item list of a file, or `None` when an inner `cfg` disabled
+/// the whole file.
+pub fn root_items(file: &SourceFile) -> Option<NodeId> {
+    let root = file.ast.root();
+    walk::active(&file.ast, &file.configured, root)
+}
+
+impl Loader<'_> {
+    /// Plans a guest root module for `root` and walks its module tree.
+    fn guest_root(&mut self, root: RootSource) -> Result<u32, NameError> {
+        let file = self.parse_file(root.text)?;
+        if let Some(identity) = &root.identity {
+            self.identities.insert(identity.clone(), file);
+        }
+        self.paths.resize(file as usize, PathBuf::new());
+        self.paths.push(root.path.clone());
+        let attrs = self.root_attrs(file)?;
+        let source = &self.files[file as usize];
+        let no_implicit_prelude =
+            walk::has_word_attr(&source.ast, &source.text, &attrs, "no_implicit_prelude");
+        let unit = self.units;
+        self.units += 1;
+        let plan = self.plans.len() as u32;
+        self.plans.push(ModPlan {
+            name: NameId(0),
+            file,
+            unit,
+            parent: NONE,
+            body: Body::FileRoot,
+            no_implicit_prelude,
+        });
+        let dir = root
+            .path
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf);
+        self.dirs.resize(plan as usize, ModDir::default());
+        self.dirs.push(ModDir {
+            dir: dir.clone(),
+            relative: None,
+        });
+        self.active[file as usize] = 1;
+        let ctx = Ctx {
+            module: plan,
+            file,
+            unit,
+            dir,
+            relative: None,
+            in_block: false,
+        };
+        self.walk_file(ctx)?;
+        Ok(plan)
+    }
+
+    /// Parses and configures a new file and interns its parse names.
+    fn parse_file(&mut self, text: String) -> Result<u32, NameError> {
+        let id = self.files.len() as u32;
+        let mut ast =
+            syntax::parse_crate_with_docs(&text, self.config.edition, self.config.skip_docs)
+                .map_err(|error| {
+                    let error: crate::diag::SourceError = error.into();
+                    NameError::new(id, error.offset, error.message)
+                })?;
+        if !self.defer_names {
+            intern_parse_names(&mut self.names, &ast, &text);
+        }
+        if id == 0 && self.config.gate_cfgs {
+            // The crate's features authorize gated predicates everywhere.
+            let attrs = walk::effective_attrs(&ast, &text, &self.config, ast.root())
+                .map_err(|error| NameError::new(id, error.offset, error.message))?;
+            let enables = |feature| walk::lists_word(&ast, &text, &attrs, "feature", feature);
+            let (atomic, floats) = (
+                enables("cfg_target_has_atomic"),
+                enables("cfg_target_has_reliable_f16_f128"),
+            );
+            let config = self.config.to_mut();
+            config.atomic_feature = atomic;
+            config.reliable_floats_feature = floats;
+        }
+        let configured = syntax::config::configure(&mut ast, &text, &self.config)
+            .map_err(|error| NameError::new(id, error.offset, error.message))?;
+        self.files.push(SourceFile {
+            text,
+            ast,
+            configured,
+        });
+        self.active.push(0);
+        Ok(id)
+    }
+
+    fn root_attrs(&self, file: u32) -> Result<Vec<crate::cfg::AttrEffect>, NameError> {
+        let source = &self.files[file as usize];
+        walk::effective_attrs(&source.ast, &source.text, &self.config, source.ast.root())
+            .map_err(|error| NameError::new(file, error.offset, error.message))
+    }
+
+    /// Walks a file inclusion's items depth-first.
+    fn walk_file(&mut self, ctx: Ctx) -> Result<(), NameError> {
+        let file = &self.files[ctx.file as usize];
+        let Some(root) = root_items(file) else {
+            return Ok(());
+        };
+        self.walk_from(ctx, root)
+    }
+
+    /// Walks the items under `root` depth-first.
+    fn walk_from(&mut self, ctx: Ctx, root: NodeId) -> Result<(), NameError> {
+        let mut contexts = vec![ctx];
+        let mut stack = vec![Step::Node(root, 0)];
+        let mut scratch = Vec::new();
+        while let Some(step) = stack.pop() {
+            let (node, at) = match step {
+                Step::Node(node, at) => (node, at),
+                Step::Leave(file) => {
+                    self.active[file as usize] -= 1;
+                    continue;
+                }
+            };
+            let file_id = contexts[at as usize].file;
+            let source = &self.files[file_id as usize];
+            let ast = &source.ast;
+            let mut attributed = None;
+            let mut owned = node;
+            if let Kind::Attributed { .. } = ast.node(node).kind {
+                let Some(inner) = walk::active(ast, &source.configured, node) else {
+                    continue;
+                };
+                attributed = Some(node);
+                owned = inner;
+            }
+            let mut next = at;
+            match ast.node(owned).kind {
+                Kind::Item(id) if matches!(ast.item(id).kind, ItemKind::Module { .. }) => {
+                    let Some(child) = self.module_item(&contexts, at, owned, attributed)? else {
+                        continue;
+                    };
+                    match child {
+                        Child::Inline(ctx) => {
+                            contexts.push(ctx);
+                            next = contexts.len() as u32 - 1;
+                        }
+                        Child::File(ctx) => {
+                            let file = &self.files[ctx.file as usize];
+                            let Some(root) = root_items(file) else {
+                                continue;
+                            };
+                            self.active[ctx.file as usize] += 1;
+                            stack.push(Step::Leave(ctx.file));
+                            contexts.push(ctx);
+                            stack.push(Step::Node(root, contexts.len() as u32 - 1));
+                            continue;
+                        }
+                    }
+                }
+                Kind::Block { .. } if !contexts[at as usize].in_block => {
+                    let mut ctx = contexts[at as usize].clone();
+                    ctx.in_block = true;
+                    contexts.push(ctx);
+                    next = contexts.len() as u32 - 1;
+                }
+                _ => {}
+            }
+            let source = &self.files[file_id as usize];
+            scratch.clear();
+            walk::children(&source.ast, owned, &mut scratch);
+            stack.extend(scratch.iter().rev().map(|&child| Step::Node(child, next)));
+        }
+        Ok(())
+    }
+
+    /// Declares the module of one `mod` item and returns the context of
+    /// its body.
+    fn module_item(
+        &mut self,
+        contexts: &[Ctx],
+        at: u32,
+        item_node: NodeId,
+        attributed: Option<NodeId>,
+    ) -> Result<Option<Child>, NameError> {
+        let ctx = &contexts[at as usize];
+        let file_id = ctx.file;
+        let source = &self.files[file_id as usize];
+        let ast = &source.ast;
+        let Kind::Item(item_id) = ast.node(item_node).kind else {
+            unreachable!("a module item");
+        };
+        let item = *ast.item(item_id);
+        let ItemKind::Module { items } = item.kind else {
+            unreachable!("a module item");
+        };
+        let name_span = item.name.get().expect("a module has a name");
+        let spelling = &source.text[name_span.lo as usize..name_span.hi as usize];
+        let ext = match self.generated {
+            Some((file, ext)) if file == file_id => {
+                // A fresh copy, whose unit borrows this file's syntax (a
+                // pattern's binding keeps the generated unit's lifetime).
+                let mut ext: crate::cfg::Ext<'_> = ext;
+                if let Some(captured) = &mut ext.captured {
+                    captured.unit = Some(ast);
+                }
+                Some(ext)
+            }
+            _ => None,
+        };
+        let attrs = match attributed {
+            Some(node) => walk::effective_attrs_with(ast, &source.text, &self.config, node, ext)
+                .map_err(|error| NameError::new(file_id, error.offset, error.message))?,
+            None => Vec::new(),
+        };
+        // Collection removes an attribute macro's item, and its output
+        // declares what replaces it (PA39): a module planned for it would
+        // never exist and misnumber every module after it.
+        let forest = ast.attr_forest();
+        let no_prelude = self.config.no_prelude;
+        if self.expanding
+            && crate::expand::attrs::has_candidate(forest, &source.text, &attrs, no_prelude)
+        {
+            return Ok(None);
+        }
+        let path_attr = walk::path_attr(ast, &source.text, &attrs);
+        let mut no_implicit_prelude =
+            walk::has_word_attr(ast, &source.text, &attrs, "no_implicit_prelude");
+        let spelling = spelling.to_owned();
+        let name = if self.defer_names {
+            NameId(0)
+        } else {
+            self.names.intern_ident(&spelling)
+        };
+        let plain = spelling.strip_prefix("r#").unwrap_or(&spelling).to_owned();
+        let module = self.plans.len() as u32;
+        self.plan_of
+            .insert(super::node_key(ctx.unit, item_node.index()), module);
+        if !self.defer_names {
+            self.children.entry((ctx.module, name)).or_insert(module);
+        }
+        let parent_plan = self.plans[ctx.module as usize];
+        no_implicit_prelude |= parent_plan.no_implicit_prelude;
+        if let PathAttr::Invalid(offset) = path_attr {
+            return Err(NameError::new(
+                file_id,
+                offset,
+                "path attribute requires a string literal",
+            ));
+        }
+        if let Some(_items) = items {
+            // An inline module's `#[path]` names its directory and owns
+            // it like a `mod.rs` file, even inside a block or a
+            // non-`mod.rs` file. Without one, the module keeps the
+            // block's ownership and moves the relative offset into the
+            // directory.
+            let (dir, relative, in_block) = match &path_attr {
+                PathAttr::Value(path) => (ctx.dir.join(path), None, false),
+                _ => {
+                    let mut dir = ctx.dir.clone();
+                    if let Some(relative) = &ctx.relative {
+                        dir.push(relative);
+                    }
+                    dir.push(&plain);
+                    (dir, None, ctx.in_block)
+                }
+            };
+            self.plans.push(ModPlan {
+                name,
+                file: file_id,
+                unit: ctx.unit,
+                parent: ctx.module,
+                body: Body::Inline(item_node.index()),
+                no_implicit_prelude,
+            });
+            self.dirs.push(ModDir {
+                dir: dir.clone(),
+                relative: relative.clone(),
+            });
+            return Ok(Some(Child::Inline(Ctx {
+                module,
+                file: file_id,
+                unit: ctx.unit,
+                dir,
+                relative,
+                in_block,
+            })));
+        }
+        let error = |message: &'static str| NameError::new(file_id, name_span.lo, message);
+        let (file_path, relative) = match path_attr {
+            PathAttr::Invalid(_) => unreachable!("diagnosed above"),
+            PathAttr::Value(path) => (ctx.dir.join(path), None),
+            PathAttr::None => {
+                if !plain.is_ascii() {
+                    return Err(error("non-ASCII file module requires #[path]"));
+                }
+                if ctx.in_block {
+                    return Err(error("file module in a block requires #[path]"));
+                }
+                let mut base = ctx.dir.clone();
+                if let Some(relative) = &ctx.relative {
+                    base.push(relative);
+                }
+                let default = base.join(format!("{plain}.rs"));
+                let secondary = base.join(&plain).join("mod.rs");
+                match (
+                    self.provider.exists(&default),
+                    self.provider.exists(&secondary),
+                ) {
+                    (true, false) => (default, Some(plain.clone())),
+                    (false, true) => (secondary, None),
+                    (true, true) => return Err(error("module has both name.rs and name/mod.rs")),
+                    (false, false) => return Err(error("module source file not found")),
+                }
+            }
+        };
+        let provided = match self.provider.load(&file_path) {
+            Ok(provided) => provided,
+            Err(_) => return Err(error("module source file not found")),
+        };
+        // A file already on the inclusion path is circular.
+        if let Some(&file) = self.identities.get(&provided.identity)
+            && self.active[file as usize] > 0
+        {
+            return Err(error("circular module file inclusion"));
+        }
+        let file = match self.identities.get(&provided.identity) {
+            Some(&file) => file,
+            None => {
+                let text = crate::source::normalize(provided.bytes)
+                    .map_err(|_| error("module source file is not UTF-8"))?;
+                let file = self.parse_file(text)?;
+                self.identities.insert(provided.identity.clone(), file);
+                self.paths.resize(self.files.len() - 1, PathBuf::new());
+                self.paths.push(file_path.clone());
+                file
+            }
+        };
+        let file_attrs = self.root_attrs(file)?;
+        let source = &self.files[file as usize];
+        no_implicit_prelude |= walk::has_word_attr(
+            &source.ast,
+            &source.text,
+            &file_attrs,
+            "no_implicit_prelude",
+        );
+        let unit = self.units;
+        self.units += 1;
+        self.plans.push(ModPlan {
+            name,
+            file,
+            unit,
+            parent: ctx.module,
+            body: Body::FileRoot,
+            no_implicit_prelude,
+        });
+        let dir = file_path
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf);
+        self.dirs.push(ModDir {
+            dir: dir.clone(),
+            relative: relative.clone(),
+        });
+        Ok(Some(Child::File(Ctx {
+            module,
+            file,
+            unit,
+            dir,
+            relative,
+            in_block: false,
+        })))
+    }
+}
+
+enum Child {
+    Inline(Ctx),
+    File(Ctx),
+}
+
+/// Interns a file's path, lifetime and binding names in source order,
+/// including syntax that configuration later disables. Names are
+/// leaves, so node order is source order.
+pub(crate) fn intern_parse_names(names: &mut Interner, ast: &Ast, text: &str) {
+    for node in ast.nodes() {
+        if let Some(name) = parse_name(node) {
+            names.intern_ident(&text[name.range()]);
+        }
+    }
+}
+
+/// The path, lifetime or binding name `node` spells.
+pub(crate) fn parse_name(node: &crate::syntax::Node) -> Option<Span> {
+    match node.kind {
+        Kind::Name => Some(node.span),
+        Kind::Binding { name, .. } => Some(name),
+        Kind::Receiver { lifetime, .. } if lifetime.lo < lifetime.hi => Some(lifetime),
+        _ => None,
+    }
+}

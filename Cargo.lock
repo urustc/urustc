@@ -71,6 +71,7 @@ dependencies = [
  "urc-codegen-wasm",
  "urc-common",
  "urc-frontend-cpp",
+ "urc-frontend-rust",
  "urc-lowir",
  "urc-lowir-opt",
  "urc-runtime",

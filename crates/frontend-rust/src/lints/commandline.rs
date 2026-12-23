@@ -1,0 +1,122 @@
+//! The lint levels a command line sets (PA46): rustc's `-A`, `-W`,
+//! `--force-warn`, `-D` and `-F` in order, under its `--cap-lints`. They
+//! are the outermost levels of the one crate the command line compiles;
+//! the libraries around it stay under their own cap.
+
+use std::rc::Rc;
+
+use super::{Level, Levels, Lint, Linter, named};
+use crate::cfg::checkcfg::Expected;
+
+/// The lints rustc reports in the expansion of another crate's macro:
+/// those that ask for it (`report_in_external_macro`), and what will be
+/// an error in every edition.
+const REPORTED_IN_FOREIGN_MACROS: [Lint; 5] = [
+    Lint::MissingDocs,
+    Lint::DangerousImplicitAutorefs,
+    Lint::UnusedMustUse,
+    Lint::Deprecated,
+    Lint::ConflictingReprHints,
+];
+
+/// A command line's lint options.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommandLine {
+    /// Each option's level, whether it is `--force-warn`, and its lint.
+    pub specs: Vec<(Level, bool, String)>,
+    pub cap: Level,
+    /// The configuration options `--check-cfg` expects; without one,
+    /// `unexpected_cfgs` reports nothing.
+    pub expected: Option<Rc<Expected>>,
+}
+
+impl Default for CommandLine {
+    fn default() -> CommandLine {
+        CommandLine {
+            specs: Vec::new(),
+            cap: Level::Forbid,
+            expected: None,
+        }
+    }
+}
+
+impl CommandLine {
+    /// The levels a crate's root attributes start from. A name this
+    /// compiler has no lint for, a tool's among them, sets nothing, as an
+    /// attribute's does.
+    pub fn base(&self) -> Levels {
+        let mut levels = Levels {
+            cap: self.cap,
+            ..Levels::DEFAULT
+        };
+        levels.levels[Lint::NonCamelCaseTypes as usize] = Level::Warn;
+        for (level, forced, name) in &self.specs {
+            // Lints are spelled with either separator here.
+            let name = name.replace('-', "_");
+            if name == "warnings" {
+                levels.warnings = *level;
+                continue;
+            }
+            let lints = named(&name);
+            let group = !matches!(lints, [only] if only.name() == name);
+            for &lint in lints {
+                let slot = lint as usize;
+                let bit = 1u64 << (lint as u8);
+                levels.levels[slot] = *level;
+                if group && *level == Level::Forbid {
+                    levels.group_forbid |= bit;
+                } else {
+                    levels.group_forbid &= !bit;
+                }
+                if *forced {
+                    levels.forced |= bit;
+                }
+            }
+        }
+        levels
+    }
+}
+
+impl Linter<'_> {
+    /// The levels the root attributes of graph crate `krate` start from.
+    pub(super) fn base_levels(&self, krate: u32) -> Levels {
+        match &self.expanded.state.config.session {
+            Some(session) if session.krate == krate => session.lints.base(),
+            _ => Levels {
+                cap: self.cap,
+                ..Levels::DEFAULT
+            },
+        }
+    }
+
+    /// Whether `def` is the root of the crate a rustc command line
+    /// compiles, whose levels start from the command line's.
+    pub(super) fn is_own_root(&self, def: u32) -> bool {
+        let session = self.expanded.state.config.session.as_ref();
+        (session.and_then(|session| session.krate.checked_sub(1)))
+            .and_then(|guest| self.k.guests.get(guest as usize))
+            .is_some_and(|guest| guest.def == def)
+    }
+
+    /// Whether `lint` at `(file, offset)` is about text of another crate's
+    /// macro, which the crate a rustc command line compiles cannot change.
+    pub(super) fn is_foreign(&self, lint: Lint, at: (u32, u32)) -> bool {
+        let state = &self.expanded.state;
+        let Some(session) = &state.config.session else {
+            return false;
+        };
+        !REPORTED_IN_FOREIGN_MACROS.contains(&lint)
+            && state.in_foreign_macro(self.k, session.krate, at)
+    }
+
+    /// Whether every lint of the graph is capped at `allow`.
+    pub(super) fn silent(&self) -> bool {
+        let session = self.expanded.state.config.session.as_ref();
+        self.cap == Level::Allow && session.is_none_or(|session| session.lints.cap == Level::Allow)
+    }
+
+    /// Whether the lints of unit `file` are capped at `allow`.
+    pub(super) fn silent_in(&self, file: u32) -> bool {
+        self.base_levels(self.k.crate_of_file(file)).cap == Level::Allow
+    }
+}
