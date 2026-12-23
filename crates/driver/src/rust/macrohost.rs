@@ -292,8 +292,6 @@ impl Drop for Host {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
 
     /// Runs one entry of a host that `answer` plays: what the compilation
@@ -371,9 +369,19 @@ mod tests {
         let dir = socket_dir().expect("a folder");
         let start = |script: &str, limit| {
             let path = dir.join("host");
-            std::fs::write(&path, script).expect("a script");
-            let mode = std::fs::Permissions::from_mode(0o700);
-            std::fs::set_permissions(&path, mode).expect("permission");
+            // Another process writes it: were it open here, a program that
+            // another test starts now could hold it open too, and Linux
+            // does not run a file that is open for writing.
+            let written = Command::new("/bin/sh")
+                .args([
+                    "-c",
+                    "printf %s \"$1\" > \"$2\" && chmod 700 \"$2\"",
+                    "sh",
+                    script,
+                ])
+                .arg(&path)
+                .status();
+            assert!(written.expect("a shell").success());
             Host::start(&path, "identity", limit).err()
         };
         assert!(matches!(
