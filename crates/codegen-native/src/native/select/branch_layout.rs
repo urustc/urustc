@@ -715,6 +715,11 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
     if f.variadic || f.eh_records_pushed || (f.preserve_mask & kCallerSavedGprs) != 0 {
         return 0;
     }
+    // A function whose frame holds over-aligned objects keeps their base in
+    // a reserved register, so an address made from it is one of the frame.
+    let object_base = reserved_gprs(f);
+    let frame =
+        |reg: Reg| reg == kFrame || reg == RSP || (reg < 16 && object_base & (1u32 << reg) != 0);
     for inst in &f.insts {
         if matches!(
             opcode(inst),
@@ -731,11 +736,11 @@ fn form_tail_jumps(f: &mut Function) -> u32 {
                 && inst.ops[1].kind == OperandKind::Imm;
             if (opcode(inst) == Op::Lea
                 && op.kind == OperandKind::Mem
-                && (op.reg == kFrame || op.index == kFrame || op.reg == RSP || op.index == RSP))
+                && (frame(op.reg) || frame(op.index)))
                 || (opcode(inst) != Op::Ret
                     && !argument_area
                     && op.kind == OperandKind::Reg
-                    && op.reg == RSP)
+                    && frame(op.reg))
             {
                 return 0;
             }

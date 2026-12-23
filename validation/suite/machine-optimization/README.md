@@ -192,6 +192,11 @@ A one-past pointer can still reach its array through valid backward arithmetic.
 Preserve the array's contents and lifetime when such a pointer crosses a call
 or a block boundary; storage optimizations must account for those uses too.
 
+A call that a function returns from can be a jump that gives the frame back
+first. Keep the call when its callee may still reach a local, whatever register
+the local's address is formed from. An over-aligned local often has a base
+register of its own, but it lies in the same frame.
+
 Where `x.ref.expect` exists, the MIR must satisfy its predicates. They bound
 quantities such as instruction count, blocks, calls, memory operands and frame
 size, and state focused requirements for effects such as volatile accesses
