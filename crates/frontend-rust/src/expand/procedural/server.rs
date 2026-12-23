@@ -873,7 +873,10 @@ impl Input<'_> {
                 });
                 spans.len() as u32 - 1
             },
-            true,
+            tokens::Reading {
+                split_prefixes: true,
+                transcribed: lo >= self.infos[file as usize].src_len,
+            },
         )
         .unwrap_or_default();
         self.respace(&mut stream);
@@ -1208,6 +1211,11 @@ impl Speller<'_> {
 /// The lexer's kind of a token spelled `text`.
 fn token_kind(tok: &Tok, text: &str) -> Option<TokenKind> {
     match tok {
+        // The `$crate` a `macro_rules!` body wrote into the input. Its span
+        // says whose crate it is.
+        Tok::Ident {
+            sym, raw: false, ..
+        } if &**sym == "$crate" => Some(TokenKind::Ident),
         // A host builds identifiers through the `IDENT` callback, but its
         // output is checked again: a misbehaving host's word is not a token.
         Tok::Ident { sym, raw, .. } | Tok::Lifetime { sym, raw } => {
@@ -1500,14 +1508,20 @@ impl Callbacks<'_> {
         let text = &text[crate::lexer::content_start(&text)..];
         // Its tokens have call-site spans, of the macro crate's edition.
         let split = !self.macro_edition.at_least_2021();
-        let lexed = tokens::lex(text, &mut |_, _| CALL_SITE, split);
+        let reading = tokens::Reading {
+            split_prefixes: split,
+            transcribed: false,
+        };
+        let lexed = tokens::lex(text, &mut |_, _| CALL_SITE, reading);
+        // The lexer reports a malformed literal and goes on.
+        if !matches!(&lexed, Err(failure) if failure.reported)
+            && let Some(message) = tokens::lexer_error(text)
+        {
+            self.errors
+                .push(format!("{message} in text lexed by `from_str`"));
+        }
         match lexed {
             Ok(trees) => {
-                // The lexer reports a malformed literal and goes on.
-                if let Some(message) = tokens::lexer_error(text) {
-                    self.errors
-                        .push(format!("{message} in text lexed by `from_str`"));
-                }
                 let spans = &mut *self.spans;
                 let wire =
                     tokens::to_wire(&trees, &mut |span, i, len| split_span(spans, span, i, len));
@@ -1518,7 +1532,9 @@ impl Callbacks<'_> {
                 let message = format!("{} in text lexed by `from_str`", failure.message);
                 reply.flag(true);
                 reply.text(&message);
-                self.errors.push(message);
+                if failure.reported {
+                    self.errors.push(message);
+                }
             }
         }
     }

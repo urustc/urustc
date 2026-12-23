@@ -488,6 +488,25 @@ pub fn to_wire(stream: &[TT], split: &mut dyn FnMut(u32, usize, usize) -> u32) -
 #[derive(Debug)]
 pub struct LexFailure {
     pub message: &'static str,
+    /// Whether the compilation reports it. Unbalanced delimiters are only
+    /// the caller's to handle.
+    pub reported: bool,
+}
+
+impl LexFailure {
+    fn token(message: &'static str) -> LexFailure {
+        LexFailure {
+            message,
+            reported: true,
+        }
+    }
+
+    fn delimiter(message: &'static str) -> LexFailure {
+        LexFailure {
+            message,
+            reported: false,
+        }
+    }
 }
 
 /// The first error rustc's lexer reports in `src` (text given to
@@ -529,30 +548,48 @@ struct Raw {
     spaced: bool,
 }
 
+/// What some spellings are in the text [`lex`] reads.
+#[derive(Clone, Copy, Default)]
+pub struct Reading {
+    /// An unknown prefix is its identifier or lifetime (rustc before
+    /// edition 2021), and what follows lexes on its own (`k#x` is `k`, `#`,
+    /// `x`); otherwise it fails.
+    pub split_prefixes: bool,
+    /// `$crate` without a space is one word, as a `macro_rules!` body
+    /// transcribed it; in written text it is `$` and `crate`.
+    pub transcribed: bool,
+}
+
 /// Lexes `src` into a stream, with rustc's spacing; `span(lo, hi)` names
-/// the text at `lo..hi`. With `split_prefixes` (rustc before edition 2021)
-/// an unknown prefix is its identifier or lifetime, and what follows lexes
-/// on its own (`k#x` is `k`, `#`, `x`); otherwise it fails.
+/// the text at `lo..hi`.
 pub fn lex(
     src: &str,
     span: &mut dyn FnMut(usize, usize) -> u32,
-    split_prefixes: bool,
+    reading: Reading,
 ) -> Result<Vec<TT>, LexFailure> {
     let mut raws: Vec<Raw> = Vec::new();
     for token in Lexer::at(src, 0) {
-        let token = token.map_err(|e| LexFailure {
-            message: e.kind.message(),
-        })?;
+        let token = token.map_err(|e| LexFailure::token(e.kind.message()))?;
         match token.kind {
             TokenKind::Whitespace | TokenKind::LineComment | TokenKind::BlockComment => {
                 if let Some(last) = raws.last_mut() {
                     last.spaced = true;
                 }
             }
-            TokenKind::UnknownPrefix | TokenKind::UnknownPrefixLifetime if !split_prefixes => {
-                return Err(LexFailure {
-                    message: "prefix unknown",
-                });
+            TokenKind::UnknownPrefix | TokenKind::UnknownPrefixLifetime
+                if !reading.split_prefixes =>
+            {
+                return Err(LexFailure::token("prefix unknown"));
+            }
+            TokenKind::Ident
+                if reading.transcribed
+                    && &src[token.span.range()] == "crate"
+                    && let Some(dollar) = raws.last_mut()
+                    && dollar.kind == TokenKind::Punct(Punct::Dollar)
+                    && dollar.hi == token.span.lo as usize =>
+            {
+                dollar.kind = TokenKind::Ident;
+                dollar.hi = token.span.hi as usize;
             }
             kind => raws.push(Raw {
                 kind: match kind {
@@ -587,9 +624,7 @@ pub fn lex(
             }
             TokenKind::Punct(p @ (Punct::CloseParen | Punct::CloseBracket | Punct::CloseBrace)) => {
                 let Some((outer, open_at)) = stack.pop() else {
-                    return Err(LexFailure {
-                        message: "unexpected closing delimiter",
-                    });
+                    return Err(LexFailure::delimiter("unexpected closing delimiter"));
                 };
                 let open_raw = &raws[open_at];
                 let delim = match (src.as_bytes()[open_raw.lo], p) {
@@ -597,9 +632,7 @@ pub fn lex(
                     (b'[', Punct::CloseBracket) => Delimiter::Bracket,
                     (b'{', Punct::CloseBrace) => Delimiter::Brace,
                     _ => {
-                        return Err(LexFailure {
-                            message: "mismatched closing delimiter",
-                        });
+                        return Err(LexFailure::delimiter("mismatched closing delimiter"));
                     }
                 };
                 let inner = std::mem::replace(&mut out, outer);
@@ -615,9 +648,7 @@ pub fn lex(
                 });
             }
             kind => {
-                let tok = token_of(kind, text).ok_or(LexFailure {
-                    message: "unknown token",
-                })?;
+                let tok = token_of(kind, text).ok_or(LexFailure::token("unknown token"))?;
                 let tt = TT::Token {
                     tok,
                     span: span(raw.lo, raw.hi),
@@ -628,9 +659,7 @@ pub fn lex(
         }
     }
     if !stack.is_empty() {
-        return Err(LexFailure {
-            message: "unclosed delimiter",
-        });
+        return Err(LexFailure::delimiter("unclosed delimiter"));
     }
     Ok(out)
 }
