@@ -645,6 +645,7 @@
     "pa26/tests/hosted-producer-consumer-win-array-reject.json",
     "pa26/tests/hosted-producer-consumer-win-output.json",
     "pa26/tests/hosted-projected-alias-member.json",
+    "pa26/tests/hosted-projected-argument-bounds.json",
     "pa26/tests/hosted-projected-callback-input-wrong.json",
     "pa26/tests/hosted-projected-callback-input.json",
     "pa26/tests/hosted-projected-copy-wrong.json",

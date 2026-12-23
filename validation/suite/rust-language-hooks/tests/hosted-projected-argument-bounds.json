@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-projected-argument-bounds/main.rs",
+  "source_sha256": "d79754a1af989f47f1beaec568251d2f690e44d6cf906a51922745ef604cbe89",
+  "stdout": "4.5 3\nSome('c') 4\n[\"ab\", \"ab\"]\n"
+}

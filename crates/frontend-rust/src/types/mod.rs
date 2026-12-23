@@ -1574,9 +1574,9 @@ pub(crate) struct Cx<'a> {
     pub(super) deferred_nominals: Option<Vec<DeferredNominal>>,
     /// Declarations' aggregate uses failing built-in Copy or Clone
     /// `(declaration, file, node, aggregate, arguments)` where it or its
-    /// owner has a where-clause on a composite subject: judged once those
-    /// clauses are assumptions ([`Cx::judge_deferred_uses`]); `None`
-    /// after.
+    /// owner has a where-clause on a composite subject, or an argument
+    /// names a projection: judged once those clauses are assumptions and
+    /// the impls are indexed ([`Cx::judge_deferred_uses`]); `None` after.
     pub(super) deferred_uses: Option<Vec<DeferredUse>>,
     /// While a body's annotation or written arguments are checked, the
     /// built-in Copy and Clone failures of their aggregate uses (the

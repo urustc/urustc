@@ -1707,13 +1707,20 @@ impl Cx<'_> {
     /// once.
     pub(super) fn judge_deferred_uses(&mut self) -> TResult<()> {
         let mut decided = 0;
-        for (owner, file, node, def, targs) in self.deferred_uses.take().unwrap_or_default() {
+        for (owner, file, node, def, mut targs) in self.deferred_uses.take().unwrap_or_default() {
             // (One declaration's uses are deferred together.)
             if std::mem::replace(&mut decided, owner) != owner {
                 for def in self.clause_owners(owner).into_iter().flatten() {
                     for (subject, flag) in self.projected_bounds(def) {
                         self.assume_decided(def, subject, flag);
                     }
+                }
+            }
+            let types = &self.out.types;
+            if (targs.iter()).any(|&t| types.has_projections(t) && types.has_params(t)) {
+                let env = self.assumptions(owner);
+                for t in &mut targs {
+                    *t = self.normalize_assuming(*t, &env);
                 }
             }
             let outer = self.out.records.member.replace(Some(owner));
@@ -1797,10 +1804,14 @@ impl Cx<'_> {
         // clauses on composite subjects (`impl<T> Tr for P<Option<T>>
         // where Option<T>: Copy`), which are assumptions, of what they
         // normalize to as well, only once every predicate is recorded.
+        // So is a projection an impl defines what it stands for only once
+        // the impls are indexed (`W<<u8 as Tr>::Out>` for `struct W<T:
+        // Copy>`).
         if matches!(failed, Some(ARGUMENT_COPY | ARGUMENT_CLONE))
             && self.deferred_uses.is_some()
-            && (self.clause_owners(owner).into_iter().flatten())
-                .any(|def| self.composite_clauses(def))
+            && ((u.targs.iter()).any(|&t| self.out.types.has_projections(t))
+                || (self.clause_owners(owner).into_iter().flatten())
+                    .any(|def| self.composite_clauses(def)))
         {
             let deferred = (owner, file, at, u.def, u.targs.clone());
             self.deferred_uses.get_or_insert_default().push(deferred);
