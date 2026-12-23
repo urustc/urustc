@@ -165,7 +165,7 @@ impl Session<'_> {
     }
 
     /// The module the whole path of `use` leaf `id` names
-    /// ([`Self::path_module`]), kept once found directly.
+    /// ([`Self::rooted_path_module`]), kept once found directly.
     pub(super) fn import_module(&mut self, id: u32, blocked: &mut bool) -> Option<(u32, u32)> {
         if self.import_modules_at != self.c.krate.rebound {
             self.import_modules.clear();
@@ -176,8 +176,9 @@ impl Session<'_> {
         }
         let import = self.c.krate.imports[id as usize];
         let segments = self.import_segments(id);
-        let found =
-            self.path_module(import.file, import.module, import.scope, &segments, blocked)?;
+        let start = (import.module, import.scope);
+        let absolute = import.starts_at_root();
+        let found = self.rooted_path_module(import.file, start, absolute, &segments, blocked)?;
         if self.direct {
             self.import_modules.insert(id, found);
         }
@@ -213,24 +214,12 @@ impl Session<'_> {
     /// The scope and module the module path `segments` names from
     /// `module` (and lexical scope `scope` for its first segment): an
     /// imported crate's module is a library scope without a module
-    /// ([`NONE`]), which an imported macro's `$crate` names too.
-    fn path_module(
-        &mut self,
-        file: u32,
-        module: u32,
-        scope: u32,
-        segments: &[(Span, bool)],
-        blocked: &mut bool,
-    ) -> Option<(u32, u32)> {
-        self.rooted_path_module(file, (module, scope), false, segments, blocked)
-    }
-
-    /// [`Self::path_module`] of a path that is `absolute` (`::`-rooted):
-    /// its first segment names a crate of the extern prelude of
-    /// `module`'s crate, as for any other `::name` path. One of edition
-    /// 2015 is a `crate::` path instead, whose first segment also names
-    /// what [`names::Crate::root_fallback`] adds to the root; so is one
-    /// without a module.
+    /// ([`NONE`]), which an imported macro's `$crate` names too. The first
+    /// segment of an `absolute` (`::`-rooted) path names a crate of the
+    /// extern prelude of `module`'s crate, whatever the root declares.
+    /// An absolute path of edition 2015 is a `crate::` path, whose first
+    /// segment also names what [`names::Crate::root_fallback`] adds to the
+    /// root; so is one without a module.
     pub(super) fn rooted_path_module(
         &mut self,
         file: u32,
@@ -248,7 +237,7 @@ impl Session<'_> {
         let mut library = NONE;
         // Whether each segment is a path word or names its module through
         // a binding of the first scope searched.
-        let mut direct = !absolute;
+        let mut direct = true;
         for (i, &(span, _)) in (usize::from(rooted)..).zip(segments) {
             let is_dollar =
                 i == 0 && &self.c.krate.files[file as usize].text[span.range()] == "$crate";
@@ -310,6 +299,7 @@ impl Session<'_> {
                         let mut b = self.c.krate.binding(from, Ns::Type, name).copied();
                         if b.is_none() && rooted && i == 1 {
                             b = self.c.krate.root_fallback(module, file, name);
+                            direct = false;
                         }
                         if b.is_some_and(|b| !self.c.krate.accessible(b.access, module)) {
                             return None;

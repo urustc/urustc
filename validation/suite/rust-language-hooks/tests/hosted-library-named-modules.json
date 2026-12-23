@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-library-named-modules/main.rs",
+  "source_sha256": "b0faf271857a63090531238183dcf9ee78d861b29ad508262b54f7e3a94f2696",
+  "stdout": "Part { sizes: [1, 3], label: \"reactor-7\" } true\n7 3\n"
+}

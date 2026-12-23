@@ -70,6 +70,14 @@ pub struct Import {
     pub site: u32,
 }
 
+impl Import {
+    /// Whether the path starts at a root and at no name in scope: after
+    /// `::` the extern prelude, for edition 2015 the crate's root.
+    pub fn starts_at_root(&self) -> bool {
+        self.absolute || self.crate_relative
+    }
+}
+
 /// The result of one resolution attempt.
 enum Attempt {
     Done,

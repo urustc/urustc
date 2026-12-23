@@ -2743,9 +2743,12 @@ impl Session<'_> {
                     }
                 }
             }
-            None => self
-                .module_path_macro(import.file, import.module, import.scope, &segments, blocked)
-                .map(|(mac, _)| mac),
+            None => {
+                let start = (import.module, import.scope);
+                let absolute = import.starts_at_root();
+                self.rooted_path_macro(import.file, start, absolute, &segments, blocked)
+                    .map(|(mac, _)| mac)
+            }
         };
         self.importing.pop();
         found
@@ -2815,14 +2818,15 @@ impl Session<'_> {
         blocked: &mut bool,
     ) -> Option<(u32, u32)> {
         let (last, prefix) = segments.split_last()?;
-        if absolute && prefix.is_empty() && !self.c.legacy_at(file, last.0.lo) {
+        let external = absolute && !self.c.legacy_at(file, segments[0].0.lo);
+        if external && prefix.is_empty() {
             return None;
         }
-        if !absolute && let Some(found) = self.library_path_macro(file, scope, segments) {
+        let start = (module, scope);
+        if let Some(found) = self.library_path_macro(file, start, external, segments) {
             return Some(found);
         }
-        let (scope, target) =
-            self.rooted_path_module(file, (module, scope), absolute, prefix, blocked)?;
+        let (scope, target) = self.rooted_path_module(file, start, absolute, prefix, blocked)?;
         let name = self.intern_span(file, last.0);
         if let Some(found) = self.scope_macro(scope, name, blocked) {
             return Some(found);
@@ -2835,11 +2839,12 @@ impl Session<'_> {
 
     /// The core library macro a two-segment path through an extern
     /// prelude or `extern crate` name of the library root names:
-    /// `core::option_env`.
+    /// `core::option_env`, or `external`ly `::core::option_env`.
     fn library_path_macro(
         &mut self,
         file: u32,
-        scope: u32,
+        (module, scope): (u32, u32),
+        external: bool,
         segments: &[(Span, bool)],
     ) -> Option<(u32, u32)> {
         let [(first, _), (last, _)] = *segments else {
@@ -2849,8 +2854,11 @@ impl Session<'_> {
             return None;
         }
         let name = self.intern_span(file, first);
-        let def = self.c.krate.lexical(scope, Ns::Type, name)?.def;
         let k = &mut self.c.krate;
+        let def = match external {
+            true => k.extern_crate_binding(module, name)?.def,
+            false => k.lexical(scope, Ns::Type, name)?.def,
+        };
         let root = k.library.core_root;
         let d = k.defs[def as usize];
         if root == NONE

@@ -408,6 +408,7 @@
     "pa26/tests/hosted-length-table.json",
     "pa26/tests/hosted-length-wrapper-no-copy.json",
     "pa26/tests/hosted-length-wrapper.json",
+    "pa26/tests/hosted-library-named-modules.json",
     "pa26/tests/hosted-literal-parser.json",
     "pa26/tests/hosted-map-series-wrong.json",
     "pa26/tests/hosted-map-series.json",
