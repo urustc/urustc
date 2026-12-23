@@ -498,7 +498,11 @@ impl Lower<'_> {
                         .iter()
                         .any(|inst| matches!(*inst, Inst::SlotAddr { slot: s, .. } if s == slot));
                 let at = before.iter().rposition(|inst| match *inst {
-                    Inst::Store { slot: s, .. } => s == slot,
+                    Inst::Store { slot: s, .. }
+                    | Inst::CopyObj {
+                        dst: Operand::Slot(s),
+                        ..
+                    } => s == slot,
                     _ => escaped && may_write(block, inst, slot),
                 })?;
                 let Inst::Store {
@@ -522,6 +526,7 @@ impl Lower<'_> {
 /// call, an assembly block, an atomic or exception step.
 fn may_write(block: &[Inst], inst: &Inst, slot: u32) -> bool {
     let other_slot = |ptr: Operand| match ptr {
+        Operand::Slot(s) => s != slot,
         Operand::Temp(t) => block.iter().any(|i| match *i {
             Inst::SlotAddr { dst, slot: s } => dst == t && s != slot,
             _ => false,

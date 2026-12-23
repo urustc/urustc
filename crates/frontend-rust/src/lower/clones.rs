@@ -69,7 +69,7 @@ impl Lower<'_> {
         let slot = match repr {
             Some(Repr::Obj { size, align, .. }) => {
                 let slot = self.call_slot(size, align);
-                let dst = self.slot_addr(slot);
+                let dst = self.copy_slot(slot);
                 let obj = self.p.objs.len() as u32;
                 self.p.objs.push((size, align));
                 self.emit(Inst::CopyObj { obj, src: ptr, dst });

@@ -1011,15 +1011,14 @@ impl Lower<'_> {
                 Repr::Obj { abi: None, .. }
                     if self.slot_param(slot) == Some(Operand::Param(param)) => {}
                 Repr::Obj { abi: None, .. } => {
-                    let dst = self.temp();
-                    self.emit(Inst::SlotAddr { dst, slot });
+                    let dst = self.copy_slot(slot);
                     let obj = self.p.objs.len() as u32;
                     let layout = self.typed.layouts.get(l.ty);
                     self.p.objs.push((layout.size, layout.align));
                     self.emit(Inst::CopyObj {
                         obj,
                         src: Operand::Param(param),
-                        dst: Operand::Temp(dst),
+                        dst,
                     });
                 }
             }
@@ -1070,14 +1069,13 @@ impl Lower<'_> {
             }
             Repr::Obj { abi: None, .. } => {
                 let slot = self.f.val_slots[value as usize];
-                let src = self.temp();
-                self.emit(Inst::SlotAddr { dst: src, slot });
+                let src = self.copy_slot(slot);
                 let layout = self.typed.layouts.get(frame.result);
                 let obj = self.p.objs.len() as u32;
                 self.p.objs.push((layout.size, layout.align));
                 self.emit(Inst::CopyObj {
                     obj,
-                    src: Operand::Temp(src),
+                    src,
                     dst: Operand::Param(0),
                 });
                 Term::ReturnVoid
@@ -1653,7 +1651,7 @@ impl Lower<'_> {
                 ret: Ty::Obj,
                 call,
             });
-            let at = self.slot_addr(out);
+            let at = self.copy_slot(out);
             let desc = self.p.objs.len() as u32;
             self.p.objs.push((obj.size, obj.align));
             self.emit(Inst::CopyObj {

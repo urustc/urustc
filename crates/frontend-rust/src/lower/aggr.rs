@@ -14,6 +14,7 @@
 //! have no storage; a zero-sized local whose address is needed gets a
 //! slot of its alignment on first use.
 
+use super::direct::FIRST_PARAM_SLOT;
 use super::func::Frame;
 use super::{LResult, Lower, Native, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind};
@@ -219,6 +220,24 @@ impl Lower<'_> {
         let dst = self.temp();
         self.emit(Inst::SlotAddr { dst, slot });
         Operand::Temp(dst)
+    }
+
+    /// Slot `slot` as an end of a `copyobj`: in an object build the slot
+    /// itself, whose address a copy does not take.
+    pub(super) fn copy_slot(&mut self, slot: u32) -> Operand {
+        match self.rich_lowering() && slot < FIRST_PARAM_SLOT {
+            true => Operand::Slot(slot),
+            false => self.slot_addr(slot),
+        }
+    }
+
+    /// The address `at` as an end of a `copyobj` ([`Lower::copy_slot`]).
+    pub(super) fn copy_end(&mut self, frame: Frame, at: At) -> Operand {
+        match at.addr {
+            Addr::Slot(slot) => self.copy_slot(slot),
+            Addr::Global(data) if self.rich_lowering() => Operand::Data(data),
+            _ => self.ptr(frame, at),
+        }
     }
 
     /// The pointer operand of an address, materializing a slot's address
@@ -699,8 +718,8 @@ impl Lower<'_> {
                     NONE => self.obj_slot(size, align),
                     home => home,
                 };
-                let src = self.ptr(frame, at);
-                let dst = self.slot_addr(fresh);
+                let src = self.copy_end(frame, at);
+                let dst = self.copy_slot(fresh);
                 self.transfer(t, src, at.align, dst, align);
                 (None, fresh)
             }
@@ -784,10 +803,10 @@ impl Lower<'_> {
                 } else {
                     None
                 };
-                let src = self.slot_addr(slot);
+                let src = self.copy_slot(slot);
                 let dst = match dst {
                     Some(dst) => dst,
-                    None => self.ptr(frame, at),
+                    None => self.copy_end(frame, at),
                 };
                 self.transfer(t, src, align, dst, at.align);
             }

@@ -164,7 +164,7 @@ impl Lower<'_> {
                 self.store_scalar_at(frame, ty, v, dst);
             }
             Repr::Obj { .. } => {
-                let (s, d) = (self.ptr(frame, src), self.ptr(frame, dst));
+                let (s, d) = (self.copy_end(frame, src), self.copy_end(frame, dst));
                 self.transfer(t, s, src.align, d, dst.align);
             }
         }

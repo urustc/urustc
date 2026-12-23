@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-copy-operands/main.rs",
+  "source_sha256": "7c2c9ccb6b7e00858f04036ed6169afbf037a2bd24899c0ddb08a665a4c59ece",
+  "stdout": "[107, 511] [701, 1105]\n(Row([1, 2, 3, 4, 5]), Row([1, 20, 3, 4, 5]))\nRow([9, 15, 9, 9, 9]) Row([1, 17, 3, 4, 5])\nRow([1, 2, 3, 4, 5]) Row([4, 5, 1, 2, 3])\n",
+  "lowir_checks": [
+    "@exchanged has copyobj 40x8 (\\$\\S+), (\\$\\S+)\\s+copyobj 40x8 (\\$\\S+), \\1\\s+copyobj 40x8 \\2, \\3\\s",
+    "@exchanged has copyobj 40x8 @\\S+, \\$",
+    "@through_pointer has copyobj 40x8 (\\$\\S+), \\$\\S+\\s+%\\S+ = addr \\1\\s",
+    "@stored has copyobj 40x8 %\\S+, @(\\S+)\\s[^}]*copyobj 40x8 @\\1, %",
+    "@rotated lacks (%\\S+) = addr \\S+\\s+copyobj 40x8 (\\S+, )?\\1"
+  ]
+}

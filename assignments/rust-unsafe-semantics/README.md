@@ -147,6 +147,12 @@ including across pointer writes and calls. The windows in `slide` overlap
 in both directions. Each assignment must read the entire old row before
 writing the new one.
 
+In [copies between local rows](../../validation/suite/rust-unsafe-semantics/tests/spec/hosted-copy-operands/main.rs),
+name the two objects as the operands of the copy. A static can be an
+operand too. Take a local's address only for a use that needs a
+pointer. The copies then say by themselves that no pointer to the row
+exists before `&raw mut live`.
+
 The two-byte input to `pair` has only byte alignment. Preserve that
 guarantee when shortening a chain. A pointer into the middle of an
 array can start at an odd address. You may retain the full sequence

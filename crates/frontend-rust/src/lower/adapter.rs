@@ -111,7 +111,7 @@ impl super::Lower<'_> {
                     abi: None,
                 } => {
                     let slot = self.obj_slot(size, align);
-                    let dst = self.slot_addr(slot);
+                    let dst = self.copy_slot(slot);
                     let obj = self.p.objs.len() as u32;
                     self.p.objs.push((size, align));
                     self.emit(Inst::CopyObj {
@@ -160,9 +160,9 @@ impl super::Lower<'_> {
                     align,
                     abi: None,
                 } => {
-                    let src = self.slot_addr(slot);
+                    let src = self.copy_slot(slot);
                     let moved = self.obj_slot(size, align);
-                    let dst = self.slot_addr(moved);
+                    let dst = self.copy_slot(moved);
                     let obj = self.p.objs.len() as u32;
                     self.p.objs.push((size, align));
                     self.emit(Inst::CopyObj { obj, src, dst });
@@ -221,7 +221,7 @@ impl super::Lower<'_> {
         }
         self.adapter_drop(adapter, (owned, slots[0]))?;
         if out && !whole {
-            let src = self.slot_addr(result_slot);
+            let src = self.copy_slot(result_slot);
             let Repr::Obj { size, align, .. } = result else {
                 unreachable!("an output pointer returns an object");
             };

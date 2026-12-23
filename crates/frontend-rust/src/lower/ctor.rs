@@ -106,7 +106,7 @@ impl Lower<'_> {
                 }),
                 Repr::Obj { abi: None, .. } if whole => {}
                 Repr::Obj { abi: None, .. } => {
-                    let dst = self.slot_addr(slot);
+                    let dst = self.copy_slot(slot);
                     self.transfer(fields[at], Operand::Param(param), 1 << 29, dst, 1 << 29);
                 }
             }
@@ -123,8 +123,8 @@ impl Lower<'_> {
                 Repr::Obj { .. } if whole => (None, slot),
                 Repr::Obj { size, align, .. } => {
                     let fresh = self.obj_slot(size, align);
-                    let src = self.slot_addr(slot);
-                    let dst = self.slot_addr(fresh);
+                    let src = self.copy_slot(slot);
+                    let dst = self.copy_slot(fresh);
                     self.transfer(fields[at], src, align, dst, align);
                     (None, fresh)
                 }
@@ -179,8 +179,8 @@ impl Lower<'_> {
                             // A nonzero offset's address is already formed;
                             // a slot destination is addressed after the source.
                             let field_align = self.typed.layouts.get(t).align;
-                            let src = self.slot_addr(snapshot);
-                            let d = self.ptr(frame, dst);
+                            let src = self.copy_slot(snapshot);
+                            let d = self.copy_end(frame, dst);
                             self.transfer(t, src, field_align, d, dst.align);
                         }
                     }
@@ -198,7 +198,7 @@ impl Lower<'_> {
             }
             Repr::Obj { abi: None, .. } if whole => (Term::ReturnVoid, Ty::Void),
             Repr::Obj { abi: None, .. } => {
-                let src = self.slot_addr(out);
+                let src = self.copy_slot(out);
                 self.transfer(a.ty, src, 1 << 29, Operand::Param(0), 1 << 29);
                 (Term::ReturnVoid, Ty::Void)
             }

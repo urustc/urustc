@@ -480,7 +480,7 @@ impl<'a> Lower<'a> {
                 value: self.load(ty, slot),
             },
             Repr::Obj { align, .. } => {
-                let src = self.slot_addr(slot);
+                let src = self.copy_slot(slot);
                 self.transfer(result, src, align, Operand::Param(0), align);
                 Term::ReturnVoid
             }
@@ -509,7 +509,7 @@ impl<'a> Lower<'a> {
                         slot,
                     }),
                     None => {
-                        let dst = self.slot_addr(slot);
+                        let dst = self.copy_slot(slot);
                         self.transfer(t, input, align, dst, align);
                     }
                 }
@@ -538,14 +538,14 @@ impl<'a> Lower<'a> {
             None if slot < FRAME_SLOT => return,
             None => self.obj_slot(size, align),
         };
-        self.copy_slot(ty, slot, to, align);
+        self.copy_between(ty, slot, to, align);
         self.f.val_slots[v as usize] = to;
     }
 
     /// Copies a value of `ty` between two slots.
-    fn copy_slot(&mut self, ty: TyId, from: u32, to: u32, align: u32) {
-        let src = self.slot_addr(from);
-        let dst = self.slot_addr(to);
+    fn copy_between(&mut self, ty: TyId, from: u32, to: u32, align: u32) {
+        let src = self.copy_slot(from);
+        let dst = self.copy_slot(to);
         self.transfer(ty, src, align, dst, align);
     }
 
@@ -564,7 +564,7 @@ impl<'a> Lower<'a> {
             return slot;
         }
         let fresh = self.exact_slot(layout.size, layout.align);
-        self.copy_slot(ty, slot, fresh, layout.align);
+        self.copy_between(ty, slot, fresh, layout.align);
         fresh
     }
 

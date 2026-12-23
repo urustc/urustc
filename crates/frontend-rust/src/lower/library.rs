@@ -367,7 +367,7 @@ impl Lower<'_> {
         let first = self.p.types.len() as u32;
         self.p.types.push(Ty::Ptr);
         let slot = self.obj_slot(size, align);
-        let dst = self.slot_addr(slot);
+        let dst = self.copy_slot(slot);
         self.transfer(receiver, Operand::Param(0), 1 << 29, dst, 1 << 29);
         // The place `*self`: its base pointer is read, its length is the
         // reference's metadata.

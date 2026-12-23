@@ -211,7 +211,7 @@ impl Lower<'_> {
             return ptr;
         }
         let slot = self.obj_slot(size, align);
-        let dst = self.slot_addr(slot);
+        let dst = self.copy_slot(slot);
         self.transfer(ty, ptr, at.align, dst, align);
         self.slot_addr(slot)
     }
@@ -696,7 +696,7 @@ impl Lower<'_> {
         if outer.align < inner.align {
             let (size, align, packed) = (inner.size, inner.align, outer.align);
             let slot = self.obj_slot(size, align);
-            let dst = self.slot_addr(slot);
+            let dst = self.copy_slot(slot);
             self.transfer(field, ptr, packed, dst, align);
             ptr = self.slot_addr(slot);
         }

@@ -448,7 +448,7 @@ impl Lower<'_> {
         let src = self.temp();
         self.emit(Inst::DataAddr { dst: src, data });
         let fresh = self.obj_slot(size, align);
-        let dst = self.slot_addr(fresh);
+        let dst = self.copy_slot(fresh);
         self.transfer(t, Operand::Temp(src), align, dst, align);
         Ok((None, fresh))
     }

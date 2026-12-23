@@ -831,6 +831,7 @@
     "pa26/tests/hosted-writer-item.json",
     "pa26/tests/hosted-writer-static.json",
     "pa27/tests/hosted-copy-chain.json",
+    "pa27/tests/hosted-copy-operands.json",
     "pa27/tests/hosted-direct-objects.json",
     "pa27/tests/hosted-empty-slice-storage.json",
     "pa27/tests/hosted-numeric-empty-misaligned.json",

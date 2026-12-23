@@ -63,6 +63,9 @@ const MANY: u32 = NONE - 1;
 
 /// The parameters whose objects have slots.
 const PARAMS: u32 = 1 << 16;
+/// The first slot number that stands for a parameter's object or the
+/// caller's, or for a part of a generated body's frame.
+pub(super) const FIRST_PARAM_SLOT: u32 = RESULT_SLOT - PARAMS;
 
 /// The most statements, or locals, looked through for one plan.
 const NEAR: usize = 256;
@@ -803,8 +806,8 @@ impl Lower<'_> {
         }
         let layout = *self.typed.layouts.get(t);
         let fresh = self.obj_slot(layout.size, layout.align);
-        let src = self.slot_addr(slot);
-        let dst = self.slot_addr(fresh);
+        let src = self.copy_slot(slot);
+        let dst = self.copy_slot(fresh);
         self.copy_obj(layout.size, layout.align, src, dst);
         Ok(self.slot_addr(fresh))
     }
@@ -1094,16 +1097,20 @@ impl Lower<'_> {
                     {
                         return Ok(());
                     }
-                    let src = self.ptr(frame, from);
-                    let dst = self.ptr(frame, at);
                     match self.repr(t) {
                         Some(Repr::Obj { abi: Some(ty), .. })
                             if self.f.direct.scalar[v as usize] =>
                         {
+                            let src = self.ptr(frame, from);
+                            let dst = self.ptr(frame, at);
                             let value = self.load_whole(t, ty, src);
                             self.store_whole(t, ty, value, dst);
                         }
-                        _ => self.transfer(t, src, from.align, dst, at.align),
+                        _ => {
+                            let src = self.copy_end(frame, from);
+                            let dst = self.copy_end(frame, at);
+                            self.transfer(t, src, from.align, dst, at.align);
+                        }
                     }
                     return Ok(());
                 }
