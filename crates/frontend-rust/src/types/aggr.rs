@@ -26,6 +26,7 @@ pub(super) enum Head {
     Array(Option<u64>),
 }
 
+const BASE_REQUIRED: &str = "base expression required after `..`";
 const DUPLICATE_INIT: &str = "duplicate field initializer";
 pub(super) const UNKNOWN_FIELD: &str = "unknown aggregate field";
 /// A base that is no struct, union or tuple, or not known to be one.
@@ -945,6 +946,11 @@ impl Body<'_, '_> {
         base: Option<NodeId>,
         expect: Expect,
     ) -> TResult<T> {
+        if let Some(base) = base
+            && self.ast.node(base).kind == Kind::RestPattern
+        {
+            return Err(self.error(base, BASE_REQUIRED));
+        }
         let Some((variant, adt_ty, mut targs, regions)) = self.struct_target(node, path, expect)?
         else {
             return Err(self.error(node, NO_CONSTRUCTOR));

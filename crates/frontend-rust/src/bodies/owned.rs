@@ -133,6 +133,14 @@ impl Builder<'_> {
         }
     }
 
+    /// Makes the owning temporary `v` its scope's last evaluated.
+    pub(super) fn owned_last(&mut self, v: u32) {
+        let first = self.owned_scopes.last().map_or(0, |scope| scope.first);
+        if let Some(at) = self.owned[first..].iter().position(|o| o.value == v) {
+            self.owned[first + at..].rotate_left(1);
+        }
+    }
+
     /// The exit order of the owning temporaries in entries `range` still
     /// to be destroyed, last first in `out`: innermost scope and storage
     /// first; in one scope its expressions' operands before its own
@@ -509,6 +517,36 @@ impl Builder<'_> {
             self.cleanup_point(self.depth(), self.owned.len() as u32, kept, source);
         }
         taken
+    }
+
+    /// Ends the innermost owning-temporary scope as [`Self::end_owned`],
+    /// but for its entries from `kept` on, the last it evaluated: they pass
+    /// to the enclosing scope, above the storage stacked by now.
+    pub(super) fn end_owned_before(&mut self, source: NodeId, kept: usize) {
+        let depth = self.depth();
+        for entry in &mut self.owned[kept..] {
+            entry.depth = depth;
+        }
+        let mark = self.owned_scopes.pop().expect("an open scope").first;
+        for i in (mark..kept).rev() {
+            let v = self.owned[i].value;
+            if !self.live() || self.is_consumed(v) || self.extended_at.contains_key(&v) {
+                continue;
+            }
+            let place = super::superlet::owned_place(v);
+            self.emit(
+                StmtKind::Drop {
+                    place,
+                    replace: false,
+                },
+                source,
+            );
+        }
+        self.end_supers();
+        self.owned.drain(mark..kept);
+        if kept > mark && self.live() && self.cleans_up() {
+            self.cleanup_point(self.depth(), self.owned.len() as u32, NONE, source);
+        }
     }
 
     pub(super) fn is_consumed(&self, v: u32) -> bool {

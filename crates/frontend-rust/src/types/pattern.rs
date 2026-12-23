@@ -37,8 +37,8 @@ pub(super) enum PatShape {
 }
 
 const FIELD_COUNT: &str = "pattern field count disagrees with its type";
-const TUPLE_COUNT: &str = "tuple pattern length disagrees with its type";
-const TUPLE_TYPE: &str = "tuple pattern requires a tuple type";
+pub(super) const TUPLE_COUNT: &str = "tuple pattern length disagrees with its type";
+pub(super) const TUPLE_TYPE: &str = "tuple pattern requires a tuple type";
 pub(super) const ARRAY_TYPE: &str = "array pattern requires an array or slice type";
 const DUPLICATE_FIELD: &str = "pattern binds a field more than once";
 const MISSING_FIELD: &str = "pattern does not mention every field";
@@ -63,7 +63,7 @@ pub(super) const NOT_STRUCTURAL: &str = "constant pattern type must implement Pa
 const UNSIZED_CONSTANT: &str = "constant pattern cannot reference an unsized non-slice value";
 const EMPTY_RANGE: &str = "empty scalar pattern range";
 pub(super) const ARRAY_LENGTH: &str = "array pattern length disagrees with its type";
-const MULTIPLE_RESTS: &str = "multiple rest patterns in one array";
+pub(super) const MULTIPLE_RESTS: &str = "multiple rest patterns in one array";
 
 /// The default binding mode of a subpattern.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1627,6 +1627,11 @@ impl Body<'_, '_> {
     ) -> TResult<PKind> {
         let children = self.active_list(children);
         let (variant, selected) = self.tuple_struct_fields(pat, path, &children, input)?;
+        for &(child, sel, _) in &selected {
+            if let FieldSel::Nominal(field) = sel {
+                self.fact(child, super::body::PFact::Field(field));
+            }
+        }
         let adt = self.cx.out.records.variants[variant as usize].adt;
         let (first, end) = self.packed_fields(adt, &selected, mode)?;
         Ok(PKind::Product {
@@ -1671,7 +1676,6 @@ impl Body<'_, '_> {
                 return Err(self.error(child, super::aggr::PRIVATE_FIELD));
             }
             let ty = self.field_type(field, &targs);
-            self.fact(child, super::body::PFact::Field(field));
             selected.push((child, FieldSel::Nominal(field), ty));
         }
         Ok((variant, selected))
@@ -1775,6 +1779,7 @@ impl Body<'_, '_> {
 
     fn is_rest(&self, pat: NodeId) -> bool {
         matches!(self.ast.node(pat).kind, Kind::RestPattern)
+            || super::destructure::is_rest(self.ast, pat)
     }
 
     /// The rest pattern of a slice element, possibly bound: `..` or
@@ -1948,6 +1953,53 @@ impl Body<'_, '_> {
         input: T,
         mode: Mode,
     ) -> TResult<PKind> {
+        let (variant, selected) = self.written_fields(pat, path, fields, rest, input)?;
+        for &(sub, sel, _) in &selected {
+            if let FieldSel::Nominal(field) = sel {
+                self.fact(sub, super::body::PFact::Field(field));
+            }
+        }
+        let adt = self.cx.out.records.variants[variant as usize].adt;
+        let (first, end) = self.packed_fields(adt, &selected, mode)?;
+        Ok(PKind::Product {
+            variant,
+            first,
+            end,
+        })
+    }
+
+    /// The type of destructuring assignee `node`, `Path { .. }` of `fields`
+    /// (others ignored when `open`), and each field's, as the pattern's, or
+    /// `None` when `path` names no struct that every value of its type is.
+    pub(super) fn record_assignee(
+        &mut self,
+        node: NodeId,
+        path: NodeId,
+        fields: ListId,
+        open: bool,
+    ) -> TResult<Option<(T, Vec<T>)>> {
+        let input = self.inf.new_var(super::infer::VarKind::General);
+        let (variant, selected) = match self.written_fields(node, path, fields, open, input) {
+            Ok(found) => found,
+            Err(error) if error.message == NOT_CONSTRUCTOR => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let adt = self.cx.out.records.variants[variant as usize].adt;
+        Ok((self.cx.out.records.adts[adt as usize].count == 1)
+            .then(|| (input, selected.into_iter().map(|s| s.2).collect())))
+    }
+
+    /// The variant that `path` names in `pat`, `Path { field: sub, .. }`
+    /// for an input of type `input`, and each written field and its type,
+    /// noted at its initializer.
+    fn written_fields(
+        &mut self,
+        pat: NodeId,
+        path: NodeId,
+        fields: ListId,
+        rest: bool,
+        input: T,
+    ) -> TResult<(u32, Vec<Selected>)> {
         let (def, named) = match self.cx.reference(self.file, path, Ns::Type) {
             Some(def) if self.variant_of_def(def).is_some() => (Some(def), Some((path, def))),
             _ if matches!(self.ast.node(path).kind, Kind::Qualified { .. }) => {
@@ -1969,6 +2021,7 @@ impl Body<'_, '_> {
         for field_node in self.active_list(fields) {
             let (name, sub) = match self.ast.node(field_node).kind {
                 Kind::PatternField { name, pat } => (name, pat),
+                Kind::FieldInit { name, value } => (name, value),
                 Kind::Binding { name, .. } => (name, field_node),
                 _ => return Err(self.error(field_node, UNSUPPORTED)),
             };
@@ -1988,7 +2041,6 @@ impl Body<'_, '_> {
                 self.fact(field_node, super::body::PFact::Field(field));
                 self.record(field_node, ty);
             }
-            self.fact(sub, super::body::PFact::Field(field));
             selected.push((sub, FieldSel::Nominal(field), ty));
         }
         // A union pattern selects exactly one field and reads it unless
@@ -2006,12 +2058,7 @@ impl Body<'_, '_> {
         } else if !rest && written < v.count {
             return Err(self.error(pat, MISSING_FIELD));
         }
-        let (first, end) = self.packed_fields(v.adt, &selected, mode)?;
-        Ok(PKind::Product {
-            variant,
-            first,
-            end,
-        })
+        Ok((variant, selected))
     }
 
     /// Whether pattern `pat` reads its input: anything but a wildcard or

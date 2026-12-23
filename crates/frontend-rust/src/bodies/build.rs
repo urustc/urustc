@@ -80,8 +80,13 @@ pub(super) enum Task {
         node: NodeId,
         leaf: NodeId,
     },
-    /// Its unit value.
-    DestructureEnd(NodeId),
+    /// The place of leaf `.0`, once the values are read.
+    DestructurePlace(NodeId),
+    /// Its unit value, after what its right operand extended ends.
+    DestructureEnd {
+        node: NodeId,
+        depth: u32,
+    },
     /// An inline assembly block's call, once its operands are
     /// evaluated.
     Asm(NodeId),
@@ -960,7 +965,8 @@ impl<'a> Builder<'a> {
             Task::Assign(node) => self.assign(node),
             Task::DestructureRead { node, left } => self.destructure_read(node, left),
             Task::DestructureStore { node, leaf } => self.destructure_store(node, leaf),
-            Task::DestructureEnd(node) => self.destructure_end(node),
+            Task::DestructurePlace(leaf) => self.destructure_place(leaf),
+            Task::DestructureEnd { node, depth } => self.destructure_end(node, depth),
             Task::Asm(node) => self.asm_end(node),
             Task::AsmPlace(node) => self.place(node),
             Task::Compound(node) => self.compound(node),

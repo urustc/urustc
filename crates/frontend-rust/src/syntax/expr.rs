@@ -1105,7 +1105,9 @@ impl Parser<'_> {
         Ok(path)
     }
 
-    /// `Path { field: value, shorthand, 0: value, ..base }`, at `{`.
+    /// `Path { field: value, shorthand, 0: value, ..base }`, at `{`. The
+    /// base may be a bare `..` (a destructuring assignee's, which type
+    /// checking requires).
     fn struct_expr(&mut self, path: NodeId, lo: u32) -> PResult<NodeId> {
         self.bump()?;
         let mark = self.mark();
@@ -1117,7 +1119,11 @@ impl Parser<'_> {
                 break;
             }
             if tok.is(Punct::DotDot) {
-                self.bump()?;
+                let lo = self.bump()?.span.lo;
+                if self.eat(Punct::CloseBrace)? {
+                    base = Some(self.node(lo, Kind::RestPattern));
+                    break;
+                }
                 base = Some(self.expr()?);
                 let comma = self.tok()?;
                 if comma.is(Punct::Comma) {

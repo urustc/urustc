@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-destructuring-forms/main.rs",
+  "source_sha256": "a1da54b25b1fcd65055a33f7848a623797fd9f7ce45241c43299eefc366ecc4c",
+  "stdout": "(9, 3, 2, 1)\n(7, 30, 2, 10)\n(7, 30, 2, 11)\n5 6\n2 77\n0x3f800000\n1 4\n5 6\n8 1 5\n4 5\n3 2 9\n6 0\n5 2 [0, 4, 0]\n1\n142\n14235\n"
+}

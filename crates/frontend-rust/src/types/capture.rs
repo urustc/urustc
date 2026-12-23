@@ -1842,6 +1842,7 @@ impl Walk<'_, '_> {
     /// `right`'s place, as [`Self::subpattern_uses`].
     fn destructured_uses(&mut self, entries: &[super::destructure::Assignee], right: NodeId) {
         use super::destructure::AssigneeKind;
+        use super::select::FieldSel;
         let Some(root) = self.place(right) else {
             return;
         };
@@ -1851,17 +1852,29 @@ impl Walk<'_, '_> {
             let mut place = match e.parent {
                 NONE => root.clone(),
                 parent => {
-                    let mut part = places[parent as usize].clone();
-                    // (A constructor's components are the fields of its
-                    // type's one variant, in order.)
-                    let step = match entries[parent as usize].kind {
-                        AssigneeKind::Tuple(_) | AssigneeKind::Constructor { .. } => {
-                            Step::Field(e.at)
+                    let mut place = places[parent as usize].clone();
+                    let adts = &self.cx.out.records;
+                    let types = &self.cx.out.types;
+                    let input = place.ty;
+                    let part = e.part(&entries[parent as usize], input, (types, adts), |init| {
+                        (self.facts(init).iter()).find_map(|&(_, fact)| match fact {
+                            Fact::Field(field) => Some(field),
+                            _ => None,
+                        })
+                    });
+                    let step = match part {
+                        Some(FieldSel::Tuple(at)) => Step::Field(at),
+                        Some(FieldSel::Nominal(field)) => {
+                            let adt = adts.template_of_ty(types, input);
+                            let first = adt.map_or(0, |adt| {
+                                adts.variants[adts.adts[adt as usize].first as usize].first
+                            });
+                            Step::Field(field - first)
                         }
                         _ => Step::Index,
                     };
-                    part.path.push((step, part.ty));
-                    part
+                    place.path.push((step, input));
+                    place
                 }
             };
             if e.parent != NONE {

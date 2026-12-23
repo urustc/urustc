@@ -72,6 +72,15 @@ the source bodies that use those declarations.
   A source provider must supply the actual declaration. Keep an explicitly
   selected source provider free of duplicate bootstrap declarations.
 
+Lower a [destructuring assignment](../../validation/suite/rust-library-bindings/tests/spec/hosted-destructuring-forms/main.rs)
+as Rust specifies it: read the parts of the value in their
+declared order, then store each into its place from left to right. A
+record's memory layout can order its fields differently. The base of a
+record assignee is `..` alone. Drop the right operand's temporaries and the
+parts without a place [before the first store](../../validation/suite/rust-library-bindings/tests/spec/hosted-destructuring-order/main.rs).
+A temporary whose lifetime the operand extends ends after the last one.
+Check the same order when a destructor or an index panics.
+
 ## Source runtime
 
 Reuse the constant machines, operator and iteration hooks, pointer and

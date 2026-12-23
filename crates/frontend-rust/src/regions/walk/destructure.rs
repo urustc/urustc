@@ -13,8 +13,6 @@ use crate::regions::relate::Variance;
 use crate::syntax::NodeId;
 use crate::types::Fact;
 use crate::types::destructure::{AssigneeKind, assignees};
-use crate::types::select::FieldSel;
-use crate::types::ty::TyKind;
 
 impl Walk<'_, '_> {
     /// A destructuring assignment of `right` to assignee `left`.
@@ -24,40 +22,35 @@ impl Walk<'_, '_> {
             Some(t) => self.fresh_type(t),
             None => UNIT,
         };
+        let saved = std::mem::replace(&mut self.static_scope, false);
+        self.extending = true;
         self.expr(right, Some(target));
+        self.static_scope = saved;
         let mut types: Vec<RTy> = Vec::with_capacity(entries.len());
         for e in &entries {
             let ty = match e.parent {
                 NONE => target,
-                parent if let AssigneeKind::Constructor { .. } = entries[parent as usize].kind => {
+                parent => {
                     let input = types[parent as usize];
-                    let args = self.adt_region_args(input);
-                    let field = self
-                        .facts(e.outer)
-                        .iter()
-                        .find_map(|&(_, fact)| match fact {
-                            Fact::Field(field) => Some(field),
-                            _ => None,
+                    let parent = &entries[parent as usize];
+                    let typed = self.rx.typed;
+                    let part =
+                        crate::regions::node_type(typed, self.file, parent.outer).and_then(|t| {
+                            e.part(parent, t, (&typed.types, &typed.adts), |init| {
+                                (self.facts(init).iter()).find_map(|&(_, fact)| match fact {
+                                    Fact::Field(field) => Some(field),
+                                    _ => None,
+                                })
+                            })
                         });
-                    match field {
-                        Some(field) => {
-                            let constructor = entries[parent as usize].node;
-                            self.part(constructor, input, FieldSel::Nominal(field), &args)
+                    match part {
+                        Some(part) => {
+                            let args = self.adt_region_args(input);
+                            self.part(parent.node, input, part, &args)
                         }
                         None => UNIT,
                     }
                 }
-                parent => match self.rx.rt.kind(types[parent as usize]) {
-                    TyKind::Tuple(items) => self
-                        .rx
-                        .rt
-                        .list(items)
-                        .get(e.at as usize)
-                        .copied()
-                        .unwrap_or(UNIT),
-                    TyKind::Array { elem, .. } => elem,
-                    _ => UNIT,
-                },
             };
             types.push(ty);
             if e.kind != AssigneeKind::Place {
