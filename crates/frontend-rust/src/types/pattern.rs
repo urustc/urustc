@@ -1025,15 +1025,16 @@ impl Body<'_, '_> {
             self.normalize_projections()?;
             referent = self.inf.shallow(referent);
         }
-        match (self.view(referent), self.view(expected)) {
-            (View::Var(_), _) => self.unify(pat, referent, expected),
-            (View::Slice(elem), View::Array(..)) if self.inf.shallow(elem) == T::canon(ty::U8) => {
+        // The element type of the input may still be open (`&[0; 2]`): the
+        // literal decides it.
+        match self.view(referent) {
+            View::Slice(elem) if bytes => {
+                self.unify(pat, elem, T::canon(ty::U8))?;
                 let slice = self.cx.out.types.intern(ty::TyKind::Slice(ty::U8));
                 self.static_ref(slice);
                 Ok(())
             }
-            _ if referent == expected => Ok(()),
-            _ => Err(self.error(pat, INCOMPATIBLE)),
+            _ => self.unify(pat, referent, expected),
         }
     }
 
