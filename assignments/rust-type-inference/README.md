@@ -41,6 +41,12 @@ assignments select the corresponding built-in operator. Iterator loops,
 nontrivial patterns, aggregate values, methods and closures retain their later
 owners even though their grammar was already parsed in rust-expressions/rust-items-and-patterns.
 
+A reference can coerce while its referent is
+[still an associated type](../../validation/suite/rust-type-inference/tests/spec/hosted-open-reference-coercions/main.rs)
+of a pending obligation. Try to solve that obligation before the coercion
+unifies the two referents. The value may dereference or unsize to the
+expected type instead of having it.
+
 A [recursive statement macro](../../validation/suite/rust-type-inference/tests/spec/expansion/recursive-statements.rs)
 can generate a long sequence of assignments. Check each one in order
 and retain its operator, even when the macro invokes itself on the

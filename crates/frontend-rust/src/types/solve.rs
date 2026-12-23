@@ -762,27 +762,18 @@ impl Body<'_, '_> {
     /// `From<&T>` with `T = ArcInner<[u8; 1]>`, then unsizes; unifying
     /// first would take the slice). Other open sources unify first
     /// (`method-value-wrong-result`: `Option<U>` for `Option<B::Item>`
-    /// fails at the call). So is a reference to an open referent coerced
-    /// to an object's (std's `builder.field("fd", self.0.as_inner())`:
-    /// `Socket`'s one `AsInner<FileDesc>` decides `&?I` before it unsizes
-    /// to `&dyn Debug`), or to a slice (`ends(&[a, b].glue())`, whose
-    /// implementation gives an array,
-    /// `borrowed-pending-projection-elements`).
+    /// fails at the call). So is a reference to an open referent: it may
+    /// unsize (std's `builder.field("fd", self.0.as_inner())`: `Socket`'s
+    /// one `AsInner<FileDesc>` decides `&?I`, a `&dyn Debug` then;
+    /// `ends(&[a, b].glue())`, whose implementation gives an array,
+    /// `borrowed-pending-projection-elements`) or dereference (`let s:
+    /// &String = &cell.try_borrow().must()`, a `&Ref<String>`).
     pub(super) fn open_unsizing_source(&mut self, from: T, to: T) -> bool {
         if self.has_vars(to) {
             return false;
         }
-        if let (View::Reference(_, _, x), View::Reference(_, _, y)) =
-            (self.view(from), self.view(to))
-        {
-            let unsized_ = y.as_canon().is_some_and(|c| {
-                matches!(
-                    self.cx.out.types.kind(c),
-                    super::ty::TyKind::Dynamic { .. } | super::ty::TyKind::Slice(_)
-                )
-            });
-            return unsized_
-                && matches!(self.view(x), View::Var(var) if self.inf.var_kind(var) == super::infer::VarKind::General);
+        if let (View::Reference(_, _, x), View::Reference(..)) = (self.view(from), self.view(to)) {
+            return matches!(self.view(x), View::Var(var) if self.inf.var_kind(var) == super::infer::VarKind::General);
         }
         let (View::Adt(a, fa), View::Adt(b, ta)) = (self.view(from), self.view(to)) else {
             return false;

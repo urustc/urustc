@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-open-reference-coercions/main.rs",
+  "source_sha256": "7822446279ea464bb473057294efa4e8e3e4a3dd12f52c6e9ea879c7a79c2800",
+  "stdout": "2 Some(3)\nheld []\n"
+}
