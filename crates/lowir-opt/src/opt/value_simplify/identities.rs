@@ -2055,7 +2055,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         Ok(true)
     }
     pub(super) fn edge_facts(&mut self, block: BlockId) -> Result<(), BadAlloc> {
-        let (p, term) = {
+        let (p, ops) = {
             let cfg = &self.c.cfg;
             let body = &*self.c.body;
             let preds = cfg.pred.row_slice(block);
@@ -2067,18 +2067,21 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 return Ok(());
             }
             let t = body.blocks.get(p as usize).must().last;
-            let Some(&term) = body.instructions.get(t as usize) else {
+            let Some(term) = body.instructions.get(t as usize) else {
                 return Ok(());
             };
             if term.op != Opcode::Branch {
                 return Ok(());
             }
-            (p, term)
+            (p, term.ops)
         };
-        if term.ops[1].index == term.ops[2].index {
+        if ops[1].index == ops[2].index {
             return Ok(());
         }
-        let taken = term.ops[1].index == block;
+        let taken = ops[1].index == block;
+        if self.drop_covered_test(p, block, taken)? {
+            return Ok(());
+        }
         let mark = {
             #[inline(always)]
             |this: &mut Self, mut v: Value| -> Result<(), BadAlloc> {
@@ -2092,7 +2095,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                         *slot = 1;
                         crate::compat::cpp_try!(vector::push(&mut this.nonzero_undo, v.index,));
                     }
-                    let Some(d) = this.producer(v) else {
+                    let Some(d) = this.producer_view(v) else {
                         break;
                     };
                     if (d.op == Opcode::Convert
@@ -2101,7 +2104,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                             ConvertOp::ZExt | ConvertOp::SExt | ConvertOp::Trunc
                         )
                         && d.r#type.is_integer()
-                        && convert_source_type(&d).is_integer())
+                        && convert_source_type(d).is_integer())
                         || (d.op == Opcode::Copy
                             && (d.r#type.is_integer() || d.r#type.is_pointer()))
                     {
@@ -2114,25 +2117,25 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             }
         };
         if taken {
-            crate::compat::cpp_try!(mark(self, term.ops[0]));
-        } else if term.ops[0].is(ValueKind::Temp)
+            crate::compat::cpp_try!(mark(self, ops[0]));
+        } else if ops[0].is(ValueKind::Temp)
             && self
                 .equal
-                .get(term.ops[0].index as usize)
+                .get(ops[0].index as usize)
                 .is_some_and(|v| v.is(ValueKind::None))
             && !self
                 .c
                 .body
                 .temps
-                .get(term.ops[0].index as usize)
+                .get(ops[0].index as usize)
                 .must()
                 .r#type
                 .is_float()
         {
             let zero = integer_value(&mut self.c.body, Literal { low: 0, high: 0 })?;
-            self.equal[term.ops[0].index as usize] = zero;
+            self.equal[ops[0].index as usize] = zero;
             self.equal_count = self.equal_count.wrapping_add(1);
-            vector::push(&mut self.equal_undo, term.ops[0].index)?;
+            vector::push(&mut self.equal_undo, ops[0].index)?;
         }
         let mut x = Value::none();
         let mut y = Value::none();
@@ -2146,11 +2149,14 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             self.equal_count = self.equal_count.wrapping_add(1);
             crate::compat::cpp_try!(vector::push(&mut self.equal_undo, x.index));
         }
-        let def = self.producer(term.ops[0]);
-        if let Some(def) = def
-            && def.op == Opcode::Compare
-            && def.r#type.is_float()
-        {
+        let Some(def) = self
+            .producer_view(ops[0])
+            .filter(|def| def.op == Opcode::Compare)
+            .copied()
+        else {
+            return Ok(());
+        };
+        if def.r#type.is_float() {
             crate::compat::cpp_try!(self.float_bound_facts(&def, taken));
         }
         let mut zero = Constant {
@@ -2158,10 +2164,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             float_kind: TypeKind::Void,
             bits: Literal { low: 0, high: 0 },
         };
-        let Some(def) = def else {
-            return Ok(());
-        };
-        if def.op != Opcode::Compare || !(def.r#type.is_integer() || def.r#type.is_pointer()) {
+        if !(def.r#type.is_integer() || def.r#type.is_pointer()) {
             return Ok(());
         }
         let pred = ComparePredicate(def.sub);
@@ -2171,11 +2174,11 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         } else if eff == ComparePredicate::Ult {
             crate::compat::cpp_try!(mark(self, def.ops[1]));
         }
-        if literal_constant(&self.c.body, def.ops[1], &mut zero)
-            && is_integer(def.r#type, &{ zero }, 0)
-            && eff == ComparePredicate::Ne
-        {
-            crate::compat::cpp_try!(mark(self, def.ops[0]));
+        if literal_constant(&self.c.body, def.ops[1], &mut zero) {
+            if is_integer(def.r#type, &{ zero }, 0) && eff == ComparePredicate::Ne {
+                crate::compat::cpp_try!(mark(self, def.ops[0]));
+            }
+            self.bound_at_edge(def.r#type, eff, def.ops[0], zero.bits.low)?;
         }
         Ok(())
     }
@@ -2186,35 +2189,33 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         x: &mut Value,
         y: &mut Value,
     ) -> Result<bool, BadAlloc> {
-        let term = {
+        let ops = {
             let body = &*self.c.body;
             let t = body.blocks.get(from as usize).must().last;
-            let Some(&term) = body.instructions.get(t as usize) else {
+            let Some(term) = body.instructions.get(t as usize) else {
                 return Ok(false);
             };
             if term.op != Opcode::Branch {
                 return Ok(false);
             }
-            term
+            term.ops
         };
-        if term.ops[1].index == term.ops[2].index
-            || (term.ops[1].index != to && term.ops[2].index != to)
-        {
+        if ops[1].index == ops[2].index || (ops[1].index != to && ops[2].index != to) {
             return Ok(false);
         }
-        let taken = term.ops[1].index == to;
+        let taken = ops[1].index == to;
         let Some((def_type, pred, op0, op1)) = self
-            .producer_view(term.ops[0])
+            .producer_view(ops[0])
             .filter(|d| d.op == Opcode::Compare)
             .map(|d| (d.r#type, ComparePredicate(d.sub), d.ops[0], d.ops[1]))
         else {
             if !taken
-                && term.ops[0].is(ValueKind::Temp)
-                && let Some(temp) = self.c.body.temps.get(term.ops[0].index as usize)
+                && ops[0].is(ValueKind::Temp)
+                && let Some(temp) = self.c.body.temps.get(ops[0].index as usize)
                 && temp.r#type.is_integer()
             {
                 let ty = temp.r#type;
-                *x = term.ops[0];
+                *x = ops[0];
                 *y = self.literal(integer_constant(ty, Literal { low: 0, high: 0 }))?;
                 return Ok(true);
             }

@@ -235,7 +235,13 @@ fn arg_facts_same(body: &FunctionBody, ia: InstId, ib: InstId) -> bool {
     }
 }
 
-fn phi_same_for_succ(body: &FunctionBody, succ: BlockId, a: BlockId, b: BlockId) -> bool {
+/// Whether the phis of `succ` take the same values from `a` and from `b`.
+pub(crate) fn phi_same_for_succ(
+    body: &FunctionBody,
+    succ: BlockId,
+    a: BlockId,
+    b: BlockId,
+) -> bool {
     let mut i = body.blocks[succ as usize].first;
     while i != kNoId {
         let inst = &body.instructions[i as usize];

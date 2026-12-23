@@ -1,0 +1,10 @@
+# explicit-outcomes
+
+# The product is needed for the answer only, and no part of it in 128 bits.
+none(convert) in @size
+none(binary ushr) in @size
+count(cmp) == 2 in @size
+# Each test has its own answer.
+count(cmp) == 2 in @which
+# The product stays the value that is tested.
+count(binary mul) == 1 in @wrapped

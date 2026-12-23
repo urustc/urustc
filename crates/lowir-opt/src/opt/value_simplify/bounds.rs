@@ -1,0 +1,249 @@
+//! Tests of an integer against constants: what an edge proves an integer at
+//! most, a test of a product as a test of its factor, and a test that the next
+//! one makes needless.
+use super::*;
+
+/// The unsigned integers of `bits` bits for which `value pred limit` holds,
+/// where they are one range.
+fn range_of(pred: ComparePredicate, limit: u64, bits: u32) -> Option<(u64, u64)> {
+    let most = u64::MAX >> (64 - bits);
+    let limit = limit & most;
+    match pred {
+        ComparePredicate::Eq => Some((limit, limit)),
+        ComparePredicate::Ne if limit == 0 => Some((1, most)),
+        ComparePredicate::Ne if limit == most => Some((0, most - 1)),
+        ComparePredicate::Ult if limit > 0 => Some((0, limit - 1)),
+        ComparePredicate::Ule => Some((0, limit)),
+        ComparePredicate::Ugt if limit < most => Some((limit + 1, most)),
+        ComparePredicate::Uge => Some((limit, most)),
+        _ => None,
+    }
+}
+
+impl Simplifier<'_, '_> {
+    /// Records what the edge into the current block says `value` is at most.
+    pub(super) fn bound_at_edge(
+        &mut self,
+        ty: Type,
+        pred: ComparePredicate,
+        value: Value,
+        limit: u64,
+    ) -> Result<(), BadAlloc> {
+        if ty.kind() != TypeKind::I64 || !value.is(ValueKind::Temp) {
+            return Ok(());
+        }
+        let most = match pred {
+            ComparePredicate::Ule => limit,
+            ComparePredicate::Ult if limit > 0 => limit - 1,
+            _ => return Ok(()),
+        };
+        vector::push(&mut self.bounds, (value.index, most))
+    }
+    /// The most `v` can be in the current block.
+    fn upper_bound(&self, v: Value, r#type: Type) -> u64 {
+        let tested = self.bounds.iter().rev().take(kBounds);
+        tested
+            .filter(|bound| v.is(ValueKind::Temp) && bound.0 == v.index)
+            .fold(self.possible_bits(v, r#type, 0), |most, bound| {
+                most.min(bound.1)
+            })
+    }
+    /// A test of `n * c`, which does not wrap here, is a test of `n`.
+    pub(super) fn unscale_comparison(&mut self, id: InstId) -> Result<bool, BadAlloc> {
+        let test = self.inst(id);
+        let ty = test.r#type;
+        if ty.kind() != TypeKind::I64 || !test.ops[1].is(ValueKind::Integer) {
+            return Ok(false);
+        }
+        let Some(product) = self.producer_view(test.ops[0]) else {
+            return Ok(false);
+        };
+        if product.op != Opcode::Binary || BinaryOp(product.sub) != BinaryOp::Mul {
+            return Ok(false);
+        }
+        let (test, product) = (*test, *product);
+        if product.r#type != ty
+            || !product.ops[0].is(ValueKind::Temp)
+            || !product.ops[1].is(ValueKind::Integer)
+        {
+            return Ok(false);
+        }
+        let literal = |v: Value| self.body().literals[v.index as usize].low;
+        let (limit, factor) = (literal(test.ops[1]), literal(product.ops[1]));
+        if factor == 0 || self.upper_bound(product.ops[0], ty) > u64::MAX / factor {
+            return Ok(false);
+        }
+        let limit = match ComparePredicate(test.sub) {
+            ComparePredicate::Ule | ComparePredicate::Ugt => limit / factor,
+            ComparePredicate::Ult | ComparePredicate::Uge => limit.div_ceil(factor),
+            ComparePredicate::Eq | ComparePredicate::Ne if limit.is_multiple_of(factor) => {
+                limit / factor
+            }
+            _ => return Ok(false),
+        };
+        let bits = normalize_integer(
+            ty,
+            Literal {
+                low: limit,
+                high: 0,
+            },
+        );
+        let limit = self.literal(integer_constant(ty, bits))?;
+        let slot = self.inst_mut(id);
+        slot.ops[0] = product.ops[0];
+        slot.ops[1] = limit;
+        self.count_reader(test.ops[0], product.ops[0]);
+        self.changed = true;
+        Ok(true)
+    }
+    /// A reader of `old` reads `new` instead.
+    pub(super) fn count_reader(&mut self, old: Value, new: Value) {
+        for (v, more) in [(old, false), (new, true)] {
+            if v.is(ValueKind::Temp)
+                && let Some(count) = self.uses.get_mut(v.index as usize)
+                && *count != kManyReaders
+            {
+                *count = match more {
+                    true => count.wrapping_add(1),
+                    false => count.saturating_sub(1),
+                };
+            }
+        }
+    }
+    /// The high half of `n * c` is not zero just when `n` exceeds how often `c`
+    /// goes into the low half. The result is `n` and that limit when `cut`
+    /// takes such a high half.
+    pub(super) fn overflow_limit(
+        &mut self,
+        cut: &Instruction,
+    ) -> Result<Option<(Value, Value)>, BadAlloc> {
+        let word = Type::scalar(TypeKind::I64);
+        if cut.r#type != word || convert_source_type(cut).kind() != TypeKind::I128 {
+            return Ok(None);
+        }
+        let step = |v: Value, op: BinaryOp| {
+            let def = self.producer_view(v)?;
+            let known = def.ops[1].is(ValueKind::Integer);
+            (def.op == Opcode::Binary && def.sub == op.0 && known)
+                .then(|| (def.ops[0], self.body().literals[def.ops[1].index as usize]))
+        };
+        let product = step(cut.ops[0], BinaryOp::UShr)
+            .filter(|(_, by)| by.low == 64 && by.high == 0)
+            .and_then(|(shifted, _)| step(shifted, BinaryOp::Mul))
+            .filter(|(_, factor)| factor.low != 0 && factor.high == 0);
+        let Some((wide, factor)) = product else {
+            return Ok(None);
+        };
+        let Some(wide) = self.producer(wide).filter(|wide| {
+            wide.op == Opcode::Convert
+                && ConvertOp(wide.sub) == ConvertOp::ZExt
+                && convert_source_type(wide).kind() == TypeKind::I64
+        }) else {
+            return Ok(None);
+        };
+        let limit = Literal {
+            low: u64::MAX / factor.low,
+            high: 0,
+        };
+        let limit = self.literal(integer_constant(word, normalize_integer(word, limit)))?;
+        Ok(Some((wide.ops[0], limit)))
+    }
+    /// The branch `id` on such a high half becomes one on `n`.
+    pub(super) fn test_overflow(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+        cut: &Instruction,
+    ) -> Result<bool, BadAlloc> {
+        let Some((count, limit)) = self.overflow_limit(cut)? else {
+            return Ok(false);
+        };
+        let mut test = make_instruction(Opcode::Compare, cut.r#type);
+        test.sub = ComparePredicate::Ugt.0;
+        test.ops = [count, limit, Value::none()];
+        test.location = cut.location;
+        let at = append_instruction(self.body_mut(), test)?;
+        let temp = append_temp(self.body_mut(), cut.r#type, at)?;
+        self.inst_mut(at).result = temp;
+        insert_after(self.body_mut(), block, *prev, at);
+        *prev = at;
+        self.inst_mut(id).ops[0] = Value::temp(temp);
+        self.grow_facts()?;
+        self.count_reader(Value::temp(cut.result), count);
+        self.uses[temp as usize] = 1;
+        self.changed = true;
+        Ok(true)
+    }
+    /// The value a branch tests against a constant, and the range of it that
+    /// leaves through the successor `side`.
+    fn leaving_range(&self, branch: &Instruction, side: usize) -> Option<(Value, (u64, u64))> {
+        let test = self.producer_view(branch.ops[0])?;
+        if test.op != Opcode::Compare
+            || !test.r#type.is_integer()
+            || !test.ops[0].is(ValueKind::Temp)
+            || !test.ops[1].is(ValueKind::Integer)
+        {
+            return None;
+        }
+        let bits = super::super::lowir_types_h::integer_bits(test.r#type.kind());
+        if !(1..=64).contains(&bits) {
+            return None;
+        }
+        let pred = ComparePredicate(test.sub);
+        let pred = if side == 1 { pred } else { inverted(pred) };
+        let limit = self.body().literals[test.ops[1].index as usize].low;
+        Some((test.ops[0], range_of(pred, limit, bits)?))
+    }
+    /// `if x > 9 { exit } if x > 5 { exit }` needs only the second test. The
+    /// branch that ends `block` always goes on to `next` when all that `next`
+    /// does is to send at least the same values to the same place.
+    pub(super) fn drop_covered_test(
+        &mut self,
+        block: BlockId,
+        next: BlockId,
+        taken: bool,
+    ) -> Result<bool, BadAlloc> {
+        let body = self.body();
+        let after = &body.blocks[next as usize];
+        let test = &body.instructions[after.first as usize];
+        if test.next != after.last || test.next == kNoId || test.op != Opcode::Compare {
+            return Ok(false);
+        }
+        let id = body.blocks[block as usize].last;
+        let (first, second) = (
+            &body.instructions[id as usize],
+            &body.instructions[after.last as usize],
+        );
+        let side = if taken { 2 } else { 1 };
+        let exit = first.ops[side].index;
+        if second.op != Opcode::Branch || second.ops[0] != Value::temp(test.result) {
+            return Ok(false);
+        }
+        let other = match exit {
+            _ if second.ops[1].index == second.ops[2].index => return Ok(false),
+            _ if second.ops[1].index == exit => 1,
+            _ if second.ops[2].index == exit => 2,
+            _ => return Ok(false),
+        };
+        let covered = self
+            .leaving_range(first, side)
+            .zip(self.leaving_range(second, other))
+            .is_some_and(|((x, few), (y, more))| x == y && more.0 <= few.0 && few.1 <= more.1);
+        if !covered || !phi_same_for_succ(body, exit, block, next) {
+            return Ok(false);
+        }
+        let (old, taken) = (first.ops[0], u64::from(taken));
+        let always = integer_value(
+            &mut self.c.body,
+            Literal {
+                low: taken,
+                high: 0,
+            },
+        )?;
+        self.inst_mut(id).ops[0] = always;
+        self.count_reader(old, always);
+        self.changed = true;
+        Ok(true)
+    }
+}

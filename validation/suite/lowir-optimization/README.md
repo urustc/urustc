@@ -839,6 +839,13 @@ record with one shift of the whole, so that in `spaces` the byte is compared
 as it was loaded. In `unknown`, the bits above the inner record can be set,
 so they still have to go.
 
+In `715-tests-of-a-product`, `size` tests that `count * 24` fits in 64 bits,
+through the high half of the product, and then that it is at most 2^63 - 8.
+At O3, test the count instead: each limit divided by 24. The second test
+then covers the first, and both leave for the same place with the same
+answer, so keep only the second. In `which` the answers differ, and in
+`wrapped` the product can wrap, so these tests stay as they are.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

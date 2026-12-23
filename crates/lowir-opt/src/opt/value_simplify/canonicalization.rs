@@ -146,7 +146,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         let mut r#type = inst.r#type;
         let pred = ComparePredicate(inst.sub);
         let mut x = inst.ops[0];
-        let y = inst.ops[1];
+        let mut y = inst.ops[1];
         if r#type.is_float() && magnitude_below_zero(&self.c.body, &inst) {
             *out = crate::compat::cpp_try!(self.literal(truth_constant(false)));
             return Ok(true);
@@ -177,6 +177,19 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             let orig = convert_source_type(&trunc);
             let narrow_bits = super::super::lowir_types_h::integer_bits(r#type.kind());
             let orig_bits = super::super::lowir_types_h::integer_bits(orig.kind());
+            if orig.kind() == TypeKind::I128
+                && let Some((count, limit)) = self.overflow_limit(&trunc)?
+            {
+                let slot = self.inst_mut(id);
+                slot.ops = [count, limit, Value::none()];
+                slot.sub = match pred {
+                    ComparePredicate::Eq => ComparePredicate::Ule.0,
+                    _ => ComparePredicate::Ugt.0,
+                };
+                self.count_reader(x, count);
+                self.changed = true;
+                return Ok(false);
+            }
             if orig.is_integer()
                 && narrow_bits > 0
                 && narrow_bits < orig_bits
@@ -206,6 +219,10 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 }
                 self.changed = true;
             }
+        }
+        if self.unscale_comparison(id)? {
+            let slot = self.inst(id);
+            (x, y) = (slot.ops[0], slot.ops[1]);
         }
         if crate::compat::cpp_try!(self.integer_comparison_identity(r#type, pred, x, y, right, out))
         {
@@ -2464,6 +2481,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 self.inst_mut(id).ops[0] = def.ops[0];
                 self.changed = true;
                 continue;
+            }
+            if def.op == Opcode::Convert && self.test_overflow(block, prev, id, &def)? {
+                return Ok(());
             }
             if def.op == Opcode::Convert
                 && def.ops[0].is(ValueKind::Temp)

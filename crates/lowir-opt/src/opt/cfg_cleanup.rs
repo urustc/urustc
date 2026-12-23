@@ -2155,6 +2155,7 @@ fn cold_tail_key(body: &FunctionBody, block: BlockId) -> Option<ColdTailKey> {
 
 #[path = "cfg_cleanup/tail_merge.rs"]
 mod tail_merge;
+pub(crate) use tail_merge::phi_same_for_succ;
 pub use tail_merge::{TAIL_MERGE, tail_merge, tail_merge_pre_inline};
 
 pub static MERGE_COLD_TRAPS: PassFunction = PassFunction {

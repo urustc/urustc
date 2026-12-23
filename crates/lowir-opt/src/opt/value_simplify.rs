@@ -1,4 +1,4 @@
-use super::cfg_cleanup_cpp::restore_definition_order;
+use super::cfg_cleanup_cpp::{phi_same_for_succ, restore_definition_order};
 use super::flat_map_h::{FlatMap, FlatMapHash};
 use super::function_ir_h::*;
 use super::integer_patterns_h::*;
@@ -115,6 +115,7 @@ struct DomFrame {
     next_child: u32,
     nonzero_mark: usize,
     equal_mark: usize,
+    bound_mark: usize,
 }
 
 // The reference members retain raw owner identities. Instruction parameters
@@ -144,6 +145,9 @@ struct Simplifier<'a, 'ctx> {
     equal: Vec<Value>,
     equal_count: u32,
     equal_undo: Vec<TempId>,
+    /// What the edges into the current block prove integers at most, the
+    /// innermost last.
+    bounds: Vec<(TempId, u64)>,
     frames: Vec<DomFrame>,
     returned_powers: [ReturnedPower; 16],
     returned_power_count: u32,
@@ -517,6 +521,7 @@ struct Pool {
     walked: Vec<u8>,
     nonzero_undo: Vec<TempId>,
     equal_undo: Vec<TempId>,
+    bounds: Vec<(TempId, u64)>,
     frames: Vec<DomFrame>,
 }
 impl Default for Pool {
@@ -537,6 +542,7 @@ impl Default for Pool {
             walked: Vec::new(),
             nonzero_undo: Vec::new(),
             equal_undo: Vec::new(),
+            bounds: Vec::new(),
             frames: Vec::new(),
         }
     }
@@ -619,6 +625,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             equal: Vec::new(),
             equal_count: 0,
             equal_undo: Vec::new(),
+            bounds: Vec::new(),
             frames: Vec::new(),
             returned_powers: [ReturnedPower { symbol: 0, bits: 0 }; 16],
             returned_power_count: 0,
@@ -856,6 +863,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         vector::swap(&mut self.walked, &mut pool.walked);
         vector::swap(&mut self.nonzero_undo, &mut pool.nonzero_undo);
         vector::swap(&mut self.equal_undo, &mut pool.equal_undo);
+        vector::swap(&mut self.bounds, &mut pool.bounds);
         vector::swap(&mut self.frames, &mut pool.frames);
     }
     fn mark_finite(&mut self, v: Value) -> Result<(), BadAlloc> {
@@ -1618,6 +1626,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 next_child: 0,
                 nonzero_mark: self.nonzero_undo.len(),
                 equal_mark: self.equal_undo.len(),
+                bound_mark: self.bounds.len(),
             },
         )
     }
@@ -1629,6 +1638,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         crate::compat::cpp_try!(self.table.clear_expected(self.c.body.instructions.len()));
         self.nonzero_undo.clear();
         self.equal_undo.clear();
+        self.bounds.clear();
         crate::compat::cpp_try!(vector::assign(
             &mut self.repl,
             self.c.body.temps.len(),
@@ -1677,6 +1687,10 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             }
             let equal_mark = top.equal_mark;
             let nonzero_mark = top.nonzero_mark;
+            let bound_mark = top.bound_mark;
+            if self.bounds.len() > bound_mark {
+                self.bounds.truncate(bound_mark);
+            }
             if self.equal_undo.len() > equal_mark {
                 let equal = self.equal.as_mut_slice();
                 let undo = &self.equal_undo[equal_mark..];
@@ -1718,6 +1732,8 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
 }
 
 const kDiamondPairs: u32 = 1024;
+// How many of the innermost edges a bound is looked for on.
+const kBounds: usize = 16;
 const kBulkCallBytes: i64 = 128;
 const kRegion: u32 = 12;
 
@@ -1815,6 +1831,8 @@ pub fn simplify_values(context: &mut FunctionContext) -> Result<bool, BadAlloc> 
     })
 }
 
+#[path = "value_simplify/bounds.rs"]
+mod bounds;
 #[path = "value_simplify/canonicalization.rs"]
 mod canonicalization;
 #[path = "value_simplify/identities.rs"]
