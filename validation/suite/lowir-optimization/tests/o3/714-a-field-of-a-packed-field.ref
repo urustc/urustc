@@ -1,0 +1,108 @@
+global @text : obj<9x1> [storage=readonly, binding=internal] = {
+  u8 97
+  u8 32
+  u8 98
+  u8 32
+  u8 32
+  u8 99
+  u8 160
+  u8 0
+  u8 32
+}
+
+function @spaces(%first : ptr, %count : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %count, ^loop_preheader_1, ^done
+
+  block ^loop_preheader_1:
+    %t1 = binary and i64 %count, -4
+    branch %t1, ^unrolled_2, ^wide_tail_4
+
+  block ^unrolled_2:
+    %t2 = phi i64 [^unrolled_2: %t23, ^loop_preheader_1: 0]
+    %t3 = phi i64 [^unrolled_2: %t24, ^loop_preheader_1: 0]
+    %t4 = index u8 %first, %t3
+    %t5 = load u8 %t4
+    %t6 = cmp eq u8 %t5, 32
+    %t7 = convert zext i64 i1 %t6
+    %t8 = binary add i64 %t2, %t7
+    %t9 = index u8 %t4, 1
+    %t10 = load u8 %t9
+    %t11 = cmp eq u8 %t10, 32
+    %t12 = convert zext i64 i1 %t11
+    %t13 = binary add i64 %t8, %t12
+    %t14 = index u8 %t4, 2
+    %t15 = load u8 %t14
+    %t16 = cmp eq u8 %t15, 32
+    %t17 = convert zext i64 i1 %t16
+    %t18 = binary add i64 %t13, %t17
+    %t19 = index u8 %t4, 3
+    %t20 = load u8 %t19
+    %t21 = cmp eq u8 %t20, 32
+    %t22 = convert zext i64 i1 %t21
+    %t23 = binary add i64 %t18, %t22
+    %t24 = binary add i64 %t3, 4
+    %t25 = cmp ne i64 %t1, %t24
+    branch %t25, ^unrolled_2, ^loop_exit_3
+
+  block ^loop_exit_3:
+    %t26 = cmp ult i64 %t24, %count
+    branch %t26, ^wide_tail_4, ^done
+
+  block ^wide_tail_4:
+    %t27 = phi i64 [^loop_preheader_1: 0, ^loop_exit_3: %t23]
+    %t28 = phi i64 [^loop_preheader_1: 0, ^loop_exit_3: %t24]
+    jump ^next
+
+  block ^next:
+    %t29 = phi i64 [^next: %n_next, ^wide_tail_4: %t27]
+    %t30 = phi i64 [^next: %i_next, ^wide_tail_4: %t28]
+    %at = index u8 %first, %t30
+    %byte = load u8 %at
+    %found = cmp eq u8 %byte, 32
+    %one = convert zext i64 i1 %found
+    %n_next = binary add i64 %one, %t29
+    %i_next = binary add i64 %t30, 1
+    %t37 = cmp ult i64 %i_next, %count
+    branch %t37, ^next, ^done
+
+  block ^done:
+    %t38 = phi i64 [^entry: 0, ^next: %n_next, ^loop_exit_3: %t23]
+    return i64 %t38
+}
+function @below_another(%tag : u8, %byte : u8, %above : u16) -> u16 [no_inline=yes] {
+  block ^entry:
+    %value = convert zext u16 u8 %byte
+    return u16 %value
+}
+function @unknown(%record : i64) -> u16 [no_inline=yes] {
+  block ^entry:
+    %down = binary ushr i64 %record, 8
+    %inner = convert trunc u16 i64 %down
+    %value = binary ushr u16 %inner, 8
+    return u16 %value
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %text = addr @text
+    %spaces = call i64 @spaces(%text, 9)
+    %spaces_bad = cmp ne i64 %spaces, 4
+    branch %spaces_bad, ^one, ^second
+
+  block ^second:
+    %byte = call u16 @below_another(255, 129, 65535)
+    %byte_bad = cmp ne u16 %byte, 129
+    branch %byte_bad, ^two, ^third
+
+  block ^third:
+    %value = call u16 @unknown(-8454657)
+    %value_bad = cmp ne u16 %value, 126
+    %t8 = select i32 %value_bad, 3, 0
+    return i32 %t8
+
+  block ^one:
+    return i32 1
+
+  block ^two:
+    return i32 2
+}

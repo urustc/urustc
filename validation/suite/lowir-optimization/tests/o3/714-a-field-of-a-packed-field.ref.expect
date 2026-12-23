@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# The byte is compared as it was read, and passes through no record.
+none(binary) in @below_another
+none(binary ushr) in @spaces
+none(binary shl) in @spaces
+none(binary or) in @spaces
+# Two shifts, or one and a mask.
+count(binary) == 2 in @unknown

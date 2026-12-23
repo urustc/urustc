@@ -79,6 +79,101 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         body.instructions[id as usize] = addr;
         true
     }
+    /// A field of a field: `trunc T (x >> a) >> b` is `trunc T (x >> (a + b))`
+    /// when `x`, but for operands that give the outer field no bits, has none
+    /// above it. The one shift then meets what placed the inner field in `x`.
+    /// Without an outer shift, `x` is an `or` of what is placed in it.
+    pub(super) fn read_nested_field(
+        &mut self,
+        block: BlockId,
+        prev: &mut InstId,
+        id: InstId,
+    ) -> Result<bool, BadAlloc> {
+        let seen = self.body().instructions[id as usize];
+        let inner = seen.r#type;
+        let Some(cut) = self.checked_producer(seen.ops[0]) else {
+            return Ok(false);
+        };
+        if cut.op != Opcode::Convert
+            || ConvertOp(cut.sub) != ConvertOp::Trunc
+            || !inner.is_integer()
+            || matches!(inner.kind(), TypeKind::I1 | TypeKind::I128)
+        {
+            return Ok(false);
+        }
+        let outer = convert_source_type(&cut);
+        let Some(read) = self.checked_producer(cut.ops[0]) else {
+            return Ok(false);
+        };
+        if read.op != Opcode::Binary
+            || !matches!(BinaryOp(read.sub), BinaryOp::UShr | BinaryOp::Or)
+            || read.r#type != outer
+            || !outer.is_integer()
+            || outer.kind() == TypeKind::I128
+        {
+            return Ok(false);
+        }
+        let shifted = BinaryOp(read.sub) == BinaryOp::UShr;
+        let (width, inner_width) = (8 * storage_bytes(outer), 8 * storage_bytes(inner));
+        let count = |this: &Self, v: Value, ty: Type, width: u64| {
+            let mut c = Constant {
+                kind: ValueKind::None,
+                float_kind: TypeKind::Void,
+                bits: Literal { low: 0, high: 0 },
+            };
+            let mut bits = c.bits;
+            (this.constant(v, ty, &mut c)
+                && integer_bits(ty, &c, &mut bits)
+                && bits.high == 0
+                && bits.low < width)
+                .then_some(bits.low)
+        };
+        let outer_count = match shifted {
+            true => count(self, read.ops[1], outer, width),
+            false => Some(0),
+        };
+        let inner_count = count(self, seen.ops[1], inner, inner_width);
+        let (Some(a), Some(b)) = (outer_count, inner_count) else {
+            return Ok(false);
+        };
+        if a + inner_width > width {
+            return Ok(false);
+        }
+        // The bits of the outer value that the result shows.
+        let kept = (u64::MAX >> (64 - inner_width) << a) & (u64::MAX << (a + b));
+        let (ir, _, mut facts) = self.pattern_parts();
+        let whole = if shifted { read.ops[0] } else { cut.ops[0] };
+        let input = projected_or_input(ir, &mut facts, whole, outer, kept);
+        let above = u64::MAX.checked_shl((a + inner_width) as u32).unwrap_or(0);
+        if self.possible_bits(input, outer, 0) & above != 0 {
+            return Ok(false);
+        }
+        let amount = integer_constant(
+            outer,
+            Literal {
+                low: a + b,
+                high: 0,
+            },
+        );
+        let mut shift = make_instruction(Opcode::Binary, outer);
+        shift.location = seen.location;
+        shift.sub = BinaryOp::UShr.0;
+        shift.ops[0] = input;
+        shift.ops[1] = self.literal(amount)?;
+        let at = append_instruction(self.body_mut(), shift)?;
+        let temp = append_temp(self.body_mut(), outer, at)?;
+        self.c.body.instructions[at as usize].result = temp;
+        insert_after(self.body_mut(), block, *prev, at);
+        *prev = at;
+        let result = &mut self.body_mut().instructions[id as usize];
+        let mut narrow = cut;
+        narrow.result = result.result;
+        narrow.next = result.next;
+        narrow.location = result.location;
+        narrow.ops[0] = Value::temp(temp);
+        *result = narrow;
+        Ok(true)
+    }
     pub(super) fn project_or(
         &mut self,
         block: BlockId,

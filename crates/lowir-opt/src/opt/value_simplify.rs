@@ -1465,7 +1465,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         {
             self.factor_masked_complements(block, prev, id)?
         } else if op == Opcode::Binary && BinaryOp(sub) == BinaryOp::UShr {
-            self.project_or(block, prev, id)?
+            self.project_or(block, prev, id)? || self.read_nested_field(block, prev, id)?
         } else {
             false
         };
