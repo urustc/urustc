@@ -44,6 +44,9 @@ checked against their locked SHA-256s.
   accepts; see the [handout](../README.md#required-implementation).
 - `probes`: derive output, helpers, nested derives and attributes, ordering
   and jointness, run natively.
+- `attribute-crate-marker`: a `$crate` that a `macro_rules!` body wrote is one
+  identifier in the attributed item, and still names its crate in the returned
+  item. In a macro definition that the item itself contains, it is two tokens.
 - `helper-scope`: a helper is inert only inside the item whose derive
   registers it.
 - `reexported-macros`: a derive and attributes that only `relay` makes

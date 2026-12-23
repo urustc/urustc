@@ -9,6 +9,7 @@
     "tests/oracles/expansion/macro-use.out": "bc52c951f26a0103cdae03cd9ded472d91186204251a58748606bcc2062c84fe",
     "tests/oracles/expansion/nested-host.out": "ab5717fa1b8a02727b95f95d9007674408a3bf999aa4c8f4e840cfdfb50897f7",
     "tests/oracles/expansion/replaced-extern.out": "ed96bd497fd18b4fbdd49ea504604db0df2f8dfd178bde370e9f3a1e27bcbf2c",
+    "tests/oracles/native/attribute-crate-marker.stdout": "ce6a5e0010c5dec8881ab2d79c8ef4e3eb2268c399c81ad0a9b5e3a3e179c320",
     "tests/oracles/native/probes.stdout": "44eaac4077f65dfd15b22e64f737d1e9af226e7321dbd99b028b9c91cb1f5c3c",
     "tests/oracles/native/reexported-macros.stdout": "388aab4253ef208877a64d43a3832905a75a7b51bd85cddd1225f54dc0d31614",
     "tests/oracles/native/returned-module.stdout": "07d96ed33fc8d32ebecc89a220de20a5ce7479369cf4b52f686440f176b29247",
@@ -18,5 +19,5 @@
     "tests/oracles/scripts/serde.json": "8ac551d0aa1850428d7e9f7e30ea6ac31c9b7e4ae2afb1097ca66aaefc1bb804",
     "tests/oracles/scripts/serde_core.json": "93831a2486a110ff2b807c158e5bbbe7e695df719d827ec7c657e37866142dbf"
   },
-  "outcomes_sha256": "d80ea9aa1113402700f0332f8423624fb2c3f710614eb9c3082887bcdf760887"
+  "outcomes_sha256": "f03e0160a30d8730c98ba7e75f5a2156c9af705f76ee9c41a3f733496dadfa91"
 }

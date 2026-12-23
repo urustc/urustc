@@ -41,9 +41,10 @@ When a target crate invokes a function-like macro:
 5. Feed the returned tokens into the ordinary expansion pipeline.
 
 A `$crate` that a declarative macro wrote into the input is one identifier. A
-macro may return it, and it still names the crate of that declarative macro.
+macro may return it, and it [still names the crate of that declarative macro](../../validation/suite/rust-proc-macro-host/tests/native/crate-marker.rs).
 `TokenStream::from_str` reports malformed tokens as errors of the compilation.
-For unbalanced delimiters it only returns its error, which the macro may handle.
+For [unbalanced delimiters](../../validation/suite/rust-proc-macro-host/tests/expansion/unbalanced-text.rs)
+it only returns its error, which the macro may handle.
 
 Isolate host macro execution from frontend state. Convert each of these
 into a diagnostic at the invocation location:

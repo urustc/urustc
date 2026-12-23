@@ -831,5 +831,54 @@
     "before": "f0559303d2d6668854e8f4e2830d9b5209a93470",
     "after": "7b23d3490444c8fbc4a7117579a2424b9fe5415d",
     "reason": "Lists the programs over the standard library that urustc adds to earlier lessons. None of RustGM's is removed."
+  },
+  {
+    "test": "rust-proc-macro-host/tests/native/crate-marker.rs",
+    "path": "rust-proc-macro-host/tests/README.md",
+    "before": "7828e741eb6cb687e981de290f5110c17aa1ee1d",
+    "after": "79c6a82ddef63b7c852af07c82ad032775d630c7",
+    "reason": "Describes the added cases for `$crate` through a function-like macro and for unbalanced text given to `from_str`."
+  },
+  {
+    "test": "rust-proc-macro-host/tests/native/crate-marker.rs",
+    "path": "rust-proc-macro-host/tests/outcomes.json",
+    "before": "e8f3c4ec6568315dcd8e96a3aa834ee9ba11274c",
+    "after": "91c9343d8e5149749ccb52f963c012faea5914cb",
+    "reason": "Declares the library `numbers` and the added cases `crate-capture`, `unbalanced-text` and `crate-marker`. The other cases are the same."
+  },
+  {
+    "test": "rust-proc-macro-host/tests/native/crate-marker.rs",
+    "path": "rust-proc-macro-host/tests/oracles.json",
+    "before": "eb73cac0f0a4087ecc62a3b2705bae050184585e",
+    "after": "fb46240cf8161b6e28a8b4aab38c461a6aff5e06",
+    "reason": "Adds the hashes of the three results that rustc 1.98.0 gives for the added cases, and the hash of the extended outcomes.json. The other results are the same."
+  },
+  {
+    "test": "rust-proc-macro-host/tests/expansion/unbalanced-text.rs",
+    "path": "rust-proc-macro-host/tests/macros/isolation/src/lib.rs",
+    "before": "a32d4aca7680cdd65fc861af230396fe8f9b2888",
+    "after": "2e5c6b214a139fe147c7ef504602e8d7f0fc836a",
+    "reason": "Adds the entry `unbalanced_text`, which returns whether `from_str` accepts three texts. The other entries are the same."
+  },
+  {
+    "test": "rust-derive-and-attributes/tests/native/attribute-crate-marker.rs",
+    "path": "rust-derive-and-attributes/tests/README.md",
+    "before": "4e7b9f727a0afc5f305e03e25f7e6edf9cd5bbae",
+    "after": "294ff82e086b69e3d437161d482871158a41f762",
+    "reason": "Describes the added case for `$crate` in an attributed item."
+  },
+  {
+    "test": "rust-derive-and-attributes/tests/native/attribute-crate-marker.rs",
+    "path": "rust-derive-and-attributes/tests/outcomes.json",
+    "before": "7835b2205c41b9426e98774d1fa5dee6c7d0a15f",
+    "after": "6662aa29f7ede5b89fa9c72013b8a97e5759de64",
+    "reason": "Declares the added case `attribute-crate-marker`. The other cases are the same."
+  },
+  {
+    "test": "rust-derive-and-attributes/tests/native/attribute-crate-marker.rs",
+    "path": "rust-derive-and-attributes/tests/oracles.json",
+    "before": "ccb7172c9b3633d4404bc6bb4e9f3982df08cac2",
+    "after": "e204813fb9c512bc9cd7e1586984be32736bd056",
+    "reason": "Adds the hash of the result that rustc 1.98.0 gives for the added case, and the hash of the extended outcomes.json. The other results are the same."
   }
 ]

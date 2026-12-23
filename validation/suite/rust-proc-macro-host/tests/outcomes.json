@@ -46,6 +46,15 @@
       "macros": [
         "introspect"
       ]
+    },
+    "numbers": {
+      "package": "tests/libraries/numbers",
+      "edition": "2021",
+      "root": "src/lib.rs",
+      "features": [],
+      "macros": [
+        "introspect"
+      ]
     }
   },
   "scripts": [],
@@ -147,6 +156,13 @@
     },
     {
       "name": "crate-root",
+      "macros": [
+        "introspect"
+      ],
+      "status": 0
+    },
+    {
+      "name": "crate-capture",
       "macros": [
         "introspect"
       ],
@@ -297,6 +313,13 @@
       ]
     },
     {
+      "name": "unbalanced-text",
+      "macros": [
+        "isolation"
+      ],
+      "status": 0
+    },
+    {
       "name": "refuse",
       "macros": [
         "isolation"
@@ -416,6 +439,13 @@
       "name": "reexported-host",
       "crates": [
         "facade"
+      ],
+      "status": 0
+    },
+    {
+      "name": "crate-marker",
+      "crates": [
+        "numbers"
       ],
       "status": 0
     },

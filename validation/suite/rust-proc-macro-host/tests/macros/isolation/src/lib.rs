@@ -41,6 +41,13 @@ pub fn lex_error(_input: TokenStream) -> TokenStream {
     }
 }
 
+/// Which texts `from_str` accepts: only the last has balanced delimiters.
+#[proc_macro]
+pub fn unbalanced_text(_input: TokenStream) -> TokenStream {
+    let accepted = ["(a", "a)", "(a)"].map(|text| text.parse::<TokenStream>().is_ok());
+    string(&format!("{accepted:?}"))
+}
+
 /// An invocation of another macro of this crate, expanded in turn.
 #[proc_macro]
 pub fn nested(_input: TokenStream) -> TokenStream {

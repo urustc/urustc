@@ -333,6 +333,13 @@
       "status": 0
     },
     {
+      "name": "attribute-crate-marker",
+      "macros": [
+        "probe"
+      ],
+      "status": 0
+    },
+    {
       "name": "serde-roundtrip",
       "crates": [
         "serde"

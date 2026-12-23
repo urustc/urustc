@@ -11,7 +11,7 @@ oracle by hand.
 | --- | --- | --- |
 | `macros/` | host/target split | Five macro crates: `introspect` (transport and span callbacks), `isolation` (statics, output, environment and failures), `hygiene` (call, mixed and def sites), `course` (over original proc-macro2 and quote) and `generator` (entries that `macro_rules!` expansions define) |
 | `expansion/` | token transport, isolation, expansion failures | One crate per case. A success defines `OUT`; the rustc-built program prints it |
-| `libraries/` | macro paths | A library re-exports a procedural macro crate under another name |
+| `libraries/` | macro paths | `facade` re-exports a procedural macro crate under another name. The declarative macros of `numbers` send `$crate` paths through one |
 | `native/` | native runs | Programs built through the LowIR pipeline and run |
 
 The original crates (unicode-ident 1.0.26, proc-macro2 1.0.107, quote 1.0.47)
@@ -24,6 +24,14 @@ The `reexported-host` program depends only on `facade`. It calls
 `make_function!` through the re-export and `triple!` through a
 `$crate` path, then prints the generated function's result and
 the value of the forwarded expression.
+
+The `crate-marker` program calls macros of `numbers` that pass `$crate`
+paths through `rebuild!`, once inside a new `macro_rules!` definition.
+The returned `$crate` names `numbers` and not the program, which has a
+function of the same name. The `crate-capture` expansion shows that
+`$crate` is one identifier in a captured expression. In
+`unbalanced-text` only the macro sees the error of `from_str`, while
+`lex-error` is an error of the compilation.
 
 A new case is declared in `outcomes.json` first. A failure case also declares
 `rustc_status`, which the oracle checks. It is null where rustc has no

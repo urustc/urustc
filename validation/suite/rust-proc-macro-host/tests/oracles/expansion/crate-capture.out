@@ -1,0 +1,7 @@
+whole "$crate :: value"
+rebuilt "$crate :: value"
+group none open=3:45-3:50 Some("$path") 134..139 close=3:45-3:50 Some("$path") 134..139 text="$crate :: value"
+  ident $crate at=6:28-6:34 Some("$crate") 198..204
+  punct ':' Joint at=6:34-6:35 Some(":") 204..205
+  punct ':' Alone at=6:35-6:36 Some(":") 205..206
+  ident value at=6:36-6:41 Some("value") 206..211
