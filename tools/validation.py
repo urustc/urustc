@@ -12,7 +12,7 @@ import sys
 import tempfile
 import tomllib
 
-from features import BASELINE, ROOT, STAGED, stage_features
+from features import BASELINE, ROOT, RUST_FEATURES, STAGED, stage_features
 
 SOURCE = ROOT / 'validation/suite'
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
@@ -87,12 +87,16 @@ def destination(path):
             yield Path(temp) / 'validation'
 
 
-def feature_command(name):
+def feature_command(name, rust_compiler=None):
     if name == 'cppgm-bootstrap':
         return ['python3', str(ROOT / 'tools/bootstrap.py')]
     if name == 'compiler-performance':
         return ['perl', 'pa36/scripts/check.pl', '--group', 'correctness', '--seed', 'dev/cppgm']
-    return ['make', '-C', STAGED[name], 'test']
+    command = ['make', '-C', STAGED[name], 'test']
+    if name in RUST_FEATURES and rust_compiler is not None:
+        # Override relative command-line paths inherited through MAKEFLAGS.
+        command.append(f'RUST_COMPILER={rust_compiler}')
+    return command
 
 
 def main():
@@ -100,6 +104,8 @@ def main():
     parser.add_argument('--baseline', action='store_true', help='replay the frozen cppgm suite')
     parser.add_argument('--stage', type=Path, help='keep an isolated tree in a new directory')
     parser.add_argument('--bin-dir', type=Path, help='reuse an existing Rust release build')
+    parser.add_argument('--rust-compiler', type=Path, default=os.environ.get('RUST_COMPILER'),
+                        help='integrated Rust driver for Rust features (also RUST_COMPILER)')
     parser.add_argument('--libraries', action='store_true', help='include the Rust LowIR C libraries')
     parser.add_argument('--feature', choices=sorted(STAGED), action='append',
                         help='run a named feature in the active suite (repeatable)')
@@ -107,16 +113,29 @@ def main():
     args = parser.parse_args()
     if args.feature and (args.command or args.baseline):
         parser.error('--feature selects active tests and cannot accompany a command or --baseline')
+    env = dict(os.environ, CPPGM_SKIP_DEV_REBUILD='1', CPPGM_LOWIR_DIRECT_TEXT_COMPARE='1')
+    selected = set(args.feature or ())
+    compiler = None
+    if selected.intersection(RUST_FEATURES):
+        compiler = args.rust_compiler or ROOT / 'target/rust-integration/target/release/rustgm'
+        if not compiler.is_file() or not os.access(compiler, os.X_OK):
+            parser.error(f'Missing Rust compiler {compiler}. Set RUST_COMPILER to the integrated '
+                         'executable (see doc/rust-integration.md).')
+        compiler = compiler.resolve()
+    commands = ([feature_command(name, compiler) for name in args.feature] if args.feature
+                else [args.command or ['make', 'test-report-nobuild']])
+    # Rust-only validation reads fixtures in place and needs no C++ build.
+    if compiler and selected.issubset(RUST_FEATURES) and not args.stage and not args.libraries:
+        for command in commands:
+            subprocess.run(command, cwd=SOURCE, env=env, check=True)
+        return
     bins = args.bin_dir or cargo_bin_dir()
     if args.libraries and not args.bin_dir:
         subprocess.run(['make', 'library'], cwd=ROOT, check=True)
     with destination(args.stage) as root:
         stage(root, bins, args.libraries, args.baseline)
         if args.command or args.feature or not args.stage:
-            env = dict(os.environ, CPPGM_SKIP_DEV_REBUILD='1', CPPGM_LOWIR_DIRECT_TEXT_COMPARE='1')
             try:
-                commands = ([feature_command(name) for name in args.feature] if args.feature
-                            else [args.command or ['make', 'test-report-nobuild']])
                 for command in commands:
                     subprocess.run(command, env=env, cwd=root, check=True)
             finally:

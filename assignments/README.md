@@ -2,9 +2,11 @@
 
 A student should be able to start with a compiling scaffold, implement one part of the compiler from its contract and compliance tests, and use the result in the real compiler. The same task should work for someone who has never completed a previous assignment.
 
-The [UTF-8 decoder](utf8-decode/) is a working example. The [AArch64 backend](aarch64.md) is the first larger design. Only the decoder has a standalone export today.
+The [UTF-8 decoder](utf8-decode/) and [Rust lexer](rust-tokens/) have standalone exports. The [AArch64 backend](aarch64.md) is the first larger design.
 
-The [feature map](feature-map.md) connects the 40 active test groups to their original course material. The [RustGM plan](rustgm.md) maps 46 Rust groups to named features and ordered lessons. The [integration plan](../doc/rust-integration.md) covers the v1opus compiler, benchmarks and self-hosting.
+The [feature map](feature-map.md) connects the active test groups to their course material. The [RustGM plan](rustgm.md) maps 46 Rust groups to named features and ordered lessons. The [integration plan](../doc/rust-integration.md) covers the v1opus compiler, benchmarks and self-hosting.
+
+## Export one lesson
 
 ```sh
 python3 tools/export_assignment.py utf8-decode target/student-utf8
@@ -14,13 +16,25 @@ cargo test --offline --locked
 
 The starter deliberately fails six tests. Edit only `src/decode.rs`. To run the same cases against the production implementation from the repository root, use `cargo test -p urc-common --test utf8_decode`. The export has its own Cargo workspace and needs no checkout, network or reference binary once the Rust toolchain is installed.
 
+To work on Rust token boundaries, start again from the repository root.
+
+~~~sh
+python3 tools/export_assignment.py rust-tokens target/student-tokens
+cd target/student-tokens
+perl test.pl --check
+make test
+~~~
+
+Edit `src/lexer.rs`. The supplied driver handles input, UTF-8, CRLF and record formatting. The stub passes the empty and invalid UTF-8 cases. The other 49 cases exercise the missing lexer. This lesson uses the same Perl runner and reference files as the [compiler suite](../validation/suite/rust-tokens/).
+
 ## Export a track
 
-The [foundations track](tracks/foundations.toml) starts with the decoder. Use the preview to inspect the student task, supplied services and integration suites. Export into a new directory to get a linked index and one standalone workspace per lesson.
+The [foundations track](tracks/foundations.toml) starts with the decoder. The [Rust track](tracks/rust.toml) adds the lexer. Use the preview to inspect the student task, supplied services and integration suites. Export into a new directory to get a linked index and one standalone workspace per lesson.
 
 ```sh
 python3 tools/export_assignment.py --track assignments/tracks/foundations.toml --preview
 python3 tools/export_assignment.py --track assignments/tracks/foundations.toml target/foundations
+python3 tools/export_assignment.py --track assignments/tracks/rust.toml target/rust-lessons
 ```
 
 For another order or subset, write a TOML file with a `title` and an ordered `lessons` array of IDs. The [lesson manifest](utf8-decode/lesson.toml) names the editable starter, allowed files and support dependencies. Change its revision when the contract, support or fixtures change. Only reviewed services reachable from `supplied` are copied. The exporter validates the full list before creating any directories. Tracks currently supply all support independently.

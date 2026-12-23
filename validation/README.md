@@ -4,9 +4,11 @@ Use [suite/](suite/) for all new compiler fixes, expected outputs and benchmarks
 
 Browse the [feature map](../assignments/feature-map.md) or run `python3 tools/features.py`. Run focused checks from the repository root with `make validation FEATURES="tokens-and-literals template-deduction"`. [Staging](../tools/validation.py) translates feature names, relative links and handout links to the original paths in an isolated copy for the inherited scripts. The working tree holds one copy of each case.
 
+The default report runs the C++ suite. Select Rust explicitly with `make validation FEATURES=rust-tokens RUST_COMPILER=/path/to/rustgm` using the [isolated v1opus build](../doc/rust-integration.md#token-pilot). Combine both selectors with `FEATURES="rust-tokens preprocessing-tokens"`. The Rust tests retain their feature name during staging. CI checks their inventory and [offline lesson export](../assignments/README.md#export-one-lesson) without the private driver.
+
 ## Registering a feature
 
-Add a stable, descriptive key and coverage to [features.toml](features.toml) and a same-named directory under `suite/` with a `Makefile` test target. Run `python3 tools/features.py --write-index` and stage the catalog and generated table together. Omit `cppgm` for new groups. The existing numbers identify the frozen import and link to the matching cppgm-assignments export. Use a dedicated test job for suites with separate toolchains or inputs. Record which CI command runs each new group. See [the RustGM plan](../assignments/rustgm.md) for the upcoming Rust suites.
+Add a stable, descriptive key and coverage to [features.toml](features.toml) and a same-named directory under `suite/` with a `Makefile` test target. Run `python3 tools/features.py --write-index` and stage the catalog and generated table together. Reserve `cppgm` for the frozen import. Use `rustgm` for the [RustGM group number](../assignments/rustgm.md) and its independent runner. Use a dedicated test job for suites with separate toolchains or inputs. Record which CI command runs each new group.
 
 ## Clean-room tests
 

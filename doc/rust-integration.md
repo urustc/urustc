@@ -14,13 +14,75 @@ Use these revisions to reproduce the initial comparison. At import, record the s
 
 RustGM alone defines the course order. V1opus can stay on its own curriculum. Its bootstrap helper reads an old `obj/pa37` receipt. Replace that assumption with a manifest of the frozen source graph. In today's course PA37 covers upstream crate consumers and the complete self-build belongs to PA46.
 
-## First change to land
+## Token pilot
 
-1. **Establish controls.** Build the unchanged v1opus integrated target against the same urustc revision as the candidate. Its helper checks a v0.15.8 pin. Use an isolated workspace and explicitly record the v0.15.9 override. Keep the old build as a diagnostic control for the two optimizer regressions. Freeze invocations, source hashes, stack and panic settings, compiler version, sysroot inputs and outputs. Run the 55 small integration probes as a separate compatibility inventory.
-2. **Exercise the full import path with tokens.** Map RustGM's 206 tracked test files to `rust-tokens`, reconcile its 51 cases and run `--emit-tokens` through the proposed selector. Include malformed input, spans and upstream attribution. Exercise a standalone lesson export, its ordered track equivalent and a missing-service failure. Query C++ and Rust token suites together to test source isolation.
-3. **Get an executable comparison early.** In a private integration workspace assemble the complete v1opus Rust path with the existing crates. Start with the Rust-only entry point. Test a small Rust program through typed LowIR, emit text for inspection, link and run it. Compare the same program with the control and run the core workload. Keep the frontend out of normal builds until the crate boundaries and audits pass.
+The [Rust token lesson](../assignments/rust-tokens/README.md) and [named suite](../validation/suite/rust-tokens/) use one copy of RustGM's 51 cases. The 206 files under `tests/` preserve the Git tree recorded in [provenance.json](../validation/suite/rust-tokens/provenance.json), including the 18 upstream inputs. The driver scaffold and Perl runner were written here. The public build still lacks a Rust compiler. CI checks the inventory, malformed fixtures, starter failures and offline exports independently of the private implementation.
 
-The first review should be small enough to inspect the path of one case. For example, `pa1/tests/spec/100-bom.rs` becomes `validation/suite/rust-tokens/tests/spec/100-bom.rs` with its three expected files. The proposed command `make validation FEATURES="rust-tokens"` should run all 51 cases from a clean checkout. The same feature name should select the packaged suite. The course can then migrate in batches while the complete implementation is tested as a unit.
+For a local run, set `V1OPUS` to a clean checkout of the implementation revision above. From this repository build into a separate workspace. The pilot used urustc v0.15.9 (`e0587e98bfd0134f26d4345c32466593186ebf33`) with rustc 1.98.0. The explicit override selects these crates in place of the helper's v0.15.8 pin. Keep both source trees unchanged during the run.
+
+~~~sh
+python3 "$V1OPUS/student.tests/urustc-build.py" --release --any-revision \
+  --urustc "$PWD" --work "$PWD/target/rust-integration"
+make validation FEATURES=rust-tokens
+make validation FEATURES="rust-tokens preprocessing-tokens"
+~~~
+
+Use `RUST_COMPILER=/absolute/path/to/rustgm` to select an existing integrated build. A missing compiler is an error. The two original PA1 groups ran together with 51/51 Rust and 67/67 C++ passes. The isolated driver also passed 55/55 v1opus probes. The Rust-only graph with eight urustc crates rebuilt at `-O3 --overflow-checks=no`. Stage 1 and stage 2 had identical objects, native link manifests and linked compiler bytes. Both passed all 51 token cases. The shipping graph remains a separate milestone.
+
+### First core measurements
+
+Three alternating pairs on an Intel Xeon E5-2696 v4, Linux x86-64, compiled the same Rust 1.98.0 core sources with edition 2024, `core@core_1_98_88d9` and source profile `module-body-operations-v14`. Compare the same source built by rustc and by the integrated compiler. Each row uses medians of user instructions and elapsed seconds. The host was shared and wall times varied. For each mode the output, crate metadata and link manifest matched across all runs.
+
+| Core workload | rustc-built | Self-built | Extra instructions |
+| --- | --- | --- | --- |
+| Course LowIR emission | 14.331 billion, 5.44 s | 15.803 billion, 5.42 s | 10.27% |
+| Direct object at `-O3` | 25.424 billion, 12.34 s | 27.273 billion, 13.83 s | 7.27% |
+
+The second row is the stage-2 core code generation comparison. These values establish the initial gap between compiler builds. Measure the cost of integration separately against this same isolated build.
+
+## Required Rust LowIR round trip
+
+Add a maintainer check alongside the direct v1opus backend as soon as it lands. Follow the [C++ library check](../validation/suite/scripts/test_lowir_library.py) with exact objects enabled. Every optimization must be reproducible from public LowIR. Writing and reading text can take longer. It must never cost optimization opportunities or require private Rust compiler state.
+
+1. Lower once and capture the **verified, pre-optimization** program at the direct backend boundary. Compile it in memory. Write that same input through the public LowIR writer. Also invoke the student-visible LowIR emission path with identical object bindings. Check an ordinary direct invocation with dumping disabled to ensure the check itself changes nothing.
+2. In a fresh process and empty directory read only the emitted `.lowir` file. Parse, verify, optimize and generate code with the same urustc build. Pass identical explicit target, CPU features, ABI, panic and unwind policy, PIC, section settings and optimization level. Repeat for both writers. No AST, crate metadata, caches, pointer identity, private attributes, hidden flags or side files may carry optimization facts. Provide native link inputs separately only at link time.
+3. Require identical object bytes at **every level from `-O0` through `-O3`**, including relocations, bindings and unwind tables. Link both with the same inputs, compare reproducible binaries and run both against the independent expected status, output and diagnostics. Fail on a missing path, invalid LowIR or any difference, even if both executables run successfully. Retain the input, flags and first difference for diagnosis. As a negative control, alter a used constant and check that the comparison fails.
+4. Keep the ordinary course `--emit-lowir` tests and their exact text oracles. V1opus can omit object bindings in that view. For code generation parity use its public `--emit-lowir --object-view` and independently replay the actual program written by `RUSTGM_LOWIR_LIBRARY_VIEW` during `--emit-object`. Preserve a documented, standalone object-equivalent text path in urc. Any fact needed by the backend must be expressible in the language-neutral format or derived identically from it.
+5. Run small cases on pull requests, including repeated literals, inlining and alias facts, generics, cross-crate calls, drops, unwinding and section GC. Expand to core, alloc, hosted programs and each bootstrap unit on scheduled and release runs. Require parity before accepting the direct backend and every subsequent optimization. Measure direct compilation and the combined write, parse and compile path separately on matching outputs. Keep timing thresholds out of lesson grading.
+
+### First failing case
+
+The v1opus pilot passed a small C-callable arithmetic example at all four levels. For core, both text routes matched the direct object at `-O0` and differed at `-O1`, `-O2` and `-O3`. This reduction reproduces the same pattern on Linux x86-64. Save it as `repeated.rs`.
+
+~~~rust
+#[unsafe(no_mangle)]
+pub fn pick(x: u8, use_it: fn(&str)) {
+    let s = match x { 0 => "a", 1 => "red", _ => "sky" };
+    use_it(s)
+}
+~~~
+
+With the isolated driver in `RUST_COMPILER` and matching `urc` on PATH, run this Bash probe in a scratch directory. It reports all mismatches before failing.
+
+~~~bash
+set -eu
+args=(--edition=2024 --crate-type=lib --crate-name repeated --crate-disambiguator test repeated.rs)
+"$RUST_COMPILER" --emit-lowir --object-view "${args[@]}" -o public.lowir
+failed=0
+for level in 0 1 2 3; do
+    RUSTGM_LOWIR_LIBRARY_VIEW="$PWD/input.lowir" "$RUST_COMPILER" --emit-object \
+        --object-opt-level="$level" "${args[@]}" -o direct.o
+    for view in public input; do
+        mkdir -p "$view-$level"
+        cp "$view.lowir" "$view-$level/unit.lowir"
+        (cd "$view-$level" && urc -O"$level" -c unit.lowir -o replay.o)
+        cmp direct.o "$view-$level/replay.o" || failed=1
+    done
+done
+exit "$failed"
+~~~
+
+Both final arms use length three. At `-O1` the direct path selects a pointer with a conditional move and emits the length once. Text replay keeps the branch and emits the length twice. V1opus's `src/backend/body.rs` reuses integer literals 0 through 63 within each function. The text reader creates separate entries. In an isolated experiment, redirecting only the repeated integer operands to their first entry after parsing made both text routes match the direct core object at all four levels. This remains an open production issue. Check equality by value or canonicalize literals in shared LowIR, then run the reduction, core, C++ regression and performance checks. Keep the fast direct path independent of serialization.
 
 ## Where the code goes
 
@@ -61,7 +123,7 @@ The normalized duplicate scan also pairs unrelated matches over different enums.
 | Batch | Scope | What must pass before expanding coverage |
 | --- | --- | --- |
 | Named fixtures and Rust command | Tokens, literals, token trees and syntax through item parsing | Per-case byte comparison, independent course export, source-only build and existing C++ command tests |
-| Semantic analysis and lowering | Names through closures, followed by the unit graph for constants, hooks, unsafe language, intrinsics, crate metadata, FFI and library bindings | Positive and negative diagnostics, checked LowIR, cross-crate behavior and runtime oracles at the required levels |
+| Semantic analysis and lowering | Names through closures, followed by the unit graph for constants, hooks, unsafe language, intrinsics, crate metadata, FFI and library bindings | Positive and negative diagnostics, [exact LowIR round trips](#required-rust-lowir-round-trip), cross-crate behavior and runtime oracles at the required levels |
 | Libraries and real builds | Core, alloc, editions, crate graphs, std, build scripts, upstream crates and macros | Frozen source inputs, per-consumer outcomes, reproducible metadata and object linking, independent host protocol tests |
 | Full language and Cargo | Unwinding, edition and target cases, async, offline workspaces and cross-feature acceptance | Candidate-built dependencies, scripts and macros, hosted success and failure cases, no compiler fallback |
 | Rebuild and release | Rust-only bootstrap followed by the actual shipping compiler graph | Stage convergence, all ordinary suites replayed, performance comparisons and offline package tests |

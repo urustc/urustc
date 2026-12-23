@@ -7,3 +7,7 @@ validation/suite/third_party/** linguist-vendored
 
 # Preserve upstream notices byte-for-byte against their recorded hashes.
 doc/release-licenses/*.txt -text whitespace=-blank-at-eof
+
+# Imported Rust fixtures include raw CRLF, BOM, invalid UTF-8 and partial lines.
+validation/suite/rust-tokens/tests/** -text -whitespace
+validation/suite/third_party/rustgm/** -text whitespace=-blank-at-eof

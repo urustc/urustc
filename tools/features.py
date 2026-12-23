@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Index the active feature directories and adapt the inherited cppgm harness."""
+"""Index named features and adapt the inherited cppgm staging paths."""
 import argparse
 import json
 import os
@@ -21,15 +21,22 @@ END = '<!-- features:end -->'
 
 def names(groups):
     result = {}
+    origins = set()
     for section in groups.values():
         for name, info in section.items():
             if (not re.fullmatch('[a-z][a-z0-9]*(-[a-z0-9]+)*', name)
                     or re.fullmatch('pa[0-9]+', name) or name in result):
                 raise ValueError(f'Invalid or duplicate feature {name}')
-            number = info.get('cppgm')
-            if number is not None and (type(number) is not int or number < 1):
-                raise ValueError(f'Invalid cppgm number for {name}')
-            target = name if number is None else f'pa{number}'
+            if 'cppgm' in info and 'rustgm' in info:
+                raise ValueError(f'Ambiguous runner for {name}')
+            for course in ('cppgm', 'rustgm'):
+                if course in info:
+                    number = info[course]
+                    if type(number) is not int or number < 1 or (course, number) in origins:
+                        raise ValueError(f'Invalid or duplicate {course} number for {name}')
+                    origins.add((course, number))
+            # Only the inherited C++ runner requires numbered directories.
+            target = f'pa{info["cppgm"]}' if 'cppgm' in info else name
             if target in result.values():
                 raise ValueError(f'Duplicate harness directory {target}')
             result[name] = target
@@ -37,6 +44,8 @@ def names(groups):
 
 
 STAGED = names(GROUPS)
+RUST_FEATURES = {name: info['rustgm'] for group in GROUPS.values()
+                 for name, info in group.items() if 'rustgm' in info}
 HISTORICAL = {alias: name for name, alias in STAGED.items() if name != alias}
 
 
@@ -101,6 +110,8 @@ def index_text():
         lines += ['', f'### {section}', '', '| Feature | Origin | Coverage |', '| --- | --- | --- |']
         for name, info in items.items():
             origin = f'[PA{info["cppgm"]}]({handout(STAGED[name])})' if 'cppgm' in info else 'urustc'
+            if name in RUST_FEATURES:
+                origin = f'[RustGM PA{RUST_FEATURES[name]}]({name}/README.md)'
             lines.append(f'| [{name}](../validation/suite/{name}/) | {origin} | {info["coverage"]} |')
     return '\n'.join([*lines, '', END])
 
@@ -115,10 +126,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write-index', action='store_true', help='refresh the feature directory table')
-    action.add_argument('--course', action='store_true', help='print the original reading order as Markdown')
+    action.add_argument('--course', nargs='?', choices=['cppgm', 'rustgm'], const='cppgm',
+                        help='print the imported reading order as Markdown (default cppgm)')
     args = parser.parse_args()
     if args.write_index:
         update_index()
+    elif args.course == 'rustgm':
+        for name, number in sorted(RUST_FEATURES.items(), key=lambda item: item[1]):
+            print(f'* [RustGM PA{number} · {name}](assignments/{name}/README.md)')
     elif args.course:
         for alias in sorted(HISTORICAL, key=lambda key: int(key[2:])):
             print(f'* [{alias.upper()} · {HISTORICAL[alias]}]({handout(alias)})')

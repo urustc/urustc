@@ -56,6 +56,17 @@ jobs:
           cargo test --offline --locked --no-run
           if cargo test --offline --locked > starter.log 2>&1; then exit 1; fi
           grep '0 passed; 6 failed' starter.log
+      - name: Check Rust token fixtures and offline lesson
+        run: |
+          python3 tools/export_assignment.py rust-tokens "$RUNNER_TEMP/token-starter"
+          python3 tools/export_assignment.py --track assignments/tracks/rust.toml "$RUNNER_TEMP/rust-track"
+          diff -r "$RUNNER_TEMP/token-starter" "$RUNNER_TEMP/rust-track/02-rust-tokens"
+          cd "$RUNNER_TEMP/token-starter"
+          perl test.pl --check
+          cargo fmt --check
+          cargo clippy --offline --locked -- -D warnings
+          if make test > starter.log 2>&1; then exit 1; fi
+          grep 'rust-tokens: 2/51 passed' starter.log
       - run: cargo test --workspace --locked
       - run: cargo test --workspace --locked --release
 

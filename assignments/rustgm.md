@@ -1,6 +1,6 @@
 # RustGM lessons and compliance tests
 
-**Planning snapshot.** RustGM supplies the course and validation material. The [compiler integration plan](../doc/rust-integration.md) describes the separate v1opus implementation, benchmarks and release checks. This map reserves names. The [active catalog](../validation/features.toml) changes only as suites land.
+**First group imported.** [Rust tokens](rust-tokens/) has an independent lesson and [51 cases](../validation/suite/rust-tokens/tests/). RustGM supplies the course and validation material. The [compiler integration plan](../doc/rust-integration.md) describes the separate v1opus implementation, benchmarks and [mandatory LowIR replay](../doc/rust-integration.md#required-rust-lowir-round-trip). The remaining names are reserved until their suites enter the [active catalog](../validation/features.toml).
 
 Use RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for this inventory. Its `assignments.json` defines 46 groups for Rust 1.98.0 on Linux x86-64. Recheck the snapshot before the import. A number is meaningful only with its source and revision. The teaching order comes from RustGM regardless of the order in which we implement or merge features.
 
@@ -34,9 +34,9 @@ Keep three decisions separate.
 * **Implementation dependencies** come from the early handouts and the 43 units with 149 direct edges in `assignment-plan.json` for PA25–46. Preserve each unit's owner, inputs and exit checks. Validate missing IDs and cycles. For instance, `declarations` enables `source-declarations`, which `const-callables` needs alongside `const-machine` and `const-memory`. Building everything in numeric order would miss those prerequisites.
 * **What the student writes** belongs in [lesson.toml](utf8-decode/lesson.toml). A pattern-matching lesson can supply typed bodies, layout and LowIR builders and ask for the decision tree. A LowIR lesson can supply typed test inputs. A student who understands ownership can start with the supplied interfaces. Only explicitly cumulative tracks should consume an earlier solution.
 
-For the full sequence, derive the reading index from the ordered RustGM stage list and check that each group resolves to exactly one owner. Extend the existing `tools/features.py --course` interface with an explicit RustGM selection while keeping its default C++ behavior. Build the index and track from named records. A merged lesson can reference several origins and appear once at its first eligible position.
+Run `python3 tools/features.py --course rustgm` for the imported handouts. The default `--course` still selects C++. For the full sequence, check each RustGM stage resolves to exactly one owner. A merged lesson can reference several origins and appear once at its first eligible position.
 
-Use the [existing track exporter](../tools/export_assignment.py). Keep each handout and its contract under `assignments/<lesson-id>/`, with links to its named validation groups. Write a track in `assignments/tracks/` when its lessons have reviewed scaffolds. A first subset could look like this.
+Use the [track exporter](../tools/export_assignment.py). Keep each handout and its contract under `assignments/<lesson-id>/`, with links to its named validation groups. Extend the [Rust track](tracks/rust.toml) when the next scaffolds are reviewed. For example, the next two groups would give this order.
 
 ```toml
 title = "Rust source and tokens"
@@ -53,7 +53,7 @@ The file column counts tracked entries under each `tests/` tree. The case column
 
 | RustGM | Feature ID | Files | Manifest cases | Scope |
 | --- | --- | ---: | ---: | --- |
-| PA1 | `rust-tokens` | 206 | 51 | Rust source normalization, token spans, identifiers and delimiters. Share UTF-8 decoding first. |
+| PA1 | [rust-tokens](../validation/suite/rust-tokens/) | 206 | 51 | Active. Rust source normalization, token spans, identifiers and delimiters. |
 | PA2 | `rust-literals` | 571 | 142 | Literal values, escapes and suffixes. Compare numeric conversion contracts. |
 | PA3 | `rust-token-trees` | 376 | 93 | Delimited trees and attributes |
 | PA4 | `rust-expressions` | 822 | 205 | Expression and statement parsing |

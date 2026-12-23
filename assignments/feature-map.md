@@ -1,6 +1,6 @@
 # Feature directories and ordered lessons
 
-Each active test group has a descriptive directory under [validation/suite](../validation/suite/). Each standalone lesson lives under `assignments/<lesson-id>/`. The Origin column links to the cppgm v0.13.11 student handouts. Use the active suite’s clean-room cases for new lessons.
+Each active test group has a descriptive directory under [validation/suite](../validation/suite/). Each standalone lesson lives under `assignments/<lesson-id>/`. The Origin column links to the cppgm v0.13.11 student handouts or the adapted RustGM lesson. Use the active suite’s clean-room C++ cases for new lessons.
 
 A **feature** owns tests. A **lesson** defines one implementable contract, the permitted scaffold files and selected cases. A **track** lists lesson IDs in teaching order. Each ID stays the same across tracks. A lesson can use multiple features, and a feature can support several lessons.
 
@@ -87,6 +87,12 @@ For example, [aarch64](../validation/suite/aarch64/) covers both Linux and Apple
 | [cppgm-bootstrap](../validation/suite/cppgm-bootstrap/) | [PA35](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa35/README.md) | Rebuilding the frozen C++ compiler and checking the result |
 | [compiler-performance](../validation/suite/compiler-performance/) | [PA36](https://github.com/vishvananda/cppgm-assignments/blob/a897a8c3a7d34b006b2f93066173e4d03b663820/pa36/README.md) | Compiler workloads and generated code performance |
 
+### Rust frontend
+
+| Feature | Origin | Coverage |
+| --- | --- | --- |
+| [rust-tokens](../validation/suite/rust-tokens/) | [RustGM PA1](rust-tokens/README.md) | Rust 2024 source normalization, token boundaries, byte spans and diagnostics |
+
 <!-- features:end -->
 
 ## Groups with overlapping cases
@@ -132,7 +138,7 @@ By default, each lesson works alone. A cumulative track could explicitly substit
 
 Consider the [Arm aggregate passing case](../validation/suite/aarch64/tests/abi/400-homogeneous-and-indirect.t). The ABI lesson can extract two small classification problems from it, one for four floats and one for three long integers. The object generation lesson can use the original [two-unit interoperability check](../validation/suite/aarch64/tests/abi/400-homogeneous-and-indirect.arm-expect) during integration. Neither lesson needs to ship the full target suite.
 
-For example, a future `assignments/tracks/arm-linux.toml` could contain the following list. These [Arm lessons](aarch64.md) are design examples. Only [utf8-decode](utf8-decode/) has a working export today.
+For example, a future `assignments/tracks/arm-linux.toml` could contain the following list. These [Arm lessons](aarch64.md) are design examples. The [Rust track](tracks/rust.toml) demonstrates a working export of two independent lessons.
 
 ```toml
 title = "Arm on Linux"
@@ -158,4 +164,4 @@ arm-linux/
 3. Generate a linked index with the lesson IDs, titles, prerequisites and test commands. Derive the directory prefixes from the list positions. Independent lessons can appear in any order. For a cumulative track, check that every reused submission comes from an earlier lesson. Submissions and tests identify a lesson by its ID and revision.
 4. Verify each directory works alone, with the same files and checks as a standalone export. For a partial track, select the lessons explicitly. Never silently omit an unavailable lesson.
 
-Run `python3 tools/features.py --course` to print a Markdown reading index in the original numeric order, including experimental PA40. Each link names an exact commit in cppgm-assignments. A Rust course can follow that sequence by listing the corresponding lessons explicitly. One group such as LowIR may yield several lessons, and whole-compiler checks can remain instructor exercises.
+Run `python3 tools/features.py --course` to print the C++ index in the original order, including experimental PA40. Each link names an exact commit in cppgm-assignments. Use `python3 tools/features.py --course rustgm` for imported RustGM lessons in their own course order. One group such as LowIR may yield several lessons, and whole-compiler checks can remain instructor exercises.

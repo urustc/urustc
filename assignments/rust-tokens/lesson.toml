@@ -1,0 +1,17 @@
+id = "rust-tokens"
+title = "Tokenize Rust source"
+revision = 1
+prerequisites = "Rust strings, byte offsets, iterators and pattern matching"
+implements = ["rust-tokens"]
+editable = ["src/lexer.rs"]
+files = ["README.md", "Cargo.toml", "Cargo.lock", "Makefile"]
+supplied = ["token-driver", "token-cases"]
+integration = ["rust-tokens"]
+test = "make test"
+
+[support.token-driver]
+files = ["src/main.rs"]
+
+[support.token-cases]
+files = []
+rust_text_suite = "rust-tokens"

@@ -1,4 +1,4 @@
-# Names are stable. cppgm only identifies the original group in the inherited harness.
+# Names are stable. Course numbers are local to their original catalogs.
 
 ["Preprocessing and tokens"]
 preprocessing-tokens = { cppgm = 1, coverage = "Source characters, line splicing, comments and preprocessing tokens" }
@@ -53,3 +53,6 @@ standard-header-linkage = { cppgm = 32, coverage = "Linking and running code emi
 ["Whole-compiler checks"]
 cppgm-bootstrap = { cppgm = 35, coverage = "Rebuilding the frozen C++ compiler and checking the result" }
 compiler-performance = { cppgm = 36, coverage = "Compiler workloads and generated code performance" }
+
+["Rust frontend"]
+rust-tokens = { rustgm = 1, coverage = "Rust 2024 source normalization, token boundaries, byte spans and diagnostics" }

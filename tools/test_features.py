@@ -23,6 +23,16 @@ class Features(TestCase):
     def test_new_feature_needs_no_number(self):
         self.assertEqual(features.names({'group': {'lexer': {}}}), {'lexer': 'lexer'})
 
+    def test_course_numbers_are_scoped(self):
+        groups = {'C++': {'cpp': {'cppgm': 1}}, 'Rust': {'rust': {'rustgm': 1}}}
+        self.assertEqual(features.names(groups), {'cpp': 'pa1', 'rust': 'rust'})
+        self.assertEqual(features.HISTORICAL['pa1'], 'preprocessing-tokens')
+        self.assertEqual(features.RUST_FEATURES['rust-tokens'], 1)
+        self.assertIn('[RustGM PA1](rust-tokens/README.md)', features.index_text())
+        for extra in [{'rustgm': 1}, {'rustgm': 0}, {'rustgm': True}, {'cppgm': 2, 'rustgm': 2}]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                features.names({**groups, 'another': {'two': extra}})
+
     def test_ambiguous_names_are_rejected(self):
         for extra in [{'one': {}}, {'two': {'cppgm': 1}}, {'pa3': {}}, {'../dev': {}}]:
             with self.subTest(extra=extra), self.assertRaises(ValueError):
@@ -62,6 +72,8 @@ class Features(TestCase):
             self.assertEqual((moved / 'README.md').read_text(), '[IR](../pa8/lowir.md) and lowir')
 
     def test_selectors(self):
+        self.assertEqual(feature_command('rust-tokens', '/opt/compiler'),
+                         ['make', '-C', 'rust-tokens', 'test', 'RUST_COMPILER=/opt/compiler'])
         self.assertEqual(feature_command('template-deduction'), ['make', '-C', 'pa18', 'test'])
         self.assertIn('correctness', feature_command('compiler-performance'))
         self.assertTrue(feature_command('cppgm-bootstrap')[1].endswith('/bootstrap.py'))

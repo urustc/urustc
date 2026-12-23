@@ -22,6 +22,8 @@ make validation FEATURES="template-deduction lowir"
 python3 tools/validation.py --bin-dir target/release --feature c-frontend --feature compiler-performance
 ```
 
+Use `make validation FEATURES=rust-tokens` with the [isolated Rust driver](rust-integration.md#token-pilot) for the experimental frontend. The default strict report continues to cover C++. The [Rust LowIR round trip](rust-integration.md#required-rust-lowir-round-trip) is planned for the direct backend integration.
+
 For a persistent tree, choose an unused destination. Only this private copy uses the original cppgm harness names. Running under the ignored `target/` directory allows benchmarks to record the Rust commit and check for uncommitted changes.
 
 ```sh
