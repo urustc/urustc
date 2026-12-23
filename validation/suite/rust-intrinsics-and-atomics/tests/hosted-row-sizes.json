@@ -13,6 +13,6 @@
     "@row_bytes reaches cmp ne i128 %t\\d+, 0",
     "@clone_rows reaches call ptr @memcpy\\(",
     "@clone_rows reaches binary ushr i128 %t\\d+, 64",
-    "* has ^declare function @memcpy\\(.*\\) -> ptr \\[unwind=no\\] \\[linkage=c\\]$"
+    "* has ^declare function @memcpy\\(.*\\) -> ptr \\[unwind=no, linkage=c\\]$"
   ]
 }

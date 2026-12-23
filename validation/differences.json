@@ -803,5 +803,26 @@
     "before": "bc2a07fa86978b8c5dce36fe9900b7f6bc7851e8",
     "after": "980e7783e644a61c9a8abcd7996f7a1d962acf7f",
     "reason": "The elements of a destructuring assignment are stored into their places directly. RustGM copied each through one more slot."
+  },
+  {
+    "test": "rust-intrinsics-and-atomics/tests/spec/hosted-memory-routines/main.rs",
+    "path": "rust-intrinsics-and-atomics/tests/hosted-memory-routines.json",
+    "before": "50f48d4aec341ed6c483e50c72a6afcd6ab7b0c5",
+    "after": "47cf6aa40e066a764b5973b17ed0080c5e863437",
+    "reason": "The LowIR text states the attributes of a declared C function in one list, `[unwind=no, linkage=c]`. The program and what it checks are the same."
+  },
+  {
+    "test": "rust-intrinsics-and-atomics/tests/spec/hosted-row-sizes/main.rs",
+    "path": "rust-intrinsics-and-atomics/tests/hosted-row-sizes.json",
+    "before": "327eefe276cb0f7adbd1b463e368c4a123bec913",
+    "after": "80bd6b193d31cef7161c51a38806f56f56984229",
+    "reason": "The LowIR text states the attributes of a declared C function in one list, `[unwind=no, linkage=c]`. The program and what it checks are the same."
+  },
+  {
+    "test": "rust-panic-unwinding/tests/spec/hosted-copy-cleanup/main.rs",
+    "path": "rust-panic-unwinding/tests/hosted-copy-cleanup.json",
+    "before": "73c38c0d8fab39c3b3cb1b6ff917e1fbea17ccce",
+    "after": "c5180a64546593b51d96da29f17ed82232325bf4",
+    "reason": "The LowIR text states the attributes of a declared C function in one list, `[unwind=no, linkage=c]`. The program and what it checks are the same."
   }
 ]

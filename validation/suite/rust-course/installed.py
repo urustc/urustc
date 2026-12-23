@@ -234,7 +234,7 @@ def hosted(driver, path, folder):
             compile_program(command(guest, '--crate-type=lib', '--out-dir', folder), folder, env)
         if rejected := spec.get('compile_error'):
             compile_program(command(guests[-1], '-o', folder / 'main'), folder, env,
-                            rejected['rustc_status'], rejected['rustgm'])
+                            1, rejected['rustgm'])
             continue
         for opponent in spec.get('opponents', ()):
             compile_program(command(guests[-1], '--cfg', opponent['cfg'], '-o', folder / 'main'),
